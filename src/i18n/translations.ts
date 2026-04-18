@@ -399,6 +399,7 @@ export const translations = {
       builtWith: "Сделано с заботой, без корпоративной чепухи.",
     },
   },
-} as const;
+};
 
 export type Translation = (typeof translations)["en"];
+
