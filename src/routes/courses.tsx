@@ -8,9 +8,9 @@ import { useI18n } from "@/i18n/I18nProvider";
 export const Route = createFileRoute("/courses")({
   head: () => ({
     meta: [
-      { title: "Courses — Global Online University" },
+      { title: "Courses — Aura University" },
       { name: "description", content: "Our 2–4 month intensive language courses with multiple expert teachers per cohort. Starting with English." },
-      { property: "og:title", content: "Courses — Global Online University" },
+      { property: "og:title", content: "Courses — Aura University" },
       { property: "og:description", content: "2–4 month intensive language courses with multiple expert teachers per cohort." },
     ],
   }),

@@ -33,7 +33,7 @@ export const Route = createRootRoute({
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Aura University — A new kind of language school" },
       { name: "description", content: "Live, camera-on language courses taught by multiple expert teachers. 2–4 month intensives with classmates from around the world." },
-      { name: "author", content: "Global Online University" },
+      { name: "author", content: "Aura University" },
       { property: "og:title", content: "Aura University — A new kind of language school" },
       { property: "og:description", content: "Live, camera-on language courses taught by multiple expert teachers. 2–4 month intensives with classmates from around the world." },
       { property: "og:type", content: "website" },

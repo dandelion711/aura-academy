@@ -38,7 +38,7 @@ export function SiteFooter() {
         </div>
 
         <div className="mt-16 flex flex-col items-start justify-between gap-3 border-t border-border pt-6 text-xs text-muted-foreground md:flex-row md:items-center">
-          <p>© {new Date().getFullYear()} Global Online University. {t.footer.copyright}</p>
+          <p>© {new Date().getFullYear()} Aura University. {t.footer.copyright}</p>
           <p className="italic">{t.footer.builtWith}</p>
         </div>
       </div>

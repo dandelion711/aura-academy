@@ -1,0 +1,18 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "request": "launch",
+            "name": "Dev",
+            "type": "node",
+            "runtimeExecutable": "deno",
+            "runtimeArgs": [
+                "task",
+                "dev"
+            ],
+            "cwd": "${workspaceFolder}",
+            "attachSimplePort": 9229,
+            "console": "integratedTerminal"
+        }
+    ]
+}

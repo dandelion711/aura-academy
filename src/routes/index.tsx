@@ -15,13 +15,13 @@ import heroImg from "@/assets/hero-student.jpg";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Global Online University — Learn languages, the right way" },
+      { title: "Aura University — Learn languages, the right way" },
       {
         name: "description",
         content:
           "Live online language courses taught by a team of expert teachers. 2–4 month intensives with cameras-on classes and classmates from around the world.",
       },
-      { property: "og:title", content: "Global Online University" },
+      { property: "og:title", content: "Aura University" },
       {
         property: "og:description",
         content: "Live online language courses taught by a team of expert teachers.",
