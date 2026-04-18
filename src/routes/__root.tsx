@@ -31,14 +31,18 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Global Online University — A new kind of language school" },
+      { title: "Aura University — A new kind of language school" },
       { name: "description", content: "Live, camera-on language courses taught by multiple expert teachers. 2–4 month intensives with classmates from around the world." },
       { name: "author", content: "Global Online University" },
-      { property: "og:title", content: "Global Online University" },
-      { property: "og:description", content: "Live, camera-on language courses taught by multiple expert teachers." },
+      { property: "og:title", content: "Aura University — A new kind of language school" },
+      { property: "og:description", content: "Live, camera-on language courses taught by multiple expert teachers. 2–4 month intensives with classmates from around the world." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:site", content: "@Lovable" },
+      { name: "twitter:title", content: "Aura University — A new kind of language school" },
+      { name: "twitter:description", content: "Live, camera-on language courses taught by multiple expert teachers. 2–4 month intensives with classmates from around the world." },
+      { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/61847c1a-460c-480e-adf3-47ec6ef67b63" },
+      { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/61847c1a-460c-480e-adf3-47ec6ef67b63" },
     ],
     links: [
       {
