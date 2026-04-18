@@ -3,22 +3,25 @@ import { Link } from "@tanstack/react-router";
 import { Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-
-const navLinks = [
-  { to: "/courses", label: "Courses" },
-  { to: "/how-it-works", label: "How It Works" },
-  { to: "/about", label: "About" },
-] as const;
+import { useI18n } from "@/i18n/I18nProvider";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
+  const { t } = useI18n();
+
+  const navLinks = [
+    { to: "/courses", label: t.nav.courses },
+    { to: "/how-it-works", label: t.nav.howItWorks },
+    { to: "/about", label: t.nav.about },
+  ] as const;
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
         <Link to="/" className="flex items-center gap-2" onClick={() => setOpen(false)}>
           <span className="font-serif text-lg tracking-tight text-foreground">
-            Global <span className="italic text-accent">Online</span> University
+            {t.nav.brand.pre} <span className="italic text-accent">{t.nav.brand.mid}</span> {t.nav.brand.post}
           </span>
         </Link>
 
@@ -36,21 +39,21 @@ export function SiteHeader() {
         </nav>
 
         <div className="hidden items-center gap-3 md:flex">
+          <LanguageSwitcher />
           <button className="text-sm text-muted-foreground transition-colors hover:text-foreground">
-            Student Login
+            {t.nav.studentLogin}
           </button>
           <Button asChild size="sm" className="rounded-full px-5">
-            <Link to="/about" hash="apply">Apply</Link>
+            <Link to="/about" hash="apply">{t.nav.apply}</Link>
           </Button>
         </div>
 
-        <button
-          className="md:hidden"
-          onClick={() => setOpen((o) => !o)}
-          aria-label="Toggle menu"
-        >
-          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
+        <div className="flex items-center gap-2 md:hidden">
+          <LanguageSwitcher />
+          <button onClick={() => setOpen((o) => !o)} aria-label="Toggle menu">
+            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
       </div>
 
       <div
@@ -71,10 +74,10 @@ export function SiteHeader() {
             </Link>
           ))}
           <button className="py-2 text-left text-sm text-muted-foreground">
-            Student Login
+            {t.nav.studentLogin}
           </button>
           <Button asChild size="sm" className="mt-2 w-fit rounded-full px-5">
-            <Link to="/about" hash="apply" onClick={() => setOpen(false)}>Apply</Link>
+            <Link to="/about" hash="apply" onClick={() => setOpen(false)}>{t.nav.apply}</Link>
           </Button>
         </div>
       </div>

@@ -1,46 +1,45 @@
 import { Link } from "@tanstack/react-router";
+import { useI18n } from "@/i18n/I18nProvider";
 
 export function SiteFooter() {
+  const { t } = useI18n();
   return (
     <footer className="border-t border-border bg-background">
       <div className="mx-auto max-w-6xl px-6 py-16">
         <div className="grid gap-12 md:grid-cols-4">
           <div className="md:col-span-2">
             <p className="font-serif text-xl tracking-tight">
-              Global <span className="italic text-accent">Online</span> University
+              {t.nav.brand.pre} <span className="italic text-accent">{t.nav.brand.mid}</span> {t.nav.brand.post}
             </p>
-            <p className="mt-3 max-w-sm text-sm text-muted-foreground">
-              A new kind of language school. Real teachers, real classrooms, real classmates —
-              wherever you are in the world.
-            </p>
+            <p className="mt-3 max-w-sm text-sm text-muted-foreground">{t.footer.tagline}</p>
           </div>
 
           <div>
             <h4 className="font-sans text-xs font-medium uppercase tracking-widest text-muted-foreground">
-              Explore
+              {t.footer.explore}
             </h4>
             <ul className="mt-4 space-y-2 text-sm">
-              <li><Link to="/courses" className="hover:text-accent">Courses</Link></li>
-              <li><Link to="/how-it-works" className="hover:text-accent">How It Works</Link></li>
-              <li><Link to="/about" className="hover:text-accent">About</Link></li>
-              <li><Link to="/about" hash="apply" className="hover:text-accent">Apply</Link></li>
+              <li><Link to="/courses" className="hover:text-accent">{t.nav.courses}</Link></li>
+              <li><Link to="/how-it-works" className="hover:text-accent">{t.nav.howItWorks}</Link></li>
+              <li><Link to="/about" className="hover:text-accent">{t.nav.about}</Link></li>
+              <li><Link to="/about" hash="apply" className="hover:text-accent">{t.nav.apply}</Link></li>
             </ul>
           </div>
 
           <div>
             <h4 className="font-sans text-xs font-medium uppercase tracking-widest text-muted-foreground">
-              Students
+              {t.footer.students}
             </h4>
             <ul className="mt-4 space-y-2 text-sm">
-              <li><button className="hover:text-accent">Student Login</button></li>
+              <li><button className="hover:text-accent">{t.footer.studentLogin}</button></li>
               <li><a href="mailto:hello@globalonline.university" className="hover:text-accent">hello@globalonline.university</a></li>
             </ul>
           </div>
         </div>
 
         <div className="mt-16 flex flex-col items-start justify-between gap-3 border-t border-border pt-6 text-xs text-muted-foreground md:flex-row md:items-center">
-          <p>© {new Date().getFullYear()} Global Online University. All rights reserved.</p>
-          <p className="italic">Built with care, not corporate nonsense.</p>
+          <p>© {new Date().getFullYear()} Global Online University. {t.footer.copyright}</p>
+          <p className="italic">{t.footer.builtWith}</p>
         </div>
       </div>
     </footer>

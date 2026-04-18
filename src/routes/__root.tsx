@@ -1,5 +1,6 @@
 import { Outlet, Link, createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
 import { Toaster } from "@/components/ui/sonner";
+import { I18nProvider } from "@/i18n/I18nProvider";
 
 import appCss from "../styles.css?url";
 
@@ -67,9 +68,9 @@ function RootShell({ children }: { children: React.ReactNode }) {
 
 function RootComponent() {
   return (
-    <>
+    <I18nProvider>
       <Outlet />
       <Toaster />
-    </>
+    </I18nProvider>
   );
 }

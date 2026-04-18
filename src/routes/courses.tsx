@@ -3,6 +3,7 @@ import { ArrowRight, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
+import { useI18n } from "@/i18n/I18nProvider";
 
 export const Route = createFileRoute("/courses")({
   head: () => ({
@@ -16,15 +17,11 @@ export const Route = createFileRoute("/courses")({
   component: CoursesPage,
 });
 
-const upcoming = [
-  { code: "RU", name: "Russian" },
-  { code: "中", name: "Chinese" },
-  { code: "ES", name: "Spanish" },
-  { code: "DE", name: "German" },
-  { code: "RO", name: "Romanian" },
-];
-
 function CoursesPage() {
+  const { t } = useI18n();
+  const c = t.courses;
+  const e = c.english;
+
   return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
@@ -32,63 +29,49 @@ function CoursesPage() {
       <section className="border-b border-border">
         <div className="mx-auto max-w-4xl px-6 py-24 text-center">
           <p className="text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">
-            Courses
+            {c.eyebrow}
           </p>
           <h1 className="mt-4 font-serif text-5xl md:text-6xl">
-            One course at a time, <span className="italic text-accent">done properly</span>.
+            {c.title1}<span className="italic text-accent">{c.title2}</span>{c.title3}
           </h1>
-          <p className="mx-auto mt-6 max-w-xl text-muted-foreground">
-            Every course is a 2–4 month live intensive. You learn from multiple
-            teachers, each focused on a different side of the language, alongside
-            classmates from around the world.
-          </p>
+          <p className="mx-auto mt-6 max-w-xl text-muted-foreground">{c.intro}</p>
         </div>
       </section>
 
-      {/* English course */}
       <section className="border-b border-border">
         <div className="mx-auto max-w-6xl px-6 py-20">
           <div className="grid gap-12 border border-border bg-card p-8 md:grid-cols-3 md:p-12">
             <div className="md:col-span-1">
               <span className="font-serif text-7xl">EN</span>
               <p className="mt-4 text-xs font-medium uppercase tracking-[0.2em] text-accent">
-                Available — Spring cohort
+                {e.statusBadge}
               </p>
-              <h2 className="mt-3 font-serif text-3xl">English Intensive</h2>
-              <p className="mt-3 text-sm text-muted-foreground">
-                Our flagship course. Built for students who want a real classroom
-                experience without the overhead of one.
-              </p>
+              <h2 className="mt-3 font-serif text-3xl">{e.title}</h2>
+              <p className="mt-3 text-sm text-muted-foreground">{e.body}</p>
             </div>
 
             <div className="md:col-span-2 md:border-l md:border-border md:pl-12">
               <dl className="grid grid-cols-2 gap-6 border-b border-border pb-6">
                 <div>
-                  <dt className="text-xs uppercase tracking-wider text-muted-foreground">Length</dt>
-                  <dd className="mt-1 font-serif text-lg">2–4 months</dd>
+                  <dt className="text-xs uppercase tracking-wider text-muted-foreground">{e.length}</dt>
+                  <dd className="mt-1 font-serif text-lg">{e.lengthVal}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs uppercase tracking-wider text-muted-foreground">Format</dt>
-                  <dd className="mt-1 font-serif text-lg">Live, camera on</dd>
+                  <dt className="text-xs uppercase tracking-wider text-muted-foreground">{e.format}</dt>
+                  <dd className="mt-1 font-serif text-lg">{e.formatVal}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs uppercase tracking-wider text-muted-foreground">Levels</dt>
-                  <dd className="mt-1 font-serif text-lg">A1 — C1</dd>
+                  <dt className="text-xs uppercase tracking-wider text-muted-foreground">{e.levels}</dt>
+                  <dd className="mt-1 font-serif text-lg">{e.levelsVal}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs uppercase tracking-wider text-muted-foreground">Cohort size</dt>
-                  <dd className="mt-1 font-serif text-lg">Small, mixed nationalities</dd>
+                  <dt className="text-xs uppercase tracking-wider text-muted-foreground">{e.cohort}</dt>
+                  <dd className="mt-1 font-serif text-lg">{e.cohortVal}</dd>
                 </div>
               </dl>
 
               <ul className="mt-6 space-y-3 text-sm">
-                {[
-                  "Multiple specialised teachers (grammar, speaking, listening, reading)",
-                  "Grammar tracks adapted to your native language where helpful",
-                  "All other classes taught in English with international classmates",
-                  "Live recordings and shared notes for every session",
-                  "Completion certificate",
-                ].map((b) => (
+                {e.bullets.map((b) => (
                   <li key={b} className="flex gap-3 text-muted-foreground">
                     <Check className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
                     <span>{b}</span>
@@ -99,11 +82,11 @@ function CoursesPage() {
               <div className="mt-8 flex flex-wrap gap-3">
                 <Button asChild className="rounded-full px-6">
                   <Link to="/about" hash="apply">
-                    Apply now <ArrowRight className="ml-1 h-4 w-4" />
+                    {e.apply} <ArrowRight className="ml-1 h-4 w-4" />
                   </Link>
                 </Button>
                 <Button asChild variant="outline" className="rounded-full px-6">
-                  <Link to="/how-it-works">How it works</Link>
+                  <Link to="/how-it-works">{e.how}</Link>
                 </Button>
               </div>
             </div>
@@ -111,37 +94,29 @@ function CoursesPage() {
         </div>
       </section>
 
-      {/* Coming soon */}
       <section className="border-b border-border">
         <div className="mx-auto max-w-6xl px-6 py-20">
           <p className="text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">
-            On the way
+            {c.upcomingEyebrow}
           </p>
-          <h2 className="mt-3 max-w-2xl font-serif text-3xl md:text-4xl">
-            Five more languages opening as our teaching teams are ready.
-          </h2>
+          <h2 className="mt-3 max-w-2xl font-serif text-3xl md:text-4xl">{c.upcomingTitle}</h2>
 
           <div className="mt-12 grid grid-cols-2 gap-px border border-border bg-border md:grid-cols-5">
-            {upcoming.map((l) => (
+            {c.upcoming.map((l) => (
               <div key={l.code} className="flex flex-col gap-3 bg-background p-8">
                 <span className="font-serif text-5xl">{l.code}</span>
                 <span className="text-sm">{l.name}</span>
                 <span className="text-xs uppercase tracking-wider text-muted-foreground">
-                  Coming soon
+                  {c.comingSoon}
                 </span>
                 <button className="mt-2 self-start text-xs text-accent hover:underline">
-                  Notify me →
+                  {c.notify}
                 </button>
               </div>
             ))}
           </div>
 
-          <p className="mt-10 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-            A note on mixed cohorts: when we run grammar in your native language,
-            it's a small split-off track inside the same course. The rest of the
-            week — speaking, listening, projects — is all in the target language,
-            with everyone together.
-          </p>
+          <p className="mt-10 max-w-2xl text-sm leading-relaxed text-muted-foreground">{c.mixedNote}</p>
         </div>
       </section>
 
