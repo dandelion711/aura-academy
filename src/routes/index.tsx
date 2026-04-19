@@ -140,21 +140,31 @@ function HomePage() {
             </div>
             <div className="md:col-span-2">
               <div className="grid grid-cols-2 gap-px border border-border bg-border sm:grid-cols-3">
-                {h.languages.map((l) => (
-                  <div key={l.name} className="flex flex-col gap-2 bg-background p-6">
-                    <span className="font-serif text-3xl text-foreground">{l.code}</span>
-                    <span className="text-sm text-foreground">{l.name}</span>
-                    <span
-                      className={
-                        l.available
-                          ? "text-xs font-medium uppercase tracking-wider text-accent"
-                          : "text-xs uppercase tracking-wider text-muted-foreground"
-                      }
+                {h.languages.map((l) =>
+                  l.available ? (
+                    <Link
+                      key={l.name}
+                      to="/courses"
+                      className="group flex flex-col gap-2 bg-background p-6 transition-colors hover:bg-secondary/60"
                     >
-                      {l.available ? h.available : h.comingSoon}
-                    </span>
-                  </div>
-                ))}
+                      <span className="font-serif text-3xl text-foreground">{l.code}</span>
+                      <span className="text-sm text-foreground">{l.name}</span>
+                      <span className="text-xs font-medium uppercase tracking-wider text-accent">
+                        {h.available}
+                      </span>
+                    </Link>
+                  ) : (
+                    <div
+                      key={l.name}
+                      aria-disabled="true"
+                      className="flex cursor-not-allowed flex-col gap-2 bg-muted/40 p-6 text-muted-foreground"
+                    >
+                      <span className="font-serif text-3xl">{l.code}</span>
+                      <span className="text-sm">{l.name}</span>
+                      <span className="text-xs uppercase tracking-wider">{h.comingSoon}</span>
+                    </div>
+                  ),
+                )}
               </div>
             </div>
           </div>
