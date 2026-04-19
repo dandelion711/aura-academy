@@ -11,6 +11,7 @@ export function SiteHeader() {
   const { t } = useI18n();
 
   const navLinks = [
+    { to: "/", label: t.nav.home },
     { to: "/courses", label: t.nav.courses },
     { to: "/how-it-works", label: t.nav.howItWorks },
     { to: "/about", label: t.nav.about },

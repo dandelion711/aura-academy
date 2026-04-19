@@ -3,6 +3,7 @@ export type Locale = "en" | "ru";
 export const translations = {
   en: {
     nav: {
+      home: "Home",
       courses: "Courses",
       howItWorks: "How It Works",
       about: "About",
@@ -202,6 +203,7 @@ export const translations = {
   },
   ru: {
     nav: {
+      home: "Главная",
       courses: "Курсы",
       howItWorks: "Как это устроено",
       about: "О нас",
