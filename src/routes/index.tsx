@@ -11,6 +11,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { useI18n } from "@/i18n/I18nProvider";
 import heroImg from "@/assets/hero-student.jpg";
+import methodImg from "@/assets/method-desk.jpg";
 
 export const Route = createFileRoute("/")({
   head: () => ({
