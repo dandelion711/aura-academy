@@ -24,13 +24,15 @@ export const translations = {
       heroQuote: '"A real classroom — just online."',
       heroAlt: "Student studying a language online by a sunlit window",
 
-      programsEyebrow: "Our programs",
-      programsTitle: "Three ways to learn.",
-      programsAll: "All courses →",
-      programs: [
-        { label: "Foundations", desc: "For complete beginners. Build a real base in vocabulary, grammar and pronunciation." },
-        { label: "Intensive", desc: "Our flagship 2–4 month course. Multi-teacher cohorts, live classes, real progress." },
-        { label: "Conversation", desc: "Speak from day one with classmates and native-speaking teachers across the globe." },
+      programsEyebrow: "Our approach",
+      programsTitle: "One method, done properly.",
+      programsBody: "There's no shortcut and no secret stack of products. There's just the Aura method — small live cohorts, multiple specialised teachers, and the patience to build a language properly over a few real months.",
+      programsAll: "See the English course →",
+      programsImageAlt: "A laptop, open notebook and cup of tea on a sunlit wooden desk",
+      programsPillars: [
+        { label: "Live", desc: "Every class on camera, in real time." },
+        { label: "Multi-teacher", desc: "Specialists for grammar, speaking, listening, reading." },
+        { label: "Intensive", desc: "Two to four months of focused work." },
       ],
 
       langsEyebrow: "Languages",
