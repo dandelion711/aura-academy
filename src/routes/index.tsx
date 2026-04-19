@@ -157,11 +157,11 @@ function HomePage() {
                     <div
                       key={l.name}
                       aria-disabled="true"
-                      className="flex cursor-not-allowed flex-col gap-2 bg-muted/40 p-6 text-muted-foreground"
+                      className="flex cursor-not-allowed flex-col gap-2 bg-background p-6 transition-colors hover:bg-muted/60"
                     >
-                      <span className="font-serif text-3xl">{l.code}</span>
-                      <span className="text-sm">{l.name}</span>
-                      <span className="text-xs uppercase tracking-wider">{h.comingSoon}</span>
+                      <span className="font-serif text-3xl text-foreground">{l.code}</span>
+                      <span className="text-sm text-foreground">{l.name}</span>
+                      <span className="text-xs uppercase tracking-wider text-muted-foreground">{h.comingSoon}</span>
                     </div>
                   ),
                 )}
