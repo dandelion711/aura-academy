@@ -11,6 +11,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { useI18n } from "@/i18n/I18nProvider";
 import heroImg from "@/assets/hero-student.jpg";
+import methodImg from "@/assets/method-desk.jpg";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -83,28 +84,45 @@ function HomePage() {
         </div>
       </section>
 
-      {/* Programs */}
+      {/* Method */}
       <section className="border-b border-border">
         <div className="mx-auto max-w-6xl px-6 py-20">
-          <div className="mb-12 flex items-end justify-between">
-            <div>
+          <div className="grid gap-12 md:grid-cols-2 md:gap-16 md:items-center">
+            <div className="relative order-2 md:order-1">
+              <div className="aspect-[4/5] overflow-hidden rounded-sm border border-border bg-secondary">
+                <img
+                  src={methodImg}
+                  alt={h.programsImageAlt}
+                  width={1024}
+                  height={1280}
+                  loading="lazy"
+                  className="h-full w-full object-cover"
+                />
+              </div>
+            </div>
+            <div className="order-1 md:order-2">
               <p className="text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">
                 {h.programsEyebrow}
               </p>
               <h2 className="mt-3 font-serif text-3xl md:text-4xl">{h.programsTitle}</h2>
+              <p className="mt-5 max-w-md text-base leading-relaxed text-muted-foreground">
+                {h.programsBody}
+              </p>
+              <ul className="mt-8 space-y-5">
+                {h.programsPillars.map((p) => (
+                  <li key={p.label} className="border-t border-border pt-4">
+                    <p className="font-serif text-lg text-foreground">{p.label}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">{p.desc}</p>
+                  </li>
+                ))}
+              </ul>
+              <Link
+                to="/courses"
+                className="mt-8 inline-flex text-sm font-medium text-accent hover:underline"
+              >
+                {h.programsAll}
+              </Link>
             </div>
-            <Link to="/courses" className="hidden text-sm text-muted-foreground hover:text-foreground md:inline-flex">
-              {h.programsAll}
-            </Link>
-          </div>
-          <div className="grid gap-px bg-border md:grid-cols-3">
-            {h.programs.map((p, i) => (
-              <div key={p.label} className="bg-background p-8">
-                <p className="font-serif text-sm text-muted-foreground">0{i + 1}</p>
-                <h3 className="mt-3 font-serif text-2xl">{p.label}</h3>
-                <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{p.desc}</p>
-              </div>
-            ))}
           </div>
         </div>
       </section>

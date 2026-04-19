@@ -24,13 +24,15 @@ export const translations = {
       heroQuote: '"A real classroom — just online."',
       heroAlt: "Student studying a language online by a sunlit window",
 
-      programsEyebrow: "Our programs",
-      programsTitle: "Three ways to learn.",
-      programsAll: "All courses →",
-      programs: [
-        { label: "Foundations", desc: "For complete beginners. Build a real base in vocabulary, grammar and pronunciation." },
-        { label: "Intensive", desc: "Our flagship 2–4 month course. Multi-teacher cohorts, live classes, real progress." },
-        { label: "Conversation", desc: "Speak from day one with classmates and native-speaking teachers across the globe." },
+      programsEyebrow: "Our approach",
+      programsTitle: "One method, done properly.",
+      programsBody: "There's no shortcut and no secret stack of products. There's just the Aura method — small live cohorts, multiple specialised teachers, and the patience to build a language properly over a few real months.",
+      programsAll: "See the English course →",
+      programsImageAlt: "A laptop, open notebook and cup of tea on a sunlit wooden desk",
+      programsPillars: [
+        { label: "Live", desc: "Every class on camera, in real time." },
+        { label: "Multi-teacher", desc: "Specialists for grammar, speaking, listening, reading." },
+        { label: "Intensive", desc: "Two to four months of focused work." },
       ],
 
       langsEyebrow: "Languages",
@@ -224,13 +226,15 @@ export const translations = {
       heroQuote: '«Настоящий класс — просто онлайн».',
       heroAlt: "Студентка изучает язык онлайн у солнечного окна",
 
-      programsEyebrow: "Наши программы",
-      programsTitle: "Три способа учиться.",
-      programsAll: "Все курсы →",
-      programs: [
-        { label: "Основы", desc: "Для начинающих с нуля. Закладываем настоящую базу в лексике, грамматике и произношении." },
-        { label: "Интенсив", desc: "Наш флагманский курс на 2–4 месяца. Несколько преподавателей, живые занятия, реальный прогресс." },
-        { label: "Разговорный", desc: "Говорите с первого дня с одногруппниками и носителями языка со всего мира." },
+      programsEyebrow: "Наш подход",
+      programsTitle: "Один метод, сделанный как надо.",
+      programsBody: "Здесь нет коротких путей и набора волшебных продуктов. Есть только метод Aura — небольшие живые группы, несколько преподавателей-специалистов и терпение, чтобы построить язык по-настоящему за несколько реальных месяцев.",
+      programsAll: "Посмотреть курс английского →",
+      programsImageAlt: "Ноутбук, открытая тетрадь и чашка чая на солнечном деревянном столе",
+      programsPillars: [
+        { label: "Вживую", desc: "Каждое занятие на камеру, в реальном времени." },
+        { label: "Несколько преподавателей", desc: "Специалисты по грамматике, разговору, аудированию и чтению." },
+        { label: "Интенсив", desc: "От двух до четырёх месяцев сосредоточенной работы." },
       ],
 
       langsEyebrow: "Языки",
