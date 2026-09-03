@@ -1,0 +1,3 @@
+[functions.manage-user]
+verify_jwt = true
+
