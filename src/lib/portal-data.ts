@@ -1,6 +1,31 @@
 export type UserRole = "student" | "teacher" | "admin";
 export type AttendanceStatus = "present" | "late" | "absent" | "excused";
 
+export type ScheduleSlot = {
+  id: string;
+  dayOfWeek: number;
+  startTime: string;
+  durationMinutes: number;
+};
+
+export const WEEKDAYS = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+];
+
+export function formatScheduleSlots(slots: ScheduleSlot[]) {
+  if (!slots.length) return "Schedule not set";
+  return [...slots]
+    .sort((a, b) => a.dayOfWeek - b.dayOfWeek || a.startTime.localeCompare(b.startTime))
+    .map((slot) => `${WEEKDAYS[slot.dayOfWeek].slice(0, 3)} · ${slot.startTime}`)
+    .join("  •  ");
+}
+
 export type PortalUser = {
   id: string;
   role: UserRole;
@@ -16,8 +41,29 @@ export type ClassRecord = {
   level: string;
   teacher: string;
   schedule: string;
+  scheduleSlots: ScheduleSlot[];
   students: number;
   color: string;
+};
+
+export type LessonAttendanceRecord = {
+  lessonId: string;
+  classId: string;
+  className: string;
+  level: string;
+  lessonTitle: string;
+  startsAt: string;
+  durationMinutes: number;
+  studentId: string;
+  studentName: string;
+  status: AttendanceStatus | null;
+};
+
+export type MonthlyClassworkRecord = {
+  classId: string;
+  studentId: string;
+  month: string;
+  score: number;
 };
 
 export type StudentRecord = {
@@ -81,6 +127,11 @@ export const demoClasses: ClassRecord[] = [
     level: "B2",
     teacher: "Elena Rossi",
     schedule: "Mon, Wed & Fri · 17:00",
+    scheduleSlots: [
+      { id: "b2-mon", dayOfWeek: 1, startTime: "17:00", durationMinutes: 60 },
+      { id: "b2-wed", dayOfWeek: 3, startTime: "17:00", durationMinutes: 60 },
+      { id: "b2-fri", dayOfWeek: 5, startTime: "17:00", durationMinutes: 60 },
+    ],
     students: 12,
     color: "#74a9d8",
   },
@@ -91,6 +142,10 @@ export const demoClasses: ClassRecord[] = [
     level: "A2",
     teacher: "Daniel Kim",
     schedule: "Tue & Thu · 19:00",
+    scheduleSlots: [
+      { id: "a2-tue", dayOfWeek: 2, startTime: "19:00", durationMinutes: 60 },
+      { id: "a2-thu", dayOfWeek: 4, startTime: "19:00", durationMinutes: 60 },
+    ],
     students: 9,
     color: "#8ec5a2",
   },
@@ -101,6 +156,12 @@ export const demoClasses: ClassRecord[] = [
     level: "C1",
     teacher: "Elena Rossi",
     schedule: "Weekdays · 09:00",
+    scheduleSlots: [1, 2, 3, 4, 5].map((dayOfWeek) => ({
+      id: `c1-${dayOfWeek}`,
+      dayOfWeek,
+      startTime: "09:00",
+      durationMinutes: 90,
+    })),
     students: 8,
     color: "#c39ad9",
   },
@@ -152,6 +213,43 @@ export const demoStudents: StudentRecord[] = [
     paidThrough: "Nov 30, 2026",
     status: "active",
   },
+];
+
+export const demoAttendanceRecords: LessonAttendanceRecord[] = [
+  ...demoStudents
+    .filter((student) => student.classId === "class-b2")
+    .map((student, index) => ({
+      lessonId: "lesson-b2-sep-2",
+      classId: "class-b2",
+      className: "English B2 · Spring",
+      level: "B2",
+      lessonTitle: "Conversation Lab",
+      startsAt: "2026-09-02T17:00:00+04:00",
+      durationMinutes: 60,
+      studentId: student.id,
+      studentName: student.name,
+      status: (["present", "present", "late"] as AttendanceStatus[])[index] ?? null,
+    })),
+  ...demoStudents
+    .filter((student) => student.classId === "class-a2")
+    .map((student) => ({
+      lessonId: "lesson-a2-sep-1",
+      classId: "class-a2",
+      className: "English A2 · Evening",
+      level: "A2",
+      lessonTitle: "Grammar Workshop",
+      startsAt: "2026-09-01T19:00:00+04:00",
+      durationMinutes: 60,
+      studentId: student.id,
+      studentName: student.name,
+      status: null,
+    })),
+];
+
+export const demoMonthlyClasswork: MonthlyClassworkRecord[] = [
+  { classId: "class-b2", studentId: "s1", month: "2026-09", score: 92 },
+  { classId: "class-b2", studentId: "s2", month: "2026-09", score: 84 },
+  { classId: "class-b2", studentId: "s3", month: "2026-09", score: 100 },
 ];
 
 export const demoTeachers: TeacherRecord[] = [

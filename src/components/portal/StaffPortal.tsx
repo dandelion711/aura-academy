@@ -13,9 +13,11 @@ import {
   MoreHorizontal,
   Pencil,
   Plus,
+  Save,
   Search,
   Send,
   ShieldCheck,
+  Trash2,
   UserPlus,
   Users,
 } from "lucide-react";
@@ -23,9 +25,17 @@ import { toast } from "sonner";
 import { useAuth } from "@/context/AuthProvider";
 import {
   demoClasses,
+  demoAttendanceRecords,
+  demoMonthlyClasswork,
   demoStudents,
   demoTeachers,
+  formatScheduleSlots,
+  WEEKDAYS,
+  type AttendanceStatus,
   type ClassRecord,
+  type LessonAttendanceRecord,
+  type MonthlyClassworkRecord,
+  type ScheduleSlot,
   type StudentRecord,
   type TeacherRecord,
 } from "@/lib/portal-data";
@@ -33,6 +43,9 @@ import {
   createClassRecord,
   createManagedAccount,
   loadStaffData,
+  saveAttendance,
+  saveMonthlyClasswork,
+  updateClassRecord,
   updateManagedAccount,
 } from "@/lib/portal-api";
 import { PortalShell, type PortalNavItem } from "./PortalShell";
@@ -110,15 +123,19 @@ function Metric({
   note,
   icon: Icon,
   tone,
+  onClick,
 }: {
   label: string;
   value: string;
   note: string;
   icon: typeof Users;
   tone: string;
+  onClick?: () => void;
 }) {
-  return (
-    <Panel>
+  const content = (
+    <Panel
+      className={onClick ? "h-full transition hover:-translate-y-0.5 hover:shadow-lg" : "h-full"}
+    >
       <div className="flex items-start justify-between">
         <span className={`flex h-10 w-10 items-center justify-center rounded-2xl ${tone}`}>
           <Icon className="h-5 w-5" />
@@ -130,6 +147,13 @@ function Metric({
       <p className="mt-3 text-[11px] text-emerald-600">{note}</p>
     </Panel>
   );
+  return onClick ? (
+    <button type="button" onClick={onClick} className="text-left">
+      {content}
+    </button>
+  ) : (
+    content
+  );
 }
 
 function Overview({
@@ -138,12 +162,14 @@ function Overview({
   classes,
   teachers,
   navigate,
+  openClass,
 }: {
   role: "teacher" | "admin";
   students: StudentRecord[];
   classes: ClassRecord[];
   teachers: TeacherRecord[];
   navigate: (id: string) => void;
+  openClass: (item: ClassRecord) => void;
 }) {
   const { user } = useAuth();
   return (
@@ -157,6 +183,42 @@ function Overview({
             : "Your classes are in good shape. Here’s what needs your attention today."
         }
       />
+      <Panel className="mb-5">
+        <div className="mb-5 flex items-center justify-between gap-4">
+          <div>
+            <p className="text-sm font-semibold">All your classes</p>
+            <p className="mt-1 text-xs text-slate-400">
+              Every class you teach or participate in, in one place.
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            onClick={() => navigate("classes")}
+            className="rounded-full border-white/80 bg-white/60"
+          >
+            <Plus className="mr-1 h-4 w-4" /> New class
+          </Button>
+        </div>
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {classes.map((item) => (
+            <button
+              type="button"
+              key={item.id}
+              onClick={() => openClass(item)}
+              className="group flex items-center gap-4 rounded-2xl bg-white/65 p-4 text-left transition hover:bg-white"
+            >
+              <span className="h-12 w-2 rounded-full" style={{ backgroundColor: item.color }} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold text-slate-800">
+                  {item.name}
+                </span>
+                <span className="mt-1 block truncate text-xs text-slate-400">{item.schedule}</span>
+              </span>
+              <ChevronRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-sky-600" />
+            </button>
+          ))}
+        </div>
+      </Panel>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Metric
           label="Active students"
@@ -171,6 +233,7 @@ function Overview({
           note="3 lessons today"
           icon={GraduationCap}
           tone="bg-violet-100 text-violet-700"
+          onClick={() => navigate("classes")}
         />
         <Metric
           label="Attendance this week"
@@ -178,13 +241,15 @@ function Overview({
           note="↑ 3.2% from last week"
           icon={CheckCircle2}
           tone="bg-emerald-100 text-emerald-700"
+          onClick={() => navigate("attendance")}
         />
         <Metric
-          label={role === "admin" ? "Teaching team" : "Work to review"}
+          label={role === "admin" ? "Teaching team" : "Assignments"}
           value={role === "admin" ? String(teachers.length) : "7"}
           note={role === "admin" ? "1 invitation pending" : "4 submitted today"}
           icon={role === "admin" ? ShieldCheck : BookOpenCheck}
           tone="bg-amber-100 text-amber-700"
+          onClick={() => navigate(role === "admin" ? "teachers" : "assignments")}
         />
       </div>
       <div className="mt-5 grid gap-5 xl:grid-cols-[1.2fr_.8fr]">
@@ -201,41 +266,46 @@ function Overview({
             <div className="flex items-center gap-2 text-sm text-slate-200">
               <Clock3 className="h-4 w-4" /> Today at 17:00
             </div>
-            <Button className="rounded-full bg-white text-[#173c5a] hover:bg-sky-50">
+            <Button
+              onClick={() => classes[0] && openClass(classes[0])}
+              className="rounded-full bg-white text-[#173c5a] hover:bg-sky-50"
+            >
               Open classroom <ChevronRight className="ml-1 h-4 w-4" />
             </Button>
           </div>
         </Panel>
-        <Panel>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-semibold">Needs attention</p>
-              <p className="mt-1 text-xs text-slate-400">Quick tasks for today</p>
+        <button type="button" onClick={() => navigate("review")} className="text-left">
+          <Panel className="h-full transition hover:-translate-y-0.5 hover:shadow-lg">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold">Needs attention</p>
+                <p className="mt-1 text-xs text-slate-400">Quick tasks for today</p>
+              </div>
+              <span className="rounded-full bg-red-100 px-2.5 py-1 text-[10px] font-semibold text-red-700">
+                3
+              </span>
             </div>
-            <span className="rounded-full bg-red-100 px-2.5 py-1 text-[10px] font-semibold text-red-700">
-              3
-            </span>
-          </div>
-          <div className="mt-5 space-y-3">
-            {[
-              ["Mark Monday’s attendance", "English A2"],
-              ["Review 4 submissions", "English B2"],
-              ["Payment note for Lucas", "Student record"],
-            ].map((item) => (
-              <button
-                key={item[0]}
-                className="flex w-full items-center gap-3 rounded-2xl bg-white/60 p-3 text-left hover:bg-white"
-              >
-                <span className="h-2 w-2 rounded-full bg-amber-400" />
-                <span className="flex-1">
-                  <span className="block text-xs font-medium text-slate-700">{item[0]}</span>
-                  <span className="mt-0.5 block text-[11px] text-slate-400">{item[1]}</span>
+            <div className="mt-5 space-y-3">
+              {[
+                ["Mark Monday’s attendance", "English A2"],
+                ["Review 4 submissions", "English B2"],
+                ["Payment note for Lucas", "Student record"],
+              ].map((item) => (
+                <span
+                  key={item[0]}
+                  className="flex w-full items-center gap-3 rounded-2xl bg-white/60 p-3 text-left hover:bg-white"
+                >
+                  <span className="h-2 w-2 rounded-full bg-amber-400" />
+                  <span className="flex-1">
+                    <span className="block text-xs font-medium text-slate-700">{item[0]}</span>
+                    <span className="mt-0.5 block text-[11px] text-slate-400">{item[1]}</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 text-slate-300" />
                 </span>
-                <ChevronRight className="h-4 w-4 text-slate-300" />
-              </button>
-            ))}
-          </div>
-        </Panel>
+              ))}
+            </div>
+          </Panel>
+        </button>
       </div>
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
         <Panel>
@@ -249,9 +319,11 @@ function Overview({
             </button>
           </div>
           {classes.slice(0, 3).map((item) => (
-            <div
+            <button
+              type="button"
+              onClick={() => openClass(item)}
               key={item.id}
-              className="flex items-center gap-4 border-b border-slate-100 py-3 last:border-0"
+              className="flex w-full items-center gap-4 border-b border-slate-100 py-3 text-left last:border-0"
             >
               <span className="h-10 w-2 rounded-full" style={{ backgroundColor: item.color }} />
               <div className="flex-1">
@@ -259,7 +331,8 @@ function Overview({
                 <p className="mt-0.5 text-xs text-slate-400">{item.schedule}</p>
               </div>
               <span className="text-xs text-slate-500">{item.students} students</span>
-            </div>
+              <ChevronRight className="h-4 w-4 text-slate-300" />
+            </button>
           ))}
         </Panel>
         <Panel>
@@ -300,25 +373,39 @@ function Overview({
 
 function ClassDialog({
   onSave,
+  initial,
+  trigger,
 }: {
   onSave: (value: Omit<ClassRecord, "id" | "students" | "teacher">) => Promise<void>;
+  initial?: ClassRecord;
+  trigger?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [slots, setSlots] = useState<ScheduleSlot[]>(
+    initial?.scheduleSlots.length
+      ? initial.scheduleSlots
+      : [{ id: crypto.randomUUID(), dayOfWeek: 1, startTime: "17:00", durationMinutes: 60 }],
+  );
+  const updateSlot = (id: string, value: Partial<ScheduleSlot>) => {
+    setSlots((items) => items.map((item) => (item.id === id ? { ...item, ...value } : item)));
+  };
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     setSaving(true);
     try {
+      const scheduleSlots = slots.map((slot) => ({ ...slot }));
       await onSave({
         name: String(form.get("name")),
         language: String(form.get("language")),
         level: String(form.get("level")),
-        schedule: String(form.get("schedule")),
+        schedule: formatScheduleSlots(scheduleSlots),
+        scheduleSlots,
         color: String(form.get("color")),
       });
       setOpen(false);
-      toast.success("Class created");
+      toast.success(initial ? "Class updated" : "Class created");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not create class");
     } finally {
@@ -328,52 +415,144 @@ function ClassDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button className="rounded-full bg-[#173c5a]">
-          <Plus className="mr-1 h-4 w-4" /> New class
-        </Button>
+        {trigger ?? (
+          <Button className="rounded-full bg-[#173c5a]">
+            <Plus className="mr-1 h-4 w-4" /> New class
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent className="rounded-[24px] sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="font-serif text-2xl font-normal">Create a class</DialogTitle>
+          <DialogTitle className="font-serif text-2xl font-normal">
+            {initial ? "Edit class" : "Create a class"}
+          </DialogTitle>
           <DialogDescription>
-            Set the course identity and its regular meeting rhythm.
+            Add each weekly lesson with its own day, start time, and duration.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="mt-3 grid gap-4">
           <div className="space-y-2">
             <Label>Class name</Label>
-            <Input name="name" required placeholder="English B1 · Autumn" className={fieldClass} />
+            <Input
+              name="name"
+              required
+              defaultValue={initial?.name}
+              placeholder="English B1 · Autumn"
+              className={fieldClass}
+            />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>Language</Label>
-              <Input name="language" required defaultValue="English" className={fieldClass} />
+              <Input
+                name="language"
+                required
+                defaultValue={initial?.language ?? "English"}
+                className={fieldClass}
+              />
             </div>
             <div className="space-y-2">
               <Label>Level</Label>
-              <Input name="level" required placeholder="B1" className={fieldClass} />
+              <Input
+                name="level"
+                required
+                defaultValue={initial?.level}
+                placeholder="B1"
+                className={fieldClass}
+              />
             </div>
           </div>
-          <div className="space-y-2">
-            <Label>Schedule</Label>
-            <Input
-              name="schedule"
-              required
-              placeholder="Mon & Wed · 17:00"
-              className={fieldClass}
-            />
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <Label>Weekly lessons</Label>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  setSlots((items) => [
+                    ...items,
+                    {
+                      id: crypto.randomUUID(),
+                      dayOfWeek:
+                        (items.at(-1)?.dayOfWeek ?? 0) === 6
+                          ? 0
+                          : (items.at(-1)?.dayOfWeek ?? 0) + 1,
+                      startTime: items.at(-1)?.startTime ?? "17:00",
+                      durationMinutes: 60,
+                    },
+                  ])
+                }
+                className="rounded-full text-sky-700"
+              >
+                <Plus className="mr-1 h-4 w-4" /> Add lesson
+              </Button>
+            </div>
+            {slots.map((slot, index) => (
+              <div key={slot.id} className="grid grid-cols-[1fr_110px_90px_36px] gap-2">
+                <Select
+                  value={String(slot.dayOfWeek)}
+                  onValueChange={(value) => updateSlot(slot.id, { dayOfWeek: Number(value) })}
+                >
+                  <SelectTrigger aria-label={`Lesson ${index + 1} day`} className={fieldClass}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {WEEKDAYS.map((day, dayIndex) => (
+                      <SelectItem key={day} value={String(dayIndex)}>
+                        {day}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Input
+                  aria-label={`Lesson ${index + 1} start time`}
+                  type="time"
+                  required
+                  value={slot.startTime}
+                  onChange={(event) => updateSlot(slot.id, { startTime: event.target.value })}
+                  className={fieldClass}
+                />
+                <Select
+                  value={String(slot.durationMinutes)}
+                  onValueChange={(value) => updateSlot(slot.id, { durationMinutes: Number(value) })}
+                >
+                  <SelectTrigger aria-label={`Lesson ${index + 1} duration`} className={fieldClass}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {[45, 60, 90, 120].map((minutes) => (
+                      <SelectItem key={minutes} value={String(minutes)}>
+                        {minutes}m
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  disabled={slots.length === 1}
+                  onClick={() => setSlots((items) => items.filter((item) => item.id !== slot.id))}
+                  aria-label={`Remove lesson ${index + 1}`}
+                  className="mt-0.5 rounded-xl text-slate-400 hover:text-red-600"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+            ))}
           </div>
           <div className="space-y-2">
             <Label>Class color</Label>
             <Input
               name="color"
               type="color"
-              defaultValue="#74a9d8"
+              defaultValue={initial?.color ?? "#74a9d8"}
               className={`${fieldClass} p-2`}
             />
           </div>
           <Button disabled={saving} className="mt-2 h-11 rounded-xl bg-[#173c5a]">
-            {saving ? "Creating…" : "Create class"}
+            {saving ? "Saving…" : initial ? "Save class" : "Create class"}
           </Button>
         </form>
       </DialogContent>
@@ -384,9 +563,16 @@ function ClassDialog({
 function ClassesView({
   classes,
   onCreate,
+  onOpen,
+  onUpdate,
 }: {
   classes: ClassRecord[];
   onCreate: (value: Omit<ClassRecord, "id" | "students" | "teacher">) => Promise<void>;
+  onOpen: (item: ClassRecord) => void;
+  onUpdate: (
+    item: ClassRecord,
+    value: Omit<ClassRecord, "id" | "students" | "teacher">,
+  ) => Promise<void>;
 }) {
   return (
     <>
@@ -408,10 +594,16 @@ function ClassesView({
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem>
-                    <Pencil className="mr-2 h-4 w-4" /> Edit details
-                  </DropdownMenuItem>
-                  <DropdownMenuItem>
+                  <ClassDialog
+                    initial={item}
+                    onSave={(value) => onUpdate(item, value)}
+                    trigger={
+                      <DropdownMenuItem onSelect={(event) => event.preventDefault()}>
+                        <Pencil className="mr-2 h-4 w-4" /> Edit details
+                      </DropdownMenuItem>
+                    }
+                  />
+                  <DropdownMenuItem onClick={() => onOpen(item)}>
                     <Users className="mr-2 h-4 w-4" /> Manage students
                   </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -424,7 +616,13 @@ function ClassesView({
             <p className="mt-3 text-sm text-slate-500">{item.schedule}</p>
             <div className="mt-7 flex items-center justify-between border-t border-slate-100 pt-4">
               <span className="text-xs text-slate-500">{item.students} students</span>
-              <button className="text-xs font-semibold text-sky-700">Open class →</button>
+              <button
+                type="button"
+                onClick={() => onOpen(item)}
+                className="text-xs font-semibold text-sky-700"
+              >
+                Open class →
+              </button>
             </div>
           </Panel>
         ))}
@@ -727,61 +925,517 @@ function TeachersView({
   );
 }
 
-function AttendanceManager({ students }: { students: StudentRecord[] }) {
-  const [statuses, setStatuses] = useState<Record<string, string>>({
-    s1: "present",
-    s2: "present",
-    s3: "late",
-    s4: "excused",
-    s5: "present",
-  });
+function lessonDate(value: string) {
+  return new Intl.DateTimeFormat("en", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(new Date(value));
+}
+
+function StatusButtons({
+  status,
+  onChange,
+}: {
+  status: AttendanceStatus | null;
+  onChange: (status: AttendanceStatus) => void;
+}) {
+  const options: AttendanceStatus[] = ["present", "late", "absent", "excused"];
+  return (
+    <div className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1">
+      {options.map((option) => (
+        <button
+          type="button"
+          key={option}
+          onClick={() => onChange(option)}
+          className={`rounded-lg px-2 py-2 text-[10px] font-semibold capitalize transition-colors ${status === option ? (option === "present" ? "bg-emerald-500 text-white" : option === "late" ? "bg-amber-400 text-white" : option === "absent" ? "bg-red-500 text-white" : "bg-sky-500 text-white") : "text-slate-500"}`}
+        >
+          {option}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function LessonRegister({
+  records,
+  onSave,
+}: {
+  records: LessonAttendanceRecord[];
+  onSave: (lessonId: string, statuses: Record<string, AttendanceStatus>) => Promise<void>;
+}) {
+  const [statuses, setStatuses] = useState<Record<string, AttendanceStatus>>(
+    () =>
+      Object.fromEntries(
+        records.filter((item) => item.status).map((item) => [item.studentId, item.status]),
+      ) as Record<string, AttendanceStatus>,
+  );
+  const [saving, setSaving] = useState(false);
+  const complete = records.every((item) => statuses[item.studentId]);
+  const submit = async () => {
+    if (!complete) return toast.error("Choose a status for every student");
+    setSaving(true);
+    try {
+      await onSave(records[0].lessonId, statuses);
+      toast.success("Attendance saved");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save attendance");
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <Panel>
+      <div className="mb-4 flex items-center justify-between gap-3 border-b border-slate-100 pb-4">
+        <div>
+          <p className="text-sm font-semibold">{records[0].lessonTitle}</p>
+          <p className="mt-1 text-xs text-slate-400">
+            {lessonDate(records[0].startsAt)} · {records[0].level} · {records.length} students
+          </p>
+        </div>
+        <Button disabled={saving} onClick={submit} className="rounded-full bg-[#173c5a]">
+          <Save className="mr-1 h-4 w-4" /> {saving ? "Saving…" : "Save register"}
+        </Button>
+      </div>
+      {records.map((record) => (
+        <div
+          key={record.studentId}
+          className="flex flex-col gap-3 border-b border-slate-100 py-4 last:border-0 last:pb-0 sm:flex-row sm:items-center"
+        >
+          <div className="flex flex-1 items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold">
+              {record.studentName
+                .split(" ")
+                .map((word) => word[0])
+                .join("")}
+            </span>
+            <div>
+              <p className="text-sm font-medium">{record.studentName}</p>
+              <p className="text-xs text-slate-400">
+                {record.level} · {lessonDate(record.startsAt)}
+              </p>
+            </div>
+          </div>
+          <StatusButtons
+            status={statuses[record.studentId] ?? null}
+            onChange={(status) =>
+              setStatuses((value) => ({ ...value, [record.studentId]: status }))
+            }
+          />
+        </div>
+      ))}
+    </Panel>
+  );
+}
+
+function AttendanceManager({
+  records,
+  onSave,
+}: {
+  records: LessonAttendanceRecord[];
+  onSave: (lessonId: string, statuses: Record<string, AttendanceStatus>) => Promise<void>;
+}) {
+  const lessonGroups = useMemo(() => {
+    const groups = new Map<string, LessonAttendanceRecord[]>();
+    records.forEach((record) =>
+      groups.set(record.lessonId, [...(groups.get(record.lessonId) ?? []), record]),
+    );
+    return [...groups.values()].sort(
+      (a, b) => new Date(b[0].startsAt).getTime() - new Date(a[0].startsAt).getTime(),
+    );
+  }, [records]);
+  const [selectedLesson, setSelectedLesson] = useState(lessonGroups[0]?.[0].lessonId ?? "");
+  const selected =
+    lessonGroups.find((group) => group[0].lessonId === selectedLesson) ?? lessonGroups[0];
   return (
     <>
       <PageHeader
-        eyebrow="Today · Conversation Lab"
-        title="Mark attendance"
-        body="Choose a status for every student, then save the lesson register."
+        eyebrow="Lesson history"
+        title="Attendance"
+        body="Completed lessons appear here automatically from the database. Open any dated register to edit every student."
+      />
+      {lessonGroups.length ? (
+        <div className="grid gap-5 xl:grid-cols-[320px_1fr]">
+          <Panel className="h-fit">
+            <p className="mb-4 text-sm font-semibold">Completed lessons</p>
+            <div className="space-y-2">
+              {lessonGroups.map((group) => {
+                const lesson = group[0];
+                const unmarked = group.filter((item) => !item.status).length;
+                return (
+                  <button
+                    type="button"
+                    key={lesson.lessonId}
+                    onClick={() => setSelectedLesson(lesson.lessonId)}
+                    className={`w-full rounded-2xl p-3 text-left transition ${selected?.[0].lessonId === lesson.lessonId ? "bg-[#173c5a] text-white" : "bg-white/60 hover:bg-white"}`}
+                  >
+                    <span className="block text-xs font-semibold">{lesson.className}</span>
+                    <span
+                      className={`mt-1 block text-[11px] ${selected?.[0].lessonId === lesson.lessonId ? "text-sky-200" : "text-slate-400"}`}
+                    >
+                      {lessonDate(lesson.startsAt)} · Level {lesson.level}
+                    </span>
+                    <span
+                      className={`mt-2 block text-[10px] ${unmarked ? "text-amber-500" : "text-emerald-500"}`}
+                    >
+                      {unmarked ? `${unmarked} unmarked` : "Register complete"}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </Panel>
+          {selected && (
+            <LessonRegister key={selected[0].lessonId} records={selected} onSave={onSave} />
+          )}
+        </div>
+      ) : (
+        <Panel>
+          <p className="text-sm font-semibold">No completed lessons yet</p>
+          <p className="mt-2 text-sm text-slate-500">
+            Registers will appear automatically when a scheduled lesson has finished.
+          </p>
+        </Panel>
+      )}
+    </>
+  );
+}
+
+function PerformanceEditor({
+  classRecord,
+  students,
+  records,
+  onSave,
+}: {
+  classRecord: ClassRecord;
+  students: StudentRecord[];
+  records: MonthlyClassworkRecord[];
+  onSave: (studentId: string, month: string, score: number) => Promise<void>;
+}) {
+  const [month, setMonth] = useState("2026-09");
+  const [editing, setEditing] = useState<string | null>(null);
+  const scoreFor = (studentId: string) =>
+    records.find(
+      (record) =>
+        record.classId === classRecord.id &&
+        record.studentId === studentId &&
+        record.month === month,
+    )?.score;
+  const save = async (studentId: string, score: number) => {
+    if (!Number.isFinite(score) || score < 0 || score > 100) {
+      return toast.error("Classwork must be between 0 and 100");
+    }
+    try {
+      await onSave(studentId, month, score);
+      setEditing(null);
+      toast.success("Monthly classwork saved");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save classwork");
+    }
+  };
+  return (
+    <Panel>
+      <div className="mb-5 flex flex-col justify-between gap-3 border-b border-slate-100 pb-5 sm:flex-row sm:items-end">
+        <div>
+          <p className="text-sm font-semibold">Monthly classwork</p>
+          <p className="mt-1 text-xs text-slate-400">
+            Required once per month for every student in {classRecord.name}.
+          </p>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="classwork-month" className="text-[11px] text-slate-500">
+            Month
+          </Label>
+          <Input
+            id="classwork-month"
+            type="month"
+            value={month}
+            onChange={(event) => setMonth(event.target.value)}
+            className={`${fieldClass} w-44`}
+          />
+        </div>
+      </div>
+      {students.map((student) => (
+        <div
+          key={student.id}
+          className="flex flex-col gap-3 border-b border-slate-100 py-4 last:border-0 last:pb-0 sm:flex-row sm:items-center"
+        >
+          <div className="flex-1">
+            <p className="text-sm font-medium">{student.name}</p>
+            <p className="mt-1 text-xs text-slate-400">
+              {scoreFor(student.id) === undefined
+                ? "Not completed"
+                : `${scoreFor(student.id)}% saved`}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            {editing === student.id && (
+              <Input
+                autoFocus
+                aria-label={`${student.name} classwork score`}
+                type="number"
+                min={0}
+                max={100}
+                defaultValue={scoreFor(student.id) ?? ""}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") save(student.id, Number(event.currentTarget.value));
+                }}
+                className={`${fieldClass} w-24`}
+              />
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => save(student.id, 100)}
+              className="rounded-full"
+            >
+              100%
+            </Button>
+            <Button
+              type="button"
+              variant={editing === student.id ? "default" : "outline"}
+              onClick={(event) => {
+                if (editing === student.id) {
+                  const input = event.currentTarget.parentElement?.querySelector("input");
+                  if (input) save(student.id, Number(input.value));
+                } else {
+                  setEditing(student.id);
+                }
+              }}
+              className={editing === student.id ? "rounded-full bg-[#173c5a]" : "rounded-full"}
+            >
+              {editing === student.id ? "Save" : "Other"}
+            </Button>
+          </div>
+        </div>
+      ))}
+    </Panel>
+  );
+}
+
+function ClassWorkspace({
+  classRecord,
+  students,
+  attendanceRecords,
+  classworkRecords,
+  tab,
+  onTab,
+  onUpdate,
+  onSaveAttendance,
+  onSaveClasswork,
+  manageStudents,
+  onEditStudent,
+}: {
+  classRecord: ClassRecord;
+  students: StudentRecord[];
+  attendanceRecords: LessonAttendanceRecord[];
+  classworkRecords: MonthlyClassworkRecord[];
+  tab: string;
+  onTab: (tab: string) => void;
+  onUpdate: (value: Omit<ClassRecord, "id" | "students" | "teacher">) => Promise<void>;
+  onSaveAttendance: (lessonId: string, statuses: Record<string, AttendanceStatus>) => Promise<void>;
+  onSaveClasswork: (studentId: string, month: string, score: number) => Promise<void>;
+  manageStudents: () => void;
+  onEditStudent: (item: StudentRecord, value: { name: string; email: string }) => Promise<void>;
+}) {
+  const classStudents = students.filter((student) => student.classId === classRecord.id);
+  const classAttendance = attendanceRecords.filter((item) => item.classId === classRecord.id);
+  return (
+    <>
+      <PageHeader
+        eyebrow={`${classRecord.language} · ${classRecord.level}`}
+        title={classRecord.name}
+        body={`${classRecord.teacher} · ${classRecord.schedule}`}
         action={
-          <Button
-            onClick={() => toast.success("Attendance saved")}
-            className="rounded-full bg-[#173c5a]"
-          >
-            Save attendance
-          </Button>
+          <ClassDialog
+            initial={classRecord}
+            onSave={onUpdate}
+            trigger={
+              <Button variant="outline" className="rounded-full border-white/80 bg-white/60">
+                <Pencil className="mr-1 h-4 w-4" /> Edit class
+              </Button>
+            }
+          />
         }
       />
-      <Panel>
-        {students.map((student) => (
-          <div
-            key={student.id}
-            className="flex flex-col gap-3 border-b border-slate-100 py-4 first:pt-0 last:border-0 last:pb-0 sm:flex-row sm:items-center"
+      <div className="mb-5 flex flex-wrap gap-2">
+        {["overview", "attendance", "performance", "assignments"].map((item) => (
+          <Button
+            type="button"
+            key={item}
+            variant={tab === item ? "default" : "outline"}
+            onClick={() => onTab(item)}
+            className={
+              tab === item ? "rounded-full bg-[#173c5a] capitalize" : "rounded-full capitalize"
+            }
           >
-            <div className="flex flex-1 items-center gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold">
-                {student.name
-                  .split(" ")
-                  .map((word) => word[0])
-                  .join("")}
-              </span>
-              <div>
-                <p className="text-sm font-medium">{student.name}</p>
-                <p className="text-xs text-slate-400">{student.level}</p>
+            {item}
+          </Button>
+        ))}
+      </div>
+      {tab === "overview" ? (
+        <div className="grid gap-5 xl:grid-cols-[.8fr_1.2fr]">
+          <div className="space-y-5">
+            <Panel>
+              <p className="text-sm font-semibold">Weekly schedule</p>
+              <div className="mt-4 space-y-2">
+                {classRecord.scheduleSlots.map((slot) => (
+                  <div
+                    key={slot.id}
+                    className="flex items-center justify-between rounded-2xl bg-white/60 p-3"
+                  >
+                    <span className="text-sm font-medium">{WEEKDAYS[slot.dayOfWeek]}</span>
+                    <span className="text-xs text-slate-500">
+                      {slot.startTime} · {slot.durationMinutes} min
+                    </span>
+                  </div>
+                ))}
               </div>
+            </Panel>
+            <Panel>
+              <p className="text-sm font-semibold">Course details</p>
+              <dl className="mt-4 grid grid-cols-2 gap-4 text-sm">
+                <div>
+                  <dt className="text-xs text-slate-400">Language</dt>
+                  <dd className="mt-1">{classRecord.language}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-slate-400">Level</dt>
+                  <dd className="mt-1">{classRecord.level}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-slate-400">Teacher</dt>
+                  <dd className="mt-1">{classRecord.teacher}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-slate-400">Students</dt>
+                  <dd className="mt-1">{classStudents.length}</dd>
+                </div>
+              </dl>
+            </Panel>
+          </div>
+          <Panel>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold">Students</p>
+                <p className="mt-1 text-xs text-slate-400">Membership and progress at a glance.</p>
+              </div>
+              <Button variant="outline" className="rounded-full" onClick={manageStudents}>
+                Manage
+              </Button>
             </div>
-            <div className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1">
-              {["present", "late", "absent", "excused"].map((status) => (
-                <button
-                  key={status}
-                  onClick={() => setStatuses((value) => ({ ...value, [student.id]: status }))}
-                  className={`rounded-lg px-2 py-2 text-[10px] font-semibold capitalize transition-colors ${statuses[student.id] === status ? (status === "present" ? "bg-emerald-500 text-white" : status === "late" ? "bg-amber-400 text-white" : status === "absent" ? "bg-red-500 text-white" : "bg-sky-500 text-white") : "text-slate-500"}`}
+            <div className="mt-4">
+              {classStudents.map((student) => (
+                <div
+                  key={student.id}
+                  className="flex items-center gap-3 border-b border-slate-100 py-4 last:border-0"
                 >
-                  {status}
-                </button>
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-100 text-[11px] font-semibold text-sky-700">
+                    {student.name
+                      .split(" ")
+                      .map((word) => word[0])
+                      .join("")}
+                  </span>
+                  <div className="flex-1">
+                    <p className="text-sm font-medium">{student.name}</p>
+                    <p className="text-xs text-slate-400">{student.email}</p>
+                  </div>
+                  <span className="text-xs text-slate-500">Paid through {student.paidThrough}</span>
+                  <AccountDialog
+                    role="student"
+                    classes={[classRecord]}
+                    initial={student}
+                    onSave={(value) => onEditStudent(student, value)}
+                  />
+                </div>
               ))}
             </div>
-          </div>
+          </Panel>
+        </div>
+      ) : tab === "attendance" ? (
+        classAttendance.length ? (
+          <AttendanceManager records={classAttendance} onSave={onSaveAttendance} />
+        ) : (
+          <Panel>
+            <p className="text-sm font-semibold">No completed lessons yet</p>
+            <p className="mt-2 text-sm text-slate-500">
+              The first register will appear after this class completes a lesson.
+            </p>
+          </Panel>
+        )
+      ) : tab === "performance" ? (
+        <PerformanceEditor
+          classRecord={classRecord}
+          students={classStudents}
+          records={classworkRecords}
+          onSave={onSaveClasswork}
+        />
+      ) : (
+        <AssignmentManager />
+      )}
+    </>
+  );
+}
+
+function ReviewWorkspace({ navigate }: { navigate: (id: string) => void }) {
+  const work = [
+    {
+      title: "Homework to grade",
+      value: "4",
+      note: "English B2 · submitted today",
+      action: "assignments",
+      icon: BookOpenCheck,
+      items: ["The city I would build · 4 ungraded", "Listening journal · 3 submitted"],
+    },
+    {
+      title: "Attendance to complete",
+      value: "1",
+      note: "English A2 · Sep 1",
+      action: "attendance",
+      icon: CheckCircle2,
+      items: ["Grammar Workshop · 1 unmarked", "Conversation Lab · complete"],
+    },
+    {
+      title: "Monthly performance",
+      value: "5",
+      note: "Students still need September classwork",
+      action: "classes",
+      icon: BarChart3,
+      items: ["English A2 · 1 missing", "English C1 · 4 missing"],
+    },
+  ];
+  return (
+    <>
+      <PageHeader
+        eyebrow="Teacher inbox"
+        title="Needs attention"
+        body="One workspace for everything that still needs grading, checking, or completion."
+      />
+      <div className="grid gap-5 lg:grid-cols-3">
+        {work.map(({ title, value, note, action, items, icon: Icon }) => (
+          <button type="button" key={title} onClick={() => navigate(action)} className="text-left">
+            <Panel className="h-full transition hover:-translate-y-0.5 hover:shadow-lg">
+              <div className="flex items-start justify-between">
+                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
+                  <Icon className="h-5 w-5" />
+                </span>
+                <ChevronRight className="h-4 w-4 text-slate-300" />
+              </div>
+              <p className="mt-6 text-3xl font-light">{value}</p>
+              <p className="mt-1 text-sm font-semibold">{title}</p>
+              <p className="mt-3 text-xs leading-5 text-slate-400">{note}</p>
+              <div className="mt-5 space-y-2 border-t border-slate-100 pt-4">
+                {items.map((item) => (
+                  <p key={item} className="flex items-center gap-2 text-xs text-slate-600">
+                    <span className="h-1.5 w-1.5 rounded-full bg-amber-400" /> {item}
+                  </p>
+                ))}
+              </div>
+            </Panel>
+          </button>
         ))}
-      </Panel>
+      </div>
     </>
   );
 }
@@ -916,6 +1570,10 @@ export function StaffPortal() {
   const [classes, setClasses] = useState(demoClasses);
   const [students, setStudents] = useState(demoStudents);
   const [teachers, setTeachers] = useState(demoTeachers);
+  const [attendanceRecords, setAttendanceRecords] = useState(demoAttendanceRecords);
+  const [monthlyClasswork, setMonthlyClasswork] = useState(demoMonthlyClasswork);
+  const [selectedClassId, setSelectedClassId] = useState(demoClasses[0].id);
+  const [classTab, setClassTab] = useState("overview");
   useEffect(() => {
     loadStaffData()
       .then((data) => {
@@ -923,6 +1581,8 @@ export function StaffPortal() {
         setClasses(data.classes);
         setStudents(data.students);
         setTeachers(data.teachers);
+        setAttendanceRecords(data.attendanceRecords);
+        setMonthlyClasswork(data.monthlyClasswork);
       })
       .catch((error) => toast.error("Could not load portal data", { description: error.message }));
   }, []);
@@ -942,6 +1602,47 @@ export function StaffPortal() {
     setClasses((items) => [
       ...items,
       { ...value, id: result.id, students: 0, teacher: user!.name },
+    ]);
+  };
+  const editClass = async (
+    item: ClassRecord,
+    value: Omit<ClassRecord, "id" | "students" | "teacher">,
+  ) => {
+    const updated = { ...item, ...value };
+    await updateClassRecord(updated, user!.id);
+    setClasses((items) => items.map((current) => (current.id === item.id ? updated : current)));
+  };
+  const openClass = (item: ClassRecord, tab = "overview") => {
+    setSelectedClassId(item.id);
+    setClassTab(tab);
+    setActive("class");
+  };
+  const saveLessonAttendance = async (
+    lessonId: string,
+    statuses: Record<string, AttendanceStatus>,
+  ) => {
+    await saveAttendance(lessonId, statuses, user!.id);
+    setAttendanceRecords((records) =>
+      records.map((record) =>
+        record.lessonId === lessonId
+          ? { ...record, status: statuses[record.studentId] ?? record.status }
+          : record,
+      ),
+    );
+  };
+  const saveClassworkScore = async (
+    classId: string,
+    studentId: string,
+    month: string,
+    score: number,
+  ) => {
+    await saveMonthlyClasswork(classId, studentId, month, score, user!.id);
+    setMonthlyClasswork((records) => [
+      ...records.filter(
+        (record) =>
+          !(record.classId === classId && record.studentId === studentId && record.month === month),
+      ),
+      { classId, studentId, month, score },
     ]);
   };
   const createStudent = async (value: {
@@ -1033,9 +1734,15 @@ export function StaffPortal() {
         classes={classes}
         teachers={teachers}
         navigate={setActive}
+        openClass={openClass}
       />
     ) : active === "classes" ? (
-      <ClassesView classes={classes} onCreate={createClass} />
+      <ClassesView
+        classes={classes}
+        onCreate={createClass}
+        onOpen={openClass}
+        onUpdate={editClass}
+      />
     ) : active === "students" ? (
       <StudentsView
         students={students}
@@ -1051,9 +1758,29 @@ export function StaffPortal() {
         onEdit={editTeacher}
       />
     ) : active === "attendance" ? (
-      <AttendanceManager students={students} />
+      <AttendanceManager records={attendanceRecords} onSave={saveLessonAttendance} />
     ) : active === "assignments" ? (
       <AssignmentManager />
+    ) : active === "review" ? (
+      <ReviewWorkspace navigate={setActive} />
+    ) : active === "class" ? (
+      <ClassWorkspace
+        classRecord={classes.find((item) => item.id === selectedClassId) ?? classes[0]}
+        students={students}
+        attendanceRecords={attendanceRecords}
+        classworkRecords={monthlyClasswork}
+        tab={classTab}
+        onTab={setClassTab}
+        onUpdate={(value) =>
+          editClass(classes.find((item) => item.id === selectedClassId) ?? classes[0], value)
+        }
+        onSaveAttendance={saveLessonAttendance}
+        onSaveClasswork={(studentId, month, score) =>
+          saveClassworkScore(selectedClassId, studentId, month, score)
+        }
+        manageStudents={() => setActive("students")}
+        onEditStudent={editStudent}
+      />
     ) : (
       <AnnouncementManager />
     );

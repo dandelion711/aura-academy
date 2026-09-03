@@ -84,10 +84,15 @@ Deno.serve(async (request) => {
       if (body.classId) {
         const { data: managedClass } = await adminClient
           .from("classes")
-          .select("teacher_id")
+          .select("teacher_id,class_teachers(teacher_id)")
           .eq("id", body.classId)
           .single();
-        if (caller.role !== "admin" && managedClass?.teacher_id !== authData.user.id) {
+        const teacherParticipates =
+          managedClass?.teacher_id === authData.user.id ||
+          managedClass?.class_teachers?.some(
+            (membership: { teacher_id: string }) => membership.teacher_id === authData.user.id,
+          );
+        if (caller.role !== "admin" && !teacherParticipates) {
           await adminClient.auth.admin.deleteUser(data.user.id);
           return response({ error: "You can only add students to your own classes" }, 403);
         }
@@ -113,15 +118,22 @@ Deno.serve(async (request) => {
     if (caller.role === "teacher") {
       const { data: memberships } = await adminClient
         .from("class_enrollments")
-        .select("classes!inner(teacher_id)")
+        .select("classes!inner(teacher_id,class_teachers(teacher_id))")
         .eq("student_id", body.userId);
       const typedMemberships = memberships as unknown as
         | {
-            classes: { teacher_id: string } | null;
+            classes: {
+              teacher_id: string;
+              class_teachers: { teacher_id: string }[];
+            } | null;
           }[]
         | null;
       const manageable = typedMemberships?.some(
-        (membership) => membership.classes?.teacher_id === authData.user.id,
+        (membership) =>
+          membership.classes?.teacher_id === authData.user.id ||
+          membership.classes?.class_teachers.some(
+            (teacher) => teacher.teacher_id === authData.user.id,
+          ),
       );
       if (!manageable)
         return response({ error: "This student is not in one of your classes" }, 403);
