@@ -26,6 +26,7 @@ import { createHomeworkRecords, loadAnnouncements } from "@/lib/portal-workflows
 import { PortalShell, type PortalNavItem } from "./PortalShell";
 import { AttendanceCalendar } from "./AttendanceCalendar";
 import { StudentHomeworkHistory } from "./HomeworkTracker";
+import { ExpandableDataSection } from "./ExpandableDataSection";
 import { Button } from "@/components/ui/button";
 
 const nav: PortalNavItem[] = [
@@ -357,31 +358,41 @@ function AttendanceView() {
           </div>
         </Tile>
       </div>
-      <Tile className="mt-5">
-        <div className="mb-3 flex items-center justify-between">
-          <p className="text-sm font-semibold">Lesson history</p>
-          <button className="text-xs font-medium text-sky-700">Download report</button>
-        </div>
-        {attendanceHistory.map((row) => (
-          <div
-            key={`${row.date}-${row.lesson}`}
-            className="grid grid-cols-[72px_1fr_auto] items-center gap-3 border-b border-slate-100 py-4 last:border-0"
-          >
-            <span className="text-xs text-slate-400">{row.date}</span>
-            <span className="text-sm text-slate-700">{row.lesson}</span>
-            <span
-              className={`rounded-full px-3 py-1 text-[10px] font-semibold uppercase ${statusStyle[row.status]}`}
-            >
-              {row.status}
-            </span>
+      <ExpandableDataSection
+        title="Lesson history"
+        description="Attendance status by class date"
+        total={attendanceHistory.length}
+        initialCount={5}
+        className="mt-5"
+        renderContent={(visibleCount) => (
+          <div>
+            {attendanceHistory.slice(0, visibleCount).map((row) => (
+              <div
+                key={`${row.date}-${row.lesson}`}
+                className="grid grid-cols-[72px_1fr_auto] items-center gap-3 border-b border-slate-100 py-4 last:border-0"
+              >
+                <span className="text-xs text-slate-400">{row.date}</span>
+                <span className="text-sm text-slate-700">{row.lesson}</span>
+                <span
+                  className={`rounded-full px-3 py-1 text-[10px] font-semibold uppercase ${statusStyle[row.status]}`}
+                >
+                  {row.status}
+                </span>
+              </div>
+            ))}
           </div>
-        ))}
-      </Tile>
+        )}
+      />
     </>
   );
 }
 
 function BillingView() {
+  const paymentHistory = [
+    ["Aug 28, 2026", "September tuition · 12 lessons", "$336.00"],
+    ["Jul 29, 2026", "August tuition · 12 lessons", "$336.00"],
+    ["Jun 30, 2026", "July tuition · 8 lessons", "$224.00"],
+  ];
   return (
     <>
       <Header
@@ -411,26 +422,27 @@ function BillingView() {
           </span>
         </Tile>
       </div>
-      <Tile className="mt-5">
-        <div className="mb-4 flex items-center justify-between">
-          <p className="text-sm font-semibold">Payment history</p>
-          <button className="text-xs font-medium text-sky-700">Manage billing</button>
-        </div>
-        {[
-          ["Aug 28, 2026", "September tuition · 12 lessons", "$336.00"],
-          ["Jul 29, 2026", "August tuition · 12 lessons", "$336.00"],
-          ["Jun 30, 2026", "July tuition · 8 lessons", "$224.00"],
-        ].map((payment) => (
-          <div
-            key={payment[0]}
-            className="grid grid-cols-[100px_1fr_auto] items-center gap-4 border-b border-slate-100 py-4 last:border-0"
-          >
-            <span className="text-xs text-slate-400">{payment[0]}</span>
-            <span className="text-sm text-slate-700">{payment[1]}</span>
-            <span className="text-sm font-medium text-slate-900">{payment[2]}</span>
+      <ExpandableDataSection
+        title="Payment history"
+        description="Tuition payments and covered lessons"
+        total={paymentHistory.length}
+        initialCount={3}
+        className="mt-5"
+        renderContent={(visibleCount) => (
+          <div>
+            {paymentHistory.slice(0, visibleCount).map((payment) => (
+              <div
+                key={payment[0]}
+                className="grid grid-cols-[100px_1fr_auto] items-center gap-4 border-b border-slate-100 py-4 last:border-0"
+              >
+                <span className="text-xs text-slate-400">{payment[0]}</span>
+                <span className="text-sm text-slate-700">{payment[1]}</span>
+                <span className="text-sm font-medium text-slate-900">{payment[2]}</span>
+              </div>
+            ))}
           </div>
-        ))}
-      </Tile>
+        )}
+      />
     </>
   );
 }
@@ -529,32 +541,40 @@ function AnnouncementsView() {
         title="Announcements"
         body="Updates from your teachers and the Aura team."
       />
-      <div className="space-y-4">
-        {studentAnnouncements.map((post, index) => (
-          <Tile key={post.id}>
-            <div className="flex gap-4">
-              <span
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${index === 0 ? "bg-orange-100 text-orange-700" : index === 1 ? "bg-sky-100 text-sky-700" : "bg-violet-100 text-violet-700"}`}
-              >
-                {index === 0 ? <Megaphone className="h-5 w-5" /> : <Bell className="h-5 w-5" />}
-              </span>
-              <div>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <h2 className="text-sm font-semibold text-slate-800">{post.title}</h2>
-                  <span className="text-[11px] text-slate-400">
-                    {new Date(post.createdAt).toLocaleDateString("en", {
-                      month: "short",
-                      day: "numeric",
-                    })}
+      <ExpandableDataSection
+        title="Updates"
+        description="Messages from your teachers and Aura team"
+        total={studentAnnouncements.length}
+        initialCount={4}
+        renderContent={(visibleCount) => (
+          <div className="space-y-3 pt-2">
+            {studentAnnouncements.slice(0, visibleCount).map((post, index) => (
+              <div key={post.id} className="rounded-2xl border border-white bg-white/55 p-5">
+                <div className="flex gap-4">
+                  <span
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${index === 0 ? "bg-orange-100 text-orange-700" : index === 1 ? "bg-sky-100 text-sky-700" : "bg-violet-100 text-violet-700"}`}
+                  >
+                    {index === 0 ? <Megaphone className="h-5 w-5" /> : <Bell className="h-5 w-5" />}
                   </span>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <h2 className="text-sm font-semibold text-slate-800">{post.title}</h2>
+                      <span className="text-[11px] text-slate-400">
+                        {new Date(post.createdAt).toLocaleDateString("en", {
+                          month: "short",
+                          day: "numeric",
+                        })}
+                      </span>
+                    </div>
+                    <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">{post.body}</p>
+                    <p className="mt-4 text-xs font-medium text-sky-700">{post.author}</p>
+                  </div>
                 </div>
-                <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">{post.body}</p>
-                <p className="mt-4 text-xs font-medium text-sky-700">{post.author}</p>
               </div>
-            </div>
-          </Tile>
-        ))}
-      </div>
+            ))}
+          </div>
+        )}
+      />
     </>
   );
 }

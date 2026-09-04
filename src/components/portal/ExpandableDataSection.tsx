@@ -1,0 +1,85 @@
+import { useState, type ReactNode } from "react";
+import { ChevronDown, Database, LoaderCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+
+export function ExpandableDataSection({
+  title,
+  description,
+  total,
+  initialCount = 5,
+  pageSize = 5,
+  emptyLabel = "No records yet",
+  renderContent,
+  className = "",
+}: {
+  title: string;
+  description?: string;
+  total: number;
+  initialCount?: number;
+  pageSize?: number;
+  emptyLabel?: string;
+  renderContent: (visibleCount: number) => ReactNode;
+  className?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(initialCount);
+  const shown = Math.min(visibleCount, total);
+
+  return (
+    <Collapsible
+      open={open}
+      onOpenChange={(nextOpen) => {
+        setOpen(nextOpen);
+        if (!nextOpen) setVisibleCount(initialCount);
+      }}
+      className={`portal-card overflow-hidden rounded-[26px] ${className}`}
+    >
+      <CollapsibleTrigger asChild>
+        <button type="button" className="group flex w-full items-center gap-4 p-5 text-left sm:p-6">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
+            <Database className="h-4.5 w-4.5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold text-slate-800">{title}</span>
+            {description && (
+              <span className="mt-1 block text-xs text-slate-400">{description}</span>
+            )}
+          </span>
+          <span className="rounded-full bg-white/80 px-2.5 py-1 text-[10px] font-semibold text-slate-500">
+            {total}
+          </span>
+          <ChevronDown
+            className={`h-4 w-4 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`}
+          />
+        </button>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        {open && (
+          <div className="border-t border-slate-100 px-5 pb-5 sm:px-6 sm:pb-6">
+            {total ? (
+              <>
+                <div className="pt-2">{renderContent(shown)}</div>
+                {shown < total && (
+                  <div className="border-t border-slate-100 pt-4 text-center">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setVisibleCount((count) => Math.min(count + pageSize, total))}
+                      className="rounded-full bg-white/70"
+                    >
+                      <LoaderCircle className="mr-2 h-4 w-4" /> Load more · {total - shown}{" "}
+                      remaining
+                    </Button>
+                  </div>
+                )}
+              </>
+            ) : (
+              <p className="py-8 text-center text-sm text-slate-400">{emptyLabel}</p>
+            )}
+          </div>
+        )}
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}

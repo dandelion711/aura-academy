@@ -46,8 +46,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
+    const supabaseClient = supabase;
 
-    if (!isSupabaseConfigured || !supabase) {
+    if (!isSupabaseConfigured || !supabaseClient) {
       try {
         const role = localStorage.getItem(DEMO_SESSION_KEY) as UserRole | null;
         if (active && role && demoUsers[role]) setUser(demoUsers[role]);
@@ -59,19 +60,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       };
     }
 
-    supabase.auth.getSession().then(async ({ data }) => {
+    supabaseClient.auth.getSession().then(async ({ data }) => {
       if (!active) return;
       if (data.session) {
         try {
           setUser(await profileFromSession(data.session));
         } catch {
-          await supabase.auth.signOut();
+          await supabaseClient.auth.signOut();
         }
       }
       setLoading(false);
     });
 
-    const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: subscription } = supabaseClient.auth.onAuthStateChange((_event, session) => {
       if (!active) return;
       if (!session) {
         setUser(null);

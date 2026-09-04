@@ -1,15 +1,9 @@
-import { useMemo, useState, type FormEvent } from "react";
-import {
-  Banknote,
-  CalendarClock,
-  CheckCircle2,
-  CircleDollarSign,
-  Pencil,
-  ReceiptText,
-} from "lucide-react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { CalendarDays, ChevronLeft, ChevronRight, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import type { StudentRecord, TeacherRecord } from "@/lib/portal-data";
 import type { LessonEarning, StudentBilling, TeacherPaymentTerms } from "@/lib/portal-workflows";
+import { ExpandableDataSection } from "./ExpandableDataSection";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -47,36 +41,14 @@ function dateLabel(value: string) {
   );
 }
 
-function inputDate(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
+function dateKey(date: Date) {
   const pad = (part: number) => String(part).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-function SummaryCard({
-  label,
-  value,
-  note,
-  icon: Icon,
-  tone,
-}: {
-  label: string;
-  value: string;
-  note: string;
-  icon: typeof Banknote;
-  tone: string;
-}) {
-  return (
-    <Panel>
-      <span className={`flex h-10 w-10 items-center justify-center rounded-2xl ${tone}`}>
-        <Icon className="h-5 w-5" />
-      </span>
-      <p className="mt-5 text-3xl font-light text-slate-900">{value}</p>
-      <p className="mt-1 text-sm font-medium text-slate-700">{label}</p>
-      <p className="mt-2 text-xs text-slate-400">{note}</p>
-    </Panel>
-  );
+function inputDate(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : dateKey(date);
 }
 
 function TeacherTermsDialog({
@@ -260,45 +232,131 @@ function StudentBillingDialog({
   );
 }
 
-function LessonLedger({ earnings }: { earnings: LessonEarning[] }) {
+type DayTone = "complete" | "partial" | "cancelled" | "scheduled";
+
+function dayTone(records: LessonEarning[]): DayTone {
+  if (records.every((item) => item.status === "cancelled")) return "cancelled";
+  if (records.some((item) => item.status === "cancelled")) return "partial";
+  if (records.every((item) => item.status === "scheduled")) return "scheduled";
+  return "complete";
+}
+
+const calendarTone: Record<DayTone, string> = {
+  complete: "bg-emerald-500 text-white shadow-sm",
+  partial: "bg-amber-400 text-white shadow-sm",
+  cancelled: "bg-red-500 text-white shadow-sm",
+  scheduled: "border border-sky-200 bg-sky-50 text-sky-700",
+};
+
+function PaymentCalendar({
+  month,
+  onMonthChange,
+  records,
+  selectedDate,
+  onDateSelect,
+}: {
+  month: Date;
+  onMonthChange: (month: Date) => void;
+  records: LessonEarning[];
+  selectedDate: string | null;
+  onDateSelect: (date: string) => void;
+}) {
+  const recordsByDate = useMemo(() => {
+    const map = new Map<string, LessonEarning[]>();
+    records.forEach((record) => {
+      const key = record.startsAt.slice(0, 10);
+      map.set(key, [...(map.get(key) ?? []), record]);
+    });
+    return map;
+  }, [records]);
+  const firstCell = new Date(month.getFullYear(), month.getMonth(), 1 - month.getDay());
+  const days = Array.from({ length: 42 }, (_, index) => {
+    const day = new Date(firstCell);
+    day.setDate(firstCell.getDate() + index);
+    return day;
+  });
+
   return (
     <Panel>
-      <div className="mb-4 flex items-center justify-between">
-        <div>
-          <p className="text-sm font-semibold">Lesson earnings</p>
-          <p className="mt-1 text-xs text-slate-400">Each lesson and its calculated payout.</p>
+      <div className="mb-5 flex items-center justify-between">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Previous month"
+          onClick={() => onMonthChange(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
+          className="rounded-xl bg-white/60"
+        >
+          <ChevronLeft className="h-4 w-4" />
+        </Button>
+        <div className="text-center">
+          <p className="text-sm font-semibold text-slate-800">
+            {month.toLocaleDateString("en", { month: "long", year: "numeric" })}
+          </p>
+          <p className="mt-1 text-[11px] text-slate-400">Select a teaching day</p>
         </div>
-        <ReceiptText className="h-5 w-5 text-slate-300" />
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Next month"
+          onClick={() => onMonthChange(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
+          className="rounded-xl bg-white/60"
+        >
+          <ChevronRight className="h-4 w-4" />
+        </Button>
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[650px] text-left">
-          <thead>
-            <tr className="border-b border-slate-100 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-              <th className="pb-3">Lesson</th>
-              <th className="pb-3">Date</th>
-              <th className="pb-3">Duration</th>
-              <th className="pb-3">Status</th>
-              <th className="pb-3 text-right">Earned</th>
-            </tr>
-          </thead>
-          <tbody>
-            {earnings.map((earning) => (
-              <tr key={earning.id} className="border-b border-slate-100 last:border-0">
-                <td className="py-4 text-sm font-medium">{earning.className}</td>
-                <td className="py-4 text-xs text-slate-500">{dateLabel(earning.startsAt)}</td>
-                <td className="py-4 text-xs text-slate-500">{earning.durationMinutes} min</td>
-                <td className="py-4">
-                  <span
-                    className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase ${earning.status === "paid" ? "bg-emerald-100 text-emerald-700" : earning.status === "earned" ? "bg-amber-100 text-amber-700" : "bg-sky-100 text-sky-700"}`}
-                  >
-                    {earning.status}
-                  </span>
-                </td>
-                <td className="py-4 text-right text-sm font-semibold">{money(earning.amount)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="grid grid-cols-7 gap-1.5 text-center">
+        {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
+          <span key={day} className="pb-2 text-[10px] font-semibold uppercase text-slate-400">
+            {day}
+          </span>
+        ))}
+        {days.map((day) => {
+          const key = dateKey(day);
+          const dayRecords = recordsByDate.get(key) ?? [];
+          const tone = dayRecords.length ? dayTone(dayRecords) : null;
+          const inMonth = day.getMonth() === month.getMonth();
+          return (
+            <button
+              type="button"
+              key={key}
+              disabled={!dayRecords.length}
+              onClick={() => onDateSelect(key)}
+              aria-label={
+                tone
+                  ? `${day.toLocaleDateString("en", { month: "long", day: "numeric" })}, ${tone}`
+                  : undefined
+              }
+              className={`relative mx-auto flex h-10 w-10 items-center justify-center rounded-xl text-xs transition ${
+                tone
+                  ? `${calendarTone[tone]} hover:-translate-y-0.5 ${selectedDate === key ? "ring-2 ring-[#173c5a] ring-offset-2" : ""}`
+                  : inMonth
+                    ? "text-slate-600"
+                    : "text-slate-300"
+              }`}
+            >
+              {day.getDate()}
+              {dayRecords.length > 1 && (
+                <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full border border-white bg-[#173c5a] px-0.5 text-[8px] text-white">
+                  {dayRecords.length}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-5 flex flex-wrap gap-x-4 gap-y-2 border-t border-slate-100 pt-4">
+        {[
+          ["bg-emerald-500", "Completed"],
+          ["bg-amber-400", "Some cancelled"],
+          ["bg-red-500", "All cancelled"],
+          ["bg-sky-100", "Scheduled"],
+        ].map(([tone, label]) => (
+          <span key={label} className="flex items-center gap-2 text-[11px] text-slate-500">
+            <span className={`h-2 w-2 rounded-full ${tone}`} /> {label}
+          </span>
+        ))}
       </div>
     </Panel>
   );
@@ -329,23 +387,52 @@ export function PaymentsWorkspace({
   const [selectedTeacherId, setSelectedTeacherId] = useState(
     currentTeacherId ?? teachers[0]?.id ?? "",
   );
+  const [month, setMonth] = useState(() => {
+    const latest = earnings[0] ? new Date(earnings[0].startsAt) : new Date();
+    return new Date(latest.getFullYear(), latest.getMonth(), 1);
+  });
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const activeTeacherId =
     role === "teacher" ? (currentTeacherId ?? teachers[0]?.id) : selectedTeacherId;
   const activeTeacher = teachers.find((item) => item.id === activeTeacherId);
   const activeTerms = terms.find((item) => item.teacherId === activeTeacherId);
-  const activeEarnings = earnings.filter((item) => item.teacherId === activeTeacherId);
-  const totals = useMemo(
-    () => ({
-      earned: activeEarnings
-        .filter((item) => item.status === "earned")
-        .reduce((sum, item) => sum + item.amount, 0),
-      paid: activeEarnings
-        .filter((item) => item.status === "paid")
-        .reduce((sum, item) => sum + item.amount, 0),
-      lessons: activeEarnings.filter((item) => item.status !== "scheduled").length,
-    }),
-    [activeEarnings],
-  );
+  const monthRecords = earnings.filter((item) => {
+    const date = new Date(item.startsAt);
+    return (
+      item.teacherId === activeTeacherId &&
+      date.getFullYear() === month.getFullYear() &&
+      date.getMonth() === month.getMonth()
+    );
+  });
+  const selectedRecords = selectedDate
+    ? monthRecords.filter((item) => item.startsAt.slice(0, 10) === selectedDate)
+    : [];
+  const classSummaries = useMemo(() => {
+    const map = new Map<
+      string,
+      { classId: string; className: string; completed: number; cancelled: number; earned: number }
+    >();
+    monthRecords.forEach((record) => {
+      const current = map.get(record.classId) ?? {
+        classId: record.classId,
+        className: record.className,
+        completed: 0,
+        cancelled: 0,
+        earned: 0,
+      };
+      if (record.status === "cancelled") current.cancelled += 1;
+      if (record.status === "earned" || record.status === "paid") {
+        current.completed += 1;
+        current.earned += record.amount;
+      }
+      map.set(record.classId, current);
+    });
+    return [...map.values()].sort((a, b) => b.earned - a.earned);
+  }, [monthRecords]);
+  const monthEarned = classSummaries.reduce((sum, item) => sum + item.earned, 0);
+  const cancelledCount = classSummaries.reduce((sum, item) => sum + item.cancelled, 0);
+
+  useEffect(() => setSelectedDate(null), [activeTeacherId, month]);
 
   return (
     <>
@@ -355,12 +442,11 @@ export function PaymentsWorkspace({
             {role === "admin" ? "Finance operations" : "Your compensation"}
           </p>
           <h1 className="mt-2 font-serif text-3xl font-light tracking-tight text-slate-900 sm:text-4xl">
-            {role === "admin" ? "Payments & billing" : "Pay & lesson earnings"}
+            {role === "admin" ? "Payments & billing" : "Pay calendar"}
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-            {role === "admin"
-              ? "Manage student billing and teacher compensation from one auditable workspace."
-              : "See your rate, next pay date, and the amount earned from every completed lesson."}
+            Review completed and cancelled teaching days, then compare earnings by class for the
+            selected month.
           </p>
         </div>
         {role === "admin" && (
@@ -385,15 +471,9 @@ export function PaymentsWorkspace({
 
       {(role === "teacher" || section === "teacher") && activeTeacher && activeTerms && (
         <>
-          {role === "admin" && (
-            <Panel className="mb-5">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                  <p className="text-sm font-semibold">Teacher account</p>
-                  <p className="mt-1 text-xs text-slate-400">
-                    Choose a teacher to inspect or edit.
-                  </p>
-                </div>
+          <Panel className="mb-5">
+            <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+              {role === "admin" ? (
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                   <Select value={selectedTeacherId} onValueChange={setSelectedTeacherId}>
                     <SelectTrigger className={`${fieldClass} min-w-64`}>
@@ -413,99 +493,186 @@ export function PaymentsWorkspace({
                     onSave={onUpdateTeacherTerms}
                   />
                 </div>
+              ) : (
+                <div>
+                  <p className="text-sm font-semibold">{activeTeacher.name}</p>
+                  <p className="mt-1 text-xs text-slate-400">{activeTeacher.specialty}</p>
+                </div>
+              )}
+              <div className="grid grid-cols-3 gap-x-6 gap-y-3">
+                <div>
+                  <p className="text-[10px] uppercase tracking-wider text-slate-400">
+                    Month earned
+                  </p>
+                  <p className="mt-1 text-lg font-semibold text-slate-800">{money(monthEarned)}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] uppercase tracking-wider text-slate-400">Cancelled</p>
+                  <p className="mt-1 text-lg font-semibold text-slate-800">{cancelledCount}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] uppercase tracking-wider text-slate-400">Rate</p>
+                  <p className="mt-1 text-lg font-semibold text-slate-800">
+                    {money(activeTerms.ratePerLesson)}/hr
+                  </p>
+                </div>
               </div>
+            </div>
+          </Panel>
+
+          <div className="mb-5 grid gap-5 xl:grid-cols-[1.2fr_.8fr]">
+            <PaymentCalendar
+              month={month}
+              onMonthChange={setMonth}
+              records={monthRecords}
+              selectedDate={selectedDate}
+              onDateSelect={setSelectedDate}
+            />
+            <Panel>
+              {selectedDate ? (
+                <>
+                  <p className="text-sm font-semibold">{dateLabel(selectedDate)}</p>
+                  <p className="mt-1 text-xs text-slate-400">Day details</p>
+                  <div className="mt-5 space-y-3">
+                    {selectedRecords.map((record) => (
+                      <div key={record.id} className="rounded-2xl bg-white/65 p-4">
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className="text-sm font-medium">{record.className}</p>
+                            <p className="mt-1 text-xs text-slate-400">
+                              {new Date(record.startsAt).toLocaleTimeString("en", {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}{" "}
+                              · {record.durationMinutes} min
+                            </p>
+                          </div>
+                          <span
+                            className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase ${
+                              record.status === "cancelled"
+                                ? "bg-red-100 text-red-700"
+                                : record.status === "scheduled"
+                                  ? "bg-sky-100 text-sky-700"
+                                  : "bg-emerald-100 text-emerald-700"
+                            }`}
+                          >
+                            {record.status === "earned" || record.status === "paid"
+                              ? "completed"
+                              : record.status}
+                          </span>
+                        </div>
+                        <p className="mt-4 text-sm font-semibold text-slate-800">
+                          {record.status === "cancelled" ? "$0.00" : money(record.amount)}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <div className="flex min-h-72 flex-col items-center justify-center text-center">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-100 text-sky-700">
+                    <CalendarDays className="h-5 w-5" />
+                  </span>
+                  <p className="mt-4 text-sm font-semibold">Choose a calendar day</p>
+                  <p className="mt-2 max-w-56 text-xs leading-5 text-slate-400">
+                    Classes, times, cancellation state, and earnings for that day will appear here.
+                  </p>
+                </div>
+              )}
             </Panel>
-          )}
-          <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <SummaryCard
-              label="Awaiting payout"
-              value={money(totals.earned)}
-              note={`Next pay date ${dateLabel(activeTerms.nextPayDate)}`}
-              icon={Banknote}
-              tone="bg-amber-100 text-amber-700"
-            />
-            <SummaryCard
-              label="Already paid"
-              value={money(totals.paid)}
-              note="In the current ledger"
-              icon={CheckCircle2}
-              tone="bg-emerald-100 text-emerald-700"
-            />
-            <SummaryCard
-              label="Lesson rate"
-              value={`${money(activeTerms.ratePerLesson)}/hr`}
-              note="90-minute lessons are prorated"
-              icon={CircleDollarSign}
-              tone="bg-sky-100 text-sky-700"
-            />
-            <SummaryCard
-              label="Completed lessons"
-              value={String(totals.lessons)}
-              note={`${activeEarnings.reduce((sum, item) => sum + item.durationMinutes, 0) / 60} teaching hours`}
-              icon={CalendarClock}
-              tone="bg-violet-100 text-violet-700"
-            />
           </div>
-          <LessonLedger earnings={activeEarnings} />
+
+          <ExpandableDataSection
+            title="Earnings by class"
+            description={`${month.toLocaleDateString("en", { month: "long", year: "numeric" })} summary`}
+            total={classSummaries.length}
+            initialCount={4}
+            renderContent={(visibleCount) => (
+              <div>
+                {classSummaries.slice(0, visibleCount).map((summary) => (
+                  <div
+                    key={summary.classId}
+                    className="grid grid-cols-[1fr_auto] items-center gap-4 border-b border-slate-100 py-4 last:border-0"
+                  >
+                    <div>
+                      <p className="text-sm font-medium text-slate-800">{summary.className}</p>
+                      <p className="mt-1 text-xs text-slate-400">
+                        {summary.completed} completed · {summary.cancelled} cancelled
+                      </p>
+                    </div>
+                    <p className="text-base font-semibold text-slate-900">
+                      {money(summary.earned)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          />
         </>
       )}
 
       {role === "admin" && section === "student" && (
-        <Panel>
-          <div className="mb-5">
-            <p className="text-sm font-semibold">Student billing accounts</p>
-            <p className="mt-1 text-xs text-slate-400">
-              Administrators control lesson prices, discounts, and paid-through dates.
-            </p>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left">
-              <thead>
-                <tr className="border-b border-slate-100 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                  <th className="pb-3">Student</th>
-                  <th className="pb-3">Lesson price</th>
-                  <th className="pb-3">Discount</th>
-                  <th className="pb-3">Paid through</th>
-                  <th className="pb-3">Status</th>
-                  <th className="pb-3 text-right">Edit</th>
-                </tr>
-              </thead>
-              <tbody>
-                {students.map((student) => {
-                  const account = billing.find((item) => item.studentId === student.id);
-                  if (!account) return null;
-                  return (
-                    <tr key={student.id} className="border-b border-slate-100 last:border-0">
-                      <td className="py-4">
-                        <p className="text-sm font-medium">{student.name}</p>
-                        <p className="mt-0.5 text-xs text-slate-400">{student.email}</p>
-                      </td>
-                      <td className="py-4 text-sm">{money(account.lessonPrice)}</td>
-                      <td className="py-4 text-sm text-slate-500">{account.discountPercent}%</td>
-                      <td className="py-4 text-sm text-slate-500">
-                        {dateLabel(account.paidThrough)}
-                      </td>
-                      <td className="py-4">
-                        <span
-                          className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase ${account.status === "current" ? "bg-emerald-100 text-emerald-700" : account.status === "due_soon" ? "bg-amber-100 text-amber-700" : "bg-red-100 text-red-700"}`}
-                        >
-                          {account.status.replace("_", " ")}
-                        </span>
-                      </td>
-                      <td className="py-4 text-right">
-                        <StudentBillingDialog
-                          student={student}
-                          billing={account}
-                          onSave={onUpdateStudentBilling}
-                        />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </Panel>
+        <ExpandableDataSection
+          title="Student billing accounts"
+          description="Pricing, discounts, and coverage dates"
+          total={students.length}
+          initialCount={5}
+          renderContent={(visibleCount) => (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[760px] text-left">
+                <thead>
+                  <tr className="border-b border-slate-100 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    <th className="pb-3">Student</th>
+                    <th className="pb-3">Lesson price</th>
+                    <th className="pb-3">Discount</th>
+                    <th className="pb-3">Paid through</th>
+                    <th className="pb-3">Status</th>
+                    <th className="pb-3 text-right">Edit</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {students.slice(0, visibleCount).map((student) => {
+                    const account = billing.find((item) => item.studentId === student.id);
+                    if (!account) return null;
+                    return (
+                      <tr key={student.id} className="border-b border-slate-100 last:border-0">
+                        <td className="py-4">
+                          <p className="text-sm font-medium">{student.name}</p>
+                          <p className="mt-0.5 text-xs text-slate-400">{student.email}</p>
+                        </td>
+                        <td className="py-4 text-sm">{money(account.lessonPrice)}</td>
+                        <td className="py-4 text-sm text-slate-500">{account.discountPercent}%</td>
+                        <td className="py-4 text-sm text-slate-500">
+                          {dateLabel(account.paidThrough)}
+                        </td>
+                        <td className="py-4">
+                          <span
+                            className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase ${
+                              account.status === "current"
+                                ? "bg-emerald-100 text-emerald-700"
+                                : account.status === "due_soon"
+                                  ? "bg-amber-100 text-amber-700"
+                                  : "bg-red-100 text-red-700"
+                            }`}
+                          >
+                            {account.status.replace("_", " ")}
+                          </span>
+                        </td>
+                        <td className="py-4 text-right">
+                          <StudentBillingDialog
+                            student={student}
+                            billing={account}
+                            onSave={onUpdateStudentBilling}
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        />
       )}
     </>
   );

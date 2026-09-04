@@ -3,6 +3,7 @@ import { BookOpenCheck, Check, CircleAlert, MinusCircle, Sparkles } from "lucide
 import { toast } from "sonner";
 import type { ClassRecord } from "@/lib/portal-data";
 import type { HomeworkRecord, HomeworkStatus } from "@/lib/portal-workflows";
+import { ExpandableDataSection } from "./ExpandableDataSection";
 import { Button } from "@/components/ui/button";
 
 const statusMeta: Record<
@@ -71,9 +72,8 @@ export function HomeworkTracker({
       (a, b) => new Date(b[0].startsAt).getTime() - new Date(a[0].startsAt).getTime(),
     );
   }, [classes, records]);
-  const [selectedLessonId, setSelectedLessonId] = useState(lessonGroups[0]?.[0].lessonId ?? "");
-  const selected =
-    lessonGroups.find((group) => group[0].lessonId === selectedLessonId) ?? lessonGroups[0];
+  const [selectedLessonId, setSelectedLessonId] = useState("");
+  const selected = lessonGroups.find((group) => group[0].lessonId === selectedLessonId);
 
   if (!lessonGroups.length) {
     return (
@@ -119,43 +119,46 @@ export function HomeworkTracker({
       </Panel>
 
       <div className="grid gap-5 xl:grid-cols-[330px_1fr]">
-        <Panel className="h-fit">
-          <div className="mb-4 flex items-center justify-between">
-            <p className="text-sm font-semibold">Lesson registers</p>
-            <span className="text-[11px] text-slate-400">{lessonGroups.length} recent</span>
-          </div>
-          <div className="max-h-[620px] space-y-2 overflow-y-auto pr-1">
-            {lessonGroups.map((group) => {
-              const lesson = group[0];
-              const exceptions = group.filter((item) => item.status !== "completed").length;
-              const isSelected = selected?.[0].lessonId === lesson.lessonId;
-              return (
-                <button
-                  type="button"
-                  key={lesson.lessonId}
-                  onClick={() => setSelectedLessonId(lesson.lessonId)}
-                  className={`w-full rounded-2xl p-3 text-left transition ${isSelected ? "bg-[#173c5a] text-white" : "bg-white/60 hover:bg-white"}`}
-                >
-                  <span className="block truncate text-xs font-semibold">{lesson.className}</span>
-                  <span
-                    className={`mt-1 block text-[11px] ${isSelected ? "text-sky-200" : "text-slate-400"}`}
+        <ExpandableDataSection
+          title="Lesson registers"
+          description="Open to browse recent lessons"
+          total={lessonGroups.length}
+          initialCount={5}
+          className="h-fit"
+          renderContent={(visibleCount) => (
+            <div className="max-h-[620px] space-y-2 overflow-y-auto pt-2">
+              {lessonGroups.slice(0, visibleCount).map((group) => {
+                const lesson = group[0];
+                const exceptions = group.filter((item) => item.status !== "completed").length;
+                const isSelected = selected?.[0].lessonId === lesson.lessonId;
+                return (
+                  <button
+                    type="button"
+                    key={lesson.lessonId}
+                    onClick={() => setSelectedLessonId(lesson.lessonId)}
+                    className={`w-full rounded-2xl p-3 text-left transition ${isSelected ? "bg-[#173c5a] text-white" : "bg-white/60 hover:bg-white"}`}
                   >
-                    {formatLessonDate(lesson.startsAt)}
-                  </span>
-                  <span
-                    className={`mt-2 block text-[10px] ${exceptions ? "text-amber-500" : "text-emerald-500"}`}
-                  >
-                    {exceptions
-                      ? `${exceptions} exception${exceptions === 1 ? "" : "s"}`
-                      : "Everyone completed"}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </Panel>
+                    <span className="block truncate text-xs font-semibold">{lesson.className}</span>
+                    <span
+                      className={`mt-1 block text-[11px] ${isSelected ? "text-sky-200" : "text-slate-400"}`}
+                    >
+                      {formatLessonDate(lesson.startsAt)}
+                    </span>
+                    <span
+                      className={`mt-2 block text-[10px] ${exceptions ? "text-amber-500" : "text-emerald-500"}`}
+                    >
+                      {exceptions
+                        ? `${exceptions} exception${exceptions === 1 ? "" : "s"}`
+                        : "Everyone completed"}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        />
 
-        {selected && (
+        {selected ? (
           <Panel>
             <div className="flex flex-col gap-4 border-b border-slate-100 pb-5 sm:flex-row sm:items-center sm:justify-between">
               <div>
@@ -236,6 +239,15 @@ export function HomeworkTracker({
               ))}
             </div>
           </Panel>
+        ) : (
+          <Panel className="flex min-h-64 items-center justify-center text-center">
+            <div>
+              <p className="text-sm font-semibold">Choose a lesson</p>
+              <p className="mt-2 text-xs text-slate-400">
+                Expand the register list to update homework exceptions.
+              </p>
+            </div>
+          </Panel>
         )}
       </div>
     </>
@@ -277,32 +289,43 @@ export function StudentHomeworkHistory({ records }: { records: HomeworkRecord[] 
           </p>
         </Panel>
       </div>
-      <Panel>
-        <p className="mb-3 text-sm font-semibold">Recent lessons</p>
-        {visible.map((record) => {
-          const meta = statusMeta[record.status];
-          const Icon = meta.icon;
-          return (
-            <div
-              key={record.id}
-              className="flex items-center gap-4 border-b border-slate-100 py-4 last:border-0"
-            >
-              <span
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${meta.style}`}
-              >
-                <Icon className="h-4 w-4" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{record.className}</p>
-                <p className="mt-0.5 text-xs text-slate-400">{formatLessonDate(record.startsAt)}</p>
-              </div>
-              <span className={`rounded-full px-3 py-1 text-[10px] font-semibold ${meta.style}`}>
-                {meta.label}
-              </span>
-            </div>
-          );
-        })}
-      </Panel>
+      <ExpandableDataSection
+        title="Recent lessons"
+        description="Homework completion history"
+        total={visible.length}
+        initialCount={5}
+        renderContent={(visibleCount) => (
+          <div>
+            {visible.slice(0, visibleCount).map((record) => {
+              const meta = statusMeta[record.status];
+              const Icon = meta.icon;
+              return (
+                <div
+                  key={record.id}
+                  className="flex items-center gap-4 border-b border-slate-100 py-4 last:border-0"
+                >
+                  <span
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${meta.style}`}
+                  >
+                    <Icon className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{record.className}</p>
+                    <p className="mt-0.5 text-xs text-slate-400">
+                      {formatLessonDate(record.startsAt)}
+                    </p>
+                  </div>
+                  <span
+                    className={`rounded-full px-3 py-1 text-[10px] font-semibold ${meta.style}`}
+                  >
+                    {meta.label}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      />
     </>
   );
 }

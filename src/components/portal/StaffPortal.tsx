@@ -61,6 +61,7 @@ import {
   loadAnnouncements,
   storeAnnouncements,
   type Announcement,
+  type HomeworkRecord,
   type HomeworkStatus,
   type StudentBilling,
   type TeacherPaymentTerms,
@@ -70,6 +71,7 @@ import { AttendanceCalendar } from "./AttendanceCalendar";
 import { AnnouncementsWorkspace } from "./AnnouncementsWorkspace";
 import { HomeworkTracker } from "./HomeworkTracker";
 import { PaymentsWorkspace } from "./PaymentsWorkspace";
+import { ExpandableDataSection } from "./ExpandableDataSection";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -189,6 +191,9 @@ function Overview({
   classes,
   teachers,
   pendingPayment,
+  attendanceRecords,
+  homeworkRecords,
+  classworkRecords,
   navigate,
   openClass,
 }: {
@@ -197,10 +202,15 @@ function Overview({
   classes: ClassRecord[];
   teachers: TeacherRecord[];
   pendingPayment: number;
+  attendanceRecords: LessonAttendanceRecord[];
+  homeworkRecords: HomeworkRecord[];
+  classworkRecords: MonthlyClassworkRecord[];
   navigate: (id: string) => void;
-  openClass: (item: ClassRecord) => void;
+  openClass: (item: ClassRecord, tab?: string) => void;
 }) {
   const { user } = useAuth();
+  const [openAttention, setOpenAttention] = useState("");
+  const [attentionVisible, setAttentionVisible] = useState<Record<string, number>>({});
   const today = new Date();
   const todaysClasses = classes
     .flatMap((classRecord) =>
@@ -209,6 +219,66 @@ function Overview({
         .map((slot) => ({ classRecord, slot })),
     )
     .sort((a, b) => a.slot.startTime.localeCompare(b.slot.startTime));
+  const currentMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
+  const attendanceAttention = classes.flatMap((classRecord) => {
+    const classRecords = attendanceRecords.filter(
+      (record) => record.classId === classRecord.id && !record.status,
+    );
+    return classRecords.length
+      ? [{ classRecord, count: classRecords.length, meta: `${classRecords.length} unmarked` }]
+      : [];
+  });
+  const homeworkAttention = classes.flatMap((classRecord) => {
+    const exceptions = homeworkRecords.filter(
+      (record) =>
+        record.classId === classRecord.id &&
+        (record.status === "incomplete" || record.status === "poor"),
+    );
+    return exceptions.length
+      ? [{ classRecord, count: exceptions.length, meta: `${exceptions.length} flagged` }]
+      : [];
+  });
+  const performanceAttention = classes.flatMap((classRecord) => {
+    const classStudents = students.filter(
+      (student) => student.classId === classRecord.id && student.status === "active",
+    );
+    const missing = classStudents.filter(
+      (student) =>
+        !classworkRecords.some(
+          (record) =>
+            record.classId === classRecord.id &&
+            record.studentId === student.id &&
+            record.month === currentMonth,
+        ),
+    ).length;
+    return missing ? [{ classRecord, count: missing, meta: `${missing} missing` }] : [];
+  });
+  const attentionItems = [
+    {
+      id: "attendance",
+      label: "Attendance",
+      count: attendanceAttention.reduce((sum, item) => sum + item.count, 0),
+      tone: "bg-amber-400",
+      rows: attendanceAttention,
+      tab: "attendance",
+    },
+    {
+      id: "homework",
+      label: "Homework",
+      count: homeworkAttention.reduce((sum, item) => sum + item.count, 0),
+      tone: "bg-red-400",
+      rows: homeworkAttention,
+      tab: "homework",
+    },
+    {
+      id: "performance",
+      label: "Performance",
+      count: performanceAttention.reduce((sum, item) => sum + item.count, 0),
+      tone: "bg-violet-400",
+      rows: performanceAttention,
+      tab: "performance",
+    },
+  ].filter((item) => item.count > 0);
   return (
     <>
       <PageHeader
@@ -220,50 +290,55 @@ function Overview({
             : "Your classes are in good shape. Here’s what needs your attention today."
         }
       />
-      <Panel className="mb-5">
-        <div className="mb-5 flex items-center justify-between gap-4">
-          <div>
-            <p className="text-sm font-semibold">All your classes</p>
-            <p className="mt-1 text-xs text-slate-400">
-              Every class you teach or participate in, in one place.
-            </p>
-          </div>
-          <Button
-            variant="outline"
-            onClick={() => navigate("classes")}
-            className="rounded-full border-white/80 bg-white/60"
-          >
-            {role === "admin" ? (
-              <>
-                <Plus className="mr-1 h-4 w-4" /> New class
-              </>
-            ) : (
-              <>
-                <CalendarDays className="mr-1 h-4 w-4" /> Full schedule
-              </>
-            )}
-          </Button>
-        </div>
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {classes.map((item) => (
-            <button
-              type="button"
-              key={item.id}
-              onClick={() => openClass(item)}
-              className="group flex items-center gap-4 rounded-2xl bg-white/65 p-4 text-left transition hover:bg-white"
-            >
-              <span className="h-12 w-2 rounded-full" style={{ backgroundColor: item.color }} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold text-slate-800">
-                  {item.name}
-                </span>
-                <span className="mt-1 block truncate text-xs text-slate-400">{item.schedule}</span>
-              </span>
-              <ChevronRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-sky-600" />
-            </button>
-          ))}
-        </div>
-      </Panel>
+      <ExpandableDataSection
+        title="All your classes"
+        description="Schedules and class workspaces"
+        total={classes.length}
+        initialCount={3}
+        className="mb-5"
+        renderContent={(visibleCount) => (
+          <>
+            <div className="pb-3 text-right">
+              <Button
+                variant="outline"
+                onClick={() => navigate("classes")}
+                className="rounded-full border-white/80 bg-white/60"
+              >
+                {role === "admin" ? (
+                  <>
+                    <Plus className="mr-1 h-4 w-4" /> Manage classes
+                  </>
+                ) : (
+                  <>
+                    <CalendarDays className="mr-1 h-4 w-4" /> Full schedule
+                  </>
+                )}
+              </Button>
+            </div>
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {classes.slice(0, visibleCount).map((item) => (
+                <button
+                  type="button"
+                  key={item.id}
+                  onClick={() => openClass(item)}
+                  className="group flex items-center gap-4 rounded-2xl bg-white/65 p-4 text-left transition hover:bg-white"
+                >
+                  <span className="h-12 w-2 rounded-full" style={{ backgroundColor: item.color }} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold text-slate-800">
+                      {item.name}
+                    </span>
+                    <span className="mt-1 block truncate text-xs text-slate-400">
+                      {item.schedule}
+                    </span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-sky-600" />
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      />
       <div className="grid gap-5 xl:grid-cols-[1.12fr_.88fr]">
         <Panel className="!bg-[#173c5a] text-white">
           <div className="flex items-start justify-between">
@@ -311,106 +386,88 @@ function Overview({
         <div className="space-y-5">
           <Panel>
             <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-semibold">Needs attention</p>
-                <p className="mt-1 text-xs text-slate-400">Open an item for context and action.</p>
-              </div>
-              <span className="rounded-full bg-red-100 px-2.5 py-1 text-[10px] font-semibold text-red-700">
-                3
-              </span>
+              <p className="font-sans text-sm font-semibold leading-5 text-slate-800">
+                Needs attention
+              </p>
+              {attentionItems.length > 0 && (
+                <span className="rounded-full bg-red-100 px-2.5 py-1 text-[10px] font-semibold text-red-700">
+                  {attentionItems.length}
+                </span>
+              )}
             </div>
-            <Accordion type="single" collapsible className="mt-4">
-              <AccordionItem value="attendance" className="border-slate-100">
-                <AccordionTrigger className="gap-3 py-3 hover:no-underline">
-                  <span className="flex min-w-0 items-center gap-3 text-left">
-                    <span className="h-2 w-2 shrink-0 rounded-full bg-amber-400" />
-                    <span>
-                      <span className="block text-xs font-medium text-slate-700">
-                        Check Wednesday’s attendance
-                      </span>
-                      <span className="mt-0.5 block text-[11px] font-normal text-slate-400">
-                        English B2 · 3 records unmarked
-                      </span>
-                    </span>
-                  </span>
-                </AccordionTrigger>
-                <AccordionContent className="pl-5">
-                  <p className="text-xs leading-5 text-slate-500">
-                    The Conversation Lab ended Wednesday at 18:00. Three students still need a final
-                    attendance status.
-                  </p>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => navigate("attendance")}
-                    className="mt-3 rounded-full"
+            {attentionItems.length ? (
+              <Accordion
+                type="single"
+                collapsible
+                value={openAttention}
+                onValueChange={setOpenAttention}
+                className="mt-3"
+              >
+                {attentionItems.map((item) => (
+                  <AccordionItem
+                    key={item.id}
+                    value={item.id}
+                    className="border-slate-100 last:border-0"
                   >
-                    Open register
-                  </Button>
-                </AccordionContent>
-              </AccordionItem>
-              <AccordionItem value="homework" className="border-slate-100">
-                <AccordionTrigger className="gap-3 py-3 hover:no-underline">
-                  <span className="flex min-w-0 items-center gap-3 text-left">
-                    <span className="h-2 w-2 shrink-0 rounded-full bg-red-400" />
-                    <span>
-                      <span className="block text-xs font-medium text-slate-700">
-                        Review homework exceptions
+                    <AccordionTrigger className="gap-3 py-3 font-sans text-sm font-medium leading-5 text-slate-700 hover:no-underline">
+                      <span className="flex min-w-0 items-center gap-3">
+                        <span className={`h-2 w-2 shrink-0 rounded-full ${item.tone}`} />
+                        <span>{item.label}</span>
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                          {item.count}
+                        </span>
                       </span>
-                      <span className="mt-0.5 block text-[11px] font-normal text-slate-400">
-                        English B2 · 2 students flagged
-                      </span>
-                    </span>
-                  </span>
-                </AccordionTrigger>
-                <AccordionContent className="pl-5">
-                  <p className="text-xs leading-5 text-slate-500">
-                    Lucas is marked incomplete and Sofia’s work needs improvement. Everyone else
-                    remains completed by default.
-                  </p>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => navigate("assignments")}
-                    className="mt-3 rounded-full"
-                  >
-                    Open homework
-                  </Button>
-                </AccordionContent>
-              </AccordionItem>
-              <AccordionItem value="performance" className="border-0">
-                <AccordionTrigger className="gap-3 py-3 hover:no-underline">
-                  <span className="flex min-w-0 items-center gap-3 text-left">
-                    <span className="h-2 w-2 shrink-0 rounded-full bg-violet-400" />
-                    <span>
-                      <span className="block text-xs font-medium text-slate-700">
-                        Complete September performance
-                      </span>
-                      <span className="mt-0.5 block text-[11px] font-normal text-slate-400">
-                        English C1 · 4 students remaining
-                      </span>
-                    </span>
-                  </span>
-                </AccordionTrigger>
-                <AccordionContent className="pl-5">
-                  <p className="text-xs leading-5 text-slate-500">
-                    Monthly classwork scores are missing for four C1 students. Add a score before
-                    the September report closes.
-                  </p>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      const classRecord = classes.find((item) => item.id === "class-c1");
-                      if (classRecord) openClass(classRecord, "performance");
-                    }}
-                    className="mt-3 rounded-full"
-                  >
-                    Add scores
-                  </Button>
-                </AccordionContent>
-              </AccordionItem>
-            </Accordion>
+                    </AccordionTrigger>
+                    <AccordionContent>
+                      {openAttention === item.id && (
+                        <div className="space-y-2 rounded-2xl border border-white bg-white/55 p-2">
+                          {item.rows.slice(0, attentionVisible[item.id] ?? 3).map((row) => (
+                            <button
+                              type="button"
+                              key={`${item.id}-${row.classRecord.id}`}
+                              onClick={() => openClass(row.classRecord, item.tab)}
+                              className="flex w-full items-center gap-3 rounded-xl bg-white/75 px-3 py-2.5 text-left transition hover:bg-white"
+                            >
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate text-xs font-medium text-slate-700">
+                                  {row.classRecord.name}
+                                </span>
+                                <span className="mt-0.5 block text-[10px] text-slate-400">
+                                  {row.meta}
+                                </span>
+                              </span>
+                              <span className="text-[10px] font-semibold text-sky-700">Open →</span>
+                            </button>
+                          ))}
+                          {(attentionVisible[item.id] ?? 3) < item.rows.length && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setAttentionVisible((current) => ({
+                                  ...current,
+                                  [item.id]: Math.min(
+                                    (current[item.id] ?? 3) + 3,
+                                    item.rows.length,
+                                  ),
+                                }))
+                              }
+                              className="w-full rounded-xl px-3 py-2 text-center text-[10px] font-semibold text-sky-700 transition hover:bg-white/60"
+                            >
+                              Load more · {item.rows.length - (attentionVisible[item.id] ?? 3)}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </AccordionContent>
+                  </AccordionItem>
+                ))}
+              </Accordion>
+            ) : (
+              <div className="mt-4 flex items-center gap-3 rounded-2xl bg-emerald-50/80 p-4 text-emerald-700">
+                <CheckCircle2 className="h-5 w-5" />
+                <span className="font-sans text-sm font-medium">Everything is done</span>
+              </div>
+            )}
           </Panel>
           <button
             type="button"
@@ -657,51 +714,59 @@ function ClassesView({
         }
         action={role === "admin" ? <ClassDialog onSave={onCreate} /> : undefined}
       />
-      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-        {classes.map((item) => (
-          <Panel key={item.id}>
-            <div className="flex items-start justify-between">
-              <span className="h-12 w-3 rounded-full" style={{ backgroundColor: item.color }} />
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="rounded-xl">
-                    <MoreHorizontal className="h-5 w-5" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <ClassDialog
-                    initial={item}
-                    onSave={(value) => onUpdate(item, value)}
-                    trigger={
-                      <DropdownMenuItem onSelect={(event) => event.preventDefault()}>
-                        <Pencil className="mr-2 h-4 w-4" /> Edit details
+      <ExpandableDataSection
+        title="Class records"
+        description="Schedules, enrollment, and teaching assignments"
+        total={classes.length}
+        initialCount={6}
+        renderContent={(visibleCount) => (
+          <div className="grid gap-5 py-3 md:grid-cols-2 xl:grid-cols-3">
+            {classes.slice(0, visibleCount).map((item) => (
+              <div key={item.id} className="rounded-2xl border border-white bg-white/55 p-5">
+                <div className="flex items-start justify-between">
+                  <span className="h-12 w-3 rounded-full" style={{ backgroundColor: item.color }} />
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon" className="rounded-xl">
+                        <MoreHorizontal className="h-5 w-5" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <ClassDialog
+                        initial={item}
+                        onSave={(value) => onUpdate(item, value)}
+                        trigger={
+                          <DropdownMenuItem onSelect={(event) => event.preventDefault()}>
+                            <Pencil className="mr-2 h-4 w-4" /> Edit details
+                          </DropdownMenuItem>
+                        }
+                      />
+                      <DropdownMenuItem onClick={() => onOpen(item)}>
+                        <Users className="mr-2 h-4 w-4" /> Manage students
                       </DropdownMenuItem>
-                    }
-                  />
-                  <DropdownMenuItem onClick={() => onOpen(item)}>
-                    <Users className="mr-2 h-4 w-4" /> Manage students
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-            <p className="mt-7 text-xs font-medium uppercase tracking-wider text-slate-400">
-              {item.language} · {item.level}
-            </p>
-            <h2 className="mt-2 font-serif text-2xl text-slate-900">{item.name}</h2>
-            <p className="mt-3 text-sm text-slate-500">{item.schedule}</p>
-            <div className="mt-7 flex items-center justify-between border-t border-slate-100 pt-4">
-              <span className="text-xs text-slate-500">{item.students} students</span>
-              <button
-                type="button"
-                onClick={() => onOpen(item)}
-                className="text-xs font-semibold text-sky-700"
-              >
-                Open class →
-              </button>
-            </div>
-          </Panel>
-        ))}
-      </div>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+                <p className="mt-7 text-xs font-medium uppercase tracking-wider text-slate-400">
+                  {item.language} · {item.level}
+                </p>
+                <h2 className="mt-2 font-serif text-2xl text-slate-900">{item.name}</h2>
+                <p className="mt-3 text-sm text-slate-500">{item.schedule}</p>
+                <div className="mt-7 flex items-center justify-between border-t border-slate-100 pt-4">
+                  <span className="text-xs text-slate-500">{item.students} students</span>
+                  <button
+                    type="button"
+                    onClick={() => onOpen(item)}
+                    className="text-xs font-semibold text-sky-700"
+                  >
+                    Open class →
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      />
     </>
   );
 }
@@ -884,69 +949,77 @@ function StudentsView({
           ) : undefined
         }
       />
-      <Panel>
-        <div className="mb-5 flex items-center gap-3 rounded-xl bg-slate-50 px-4">
-          <Search className="h-4 w-4 text-slate-400" />
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search students"
-            className="h-11 w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
-          />
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left">
-            <thead>
-              <tr className="border-b border-slate-100 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                <th className="pb-3">Student</th>
-                <th className="pb-3">Class</th>
-                <th className="pb-3">Paid through</th>
-                <th className="pb-3">Status</th>
-                <th className="pb-3 text-right">Edit</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((student) => (
-                <tr key={student.id} className="border-b border-slate-100 last:border-0">
-                  <td className="py-4">
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-100 text-[11px] font-semibold text-sky-700">
-                        {student.name
-                          .split(" ")
-                          .map((word) => word[0])
-                          .join("")}
-                      </span>
-                      <span>
-                        <span className="block text-sm font-medium">{student.name}</span>
-                        <span className="block text-xs text-slate-400">{student.email}</span>
-                      </span>
-                    </div>
-                  </td>
-                  <td className="py-4 text-sm text-slate-600">
-                    {classes.find((item) => item.id === student.classId)?.name ?? "Unassigned"}
-                  </td>
-                  <td className="py-4 text-sm text-slate-600">{student.paidThrough}</td>
-                  <td className="py-4">
-                    <span
-                      className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase ${student.status === "active" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}
-                    >
-                      {student.status}
-                    </span>
-                  </td>
-                  <td className="py-4 text-right">
-                    <AccountDialog
-                      role="student"
-                      classes={classes}
-                      initial={student}
-                      onSave={(value) => onEdit(student, value)}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Panel>
+      <ExpandableDataSection
+        title="Student records"
+        description="Credentials, enrollment, billing coverage, and status"
+        total={filtered.length}
+        initialCount={5}
+        renderContent={(visibleCount) => (
+          <>
+            <div className="mb-5 flex items-center gap-3 rounded-xl bg-slate-50 px-4">
+              <Search className="h-4 w-4 text-slate-400" />
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search students"
+                className="h-11 w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
+              />
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[720px] text-left">
+                <thead>
+                  <tr className="border-b border-slate-100 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    <th className="pb-3">Student</th>
+                    <th className="pb-3">Class</th>
+                    <th className="pb-3">Paid through</th>
+                    <th className="pb-3">Status</th>
+                    <th className="pb-3 text-right">Edit</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.slice(0, visibleCount).map((student) => (
+                    <tr key={student.id} className="border-b border-slate-100 last:border-0">
+                      <td className="py-4">
+                        <div className="flex items-center gap-3">
+                          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-100 text-[11px] font-semibold text-sky-700">
+                            {student.name
+                              .split(" ")
+                              .map((word) => word[0])
+                              .join("")}
+                          </span>
+                          <span>
+                            <span className="block text-sm font-medium">{student.name}</span>
+                            <span className="block text-xs text-slate-400">{student.email}</span>
+                          </span>
+                        </div>
+                      </td>
+                      <td className="py-4 text-sm text-slate-600">
+                        {classes.find((item) => item.id === student.classId)?.name ?? "Unassigned"}
+                      </td>
+                      <td className="py-4 text-sm text-slate-600">{student.paidThrough}</td>
+                      <td className="py-4">
+                        <span
+                          className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase ${student.status === "active" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}
+                        >
+                          {student.status}
+                        </span>
+                      </td>
+                      <td className="py-4 text-right">
+                        <AccountDialog
+                          role="student"
+                          classes={classes}
+                          initial={student}
+                          onSave={(value) => onEdit(student, value)}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      />
     </>
   );
 }
@@ -978,37 +1051,45 @@ function TeachersView({
         body="Create teacher logins, assign expertise, and manage the teaching team."
         action={<AccountDialog role="teacher" classes={classes} onSave={onCreate} />}
       />
-      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-        {teachers.map((teacher) => (
-          <Panel key={teacher.id}>
-            <div className="flex items-start justify-between">
-              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-violet-100 font-serif text-lg text-violet-700">
-                {teacher.name
-                  .split(" ")
-                  .map((word) => word[0])
-                  .join("")}
-              </span>
-              <AccountDialog
-                role="teacher"
-                classes={classes}
-                initial={teacher}
-                onSave={(value) => onEdit(teacher, value)}
-              />
-            </div>
-            <h2 className="mt-5 font-serif text-xl text-slate-900">{teacher.name}</h2>
-            <p className="mt-1 text-xs text-slate-400">{teacher.email}</p>
-            <p className="mt-4 text-sm text-slate-600">{teacher.specialty}</p>
-            <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4">
-              <span className="text-xs text-slate-500">{teacher.classCount} classes</span>
-              <span
-                className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase ${teacher.status === "active" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}
-              >
-                {teacher.status}
-              </span>
-            </div>
-          </Panel>
-        ))}
-      </div>
+      <ExpandableDataSection
+        title="Teacher records"
+        description="Accounts, expertise, and active class assignments"
+        total={teachers.length}
+        initialCount={6}
+        renderContent={(visibleCount) => (
+          <div className="grid gap-5 py-3 md:grid-cols-2 xl:grid-cols-3">
+            {teachers.slice(0, visibleCount).map((teacher) => (
+              <div key={teacher.id} className="rounded-2xl border border-white bg-white/55 p-5">
+                <div className="flex items-start justify-between">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-violet-100 font-serif text-lg text-violet-700">
+                    {teacher.name
+                      .split(" ")
+                      .map((word) => word[0])
+                      .join("")}
+                  </span>
+                  <AccountDialog
+                    role="teacher"
+                    classes={classes}
+                    initial={teacher}
+                    onSave={(value) => onEdit(teacher, value)}
+                  />
+                </div>
+                <h2 className="mt-5 font-serif text-xl text-slate-900">{teacher.name}</h2>
+                <p className="mt-1 text-xs text-slate-400">{teacher.email}</p>
+                <p className="mt-4 text-sm text-slate-600">{teacher.specialty}</p>
+                <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4">
+                  <span className="text-xs text-slate-500">{teacher.classCount} classes</span>
+                  <span
+                    className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase ${teacher.status === "active" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}
+                  >
+                    {teacher.status}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      />
     </>
   );
 }
@@ -1135,9 +1216,8 @@ function AttendanceManager({
       (a, b) => new Date(b[0].startsAt).getTime() - new Date(a[0].startsAt).getTime(),
     );
   }, [records]);
-  const [selectedLesson, setSelectedLesson] = useState(lessonGroups[0]?.[0].lessonId ?? "");
-  const selected =
-    lessonGroups.find((group) => group[0].lessonId === selectedLesson) ?? lessonGroups[0];
+  const [selectedLesson, setSelectedLesson] = useState("");
+  const selected = lessonGroups.find((group) => group[0].lessonId === selectedLesson);
   return (
     <>
       <PageHeader
@@ -1172,37 +1252,52 @@ function AttendanceManager({
             </Panel>
           )}
           <div className="grid gap-5 xl:grid-cols-[320px_1fr]">
-            <Panel className="h-fit">
-              <p className="mb-4 text-sm font-semibold">Completed lessons</p>
-              <div className="space-y-2">
-                {lessonGroups.map((group) => {
-                  const lesson = group[0];
-                  const unmarked = group.filter((item) => !item.status).length;
-                  return (
-                    <button
-                      type="button"
-                      key={lesson.lessonId}
-                      onClick={() => setSelectedLesson(lesson.lessonId)}
-                      className={`w-full rounded-2xl p-3 text-left transition ${selected?.[0].lessonId === lesson.lessonId ? "bg-[#173c5a] text-white" : "bg-white/60 hover:bg-white"}`}
-                    >
-                      <span className="block text-xs font-semibold">{lesson.className}</span>
-                      <span
-                        className={`mt-1 block text-[11px] ${selected?.[0].lessonId === lesson.lessonId ? "text-sky-200" : "text-slate-400"}`}
+            <ExpandableDataSection
+              title="Completed lessons"
+              description="Open to browse registers"
+              total={lessonGroups.length}
+              initialCount={5}
+              className="h-fit"
+              renderContent={(visibleCount) => (
+                <div className="space-y-2 pt-2">
+                  {lessonGroups.slice(0, visibleCount).map((group) => {
+                    const lesson = group[0];
+                    const unmarked = group.filter((item) => !item.status).length;
+                    return (
+                      <button
+                        type="button"
+                        key={lesson.lessonId}
+                        onClick={() => setSelectedLesson(lesson.lessonId)}
+                        className={`w-full rounded-2xl p-3 text-left transition ${selected?.[0].lessonId === lesson.lessonId ? "bg-[#173c5a] text-white" : "bg-white/60 hover:bg-white"}`}
                       >
-                        {lessonDate(lesson.startsAt)} · Level {lesson.level}
-                      </span>
-                      <span
-                        className={`mt-2 block text-[10px] ${unmarked ? "text-amber-500" : "text-emerald-500"}`}
-                      >
-                        {unmarked ? `${unmarked} unmarked` : "Register complete"}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </Panel>
-            {selected && (
+                        <span className="block text-xs font-semibold">{lesson.className}</span>
+                        <span
+                          className={`mt-1 block text-[11px] ${selected?.[0].lessonId === lesson.lessonId ? "text-sky-200" : "text-slate-400"}`}
+                        >
+                          {lessonDate(lesson.startsAt)} · Level {lesson.level}
+                        </span>
+                        <span
+                          className={`mt-2 block text-[10px] ${unmarked ? "text-amber-500" : "text-emerald-500"}`}
+                        >
+                          {unmarked ? `${unmarked} unmarked` : "Register complete"}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            />
+            {selected ? (
               <LessonRegister key={selected[0].lessonId} records={selected} onSave={onSave} />
+            ) : (
+              <Panel className="flex min-h-64 items-center justify-center text-center">
+                <div>
+                  <p className="text-sm font-semibold">Choose a lesson</p>
+                  <p className="mt-2 text-xs text-slate-400">
+                    Select a calendar date or expand the lesson list.
+                  </p>
+                </div>
+              </Panel>
             )}
           </div>
         </>
@@ -1272,60 +1367,75 @@ function PerformanceEditor({
           />
         </div>
       </div>
-      {students.map((student) => (
-        <div
-          key={student.id}
-          className="flex flex-col gap-3 border-b border-slate-100 py-4 last:border-0 last:pb-0 sm:flex-row sm:items-center"
-        >
-          <div className="flex-1">
-            <p className="text-sm font-medium">{student.name}</p>
-            <p className="mt-1 text-xs text-slate-400">
-              {scoreFor(student.id) === undefined
-                ? "Not completed"
-                : `${scoreFor(student.id)}% saved`}
-            </p>
+      <ExpandableDataSection
+        title="Student scores"
+        description={`${month} monthly classwork`}
+        total={students.length}
+        initialCount={5}
+        className="!bg-white/30 !shadow-none"
+        renderContent={(visibleCount) => (
+          <div>
+            {students.slice(0, visibleCount).map((student) => (
+              <div
+                key={student.id}
+                className="flex flex-col gap-3 border-b border-slate-100 py-4 last:border-0 last:pb-0 sm:flex-row sm:items-center"
+              >
+                <div className="flex-1">
+                  <p className="text-sm font-medium">{student.name}</p>
+                  <p className="mt-1 text-xs text-slate-400">
+                    {scoreFor(student.id) === undefined
+                      ? "Not completed"
+                      : `${scoreFor(student.id)}% saved`}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {editing === student.id && (
+                    <Input
+                      autoFocus
+                      aria-label={`${student.name} classwork score`}
+                      type="number"
+                      min={0}
+                      max={100}
+                      defaultValue={scoreFor(student.id) ?? ""}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          save(student.id, Number(event.currentTarget.value));
+                        }
+                      }}
+                      className={`${fieldClass} w-24`}
+                    />
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => save(student.id, 100)}
+                    className="rounded-full"
+                  >
+                    100%
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={editing === student.id ? "default" : "outline"}
+                    onClick={(event) => {
+                      if (editing === student.id) {
+                        const input = event.currentTarget.parentElement?.querySelector("input");
+                        if (input) save(student.id, Number(input.value));
+                      } else {
+                        setEditing(student.id);
+                      }
+                    }}
+                    className={
+                      editing === student.id ? "rounded-full bg-[#173c5a]" : "rounded-full"
+                    }
+                  >
+                    {editing === student.id ? "Save" : "Other"}
+                  </Button>
+                </div>
+              </div>
+            ))}
           </div>
-          <div className="flex items-center gap-2">
-            {editing === student.id && (
-              <Input
-                autoFocus
-                aria-label={`${student.name} classwork score`}
-                type="number"
-                min={0}
-                max={100}
-                defaultValue={scoreFor(student.id) ?? ""}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") save(student.id, Number(event.currentTarget.value));
-                }}
-                className={`${fieldClass} w-24`}
-              />
-            )}
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => save(student.id, 100)}
-              className="rounded-full"
-            >
-              100%
-            </Button>
-            <Button
-              type="button"
-              variant={editing === student.id ? "default" : "outline"}
-              onClick={(event) => {
-                if (editing === student.id) {
-                  const input = event.currentTarget.parentElement?.querySelector("input");
-                  if (input) save(student.id, Number(input.value));
-                } else {
-                  setEditing(student.id);
-                }
-              }}
-              className={editing === student.id ? "rounded-full bg-[#173c5a]" : "rounded-full"}
-            >
-              {editing === student.id ? "Save" : "Other"}
-            </Button>
-          </div>
-        </div>
-      ))}
+        )}
+      />
     </Panel>
   );
 }
@@ -1440,53 +1550,55 @@ function ClassWorkspace({
               </dl>
             </Panel>
           </div>
-          <Panel>
-            <div className="flex items-center justify-between gap-3">
+          <ExpandableDataSection
+            title="Students"
+            description="Membership and progress"
+            total={classStudents.length}
+            initialCount={5}
+            renderContent={(visibleCount) => (
               <div>
-                <p className="text-sm font-semibold">Students</p>
-                <p className="mt-1 text-xs text-slate-400">Membership and progress at a glance.</p>
-              </div>
-              {role === "admin" && (
-                <Button variant="outline" className="rounded-full" onClick={manageStudents}>
-                  Manage
-                </Button>
-              )}
-            </div>
-            <div className="mt-4">
-              {classStudents.map((student) => (
-                <div
-                  key={student.id}
-                  className="flex items-center gap-3 border-b border-slate-100 py-4 last:border-0"
-                >
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-100 text-[11px] font-semibold text-sky-700">
-                    {student.name
-                      .split(" ")
-                      .map((word) => word[0])
-                      .join("")}
-                  </span>
-                  <div className="flex-1">
-                    <p className="text-sm font-medium">{student.name}</p>
-                    <p className="text-xs text-slate-400">
-                      {role === "admin" ? student.email : `${student.level} · ${student.status}`}
-                    </p>
+                {role === "admin" && (
+                  <div className="pb-2 text-right">
+                    <Button variant="outline" className="rounded-full" onClick={manageStudents}>
+                      Manage student records
+                    </Button>
                   </div>
-                  {role === "admin" && (
-                    <span className="text-xs text-slate-500">
-                      Paid through {student.paidThrough}
+                )}
+                {classStudents.slice(0, visibleCount).map((student) => (
+                  <div
+                    key={student.id}
+                    className="flex items-center gap-3 border-b border-slate-100 py-4 last:border-0"
+                  >
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-100 text-[11px] font-semibold text-sky-700">
+                      {student.name
+                        .split(" ")
+                        .map((word) => word[0])
+                        .join("")}
                     </span>
-                  )}
-                  {role === "admin" && (
-                    <AccountDialog
-                      role="student"
-                      classes={[classRecord]}
-                      initial={student}
-                      onSave={(value) => onEditStudent(student, value)}
-                    />
-                  )}
-                </div>
-              ))}
-            </div>
-          </Panel>
+                    <div className="flex-1">
+                      <p className="text-sm font-medium">{student.name}</p>
+                      <p className="text-xs text-slate-400">
+                        {role === "admin" ? student.email : `${student.level} · ${student.status}`}
+                      </p>
+                    </div>
+                    {role === "admin" && (
+                      <span className="text-xs text-slate-500">
+                        Paid through {student.paidThrough}
+                      </span>
+                    )}
+                    {role === "admin" && (
+                      <AccountDialog
+                        role="student"
+                        classes={[classRecord]}
+                        initial={student}
+                        onSave={(value) => onEditStudent(student, value)}
+                      />
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          />
         </div>
       ) : tab === "attendance" ? (
         classAttendance.length ? (
@@ -2113,7 +2225,10 @@ export function StaffPortal() {
         item.teacherId === nextTerms.teacherId
           ? {
               ...item,
-              amount: Math.round(nextTerms.ratePerLesson * (item.durationMinutes / 60) * 100) / 100,
+              amount:
+                item.status === "cancelled"
+                  ? 0
+                  : Math.round(nextTerms.ratePerLesson * (item.durationMinutes / 60) * 100) / 100,
             }
           : item,
       ),
@@ -2146,6 +2261,9 @@ export function StaffPortal() {
             return earning.teacherId === teacher?.id;
           })
           .reduce((sum, earning) => sum + earning.amount, 0)}
+        attendanceRecords={visibleAttendanceRecords}
+        homeworkRecords={homeworkRecords.filter((record) => visibleClassIds.has(record.classId))}
+        classworkRecords={monthlyClasswork}
         navigate={setActive}
         openClass={openClass}
       />

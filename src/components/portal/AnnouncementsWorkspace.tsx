@@ -3,6 +3,7 @@ import { Bell, Megaphone, Send, Users } from "lucide-react";
 import { toast } from "sonner";
 import type { ClassRecord } from "@/lib/portal-data";
 import type { Announcement, AnnouncementAudience } from "@/lib/portal-workflows";
+import { ExpandableDataSection } from "./ExpandableDataSection";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -160,70 +161,70 @@ export function AnnouncementsWorkspace({
           </form>
         </Panel>
 
-        <Panel>
-          <div className="flex flex-col gap-4 border-b border-slate-100 pb-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-sm font-semibold">Announcement feed</p>
-              <p className="mt-1 text-xs text-slate-400">
-                Staff can read both channels. Students only receive student posts.
-              </p>
-            </div>
-            <div className="flex rounded-xl bg-slate-100 p-1">
-              {(["all", "students", "staff"] as const).map((value) => (
-                <button
-                  type="button"
-                  key={value}
-                  onClick={() => setFilter(value)}
-                  className={`rounded-lg px-3 py-2 text-[10px] font-semibold capitalize ${filter === value ? "bg-white text-slate-800 shadow-sm" : "text-slate-500"}`}
-                >
-                  {value}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div>
-            {visible.map((post) => (
-              <article
-                key={post.id}
-                className="flex gap-4 border-b border-slate-100 py-5 last:border-0"
-              >
-                <span
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${post.audience === "students" ? "bg-orange-100 text-orange-700" : "bg-sky-100 text-sky-700"}`}
-                >
-                  {post.audience === "students" ? (
-                    <Megaphone className="h-5 w-5" />
-                  ) : (
-                    <Bell className="h-5 w-5" />
-                  )}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-sm font-semibold">{post.title}</h2>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase ${post.audience === "students" ? "bg-orange-100 text-orange-700" : "bg-sky-100 text-sky-700"}`}
-                    >
-                      {post.audience}
-                    </span>
-                  </div>
-                  <p className="mt-2 text-sm leading-6 text-slate-500">{post.body}</p>
-                  <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
-                    <span className="font-medium text-sky-700">{post.author}</span>
-                    <span>·</span>
-                    <span>{post.className ?? "All staff"}</span>
-                    <span>·</span>
-                    <span>{relativeDate(post.createdAt)}</span>
-                  </div>
-                </div>
-              </article>
-            ))}
-            {!visible.length && (
-              <div className="py-12 text-center">
-                <Users className="mx-auto h-6 w-6 text-slate-300" />
-                <p className="mt-3 text-sm text-slate-500">No announcements in this channel yet.</p>
+        <ExpandableDataSection
+          title="Announcement feed"
+          description="Student and staff channels"
+          total={visible.length}
+          initialCount={4}
+          renderContent={(visibleCount) => (
+            <>
+              <div className="mb-3 flex rounded-xl bg-slate-100 p-1 sm:w-fit">
+                {(["all", "students", "staff"] as const).map((value) => (
+                  <button
+                    type="button"
+                    key={value}
+                    onClick={() => setFilter(value)}
+                    className={`flex-1 rounded-lg px-3 py-2 text-[10px] font-semibold capitalize sm:flex-none ${filter === value ? "bg-white text-slate-800 shadow-sm" : "text-slate-500"}`}
+                  >
+                    {value}
+                  </button>
+                ))}
               </div>
-            )}
-          </div>
-        </Panel>
+              {visible.slice(0, visibleCount).map((post) => (
+                <article
+                  key={post.id}
+                  className="flex gap-4 border-b border-slate-100 py-5 last:border-0"
+                >
+                  <span
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${post.audience === "students" ? "bg-orange-100 text-orange-700" : "bg-sky-100 text-sky-700"}`}
+                  >
+                    {post.audience === "students" ? (
+                      <Megaphone className="h-5 w-5" />
+                    ) : (
+                      <Bell className="h-5 w-5" />
+                    )}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-sm font-semibold">{post.title}</h2>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase ${post.audience === "students" ? "bg-orange-100 text-orange-700" : "bg-sky-100 text-sky-700"}`}
+                      >
+                        {post.audience}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-sm leading-6 text-slate-500">{post.body}</p>
+                    <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
+                      <span className="font-medium text-sky-700">{post.author}</span>
+                      <span>·</span>
+                      <span>{post.className ?? "All staff"}</span>
+                      <span>·</span>
+                      <span>{relativeDate(post.createdAt)}</span>
+                    </div>
+                  </div>
+                </article>
+              ))}
+              {!visible.length && (
+                <div className="py-12 text-center">
+                  <Users className="mx-auto h-6 w-6 text-slate-300" />
+                  <p className="mt-3 text-sm text-slate-500">
+                    No announcements in this channel yet.
+                  </p>
+                </div>
+              )}
+            </>
+          )}
+        />
       </div>
     </>
   );

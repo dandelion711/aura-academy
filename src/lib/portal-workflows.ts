@@ -49,7 +49,7 @@ export type LessonEarning = {
   startsAt: string;
   durationMinutes: number;
   amount: number;
-  status: "earned" | "paid" | "scheduled";
+  status: "earned" | "paid" | "scheduled" | "cancelled";
 };
 
 const pad = (value: number) => String(value).padStart(2, "0");
@@ -195,15 +195,36 @@ export function createLessonEarnings(
     classRecord.scheduleSlots.forEach((slot) => {
       recentDatesForDay(slot.dayOfWeek, 4, referenceDate).forEach((date, index) => {
         const dateKey = localDateKey(date);
+        const startsAt = `${dateKey}T${slot.startTime}:00`;
+        const isUpcoming = new Date(startsAt).getTime() > referenceDate.getTime();
+        const isMixedCancellation =
+          teacher.id === "t1" &&
+          classRecord.id === "class-c1" &&
+          date.getDay() === 3 &&
+          index === 0;
+        const isFullCancellation =
+          teacher.id === "t1" &&
+          classRecord.id === "class-c1" &&
+          date.getDay() === 2 &&
+          index === 0;
+        const status: LessonEarning["status"] =
+          isMixedCancellation || isFullCancellation
+            ? "cancelled"
+            : isUpcoming
+              ? "scheduled"
+              : index >= 2
+                ? "paid"
+                : "earned";
         result.push({
           id: `earning-${classRecord.id}-${slot.id}-${dateKey}`,
           teacherId: teacher.id,
           classId: classRecord.id,
           className: classRecord.name,
-          startsAt: `${dateKey}T${slot.startTime}:00`,
+          startsAt,
           durationMinutes: slot.durationMinutes,
-          amount: Math.round(rate * (slot.durationMinutes / 60) * 100) / 100,
-          status: index >= 2 ? "paid" : "earned",
+          amount:
+            status === "cancelled" ? 0 : Math.round(rate * (slot.durationMinutes / 60) * 100) / 100,
+          status,
         });
       });
     });
