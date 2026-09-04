@@ -88,10 +88,13 @@ export type TeacherRecord = {
 export type Assignment = {
   id: string;
   title: string;
+  body: string;
   subject: string;
+  classId?: string;
   due: string;
   dueLabel: string;
   status: "todo" | "submitted" | "graded";
+  attachments: { id: string; name: string; size?: string }[];
   score?: string;
 };
 
@@ -283,47 +286,64 @@ export const demoAssignments: Assignment[] = [
   {
     id: "a1",
     title: "The city I would build",
+    body: "Write 350–450 words describing a future city. Include at least three conditional sentences and explain how residents travel, learn, and spend their free time.",
     subject: "Writing · Elena",
+    classId: "class-b2",
     due: "2026-09-05",
     dueLabel: "Tomorrow, 18:00",
     status: "todo",
+    attachments: [{ id: "attachment-a1", name: "Writing brief.pdf", size: "620 KB" }],
   },
   {
     id: "a2",
     title: "Unit 8 listening journal",
+    body: "Listen to the Unit 8 interview twice and respond to the six reflection prompts in complete sentences.",
     subject: "Listening · Daniel",
+    classId: "class-b2",
     due: "2026-09-08",
     dueLabel: "Monday, 12:00",
     status: "todo",
+    attachments: [{ id: "attachment-a2", name: "Reflection prompts.docx", size: "84 KB" }],
   },
   {
     id: "a3",
     title: "Reported speech practice",
+    body: "Complete exercises 1–4, then rewrite the final dialogue using reported speech.",
     subject: "Grammar · Elena",
+    classId: "class-b2",
     due: "2026-09-01",
     dueLabel: "Sep 1",
     status: "graded",
+    attachments: [],
     score: "18/20",
   },
   {
     id: "a4",
     title: "Paired speaking reflection",
+    body: "Summarize your paired discussion and note two expressions you want to reuse in class.",
     subject: "Speaking · Elena",
+    classId: "class-b2",
     due: "2026-08-28",
     dueLabel: "Aug 28",
     status: "submitted",
+    attachments: [],
   },
 ];
 
-export const attendanceHistory: { date: string; lesson: string; status: AttendanceStatus }[] = [
-  { date: "Sep 2", lesson: "Conversation Lab", status: "present" },
-  { date: "Aug 31", lesson: "Grammar Workshop", status: "present" },
-  { date: "Aug 29", lesson: "Listening Studio", status: "late" },
-  { date: "Aug 27", lesson: "Conversation Lab", status: "present" },
-  { date: "Aug 24", lesson: "Grammar Workshop", status: "excused" },
-  { date: "Aug 22", lesson: "Listening Studio", status: "present" },
-  { date: "Aug 20", lesson: "Conversation Lab", status: "absent" },
-  { date: "Aug 17", lesson: "Grammar Workshop", status: "present" },
+export const attendanceHistory: {
+  date: string;
+  dateKey: string;
+  lesson: string;
+  status: AttendanceStatus;
+}[] = [
+  { date: "Sep 2", dateKey: "2026-09-02", lesson: "Conversation Lab", status: "present" },
+  { date: "Aug 31", dateKey: "2026-08-31", lesson: "Grammar Workshop", status: "present" },
+  { date: "Aug 29", dateKey: "2026-08-29", lesson: "Listening Studio", status: "late" },
+  { date: "Aug 27", dateKey: "2026-08-27", lesson: "Conversation Lab", status: "present" },
+  { date: "Aug 24", dateKey: "2026-08-24", lesson: "Grammar Workshop", status: "excused" },
+  { date: "Aug 22", dateKey: "2026-08-22", lesson: "Listening Studio", status: "present" },
+  { date: "Aug 20", dateKey: "2026-08-20", lesson: "Conversation Lab", status: "absent" },
+  { date: "Aug 17", dateKey: "2026-08-17", lesson: "Grammar Workshop", status: "present" },
 ];
 
 export const demoCredentials = {

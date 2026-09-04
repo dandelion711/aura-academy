@@ -15,20 +15,27 @@ import {
   TrendingUp,
   Video,
 } from "lucide-react";
-import { toast } from "sonner";
 import { useAuth } from "@/context/AuthProvider";
-import { attendanceHistory, demoAssignments, type AttendanceStatus } from "@/lib/portal-data";
+import {
+  attendanceHistory,
+  demoClasses,
+  demoStudents,
+  type AttendanceStatus,
+} from "@/lib/portal-data";
+import { createHomeworkRecords, loadAnnouncements } from "@/lib/portal-workflows";
 import { PortalShell, type PortalNavItem } from "./PortalShell";
+import { AttendanceCalendar } from "./AttendanceCalendar";
+import { StudentHomeworkHistory } from "./HomeworkTracker";
 import { Button } from "@/components/ui/button";
 
 const nav: PortalNavItem[] = [
   { id: "overview", label: "Overview", icon: TrendingUp },
   { id: "schedule", label: "Schedule", icon: CalendarDays },
+  { id: "assignments", label: "Homework", icon: BookOpenCheck },
   { id: "attendance", label: "Attendance", icon: CheckCircle2 },
-  { id: "billing", label: "Billing", icon: CircleDollarSign },
   { id: "performance", label: "Performance", icon: Award },
-  { id: "assignments", label: "Assignments", icon: BookOpenCheck },
   { id: "announcements", label: "Announcements", icon: Megaphone },
+  { id: "billing", label: "Billing", icon: CircleDollarSign },
 ];
 
 const statusStyle: Record<AttendanceStatus, string> = {
@@ -139,7 +146,23 @@ function StudentOverview({ navigate }: { navigate: (id: string) => void }) {
           </div>
         </Tile>
 
-        <Tile onClick={() => navigate("attendance")} className="xl:col-span-1">
+        <Tile onClick={() => navigate("assignments")} className="xl:col-span-1">
+          <div className="flex items-start justify-between">
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-violet-100 text-violet-700">
+              <BookOpenCheck className="h-5 w-5" />
+            </span>
+            <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-semibold text-emerald-700">
+              ON TRACK
+            </span>
+          </div>
+          <p className="mt-7 text-sm font-semibold text-slate-800">Homework</p>
+          <p className="mt-1 text-xs text-slate-400">Lesson completion history</p>
+          <p className="mt-4 text-xs font-medium text-emerald-700">
+            Your latest lesson is complete →
+          </p>
+        </Tile>
+
+        <Tile onClick={() => navigate("attendance")}>
           <div className="flex items-start justify-between">
             <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
               <CheckCircle2 className="h-5 w-5" />
@@ -151,20 +174,6 @@ function StudentOverview({ navigate }: { navigate: (id: string) => void }) {
           <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-slate-100">
             <div className="h-full w-[92%] rounded-full bg-emerald-500" />
           </div>
-        </Tile>
-
-        <Tile onClick={() => navigate("billing")}>
-          <div className="flex items-start justify-between">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-sky-100 text-sky-700">
-              <CircleDollarSign className="h-5 w-5" />
-            </span>
-            <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-semibold text-emerald-700">
-              PAID
-            </span>
-          </div>
-          <p className="mt-7 text-sm text-slate-500">Lessons covered through</p>
-          <p className="mt-1 font-serif text-2xl text-slate-900">October 31</p>
-          <p className="mt-4 text-xs text-slate-400">$28 / lesson · 15% scholarship</p>
         </Tile>
 
         <Tile onClick={() => navigate("performance")} className="md:col-span-2 xl:col-span-2">
@@ -184,33 +193,6 @@ function StudentOverview({ navigate }: { navigate: (id: string) => void }) {
           </div>
         </Tile>
 
-        <Tile onClick={() => navigate("assignments")} className="md:col-span-1 xl:col-span-2">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-semibold text-slate-800">Assignments</p>
-              <p className="mt-1 text-xs text-slate-400">2 items due this week</p>
-            </div>
-            <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-violet-100 text-violet-700">
-              <BookOpenCheck className="h-[18px] w-[18px]" />
-            </span>
-          </div>
-          <div className="mt-5 space-y-3">
-            {demoAssignments.slice(0, 2).map((assignment, index) => (
-              <div
-                key={assignment.id}
-                className="flex items-center gap-3 rounded-2xl bg-white/60 p-3"
-              >
-                <span className={`h-9 w-1 rounded-full ${index ? "bg-sky-400" : "bg-amber-400"}`} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-medium text-slate-800">{assignment.title}</p>
-                  <p className="mt-0.5 text-[11px] text-slate-400">{assignment.dueLabel}</p>
-                </div>
-                <ChevronRight className="h-4 w-4 text-slate-300" />
-              </div>
-            ))}
-          </div>
-        </Tile>
-
         <Tile onClick={() => navigate("announcements")} className="md:col-span-1 xl:col-span-2">
           <div className="flex items-center justify-between">
             <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-orange-100 text-orange-700">
@@ -224,6 +206,20 @@ function StudentOverview({ navigate }: { navigate: (id: string) => void }) {
             trip.
           </p>
           <p className="mt-4 text-[11px] font-medium text-sky-700">From Elena Rossi</p>
+        </Tile>
+
+        <Tile onClick={() => navigate("billing")} className="md:col-span-1 xl:col-span-2">
+          <div className="flex items-start justify-between">
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-sky-100 text-sky-700">
+              <CircleDollarSign className="h-5 w-5" />
+            </span>
+            <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-semibold text-emerald-700">
+              PAID
+            </span>
+          </div>
+          <p className="mt-7 text-sm text-slate-500">Lessons covered through</p>
+          <p className="mt-1 font-serif text-2xl text-slate-900">October 31</p>
+          <p className="mt-4 text-xs text-slate-400">$28 / lesson · 15% scholarship</p>
         </Tile>
       </div>
     </>
@@ -294,6 +290,10 @@ function AttendanceView() {
       ),
     [],
   );
+  const total = attendanceHistory.length;
+  const presentEnd = (counts.present / total) * 100;
+  const lateEnd = presentEnd + (counts.late / total) * 100;
+  const absentEnd = lateEnd + (counts.absent / total) * 100;
   return (
     <>
       <Header
@@ -301,18 +301,61 @@ function AttendanceView() {
         title="Attendance"
         body="A complete history of your participation in English B2 · Spring."
       />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {(["present", "late", "absent", "excused"] as AttendanceStatus[]).map((status) => (
-          <Tile key={status}>
-            <p className="text-xs capitalize text-slate-500">{status}</p>
-            <p className="mt-3 text-3xl font-light text-slate-900">{counts[status]}</p>
-            <span
-              className={`mt-4 inline-block rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase ${statusStyle[status]}`}
+      <div className="grid gap-5 lg:grid-cols-[1.2fr_.8fr]">
+        <Tile>
+          <div className="mb-5">
+            <p className="text-sm font-semibold">Attendance calendar</p>
+            <p className="mt-1 text-xs text-slate-400">Every lesson, visible at a glance.</p>
+          </div>
+          <AttendanceCalendar
+            entries={attendanceHistory.map((row) => ({
+              date: row.dateKey,
+              status: row.status,
+              label: `${row.lesson} · ${row.status}`,
+            }))}
+          />
+        </Tile>
+        <Tile>
+          <div>
+            <p className="text-sm font-semibold">Attendance mix</p>
+            <p className="mt-1 text-xs text-slate-400">Based on {total} completed lessons.</p>
+          </div>
+          <div className="mt-7 flex flex-col items-center gap-7 sm:flex-row sm:justify-center lg:flex-col xl:flex-row">
+            <div
+              className="relative flex h-44 w-44 shrink-0 items-center justify-center rounded-full"
+              style={{
+                background: `conic-gradient(#52a982 0% ${presentEnd}%, #f2b84b ${presentEnd}% ${lateEnd}%, #ef6461 ${lateEnd}% ${absentEnd}%, #58a9dc ${absentEnd}% 100%)`,
+              }}
+              role="img"
+              aria-label={`${counts.present} present, ${counts.late} late, ${counts.absent} absent, ${counts.excused} excused`}
             >
-              {status}
-            </span>
-          </Tile>
-        ))}
+              <div className="flex h-28 w-28 flex-col items-center justify-center rounded-full bg-white/95 shadow-inner">
+                <span className="text-3xl font-light text-slate-900">{counts.present}</span>
+                <span className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Present
+                </span>
+              </div>
+            </div>
+            <div className="grid w-full grid-cols-2 gap-3">
+              {(["present", "late", "absent", "excused"] as AttendanceStatus[]).map((status) => (
+                <div key={status} className="rounded-2xl bg-white/60 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] capitalize text-slate-500">{status}</span>
+                    <span
+                      className={`h-2 w-2 rounded-full ${status === "present" ? "bg-emerald-500" : status === "late" ? "bg-amber-400" : status === "absent" ? "bg-red-500" : "bg-sky-500"}`}
+                    />
+                  </div>
+                  <p className="mt-2 text-xl font-light text-slate-900">
+                    {counts[status]}
+                    <span className="ml-1 text-[10px] text-slate-400">
+                      {Math.round((counts[status] / total) * 100)}%
+                    </span>
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </Tile>
       </div>
       <Tile className="mt-5">
         <div className="mb-3 flex items-center justify-between">
@@ -467,59 +510,18 @@ function PerformanceView() {
   );
 }
 
-function AssignmentsView() {
-  const [assignments, setAssignments] = useState(demoAssignments);
-  const submit = (id: string) => {
-    setAssignments((items) =>
-      items.map((item) => (item.id === id ? { ...item, status: "submitted" } : item)),
-    );
-    toast.success("Assignment submitted", {
-      description: "Your teacher can now review your work.",
-    });
-  };
-  return (
-    <>
-      <Header
-        eyebrow="Coursework"
-        title="Assignments"
-        body="Review upcoming work, submit your response, and see teacher feedback."
-      />
-      <div className="space-y-4">
-        {assignments.map((assignment) => (
-          <Tile key={assignment.id} className="flex flex-col gap-5 sm:flex-row sm:items-center">
-            <span
-              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${assignment.status === "graded" ? "bg-emerald-100 text-emerald-700" : assignment.status === "submitted" ? "bg-sky-100 text-sky-700" : "bg-amber-100 text-amber-700"}`}
-            >
-              <BookOpenCheck className="h-5 w-5" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <p className="font-medium text-slate-800">{assignment.title}</p>
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[9px] font-semibold uppercase text-slate-500">
-                  {assignment.status}
-                </span>
-              </div>
-              <p className="mt-1 text-xs text-slate-400">
-                {assignment.subject} · Due {assignment.dueLabel}
-              </p>
-            </div>
-            {assignment.score ? (
-              <span className="text-lg font-semibold text-emerald-700">{assignment.score}</span>
-            ) : assignment.status === "todo" ? (
-              <Button onClick={() => submit(assignment.id)} className="rounded-full bg-[#173c5a]">
-                Submit work
-              </Button>
-            ) : (
-              <span className="text-xs text-sky-700">Awaiting feedback</span>
-            )}
-          </Tile>
-        ))}
-      </div>
-    </>
+function HomeworkView() {
+  const records = createHomeworkRecords(demoClasses, demoStudents).filter(
+    (record) => record.studentId === "s1",
   );
+  return <StudentHomeworkHistory records={records} />;
 }
 
 function AnnouncementsView() {
+  const [announcements] = useState(loadAnnouncements);
+  const studentAnnouncements = announcements.filter(
+    (post) => post.audience === "students" && (!post.classId || post.classId === "class-b2"),
+  );
   return (
     <>
       <Header
@@ -528,27 +530,8 @@ function AnnouncementsView() {
         body="Updates from your teachers and the Aura team."
       />
       <div className="space-y-4">
-        {[
-          [
-            "Friday conversation club",
-            "This week’s optional club is about travel stories. Bring one photo from a memorable trip and be ready to tell us what happened.",
-            "Elena Rossi",
-            "2 hours ago",
-          ],
-          [
-            "October lesson calendar is ready",
-            "Your October schedule is now available. There are no classes during the mid-term break from October 12–16.",
-            "Aura Student Team",
-            "Yesterday",
-          ],
-          [
-            "Mid-course exam results",
-            "Results and personal feedback are now available in Performance. Wonderful effort from the whole class.",
-            "Daniel Kim",
-            "Aug 29",
-          ],
-        ].map((post, index) => (
-          <Tile key={post[0]}>
+        {studentAnnouncements.map((post, index) => (
+          <Tile key={post.id}>
             <div className="flex gap-4">
               <span
                 className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${index === 0 ? "bg-orange-100 text-orange-700" : index === 1 ? "bg-sky-100 text-sky-700" : "bg-violet-100 text-violet-700"}`}
@@ -557,11 +540,16 @@ function AnnouncementsView() {
               </span>
               <div>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <h2 className="text-sm font-semibold text-slate-800">{post[0]}</h2>
-                  <span className="text-[11px] text-slate-400">{post[3]}</span>
+                  <h2 className="text-sm font-semibold text-slate-800">{post.title}</h2>
+                  <span className="text-[11px] text-slate-400">
+                    {new Date(post.createdAt).toLocaleDateString("en", {
+                      month: "short",
+                      day: "numeric",
+                    })}
+                  </span>
                 </div>
-                <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">{post[1]}</p>
-                <p className="mt-4 text-xs font-medium text-sky-700">{post[2]}</p>
+                <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">{post.body}</p>
+                <p className="mt-4 text-xs font-medium text-sky-700">{post.author}</p>
               </div>
             </div>
           </Tile>
@@ -585,7 +573,7 @@ export function StudentPortal() {
     ) : active === "performance" ? (
       <PerformanceView />
     ) : active === "assignments" ? (
-      <AssignmentsView />
+      <HomeworkView />
     ) : (
       <AnnouncementsView />
     );

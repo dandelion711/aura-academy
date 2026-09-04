@@ -7,11 +7,14 @@ import {
   ChevronRight,
   CircleDollarSign,
   Clock3,
+  FileUp,
   GraduationCap,
   LayoutDashboard,
+  ListChecks,
   Megaphone,
   MoreHorizontal,
   Pencil,
+  Paperclip,
   Plus,
   Save,
   Search,
@@ -25,6 +28,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/context/AuthProvider";
 import {
   demoClasses,
+  demoAssignments,
   demoAttendanceRecords,
   demoMonthlyClasswork,
   demoStudents,
@@ -32,6 +36,7 @@ import {
   formatScheduleSlots,
   WEEKDAYS,
   type AttendanceStatus,
+  type Assignment,
   type ClassRecord,
   type LessonAttendanceRecord,
   type MonthlyClassworkRecord,
@@ -48,7 +53,23 @@ import {
   updateClassRecord,
   updateManagedAccount,
 } from "@/lib/portal-api";
+import {
+  createHomeworkRecords,
+  createLessonEarnings,
+  createStudentBilling,
+  createTeacherPaymentTerms,
+  loadAnnouncements,
+  storeAnnouncements,
+  type Announcement,
+  type HomeworkStatus,
+  type StudentBilling,
+  type TeacherPaymentTerms,
+} from "@/lib/portal-workflows";
 import { PortalShell, type PortalNavItem } from "./PortalShell";
+import { AttendanceCalendar } from "./AttendanceCalendar";
+import { AnnouncementsWorkspace } from "./AnnouncementsWorkspace";
+import { HomeworkTracker } from "./HomeworkTracker";
+import { PaymentsWorkspace } from "./PaymentsWorkspace";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -74,14 +95,20 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 
 const baseNav: PortalNavItem[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "classes", label: "Classes", icon: GraduationCap },
-  { id: "students", label: "Students", icon: Users },
   { id: "attendance", label: "Attendance", icon: CheckCircle2 },
-  { id: "assignments", label: "Assignments", icon: BookOpenCheck },
+  { id: "assignments", label: "Homework", icon: BookOpenCheck },
   { id: "announcements", label: "Announcements", icon: Megaphone },
+  { id: "payments", label: "Payments", icon: CircleDollarSign },
 ];
 
 const fieldClass = "h-11 rounded-xl border-slate-200 bg-white shadow-none";
@@ -161,6 +188,7 @@ function Overview({
   students,
   classes,
   teachers,
+  pendingPayment,
   navigate,
   openClass,
 }: {
@@ -168,10 +196,19 @@ function Overview({
   students: StudentRecord[];
   classes: ClassRecord[];
   teachers: TeacherRecord[];
+  pendingPayment: number;
   navigate: (id: string) => void;
   openClass: (item: ClassRecord) => void;
 }) {
   const { user } = useAuth();
+  const today = new Date();
+  const todaysClasses = classes
+    .flatMap((classRecord) =>
+      classRecord.scheduleSlots
+        .filter((slot) => slot.dayOfWeek === today.getDay())
+        .map((slot) => ({ classRecord, slot })),
+    )
+    .sort((a, b) => a.slot.startTime.localeCompare(b.slot.startTime));
   return (
     <>
       <PageHeader
@@ -196,7 +233,15 @@ function Overview({
             onClick={() => navigate("classes")}
             className="rounded-full border-white/80 bg-white/60"
           >
-            <Plus className="mr-1 h-4 w-4" /> New class
+            {role === "admin" ? (
+              <>
+                <Plus className="mr-1 h-4 w-4" /> New class
+              </>
+            ) : (
+              <>
+                <CalendarDays className="mr-1 h-4 w-4" /> Full schedule
+              </>
+            )}
           </Button>
         </div>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -219,153 +264,177 @@ function Overview({
           ))}
         </div>
       </Panel>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric
-          label="Active students"
-          value={String(students.filter((item) => item.status === "active").length)}
-          note="All records up to date"
-          icon={Users}
-          tone="bg-sky-100 text-sky-700"
-        />
-        <Metric
-          label="Active classes"
-          value={String(classes.length)}
-          note="3 lessons today"
-          icon={GraduationCap}
-          tone="bg-violet-100 text-violet-700"
-          onClick={() => navigate("classes")}
-        />
-        <Metric
-          label="Attendance this week"
-          value="91%"
-          note="↑ 3.2% from last week"
-          icon={CheckCircle2}
-          tone="bg-emerald-100 text-emerald-700"
-          onClick={() => navigate("attendance")}
-        />
-        <Metric
-          label={role === "admin" ? "Teaching team" : "Assignments"}
-          value={role === "admin" ? String(teachers.length) : "7"}
-          note={role === "admin" ? "1 invitation pending" : "4 submitted today"}
-          icon={role === "admin" ? ShieldCheck : BookOpenCheck}
-          tone="bg-amber-100 text-amber-700"
-          onClick={() => navigate(role === "admin" ? "teachers" : "assignments")}
-        />
-      </div>
-      <div className="mt-5 grid gap-5 xl:grid-cols-[1.2fr_.8fr]">
+      <div className="grid gap-5 xl:grid-cols-[1.12fr_.88fr]">
         <Panel className="!bg-[#173c5a] text-white">
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-xs uppercase tracking-wider text-sky-200">Next class</p>
-              <h2 className="mt-4 font-serif text-3xl font-light">English B2 · Conversation Lab</h2>
-              <p className="mt-2 text-sm text-slate-300">12 students · Unit 9: Future cities</p>
+              <p className="text-xs uppercase tracking-wider text-sky-200">Today’s teaching plan</p>
+              <h2 className="mt-3 font-serif text-3xl font-light">
+                {todaysClasses.length} {todaysClasses.length === 1 ? "class" : "classes"} today
+              </h2>
+              <p className="mt-2 text-sm text-slate-300">
+                {today.toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric" })}
+              </p>
             </div>
             <CalendarDays className="h-6 w-6 text-sky-200" />
           </div>
-          <div className="mt-12 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div className="flex items-center gap-2 text-sm text-slate-200">
-              <Clock3 className="h-4 w-4" /> Today at 17:00
-            </div>
-            <Button
-              onClick={() => classes[0] && openClass(classes[0])}
-              className="rounded-full bg-white text-[#173c5a] hover:bg-sky-50"
-            >
-              Open classroom <ChevronRight className="ml-1 h-4 w-4" />
-            </Button>
+          <div className="mt-7 space-y-2">
+            {todaysClasses.length ? (
+              todaysClasses.map(({ classRecord, slot }) => (
+                <button
+                  type="button"
+                  key={`${classRecord.id}-${slot.id}`}
+                  onClick={() => openClass(classRecord)}
+                  className="group flex w-full items-center gap-4 rounded-2xl bg-white/10 p-3 text-left transition hover:bg-white/15"
+                >
+                  <span className="flex h-10 w-14 shrink-0 items-center justify-center rounded-xl bg-white/10 text-xs font-semibold text-white">
+                    {slot.startTime}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-white">
+                      {classRecord.name}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-sky-200">
+                      {classRecord.students} students · {slot.durationMinutes} min
+                    </span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 text-sky-200 transition group-hover:translate-x-0.5" />
+                </button>
+              ))
+            ) : (
+              <div className="rounded-2xl bg-white/10 p-4 text-sm text-slate-300">
+                No classes are scheduled today. Use the time for planning or grading.
+              </div>
+            )}
           </div>
         </Panel>
-        <button type="button" onClick={() => navigate("review")} className="text-left">
-          <Panel className="h-full transition hover:-translate-y-0.5 hover:shadow-lg">
+        <div className="space-y-5">
+          <Panel>
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-semibold">Needs attention</p>
-                <p className="mt-1 text-xs text-slate-400">Quick tasks for today</p>
+                <p className="mt-1 text-xs text-slate-400">Open an item for context and action.</p>
               </div>
               <span className="rounded-full bg-red-100 px-2.5 py-1 text-[10px] font-semibold text-red-700">
                 3
               </span>
             </div>
-            <div className="mt-5 space-y-3">
-              {[
-                ["Mark Monday’s attendance", "English A2"],
-                ["Review 4 submissions", "English B2"],
-                ["Payment note for Lucas", "Student record"],
-              ].map((item) => (
-                <span
-                  key={item[0]}
-                  className="flex w-full items-center gap-3 rounded-2xl bg-white/60 p-3 text-left hover:bg-white"
-                >
-                  <span className="h-2 w-2 rounded-full bg-amber-400" />
-                  <span className="flex-1">
-                    <span className="block text-xs font-medium text-slate-700">{item[0]}</span>
-                    <span className="mt-0.5 block text-[11px] text-slate-400">{item[1]}</span>
+            <Accordion type="single" collapsible className="mt-4">
+              <AccordionItem value="attendance" className="border-slate-100">
+                <AccordionTrigger className="gap-3 py-3 hover:no-underline">
+                  <span className="flex min-w-0 items-center gap-3 text-left">
+                    <span className="h-2 w-2 shrink-0 rounded-full bg-amber-400" />
+                    <span>
+                      <span className="block text-xs font-medium text-slate-700">
+                        Check Wednesday’s attendance
+                      </span>
+                      <span className="mt-0.5 block text-[11px] font-normal text-slate-400">
+                        English B2 · 3 records unmarked
+                      </span>
+                    </span>
                   </span>
-                  <ChevronRight className="h-4 w-4 text-slate-300" />
-                </span>
-              ))}
-            </div>
+                </AccordionTrigger>
+                <AccordionContent className="pl-5">
+                  <p className="text-xs leading-5 text-slate-500">
+                    The Conversation Lab ended Wednesday at 18:00. Three students still need a final
+                    attendance status.
+                  </p>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => navigate("attendance")}
+                    className="mt-3 rounded-full"
+                  >
+                    Open register
+                  </Button>
+                </AccordionContent>
+              </AccordionItem>
+              <AccordionItem value="homework" className="border-slate-100">
+                <AccordionTrigger className="gap-3 py-3 hover:no-underline">
+                  <span className="flex min-w-0 items-center gap-3 text-left">
+                    <span className="h-2 w-2 shrink-0 rounded-full bg-red-400" />
+                    <span>
+                      <span className="block text-xs font-medium text-slate-700">
+                        Review homework exceptions
+                      </span>
+                      <span className="mt-0.5 block text-[11px] font-normal text-slate-400">
+                        English B2 · 2 students flagged
+                      </span>
+                    </span>
+                  </span>
+                </AccordionTrigger>
+                <AccordionContent className="pl-5">
+                  <p className="text-xs leading-5 text-slate-500">
+                    Lucas is marked incomplete and Sofia’s work needs improvement. Everyone else
+                    remains completed by default.
+                  </p>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => navigate("assignments")}
+                    className="mt-3 rounded-full"
+                  >
+                    Open homework
+                  </Button>
+                </AccordionContent>
+              </AccordionItem>
+              <AccordionItem value="performance" className="border-0">
+                <AccordionTrigger className="gap-3 py-3 hover:no-underline">
+                  <span className="flex min-w-0 items-center gap-3 text-left">
+                    <span className="h-2 w-2 shrink-0 rounded-full bg-violet-400" />
+                    <span>
+                      <span className="block text-xs font-medium text-slate-700">
+                        Complete September performance
+                      </span>
+                      <span className="mt-0.5 block text-[11px] font-normal text-slate-400">
+                        English C1 · 4 students remaining
+                      </span>
+                    </span>
+                  </span>
+                </AccordionTrigger>
+                <AccordionContent className="pl-5">
+                  <p className="text-xs leading-5 text-slate-500">
+                    Monthly classwork scores are missing for four C1 students. Add a score before
+                    the September report closes.
+                  </p>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      const classRecord = classes.find((item) => item.id === "class-c1");
+                      if (classRecord) openClass(classRecord, "performance");
+                    }}
+                    className="mt-3 rounded-full"
+                  >
+                    Add scores
+                  </Button>
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
           </Panel>
-        </button>
-      </div>
-      <div className="mt-5 grid gap-5 lg:grid-cols-2">
-        <Panel>
-          <div className="mb-5 flex items-center justify-between">
-            <p className="text-sm font-semibold">Your classes</p>
-            <button
-              onClick={() => navigate("classes")}
-              className="text-xs font-medium text-sky-700"
-            >
-              View all
-            </button>
-          </div>
-          {classes.slice(0, 3).map((item) => (
-            <button
-              type="button"
-              onClick={() => openClass(item)}
-              key={item.id}
-              className="flex w-full items-center gap-4 border-b border-slate-100 py-3 text-left last:border-0"
-            >
-              <span className="h-10 w-2 rounded-full" style={{ backgroundColor: item.color }} />
-              <div className="flex-1">
-                <p className="text-sm font-medium">{item.name}</p>
-                <p className="mt-0.5 text-xs text-slate-400">{item.schedule}</p>
+          <button
+            type="button"
+            onClick={() => navigate("payments")}
+            className="block w-full text-left"
+          >
+            <Panel className="portal-card-hover">
+              <div className="flex items-start justify-between">
+                <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
+                  <CircleDollarSign className="h-5 w-5" />
+                </span>
+                <ChevronRight className="h-4 w-4 text-slate-300" />
               </div>
-              <span className="text-xs text-slate-500">{item.students} students</span>
-              <ChevronRight className="h-4 w-4 text-slate-300" />
-            </button>
-          ))}
-        </Panel>
-        <Panel>
-          <div className="mb-5 flex items-center justify-between">
-            <p className="text-sm font-semibold">Recent students</p>
-            <button
-              onClick={() => navigate("students")}
-              className="text-xs font-medium text-sky-700"
-            >
-              Manage
-            </button>
-          </div>
-          {students.slice(0, 4).map((item) => (
-            <div
-              key={item.id}
-              className="flex items-center gap-3 border-b border-slate-100 py-3 last:border-0"
-            >
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold text-slate-600">
-                {item.name
-                  .split(" ")
-                  .map((word) => word[0])
-                  .join("")}
-              </span>
-              <div className="flex-1">
-                <p className="text-sm font-medium">{item.name}</p>
-                <p className="text-xs text-slate-400">{item.level}</p>
-              </div>
-              <span
-                className={`h-2 w-2 rounded-full ${item.status === "active" ? "bg-emerald-500" : "bg-amber-500"}`}
-              />
-            </div>
-          ))}
-        </Panel>
+              <p className="mt-5 text-sm font-semibold">
+                {role === "admin" ? "Payments & billing" : "Your lesson earnings"}
+              </p>
+              <p className="mt-1 text-xs text-slate-400">
+                {role === "admin"
+                  ? "Teacher payroll and student billing controls"
+                  : `${new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(pendingPayment)} awaiting payout · paid Sep 30`}
+              </p>
+            </Panel>
+          </button>
+        </div>
       </div>
     </>
   );
@@ -561,11 +630,13 @@ function ClassDialog({
 }
 
 function ClassesView({
+  role,
   classes,
   onCreate,
   onOpen,
   onUpdate,
 }: {
+  role: "teacher" | "admin";
   classes: ClassRecord[];
   onCreate: (value: Omit<ClassRecord, "id" | "students" | "teacher">) => Promise<void>;
   onOpen: (item: ClassRecord) => void;
@@ -579,8 +650,12 @@ function ClassesView({
       <PageHeader
         eyebrow="Teaching structure"
         title="Classes"
-        body="Create cohorts, adjust schedules, and keep every class organized."
-        action={<ClassDialog onSave={onCreate} />}
+        body={
+          role === "admin"
+            ? "Create cohorts, assign teachers, and keep every class organized."
+            : "Open and update the courses assigned to you by an administrator."
+        }
+        action={role === "admin" ? <ClassDialog onSave={onCreate} /> : undefined}
       />
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         {classes.map((item) => (
@@ -769,11 +844,13 @@ function AccountDialog({
 }
 
 function StudentsView({
+  role,
   students,
   classes,
   onCreate,
   onEdit,
 }: {
+  role: "teacher" | "admin";
   students: StudentRecord[];
   classes: ClassRecord[];
   onCreate: (value: {
@@ -782,7 +859,10 @@ function StudentsView({
     password: string;
     classId?: string;
   }) => Promise<void>;
-  onEdit: (item: StudentRecord, value: { name: string; email: string }) => Promise<void>;
+  onEdit: (
+    item: StudentRecord,
+    value: { name: string; email?: string; classId?: string; status?: StudentRecord["status"] },
+  ) => Promise<void>;
 }) {
   const [query, setQuery] = useState("");
   const filtered = students.filter((item) =>
@@ -793,8 +873,16 @@ function StudentsView({
       <PageHeader
         eyebrow="People"
         title="Students"
-        body="Create login accounts, place students in classes, and edit their information."
-        action={<AccountDialog role="student" classes={classes} onSave={onCreate} />}
+        body={
+          role === "admin"
+            ? "Create login accounts, place students in classes, and edit their information."
+            : "Update learning profiles for students in your assigned classes. Login and enrollment are managed by administrators."
+        }
+        action={
+          role === "admin" ? (
+            <AccountDialog role="student" classes={classes} onSave={onCreate} />
+          ) : undefined
+        }
       />
       <Panel>
         <div className="mb-5 flex items-center gap-3 rounded-xl bg-slate-50 px-4">
@@ -1032,9 +1120,11 @@ function LessonRegister({
 function AttendanceManager({
   records,
   onSave,
+  showCalendar = false,
 }: {
   records: LessonAttendanceRecord[];
   onSave: (lessonId: string, statuses: Record<string, AttendanceStatus>) => Promise<void>;
+  showCalendar?: boolean;
 }) {
   const lessonGroups = useMemo(() => {
     const groups = new Map<string, LessonAttendanceRecord[]>();
@@ -1056,40 +1146,66 @@ function AttendanceManager({
         body="Completed lessons appear here automatically from the database. Open any dated register to edit every student."
       />
       {lessonGroups.length ? (
-        <div className="grid gap-5 xl:grid-cols-[320px_1fr]">
-          <Panel className="h-fit">
-            <p className="mb-4 text-sm font-semibold">Completed lessons</p>
-            <div className="space-y-2">
-              {lessonGroups.map((group) => {
-                const lesson = group[0];
-                const unmarked = group.filter((item) => !item.status).length;
-                return (
-                  <button
-                    type="button"
-                    key={lesson.lessonId}
-                    onClick={() => setSelectedLesson(lesson.lessonId)}
-                    className={`w-full rounded-2xl p-3 text-left transition ${selected?.[0].lessonId === lesson.lessonId ? "bg-[#173c5a] text-white" : "bg-white/60 hover:bg-white"}`}
-                  >
-                    <span className="block text-xs font-semibold">{lesson.className}</span>
-                    <span
-                      className={`mt-1 block text-[11px] ${selected?.[0].lessonId === lesson.lessonId ? "text-sky-200" : "text-slate-400"}`}
-                    >
-                      {lessonDate(lesson.startsAt)} · Level {lesson.level}
-                    </span>
-                    <span
-                      className={`mt-2 block text-[10px] ${unmarked ? "text-amber-500" : "text-emerald-500"}`}
-                    >
-                      {unmarked ? `${unmarked} unmarked` : "Register complete"}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </Panel>
-          {selected && (
-            <LessonRegister key={selected[0].lessonId} records={selected} onSave={onSave} />
+        <>
+          {showCalendar && (
+            <Panel className="mb-5">
+              <div className="mb-5">
+                <p className="text-sm font-semibold">Register calendar</p>
+                <p className="mt-1 text-xs text-slate-400">
+                  Select a lesson day to open its register. Amber dates still need marking.
+                </p>
+              </div>
+              <AttendanceCalendar
+                mode="teacher"
+                entries={lessonGroups.map((group) => ({
+                  date: group[0].startsAt,
+                  status: group.some((item) => !item.status) ? "incomplete" : "complete",
+                  label: `${group[0].className} · ${group[0].lessonTitle}`,
+                }))}
+                onDateSelect={(date) => {
+                  const lesson = lessonGroups.find(
+                    (group) => group[0].startsAt.slice(0, 10) === date,
+                  );
+                  if (lesson) setSelectedLesson(lesson[0].lessonId);
+                }}
+              />
+            </Panel>
           )}
-        </div>
+          <div className="grid gap-5 xl:grid-cols-[320px_1fr]">
+            <Panel className="h-fit">
+              <p className="mb-4 text-sm font-semibold">Completed lessons</p>
+              <div className="space-y-2">
+                {lessonGroups.map((group) => {
+                  const lesson = group[0];
+                  const unmarked = group.filter((item) => !item.status).length;
+                  return (
+                    <button
+                      type="button"
+                      key={lesson.lessonId}
+                      onClick={() => setSelectedLesson(lesson.lessonId)}
+                      className={`w-full rounded-2xl p-3 text-left transition ${selected?.[0].lessonId === lesson.lessonId ? "bg-[#173c5a] text-white" : "bg-white/60 hover:bg-white"}`}
+                    >
+                      <span className="block text-xs font-semibold">{lesson.className}</span>
+                      <span
+                        className={`mt-1 block text-[11px] ${selected?.[0].lessonId === lesson.lessonId ? "text-sky-200" : "text-slate-400"}`}
+                      >
+                        {lessonDate(lesson.startsAt)} · Level {lesson.level}
+                      </span>
+                      <span
+                        className={`mt-2 block text-[10px] ${unmarked ? "text-amber-500" : "text-emerald-500"}`}
+                      >
+                        {unmarked ? `${unmarked} unmarked` : "Register complete"}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </Panel>
+            {selected && (
+              <LessonRegister key={selected[0].lessonId} records={selected} onSave={onSave} />
+            )}
+          </div>
+        </>
       ) : (
         <Panel>
           <p className="text-sm font-semibold">No completed lessons yet</p>
@@ -1215,29 +1331,38 @@ function PerformanceEditor({
 }
 
 function ClassWorkspace({
+  role,
   classRecord,
   students,
   attendanceRecords,
   classworkRecords,
+  homeworkRecords,
   tab,
   onTab,
   onUpdate,
   onSaveAttendance,
   onSaveClasswork,
+  onHomeworkChange,
   manageStudents,
   onEditStudent,
 }: {
+  role: "teacher" | "admin";
   classRecord: ClassRecord;
   students: StudentRecord[];
   attendanceRecords: LessonAttendanceRecord[];
   classworkRecords: MonthlyClassworkRecord[];
+  homeworkRecords: import("@/lib/portal-workflows").HomeworkRecord[];
   tab: string;
   onTab: (tab: string) => void;
   onUpdate: (value: Omit<ClassRecord, "id" | "students" | "teacher">) => Promise<void>;
   onSaveAttendance: (lessonId: string, statuses: Record<string, AttendanceStatus>) => Promise<void>;
   onSaveClasswork: (studentId: string, month: string, score: number) => Promise<void>;
+  onHomeworkChange: (recordIds: string[], status: HomeworkStatus) => void;
   manageStudents: () => void;
-  onEditStudent: (item: StudentRecord, value: { name: string; email: string }) => Promise<void>;
+  onEditStudent: (
+    item: StudentRecord,
+    value: { name: string; email?: string; classId?: string; status?: StudentRecord["status"] },
+  ) => Promise<void>;
 }) {
   const classStudents = students.filter((student) => student.classId === classRecord.id);
   const classAttendance = attendanceRecords.filter((item) => item.classId === classRecord.id);
@@ -1260,7 +1385,7 @@ function ClassWorkspace({
         }
       />
       <div className="mb-5 flex flex-wrap gap-2">
-        {["overview", "attendance", "performance", "assignments"].map((item) => (
+        {["overview", "attendance", "performance", "homework"].map((item) => (
           <Button
             type="button"
             key={item}
@@ -1321,9 +1446,11 @@ function ClassWorkspace({
                 <p className="text-sm font-semibold">Students</p>
                 <p className="mt-1 text-xs text-slate-400">Membership and progress at a glance.</p>
               </div>
-              <Button variant="outline" className="rounded-full" onClick={manageStudents}>
-                Manage
-              </Button>
+              {role === "admin" && (
+                <Button variant="outline" className="rounded-full" onClick={manageStudents}>
+                  Manage
+                </Button>
+              )}
             </div>
             <div className="mt-4">
               {classStudents.map((student) => (
@@ -1339,15 +1466,23 @@ function ClassWorkspace({
                   </span>
                   <div className="flex-1">
                     <p className="text-sm font-medium">{student.name}</p>
-                    <p className="text-xs text-slate-400">{student.email}</p>
+                    <p className="text-xs text-slate-400">
+                      {role === "admin" ? student.email : `${student.level} · ${student.status}`}
+                    </p>
                   </div>
-                  <span className="text-xs text-slate-500">Paid through {student.paidThrough}</span>
-                  <AccountDialog
-                    role="student"
-                    classes={[classRecord]}
-                    initial={student}
-                    onSave={(value) => onEditStudent(student, value)}
-                  />
+                  {role === "admin" && (
+                    <span className="text-xs text-slate-500">
+                      Paid through {student.paidThrough}
+                    </span>
+                  )}
+                  {role === "admin" && (
+                    <AccountDialog
+                      role="student"
+                      classes={[classRecord]}
+                      initial={student}
+                      onSave={(value) => onEditStudent(student, value)}
+                    />
+                  )}
                 </div>
               ))}
             </div>
@@ -1372,7 +1507,12 @@ function ClassWorkspace({
           onSave={onSaveClasswork}
         />
       ) : (
-        <AssignmentManager />
+        <HomeworkTracker
+          classes={[classRecord]}
+          records={homeworkRecords.filter((record) => record.classId === classRecord.id)}
+          onChange={onHomeworkChange}
+          embedded
+        />
       )}
     </>
   );
@@ -1391,10 +1531,10 @@ function ReviewWorkspace({ navigate }: { navigate: (id: string) => void }) {
     {
       title: "Attendance to complete",
       value: "1",
-      note: "English A2 · Sep 1",
+      note: "English B2 · Sep 2",
       action: "attendance",
       icon: CheckCircle2,
-      items: ["Grammar Workshop · 1 unmarked", "Conversation Lab · complete"],
+      items: ["Conversation Lab · ready to verify", "Wednesday register · 3 students"],
     },
     {
       title: "Monthly performance",
@@ -1402,7 +1542,7 @@ function ReviewWorkspace({ navigate }: { navigate: (id: string) => void }) {
       note: "Students still need September classwork",
       action: "classes",
       icon: BarChart3,
-      items: ["English A2 · 1 missing", "English C1 · 4 missing"],
+      items: ["English B2 · 1 missing", "English C1 · 4 missing"],
     },
   ];
   return (
@@ -1440,7 +1580,47 @@ function ReviewWorkspace({ navigate }: { navigate: (id: string) => void }) {
   );
 }
 
-function AssignmentManager() {
+function AssignmentManager({ classes }: { classes: ClassRecord[] }) {
+  const [assignments, setAssignments] = useState<Assignment[]>(demoAssignments);
+  const [open, setOpen] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
+  const createAssignment = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const title = String(form.get("title")).trim();
+    const body = String(form.get("body")).trim();
+    const classId = String(form.get("classId"));
+    const due = String(form.get("due"));
+    if (!title || !body || !classId || !due) return toast.error("Complete every required field");
+    const classRecord = classes.find((item) => item.id === classId);
+    const newAssignment: Assignment = {
+      id: crypto.randomUUID(),
+      title,
+      body,
+      classId,
+      subject: classRecord?.name ?? "Assigned class",
+      due,
+      dueLabel: new Date(`${due}T12:00:00`).toLocaleDateString("en", {
+        month: "short",
+        day: "numeric",
+      }),
+      status: "todo",
+      attachments: files.map((file) => ({
+        id: crypto.randomUUID(),
+        name: file.name,
+        size:
+          file.size > 1024 * 1024
+            ? `${(file.size / 1024 / 1024).toFixed(1)} MB`
+            : `${Math.max(1, Math.round(file.size / 1024))} KB`,
+      })),
+    };
+    setAssignments((items) => [newAssignment, ...items]);
+    setFiles([]);
+    setOpen(false);
+    toast.success("Assignment created", {
+      description: `${classRecord?.name ?? "Class"} students can now see it.`,
+    });
+  };
   return (
     <>
       <PageHeader
@@ -1448,35 +1628,136 @@ function AssignmentManager() {
         title="Assignments"
         body="Create work, set due dates, and review student submissions."
         action={
-          <Button
-            onClick={() => toast.success("New assignment draft opened")}
-            className="rounded-full bg-[#173c5a]"
-          >
-            <Plus className="mr-1 h-4 w-4" /> New assignment
-          </Button>
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+              <Button className="rounded-full bg-[#173c5a]">
+                <Plus className="mr-1 h-4 w-4" /> New assignment
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="rounded-[24px] sm:max-w-xl">
+              <DialogHeader>
+                <DialogTitle className="font-serif text-2xl font-normal">
+                  Create assignment
+                </DialogTitle>
+                <DialogDescription>
+                  Add instructions, a due date, and any materials students need.
+                </DialogDescription>
+              </DialogHeader>
+              <form onSubmit={createAssignment} className="mt-3 grid gap-4">
+                <div className="space-y-2">
+                  <Label>Title</Label>
+                  <Input
+                    name="title"
+                    required
+                    placeholder="Assignment title"
+                    className={fieldClass}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Instructions</Label>
+                  <Textarea
+                    name="body"
+                    required
+                    placeholder="Describe the task, expected outcome, and submission format…"
+                    className="min-h-32 rounded-xl border-slate-200 bg-white shadow-none"
+                  />
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label>Class</Label>
+                    <Select name="classId" defaultValue={classes[0]?.id} required>
+                      <SelectTrigger className={fieldClass}>
+                        <SelectValue placeholder="Choose a class" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {classes.map((item) => (
+                          <SelectItem key={item.id} value={item.id}>
+                            {item.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Due date</Label>
+                    <Input name="due" type="date" required className={fieldClass} />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="assignment-files">Attachments</Label>
+                  <label
+                    htmlFor="assignment-files"
+                    className="flex min-h-20 cursor-pointer items-center justify-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 text-sm text-slate-500 transition hover:border-sky-300 hover:bg-sky-50/50"
+                  >
+                    <FileUp className="h-5 w-5 text-sky-700" />
+                    {files.length
+                      ? `${files.length} file${files.length === 1 ? "" : "s"} selected`
+                      : "Choose one or more files"}
+                  </label>
+                  <Input
+                    id="assignment-files"
+                    type="file"
+                    multiple
+                    className="sr-only"
+                    onChange={(event) => setFiles(Array.from(event.target.files ?? []))}
+                  />
+                  {files.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {files.map((file) => (
+                        <span
+                          key={`${file.name}-${file.size}`}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-sky-50 px-2.5 py-1.5 text-[11px] text-sky-800"
+                        >
+                          <Paperclip className="h-3 w-3" /> {file.name}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <Button type="submit" className="mt-2 h-11 rounded-xl bg-[#173c5a]">
+                  Create assignment
+                </Button>
+              </form>
+            </DialogContent>
+          </Dialog>
         }
       />
       <div className="grid gap-5 lg:grid-cols-3">
-        {[
-          ["The city I would build", "Due Sep 5", "8/12 submitted"],
-          ["Unit 8 listening journal", "Due Sep 8", "3/12 submitted"],
-          ["Reported speech practice", "Closed Sep 1", "12/12 graded"],
-        ].map((item, index) => (
-          <Panel key={item[0]}>
+        {assignments.map((assignment, index) => (
+          <Panel key={assignment.id}>
             <span
-              className={`flex h-10 w-10 items-center justify-center rounded-2xl ${index === 2 ? "bg-emerald-100 text-emerald-700" : "bg-violet-100 text-violet-700"}`}
+              className={`flex h-10 w-10 items-center justify-center rounded-2xl ${assignment.status === "graded" ? "bg-emerald-100 text-emerald-700" : "bg-violet-100 text-violet-700"}`}
             >
               <BookOpenCheck className="h-5 w-5" />
             </span>
-            <h2 className="mt-5 font-serif text-xl">{item[0]}</h2>
-            <p className="mt-2 text-xs text-slate-400">{item[1]}</p>
+            <h2 className="mt-5 font-serif text-xl">{assignment.title}</h2>
+            <p className="mt-2 text-xs text-slate-400">
+              {assignment.subject} · {assignment.status === "graded" ? "Closed" : "Due"}{" "}
+              {assignment.dueLabel}
+            </p>
+            <p className="mt-4 line-clamp-3 text-sm leading-6 text-slate-600">{assignment.body}</p>
+            {assignment.attachments.length > 0 && (
+              <div className="mt-4 flex items-center gap-2 text-xs text-sky-700">
+                <Paperclip className="h-3.5 w-3.5" />
+                {assignment.attachments.length} attachment
+                {assignment.attachments.length === 1 ? "" : "s"}
+              </div>
+            )}
             <div className="mt-6 h-1.5 rounded-full bg-slate-100">
               <div
                 className="h-full rounded-full bg-violet-500"
-                style={{ width: index === 0 ? "67%" : index === 1 ? "25%" : "100%" }}
+                style={{
+                  width: assignment.status === "graded" ? "100%" : index % 2 ? "25%" : "67%",
+                }}
               />
             </div>
-            <p className="mt-3 text-xs text-slate-500">{item[2]}</p>
+            <p className="mt-3 text-xs text-slate-500">
+              {assignment.status === "graded"
+                ? "12/12 graded"
+                : index % 2
+                  ? "3/12 submitted"
+                  : "8/12 submitted"}
+            </p>
           </Panel>
         ))}
       </div>
@@ -1572,6 +1853,15 @@ export function StaffPortal() {
   const [teachers, setTeachers] = useState(demoTeachers);
   const [attendanceRecords, setAttendanceRecords] = useState(demoAttendanceRecords);
   const [monthlyClasswork, setMonthlyClasswork] = useState(demoMonthlyClasswork);
+  const [homeworkRecords, setHomeworkRecords] = useState(() =>
+    createHomeworkRecords(demoClasses, demoStudents),
+  );
+  const [announcements, setAnnouncements] = useState<Announcement[]>(loadAnnouncements);
+  const [studentBilling, setStudentBilling] = useState(() => createStudentBilling(demoStudents));
+  const [teacherTerms, setTeacherTerms] = useState(() => createTeacherPaymentTerms(demoTeachers));
+  const [lessonEarnings, setLessonEarnings] = useState(() =>
+    createLessonEarnings(demoClasses, demoTeachers, createTeacherPaymentTerms(demoTeachers)),
+  );
   const [selectedClassId, setSelectedClassId] = useState(demoClasses[0].id);
   const [classTab, setClassTab] = useState("overview");
   useEffect(() => {
@@ -1583,19 +1873,51 @@ export function StaffPortal() {
         setTeachers(data.teachers);
         setAttendanceRecords(data.attendanceRecords);
         setMonthlyClasswork(data.monthlyClasswork);
+        const loadedTerms = createTeacherPaymentTerms(data.teachers);
+        setHomeworkRecords(createHomeworkRecords(data.classes, data.students));
+        setStudentBilling(createStudentBilling(data.students));
+        setTeacherTerms(loadedTerms);
+        setLessonEarnings(createLessonEarnings(data.classes, data.teachers, loadedTerms));
       })
       .catch((error) => toast.error("Could not load portal data", { description: error.message }));
   }, []);
+  useEffect(() => {
+    const generated = createHomeworkRecords(classes, students);
+    setHomeworkRecords((current) =>
+      generated.map((record) => current.find((item) => item.id === record.id) ?? record),
+    );
+  }, [classes, students]);
   const nav = useMemo(
     () =>
       role === "admin"
         ? [
-            ...baseNav.slice(0, 3),
+            ...baseNav.slice(0, 2),
+            { id: "students", label: "Students", icon: Users },
             { id: "teachers", label: "Teachers", icon: ShieldCheck },
-            ...baseNav.slice(3),
+            ...baseNav.slice(2),
           ]
         : baseNav,
     [role],
+  );
+  const visibleClasses = useMemo(
+    () => (role === "admin" ? classes : classes.filter((item) => item.teacher === user?.name)),
+    [classes, role, user?.name],
+  );
+  const visibleClassIds = useMemo(
+    () => new Set(visibleClasses.map((item) => item.id)),
+    [visibleClasses],
+  );
+  const visibleStudents = useMemo(
+    () =>
+      role === "admin" ? students : students.filter((item) => visibleClassIds.has(item.classId)),
+    [role, students, visibleClassIds],
+  );
+  const visibleAttendanceRecords = useMemo(
+    () =>
+      role === "admin"
+        ? attendanceRecords
+        : attendanceRecords.filter((item) => visibleClassIds.has(item.classId)),
+    [attendanceRecords, role, visibleClassIds],
   );
   const createClass = async (value: Omit<ClassRecord, "id" | "students" | "teacher">) => {
     const result = await createClassRecord(value, user!.id);
@@ -1670,6 +1992,16 @@ export function StaffPortal() {
         status: "active",
       },
     ]);
+    setStudentBilling((items) => [
+      ...items,
+      {
+        studentId: result.id,
+        lessonPrice: 33,
+        discountPercent: 0,
+        paidThrough: new Date().toISOString().slice(0, 10),
+        status: "due_soon",
+      },
+    ]);
   };
   const createTeacher = async (value: {
     name: string;
@@ -1695,12 +2027,45 @@ export function StaffPortal() {
         status: "active",
       },
     ]);
+    setTeacherTerms((items) => [
+      ...items,
+      {
+        teacherId: result.id,
+        ratePerLesson: 45,
+        nextPayDate: "2026-09-30",
+        status: "active",
+      },
+    ]);
   };
-  const editStudent = async (item: StudentRecord, value: { name: string; email: string }) => {
-    await updateManagedAccount(item.id, { fullName: value.name, email: value.email });
+  const editStudent = async (
+    item: StudentRecord,
+    value: {
+      name: string;
+      email?: string;
+      classId?: string;
+      status?: StudentRecord["status"];
+    },
+  ) => {
+    const email = value.email ?? item.email;
+    await updateManagedAccount(item.id, {
+      fullName: value.name,
+      email,
+      status: value.status ?? item.status,
+    });
     setStudents((items) =>
       items.map((current) =>
-        current.id === item.id ? { ...current, name: value.name, email: value.email } : current,
+        current.id === item.id
+          ? {
+              ...current,
+              name: value.name,
+              email,
+              classId: value.classId ?? current.classId,
+              level:
+                classes.find((classRecord) => classRecord.id === value.classId)?.level ??
+                current.level,
+              status: value.status ?? current.status,
+            }
+          : current,
       ),
     );
   };
@@ -1726,27 +2091,77 @@ export function StaffPortal() {
       ),
     );
   };
+  const changeHomework = (recordIds: string[], status: HomeworkStatus) => {
+    const targets = new Set(recordIds);
+    setHomeworkRecords((records) =>
+      records.map((record) => (targets.has(record.id) ? { ...record, status } : record)),
+    );
+  };
+  const publishAnnouncement = (announcement: Announcement) => {
+    setAnnouncements((items) => {
+      const next = [announcement, ...items];
+      storeAnnouncements(next);
+      return next;
+    });
+  };
+  const updateTeacherTerms = (nextTerms: TeacherPaymentTerms) => {
+    setTeacherTerms((items) =>
+      items.map((item) => (item.teacherId === nextTerms.teacherId ? nextTerms : item)),
+    );
+    setLessonEarnings((items) =>
+      items.map((item) =>
+        item.teacherId === nextTerms.teacherId
+          ? {
+              ...item,
+              amount: Math.round(nextTerms.ratePerLesson * (item.durationMinutes / 60) * 100) / 100,
+            }
+          : item,
+      ),
+    );
+  };
+  const updateStudentBilling = (nextBilling: StudentBilling) => {
+    setStudentBilling((items) =>
+      items.map((item) => (item.studentId === nextBilling.studentId ? nextBilling : item)),
+    );
+    setStudents((items) =>
+      items.map((item) =>
+        item.id === nextBilling.studentId
+          ? { ...item, paidThrough: nextBilling.paidThrough }
+          : item,
+      ),
+    );
+  };
   const content =
     active === "overview" ? (
       <Overview
         role={role}
-        students={students}
-        classes={classes}
+        students={visibleStudents}
+        classes={visibleClasses}
         teachers={teachers}
+        pendingPayment={lessonEarnings
+          .filter((earning) => {
+            if (earning.status !== "earned") return false;
+            if (role === "admin") return true;
+            const teacher = teachers.find((item) => item.name === user?.name);
+            return earning.teacherId === teacher?.id;
+          })
+          .reduce((sum, earning) => sum + earning.amount, 0)}
         navigate={setActive}
         openClass={openClass}
       />
     ) : active === "classes" ? (
       <ClassesView
-        classes={classes}
+        role={role}
+        classes={visibleClasses}
         onCreate={createClass}
         onOpen={openClass}
         onUpdate={editClass}
       />
-    ) : active === "students" ? (
+    ) : active === "students" && role === "admin" ? (
       <StudentsView
-        students={students}
-        classes={classes}
+        role={role}
+        students={visibleStudents}
+        classes={visibleClasses}
         onCreate={createStudent}
         onEdit={editStudent}
       />
@@ -1758,31 +2173,63 @@ export function StaffPortal() {
         onEdit={editTeacher}
       />
     ) : active === "attendance" ? (
-      <AttendanceManager records={attendanceRecords} onSave={saveLessonAttendance} />
+      <AttendanceManager
+        records={visibleAttendanceRecords}
+        onSave={saveLessonAttendance}
+        showCalendar
+      />
     ) : active === "assignments" ? (
-      <AssignmentManager />
-    ) : active === "review" ? (
-      <ReviewWorkspace navigate={setActive} />
+      <HomeworkTracker
+        classes={visibleClasses}
+        records={homeworkRecords.filter((record) => visibleClassIds.has(record.classId))}
+        onChange={changeHomework}
+      />
+    ) : active === "payments" ? (
+      <PaymentsWorkspace
+        role={role}
+        currentTeacherId={teachers.find((teacher) => teacher.name === user?.name)?.id}
+        teachers={teachers}
+        students={students}
+        terms={teacherTerms}
+        earnings={lessonEarnings}
+        billing={studentBilling}
+        onUpdateTeacherTerms={updateTeacherTerms}
+        onUpdateStudentBilling={updateStudentBilling}
+      />
     ) : active === "class" ? (
       <ClassWorkspace
-        classRecord={classes.find((item) => item.id === selectedClassId) ?? classes[0]}
-        students={students}
-        attendanceRecords={attendanceRecords}
+        role={role}
+        classRecord={
+          visibleClasses.find((item) => item.id === selectedClassId) ?? visibleClasses[0]
+        }
+        students={visibleStudents}
+        attendanceRecords={visibleAttendanceRecords}
         classworkRecords={monthlyClasswork}
+        homeworkRecords={homeworkRecords}
         tab={classTab}
         onTab={setClassTab}
         onUpdate={(value) =>
-          editClass(classes.find((item) => item.id === selectedClassId) ?? classes[0], value)
+          editClass(
+            visibleClasses.find((item) => item.id === selectedClassId) ?? visibleClasses[0],
+            value,
+          )
         }
         onSaveAttendance={saveLessonAttendance}
         onSaveClasswork={(studentId, month, score) =>
           saveClassworkScore(selectedClassId, studentId, month, score)
         }
+        onHomeworkChange={changeHomework}
         manageStudents={() => setActive("students")}
         onEditStudent={editStudent}
       />
     ) : (
-      <AnnouncementManager />
+      <AnnouncementsWorkspace
+        role={role}
+        author={user?.name ?? "Aura team"}
+        classes={visibleClasses}
+        announcements={announcements}
+        onPublish={publishAnnouncement}
+      />
     );
   return (
     <PortalShell active={active} onNavigate={setActive} nav={nav}>

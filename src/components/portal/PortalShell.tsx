@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
@@ -62,14 +62,15 @@ function PortalNavigation({
 
 export function PortalShell({ active, onNavigate, nav, children }: PortalShellProps) {
   const { user, demoMode, signOut } = useAuth();
+  const [hasUnreadNotifications, setHasUnreadNotifications] = useState(true);
   const notifications =
     user?.role === "student"
       ? [
           { title: "Friday conversation club", meta: "Elena Rossi · 2 hours ago" },
-          { title: "Assignment feedback is ready", meta: "Grammar · Yesterday" },
+          { title: "Homework record updated", meta: "English B2 · Yesterday" },
         ]
       : [
-          { title: "4 assignments need review", meta: "English B2 · Today" },
+          { title: "2 homework exceptions recorded", meta: "English B2 · Today" },
           { title: "Monday attendance is incomplete", meta: "English A2 · Yesterday" },
         ];
 
@@ -149,19 +150,26 @@ export function PortalShell({ active, onNavigate, nav, children }: PortalShellPr
                     className="relative rounded-xl bg-white/40"
                   >
                     <Bell className="h-[18px] w-[18px]" />
-                    <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-sky-500" />
+                    {hasUnreadNotifications && (
+                      <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-sky-500" />
+                    )}
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-80 rounded-2xl p-2">
                   <DropdownMenuLabel className="flex items-center justify-between px-3 py-2">
                     <span>Notifications</span>
-                    <span className="text-[10px] font-medium text-sky-700">2 new</span>
+                    <span className="text-[10px] font-medium text-sky-700">
+                      {hasUnreadNotifications ? "2 new" : "All caught up"}
+                    </span>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   {notifications.map((notification) => (
                     <DropdownMenuItem
                       key={notification.title}
-                      onClick={() => onNavigate("announcements")}
+                      onClick={() => {
+                        setHasUnreadNotifications(false);
+                        onNavigate("announcements");
+                      }}
                       className="items-start gap-3 rounded-xl px-3 py-3"
                     >
                       <span className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sky-700">
@@ -179,7 +187,10 @@ export function PortalShell({ active, onNavigate, nav, children }: PortalShellPr
                   ))}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
-                    onClick={() => onNavigate("announcements")}
+                    onClick={() => {
+                      setHasUnreadNotifications(false);
+                      onNavigate("announcements");
+                    }}
                     className="justify-center rounded-xl py-2 text-xs font-medium text-sky-700"
                   >
                     <CheckCircle2 className="h-4 w-4" /> View all announcements
