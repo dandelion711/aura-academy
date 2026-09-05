@@ -62,7 +62,6 @@ import {
   loadAnnouncements,
   storeAnnouncements,
   type Announcement,
-  type HomeworkRecord,
   type HomeworkStatus,
   type StudentBilling,
   type TeacherPaymentTerms,
@@ -208,7 +207,6 @@ function Overview({
   teachers,
   pendingPayment,
   attendanceRecords,
-  homeworkRecords,
   classworkRecords,
   announcements,
   navigate,
@@ -220,7 +218,6 @@ function Overview({
   teachers: TeacherRecord[];
   pendingPayment: number;
   attendanceRecords: LessonAttendanceRecord[];
-  homeworkRecords: HomeworkRecord[];
   classworkRecords: MonthlyClassworkRecord[];
   announcements: Announcement[];
   navigate: (id: string) => void;
@@ -251,16 +248,6 @@ function Overview({
       ? [{ classRecord, count: classRecords.length, meta: `${classRecords.length} unmarked` }]
       : [];
   });
-  const homeworkAttention = classes.flatMap((classRecord) => {
-    const exceptions = homeworkRecords.filter(
-      (record) =>
-        record.classId === classRecord.id &&
-        (record.status === "incomplete" || record.status === "poor"),
-    );
-    return exceptions.length
-      ? [{ classRecord, count: exceptions.length, meta: `${exceptions.length} flagged` }]
-      : [];
-  });
   const performanceAttention = classes.flatMap((classRecord) => {
     const classStudents = students.filter(
       (student) => student.classId === classRecord.id && student.status === "active",
@@ -284,14 +271,6 @@ function Overview({
       tone: "bg-amber-400",
       rows: attendanceAttention,
       tab: "attendance",
-    },
-    {
-      id: "homework",
-      label: "Homework",
-      count: homeworkAttention.reduce((sum, item) => sum + item.count, 0),
-      tone: "bg-red-400",
-      rows: homeworkAttention,
-      tab: "homework",
     },
     {
       id: "performance",
@@ -2419,7 +2398,6 @@ export function StaffPortal() {
           })
           .reduce((sum, earning) => sum + earning.amount, 0)}
         attendanceRecords={visibleAttendanceRecords}
-        homeworkRecords={homeworkRecords.filter((record) => visibleClassIds.has(record.classId))}
         classworkRecords={monthlyClasswork}
         announcements={announcements}
         navigate={setActive}
