@@ -18,10 +18,17 @@ export const WEEKDAYS = [
   "Saturday",
 ];
 
+export const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
+
 export function formatScheduleSlots(slots: ScheduleSlot[]) {
   if (!slots.length) return "Schedule not set";
   return [...slots]
-    .sort((a, b) => a.dayOfWeek - b.dayOfWeek || a.startTime.localeCompare(b.startTime))
+    .sort(
+      (a, b) =>
+        WEEKDAY_ORDER.indexOf(a.dayOfWeek as (typeof WEEKDAY_ORDER)[number]) -
+          WEEKDAY_ORDER.indexOf(b.dayOfWeek as (typeof WEEKDAY_ORDER)[number]) ||
+        a.startTime.localeCompare(b.startTime),
+    )
     .map((slot) => `${WEEKDAYS[slot.dayOfWeek].slice(0, 3)} · ${slot.startTime}`)
     .join("  •  ");
 }

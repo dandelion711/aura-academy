@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
-import { BookOpenCheck, Check, CircleAlert, MinusCircle, Sparkles } from "lucide-react";
+import { BookOpenCheck, Check, CircleAlert, MinusCircle } from "lucide-react";
 import { toast } from "sonner";
 import type { ClassRecord } from "@/lib/portal-data";
 import type { HomeworkRecord, HomeworkStatus } from "@/lib/portal-workflows";
 import { ExpandableDataSection } from "./ExpandableDataSection";
+import { AttendanceCalendar } from "./AttendanceCalendar";
 import { Button } from "@/components/ui/button";
 
 const statusMeta: Record<
@@ -73,7 +74,11 @@ export function HomeworkTracker({
     );
   }, [classes, records]);
   const [selectedLessonId, setSelectedLessonId] = useState("");
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const selected = lessonGroups.find((group) => group[0].lessonId === selectedLessonId);
+  const selectedDayGroups = selectedDate
+    ? lessonGroups.filter((group) => group[0].startsAt.slice(0, 10) === selectedDate)
+    : [];
 
   if (!lessonGroups.length) {
     return (
@@ -103,63 +108,55 @@ export function HomeworkTracker({
         </div>
       )}
 
-      <Panel className="mb-5 !bg-[#e5f2ee]/80">
-        <div className="flex gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
-            <Sparkles className="h-5 w-5" />
-          </span>
-          <div>
-            <p className="text-sm font-semibold text-slate-800">No setup or distribution needed</p>
-            <p className="mt-1 text-xs leading-5 text-slate-500">
-              New lesson registers default every enrolled student to completed. “No homework” can be
-              applied to the whole lesson in one click.
+      <div className="grid gap-5 xl:grid-cols-[.9fr_1.1fr]">
+        <Panel className="h-fit">
+          <div className="mb-5">
+            <p className="text-sm font-semibold">Homework calendar</p>
+            <p className="mt-1 text-xs text-slate-400">
+              Select a lesson day to review completion and record exceptions.
             </p>
           </div>
-        </div>
-      </Panel>
-
-      <div className="grid gap-5 xl:grid-cols-[330px_1fr]">
-        <ExpandableDataSection
-          title="Lesson registers"
-          description="Open to browse recent lessons"
-          total={lessonGroups.length}
-          initialCount={5}
-          className="h-fit"
-          renderContent={(visibleCount) => (
-            <div className="max-h-[620px] space-y-2 overflow-y-auto pt-2">
-              {lessonGroups.slice(0, visibleCount).map((group) => {
-                const lesson = group[0];
-                const exceptions = group.filter((item) => item.status !== "completed").length;
-                const isSelected = selected?.[0].lessonId === lesson.lessonId;
-                return (
-                  <button
-                    type="button"
-                    key={lesson.lessonId}
-                    onClick={() => setSelectedLessonId(lesson.lessonId)}
-                    className={`w-full rounded-2xl p-3 text-left transition ${isSelected ? "bg-[#173c5a] text-white" : "bg-white/60 hover:bg-white"}`}
-                  >
-                    <span className="block truncate text-xs font-semibold">{lesson.className}</span>
-                    <span
-                      className={`mt-1 block text-[11px] ${isSelected ? "text-sky-200" : "text-slate-400"}`}
-                    >
-                      {formatLessonDate(lesson.startsAt)}
-                    </span>
-                    <span
-                      className={`mt-2 block text-[10px] ${exceptions ? "text-amber-500" : "text-emerald-500"}`}
-                    >
-                      {exceptions
-                        ? `${exceptions} exception${exceptions === 1 ? "" : "s"}`
-                        : "Everyone completed"}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        />
-
+          <AttendanceCalendar
+            mode="homework"
+            selectedDate={selectedDate}
+            entries={lessonGroups.map((group) => ({
+              date: group[0].startsAt,
+              status: group.every((item) => item.status === "not_assigned")
+                ? "neutral"
+                : group.some((item) => item.status === "incomplete" || item.status === "poor")
+                  ? "incomplete"
+                  : "complete",
+              label: `${group[0].className} · ${group.filter((item) => item.status !== "completed").length} exceptions`,
+            }))}
+            onDateSelect={(date) => {
+              const dayGroups = lessonGroups.filter(
+                (group) => group[0].startsAt.slice(0, 10) === date,
+              );
+              setSelectedDate(date);
+              setSelectedLessonId(dayGroups[0]?.[0].lessonId ?? "");
+            }}
+          />
+        </Panel>
         {selected ? (
           <Panel>
+            {selectedDayGroups.length > 1 && (
+              <div className="mb-4 flex flex-wrap gap-2 border-b border-slate-100 pb-4">
+                {selectedDayGroups.map((group) => (
+                  <button
+                    type="button"
+                    key={group[0].lessonId}
+                    onClick={() => setSelectedLessonId(group[0].lessonId)}
+                    className={`rounded-full px-3 py-2 text-[10px] font-semibold transition ${selectedLessonId === group[0].lessonId ? "bg-[#173c5a] text-white" : "bg-slate-100 text-slate-500"}`}
+                  >
+                    {group[0].className} ·{" "}
+                    {new Date(group[0].startsAt).toLocaleTimeString("en", {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="flex flex-col gap-4 border-b border-slate-100 pb-5 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-sm font-semibold">{selected[0].className}</p>
@@ -244,7 +241,7 @@ export function HomeworkTracker({
             <div>
               <p className="text-sm font-semibold">Choose a lesson</p>
               <p className="mt-2 text-xs text-slate-400">
-                Expand the register list to update homework exceptions.
+                Select a date on the calendar to update homework exceptions.
               </p>
             </div>
           </Panel>

@@ -269,7 +269,9 @@ function PaymentCalendar({
     });
     return map;
   }, [records]);
-  const firstCell = new Date(month.getFullYear(), month.getMonth(), 1 - month.getDay());
+  const firstOfMonth = new Date(month.getFullYear(), month.getMonth(), 1);
+  const daysSinceMonday = (firstOfMonth.getDay() + 6) % 7;
+  const firstCell = new Date(month.getFullYear(), month.getMonth(), 1 - daysSinceMonday);
   const days = Array.from({ length: 42 }, (_, index) => {
     const day = new Date(firstCell);
     day.setDate(firstCell.getDate() + index);
@@ -307,7 +309,7 @@ function PaymentCalendar({
         </Button>
       </div>
       <div className="grid grid-cols-7 gap-1.5 text-center">
-        {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
+        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
           <span key={day} className="pb-2 text-[10px] font-semibold uppercase text-slate-400">
             {day}
           </span>
@@ -499,7 +501,7 @@ export function PaymentsWorkspace({
                   <p className="mt-1 text-xs text-slate-400">{activeTeacher.specialty}</p>
                 </div>
               )}
-              <div className="grid grid-cols-3 gap-x-6 gap-y-3">
+              <div className="grid grid-cols-2 gap-x-8 gap-y-3">
                 <div>
                   <p className="text-[10px] uppercase tracking-wider text-slate-400">
                     Month earned
@@ -509,12 +511,6 @@ export function PaymentsWorkspace({
                 <div>
                   <p className="text-[10px] uppercase tracking-wider text-slate-400">Cancelled</p>
                   <p className="mt-1 text-lg font-semibold text-slate-800">{cancelledCount}</p>
-                </div>
-                <div>
-                  <p className="text-[10px] uppercase tracking-wider text-slate-400">Rate</p>
-                  <p className="mt-1 text-lg font-semibold text-slate-800">
-                    {money(activeTerms.ratePerLesson)}/hr
-                  </p>
                 </div>
               </div>
             </div>

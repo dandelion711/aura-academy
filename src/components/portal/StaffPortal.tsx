@@ -34,6 +34,7 @@ import {
   demoStudents,
   demoTeachers,
   formatScheduleSlots,
+  WEEKDAY_ORDER,
   WEEKDAYS,
   type AttendanceStatus,
   type Assignment,
@@ -109,11 +110,26 @@ const baseNav: PortalNavItem[] = [
   { id: "classes", label: "Classes", icon: GraduationCap },
   { id: "attendance", label: "Attendance", icon: CheckCircle2 },
   { id: "assignments", label: "Homework", icon: BookOpenCheck },
+  { id: "performance", label: "Performance", icon: BarChart3 },
   { id: "announcements", label: "Announcements", icon: Megaphone },
   { id: "payments", label: "Payments", icon: CircleDollarSign },
 ];
 
 const fieldClass = "h-11 rounded-xl border-slate-200 bg-white shadow-none";
+
+function classesByNextLesson(classes: ClassRecord[], now = new Date()) {
+  const currentMinutes = now.getHours() * 60 + now.getMinutes();
+  const nextOffset = (classRecord: ClassRecord) =>
+    Math.min(
+      ...classRecord.scheduleSlots.map((slot) => {
+        const [hour, minute] = slot.startTime.split(":").map(Number);
+        let dayOffset = (slot.dayOfWeek - now.getDay() + 7) % 7;
+        if (dayOffset === 0 && hour * 60 + minute < currentMinutes) dayOffset = 7;
+        return dayOffset * 1440 + hour * 60 + minute;
+      }),
+    );
+  return [...classes].sort((a, b) => nextOffset(a) - nextOffset(b));
+}
 
 function PageHeader({
   eyebrow,
@@ -194,6 +210,7 @@ function Overview({
   attendanceRecords,
   homeworkRecords,
   classworkRecords,
+  announcements,
   navigate,
   openClass,
 }: {
@@ -205,12 +222,14 @@ function Overview({
   attendanceRecords: LessonAttendanceRecord[];
   homeworkRecords: HomeworkRecord[];
   classworkRecords: MonthlyClassworkRecord[];
+  announcements: Announcement[];
   navigate: (id: string) => void;
   openClass: (item: ClassRecord, tab?: string) => void;
 }) {
   const { user } = useAuth();
   const [openAttention, setOpenAttention] = useState("");
   const [attentionVisible, setAttentionVisible] = useState<Record<string, number>>({});
+  const [visibleClassCount, setVisibleClassCount] = useState(4);
   const today = new Date();
   const todaysClasses = classes
     .flatMap((classRecord) =>
@@ -220,6 +239,10 @@ function Overview({
     )
     .sort((a, b) => a.slot.startTime.localeCompare(b.slot.startTime));
   const currentMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
+  const relevantClasses = classesByNextLesson(classes, today);
+  const recentAnnouncements = [...announcements]
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .slice(0, 3);
   const attendanceAttention = classes.flatMap((classRecord) => {
     const classRecords = attendanceRecords.filter(
       (record) => record.classId === classRecord.id && !record.status,
@@ -290,55 +313,60 @@ function Overview({
             : "Your classes are in good shape. Here’s what needs your attention today."
         }
       />
-      <ExpandableDataSection
-        title="All your classes"
-        description="Schedules and class workspaces"
-        total={classes.length}
-        initialCount={3}
-        className="mb-5"
-        renderContent={(visibleCount) => (
-          <>
-            <div className="pb-3 text-right">
-              <Button
-                variant="outline"
-                onClick={() => navigate("classes")}
-                className="rounded-full border-white/80 bg-white/60"
-              >
-                {role === "admin" ? (
-                  <>
-                    <Plus className="mr-1 h-4 w-4" /> Manage classes
-                  </>
-                ) : (
-                  <>
-                    <CalendarDays className="mr-1 h-4 w-4" /> Full schedule
-                  </>
-                )}
-              </Button>
-            </div>
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {classes.slice(0, visibleCount).map((item) => (
-                <button
-                  type="button"
-                  key={item.id}
-                  onClick={() => openClass(item)}
-                  className="group flex items-center gap-4 rounded-2xl bg-white/65 p-4 text-left transition hover:bg-white"
-                >
-                  <span className="h-12 w-2 rounded-full" style={{ backgroundColor: item.color }} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-slate-800">
-                      {item.name}
-                    </span>
-                    <span className="mt-1 block truncate text-xs text-slate-400">
-                      {item.schedule}
-                    </span>
-                  </span>
-                  <ChevronRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-sky-600" />
-                </button>
-              ))}
-            </div>
-          </>
+      <Panel className="mb-5">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-semibold text-slate-800">Your classes</p>
+            <p className="mt-1 text-xs text-slate-400">Nearest scheduled lessons first</p>
+          </div>
+          <Button
+            variant="outline"
+            onClick={() => navigate("classes")}
+            className="rounded-full border-white/80 bg-white/60"
+          >
+            {role === "admin" ? (
+              <>
+                <Plus className="mr-1 h-4 w-4" /> Manage classes
+              </>
+            ) : (
+              <>
+                <CalendarDays className="mr-1 h-4 w-4" /> Full schedule
+              </>
+            )}
+          </Button>
+        </div>
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          {relevantClasses.slice(0, visibleClassCount).map((item) => (
+            <button
+              type="button"
+              key={item.id}
+              onClick={() => openClass(item)}
+              className="group flex items-center gap-4 rounded-2xl bg-white/65 p-4 text-left transition hover:bg-white"
+            >
+              <span className="h-12 w-2 rounded-full" style={{ backgroundColor: item.color }} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold text-slate-800">
+                  {item.name}
+                </span>
+                <span className="mt-1 block truncate text-xs text-slate-400">{item.schedule}</span>
+              </span>
+              <ChevronRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-sky-600" />
+            </button>
+          ))}
+        </div>
+        {visibleClassCount < relevantClasses.length && (
+          <div className="mt-4 border-t border-slate-100 pt-4 text-center">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setVisibleClassCount((count) => Math.min(count + 4, classes.length))}
+              className="rounded-full bg-white/70"
+            >
+              Load more · {relevantClasses.length - visibleClassCount} remaining
+            </Button>
+          </div>
         )}
-      />
+      </Panel>
       <div className="grid gap-5 xl:grid-cols-[1.12fr_.88fr]">
         <Panel className="!bg-[#173c5a] text-white">
           <div className="flex items-start justify-between">
@@ -468,6 +496,55 @@ function Overview({
                 <span className="font-sans text-sm font-medium">Everything is done</span>
               </div>
             )}
+          </Panel>
+          <Panel>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-orange-100 text-orange-700">
+                  <Megaphone className="h-4 w-4" />
+                </span>
+                <p className="text-sm font-semibold text-slate-800">Announcements</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate("announcements")}
+                className="text-[11px] font-semibold text-sky-700"
+              >
+                View all →
+              </button>
+            </div>
+            <div className="mt-4 space-y-2">
+              {recentAnnouncements.length ? (
+                recentAnnouncements.map((announcement) => (
+                  <button
+                    type="button"
+                    key={announcement.id}
+                    onClick={() => navigate("announcements")}
+                    className="flex w-full items-center gap-3 rounded-2xl bg-white/60 px-3 py-3 text-left transition hover:bg-white"
+                  >
+                    <span
+                      className={`h-2 w-2 shrink-0 rounded-full ${announcement.audience === "students" ? "bg-orange-400" : "bg-sky-500"}`}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-xs font-medium text-slate-700">
+                        {announcement.title}
+                      </span>
+                      <span className="mt-0.5 block text-[10px] text-slate-400">
+                        {announcement.audience === "students" ? "Students" : "Staff"} ·{" "}
+                        {new Date(announcement.createdAt).toLocaleDateString("en", {
+                          month: "short",
+                          day: "numeric",
+                        })}
+                      </span>
+                    </span>
+                  </button>
+                ))
+              ) : (
+                <p className="rounded-2xl bg-white/60 p-4 text-xs text-slate-400">
+                  No announcements yet.
+                </p>
+              )}
+            </div>
           </Panel>
           <button
             type="button"
@@ -624,9 +701,9 @@ function ClassDialog({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {WEEKDAYS.map((day, dayIndex) => (
-                      <SelectItem key={day} value={String(dayIndex)}>
-                        {day}
+                    {WEEKDAY_ORDER.map((dayIndex) => (
+                      <SelectItem key={dayIndex} value={String(dayIndex)}>
+                        {WEEKDAYS[dayIndex]}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -702,6 +779,8 @@ function ClassesView({
     value: Omit<ClassRecord, "id" | "students" | "teacher">,
   ) => Promise<void>;
 }) {
+  const [visibleCount, setVisibleCount] = useState(4);
+  const relevantClasses = classesByNextLesson(classes);
   return (
     <>
       <PageHeader
@@ -714,59 +793,74 @@ function ClassesView({
         }
         action={role === "admin" ? <ClassDialog onSave={onCreate} /> : undefined}
       />
-      <ExpandableDataSection
-        title="Class records"
-        description="Schedules, enrollment, and teaching assignments"
-        total={classes.length}
-        initialCount={6}
-        renderContent={(visibleCount) => (
-          <div className="grid gap-5 py-3 md:grid-cols-2 xl:grid-cols-3">
-            {classes.slice(0, visibleCount).map((item) => (
-              <div key={item.id} className="rounded-2xl border border-white bg-white/55 p-5">
-                <div className="flex items-start justify-between">
-                  <span className="h-12 w-3 rounded-full" style={{ backgroundColor: item.color }} />
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon" className="rounded-xl">
-                        <MoreHorizontal className="h-5 w-5" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <ClassDialog
-                        initial={item}
-                        onSave={(value) => onUpdate(item, value)}
-                        trigger={
-                          <DropdownMenuItem onSelect={(event) => event.preventDefault()}>
-                            <Pencil className="mr-2 h-4 w-4" /> Edit details
-                          </DropdownMenuItem>
-                        }
-                      />
-                      <DropdownMenuItem onClick={() => onOpen(item)}>
-                        <Users className="mr-2 h-4 w-4" /> Manage students
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-                <p className="mt-7 text-xs font-medium uppercase tracking-wider text-slate-400">
-                  {item.language} · {item.level}
-                </p>
-                <h2 className="mt-2 font-serif text-2xl text-slate-900">{item.name}</h2>
-                <p className="mt-3 text-sm text-slate-500">{item.schedule}</p>
-                <div className="mt-7 flex items-center justify-between border-t border-slate-100 pt-4">
-                  <span className="text-xs text-slate-500">{item.students} students</span>
-                  <button
-                    type="button"
-                    onClick={() => onOpen(item)}
-                    className="text-xs font-semibold text-sky-700"
-                  >
-                    Open class →
-                  </button>
-                </div>
+      <Panel>
+        <div className="mb-5 flex items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div>
+            <p className="text-sm font-semibold">Class records</p>
+            <p className="mt-1 text-xs text-slate-400">Nearest scheduled lessons appear first</p>
+          </div>
+          <span className="rounded-full bg-white/80 px-2.5 py-1 text-[10px] font-semibold text-slate-500">
+            {classes.length}
+          </span>
+        </div>
+        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
+          {relevantClasses.slice(0, visibleCount).map((item) => (
+            <div key={item.id} className="rounded-2xl border border-white bg-white/55 p-5">
+              <div className="flex items-start justify-between">
+                <span className="h-12 w-3 rounded-full" style={{ backgroundColor: item.color }} />
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" className="rounded-xl">
+                      <MoreHorizontal className="h-5 w-5" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <ClassDialog
+                      initial={item}
+                      onSave={(value) => onUpdate(item, value)}
+                      trigger={
+                        <DropdownMenuItem onSelect={(event) => event.preventDefault()}>
+                          <Pencil className="mr-2 h-4 w-4" /> Edit details
+                        </DropdownMenuItem>
+                      }
+                    />
+                    <DropdownMenuItem onClick={() => onOpen(item)}>
+                      <Users className="mr-2 h-4 w-4" /> Manage students
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
-            ))}
+              <p className="mt-7 text-xs font-medium uppercase tracking-wider text-slate-400">
+                {item.language} · {item.level}
+              </p>
+              <h2 className="mt-2 font-serif text-2xl text-slate-900">{item.name}</h2>
+              <p className="mt-3 text-sm text-slate-500">{item.schedule}</p>
+              <div className="mt-7 flex items-center justify-between border-t border-slate-100 pt-4">
+                <span className="text-xs text-slate-500">{item.students} students</span>
+                <button
+                  type="button"
+                  onClick={() => onOpen(item)}
+                  className="text-xs font-semibold text-sky-700"
+                >
+                  Open class →
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+        {visibleCount < relevantClasses.length && (
+          <div className="mt-5 border-t border-slate-100 pt-4 text-center">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setVisibleCount((count) => Math.min(count + 4, classes.length))}
+              className="rounded-full bg-white/70"
+            >
+              Load more · {relevantClasses.length - visibleCount} remaining
+            </Button>
           </div>
         )}
-      />
+      </Panel>
     </>
   );
 }
@@ -1201,11 +1295,11 @@ function LessonRegister({
 function AttendanceManager({
   records,
   onSave,
-  showCalendar = false,
+  embedded = false,
 }: {
   records: LessonAttendanceRecord[];
   onSave: (lessonId: string, statuses: Record<string, AttendanceStatus>) => Promise<void>;
-  showCalendar?: boolean;
+  embedded?: boolean;
 }) {
   const lessonGroups = useMemo(() => {
     const groups = new Map<string, LessonAttendanceRecord[]>();
@@ -1217,90 +1311,81 @@ function AttendanceManager({
     );
   }, [records]);
   const [selectedLesson, setSelectedLesson] = useState("");
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const selected = lessonGroups.find((group) => group[0].lessonId === selectedLesson);
+  const selectedDayGroups = selectedDate
+    ? lessonGroups.filter((group) => group[0].startsAt.slice(0, 10) === selectedDate)
+    : [];
   return (
     <>
-      <PageHeader
-        eyebrow="Lesson history"
-        title="Attendance"
-        body="Completed lessons appear here automatically from the database. Open any dated register to edit every student."
-      />
+      {!embedded && (
+        <PageHeader
+          eyebrow="Lesson history"
+          title="Attendance"
+          body="Select any lesson day to review its register and update every student."
+        />
+      )}
       {lessonGroups.length ? (
-        <>
-          {showCalendar && (
-            <Panel className="mb-5">
-              <div className="mb-5">
-                <p className="text-sm font-semibold">Register calendar</p>
-                <p className="mt-1 text-xs text-slate-400">
-                  Select a lesson day to open its register. Amber dates still need marking.
-                </p>
-              </div>
-              <AttendanceCalendar
-                mode="teacher"
-                entries={lessonGroups.map((group) => ({
-                  date: group[0].startsAt,
-                  status: group.some((item) => !item.status) ? "incomplete" : "complete",
-                  label: `${group[0].className} · ${group[0].lessonTitle}`,
-                }))}
-                onDateSelect={(date) => {
-                  const lesson = lessonGroups.find(
-                    (group) => group[0].startsAt.slice(0, 10) === date,
-                  );
-                  if (lesson) setSelectedLesson(lesson[0].lessonId);
-                }}
-              />
-            </Panel>
-          )}
-          <div className="grid gap-5 xl:grid-cols-[320px_1fr]">
-            <ExpandableDataSection
-              title="Completed lessons"
-              description="Open to browse registers"
-              total={lessonGroups.length}
-              initialCount={5}
-              className="h-fit"
-              renderContent={(visibleCount) => (
-                <div className="space-y-2 pt-2">
-                  {lessonGroups.slice(0, visibleCount).map((group) => {
-                    const lesson = group[0];
-                    const unmarked = group.filter((item) => !item.status).length;
-                    return (
+        <div className="grid gap-5 xl:grid-cols-[.9fr_1.1fr]">
+          <Panel className="h-fit">
+            <div className="mb-5">
+              <p className="text-sm font-semibold">Register calendar</p>
+              <p className="mt-1 text-xs text-slate-400">
+                Select a lesson day to open its register. Amber dates still need marking.
+              </p>
+            </div>
+            <AttendanceCalendar
+              mode="teacher"
+              selectedDate={selectedDate}
+              entries={lessonGroups.map((group) => ({
+                date: group[0].startsAt,
+                status: group.some((item) => !item.status) ? "incomplete" : "complete",
+                label: `${group[0].className} · ${group[0].lessonTitle}`,
+              }))}
+              onDateSelect={(date) => {
+                const dayGroups = lessonGroups.filter(
+                  (group) => group[0].startsAt.slice(0, 10) === date,
+                );
+                setSelectedDate(date);
+                setSelectedLesson(dayGroups[0]?.[0].lessonId ?? "");
+              }}
+            />
+          </Panel>
+          {selected ? (
+            <div className="space-y-3">
+              {selectedDayGroups.length > 1 && (
+                <Panel className="!p-3">
+                  <div className="flex flex-wrap gap-2">
+                    {selectedDayGroups.map((group) => (
                       <button
                         type="button"
-                        key={lesson.lessonId}
-                        onClick={() => setSelectedLesson(lesson.lessonId)}
-                        className={`w-full rounded-2xl p-3 text-left transition ${selected?.[0].lessonId === lesson.lessonId ? "bg-[#173c5a] text-white" : "bg-white/60 hover:bg-white"}`}
+                        key={group[0].lessonId}
+                        onClick={() => setSelectedLesson(group[0].lessonId)}
+                        className={`rounded-full px-3 py-2 text-[10px] font-semibold transition ${selectedLesson === group[0].lessonId ? "bg-[#173c5a] text-white" : "bg-slate-100 text-slate-500"}`}
                       >
-                        <span className="block text-xs font-semibold">{lesson.className}</span>
-                        <span
-                          className={`mt-1 block text-[11px] ${selected?.[0].lessonId === lesson.lessonId ? "text-sky-200" : "text-slate-400"}`}
-                        >
-                          {lessonDate(lesson.startsAt)} · Level {lesson.level}
-                        </span>
-                        <span
-                          className={`mt-2 block text-[10px] ${unmarked ? "text-amber-500" : "text-emerald-500"}`}
-                        >
-                          {unmarked ? `${unmarked} unmarked` : "Register complete"}
-                        </span>
+                        {group[0].className} ·{" "}
+                        {new Date(group[0].startsAt).toLocaleTimeString("en", {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
                       </button>
-                    );
-                  })}
-                </div>
+                    ))}
+                  </div>
+                </Panel>
               )}
-            />
-            {selected ? (
               <LessonRegister key={selected[0].lessonId} records={selected} onSave={onSave} />
-            ) : (
-              <Panel className="flex min-h-64 items-center justify-center text-center">
-                <div>
-                  <p className="text-sm font-semibold">Choose a lesson</p>
-                  <p className="mt-2 text-xs text-slate-400">
-                    Select a calendar date or expand the lesson list.
-                  </p>
-                </div>
-              </Panel>
-            )}
-          </div>
-        </>
+            </div>
+          ) : (
+            <Panel className="flex min-h-64 items-center justify-center text-center">
+              <div>
+                <p className="text-sm font-semibold">Choose a lesson</p>
+                <p className="mt-2 text-xs text-slate-400">
+                  Select a date on the calendar to update attendance.
+                </p>
+              </div>
+            </Panel>
+          )}
+        </div>
       ) : (
         <Panel>
           <p className="text-sm font-semibold">No completed lessons yet</p>
@@ -1324,7 +1409,10 @@ function PerformanceEditor({
   records: MonthlyClassworkRecord[];
   onSave: (studentId: string, month: string, score: number) => Promise<void>;
 }) {
-  const [month, setMonth] = useState("2026-09");
+  const [month, setMonth] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  });
   const [editing, setEditing] = useState<string | null>(null);
   const scoreFor = (studentId: string) =>
     records.find(
@@ -1437,6 +1525,75 @@ function PerformanceEditor({
         )}
       />
     </Panel>
+  );
+}
+
+function PerformanceWorkspace({
+  classes,
+  students,
+  records,
+  onSave,
+}: {
+  classes: ClassRecord[];
+  students: StudentRecord[];
+  records: MonthlyClassworkRecord[];
+  onSave: (classId: string, studentId: string, month: string, score: number) => Promise<void>;
+}) {
+  const [selectedClassId, setSelectedClassId] = useState(classes[0]?.id ?? "");
+  const selectedClass =
+    classes.find((classRecord) => classRecord.id === selectedClassId) ?? classes[0];
+  const classStudents = selectedClass
+    ? students.filter((student) => student.classId === selectedClass.id)
+    : [];
+
+  if (!selectedClass) {
+    return (
+      <Panel>
+        <p className="text-sm font-semibold">No classes available</p>
+        <p className="mt-2 text-sm text-slate-500">
+          Performance records will appear after a class is assigned.
+        </p>
+      </Panel>
+    );
+  }
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="Academic progress"
+        title="Performance"
+        body="Move between classes, review every student, and update monthly classwork scores from one place."
+      />
+      <Panel className="mb-5">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div>
+            <p className="text-sm font-semibold">Choose a class</p>
+            <p className="mt-1 text-xs text-slate-400">
+              {classStudents.length} students in the selected class
+            </p>
+          </div>
+          <Select value={selectedClass.id} onValueChange={setSelectedClassId}>
+            <SelectTrigger className={`${fieldClass} w-full sm:w-72`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {classesByNextLesson(classes).map((classRecord) => (
+                <SelectItem key={classRecord.id} value={classRecord.id}>
+                  {classRecord.name} · {classRecord.level}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </Panel>
+      <PerformanceEditor
+        key={selectedClass.id}
+        classRecord={selectedClass}
+        students={classStudents}
+        records={records}
+        onSave={(studentId, month, score) => onSave(selectedClass.id, studentId, month, score)}
+      />
+    </>
   );
 }
 
@@ -1602,7 +1759,7 @@ function ClassWorkspace({
         </div>
       ) : tab === "attendance" ? (
         classAttendance.length ? (
-          <AttendanceManager records={classAttendance} onSave={onSaveAttendance} />
+          <AttendanceManager records={classAttendance} onSave={onSaveAttendance} embedded />
         ) : (
           <Panel>
             <p className="text-sm font-semibold">No completed lessons yet</p>
@@ -2264,6 +2421,7 @@ export function StaffPortal() {
         attendanceRecords={visibleAttendanceRecords}
         homeworkRecords={homeworkRecords.filter((record) => visibleClassIds.has(record.classId))}
         classworkRecords={monthlyClasswork}
+        announcements={announcements}
         navigate={setActive}
         openClass={openClass}
       />
@@ -2291,16 +2449,19 @@ export function StaffPortal() {
         onEdit={editTeacher}
       />
     ) : active === "attendance" ? (
-      <AttendanceManager
-        records={visibleAttendanceRecords}
-        onSave={saveLessonAttendance}
-        showCalendar
-      />
+      <AttendanceManager records={visibleAttendanceRecords} onSave={saveLessonAttendance} />
     ) : active === "assignments" ? (
       <HomeworkTracker
         classes={visibleClasses}
         records={homeworkRecords.filter((record) => visibleClassIds.has(record.classId))}
         onChange={changeHomework}
+      />
+    ) : active === "performance" ? (
+      <PerformanceWorkspace
+        classes={visibleClasses}
+        students={visibleStudents}
+        records={monthlyClasswork}
+        onSave={saveClassworkScore}
       />
     ) : active === "payments" ? (
       <PaymentsWorkspace

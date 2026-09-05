@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Bell, Megaphone, Send, Users } from "lucide-react";
+import { Bell, Megaphone, Plus, Send, Users } from "lucide-react";
 import { toast } from "sonner";
 import type { ClassRecord } from "@/lib/portal-data";
 import type { Announcement, AnnouncementAudience } from "@/lib/portal-workflows";
@@ -15,12 +15,16 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 
 const fieldClass = "h-11 rounded-xl border-slate-200 bg-white shadow-none";
-
-function Panel({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <div className={`portal-card rounded-[26px] p-5 sm:p-6 ${className}`}>{children}</div>;
-}
 
 function relativeDate(value: string) {
   const date = new Date(value);
@@ -46,6 +50,7 @@ export function AnnouncementsWorkspace({
 }) {
   const [audience, setAudience] = useState<AnnouncementAudience>("students");
   const [filter, setFilter] = useState<"all" | AnnouncementAudience>("all");
+  const [composerOpen, setComposerOpen] = useState(false);
   const visible = announcements.filter((item) => filter === "all" || item.audience === filter);
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -67,6 +72,7 @@ export function AnnouncementsWorkspace({
       className: classRecord?.name ?? (audience === "students" ? "All students" : undefined),
     });
     event.currentTarget.reset();
+    setComposerOpen(false);
     toast.success("Announcement published", {
       description:
         audience === "students"
@@ -77,155 +83,163 @@ export function AnnouncementsWorkspace({
 
   return (
     <>
-      <div className="mb-7">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.19em] text-sky-700">
-          Communication
-        </p>
-        <h1 className="mt-2 font-serif text-3xl font-light tracking-tight text-slate-900 sm:text-4xl">
-          Announcements
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-          Student updates and internal staff notices stay in separate channels, so each audience
-          sees only what is relevant.
-        </p>
-      </div>
-
-      <div className="grid gap-5 xl:grid-cols-[390px_1fr]">
-        <Panel className="h-fit">
-          <p className="text-sm font-semibold">Create announcement</p>
-          <p className="mt-1 text-xs text-slate-400">
-            {role === "teacher"
-              ? "Teachers publish to students."
-              : "Administrators can publish to students or the staff team."}
+      <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.19em] text-sky-700">
+            Communication
           </p>
-          <form onSubmit={submit} className="mt-5 space-y-4">
-            <div className="space-y-2">
-              <Label>Channel</Label>
-              <Select
-                value={audience}
-                onValueChange={(value) => setAudience(value as AnnouncementAudience)}
-                disabled={role === "teacher"}
-              >
-                <SelectTrigger className={fieldClass}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="students">Students</SelectItem>
-                  {role === "admin" && (
-                    <SelectItem value="staff">Staff · teachers & admins</SelectItem>
-                  )}
-                </SelectContent>
-              </Select>
-            </div>
-            {audience === "students" && (
+          <h1 className="mt-2 font-serif text-3xl font-light tracking-tight text-slate-900 sm:text-4xl">
+            Announcements
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+            Student updates and internal staff notices stay in separate channels, so each audience
+            sees only what is relevant.
+          </p>
+        </div>
+        <Dialog open={composerOpen} onOpenChange={setComposerOpen}>
+          <DialogTrigger asChild>
+            <Button className="h-11 rounded-full bg-[#173c5a] px-5">
+              <Plus className="mr-2 h-4 w-4" /> New announcement
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="rounded-[24px] sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle className="font-serif text-2xl font-normal">
+                Create announcement
+              </DialogTitle>
+              <DialogDescription>
+                {role === "teacher"
+                  ? "Publish an update for your students."
+                  : "Publish to students or the staff team."}
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={submit} className="mt-3 space-y-4">
               <div className="space-y-2">
-                <Label>Audience</Label>
-                <Select name="classId" defaultValue="all">
+                <Label>Channel</Label>
+                <Select
+                  value={audience}
+                  onValueChange={(value) => setAudience(value as AnnouncementAudience)}
+                  disabled={role === "teacher"}
+                >
                   <SelectTrigger className={fieldClass}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">All students</SelectItem>
-                    {classes.map((item) => (
-                      <SelectItem key={item.id} value={item.id}>
-                        {item.name}
-                      </SelectItem>
-                    ))}
+                    <SelectItem value="students">Students</SelectItem>
+                    {role === "admin" && (
+                      <SelectItem value="staff">Staff · teachers & admins</SelectItem>
+                    )}
                   </SelectContent>
                 </Select>
               </div>
-            )}
-            <div className="space-y-2">
-              <Label htmlFor="announcement-title">Title</Label>
-              <Input
-                id="announcement-title"
-                name="title"
-                required
-                placeholder="What’s new?"
-                className={fieldClass}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="announcement-body">Message</Label>
-              <Textarea
-                id="announcement-body"
-                name="body"
-                required
-                placeholder="Write a clear, friendly update…"
-                className="min-h-32 rounded-xl border-slate-200 bg-white shadow-none"
-              />
-            </div>
-            <Button type="submit" className="h-11 w-full rounded-xl bg-[#173c5a]">
-              <Send className="mr-2 h-4 w-4" /> Publish to {audience}
-            </Button>
-          </form>
-        </Panel>
-
-        <ExpandableDataSection
-          title="Announcement feed"
-          description="Student and staff channels"
-          total={visible.length}
-          initialCount={4}
-          renderContent={(visibleCount) => (
-            <>
-              <div className="mb-3 flex rounded-xl bg-slate-100 p-1 sm:w-fit">
-                {(["all", "students", "staff"] as const).map((value) => (
-                  <button
-                    type="button"
-                    key={value}
-                    onClick={() => setFilter(value)}
-                    className={`flex-1 rounded-lg px-3 py-2 text-[10px] font-semibold capitalize sm:flex-none ${filter === value ? "bg-white text-slate-800 shadow-sm" : "text-slate-500"}`}
-                  >
-                    {value}
-                  </button>
-                ))}
-              </div>
-              {visible.slice(0, visibleCount).map((post) => (
-                <article
-                  key={post.id}
-                  className="flex gap-4 border-b border-slate-100 py-5 last:border-0"
-                >
-                  <span
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${post.audience === "students" ? "bg-orange-100 text-orange-700" : "bg-sky-100 text-sky-700"}`}
-                  >
-                    {post.audience === "students" ? (
-                      <Megaphone className="h-5 w-5" />
-                    ) : (
-                      <Bell className="h-5 w-5" />
-                    )}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-sm font-semibold">{post.title}</h2>
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase ${post.audience === "students" ? "bg-orange-100 text-orange-700" : "bg-sky-100 text-sky-700"}`}
-                      >
-                        {post.audience}
-                      </span>
-                    </div>
-                    <p className="mt-2 text-sm leading-6 text-slate-500">{post.body}</p>
-                    <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
-                      <span className="font-medium text-sky-700">{post.author}</span>
-                      <span>·</span>
-                      <span>{post.className ?? "All staff"}</span>
-                      <span>·</span>
-                      <span>{relativeDate(post.createdAt)}</span>
-                    </div>
-                  </div>
-                </article>
-              ))}
-              {!visible.length && (
-                <div className="py-12 text-center">
-                  <Users className="mx-auto h-6 w-6 text-slate-300" />
-                  <p className="mt-3 text-sm text-slate-500">
-                    No announcements in this channel yet.
-                  </p>
+              {audience === "students" && (
+                <div className="space-y-2">
+                  <Label>Audience</Label>
+                  <Select name="classId" defaultValue="all">
+                    <SelectTrigger className={fieldClass}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All students</SelectItem>
+                      {classes.map((item) => (
+                        <SelectItem key={item.id} value={item.id}>
+                          {item.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               )}
-            </>
-          )}
-        />
+              <div className="space-y-2">
+                <Label htmlFor="announcement-title">Title</Label>
+                <Input
+                  id="announcement-title"
+                  name="title"
+                  required
+                  placeholder="What’s new?"
+                  className={fieldClass}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="announcement-body">Message</Label>
+                <Textarea
+                  id="announcement-body"
+                  name="body"
+                  required
+                  placeholder="Write a clear, friendly update…"
+                  className="min-h-32 rounded-xl border-slate-200 bg-white shadow-none"
+                />
+              </div>
+              <Button type="submit" className="h-11 w-full rounded-xl bg-[#173c5a]">
+                <Send className="mr-2 h-4 w-4" /> Publish to {audience}
+              </Button>
+            </form>
+          </DialogContent>
+        </Dialog>
       </div>
+
+      <ExpandableDataSection
+        title="Announcement feed"
+        description="Student and staff channels"
+        total={visible.length}
+        initialCount={4}
+        renderContent={(visibleCount) => (
+          <>
+            <div className="mb-3 flex rounded-xl bg-slate-100 p-1 sm:w-fit">
+              {(["all", "students", "staff"] as const).map((value) => (
+                <button
+                  type="button"
+                  key={value}
+                  onClick={() => setFilter(value)}
+                  className={`flex-1 rounded-lg px-3 py-2 text-[10px] font-semibold capitalize sm:flex-none ${filter === value ? "bg-white text-slate-800 shadow-sm" : "text-slate-500"}`}
+                >
+                  {value}
+                </button>
+              ))}
+            </div>
+            {visible.slice(0, visibleCount).map((post) => (
+              <article
+                key={post.id}
+                className="flex gap-4 border-b border-slate-100 py-5 last:border-0"
+              >
+                <span
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${post.audience === "students" ? "bg-orange-100 text-orange-700" : "bg-sky-100 text-sky-700"}`}
+                >
+                  {post.audience === "students" ? (
+                    <Megaphone className="h-5 w-5" />
+                  ) : (
+                    <Bell className="h-5 w-5" />
+                  )}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-sm font-semibold">{post.title}</h2>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase ${post.audience === "students" ? "bg-orange-100 text-orange-700" : "bg-sky-100 text-sky-700"}`}
+                    >
+                      {post.audience}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-sm leading-6 text-slate-500">{post.body}</p>
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
+                    <span className="font-medium text-sky-700">{post.author}</span>
+                    <span>·</span>
+                    <span>{post.className ?? "All staff"}</span>
+                    <span>·</span>
+                    <span>{relativeDate(post.createdAt)}</span>
+                  </div>
+                </div>
+              </article>
+            ))}
+            {!visible.length && (
+              <div className="py-12 text-center">
+                <Users className="mx-auto h-6 w-6 text-slate-300" />
+                <p className="mt-3 text-sm text-slate-500">No announcements in this channel yet.</p>
+              </div>
+            )}
+          </>
+        )}
+      />
     </>
   );
 }

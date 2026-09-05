@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { AttendanceStatus } from "@/lib/portal-data";
 
-export type CalendarAttendanceStatus = AttendanceStatus | "complete" | "incomplete";
+export type CalendarAttendanceStatus = AttendanceStatus | "complete" | "incomplete" | "neutral";
 
 export type CalendarAttendanceEntry = {
   date: string;
@@ -17,6 +17,7 @@ const statusTone: Record<CalendarAttendanceStatus, string> = {
   excused: "bg-sky-500 text-white",
   complete: "bg-emerald-500 text-white",
   incomplete: "bg-amber-400 text-white",
+  neutral: "bg-slate-400 text-white",
 };
 
 const statusDot: Record<CalendarAttendanceStatus, string> = {
@@ -26,6 +27,7 @@ const statusDot: Record<CalendarAttendanceStatus, string> = {
   excused: "bg-sky-500",
   complete: "bg-emerald-500",
   incomplete: "bg-amber-400",
+  neutral: "bg-slate-400",
 };
 
 function dateKey(date: Date) {
@@ -48,10 +50,12 @@ export function AttendanceCalendar({
   entries,
   mode = "student",
   onDateSelect,
+  selectedDate,
 }: {
   entries: CalendarAttendanceEntry[];
-  mode?: "student" | "teacher";
+  mode?: "student" | "teacher" | "homework";
   onDateSelect?: (date: string) => void;
+  selectedDate?: string | null;
 }) {
   const initialMonth = entries.length ? dateFromKey(entries[0].date) : new Date();
   const [month, setMonth] = useState(
@@ -65,7 +69,9 @@ export function AttendanceCalendar({
     });
     return result;
   }, [entries]);
-  const firstCell = new Date(month.getFullYear(), month.getMonth(), 1 - month.getDay());
+  const firstOfMonth = new Date(month.getFullYear(), month.getMonth(), 1);
+  const daysSinceMonday = (firstOfMonth.getDay() + 6) % 7;
+  const firstCell = new Date(month.getFullYear(), month.getMonth(), 1 - daysSinceMonday);
   const days = Array.from({ length: 42 }, (_, index) => {
     const day = new Date(firstCell);
     day.setDate(firstCell.getDate() + index);
@@ -74,7 +80,9 @@ export function AttendanceCalendar({
   const legend =
     mode === "student"
       ? (["present", "late", "absent", "excused"] as CalendarAttendanceStatus[])
-      : (["complete", "incomplete"] as CalendarAttendanceStatus[]);
+      : mode === "homework"
+        ? (["complete", "incomplete", "neutral"] as CalendarAttendanceStatus[])
+        : (["complete", "incomplete"] as CalendarAttendanceStatus[]);
 
   return (
     <div>
@@ -100,7 +108,7 @@ export function AttendanceCalendar({
         </button>
       </div>
       <div className="grid grid-cols-7 gap-1.5 text-center">
-        {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
+        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
           <span key={day} className="pb-2 text-[10px] font-semibold uppercase text-slate-400">
             {day}
           </span>
@@ -120,7 +128,7 @@ export function AttendanceCalendar({
               title={dayEntries.map((entry) => entry.label ?? entry.status).join(" · ")}
               className={`relative mx-auto flex h-9 w-9 items-center justify-center rounded-xl text-xs transition ${
                 primary
-                  ? `${statusTone[primary.status]} shadow-sm hover:-translate-y-0.5`
+                  ? `${statusTone[primary.status]} shadow-sm hover:-translate-y-0.5 ${selectedDate === key ? "ring-2 ring-[#173c5a] ring-offset-2" : ""}`
                   : inMonth
                     ? "text-slate-600"
                     : "text-slate-300"
@@ -143,7 +151,13 @@ export function AttendanceCalendar({
             className="flex items-center gap-2 text-[11px] capitalize text-slate-500"
           >
             <span className={`h-2 w-2 rounded-full ${statusDot[status]}`} />
-            {status === "incomplete" ? "Needs marking" : status}
+            {status === "incomplete"
+              ? mode === "homework"
+                ? "Exceptions"
+                : "Needs marking"
+              : status === "neutral"
+                ? "No homework"
+                : status}
           </span>
         ))}
       </div>
