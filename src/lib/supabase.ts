@@ -6,6 +6,15 @@ const supabaseKey = (
 )?.trim();
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseKey);
+export const PREVIEW_SESSION_KEY = "aura-preview-session";
+
+export function isPreviewSession() {
+  return typeof window !== "undefined" && Boolean(window.localStorage.getItem(PREVIEW_SESSION_KEY));
+}
+
+export function canUseSupabase() {
+  return isSupabaseConfigured && !isPreviewSession();
+}
 
 export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(supabaseUrl!, supabaseKey!, {

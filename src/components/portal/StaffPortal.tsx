@@ -5,20 +5,18 @@ import {
   CalendarDays,
   CheckCircle2,
   ChevronRight,
-  CircleDollarSign,
+  WalletCards,
   Clock3,
-  FileUp,
   GraduationCap,
   LayoutDashboard,
   ListChecks,
   Megaphone,
-  MoreHorizontal,
   Pencil,
-  Paperclip,
   Plus,
+  Power,
+  PowerOff,
   Save,
   Search,
-  Send,
   ShieldCheck,
   Trash2,
   UserPlus,
@@ -28,39 +26,53 @@ import { toast } from "sonner";
 import { useAuth } from "@/context/AuthProvider";
 import {
   demoClasses,
-  demoAssignments,
   demoAttendanceRecords,
   demoMonthlyClasswork,
   demoStudents,
   demoTeachers,
-  formatScheduleSlots,
-  WEEKDAY_ORDER,
-  WEEKDAYS,
+  classScheduleLabel,
+  classScheduleSlots,
+  classTeachingAssignments,
   type AttendanceStatus,
-  type Assignment,
   type ClassRecord,
+  type CohortSubject,
   type LessonAttendanceRecord,
   type MonthlyClassworkRecord,
   type ScheduleSlot,
   type StudentRecord,
   type TeacherRecord,
+  type TeachingAssignment,
 } from "@/lib/portal-data";
 import {
+  archiveClassSubject,
+  createClassSubject,
   createClassRecord,
   createManagedAccount,
+  createSubjectScheduleSlot,
+  createTeachingAssignment,
+  deleteManagedAccount,
   loadStaffData,
+  publishAnnouncement as publishAnnouncementRecord,
+  removeSubjectScheduleSlot,
   saveAttendance,
   saveMonthlyClasswork,
+  saveHomeworkStatuses,
+  saveStudentBilling,
+  saveTeacherPaymentProfile,
+  setClassStudentMembership,
+  setClassTeacherMembership,
   updateClassRecord,
   updateManagedAccount,
+  updateTeachingAssignment,
+  type CohortDetailsInput,
 } from "@/lib/portal-api";
 import {
   createHomeworkRecords,
   createLessonEarnings,
   createStudentBilling,
   createTeacherPaymentTerms,
+  formatPriceTotals,
   loadAnnouncements,
-  storeAnnouncements,
   type Announcement,
   type HomeworkStatus,
   type StudentBilling,
@@ -71,11 +83,11 @@ import { AttendanceCalendar } from "./AttendanceCalendar";
 import { AnnouncementsWorkspace } from "./AnnouncementsWorkspace";
 import { HomeworkTracker } from "./HomeworkTracker";
 import { PaymentsWorkspace } from "./PaymentsWorkspace";
-import { ExpandableDataSection } from "./ExpandableDataSection";
+import { ExpandableDataSection, PaginatedDataSection } from "./ExpandableDataSection";
+import { CohortsView, CohortWorkspace } from "./CohortWorkspace";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -103,6 +115,17 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 const baseNav: PortalNavItem[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
@@ -111,22 +134,25 @@ const baseNav: PortalNavItem[] = [
   { id: "assignments", label: "Homework", icon: BookOpenCheck },
   { id: "performance", label: "Performance", icon: BarChart3 },
   { id: "announcements", label: "Announcements", icon: Megaphone },
-  { id: "payments", label: "Payments", icon: CircleDollarSign },
+  { id: "payments", label: "Payments", icon: WalletCards },
 ];
 
 const fieldClass = "h-11 rounded-xl border-slate-200 bg-white shadow-none";
 
 function classesByNextLesson(classes: ClassRecord[], now = new Date()) {
   const currentMinutes = now.getHours() * 60 + now.getMinutes();
-  const nextOffset = (classRecord: ClassRecord) =>
-    Math.min(
-      ...classRecord.scheduleSlots.map((slot) => {
+  const nextOffset = (classRecord: ClassRecord) => {
+    const slots = classScheduleSlots(classRecord);
+    if (!slots.length) return Number.MAX_SAFE_INTEGER;
+    return Math.min(
+      ...slots.map((slot) => {
         const [hour, minute] = slot.startTime.split(":").map(Number);
         let dayOffset = (slot.dayOfWeek - now.getDay() + 7) % 7;
         if (dayOffset === 0 && hour * 60 + minute < currentMinutes) dayOffset = 7;
         return dayOffset * 1440 + hour * 60 + minute;
       }),
     );
+  };
   return [...classes].sort((a, b) => nextOffset(a) - nextOffset(b));
 }
 
@@ -216,7 +242,7 @@ function Overview({
   students: StudentRecord[];
   classes: ClassRecord[];
   teachers: TeacherRecord[];
-  pendingPayment: number;
+  pendingPayment: string;
   attendanceRecords: LessonAttendanceRecord[];
   classworkRecords: MonthlyClassworkRecord[];
   announcements: Announcement[];
@@ -230,7 +256,7 @@ function Overview({
   const today = new Date();
   const todaysClasses = classes
     .flatMap((classRecord) =>
-      classRecord.scheduleSlots
+      classScheduleSlots(classRecord)
         .filter((slot) => slot.dayOfWeek === today.getDay())
         .map((slot) => ({ classRecord, slot })),
     )
@@ -250,16 +276,19 @@ function Overview({
   });
   const performanceAttention = classes.flatMap((classRecord) => {
     const classStudents = students.filter(
-      (student) => student.classId === classRecord.id && student.status === "active",
+      (student) => student.cohortIds.includes(classRecord.id) && student.status === "active",
     );
-    const missing = classStudents.filter(
-      (student) =>
-        !classworkRecords.some(
-          (record) =>
-            record.classId === classRecord.id &&
-            record.studentId === student.id &&
-            record.month === currentMonth,
-        ),
+    const missing = classRecord.subjects.flatMap((subject) =>
+      classStudents.filter(
+        (student) =>
+          !classworkRecords.some(
+            (record) =>
+              record.classId === classRecord.id &&
+              record.subjectId === subject.id &&
+              record.studentId === student.id &&
+              record.month === currentMonth,
+          ),
+      ),
     ).length;
     return missing ? [{ classRecord, count: missing, meta: `${missing} missing` }] : [];
   });
@@ -327,7 +356,9 @@ function Overview({
                 <span className="block truncate text-sm font-semibold text-slate-800">
                   {item.name}
                 </span>
-                <span className="mt-1 block truncate text-xs text-slate-400">{item.schedule}</span>
+                <span className="mt-1 block truncate text-xs text-slate-400">
+                  {classScheduleLabel(item)}
+                </span>
               </span>
               <ChevronRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-sky-600" />
             </button>
@@ -377,7 +408,7 @@ function Overview({
                       {classRecord.name}
                     </span>
                     <span className="mt-0.5 block text-xs text-sky-200">
-                      {classRecord.students} students · {slot.durationMinutes} min
+                      {classRecord.studentIds.length} students · {slot.durationMinutes} min
                     </span>
                   </span>
                   <ChevronRight className="h-4 w-4 text-sky-200 transition group-hover:translate-x-0.5" />
@@ -533,7 +564,7 @@ function Overview({
             <Panel className="portal-card-hover">
               <div className="flex items-start justify-between">
                 <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
-                  <CircleDollarSign className="h-5 w-5" />
+                  <WalletCards className="h-5 w-5" />
                 </span>
                 <ChevronRight className="h-4 w-4 text-slate-300" />
               </div>
@@ -543,7 +574,7 @@ function Overview({
               <p className="mt-1 text-xs text-slate-400">
                 {role === "admin"
                   ? "Teacher payroll and student billing controls"
-                  : `${new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(pendingPayment)} awaiting payout · paid Sep 30`}
+                  : `${pendingPayment || "—"} awaiting payout · paid Sep 30`}
               </p>
             </Panel>
           </button>
@@ -553,313 +584,14 @@ function Overview({
   );
 }
 
-function ClassDialog({
-  onSave,
-  initial,
-  trigger,
-}: {
-  onSave: (value: Omit<ClassRecord, "id" | "students" | "teacher">) => Promise<void>;
-  initial?: ClassRecord;
-  trigger?: React.ReactNode;
-}) {
-  const [open, setOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [slots, setSlots] = useState<ScheduleSlot[]>(
-    initial?.scheduleSlots.length
-      ? initial.scheduleSlots
-      : [{ id: crypto.randomUUID(), dayOfWeek: 1, startTime: "17:00", durationMinutes: 60 }],
-  );
-  const updateSlot = (id: string, value: Partial<ScheduleSlot>) => {
-    setSlots((items) => items.map((item) => (item.id === id ? { ...item, ...value } : item)));
-  };
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    setSaving(true);
-    try {
-      const scheduleSlots = slots.map((slot) => ({ ...slot }));
-      await onSave({
-        name: String(form.get("name")),
-        language: String(form.get("language")),
-        level: String(form.get("level")),
-        schedule: formatScheduleSlots(scheduleSlots),
-        scheduleSlots,
-        color: String(form.get("color")),
-      });
-      setOpen(false);
-      toast.success(initial ? "Class updated" : "Class created");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not create class");
-    } finally {
-      setSaving(false);
-    }
-  };
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        {trigger ?? (
-          <Button className="rounded-full bg-[#173c5a]">
-            <Plus className="mr-1 h-4 w-4" /> New class
-          </Button>
-        )}
-      </DialogTrigger>
-      <DialogContent className="rounded-[24px] sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="font-serif text-2xl font-normal">
-            {initial ? "Edit class" : "Create a class"}
-          </DialogTitle>
-          <DialogDescription>
-            Add each weekly lesson with its own day, start time, and duration.
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit} className="mt-3 grid gap-4">
-          <div className="space-y-2">
-            <Label>Class name</Label>
-            <Input
-              name="name"
-              required
-              defaultValue={initial?.name}
-              placeholder="English B1 · Autumn"
-              className={fieldClass}
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label>Language</Label>
-              <Input
-                name="language"
-                required
-                defaultValue={initial?.language ?? "English"}
-                className={fieldClass}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Level</Label>
-              <Input
-                name="level"
-                required
-                defaultValue={initial?.level}
-                placeholder="B1"
-                className={fieldClass}
-              />
-            </div>
-          </div>
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <Label>Weekly lessons</Label>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() =>
-                  setSlots((items) => [
-                    ...items,
-                    {
-                      id: crypto.randomUUID(),
-                      dayOfWeek:
-                        (items.at(-1)?.dayOfWeek ?? 0) === 6
-                          ? 0
-                          : (items.at(-1)?.dayOfWeek ?? 0) + 1,
-                      startTime: items.at(-1)?.startTime ?? "17:00",
-                      durationMinutes: 60,
-                    },
-                  ])
-                }
-                className="rounded-full text-sky-700"
-              >
-                <Plus className="mr-1 h-4 w-4" /> Add lesson
-              </Button>
-            </div>
-            {slots.map((slot, index) => (
-              <div key={slot.id} className="grid grid-cols-[1fr_110px_90px_36px] gap-2">
-                <Select
-                  value={String(slot.dayOfWeek)}
-                  onValueChange={(value) => updateSlot(slot.id, { dayOfWeek: Number(value) })}
-                >
-                  <SelectTrigger aria-label={`Lesson ${index + 1} day`} className={fieldClass}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {WEEKDAY_ORDER.map((dayIndex) => (
-                      <SelectItem key={dayIndex} value={String(dayIndex)}>
-                        {WEEKDAYS[dayIndex]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Input
-                  aria-label={`Lesson ${index + 1} start time`}
-                  type="time"
-                  required
-                  value={slot.startTime}
-                  onChange={(event) => updateSlot(slot.id, { startTime: event.target.value })}
-                  className={fieldClass}
-                />
-                <Select
-                  value={String(slot.durationMinutes)}
-                  onValueChange={(value) => updateSlot(slot.id, { durationMinutes: Number(value) })}
-                >
-                  <SelectTrigger aria-label={`Lesson ${index + 1} duration`} className={fieldClass}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {[45, 60, 90, 120].map((minutes) => (
-                      <SelectItem key={minutes} value={String(minutes)}>
-                        {minutes}m
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  disabled={slots.length === 1}
-                  onClick={() => setSlots((items) => items.filter((item) => item.id !== slot.id))}
-                  aria-label={`Remove lesson ${index + 1}`}
-                  className="mt-0.5 rounded-xl text-slate-400 hover:text-red-600"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
-            ))}
-          </div>
-          <div className="space-y-2">
-            <Label>Class color</Label>
-            <Input
-              name="color"
-              type="color"
-              defaultValue={initial?.color ?? "#74a9d8"}
-              className={`${fieldClass} p-2`}
-            />
-          </div>
-          <Button disabled={saving} className="mt-2 h-11 rounded-xl bg-[#173c5a]">
-            {saving ? "Saving…" : initial ? "Save class" : "Create class"}
-          </Button>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function ClassesView({
-  role,
-  classes,
-  onCreate,
-  onOpen,
-  onUpdate,
-}: {
-  role: "teacher" | "admin";
-  classes: ClassRecord[];
-  onCreate: (value: Omit<ClassRecord, "id" | "students" | "teacher">) => Promise<void>;
-  onOpen: (item: ClassRecord) => void;
-  onUpdate: (
-    item: ClassRecord,
-    value: Omit<ClassRecord, "id" | "students" | "teacher">,
-  ) => Promise<void>;
-}) {
-  const [visibleCount, setVisibleCount] = useState(4);
-  const relevantClasses = classesByNextLesson(classes);
-  return (
-    <>
-      <PageHeader
-        eyebrow="Teaching structure"
-        title="Classes"
-        body={
-          role === "admin"
-            ? "Create cohorts, assign teachers, and keep every class organized."
-            : "Open and update the courses assigned to you by an administrator."
-        }
-        action={role === "admin" ? <ClassDialog onSave={onCreate} /> : undefined}
-      />
-      <Panel>
-        <div className="mb-5 flex items-center justify-between gap-3 border-b border-slate-100 pb-4">
-          <div>
-            <p className="text-sm font-semibold">Class records</p>
-            <p className="mt-1 text-xs text-slate-400">Nearest scheduled lessons appear first</p>
-          </div>
-          <span className="rounded-full bg-white/80 px-2.5 py-1 text-[10px] font-semibold text-slate-500">
-            {classes.length}
-          </span>
-        </div>
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-          {relevantClasses.slice(0, visibleCount).map((item) => (
-            <div key={item.id} className="rounded-2xl border border-white bg-white/55 p-5">
-              <div className="flex items-start justify-between">
-                <span className="h-12 w-3 rounded-full" style={{ backgroundColor: item.color }} />
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="rounded-xl">
-                      <MoreHorizontal className="h-5 w-5" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <ClassDialog
-                      initial={item}
-                      onSave={(value) => onUpdate(item, value)}
-                      trigger={
-                        <DropdownMenuItem onSelect={(event) => event.preventDefault()}>
-                          <Pencil className="mr-2 h-4 w-4" /> Edit details
-                        </DropdownMenuItem>
-                      }
-                    />
-                    <DropdownMenuItem onClick={() => onOpen(item)}>
-                      <Users className="mr-2 h-4 w-4" /> Manage students
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-              <p className="mt-7 text-xs font-medium uppercase tracking-wider text-slate-400">
-                {item.language} · {item.level}
-              </p>
-              <h2 className="mt-2 font-serif text-2xl text-slate-900">{item.name}</h2>
-              <p className="mt-3 text-sm text-slate-500">{item.schedule}</p>
-              <div className="mt-7 flex items-center justify-between border-t border-slate-100 pt-4">
-                <span className="text-xs text-slate-500">{item.students} students</span>
-                <button
-                  type="button"
-                  onClick={() => onOpen(item)}
-                  className="text-xs font-semibold text-sky-700"
-                >
-                  Open class →
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-        {visibleCount < relevantClasses.length && (
-          <div className="mt-5 border-t border-slate-100 pt-4 text-center">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setVisibleCount((count) => Math.min(count + 4, classes.length))}
-              className="rounded-full bg-white/70"
-            >
-              Load more · {relevantClasses.length - visibleCount} remaining
-            </Button>
-          </div>
-        )}
-      </Panel>
-    </>
-  );
-}
-
 function AccountDialog({
   role,
-  classes,
   initial,
   onSave,
 }: {
   role: "student" | "teacher";
-  classes: ClassRecord[];
   initial?: StudentRecord | TeacherRecord;
-  onSave: (value: {
-    name: string;
-    email: string;
-    password: string;
-    classId?: string;
-    specialty?: string;
-  }) => Promise<void>;
+  onSave: (value: { name: string; email: string; password: string }) => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -871,9 +603,7 @@ function AccountDialog({
       await onSave({
         name: String(form.get("name")),
         email: String(form.get("email")),
-        password: String(form.get("password")),
-        classId: String(form.get("classId") ?? ""),
-        specialty: String(form.get("specialty") ?? ""),
+        password: String(form.get("password") ?? ""),
       });
       setOpen(false);
       toast.success(
@@ -907,7 +637,7 @@ function AccountDialog({
           <DialogDescription>
             {initial
               ? "Update account and profile information."
-              : `Create a secure login to share directly with the new ${role}.`}
+              : `Create a secure login to share directly with the new ${role}. Cohort membership is managed inside each cohort.`}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="mt-3 grid gap-4">
@@ -925,53 +655,25 @@ function AccountDialog({
               className={fieldClass}
             />
           </div>
-          {!initial && (
-            <div className="space-y-2">
-              <Label>Temporary password</Label>
-              <Input
-                name="password"
-                required
-                minLength={8}
-                placeholder="At least 8 characters"
-                className={fieldClass}
-              />
-              <p className="text-[11px] text-slate-400">
-                The {role} should change this after signing in.
-              </p>
-            </div>
-          )}
-          {role === "student" ? (
-            <div className="space-y-2">
-              <Label>Class</Label>
-              <Select
-                name="classId"
-                defaultValue={
-                  "classId" in (initial ?? {}) ? (initial as StudentRecord).classId : classes[0]?.id
-                }
-              >
-                <SelectTrigger className={fieldClass}>
-                  <SelectValue placeholder="Choose a class" />
-                </SelectTrigger>
-                <SelectContent>
-                  {classes.map((item) => (
-                    <SelectItem key={item.id} value={item.id}>
-                      {item.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <Label>Specialty</Label>
-              <Input
-                name="specialty"
-                defaultValue={(initial as TeacherRecord | undefined)?.specialty}
-                placeholder="Speaking & pronunciation"
-                className={fieldClass}
-              />
-            </div>
-          )}
+          <div className="space-y-2">
+            <Label>{initial ? "New password (optional)" : "Temporary password"}</Label>
+            <Input
+              name="password"
+              type="password"
+              autoComplete="new-password"
+              required={!initial}
+              minLength={8}
+              placeholder={
+                initial ? "Leave blank to keep current password" : "At least 8 characters"
+              }
+              className={fieldClass}
+            />
+            <p className="text-[11px] text-slate-400">
+              {initial
+                ? "Only enter a password when you want to replace the current one."
+                : `The ${role} should change this after signing in.`}
+            </p>
+          </div>
           <Button disabled={saving} className="mt-2 h-11 rounded-xl bg-[#173c5a]">
             {saving ? "Saving…" : initial ? "Save changes" : "Create account"}
           </Button>
@@ -981,31 +683,146 @@ function AccountDialog({
   );
 }
 
+function AccountStatusButton({
+  active,
+  name,
+  onToggle,
+}: {
+  active: boolean;
+  name: string;
+  onToggle: () => Promise<void>;
+}) {
+  const [saving, setSaving] = useState(false);
+  const action = active ? "Deactivate" : "Activate";
+
+  const toggle = async () => {
+    setSaving(true);
+    try {
+      await onToggle();
+      toast.success(`${name} ${active ? "deactivated" : "activated"}`);
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : `Could not ${action.toLowerCase()} account`,
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      disabled={saving}
+      onClick={toggle}
+      aria-label={`${action} ${name}`}
+      className={`rounded-xl ${active ? "text-slate-500 hover:bg-red-50 hover:text-red-700" : "text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800"}`}
+    >
+      {active ? <PowerOff className="mr-1.5 h-4 w-4" /> : <Power className="mr-1.5 h-4 w-4" />}
+      {saving ? "Saving…" : action}
+    </Button>
+  );
+}
+
+function DeleteAccountButton({
+  accountRole,
+  name,
+  onDelete,
+}: {
+  accountRole: "student" | "teacher";
+  name: string;
+  onDelete: () => Promise<void>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const remove = async (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    setDeleting(true);
+    try {
+      await onDelete();
+      setOpen(false);
+      toast.success(`${accountRole === "student" ? "Student" : "Teacher"} deleted`, {
+        description: `${name}'s login and account-owned records were permanently removed.`,
+      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not delete account");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <AlertDialog open={open} onOpenChange={(next) => !deleting && setOpen(next)}>
+      <AlertDialogTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={`Delete ${name}`}
+          className="rounded-xl text-slate-400 hover:bg-red-50 hover:text-red-700"
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent className="rounded-[24px] sm:max-w-lg">
+        <AlertDialogHeader>
+          <AlertDialogTitle className="font-serif text-2xl font-normal">
+            Permanently delete {name}?
+          </AlertDialogTitle>
+          <AlertDialogDescription className="leading-6">
+            {accountRole === "student"
+              ? "This removes the student's login, cohort memberships, billing, attendance, homework, and performance records."
+              : "This removes the teacher's login, cohort memberships, and payment records. Shared lessons and announcements remain without an active author."}{" "}
+            This action cannot be undone.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={deleting}>Keep account</AlertDialogCancel>
+          <AlertDialogAction
+            disabled={deleting}
+            onClick={remove}
+            className="bg-red-600 text-white hover:bg-red-700"
+          >
+            {deleting ? "Deleting…" : "Delete permanently"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 function StudentsView({
   role,
   students,
   classes,
   onCreate,
   onEdit,
+  onDelete,
 }: {
   role: "teacher" | "admin";
   students: StudentRecord[];
   classes: ClassRecord[];
-  onCreate: (value: {
-    name: string;
-    email: string;
-    password: string;
-    classId?: string;
-  }) => Promise<void>;
+  onCreate: (value: { name: string; email: string; password: string }) => Promise<void>;
   onEdit: (
     item: StudentRecord,
-    value: { name: string; email?: string; classId?: string; status?: StudentRecord["status"] },
+    value: {
+      name: string;
+      email?: string;
+      password?: string;
+      status?: StudentRecord["status"];
+    },
   ) => Promise<void>;
+  onDelete: (item: StudentRecord) => Promise<void>;
 }) {
   const [query, setQuery] = useState("");
-  const filtered = students.filter((item) =>
-    `${item.name} ${item.email}`.toLowerCase().includes(query.toLowerCase()),
-  );
+  const filtered = students.filter((item) => {
+    const cohortNames = item.cohortIds
+      .map((id) => classes.find((classRecord) => classRecord.id === id)?.name ?? "")
+      .join(" ");
+    return `${item.name} ${item.email} ${cohortNames}`.toLowerCase().includes(query.toLowerCase());
+  });
   return (
     <>
       <PageHeader
@@ -1013,40 +830,39 @@ function StudentsView({
         title="Students"
         body={
           role === "admin"
-            ? "Create login accounts, place students in classes, and edit their information."
+            ? "Create login accounts and edit student information. Cohort membership is managed inside each cohort."
             : "Update learning profiles for students in your assigned classes. Login and enrollment are managed by administrators."
         }
-        action={
-          role === "admin" ? (
-            <AccountDialog role="student" classes={classes} onSave={onCreate} />
-          ) : undefined
-        }
+        action={role === "admin" ? <AccountDialog role="student" onSave={onCreate} /> : undefined}
       />
-      <ExpandableDataSection
+      <PaginatedDataSection
         title="Student records"
         description="Credentials, enrollment, billing coverage, and status"
         total={filtered.length}
         initialCount={5}
+        emptyLabel="No students match this search"
+        controls={
+          <div className="flex items-center gap-3 rounded-xl bg-slate-50 px-4">
+            <Search className="h-4 w-4 text-slate-400" />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search every student"
+              className="h-11 w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
+            />
+          </div>
+        }
         renderContent={(visibleCount) => (
           <>
-            <div className="mb-5 flex items-center gap-3 rounded-xl bg-slate-50 px-4">
-              <Search className="h-4 w-4 text-slate-400" />
-              <input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search students"
-                className="h-11 w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
-              />
-            </div>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[720px] text-left">
                 <thead>
                   <tr className="border-b border-slate-100 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                     <th className="pb-3">Student</th>
-                    <th className="pb-3">Class</th>
+                    <th className="pb-3">Cohorts</th>
                     <th className="pb-3">Paid through</th>
                     <th className="pb-3">Status</th>
-                    <th className="pb-3 text-right">Edit</th>
+                    <th className="pb-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1067,23 +883,49 @@ function StudentsView({
                         </div>
                       </td>
                       <td className="py-4 text-sm text-slate-600">
-                        {classes.find((item) => item.id === student.classId)?.name ?? "Unassigned"}
+                        {student.cohortIds.length
+                          ? student.cohortIds
+                              .map((id) => classes.find((item) => item.id === id)?.name)
+                              .filter(Boolean)
+                              .join(", ")
+                          : "Unassigned"}
                       </td>
                       <td className="py-4 text-sm text-slate-600">{student.paidThrough}</td>
                       <td className="py-4">
                         <span
                           className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase ${student.status === "active" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}
                         >
-                          {student.status}
+                          {student.status === "active" ? "Active" : "Inactive"}
                         </span>
                       </td>
                       <td className="py-4 text-right">
-                        <AccountDialog
-                          role="student"
-                          classes={classes}
-                          initial={student}
-                          onSave={(value) => onEdit(student, value)}
-                        />
+                        <div className="flex items-center justify-end gap-1">
+                          {role === "admin" && (
+                            <AccountStatusButton
+                              active={student.status === "active"}
+                              name={student.name}
+                              onToggle={() =>
+                                onEdit(student, {
+                                  name: student.name,
+                                  email: student.email,
+                                  status: student.status === "active" ? "paused" : "active",
+                                })
+                              }
+                            />
+                          )}
+                          <AccountDialog
+                            role="student"
+                            initial={student}
+                            onSave={(value) => onEdit(student, value)}
+                          />
+                          {role === "admin" && (
+                            <DeleteAccountButton
+                              accountRole="student"
+                              name={student.name}
+                              onDelete={() => onDelete(student)}
+                            />
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -1102,36 +944,72 @@ function TeachersView({
   classes,
   onCreate,
   onEdit,
+  onDelete,
 }: {
   teachers: TeacherRecord[];
   classes: ClassRecord[];
-  onCreate: (value: {
-    name: string;
-    email: string;
-    password: string;
-    specialty?: string;
-  }) => Promise<void>;
+  onCreate: (value: { name: string; email: string; password: string }) => Promise<void>;
   onEdit: (
     item: TeacherRecord,
-    value: { name: string; email: string; specialty?: string },
+    value: {
+      name: string;
+      email: string;
+      password?: string;
+      status?: TeacherRecord["status"];
+    },
   ) => Promise<void>;
+  onDelete: (item: TeacherRecord) => Promise<void>;
 }) {
+  const [query, setQuery] = useState("");
+  const assignmentsForTeacher = (teacherId: string) =>
+    classes.flatMap((classRecord) =>
+      classRecord.subjects.flatMap((subject) =>
+        subject.assignments
+          .filter(
+            (assignment) => assignment.teacherId === teacherId && assignment.status === "active",
+          )
+          .map((assignment) => ({ classRecord, subject, assignment })),
+      ),
+    );
+  const filtered = teachers.filter((teacher) => {
+    const assignmentSearch = assignmentsForTeacher(teacher.id)
+      .map(
+        ({ classRecord, subject, assignment }) =>
+          `${classRecord.name} ${subject.name} ${assignment.focus}`,
+      )
+      .join(" ");
+    return `${teacher.name} ${teacher.email} ${teacher.status} ${assignmentSearch}`
+      .toLowerCase()
+      .includes(query.toLowerCase());
+  });
   return (
     <>
       <PageHeader
         eyebrow="Administration"
         title="Teachers"
-        body="Create teacher logins, assign expertise, and manage the teaching team."
-        action={<AccountDialog role="teacher" classes={classes} onSave={onCreate} />}
+        body="Create teacher logins and manage accounts. Cohort and subject assignments are managed inside each cohort."
+        action={<AccountDialog role="teacher" onSave={onCreate} />}
       />
-      <ExpandableDataSection
+      <PaginatedDataSection
         title="Teacher records"
         description="Accounts, expertise, and active class assignments"
-        total={teachers.length}
-        initialCount={6}
+        total={filtered.length}
+        initialCount={5}
+        emptyLabel="No teachers match this search"
+        controls={
+          <div className="flex items-center gap-3 rounded-xl bg-slate-50 px-4">
+            <Search className="h-4 w-4 text-slate-400" />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search every teacher"
+              className="h-11 w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
+            />
+          </div>
+        }
         renderContent={(visibleCount) => (
           <div className="grid gap-5 py-3 md:grid-cols-2 xl:grid-cols-3">
-            {teachers.slice(0, visibleCount).map((teacher) => (
+            {filtered.slice(0, visibleCount).map((teacher) => (
               <div key={teacher.id} className="rounded-2xl border border-white bg-white/55 p-5">
                 <div className="flex items-start justify-between">
                   <span className="flex h-12 w-12 items-center justify-center rounded-full bg-violet-100 font-serif text-lg text-violet-700">
@@ -1140,22 +1018,66 @@ function TeachersView({
                       .map((word) => word[0])
                       .join("")}
                   </span>
-                  <AccountDialog
-                    role="teacher"
-                    classes={classes}
-                    initial={teacher}
-                    onSave={(value) => onEdit(teacher, value)}
-                  />
+                  <div className="flex items-center gap-1">
+                    <AccountStatusButton
+                      active={teacher.status === "active"}
+                      name={teacher.name}
+                      onToggle={() =>
+                        onEdit(teacher, {
+                          name: teacher.name,
+                          email: teacher.email,
+                          status: teacher.status === "active" ? "paused" : "active",
+                        })
+                      }
+                    />
+                    <AccountDialog
+                      role="teacher"
+                      initial={teacher}
+                      onSave={(value) => onEdit(teacher, value)}
+                    />
+                    <DeleteAccountButton
+                      accountRole="teacher"
+                      name={teacher.name}
+                      onDelete={() => onDelete(teacher)}
+                    />
+                  </div>
                 </div>
                 <h2 className="mt-5 font-serif text-xl text-slate-900">{teacher.name}</h2>
                 <p className="mt-1 text-xs text-slate-400">{teacher.email}</p>
-                <p className="mt-4 text-sm text-slate-600">{teacher.specialty}</p>
+                <div className="mt-4 min-h-20 space-y-2">
+                  {assignmentsForTeacher(teacher.id).length ? (
+                    assignmentsForTeacher(teacher.id)
+                      .slice(0, 3)
+                      .map(({ classRecord, subject, assignment }) => (
+                        <div key={assignment.id} className="rounded-xl bg-white/65 px-3 py-2">
+                          <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                            {classRecord.name}
+                          </p>
+                          <p className="mt-1 text-sm text-slate-700">{subject.name}</p>
+                          <p className="mt-0.5 truncate text-[11px] text-slate-400">
+                            {assignment.role} · {assignment.focus || "General instruction"}
+                          </p>
+                        </div>
+                      ))
+                  ) : (
+                    <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-400">
+                      No subject assignments yet
+                    </p>
+                  )}
+                </div>
                 <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4">
-                  <span className="text-xs text-slate-500">{teacher.classCount} classes</span>
+                  <span className="text-xs text-slate-500">
+                    {teacher.cohortIds.length} cohorts · {assignmentsForTeacher(teacher.id).length}{" "}
+                    subjects
+                  </span>
                   <span
                     className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase ${teacher.status === "active" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}
                   >
-                    {teacher.status}
+                    {teacher.status === "active"
+                      ? "Active"
+                      : teacher.status === "invited"
+                        ? "Invited"
+                        : "Inactive"}
                   </span>
                 </div>
               </div>
@@ -1386,17 +1308,22 @@ function PerformanceEditor({
   classRecord: ClassRecord;
   students: StudentRecord[];
   records: MonthlyClassworkRecord[];
-  onSave: (studentId: string, month: string, score: number) => Promise<void>;
+  onSave: (subjectId: string, studentId: string, month: string, score: number) => Promise<void>;
 }) {
   const [month, setMonth] = useState(() => {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   });
+  const [selectedSubjectId, setSelectedSubjectId] = useState(classRecord.subjects[0]?.id ?? "");
   const [editing, setEditing] = useState<string | null>(null);
+  const selectedSubject =
+    classRecord.subjects.find((subject) => subject.id === selectedSubjectId) ??
+    classRecord.subjects[0];
   const scoreFor = (studentId: string) =>
     records.find(
       (record) =>
         record.classId === classRecord.id &&
+        record.subjectId === selectedSubject?.id &&
         record.studentId === studentId &&
         record.month === month,
     )?.score;
@@ -1404,8 +1331,9 @@ function PerformanceEditor({
     if (!Number.isFinite(score) || score < 0 || score > 100) {
       return toast.error("Classwork must be between 0 and 100");
     }
+    if (!selectedSubject) return toast.error("Add a subject before recording performance");
     try {
-      await onSave(studentId, month, score);
+      await onSave(selectedSubject.id, studentId, month, score);
       setEditing(null);
       toast.success("Monthly classwork saved");
     } catch (error) {
@@ -1418,25 +1346,42 @@ function PerformanceEditor({
         <div>
           <p className="text-sm font-semibold">Monthly classwork</p>
           <p className="mt-1 text-xs text-slate-400">
-            Required once per month for every student in {classRecord.name}.
+            Required once per subject, per month, for every student in {classRecord.name}.
           </p>
         </div>
-        <div className="space-y-1">
-          <Label htmlFor="classwork-month" className="text-[11px] text-slate-500">
-            Month
-          </Label>
-          <Input
-            id="classwork-month"
-            type="month"
-            value={month}
-            onChange={(event) => setMonth(event.target.value)}
-            className={`${fieldClass} w-44`}
-          />
+        <div className="flex flex-wrap gap-3">
+          <div className="space-y-1">
+            <Label className="text-[11px] text-slate-500">Subject</Label>
+            <Select value={selectedSubject?.id ?? ""} onValueChange={setSelectedSubjectId}>
+              <SelectTrigger className={`${fieldClass} w-52`}>
+                <SelectValue placeholder="Choose subject" />
+              </SelectTrigger>
+              <SelectContent>
+                {classRecord.subjects.map((subject) => (
+                  <SelectItem key={subject.id} value={subject.id}>
+                    {subject.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="classwork-month" className="text-[11px] text-slate-500">
+              Month
+            </Label>
+            <Input
+              id="classwork-month"
+              type="month"
+              value={month}
+              onChange={(event) => setMonth(event.target.value)}
+              className={`${fieldClass} w-44`}
+            />
+          </div>
         </div>
       </div>
       <ExpandableDataSection
         title="Student scores"
-        description={`${month} monthly classwork`}
+        description={`${selectedSubject?.name ?? "No subject"} · ${month}`}
         total={students.length}
         initialCount={5}
         className="!bg-white/30 !shadow-none"
@@ -1516,13 +1461,19 @@ function PerformanceWorkspace({
   classes: ClassRecord[];
   students: StudentRecord[];
   records: MonthlyClassworkRecord[];
-  onSave: (classId: string, studentId: string, month: string, score: number) => Promise<void>;
+  onSave: (
+    classId: string,
+    subjectId: string,
+    studentId: string,
+    month: string,
+    score: number,
+  ) => Promise<void>;
 }) {
   const [selectedClassId, setSelectedClassId] = useState(classes[0]?.id ?? "");
   const selectedClass =
     classes.find((classRecord) => classRecord.id === selectedClassId) ?? classes[0];
   const classStudents = selectedClass
-    ? students.filter((student) => student.classId === selectedClass.id)
+    ? students.filter((student) => student.cohortIds.includes(selectedClass.id))
     : [];
 
   if (!selectedClass) {
@@ -1570,549 +1521,52 @@ function PerformanceWorkspace({
         classRecord={selectedClass}
         students={classStudents}
         records={records}
-        onSave={(studentId, month, score) => onSave(selectedClass.id, studentId, month, score)}
-      />
-    </>
-  );
-}
-
-function ClassWorkspace({
-  role,
-  classRecord,
-  students,
-  attendanceRecords,
-  classworkRecords,
-  homeworkRecords,
-  tab,
-  onTab,
-  onUpdate,
-  onSaveAttendance,
-  onSaveClasswork,
-  onHomeworkChange,
-  manageStudents,
-  onEditStudent,
-}: {
-  role: "teacher" | "admin";
-  classRecord: ClassRecord;
-  students: StudentRecord[];
-  attendanceRecords: LessonAttendanceRecord[];
-  classworkRecords: MonthlyClassworkRecord[];
-  homeworkRecords: import("@/lib/portal-workflows").HomeworkRecord[];
-  tab: string;
-  onTab: (tab: string) => void;
-  onUpdate: (value: Omit<ClassRecord, "id" | "students" | "teacher">) => Promise<void>;
-  onSaveAttendance: (lessonId: string, statuses: Record<string, AttendanceStatus>) => Promise<void>;
-  onSaveClasswork: (studentId: string, month: string, score: number) => Promise<void>;
-  onHomeworkChange: (recordIds: string[], status: HomeworkStatus) => void;
-  manageStudents: () => void;
-  onEditStudent: (
-    item: StudentRecord,
-    value: { name: string; email?: string; classId?: string; status?: StudentRecord["status"] },
-  ) => Promise<void>;
-}) {
-  const classStudents = students.filter((student) => student.classId === classRecord.id);
-  const classAttendance = attendanceRecords.filter((item) => item.classId === classRecord.id);
-  return (
-    <>
-      <PageHeader
-        eyebrow={`${classRecord.language} · ${classRecord.level}`}
-        title={classRecord.name}
-        body={`${classRecord.teacher} · ${classRecord.schedule}`}
-        action={
-          <ClassDialog
-            initial={classRecord}
-            onSave={onUpdate}
-            trigger={
-              <Button variant="outline" className="rounded-full border-white/80 bg-white/60">
-                <Pencil className="mr-1 h-4 w-4" /> Edit class
-              </Button>
-            }
-          />
+        onSave={(subjectId, studentId, month, score) =>
+          onSave(selectedClass.id, subjectId, studentId, month, score)
         }
       />
-      <div className="mb-5 flex flex-wrap gap-2">
-        {["overview", "attendance", "performance", "homework"].map((item) => (
-          <Button
-            type="button"
-            key={item}
-            variant={tab === item ? "default" : "outline"}
-            onClick={() => onTab(item)}
-            className={
-              tab === item ? "rounded-full bg-[#173c5a] capitalize" : "rounded-full capitalize"
-            }
-          >
-            {item}
-          </Button>
-        ))}
-      </div>
-      {tab === "overview" ? (
-        <div className="grid gap-5 xl:grid-cols-[.8fr_1.2fr]">
-          <div className="space-y-5">
-            <Panel>
-              <p className="text-sm font-semibold">Weekly schedule</p>
-              <div className="mt-4 space-y-2">
-                {classRecord.scheduleSlots.map((slot) => (
-                  <div
-                    key={slot.id}
-                    className="flex items-center justify-between rounded-2xl bg-white/60 p-3"
-                  >
-                    <span className="text-sm font-medium">{WEEKDAYS[slot.dayOfWeek]}</span>
-                    <span className="text-xs text-slate-500">
-                      {slot.startTime} · {slot.durationMinutes} min
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </Panel>
-            <Panel>
-              <p className="text-sm font-semibold">Course details</p>
-              <dl className="mt-4 grid grid-cols-2 gap-4 text-sm">
-                <div>
-                  <dt className="text-xs text-slate-400">Language</dt>
-                  <dd className="mt-1">{classRecord.language}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-slate-400">Level</dt>
-                  <dd className="mt-1">{classRecord.level}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-slate-400">Teacher</dt>
-                  <dd className="mt-1">{classRecord.teacher}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-slate-400">Students</dt>
-                  <dd className="mt-1">{classStudents.length}</dd>
-                </div>
-              </dl>
-            </Panel>
-          </div>
-          <ExpandableDataSection
-            title="Students"
-            description="Membership and progress"
-            total={classStudents.length}
-            initialCount={5}
-            renderContent={(visibleCount) => (
-              <div>
-                {role === "admin" && (
-                  <div className="pb-2 text-right">
-                    <Button variant="outline" className="rounded-full" onClick={manageStudents}>
-                      Manage student records
-                    </Button>
-                  </div>
-                )}
-                {classStudents.slice(0, visibleCount).map((student) => (
-                  <div
-                    key={student.id}
-                    className="flex items-center gap-3 border-b border-slate-100 py-4 last:border-0"
-                  >
-                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-100 text-[11px] font-semibold text-sky-700">
-                      {student.name
-                        .split(" ")
-                        .map((word) => word[0])
-                        .join("")}
-                    </span>
-                    <div className="flex-1">
-                      <p className="text-sm font-medium">{student.name}</p>
-                      <p className="text-xs text-slate-400">
-                        {role === "admin" ? student.email : `${student.level} · ${student.status}`}
-                      </p>
-                    </div>
-                    {role === "admin" && (
-                      <span className="text-xs text-slate-500">
-                        Paid through {student.paidThrough}
-                      </span>
-                    )}
-                    {role === "admin" && (
-                      <AccountDialog
-                        role="student"
-                        classes={[classRecord]}
-                        initial={student}
-                        onSave={(value) => onEditStudent(student, value)}
-                      />
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          />
-        </div>
-      ) : tab === "attendance" ? (
-        classAttendance.length ? (
-          <AttendanceManager records={classAttendance} onSave={onSaveAttendance} embedded />
-        ) : (
-          <Panel>
-            <p className="text-sm font-semibold">No completed lessons yet</p>
-            <p className="mt-2 text-sm text-slate-500">
-              The first register will appear after this class completes a lesson.
-            </p>
-          </Panel>
-        )
-      ) : tab === "performance" ? (
-        <PerformanceEditor
-          classRecord={classRecord}
-          students={classStudents}
-          records={classworkRecords}
-          onSave={onSaveClasswork}
-        />
-      ) : (
-        <HomeworkTracker
-          classes={[classRecord]}
-          records={homeworkRecords.filter((record) => record.classId === classRecord.id)}
-          onChange={onHomeworkChange}
-          embedded
-        />
-      )}
-    </>
-  );
-}
-
-function ReviewWorkspace({ navigate }: { navigate: (id: string) => void }) {
-  const work = [
-    {
-      title: "Homework to grade",
-      value: "4",
-      note: "English B2 · submitted today",
-      action: "assignments",
-      icon: BookOpenCheck,
-      items: ["The city I would build · 4 ungraded", "Listening journal · 3 submitted"],
-    },
-    {
-      title: "Attendance to complete",
-      value: "1",
-      note: "English B2 · Sep 2",
-      action: "attendance",
-      icon: CheckCircle2,
-      items: ["Conversation Lab · ready to verify", "Wednesday register · 3 students"],
-    },
-    {
-      title: "Monthly performance",
-      value: "5",
-      note: "Students still need September classwork",
-      action: "classes",
-      icon: BarChart3,
-      items: ["English B2 · 1 missing", "English C1 · 4 missing"],
-    },
-  ];
-  return (
-    <>
-      <PageHeader
-        eyebrow="Teacher inbox"
-        title="Needs attention"
-        body="One workspace for everything that still needs grading, checking, or completion."
-      />
-      <div className="grid gap-5 lg:grid-cols-3">
-        {work.map(({ title, value, note, action, items, icon: Icon }) => (
-          <button type="button" key={title} onClick={() => navigate(action)} className="text-left">
-            <Panel className="h-full transition hover:-translate-y-0.5 hover:shadow-lg">
-              <div className="flex items-start justify-between">
-                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
-                  <Icon className="h-5 w-5" />
-                </span>
-                <ChevronRight className="h-4 w-4 text-slate-300" />
-              </div>
-              <p className="mt-6 text-3xl font-light">{value}</p>
-              <p className="mt-1 text-sm font-semibold">{title}</p>
-              <p className="mt-3 text-xs leading-5 text-slate-400">{note}</p>
-              <div className="mt-5 space-y-2 border-t border-slate-100 pt-4">
-                {items.map((item) => (
-                  <p key={item} className="flex items-center gap-2 text-xs text-slate-600">
-                    <span className="h-1.5 w-1.5 rounded-full bg-amber-400" /> {item}
-                  </p>
-                ))}
-              </div>
-            </Panel>
-          </button>
-        ))}
-      </div>
-    </>
-  );
-}
-
-function AssignmentManager({ classes }: { classes: ClassRecord[] }) {
-  const [assignments, setAssignments] = useState<Assignment[]>(demoAssignments);
-  const [open, setOpen] = useState(false);
-  const [files, setFiles] = useState<File[]>([]);
-  const createAssignment = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const title = String(form.get("title")).trim();
-    const body = String(form.get("body")).trim();
-    const classId = String(form.get("classId"));
-    const due = String(form.get("due"));
-    if (!title || !body || !classId || !due) return toast.error("Complete every required field");
-    const classRecord = classes.find((item) => item.id === classId);
-    const newAssignment: Assignment = {
-      id: crypto.randomUUID(),
-      title,
-      body,
-      classId,
-      subject: classRecord?.name ?? "Assigned class",
-      due,
-      dueLabel: new Date(`${due}T12:00:00`).toLocaleDateString("en", {
-        month: "short",
-        day: "numeric",
-      }),
-      status: "todo",
-      attachments: files.map((file) => ({
-        id: crypto.randomUUID(),
-        name: file.name,
-        size:
-          file.size > 1024 * 1024
-            ? `${(file.size / 1024 / 1024).toFixed(1)} MB`
-            : `${Math.max(1, Math.round(file.size / 1024))} KB`,
-      })),
-    };
-    setAssignments((items) => [newAssignment, ...items]);
-    setFiles([]);
-    setOpen(false);
-    toast.success("Assignment created", {
-      description: `${classRecord?.name ?? "Class"} students can now see it.`,
-    });
-  };
-  return (
-    <>
-      <PageHeader
-        eyebrow="Coursework"
-        title="Assignments"
-        body="Create work, set due dates, and review student submissions."
-        action={
-          <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>
-              <Button className="rounded-full bg-[#173c5a]">
-                <Plus className="mr-1 h-4 w-4" /> New assignment
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="rounded-[24px] sm:max-w-xl">
-              <DialogHeader>
-                <DialogTitle className="font-serif text-2xl font-normal">
-                  Create assignment
-                </DialogTitle>
-                <DialogDescription>
-                  Add instructions, a due date, and any materials students need.
-                </DialogDescription>
-              </DialogHeader>
-              <form onSubmit={createAssignment} className="mt-3 grid gap-4">
-                <div className="space-y-2">
-                  <Label>Title</Label>
-                  <Input
-                    name="title"
-                    required
-                    placeholder="Assignment title"
-                    className={fieldClass}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label>Instructions</Label>
-                  <Textarea
-                    name="body"
-                    required
-                    placeholder="Describe the task, expected outcome, and submission format…"
-                    className="min-h-32 rounded-xl border-slate-200 bg-white shadow-none"
-                  />
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label>Class</Label>
-                    <Select name="classId" defaultValue={classes[0]?.id} required>
-                      <SelectTrigger className={fieldClass}>
-                        <SelectValue placeholder="Choose a class" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {classes.map((item) => (
-                          <SelectItem key={item.id} value={item.id}>
-                            {item.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Due date</Label>
-                    <Input name="due" type="date" required className={fieldClass} />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="assignment-files">Attachments</Label>
-                  <label
-                    htmlFor="assignment-files"
-                    className="flex min-h-20 cursor-pointer items-center justify-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 text-sm text-slate-500 transition hover:border-sky-300 hover:bg-sky-50/50"
-                  >
-                    <FileUp className="h-5 w-5 text-sky-700" />
-                    {files.length
-                      ? `${files.length} file${files.length === 1 ? "" : "s"} selected`
-                      : "Choose one or more files"}
-                  </label>
-                  <Input
-                    id="assignment-files"
-                    type="file"
-                    multiple
-                    className="sr-only"
-                    onChange={(event) => setFiles(Array.from(event.target.files ?? []))}
-                  />
-                  {files.length > 0 && (
-                    <div className="flex flex-wrap gap-2">
-                      {files.map((file) => (
-                        <span
-                          key={`${file.name}-${file.size}`}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-sky-50 px-2.5 py-1.5 text-[11px] text-sky-800"
-                        >
-                          <Paperclip className="h-3 w-3" /> {file.name}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <Button type="submit" className="mt-2 h-11 rounded-xl bg-[#173c5a]">
-                  Create assignment
-                </Button>
-              </form>
-            </DialogContent>
-          </Dialog>
-        }
-      />
-      <div className="grid gap-5 lg:grid-cols-3">
-        {assignments.map((assignment, index) => (
-          <Panel key={assignment.id}>
-            <span
-              className={`flex h-10 w-10 items-center justify-center rounded-2xl ${assignment.status === "graded" ? "bg-emerald-100 text-emerald-700" : "bg-violet-100 text-violet-700"}`}
-            >
-              <BookOpenCheck className="h-5 w-5" />
-            </span>
-            <h2 className="mt-5 font-serif text-xl">{assignment.title}</h2>
-            <p className="mt-2 text-xs text-slate-400">
-              {assignment.subject} · {assignment.status === "graded" ? "Closed" : "Due"}{" "}
-              {assignment.dueLabel}
-            </p>
-            <p className="mt-4 line-clamp-3 text-sm leading-6 text-slate-600">{assignment.body}</p>
-            {assignment.attachments.length > 0 && (
-              <div className="mt-4 flex items-center gap-2 text-xs text-sky-700">
-                <Paperclip className="h-3.5 w-3.5" />
-                {assignment.attachments.length} attachment
-                {assignment.attachments.length === 1 ? "" : "s"}
-              </div>
-            )}
-            <div className="mt-6 h-1.5 rounded-full bg-slate-100">
-              <div
-                className="h-full rounded-full bg-violet-500"
-                style={{
-                  width: assignment.status === "graded" ? "100%" : index % 2 ? "25%" : "67%",
-                }}
-              />
-            </div>
-            <p className="mt-3 text-xs text-slate-500">
-              {assignment.status === "graded"
-                ? "12/12 graded"
-                : index % 2
-                  ? "3/12 submitted"
-                  : "8/12 submitted"}
-            </p>
-          </Panel>
-        ))}
-      </div>
-    </>
-  );
-}
-
-function AnnouncementManager() {
-  const [message, setMessage] = useState("");
-  return (
-    <>
-      <PageHeader
-        eyebrow="Communication"
-        title="Announcements"
-        body="Send updates to a class or to the whole university."
-      />
-      <div className="grid gap-5 lg:grid-cols-[.8fr_1.2fr]">
-        <Panel>
-          <p className="text-sm font-semibold">New announcement</p>
-          <div className="mt-5 space-y-4">
-            <div className="space-y-2">
-              <Label>Audience</Label>
-              <Select defaultValue="b2">
-                <SelectTrigger className={fieldClass}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="b2">English B2 · Spring</SelectItem>
-                  <SelectItem value="all">All my students</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>Title</Label>
-              <Input placeholder="What’s new?" className={fieldClass} />
-            </div>
-            <div className="space-y-2">
-              <Label>Message</Label>
-              <Textarea
-                value={message}
-                onChange={(event) => setMessage(event.target.value)}
-                placeholder="Write a clear, friendly update…"
-                className="min-h-32 rounded-xl border-slate-200 bg-white shadow-none"
-              />
-            </div>
-            <Button
-              onClick={() => {
-                if (!message.trim()) return toast.error("Add a message first");
-                setMessage("");
-                toast.success("Announcement published");
-              }}
-              className="w-full rounded-xl bg-[#173c5a]"
-            >
-              <Send className="mr-2 h-4 w-4" /> Publish
-            </Button>
-          </div>
-        </Panel>
-        <Panel>
-          <p className="text-sm font-semibold">Recent announcements</p>
-          {[
-            ["Friday conversation club", "English B2 · Spring", "2 hours ago"],
-            ["October lesson calendar", "All students", "Yesterday"],
-            ["Mid-course exam results", "English B2 · Spring", "Aug 29"],
-          ].map((item) => (
-            <div
-              key={item[0]}
-              className="flex items-center gap-4 border-b border-slate-100 py-5 last:border-0"
-            >
-              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-orange-100 text-orange-700">
-                <Megaphone className="h-5 w-5" />
-              </span>
-              <div className="flex-1">
-                <p className="text-sm font-medium">{item[0]}</p>
-                <p className="mt-1 text-xs text-slate-400">
-                  {item[1]} · {item[2]}
-                </p>
-              </div>
-              <MoreHorizontal className="h-4 w-4 text-slate-300" />
-            </div>
-          ))}
-        </Panel>
-      </div>
     </>
   );
 }
 
 export function StaffPortal() {
-  const { user } = useAuth();
+  const { user, demoMode } = useAuth();
   const role = user?.role === "admin" ? "admin" : "teacher";
   const [active, setActive] = useState("overview");
-  const [classes, setClasses] = useState(demoClasses);
-  const [students, setStudents] = useState(demoStudents);
-  const [teachers, setTeachers] = useState(demoTeachers);
-  const [attendanceRecords, setAttendanceRecords] = useState(demoAttendanceRecords);
-  const [monthlyClasswork, setMonthlyClasswork] = useState(demoMonthlyClasswork);
+  const [classes, setClasses] = useState(() => (demoMode ? demoClasses : []));
+  const [students, setStudents] = useState(() => (demoMode ? demoStudents : []));
+  const [teachers, setTeachers] = useState(() => (demoMode ? demoTeachers : []));
+  const [attendanceRecords, setAttendanceRecords] = useState(() =>
+    demoMode ? demoAttendanceRecords : [],
+  );
+  const [monthlyClasswork, setMonthlyClasswork] = useState(() =>
+    demoMode ? demoMonthlyClasswork : [],
+  );
   const [homeworkRecords, setHomeworkRecords] = useState(() =>
-    createHomeworkRecords(demoClasses, demoStudents),
+    demoMode ? createHomeworkRecords(demoClasses, demoStudents) : [],
   );
-  const [announcements, setAnnouncements] = useState<Announcement[]>(loadAnnouncements);
-  const [studentBilling, setStudentBilling] = useState(() => createStudentBilling(demoStudents));
-  const [teacherTerms, setTeacherTerms] = useState(() => createTeacherPaymentTerms(demoTeachers));
+  const [announcements, setAnnouncements] = useState<Announcement[]>(() =>
+    demoMode ? loadAnnouncements() : [],
+  );
+  const [studentBilling, setStudentBilling] = useState(() =>
+    demoMode ? createStudentBilling(demoStudents) : [],
+  );
+  const [teacherTerms, setTeacherTerms] = useState(() =>
+    demoMode ? createTeacherPaymentTerms(demoTeachers, demoClasses) : [],
+  );
   const [lessonEarnings, setLessonEarnings] = useState(() =>
-    createLessonEarnings(demoClasses, demoTeachers, createTeacherPaymentTerms(demoTeachers)),
+    demoMode
+      ? createLessonEarnings(
+          demoClasses,
+          demoTeachers,
+          createTeacherPaymentTerms(demoTeachers, demoClasses),
+        )
+      : [],
   );
-  const [selectedClassId, setSelectedClassId] = useState(demoClasses[0].id);
+  const [selectedClassId, setSelectedClassId] = useState(() => (demoMode ? demoClasses[0].id : ""));
   const [classTab, setClassTab] = useState("overview");
   useEffect(() => {
+    if (demoMode) return;
     loadStaffData()
       .then((data) => {
         if (!data) return;
@@ -2121,25 +1575,28 @@ export function StaffPortal() {
         setTeachers(data.teachers);
         setAttendanceRecords(data.attendanceRecords);
         setMonthlyClasswork(data.monthlyClasswork);
-        const loadedTerms = createTeacherPaymentTerms(data.teachers);
-        setHomeworkRecords(createHomeworkRecords(data.classes, data.students));
-        setStudentBilling(createStudentBilling(data.students));
+        const loadedTerms = data.teacherTerms;
+        setHomeworkRecords(data.homeworkRecords);
+        setStudentBilling(data.studentBilling);
         setTeacherTerms(loadedTerms);
-        setLessonEarnings(createLessonEarnings(data.classes, data.teachers, loadedTerms));
+        setLessonEarnings(data.lessonEarnings);
+        setAnnouncements(data.announcements);
       })
       .catch((error) => toast.error("Could not load portal data", { description: error.message }));
-  }, []);
+  }, [demoMode]);
   useEffect(() => {
+    if (!demoMode) return;
     const generated = createHomeworkRecords(classes, students);
     setHomeworkRecords((current) =>
       generated.map((record) => current.find((item) => item.id === record.id) ?? record),
     );
-  }, [classes, students]);
+  }, [classes, demoMode, students]);
   const nav = useMemo(
     () =>
       role === "admin"
         ? [
-            ...baseNav.slice(0, 2),
+            baseNav[0],
+            { id: "classes", label: "Cohorts", icon: GraduationCap },
             { id: "students", label: "Students", icon: Users },
             { id: "teachers", label: "Teachers", icon: ShieldCheck },
             ...baseNav.slice(2),
@@ -2147,17 +1604,20 @@ export function StaffPortal() {
         : baseNav,
     [role],
   );
-  const visibleClasses = useMemo(
-    () => (role === "admin" ? classes : classes.filter((item) => item.teacher === user?.name)),
-    [classes, role, user?.name],
-  );
+  const visibleClasses = useMemo(() => {
+    if (role === "admin") return classes;
+    const teacher = teachers.find((item) => item.id === user?.id || item.name === user?.name);
+    return teacher ? classes.filter((item) => item.teacherIds.includes(teacher.id)) : [];
+  }, [classes, role, teachers, user?.id, user?.name]);
   const visibleClassIds = useMemo(
     () => new Set(visibleClasses.map((item) => item.id)),
     [visibleClasses],
   );
   const visibleStudents = useMemo(
     () =>
-      role === "admin" ? students : students.filter((item) => visibleClassIds.has(item.classId)),
+      role === "admin"
+        ? students
+        : students.filter((item) => item.cohortIds.some((id) => visibleClassIds.has(id))),
     [role, students, visibleClassIds],
   );
   const visibleAttendanceRecords = useMemo(
@@ -2167,25 +1627,221 @@ export function StaffPortal() {
         : attendanceRecords.filter((item) => visibleClassIds.has(item.classId)),
     [attendanceRecords, role, visibleClassIds],
   );
-  const createClass = async (value: Omit<ClassRecord, "id" | "students" | "teacher">) => {
-    const result = await createClassRecord(value, user!.id);
-    setClasses((items) => [
-      ...items,
-      { ...value, id: result.id, students: 0, teacher: user!.name },
-    ]);
+  const createClass = async (value: CohortDetailsInput) => {
+    const result = await createClassRecord(value);
+    const created: ClassRecord = {
+      ...value,
+      id: result.id,
+      studentIds: [],
+      teacherIds: [],
+      subjects: [],
+    };
+    setClasses((items) => [...items, created]);
+    setSelectedClassId(result.id);
+    setClassTab("overview");
+    setActive("class");
   };
-  const editClass = async (
-    item: ClassRecord,
-    value: Omit<ClassRecord, "id" | "students" | "teacher">,
-  ) => {
-    const updated = { ...item, ...value };
-    await updateClassRecord(updated, user!.id);
-    setClasses((items) => items.map((current) => (current.id === item.id ? updated : current)));
+  const editClass = async (item: ClassRecord, value: CohortDetailsInput) => {
+    await updateClassRecord(item.id, value);
+    setClasses((items) =>
+      items.map((current) => (current.id === item.id ? { ...current, ...value } : current)),
+    );
   };
   const openClass = (item: ClassRecord, tab = "overview") => {
     setSelectedClassId(item.id);
     setClassTab(tab);
     setActive("class");
+  };
+  const setCohortStudent = async (classId: string, studentId: string, active: boolean) => {
+    await setClassStudentMembership(classId, studentId, active);
+    setClasses((items) =>
+      items.map((item) =>
+        item.id === classId
+          ? {
+              ...item,
+              studentIds: active
+                ? [...new Set([...item.studentIds, studentId])]
+                : item.studentIds.filter((id) => id !== studentId),
+            }
+          : item,
+      ),
+    );
+    setStudents((items) =>
+      items.map((item) =>
+        item.id === studentId
+          ? {
+              ...item,
+              cohortIds: active
+                ? [...new Set([...item.cohortIds, classId])]
+                : item.cohortIds.filter((id) => id !== classId),
+            }
+          : item,
+      ),
+    );
+  };
+  const setCohortTeacher = async (classId: string, teacherId: string, active: boolean) => {
+    await setClassTeacherMembership(classId, teacherId, active);
+    const classRecord = classes.find((item) => item.id === classId);
+    if (!active && classRecord) {
+      const assignments = classTeachingAssignments(classRecord).filter(
+        (assignment) => assignment.teacherId === teacherId && assignment.status === "active",
+      );
+      await Promise.all(
+        assignments.map((assignment) =>
+          updateTeachingAssignment({ ...assignment, status: "inactive" }),
+        ),
+      );
+    }
+    setClasses((items) =>
+      items.map((item) =>
+        item.id === classId
+          ? {
+              ...item,
+              teacherIds: active
+                ? [...new Set([...item.teacherIds, teacherId])]
+                : item.teacherIds.filter((id) => id !== teacherId),
+              subjects: active
+                ? item.subjects
+                : item.subjects.map((subject) => ({
+                    ...subject,
+                    assignments: subject.assignments.map((assignment) =>
+                      assignment.teacherId === teacherId
+                        ? { ...assignment, status: "inactive" }
+                        : assignment,
+                    ),
+                  })),
+            }
+          : item,
+      ),
+    );
+    setTeachers((items) =>
+      items.map((item) => {
+        if (item.id !== teacherId) return item;
+        const cohortIds = active
+          ? [...new Set([...item.cohortIds, classId])]
+          : item.cohortIds.filter((id) => id !== classId);
+        return { ...item, cohortIds, classCount: cohortIds.length };
+      }),
+    );
+    if (active) {
+      setTeacherTerms((items) =>
+        items.map((terms) =>
+          terms.teacherId === teacherId
+            ? {
+                ...terms,
+                cohortRates: {
+                  ...terms.cohortRates,
+                  [classId]: terms.cohortRates[classId] ?? { amount: 0, currency: "USD" },
+                },
+              }
+            : terms,
+        ),
+      );
+    }
+  };
+  const addCohortSubject = async (classId: string, subject: CohortSubject) => {
+    await createClassSubject(classId, subject);
+    setClasses((items) =>
+      items.map((item) =>
+        item.id === classId ? { ...item, subjects: [...item.subjects, subject] } : item,
+      ),
+    );
+  };
+  const removeCohortSubject = async (classId: string, subjectId: string) => {
+    await archiveClassSubject(subjectId);
+    setClasses((items) =>
+      items.map((item) =>
+        item.id === classId
+          ? { ...item, subjects: item.subjects.filter((subject) => subject.id !== subjectId) }
+          : item,
+      ),
+    );
+    toast.success("Subject removed from the active cohort plan");
+  };
+  const addCohortAssignment = async (
+    classId: string,
+    subjectId: string,
+    assignment: TeachingAssignment,
+  ) => {
+    await createTeachingAssignment(subjectId, assignment);
+    setClasses((items) =>
+      items.map((item) =>
+        item.id === classId
+          ? {
+              ...item,
+              subjects: item.subjects.map((subject) =>
+                subject.id === subjectId
+                  ? { ...subject, assignments: [...subject.assignments, assignment] }
+                  : subject,
+              ),
+            }
+          : item,
+      ),
+    );
+  };
+  const removeCohortAssignment = async (
+    classId: string,
+    subjectId: string,
+    assignment: TeachingAssignment,
+  ) => {
+    await updateTeachingAssignment({ ...assignment, status: "inactive" });
+    setClasses((items) =>
+      items.map((item) =>
+        item.id === classId
+          ? {
+              ...item,
+              subjects: item.subjects.map((subject) =>
+                subject.id === subjectId
+                  ? {
+                      ...subject,
+                      assignments: subject.assignments.map((current) =>
+                        current.id === assignment.id ? { ...current, status: "inactive" } : current,
+                      ),
+                    }
+                  : subject,
+              ),
+            }
+          : item,
+      ),
+    );
+    toast.success("Teaching assignment ended; its history is preserved");
+  };
+  const addCohortSchedule = async (classId: string, subjectId: string, slot: ScheduleSlot) => {
+    await createSubjectScheduleSlot(classId, subjectId, slot);
+    setClasses((items) =>
+      items.map((item) =>
+        item.id === classId
+          ? {
+              ...item,
+              subjects: item.subjects.map((subject) =>
+                subject.id === subjectId
+                  ? { ...subject, scheduleSlots: [...subject.scheduleSlots, slot] }
+                  : subject,
+              ),
+            }
+          : item,
+      ),
+    );
+  };
+  const removeCohortSchedule = async (classId: string, subjectId: string, slotId: string) => {
+    await removeSubjectScheduleSlot(slotId);
+    setClasses((items) =>
+      items.map((item) =>
+        item.id === classId
+          ? {
+              ...item,
+              subjects: item.subjects.map((subject) =>
+                subject.id === subjectId
+                  ? {
+                      ...subject,
+                      scheduleSlots: subject.scheduleSlots.filter((slot) => slot.id !== slotId),
+                    }
+                  : subject,
+              ),
+            }
+          : item,
+      ),
+    );
   };
   const saveLessonAttendance = async (
     lessonId: string,
@@ -2202,31 +1858,31 @@ export function StaffPortal() {
   };
   const saveClassworkScore = async (
     classId: string,
+    subjectId: string,
     studentId: string,
     month: string,
     score: number,
   ) => {
-    await saveMonthlyClasswork(classId, studentId, month, score, user!.id);
+    await saveMonthlyClasswork(classId, subjectId, studentId, month, score, user!.id);
     setMonthlyClasswork((records) => [
       ...records.filter(
         (record) =>
-          !(record.classId === classId && record.studentId === studentId && record.month === month),
+          !(
+            record.classId === classId &&
+            record.subjectId === subjectId &&
+            record.studentId === studentId &&
+            record.month === month
+          ),
       ),
-      { classId, studentId, month, score },
+      { classId, subjectId, studentId, month, score },
     ]);
   };
-  const createStudent = async (value: {
-    name: string;
-    email: string;
-    password: string;
-    classId?: string;
-  }) => {
+  const createStudent = async (value: { name: string; email: string; password: string }) => {
     const result = await createManagedAccount({
       role: "student",
       fullName: value.name,
       email: value.email,
       password: value.password,
-      classId: value.classId,
     });
     setStudents((items) => [
       ...items,
@@ -2234,8 +1890,8 @@ export function StaffPortal() {
         id: result.id,
         name: value.name,
         email: value.email,
-        classId: value.classId ?? "",
-        level: classes.find((item) => item.id === value.classId)?.level ?? "—",
+        cohortIds: [],
+        level: "—",
         paidThrough: "Not set",
         status: "active",
       },
@@ -2244,25 +1900,21 @@ export function StaffPortal() {
       ...items,
       {
         studentId: result.id,
-        lessonPrice: 33,
+        defaultLessonPrice: 33,
+        discountedLessonPrice: 33,
+        currency: "USD",
         discountPercent: 0,
         paidThrough: new Date().toISOString().slice(0, 10),
         status: "due_soon",
       },
     ]);
   };
-  const createTeacher = async (value: {
-    name: string;
-    email: string;
-    password: string;
-    specialty?: string;
-  }) => {
+  const createTeacher = async (value: { name: string; email: string; password: string }) => {
     const result = await createManagedAccount({
       role: "teacher",
       fullName: value.name,
       email: value.email,
       password: value.password,
-      specialty: value.specialty,
     });
     setTeachers((items) => [
       ...items,
@@ -2270,7 +1922,7 @@ export function StaffPortal() {
         id: result.id,
         name: value.name,
         email: value.email,
-        specialty: value.specialty ?? "General English",
+        cohortIds: [],
         classCount: 0,
         status: "active",
       },
@@ -2279,7 +1931,7 @@ export function StaffPortal() {
       ...items,
       {
         teacherId: result.id,
-        ratePerLesson: 45,
+        cohortRates: {},
         nextPayDate: "2026-09-30",
         status: "active",
       },
@@ -2290,7 +1942,7 @@ export function StaffPortal() {
     value: {
       name: string;
       email?: string;
-      classId?: string;
+      password?: string;
       status?: StudentRecord["status"];
     },
   ) => {
@@ -2298,6 +1950,7 @@ export function StaffPortal() {
     await updateManagedAccount(item.id, {
       fullName: value.name,
       email,
+      password: value.password || undefined,
       status: value.status ?? item.status,
     });
     setStudents((items) =>
@@ -2307,10 +1960,6 @@ export function StaffPortal() {
               ...current,
               name: value.name,
               email,
-              classId: value.classId ?? current.classId,
-              level:
-                classes.find((classRecord) => classRecord.id === value.classId)?.level ??
-                current.level,
               status: value.status ?? current.status,
             }
           : current,
@@ -2319,12 +1968,18 @@ export function StaffPortal() {
   };
   const editTeacher = async (
     item: TeacherRecord,
-    value: { name: string; email: string; specialty?: string },
+    value: {
+      name: string;
+      email: string;
+      password?: string;
+      status?: TeacherRecord["status"];
+    },
   ) => {
     await updateManagedAccount(item.id, {
       fullName: value.name,
       email: value.email,
-      specialty: value.specialty,
+      password: value.password || undefined,
+      status: value.status ?? item.status,
     });
     setTeachers((items) =>
       items.map((current) =>
@@ -2333,44 +1988,103 @@ export function StaffPortal() {
               ...current,
               name: value.name,
               email: value.email,
-              specialty: value.specialty ?? current.specialty,
+              status: value.status ?? current.status,
             }
           : current,
       ),
     );
+    if (value.status) {
+      setTeacherTerms((items) =>
+        items.map((terms) =>
+          terms.teacherId === item.id
+            ? { ...terms, status: value.status === "active" ? "active" : "on_hold" }
+            : terms,
+        ),
+      );
+    }
   };
-  const changeHomework = (recordIds: string[], status: HomeworkStatus) => {
+  const deleteStudent = async (item: StudentRecord) => {
+    await deleteManagedAccount(item.id);
+    setStudents((items) => items.filter((student) => student.id !== item.id));
+    setClasses((items) =>
+      items.map((classRecord) => ({
+        ...classRecord,
+        studentIds: classRecord.studentIds.filter((studentId) => studentId !== item.id),
+      })),
+    );
+    setStudentBilling((items) => items.filter((account) => account.studentId !== item.id));
+    setAttendanceRecords((items) => items.filter((record) => record.studentId !== item.id));
+    setMonthlyClasswork((items) => items.filter((record) => record.studentId !== item.id));
+    setHomeworkRecords((items) => items.filter((record) => record.studentId !== item.id));
+  };
+  const deleteTeacher = async (item: TeacherRecord) => {
+    await deleteManagedAccount(item.id);
+    const deletedAssignmentIds = new Set(
+      classes.flatMap((classRecord) =>
+        classRecord.subjects.flatMap((subject) =>
+          subject.assignments
+            .filter((assignment) => assignment.teacherId === item.id)
+            .map((assignment) => assignment.id),
+        ),
+      ),
+    );
+    setTeachers((items) => items.filter((teacher) => teacher.id !== item.id));
+    setClasses((items) =>
+      items.map((classRecord) => ({
+        ...classRecord,
+        teacherIds: classRecord.teacherIds.filter((teacherId) => teacherId !== item.id),
+        subjects: classRecord.subjects.map((subject) => ({
+          ...subject,
+          assignments: subject.assignments.filter((assignment) => assignment.teacherId !== item.id),
+          scheduleSlots: subject.scheduleSlots.map((slot) =>
+            slot.teachingAssignmentId && deletedAssignmentIds.has(slot.teachingAssignmentId)
+              ? { ...slot, teachingAssignmentId: undefined }
+              : slot,
+          ),
+        })),
+      })),
+    );
+    setTeacherTerms((items) => items.filter((terms) => terms.teacherId !== item.id));
+    setLessonEarnings((items) => items.filter((earning) => earning.teacherId !== item.id));
+  };
+  const changeHomework = async (recordIds: string[], status: HomeworkStatus) => {
     const targets = new Set(recordIds);
+    const changedRecords = homeworkRecords
+      .filter((record) => targets.has(record.id))
+      .map((record) => ({ ...record, status }));
+    await saveHomeworkStatuses(changedRecords, user!.id);
     setHomeworkRecords((records) =>
       records.map((record) => (targets.has(record.id) ? { ...record, status } : record)),
     );
   };
-  const publishAnnouncement = (announcement: Announcement) => {
-    setAnnouncements((items) => {
-      const next = [announcement, ...items];
-      storeAnnouncements(next);
-      return next;
-    });
+  const publishAnnouncement = async (announcement: Announcement) => {
+    await publishAnnouncementRecord(announcement, user!.id);
+    setAnnouncements((items) => [announcement, ...items]);
   };
-  const updateTeacherTerms = (nextTerms: TeacherPaymentTerms) => {
+  const updateTeacherTerms = async (nextTerms: TeacherPaymentTerms) => {
+    await saveTeacherPaymentProfile(nextTerms);
     setTeacherTerms((items) =>
       items.map((item) => (item.teacherId === nextTerms.teacherId ? nextTerms : item)),
     );
     setLessonEarnings((items) =>
       items.map((item) =>
-        item.teacherId === nextTerms.teacherId
+        item.teacherId === nextTerms.teacherId && item.status === "scheduled"
           ? {
               ...item,
               amount:
-                item.status === "cancelled"
-                  ? 0
-                  : Math.round(nextTerms.ratePerLesson * (item.durationMinutes / 60) * 100) / 100,
+                Math.round(
+                  (nextTerms.cohortRates[item.classId]?.amount ?? 0) *
+                    (item.durationMinutes / 60) *
+                    100,
+                ) / 100,
+              currency: nextTerms.cohortRates[item.classId]?.currency ?? item.currency,
             }
           : item,
       ),
     );
   };
-  const updateStudentBilling = (nextBilling: StudentBilling) => {
+  const updateStudentBilling = async (nextBilling: StudentBilling) => {
+    await saveStudentBilling(nextBilling);
     setStudentBilling((items) =>
       items.map((item) => (item.studentId === nextBilling.studentId ? nextBilling : item)),
     );
@@ -2382,6 +2096,8 @@ export function StaffPortal() {
       ),
     );
   };
+  const selectedClass =
+    visibleClasses.find((item) => item.id === selectedClassId) ?? visibleClasses[0];
   const content =
     active === "overview" ? (
       <Overview
@@ -2389,14 +2105,16 @@ export function StaffPortal() {
         students={visibleStudents}
         classes={visibleClasses}
         teachers={teachers}
-        pendingPayment={lessonEarnings
-          .filter((earning) => {
-            if (earning.status !== "earned") return false;
-            if (role === "admin") return true;
-            const teacher = teachers.find((item) => item.name === user?.name);
-            return earning.teacherId === teacher?.id;
-          })
-          .reduce((sum, earning) => sum + earning.amount, 0)}
+        pendingPayment={formatPriceTotals(
+          lessonEarnings
+            .filter((earning) => {
+              if (earning.status !== "earned") return false;
+              if (role === "admin") return true;
+              const teacher = teachers.find((item) => item.name === user?.name);
+              return earning.teacherId === teacher?.id;
+            })
+            .map((earning) => ({ amount: earning.amount, currency: earning.currency })),
+        )}
         attendanceRecords={visibleAttendanceRecords}
         classworkRecords={monthlyClasswork}
         announcements={announcements}
@@ -2404,12 +2122,12 @@ export function StaffPortal() {
         openClass={openClass}
       />
     ) : active === "classes" ? (
-      <ClassesView
+      <CohortsView
         role={role}
         classes={visibleClasses}
+        teachers={teachers}
         onCreate={createClass}
         onOpen={openClass}
-        onUpdate={editClass}
       />
     ) : active === "students" && role === "admin" ? (
       <StudentsView
@@ -2418,6 +2136,7 @@ export function StaffPortal() {
         classes={visibleClasses}
         onCreate={createStudent}
         onEdit={editStudent}
+        onDelete={deleteStudent}
       />
     ) : active === "teachers" ? (
       <TeachersView
@@ -2425,6 +2144,7 @@ export function StaffPortal() {
         classes={classes}
         onCreate={createTeacher}
         onEdit={editTeacher}
+        onDelete={deleteTeacher}
       />
     ) : active === "attendance" ? (
       <AttendanceManager records={visibleAttendanceRecords} onSave={saveLessonAttendance} />
@@ -2445,6 +2165,7 @@ export function StaffPortal() {
       <PaymentsWorkspace
         role={role}
         currentTeacherId={teachers.find((teacher) => teacher.name === user?.name)?.id}
+        classes={classes}
         teachers={teachers}
         students={students}
         terms={teacherTerms}
@@ -2453,31 +2174,72 @@ export function StaffPortal() {
         onUpdateTeacherTerms={updateTeacherTerms}
         onUpdateStudentBilling={updateStudentBilling}
       />
-    ) : active === "class" ? (
-      <ClassWorkspace
+    ) : active === "class" && selectedClass ? (
+      <CohortWorkspace
         role={role}
-        classRecord={
-          visibleClasses.find((item) => item.id === selectedClassId) ?? visibleClasses[0]
-        }
-        students={visibleStudents}
-        attendanceRecords={visibleAttendanceRecords}
-        classworkRecords={monthlyClasswork}
-        homeworkRecords={homeworkRecords}
+        cohort={selectedClass}
+        teachers={teachers}
+        students={role === "admin" ? students : visibleStudents}
         tab={classTab}
         onTab={setClassTab}
-        onUpdate={(value) =>
-          editClass(
-            visibleClasses.find((item) => item.id === selectedClassId) ?? visibleClasses[0],
-            value,
+        onBack={() => setActive("classes")}
+        onUpdateDetails={(value) => editClass(selectedClass, value)}
+        onSetStudent={(studentId, isActive) =>
+          setCohortStudent(selectedClass.id, studentId, isActive)
+        }
+        onSetTeacher={(teacherId, isActive) =>
+          setCohortTeacher(selectedClass.id, teacherId, isActive)
+        }
+        onAddSubject={(subject) => addCohortSubject(selectedClass.id, subject)}
+        onRemoveSubject={(subjectId) => removeCohortSubject(selectedClass.id, subjectId)}
+        onAddAssignment={(subjectId, assignment) =>
+          addCohortAssignment(selectedClass.id, subjectId, assignment)
+        }
+        onRemoveAssignment={(subjectId, assignment) =>
+          removeCohortAssignment(selectedClass.id, subjectId, assignment)
+        }
+        onAddSchedule={(subjectId, slot) => addCohortSchedule(selectedClass.id, subjectId, slot)}
+        onRemoveSchedule={(subjectId, slotId) =>
+          removeCohortSchedule(selectedClass.id, subjectId, slotId)
+        }
+        attendance={
+          visibleAttendanceRecords.some((record) => record.classId === selectedClass.id) ? (
+            <AttendanceManager
+              records={visibleAttendanceRecords.filter(
+                (record) => record.classId === selectedClass.id,
+              )}
+              onSave={saveLessonAttendance}
+              embedded
+            />
+          ) : (
+            <Panel>
+              <p className="text-sm font-semibold">No completed lessons yet</p>
+              <p className="mt-2 text-sm text-slate-500">
+                Attendance registers will appear here after a scheduled lesson finishes.
+              </p>
+            </Panel>
           )
         }
-        onSaveAttendance={saveLessonAttendance}
-        onSaveClasswork={(studentId, month, score) =>
-          saveClassworkScore(selectedClassId, studentId, month, score)
+        homework={
+          <HomeworkTracker
+            classes={[selectedClass]}
+            records={homeworkRecords.filter((record) => record.classId === selectedClass.id)}
+            onChange={changeHomework}
+            embedded
+          />
         }
-        onHomeworkChange={changeHomework}
-        manageStudents={() => setActive("students")}
-        onEditStudent={editStudent}
+        performance={
+          <PerformanceEditor
+            classRecord={selectedClass}
+            students={visibleStudents.filter((student) =>
+              student.cohortIds.includes(selectedClass.id),
+            )}
+            records={monthlyClasswork}
+            onSave={(subjectId, studentId, month, score) =>
+              saveClassworkScore(selectedClass.id, subjectId, studentId, month, score)
+            }
+          />
+        }
       />
     ) : (
       <AnnouncementsWorkspace

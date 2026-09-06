@@ -3,6 +3,8 @@ export type AttendanceStatus = "present" | "late" | "absent" | "excused";
 
 export type ScheduleSlot = {
   id: string;
+  subjectId: string;
+  teachingAssignmentId?: string;
   dayOfWeek: number;
   startTime: string;
   durationMinutes: number;
@@ -41,17 +43,56 @@ export type PortalUser = {
   initials: string;
 };
 
+export type TeachingAssignment = {
+  id: string;
+  teacherId: string;
+  role: "lead" | "support";
+  focus: string;
+  hourlyRate: number;
+  status: "active" | "inactive";
+};
+
+export type CohortSubject = {
+  id: string;
+  name: string;
+  color: string;
+  assignments: TeachingAssignment[];
+  scheduleSlots: ScheduleSlot[];
+};
+
+export type CohortStatus = "draft" | "active" | "archived";
+
+/**
+ * A class is a cohort. Subjects, teacher assignments, and schedules live below it
+ * instead of being stored as one set of class-level fields.
+ */
 export type ClassRecord = {
   id: string;
   name: string;
+  term: string;
+  status: CohortStatus;
   language: string;
   level: string;
-  teacher: string;
-  schedule: string;
-  scheduleSlots: ScheduleSlot[];
-  students: number;
+  studentIds: string[];
+  teacherIds: string[];
+  subjects: CohortSubject[];
   color: string;
 };
+
+export const classScheduleSlots = (classRecord: ClassRecord) =>
+  classRecord.subjects.flatMap((subject) => subject.scheduleSlots);
+
+export const classTeachingAssignments = (classRecord: ClassRecord) =>
+  classRecord.subjects.flatMap((subject) =>
+    subject.assignments.map((assignment) => ({
+      ...assignment,
+      subjectId: subject.id,
+      subjectName: subject.name,
+    })),
+  );
+
+export const classScheduleLabel = (classRecord: ClassRecord) =>
+  formatScheduleSlots(classScheduleSlots(classRecord));
 
 export type LessonAttendanceRecord = {
   lessonId: string;
@@ -68,6 +109,7 @@ export type LessonAttendanceRecord = {
 
 export type MonthlyClassworkRecord = {
   classId: string;
+  subjectId: string;
   studentId: string;
   month: string;
   score: number;
@@ -77,7 +119,7 @@ export type StudentRecord = {
   id: string;
   name: string;
   email: string;
-  classId: string;
+  cohortIds: string[];
   level: string;
   paidThrough: string;
   status: "active" | "paused";
@@ -87,22 +129,9 @@ export type TeacherRecord = {
   id: string;
   name: string;
   email: string;
-  specialty: string;
+  cohortIds: string[];
   classCount: number;
-  status: "active" | "invited";
-};
-
-export type Assignment = {
-  id: string;
-  title: string;
-  body: string;
-  subject: string;
-  classId?: string;
-  due: string;
-  dueLabel: string;
-  status: "todo" | "submitted" | "graded";
-  attachments: { id: string; name: string; size?: string }[];
-  score?: string;
+  status: "active" | "paused" | "invited";
 };
 
 export const demoUsers: Record<UserRole, PortalUser> = {
@@ -133,46 +162,185 @@ export const demoClasses: ClassRecord[] = [
   {
     id: "class-b2",
     name: "English B2 · Spring",
+    term: "Spring 2026",
+    status: "active",
     language: "English",
     level: "B2",
-    teacher: "Elena Rossi",
-    schedule: "Mon, Wed & Fri · 17:00",
-    scheduleSlots: [
-      { id: "b2-mon", dayOfWeek: 1, startTime: "17:00", durationMinutes: 60 },
-      { id: "b2-wed", dayOfWeek: 3, startTime: "17:00", durationMinutes: 60 },
-      { id: "b2-fri", dayOfWeek: 5, startTime: "17:00", durationMinutes: 60 },
+    studentIds: ["s1", "s2", "s3"],
+    teacherIds: ["t1", "t2"],
+    subjects: [
+      {
+        id: "subject-b2-speaking",
+        name: "Speaking & pronunciation",
+        color: "#74a9d8",
+        assignments: [
+          {
+            id: "assignment-b2-speaking-elena",
+            teacherId: "t1",
+            role: "lead",
+            focus: "Fluency, discussion, and pronunciation",
+            hourlyRate: 52,
+            status: "active",
+          },
+        ],
+        scheduleSlots: [
+          {
+            id: "b2-speaking-mon",
+            subjectId: "subject-b2-speaking",
+            teachingAssignmentId: "assignment-b2-speaking-elena",
+            dayOfWeek: 1,
+            startTime: "17:00",
+            durationMinutes: 60,
+          },
+          {
+            id: "b2-speaking-wed",
+            subjectId: "subject-b2-speaking",
+            teachingAssignmentId: "assignment-b2-speaking-elena",
+            dayOfWeek: 3,
+            startTime: "17:00",
+            durationMinutes: 60,
+          },
+        ],
+      },
+      {
+        id: "subject-b2-grammar",
+        name: "Grammar",
+        color: "#f1a76f",
+        assignments: [
+          {
+            id: "assignment-b2-grammar-daniel",
+            teacherId: "t2",
+            role: "lead",
+            focus: "Grammar in context",
+            hourlyRate: 49,
+            status: "active",
+          },
+        ],
+        scheduleSlots: [
+          {
+            id: "b2-grammar-fri",
+            subjectId: "subject-b2-grammar",
+            teachingAssignmentId: "assignment-b2-grammar-daniel",
+            dayOfWeek: 5,
+            startTime: "17:00",
+            durationMinutes: 60,
+          },
+        ],
+      },
     ],
-    students: 12,
     color: "#74a9d8",
   },
   {
     id: "class-a2",
     name: "English A2 · Evening",
+    term: "Autumn 2026",
+    status: "active",
     language: "English",
     level: "A2",
-    teacher: "Daniel Kim",
-    schedule: "Tue & Thu · 19:00",
-    scheduleSlots: [
-      { id: "a2-tue", dayOfWeek: 2, startTime: "19:00", durationMinutes: 60 },
-      { id: "a2-thu", dayOfWeek: 4, startTime: "19:00", durationMinutes: 60 },
+    studentIds: ["s4"],
+    teacherIds: ["t2"],
+    subjects: [
+      {
+        id: "subject-a2-foundations",
+        name: "Language foundations",
+        color: "#8ec5a2",
+        assignments: [
+          {
+            id: "assignment-a2-foundations-daniel",
+            teacherId: "t2",
+            role: "lead",
+            focus: "Grammar and core vocabulary",
+            hourlyRate: 48,
+            status: "active",
+          },
+        ],
+        scheduleSlots: [
+          {
+            id: "a2-foundations-tue",
+            subjectId: "subject-a2-foundations",
+            teachingAssignmentId: "assignment-a2-foundations-daniel",
+            dayOfWeek: 2,
+            startTime: "19:00",
+            durationMinutes: 60,
+          },
+          {
+            id: "a2-foundations-thu",
+            subjectId: "subject-a2-foundations",
+            teachingAssignmentId: "assignment-a2-foundations-daniel",
+            dayOfWeek: 4,
+            startTime: "19:00",
+            durationMinutes: 60,
+          },
+        ],
+      },
     ],
-    students: 9,
     color: "#8ec5a2",
   },
   {
     id: "class-c1",
     name: "English C1 · Intensive",
+    term: "Autumn 2026",
+    status: "active",
     language: "English",
     level: "C1",
-    teacher: "Elena Rossi",
-    schedule: "Weekdays · 09:00",
-    scheduleSlots: [1, 2, 3, 4, 5].map((dayOfWeek) => ({
-      id: `c1-${dayOfWeek}`,
-      dayOfWeek,
-      startTime: "09:00",
-      durationMinutes: 90,
-    })),
-    students: 8,
+    studentIds: ["s1", "s5"],
+    teacherIds: ["t1", "t3"],
+    subjects: [
+      {
+        id: "subject-c1-writing",
+        name: "Academic writing",
+        color: "#c39ad9",
+        assignments: [
+          {
+            id: "assignment-c1-writing-elena",
+            teacherId: "t1",
+            role: "lead",
+            focus: "Academic writing and composition",
+            hourlyRate: 58,
+            status: "active",
+          },
+          {
+            id: "assignment-c1-writing-nora",
+            teacherId: "t3",
+            role: "support",
+            focus: "Research and feedback workshops",
+            hourlyRate: 46,
+            status: "active",
+          },
+        ],
+        scheduleSlots: [1, 3, 5].map((dayOfWeek) => ({
+          id: `c1-writing-${dayOfWeek}`,
+          subjectId: "subject-c1-writing",
+          teachingAssignmentId: "assignment-c1-writing-elena",
+          dayOfWeek,
+          startTime: "09:00",
+          durationMinutes: 90,
+        })),
+      },
+      {
+        id: "subject-c1-seminar",
+        name: "Seminar & debate",
+        color: "#e4a964",
+        assignments: [
+          {
+            id: "assignment-c1-seminar-nora",
+            teacherId: "t3",
+            role: "lead",
+            focus: "Critical discussion and presentation",
+            hourlyRate: 50,
+            status: "active",
+          },
+        ],
+        scheduleSlots: [2, 4].map((dayOfWeek) => ({
+          id: `c1-seminar-${dayOfWeek}`,
+          subjectId: "subject-c1-seminar",
+          teachingAssignmentId: "assignment-c1-seminar-nora",
+          dayOfWeek,
+          startTime: "09:00",
+          durationMinutes: 90,
+        })),
+      },
+    ],
     color: "#c39ad9",
   },
 ];
@@ -182,8 +350,8 @@ export const demoStudents: StudentRecord[] = [
     id: "s1",
     name: "Maya Chen",
     email: "student@aura.university",
-    classId: "class-b2",
-    level: "B2",
+    cohortIds: ["class-b2", "class-c1"],
+    level: "B2 · C1",
     paidThrough: "Oct 31, 2026",
     status: "active",
   },
@@ -191,7 +359,7 @@ export const demoStudents: StudentRecord[] = [
     id: "s2",
     name: "Lucas Martin",
     email: "lucas@example.com",
-    classId: "class-b2",
+    cohortIds: ["class-b2"],
     level: "B2",
     paidThrough: "Sep 30, 2026",
     status: "active",
@@ -200,7 +368,7 @@ export const demoStudents: StudentRecord[] = [
     id: "s3",
     name: "Sofia Petrova",
     email: "sofia@example.com",
-    classId: "class-b2",
+    cohortIds: ["class-b2"],
     level: "B2",
     paidThrough: "Oct 15, 2026",
     status: "active",
@@ -209,7 +377,7 @@ export const demoStudents: StudentRecord[] = [
     id: "s4",
     name: "Noah Williams",
     email: "noah@example.com",
-    classId: "class-a2",
+    cohortIds: ["class-a2"],
     level: "A2",
     paidThrough: "Sep 15, 2026",
     status: "paused",
@@ -218,7 +386,7 @@ export const demoStudents: StudentRecord[] = [
     id: "s5",
     name: "Amara Okafor",
     email: "amara@example.com",
-    classId: "class-c1",
+    cohortIds: ["class-c1"],
     level: "C1",
     paidThrough: "Nov 30, 2026",
     status: "active",
@@ -227,7 +395,7 @@ export const demoStudents: StudentRecord[] = [
 
 export const demoAttendanceRecords: LessonAttendanceRecord[] = [
   ...demoStudents
-    .filter((student) => student.classId === "class-b2")
+    .filter((student) => student.cohortIds.includes("class-b2"))
     .map((student, index) => ({
       lessonId: "lesson-b2-sep-2",
       classId: "class-b2",
@@ -241,7 +409,7 @@ export const demoAttendanceRecords: LessonAttendanceRecord[] = [
       status: (["present", "present", "late"] as AttendanceStatus[])[index] ?? null,
     })),
   ...demoStudents
-    .filter((student) => student.classId === "class-a2")
+    .filter((student) => student.cohortIds.includes("class-a2"))
     .map((student) => ({
       lessonId: "lesson-a2-sep-1",
       classId: "class-a2",
@@ -257,9 +425,27 @@ export const demoAttendanceRecords: LessonAttendanceRecord[] = [
 ];
 
 export const demoMonthlyClasswork: MonthlyClassworkRecord[] = [
-  { classId: "class-b2", studentId: "s1", month: "2026-09", score: 92 },
-  { classId: "class-b2", studentId: "s2", month: "2026-09", score: 84 },
-  { classId: "class-b2", studentId: "s3", month: "2026-09", score: 100 },
+  {
+    classId: "class-b2",
+    subjectId: "subject-b2-speaking",
+    studentId: "s1",
+    month: "2026-09",
+    score: 92,
+  },
+  {
+    classId: "class-b2",
+    subjectId: "subject-b2-speaking",
+    studentId: "s2",
+    month: "2026-09",
+    score: 84,
+  },
+  {
+    classId: "class-b2",
+    subjectId: "subject-b2-speaking",
+    studentId: "s3",
+    month: "2026-09",
+    score: 100,
+  },
 ];
 
 export const demoTeachers: TeacherRecord[] = [
@@ -267,7 +453,7 @@ export const demoTeachers: TeacherRecord[] = [
     id: "t1",
     name: "Elena Rossi",
     email: "teacher@aura.university",
-    specialty: "Speaking & pronunciation",
+    cohortIds: ["class-b2", "class-c1"],
     classCount: 2,
     status: "active",
   },
@@ -275,65 +461,17 @@ export const demoTeachers: TeacherRecord[] = [
     id: "t2",
     name: "Daniel Kim",
     email: "daniel@aura.university",
-    specialty: "Grammar",
-    classCount: 1,
+    cohortIds: ["class-b2", "class-a2"],
+    classCount: 2,
     status: "active",
   },
   {
     id: "t3",
     name: "Nora Schmidt",
     email: "nora@aura.university",
-    specialty: "Reading & writing",
-    classCount: 0,
-    status: "invited",
-  },
-];
-
-export const demoAssignments: Assignment[] = [
-  {
-    id: "a1",
-    title: "The city I would build",
-    body: "Write 350–450 words describing a future city. Include at least three conditional sentences and explain how residents travel, learn, and spend their free time.",
-    subject: "Writing · Elena",
-    classId: "class-b2",
-    due: "2026-09-05",
-    dueLabel: "Tomorrow, 18:00",
-    status: "todo",
-    attachments: [{ id: "attachment-a1", name: "Writing brief.pdf", size: "620 KB" }],
-  },
-  {
-    id: "a2",
-    title: "Unit 8 listening journal",
-    body: "Listen to the Unit 8 interview twice and respond to the six reflection prompts in complete sentences.",
-    subject: "Listening · Daniel",
-    classId: "class-b2",
-    due: "2026-09-08",
-    dueLabel: "Monday, 12:00",
-    status: "todo",
-    attachments: [{ id: "attachment-a2", name: "Reflection prompts.docx", size: "84 KB" }],
-  },
-  {
-    id: "a3",
-    title: "Reported speech practice",
-    body: "Complete exercises 1–4, then rewrite the final dialogue using reported speech.",
-    subject: "Grammar · Elena",
-    classId: "class-b2",
-    due: "2026-09-01",
-    dueLabel: "Sep 1",
-    status: "graded",
-    attachments: [],
-    score: "18/20",
-  },
-  {
-    id: "a4",
-    title: "Paired speaking reflection",
-    body: "Summarize your paired discussion and note two expressions you want to reuse in class.",
-    subject: "Speaking · Elena",
-    classId: "class-b2",
-    due: "2026-08-28",
-    dueLabel: "Aug 28",
-    status: "submitted",
-    attachments: [],
+    cohortIds: ["class-c1"],
+    classCount: 1,
+    status: "active",
   },
 ];
 
@@ -352,9 +490,3 @@ export const attendanceHistory: {
   { date: "Aug 20", dateKey: "2026-08-20", lesson: "Conversation Lab", status: "absent" },
   { date: "Aug 17", dateKey: "2026-08-17", lesson: "Grammar Workshop", status: "present" },
 ];
-
-export const demoCredentials = {
-  student: { email: "student@aura.university", password: "student123" },
-  teacher: { email: "teacher@aura.university", password: "teacher123" },
-  admin: { email: "admin@aura.university", password: "admin123" },
-};

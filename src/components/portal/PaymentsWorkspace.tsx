@@ -1,9 +1,16 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Pencil } from "lucide-react";
 import { toast } from "sonner";
-import type { StudentRecord, TeacherRecord } from "@/lib/portal-data";
-import type { LessonEarning, StudentBilling, TeacherPaymentTerms } from "@/lib/portal-workflows";
-import { ExpandableDataSection } from "./ExpandableDataSection";
+import type { ClassRecord, StudentRecord, TeacherRecord } from "@/lib/portal-data";
+import {
+  formatManualPrice,
+  formatPriceTotals,
+  parseManualPrice,
+  type LessonEarning,
+  type StudentBilling,
+  type TeacherPaymentTerms,
+} from "@/lib/portal-workflows";
+import { ExpandableDataSection, PaginatedDataSection } from "./ExpandableDataSection";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -29,10 +36,6 @@ function Panel({ children, className = "" }: { children: React.ReactNode; classN
   return <div className={`portal-card rounded-[26px] p-5 sm:p-6 ${className}`}>{children}</div>;
 }
 
-function money(value: number) {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(value);
-}
-
 function dateLabel(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Not set";
@@ -51,27 +54,66 @@ function inputDate(value: string) {
   return Number.isNaN(date.getTime()) ? value : dateKey(date);
 }
 
+function discountFromPrices(defaultPrice: number, discountedPrice: number) {
+  if (defaultPrice <= 0) return 0;
+  return Math.max(0, Math.min(100, Math.ceil((1 - discountedPrice / defaultPrice) * 100)));
+}
+
 function TeacherTermsDialog({
   teacher,
+  classes,
   terms,
   onSave,
 }: {
   teacher: TeacherRecord;
+  classes: ClassRecord[];
   terms: TeacherPaymentTerms;
-  onSave: (terms: TeacherPaymentTerms) => void;
+  onSave: (terms: TeacherPaymentTerms) => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const [saving, setSaving] = useState(false);
+  const teacherCohorts = classes
+    .filter((classRecord) => classRecord.teacherIds.includes(teacher.id))
+    .map((classRecord) => ({
+      classRecord,
+      subjectNames: classRecord.subjects
+        .filter((subject) =>
+          subject.assignments.some(
+            (assignment) => assignment.teacherId === teacher.id && assignment.status === "active",
+          ),
+        )
+        .map((subject) => subject.name),
+    }));
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    onSave({
-      ...terms,
-      ratePerLesson: Number(form.get("ratePerLesson")),
-      nextPayDate: String(form.get("nextPayDate")),
-      status: String(form.get("status")) as TeacherPaymentTerms["status"],
-    });
-    setOpen(false);
-    toast.success(`${teacher.name}’s payment terms updated`);
+    setSaving(true);
+    try {
+      const parsedRates = teacherCohorts.map(({ classRecord }) => {
+        const parsed = parseManualPrice(String(form.get(`rate-${classRecord.id}`)));
+        if (!parsed) {
+          throw new Error(
+            `Enter ${classRecord.name} as one amount with its currency, such as AED 50`,
+          );
+        }
+        return [classRecord.id, parsed] as const;
+      });
+      await onSave({
+        ...terms,
+        cohortRates: {
+          ...terms.cohortRates,
+          ...Object.fromEntries(parsedRates),
+        },
+        nextPayDate: String(form.get("nextPayDate")),
+        status: String(form.get("status")) as TeacherPaymentTerms["status"],
+      });
+      setOpen(false);
+      toast.success(`${teacher.name}’s payment terms updated`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update payment terms");
+    } finally {
+      setSaving(false);
+    }
   };
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -84,21 +126,45 @@ function TeacherTermsDialog({
         <DialogHeader>
           <DialogTitle className="font-serif text-2xl font-normal">Teacher payment</DialogTitle>
           <DialogDescription>
-            Update {teacher.name}’s hourly lesson rate and next pay cycle.
+            Set {teacher.name}’s hourly rate independently for every cohort and manage the next pay
+            cycle.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="mt-3 space-y-4">
-          <div className="space-y-2">
-            <Label>Rate per 60 minutes (USD)</Label>
-            <Input
-              name="ratePerLesson"
-              type="number"
-              min="0"
-              step="0.01"
-              required
-              defaultValue={terms.ratePerLesson}
-              className={fieldClass}
-            />
+          <div className="space-y-3">
+            <Label>Cohort rates per 60 minutes</Label>
+            {teacherCohorts.length ? (
+              <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
+                {teacherCohorts.map(({ classRecord, subjectNames }) => (
+                  <div
+                    key={classRecord.id}
+                    className="grid grid-cols-[1fr_120px] items-center gap-3 rounded-2xl bg-slate-50 p-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">{classRecord.name}</p>
+                      <p className="mt-0.5 text-[10px] text-slate-400">
+                        {subjectNames.length ? subjectNames.join(" · ") : "No subject assigned yet"}
+                      </p>
+                    </div>
+                    <Input
+                      name={`rate-${classRecord.id}`}
+                      aria-label={`${classRecord.name} hourly rate`}
+                      type="text"
+                      required
+                      placeholder="AED 50"
+                      defaultValue={formatManualPrice(
+                        terms.cohortRates[classRecord.id] ?? { amount: 0, currency: "USD" },
+                      )}
+                      className={fieldClass}
+                    />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-500">
+                Add this teacher to a cohort before setting a rate.
+              </p>
+            )}
           </div>
           <div className="space-y-2">
             <Label>Next pay date</Label>
@@ -122,8 +188,8 @@ function TeacherTermsDialog({
               </SelectContent>
             </Select>
           </div>
-          <Button type="submit" className="h-11 w-full rounded-xl bg-[#173c5a]">
-            Save payment terms
+          <Button disabled={saving} type="submit" className="h-11 w-full rounded-xl bg-[#173c5a]">
+            {saving ? "Saving…" : "Save payment terms"}
           </Button>
         </form>
       </DialogContent>
@@ -138,21 +204,68 @@ function StudentBillingDialog({
 }: {
   student: StudentRecord;
   billing: StudentBilling;
-  onSave: (billing: StudentBilling) => void;
+  onSave: (billing: StudentBilling) => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const [saving, setSaving] = useState(false);
+  const [defaultPrice, setDefaultPrice] = useState(() =>
+    formatManualPrice({ amount: billing.defaultLessonPrice, currency: billing.currency }),
+  );
+  const [discountedPrice, setDiscountedPrice] = useState(() =>
+    formatManualPrice({ amount: billing.discountedLessonPrice, currency: billing.currency }),
+  );
+  const parsedDefaultPrice = parseManualPrice(defaultPrice);
+  const parsedDiscountedPrice = parseManualPrice(discountedPrice);
+  const discountPercent = discountFromPrices(
+    parsedDefaultPrice?.amount ?? 0,
+    parsedDiscountedPrice?.amount ?? 0,
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    setDefaultPrice(
+      formatManualPrice({ amount: billing.defaultLessonPrice, currency: billing.currency }),
+    );
+    setDiscountedPrice(
+      formatManualPrice({ amount: billing.discountedLessonPrice, currency: billing.currency }),
+    );
+  }, [billing.currency, billing.defaultLessonPrice, billing.discountedLessonPrice, open]);
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    onSave({
-      ...billing,
-      lessonPrice: Number(form.get("lessonPrice")),
-      discountPercent: Number(form.get("discountPercent")),
-      paidThrough: String(form.get("paidThrough")),
-      status: String(form.get("status")) as StudentBilling["status"],
-    });
-    setOpen(false);
-    toast.success(`${student.name}’s billing updated`);
+    if (!parsedDefaultPrice || !parsedDiscountedPrice) {
+      toast.error("Enter each price as one amount with its currency, such as AED 33");
+      return;
+    }
+    if (
+      parsedDefaultPrice.currency.toLowerCase() !== parsedDiscountedPrice.currency.toLowerCase()
+    ) {
+      toast.error("Default and discounted prices must use the same currency label");
+      return;
+    }
+    if (parsedDiscountedPrice.amount > parsedDefaultPrice.amount) {
+      toast.error("The discounted price cannot exceed the default price");
+      return;
+    }
+    setSaving(true);
+    try {
+      await onSave({
+        ...billing,
+        defaultLessonPrice: parsedDefaultPrice.amount,
+        discountedLessonPrice: parsedDiscountedPrice.amount,
+        currency: parsedDefaultPrice.currency,
+        discountPercent,
+        paidThrough: String(form.get("paidThrough")),
+        status: String(form.get("status")) as StudentBilling["status"],
+      });
+      setOpen(false);
+      toast.success(`${student.name}’s billing updated`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update billing");
+    } finally {
+      setSaving(false);
+    }
   };
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -176,29 +289,35 @@ function StudentBillingDialog({
         <form onSubmit={submit} className="mt-3 space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>Lesson price</Label>
+              <Label>Default price</Label>
               <Input
-                name="lessonPrice"
-                type="number"
-                min="0"
-                step="0.01"
+                name="defaultLessonPrice"
+                type="text"
                 required
-                defaultValue={billing.lessonPrice}
+                placeholder="AED 33"
+                value={defaultPrice}
+                onChange={(event) => setDefaultPrice(event.target.value)}
                 className={fieldClass}
               />
             </div>
             <div className="space-y-2">
-              <Label>Discount %</Label>
+              <Label>Discounted price</Label>
               <Input
-                name="discountPercent"
-                type="number"
-                min="0"
-                max="100"
+                name="discountedLessonPrice"
+                type="text"
                 required
-                defaultValue={billing.discountPercent}
+                placeholder="AED 28"
+                value={discountedPrice}
+                onChange={(event) => setDiscountedPrice(event.target.value)}
                 className={fieldClass}
               />
             </div>
+          </div>
+          <div className="flex items-center justify-between rounded-2xl bg-slate-50 p-3">
+            <span className="text-xs text-slate-500">Calculated discount</span>
+            <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
+              {discountPercent}%
+            </span>
           </div>
           <div className="space-y-2">
             <Label>Paid through</Label>
@@ -223,8 +342,8 @@ function StudentBillingDialog({
               </SelectContent>
             </Select>
           </div>
-          <Button type="submit" className="h-11 w-full rounded-xl bg-[#173c5a]">
-            Save billing
+          <Button disabled={saving} type="submit" className="h-11 w-full rounded-xl bg-[#173c5a]">
+            {saving ? "Saving…" : "Save billing"}
           </Button>
         </form>
       </DialogContent>
@@ -367,6 +486,7 @@ function PaymentCalendar({
 export function PaymentsWorkspace({
   role,
   currentTeacherId,
+  classes,
   teachers,
   students,
   terms,
@@ -377,13 +497,14 @@ export function PaymentsWorkspace({
 }: {
   role: "teacher" | "admin";
   currentTeacherId?: string;
+  classes: ClassRecord[];
   teachers: TeacherRecord[];
   students: StudentRecord[];
   terms: TeacherPaymentTerms[];
   earnings: LessonEarning[];
   billing: StudentBilling[];
-  onUpdateTeacherTerms: (terms: TeacherPaymentTerms) => void;
-  onUpdateStudentBilling: (billing: StudentBilling) => void;
+  onUpdateTeacherTerms: (terms: TeacherPaymentTerms) => Promise<void>;
+  onUpdateStudentBilling: (billing: StudentBilling) => Promise<void>;
 }) {
   const [section, setSection] = useState<"teacher" | "student">("teacher");
   const [selectedTeacherId, setSelectedTeacherId] = useState(
@@ -397,6 +518,22 @@ export function PaymentsWorkspace({
   const activeTeacherId =
     role === "teacher" ? (currentTeacherId ?? teachers[0]?.id) : selectedTeacherId;
   const activeTeacher = teachers.find((item) => item.id === activeTeacherId);
+  const activeSpecialties = activeTeacher
+    ? [
+        ...new Set(
+          classes.flatMap((classRecord) =>
+            classRecord.subjects.flatMap((subject) =>
+              subject.assignments.some(
+                (assignment) =>
+                  assignment.teacherId === activeTeacher.id && assignment.status === "active",
+              )
+                ? [subject.name]
+                : [],
+            ),
+          ),
+        ),
+      ]
+    : [];
   const activeTerms = terms.find((item) => item.teacherId === activeTeacherId);
   const monthRecords = earnings.filter((item) => {
     const date = new Date(item.startsAt);
@@ -412,26 +549,43 @@ export function PaymentsWorkspace({
   const classSummaries = useMemo(() => {
     const map = new Map<
       string,
-      { classId: string; className: string; completed: number; cancelled: number; earned: number }
+      {
+        classId: string;
+        className: string;
+        subjectNames: Set<string>;
+        completed: number;
+        cancelled: number;
+        earnings: LessonEarning[];
+      }
     >();
     monthRecords.forEach((record) => {
       const current = map.get(record.classId) ?? {
         classId: record.classId,
         className: record.className,
+        subjectNames: new Set<string>(),
         completed: 0,
         cancelled: 0,
-        earned: 0,
+        earnings: [],
       };
+      current.subjectNames.add(record.subjectName);
       if (record.status === "cancelled") current.cancelled += 1;
       if (record.status === "earned" || record.status === "paid") {
         current.completed += 1;
-        current.earned += record.amount;
+        current.earnings.push(record);
       }
       map.set(record.classId, current);
     });
-    return [...map.values()].sort((a, b) => b.earned - a.earned);
+    return [...map.values()].sort(
+      (a, b) =>
+        b.earnings.reduce((sum, record) => sum + record.amount, 0) -
+        a.earnings.reduce((sum, record) => sum + record.amount, 0),
+    );
   }, [monthRecords]);
-  const monthEarned = classSummaries.reduce((sum, item) => sum + item.earned, 0);
+  const monthEarned = formatPriceTotals(
+    monthRecords
+      .filter((record) => record.status === "earned" || record.status === "paid")
+      .map((record) => ({ amount: record.amount, currency: record.currency })),
+  );
   const cancelledCount = classSummaries.reduce((sum, item) => sum + item.cancelled, 0);
 
   useEffect(() => setSelectedDate(null), [activeTeacherId, month]);
@@ -491,6 +645,7 @@ export function PaymentsWorkspace({
                   </Select>
                   <TeacherTermsDialog
                     teacher={activeTeacher}
+                    classes={classes}
                     terms={activeTerms}
                     onSave={onUpdateTeacherTerms}
                   />
@@ -498,7 +653,11 @@ export function PaymentsWorkspace({
               ) : (
                 <div>
                   <p className="text-sm font-semibold">{activeTeacher.name}</p>
-                  <p className="mt-1 text-xs text-slate-400">{activeTeacher.specialty}</p>
+                  <p className="mt-1 text-xs text-slate-400">
+                    {activeSpecialties.length
+                      ? activeSpecialties.join(" · ")
+                      : "No class specialties assigned"}
+                  </p>
                 </div>
               )}
               <div className="grid grid-cols-2 gap-x-8 gap-y-3">
@@ -506,7 +665,7 @@ export function PaymentsWorkspace({
                   <p className="text-[10px] uppercase tracking-wider text-slate-400">
                     Month earned
                   </p>
-                  <p className="mt-1 text-lg font-semibold text-slate-800">{money(monthEarned)}</p>
+                  <p className="mt-1 text-lg font-semibold text-slate-800">{monthEarned || "—"}</p>
                 </div>
                 <div>
                   <p className="text-[10px] uppercase tracking-wider text-slate-400">Cancelled</p>
@@ -535,6 +694,9 @@ export function PaymentsWorkspace({
                         <div className="flex items-start justify-between gap-3">
                           <div>
                             <p className="text-sm font-medium">{record.className}</p>
+                            <p className="mt-0.5 text-[11px] font-medium text-sky-700">
+                              {record.subjectName}
+                            </p>
                             <p className="mt-1 text-xs text-slate-400">
                               {new Date(record.startsAt).toLocaleTimeString("en", {
                                 hour: "2-digit",
@@ -558,7 +720,10 @@ export function PaymentsWorkspace({
                           </span>
                         </div>
                         <p className="mt-4 text-sm font-semibold text-slate-800">
-                          {record.status === "cancelled" ? "$0.00" : money(record.amount)}
+                          {formatManualPrice({
+                            amount: record.status === "cancelled" ? 0 : record.amount,
+                            currency: record.currency,
+                          })}
                         </p>
                       </div>
                     ))}
@@ -593,11 +758,17 @@ export function PaymentsWorkspace({
                     <div>
                       <p className="text-sm font-medium text-slate-800">{summary.className}</p>
                       <p className="mt-1 text-xs text-slate-400">
-                        {summary.completed} completed · {summary.cancelled} cancelled
+                        {[...summary.subjectNames].join(" · ")} · {summary.completed} completed ·{" "}
+                        {summary.cancelled} cancelled
                       </p>
                     </div>
                     <p className="text-base font-semibold text-slate-900">
-                      {money(summary.earned)}
+                      {formatPriceTotals(
+                        summary.earnings.map((record) => ({
+                          amount: record.amount,
+                          currency: record.currency,
+                        })),
+                      ) || "—"}
                     </p>
                   </div>
                 ))}
@@ -608,18 +779,19 @@ export function PaymentsWorkspace({
       )}
 
       {role === "admin" && section === "student" && (
-        <ExpandableDataSection
+        <PaginatedDataSection
           title="Student billing accounts"
-          description="Pricing, discounts, and coverage dates"
+          description="Default prices, discounted prices, and coverage dates"
           total={students.length}
           initialCount={5}
           renderContent={(visibleCount) => (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] text-left">
+              <table className="w-full min-w-[860px] text-left">
                 <thead>
                   <tr className="border-b border-slate-100 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                     <th className="pb-3">Student</th>
-                    <th className="pb-3">Lesson price</th>
+                    <th className="pb-3">Default price</th>
+                    <th className="pb-3">Discounted price</th>
                     <th className="pb-3">Discount</th>
                     <th className="pb-3">Paid through</th>
                     <th className="pb-3">Status</th>
@@ -636,7 +808,18 @@ export function PaymentsWorkspace({
                           <p className="text-sm font-medium">{student.name}</p>
                           <p className="mt-0.5 text-xs text-slate-400">{student.email}</p>
                         </td>
-                        <td className="py-4 text-sm">{money(account.lessonPrice)}</td>
+                        <td className="py-4 text-sm">
+                          {formatManualPrice({
+                            amount: account.defaultLessonPrice,
+                            currency: account.currency,
+                          })}
+                        </td>
+                        <td className="py-4 text-sm font-medium text-slate-800">
+                          {formatManualPrice({
+                            amount: account.discountedLessonPrice,
+                            currency: account.currency,
+                          })}
+                        </td>
                         <td className="py-4 text-sm text-slate-500">{account.discountPercent}%</td>
                         <td className="py-4 text-sm text-slate-500">
                           {dateLabel(account.paidThrough)}

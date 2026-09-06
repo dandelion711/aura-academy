@@ -2,6 +2,8 @@ import { Outlet, Link, createRootRoute, HeadContent, Scripts } from "@tanstack/r
 import { Toaster } from "@/components/ui/sonner";
 import { I18nProvider } from "@/i18n/I18nProvider";
 import { AuthProvider } from "@/context/AuthProvider";
+import auraUniversityIcon from "@/assets/aura-university-icon.png";
+import auraMascotTouchIcon from "@/assets/aura-mascot-touch-icon.png";
 
 import appCss from "../styles.css?url";
 
@@ -66,6 +68,15 @@ export const Route = createRootRoute({
       },
     ],
     links: [
+      {
+        rel: "icon",
+        type: "image/png",
+        href: auraUniversityIcon,
+      },
+      {
+        rel: "apple-touch-icon",
+        href: auraMascotTouchIcon,
+      },
       {
         rel: "stylesheet",
         href: appCss,

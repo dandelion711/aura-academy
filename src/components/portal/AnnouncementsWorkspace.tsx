@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { Bell, Megaphone, Plus, Send, Users } from "lucide-react";
+import { Bell, Megaphone, Plus, Send } from "lucide-react";
 import { toast } from "sonner";
 import type { ClassRecord } from "@/lib/portal-data";
 import type { Announcement, AnnouncementAudience } from "@/lib/portal-workflows";
-import { ExpandableDataSection } from "./ExpandableDataSection";
+import { PaginatedDataSection } from "./ExpandableDataSection";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,14 +46,14 @@ export function AnnouncementsWorkspace({
   author: string;
   classes: ClassRecord[];
   announcements: Announcement[];
-  onPublish: (announcement: Announcement) => void;
+  onPublish: (announcement: Announcement) => Promise<void>;
 }) {
   const [audience, setAudience] = useState<AnnouncementAudience>("students");
   const [filter, setFilter] = useState<"all" | AnnouncementAudience>("all");
   const [composerOpen, setComposerOpen] = useState(false);
   const visible = announcements.filter((item) => filter === "all" || item.audience === filter);
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const title = String(form.get("title") ?? "").trim();
@@ -61,24 +61,28 @@ export function AnnouncementsWorkspace({
     const classId = audience === "students" ? String(form.get("classId") ?? "all") : undefined;
     if (!title || !body) return toast.error("Add a title and message");
     const classRecord = classes.find((item) => item.id === classId);
-    onPublish({
-      id: crypto.randomUUID(),
-      audience,
-      title,
-      body,
-      author,
-      createdAt: new Date().toISOString(),
-      classId: classRecord?.id,
-      className: classRecord?.name ?? (audience === "students" ? "All students" : undefined),
-    });
-    event.currentTarget.reset();
-    setComposerOpen(false);
-    toast.success("Announcement published", {
-      description:
-        audience === "students"
-          ? "Students can see it in their announcement feed."
-          : "Teachers and administrators can see it in the staff feed.",
-    });
+    try {
+      await onPublish({
+        id: crypto.randomUUID(),
+        audience,
+        title,
+        body,
+        author,
+        createdAt: new Date().toISOString(),
+        classId: classRecord?.id,
+        className: classRecord?.name ?? (audience === "students" ? "All students" : undefined),
+      });
+      event.currentTarget.reset();
+      setComposerOpen(false);
+      toast.success("Announcement published", {
+        description:
+          audience === "students"
+            ? "Students can see it in their announcement feed."
+            : "Teachers and administrators can see it in the staff feed.",
+      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not publish announcement");
+    }
   };
 
   return (
@@ -178,25 +182,28 @@ export function AnnouncementsWorkspace({
         </Dialog>
       </div>
 
-      <ExpandableDataSection
+      <PaginatedDataSection
         title="Announcement feed"
         description="Student and staff channels"
         total={visible.length}
         initialCount={4}
+        emptyLabel="No announcements in this channel yet"
+        controls={
+          <div className="flex rounded-xl bg-slate-100 p-1 sm:w-fit">
+            {(["all", "students", "staff"] as const).map((value) => (
+              <button
+                type="button"
+                key={value}
+                onClick={() => setFilter(value)}
+                className={`flex-1 rounded-lg px-3 py-2 text-[10px] font-semibold capitalize sm:flex-none ${filter === value ? "bg-white text-slate-800 shadow-sm" : "text-slate-500"}`}
+              >
+                {value}
+              </button>
+            ))}
+          </div>
+        }
         renderContent={(visibleCount) => (
           <>
-            <div className="mb-3 flex rounded-xl bg-slate-100 p-1 sm:w-fit">
-              {(["all", "students", "staff"] as const).map((value) => (
-                <button
-                  type="button"
-                  key={value}
-                  onClick={() => setFilter(value)}
-                  className={`flex-1 rounded-lg px-3 py-2 text-[10px] font-semibold capitalize sm:flex-none ${filter === value ? "bg-white text-slate-800 shadow-sm" : "text-slate-500"}`}
-                >
-                  {value}
-                </button>
-              ))}
-            </div>
             {visible.slice(0, visibleCount).map((post) => (
               <article
                 key={post.id}
@@ -231,12 +238,6 @@ export function AnnouncementsWorkspace({
                 </div>
               </article>
             ))}
-            {!visible.length && (
-              <div className="py-12 text-center">
-                <Users className="mx-auto h-6 w-6 text-slate-300" />
-                <p className="mt-3 text-sm text-slate-500">No announcements in this channel yet.</p>
-              </div>
-            )}
           </>
         )}
       />

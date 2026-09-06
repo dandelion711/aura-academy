@@ -248,7 +248,7 @@ function LoginPage() {
           src={mascotLeanGreet}
           alt=""
           aria-hidden="true"
-          className="pointer-events-none absolute -right-8 top-20 z-20 w-40 select-none sm:-right-10 sm:top-16 sm:w-48 lg:-right-[61px] lg:top-8 lg:w-80"
+          className="pointer-events-none absolute -right-[31px] top-20 z-20 w-40 select-none sm:-right-[65px] sm:top-16 sm:w-85 lg:-right-[61px] lg:top-8 lg:w-80"
         />
       </div>
     </main>

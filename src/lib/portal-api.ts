@@ -1,30 +1,54 @@
-import { isSupabaseConfigured, supabase } from "./supabase";
+import { canUseSupabase, supabase } from "./supabase";
 import {
-  formatScheduleSlots,
   type AttendanceStatus,
   type ClassRecord,
+  type CohortSubject,
   type LessonAttendanceRecord,
   type MonthlyClassworkRecord,
-  type ScheduleSlot,
   type StudentRecord,
   type TeacherRecord,
+  type TeachingAssignment,
   type UserRole,
 } from "./portal-data";
+import type {
+  Announcement,
+  HomeworkRecord,
+  HomeworkStatus,
+  LessonEarning,
+  StudentBilling,
+  TeacherPaymentTerms,
+} from "./portal-workflows";
 
 type ClassRow = {
   id: string;
   name: string;
+  term: string | null;
+  status: ClassRecord["status"];
   language: string;
   level: string;
-  schedule_label: string | null;
   color: string | null;
-  teacher: { full_name: string } | null;
-  class_enrollments: { count: number }[];
-  class_schedule_slots: {
+  class_enrollments: { student_id: string; status: string }[];
+  class_teachers: { teacher_id: string; status: string }[];
+  class_subjects: {
     id: string;
-    day_of_week: number;
-    starts_at: string;
-    duration_minutes: number;
+    color: string | null;
+    status: string;
+    subject: { name: string } | null;
+    teaching_assignments: {
+      id: string;
+      teacher_id: string | null;
+      role: TeachingAssignment["role"];
+      focus: string | null;
+      hourly_rate: number;
+      status: TeachingAssignment["status"];
+    }[];
+    subject_schedule_slots: {
+      id: string;
+      teaching_assignment_id: string | null;
+      day_of_week: number;
+      starts_at: string;
+      duration_minutes: number;
+    }[];
   }[];
 };
 
@@ -42,10 +66,11 @@ type AttendanceRegisterRow = {
 };
 
 type MonthlyClassworkRow = {
-  class_id: string;
+  class_subject_id: string;
   student_id: string;
-  month: string;
+  period_start: string;
   score: number;
+  class_subjects: { class_id: string } | null;
 };
 
 type StudentRow = {
@@ -53,30 +78,185 @@ type StudentRow = {
   full_name: string;
   email: string;
   status: string;
-  class_enrollments: { class_id: string; classes: { level: string } | null }[];
-  billing_accounts: { paid_through: string | null }[];
+  class_enrollments: { class_id: string; status: string; classes: { level: string } | null }[];
+  billing_accounts: {
+    default_lesson_price: number;
+    discounted_lesson_price: number;
+    discount_percent: number;
+    currency: string;
+    paid_through: string | null;
+  }[];
 };
 
 type TeacherRow = {
   id: string;
   full_name: string;
   email: string;
-  specialty: string | null;
   status: string;
-  classes: { count: number }[];
+  class_teachers: { class_id: string; status: string }[];
 };
+
+type TeacherPaymentProfileRow = {
+  teacher_id: string;
+  next_pay_date: string | null;
+  status: TeacherPaymentTerms["status"];
+};
+
+type TeacherCohortRateRow = {
+  class_id: string;
+  teacher_id: string;
+  hourly_rate: number;
+  currency: string;
+};
+
+type HomeworkRegisterRow = {
+  lesson_id: string;
+  class_id: string;
+  class_name: string;
+  class_subject_id: string;
+  subject_name: string;
+  starts_at: string;
+  student_id: string;
+  student_name: string;
+  status: HomeworkStatus;
+};
+
+type AnnouncementRow = {
+  id: string;
+  audience: Announcement["audience"];
+  title: string;
+  body: string;
+  author_name: string;
+  published_at: string;
+  class_id: string | null;
+  classes: { name: string } | null;
+};
+
+type TeacherEarningRow = {
+  teacher_id: string;
+  teaching_assignment_id: string | null;
+  rate_snapshot: number;
+  currency: string;
+  lessons: {
+    id: string;
+    class_id: string;
+    class_subject_id: string | null;
+    title: string;
+    starts_at: string;
+    duration_minutes: number;
+    status: "scheduled" | "completed" | "cancelled";
+    classes: { name: string } | null;
+    class_subjects: { subject: { name: string } | null } | null;
+  } | null;
+};
+
+export type StudentLesson = {
+  id: string;
+  classId: string;
+  className: string;
+  subjectName: string;
+  title: string;
+  startsAt: string;
+  durationMinutes: number;
+  meetingUrl?: string;
+  status: "scheduled" | "completed" | "cancelled";
+};
+
+export type StudentPayment = {
+  id: string;
+  amount: number;
+  currency: string;
+  description: string;
+  paidAt: string;
+};
+
+export type StudentExamResult = {
+  id: string;
+  title: string;
+  score: number;
+  grade: string;
+  takenOn: string;
+  className: string;
+};
+
+export type StudentCertificate = {
+  id: string;
+  title: string;
+  issuedAt: string;
+  fileUrl?: string;
+  className?: string;
+};
+
+export type StudentPortalData = {
+  classes: ClassRecord[];
+  lessons: StudentLesson[];
+  attendanceRecords: LessonAttendanceRecord[];
+  homeworkRecords: HomeworkRecord[];
+  performanceRecords: MonthlyClassworkRecord[];
+  announcements: Announcement[];
+  billing: StudentBilling | null;
+  payments: StudentPayment[];
+  exams: StudentExamResult[];
+  certificates: StudentCertificate[];
+};
+
+function mapClassRows(classRows: ClassRow[]): ClassRecord[] {
+  return classRows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    term: row.term ?? "",
+    status: row.status ?? "active",
+    language: row.language,
+    level: row.level,
+    studentIds: (row.class_enrollments ?? [])
+      .filter((membership) => membership.status === "active")
+      .map((membership) => membership.student_id),
+    teacherIds: (row.class_teachers ?? [])
+      .filter((membership) => membership.status === "active")
+      .map((membership) => membership.teacher_id),
+    subjects: (row.class_subjects ?? [])
+      .filter((subject) => subject.status === "active")
+      .map((subject) => ({
+        id: subject.id,
+        name: subject.subject?.name ?? "Untitled subject",
+        color: subject.color ?? row.color ?? "#74a9d8",
+        assignments: (subject.teaching_assignments ?? [])
+          .filter((assignment) => assignment.teacher_id !== null)
+          .map((assignment) => ({
+            id: assignment.id,
+            teacherId: assignment.teacher_id!,
+            role: assignment.role,
+            focus: assignment.focus ?? "",
+            hourlyRate: Number(assignment.hourly_rate),
+            status: assignment.status,
+          })),
+        scheduleSlots: (subject.subject_schedule_slots ?? []).map((slot) => ({
+          id: slot.id,
+          subjectId: subject.id,
+          teachingAssignmentId: slot.teaching_assignment_id ?? undefined,
+          dayOfWeek: slot.day_of_week,
+          startTime: slot.starts_at.slice(0, 5),
+          durationMinutes: slot.duration_minutes,
+        })),
+      })),
+    color: row.color ?? "#74a9d8",
+  }));
+}
 
 export type ManagedAccountInput = {
   role: Extract<UserRole, "student" | "teacher">;
   fullName: string;
   email: string;
   password: string;
-  classId?: string;
-  specialty?: string;
 };
 
+export type CohortDetailsInput = Pick<
+  ClassRecord,
+  "name" | "term" | "language" | "level" | "color" | "status"
+>;
+
 export async function createManagedAccount(input: ManagedAccountInput) {
-  if (!isSupabaseConfigured || !supabase) return { id: crypto.randomUUID() };
+  if (!canUseSupabase() || !supabase) return { id: crypto.randomUUID() };
   const { data, error } = await supabase.functions.invoke("manage-user", {
     body: { action: "create", ...input },
   });
@@ -87,9 +267,9 @@ export async function createManagedAccount(input: ManagedAccountInput) {
 
 export async function updateManagedAccount(
   id: string,
-  input: { fullName: string; email: string; specialty?: string; status?: string },
+  input: { fullName: string; email: string; password?: string; status?: string },
 ) {
-  if (!isSupabaseConfigured || !supabase) return;
+  if (!canUseSupabase() || !supabase) return;
   const { data, error } = await supabase.functions.invoke("manage-user", {
     body: { action: "update", userId: id, ...input },
   });
@@ -97,71 +277,212 @@ export async function updateManagedAccount(
   if (data?.error) throw new Error(data.error);
 }
 
-export async function createClassRecord(
-  input: Omit<ClassRecord, "id" | "students" | "teacher">,
-  teacherId: string,
-) {
-  if (!isSupabaseConfigured || !supabase) return { id: crypto.randomUUID() };
+export async function deleteManagedAccount(id: string) {
+  if (!canUseSupabase() || !supabase) return;
+  const { data, error } = await supabase.functions.invoke("manage-user", {
+    body: { action: "delete", userId: id },
+  });
+  if (error) throw error;
+  if (data?.error) throw new Error(data.error);
+}
+
+export async function createClassRecord(input: CohortDetailsInput) {
+  if (!canUseSupabase() || !supabase) return { id: crypto.randomUUID() };
   const { data, error } = await supabase
     .from("classes")
     .insert({
       name: input.name,
+      term: input.term || null,
       language: input.language,
       level: input.level,
-      teacher_id: teacherId,
-      schedule_label: input.schedule,
+      status: input.status,
+      is_active: input.status === "active",
       color: input.color,
     })
     .select("id")
     .single();
   if (error) throw error;
-  if (input.scheduleSlots.length) {
-    const { error: scheduleError } = await supabase.from("class_schedule_slots").insert(
-      input.scheduleSlots.map((slot) => ({
-        class_id: data.id,
-        day_of_week: slot.dayOfWeek,
-        starts_at: slot.startTime,
-        duration_minutes: slot.durationMinutes,
-      })),
-    );
-    if (scheduleError) {
-      await supabase.from("classes").delete().eq("id", data.id);
-      throw scheduleError;
-    }
-  }
   return data;
 }
 
-export async function updateClassRecord(input: ClassRecord, teacherId: string) {
-  if (!isSupabaseConfigured || !supabase) return;
+export async function updateClassRecord(id: string, input: CohortDetailsInput) {
+  if (!canUseSupabase() || !supabase) return;
   const { error } = await supabase
     .from("classes")
     .update({
       name: input.name,
+      term: input.term || null,
       language: input.language,
       level: input.level,
-      teacher_id: teacherId,
-      schedule_label: input.schedule,
+      status: input.status,
+      is_active: input.status === "active",
       color: input.color,
     })
-    .eq("id", input.id);
+    .eq("id", id);
   if (error) throw error;
-  const { error: clearError } = await supabase
-    .from("class_schedule_slots")
-    .delete()
-    .eq("class_id", input.id);
-  if (clearError) throw clearError;
-  if (input.scheduleSlots.length) {
-    const { error: scheduleError } = await supabase.from("class_schedule_slots").insert(
-      input.scheduleSlots.map((slot) => ({
-        class_id: input.id,
-        day_of_week: slot.dayOfWeek,
-        starts_at: slot.startTime,
-        duration_minutes: slot.durationMinutes,
-      })),
-    );
-    if (scheduleError) throw scheduleError;
-  }
+}
+
+export async function setClassStudentMembership(
+  classId: string,
+  studentId: string,
+  active: boolean,
+) {
+  if (!canUseSupabase() || !supabase) return;
+  const { error } = await supabase.from("class_enrollments").upsert(
+    {
+      class_id: classId,
+      student_id: studentId,
+      status: active ? "active" : "paused",
+      left_at: active ? null : new Date().toISOString(),
+    },
+    { onConflict: "class_id,student_id" },
+  );
+  if (error) throw error;
+}
+
+export async function setClassTeacherMembership(
+  classId: string,
+  teacherId: string,
+  active: boolean,
+) {
+  if (!canUseSupabase() || !supabase) return;
+  const { error } = await supabase.from("class_teachers").upsert(
+    {
+      class_id: classId,
+      teacher_id: teacherId,
+      status: active ? "active" : "paused",
+      left_at: active ? null : new Date().toISOString(),
+    },
+    { onConflict: "class_id,teacher_id" },
+  );
+  if (error) throw error;
+}
+
+export async function createClassSubject(classId: string, subject: CohortSubject) {
+  if (!canUseSupabase() || !supabase) return;
+  const { data: subjectRow, error: subjectError } = await supabase
+    .from("subjects")
+    .upsert({ name: subject.name }, { onConflict: "name" })
+    .select("id")
+    .single();
+  if (subjectError) throw subjectError;
+  const { error } = await supabase.from("class_subjects").insert({
+    id: subject.id,
+    class_id: classId,
+    subject_id: subjectRow.id,
+    color: subject.color,
+    status: "active",
+  });
+  if (error) throw error;
+}
+
+export async function archiveClassSubject(subjectId: string) {
+  if (!canUseSupabase() || !supabase) return;
+  const { error } = await supabase
+    .from("class_subjects")
+    .update({ status: "archived" })
+    .eq("id", subjectId);
+  if (error) throw error;
+}
+
+export async function createTeachingAssignment(
+  classSubjectId: string,
+  assignment: TeachingAssignment,
+) {
+  if (!canUseSupabase() || !supabase) return;
+  const { error } = await supabase.from("teaching_assignments").insert({
+    id: assignment.id,
+    class_subject_id: classSubjectId,
+    teacher_id: assignment.teacherId,
+    role: assignment.role,
+    focus: assignment.focus || null,
+    hourly_rate: assignment.hourlyRate,
+    status: assignment.status,
+  });
+  if (error) throw error;
+}
+
+export async function updateTeachingAssignment(assignment: TeachingAssignment) {
+  if (!canUseSupabase() || !supabase) return;
+  const { error } = await supabase
+    .from("teaching_assignments")
+    .update({
+      role: assignment.role,
+      focus: assignment.focus || null,
+      hourly_rate: assignment.hourlyRate,
+      status: assignment.status,
+    })
+    .eq("id", assignment.id);
+  if (error) throw error;
+}
+
+export async function saveTeacherPaymentProfile(terms: TeacherPaymentTerms) {
+  if (!canUseSupabase() || !supabase) return;
+  const rateRows = Object.entries(terms.cohortRates).map(([classId, rate]) => ({
+    class_id: classId,
+    teacher_id: terms.teacherId,
+    hourly_rate: rate.amount,
+    currency: rate.currency,
+  }));
+  const [profileResponse, rateResponse] = await Promise.all([
+    supabase.from("teacher_payment_profiles").upsert(
+      {
+        teacher_id: terms.teacherId,
+        next_pay_date: terms.nextPayDate || null,
+        status: terms.status,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "teacher_id" },
+    ),
+    rateRows.length
+      ? supabase
+          .from("cohort_teacher_payment_rates")
+          .upsert(rateRows, { onConflict: "class_id,teacher_id" })
+      : Promise.resolve({ error: null }),
+  ]);
+  const error = profileResponse.error ?? rateResponse.error;
+  if (error) throw error;
+}
+
+export async function saveStudentBilling(billing: StudentBilling) {
+  if (!canUseSupabase() || !supabase) return;
+  const { error } = await supabase.from("billing_accounts").upsert(
+    {
+      student_id: billing.studentId,
+      price_per_lesson: billing.defaultLessonPrice,
+      default_lesson_price: billing.defaultLessonPrice,
+      discounted_lesson_price: billing.discountedLessonPrice,
+      currency: billing.currency,
+      paid_through: billing.paidThrough || null,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "student_id" },
+  );
+  if (error) throw error;
+}
+
+export async function createSubjectScheduleSlot(
+  classId: string,
+  subjectId: string,
+  slot: CohortSubject["scheduleSlots"][number],
+) {
+  if (!canUseSupabase() || !supabase) return;
+  const { error } = await supabase.from("subject_schedule_slots").insert({
+    id: slot.id,
+    class_id: classId,
+    class_subject_id: subjectId,
+    teaching_assignment_id: slot.teachingAssignmentId ?? null,
+    day_of_week: slot.dayOfWeek,
+    starts_at: slot.startTime,
+    duration_minutes: slot.durationMinutes,
+  });
+  if (error) throw error;
+}
+
+export async function removeSubjectScheduleSlot(slotId: string) {
+  if (!canUseSupabase() || !supabase) return;
+  const { error } = await supabase.from("subject_schedule_slots").delete().eq("id", slotId);
+  if (error) throw error;
 }
 
 export async function saveAttendance(
@@ -169,7 +490,7 @@ export async function saveAttendance(
   statuses: Record<string, AttendanceStatus>,
   markedBy: string,
 ) {
-  if (!isSupabaseConfigured || !supabase) return;
+  if (!canUseSupabase() || !supabase) return;
   const { error } = await supabase.from("attendance").upsert(
     Object.entries(statuses).map(([studentId, status]) => ({
       lesson_id: lessonId,
@@ -184,60 +505,130 @@ export async function saveAttendance(
 }
 
 export async function saveMonthlyClasswork(
-  classId: string,
+  _classId: string,
+  subjectId: string,
   studentId: string,
   month: string,
   score: number,
   updatedBy: string,
 ) {
-  if (!isSupabaseConfigured || !supabase) return;
-  const { error } = await supabase.from("monthly_classwork").upsert(
+  if (!canUseSupabase() || !supabase) return;
+  const { error } = await supabase.from("subject_performance").upsert(
     {
-      class_id: classId,
+      class_subject_id: subjectId,
       student_id: studentId,
-      month: `${month}-01`,
+      period_start: `${month}-01`,
       score,
       updated_by: updatedBy,
       updated_at: new Date().toISOString(),
     },
-    { onConflict: "class_id,student_id,month" },
+    { onConflict: "class_subject_id,student_id,period_start" },
   );
   if (error) throw error;
 }
 
+export async function saveHomeworkStatuses(
+  records: Array<Pick<HomeworkRecord, "lessonId" | "studentId" | "status">>,
+  updatedBy: string,
+) {
+  if (!canUseSupabase() || !supabase) return;
+  const { error } = await supabase.from("lesson_homework").upsert(
+    records.map((record) => ({
+      lesson_id: record.lessonId,
+      student_id: record.studentId,
+      status: record.status,
+      updated_by: updatedBy,
+      updated_at: new Date().toISOString(),
+    })),
+    { onConflict: "lesson_id,student_id" },
+  );
+  if (error) throw error;
+}
+
+export async function publishAnnouncement(announcement: Announcement, authorId: string) {
+  if (!canUseSupabase() || !supabase) return;
+  const { error } = await supabase.from("announcements").insert({
+    id: announcement.id,
+    audience: announcement.audience,
+    title: announcement.title,
+    body: announcement.body,
+    author_id: authorId,
+    class_id: announcement.classId ?? null,
+    published_at: announcement.createdAt,
+  });
+  if (error) throw error;
+}
+
 export async function loadStaffData() {
-  if (!isSupabaseConfigured || !supabase) return null;
-  const [classResponse, studentResponse, teacherResponse, attendanceResponse, classworkResponse] =
-    await Promise.all([
-      supabase
-        .from("classes")
-        .select(
-          "id,name,language,level,schedule_label,color,teacher:profiles!classes_teacher_id_fkey(full_name),class_enrollments(count),class_schedule_slots(id,day_of_week,starts_at,duration_minutes)",
-        ),
-      supabase
-        .from("profiles")
-        .select(
-          "id,full_name,email,status,class_enrollments(class_id,classes(level)),billing_accounts(paid_through)",
-        )
-        .eq("role", "student"),
-      supabase
-        .from("profiles")
-        .select("id,full_name,email,specialty,status,classes!classes_teacher_id_fkey(count)")
-        .eq("role", "teacher"),
-      supabase
-        .from("lesson_attendance_register")
-        .select(
-          "lesson_id,class_id,class_name,level,lesson_title,starts_at,duration_minutes,student_id,student_name,status",
-        )
-        .order("starts_at", { ascending: false }),
-      supabase.from("monthly_classwork").select("class_id,student_id,month,score"),
-    ]);
+  if (!canUseSupabase() || !supabase) return null;
+  const [
+    classResponse,
+    studentResponse,
+    teacherResponse,
+    attendanceResponse,
+    classworkResponse,
+    teacherPaymentResponse,
+    teacherRateResponse,
+    homeworkResponse,
+    announcementResponse,
+    earningResponse,
+  ] = await Promise.all([
+    supabase
+      .from("classes")
+      .select(
+        "id,name,term,status,language,level,color,class_enrollments(student_id,status),class_teachers(teacher_id,status),class_subjects(id,color,status,subject:subjects(name),teaching_assignments(id,teacher_id,role,focus,hourly_rate,status),subject_schedule_slots(id,teaching_assignment_id,day_of_week,starts_at,duration_minutes))",
+      ),
+    supabase
+      .from("profiles")
+      .select(
+        "id,full_name,email,status,class_enrollments(class_id,status,classes(level)),billing_accounts(default_lesson_price,discounted_lesson_price,discount_percent,currency,paid_through)",
+      )
+      .eq("role", "student"),
+    supabase
+      .from("profiles")
+      .select("id,full_name,email,status,class_teachers(class_id,status)")
+      .eq("role", "teacher"),
+    supabase
+      .from("lesson_attendance_register")
+      .select(
+        "lesson_id,class_id,class_name,level,lesson_title,starts_at,duration_minutes,student_id,student_name,status",
+      )
+      .order("starts_at", { ascending: false }),
+    supabase
+      .from("subject_performance")
+      .select("class_subject_id,student_id,period_start,score,class_subjects(class_id)"),
+    supabase.from("teacher_payment_profiles").select("teacher_id,next_pay_date,status"),
+    supabase
+      .from("cohort_teacher_payment_rates")
+      .select("class_id,teacher_id,hourly_rate,currency"),
+    supabase
+      .from("lesson_homework_register")
+      .select(
+        "lesson_id,class_id,class_name,class_subject_id,subject_name,starts_at,student_id,student_name,status",
+      )
+      .order("starts_at", { ascending: false }),
+    supabase
+      .from("announcements")
+      .select("id,audience,title,body,author_name,published_at,class_id,classes(name)")
+      .order("published_at", { ascending: false }),
+    supabase
+      .from("lesson_teachers")
+      .select(
+        "teacher_id,teaching_assignment_id,rate_snapshot,currency,lessons!inner(id,class_id,class_subject_id,title,starts_at,duration_minutes,status,classes(name),class_subjects(subject:subjects(name)))",
+      )
+      .order("starts_at", { referencedTable: "lessons", ascending: false }),
+  ]);
   const error =
     classResponse.error ??
     studentResponse.error ??
     teacherResponse.error ??
     attendanceResponse.error ??
-    classworkResponse.error;
+    classworkResponse.error ??
+    teacherPaymentResponse.error ??
+    teacherRateResponse.error ??
+    homeworkResponse.error ??
+    announcementResponse.error ??
+    earningResponse.error;
   if (error) throw error;
 
   const classRows = (classResponse.data ?? []) as unknown as ClassRow[];
@@ -245,46 +636,59 @@ export async function loadStaffData() {
   const teacherRows = (teacherResponse.data ?? []) as unknown as TeacherRow[];
   const attendanceRows = (attendanceResponse.data ?? []) as unknown as AttendanceRegisterRow[];
   const classworkRows = (classworkResponse.data ?? []) as unknown as MonthlyClassworkRow[];
-  const classes: ClassRecord[] = classRows.map((row) => ({
-    ...(() => {
-      const scheduleSlots: ScheduleSlot[] = (row.class_schedule_slots ?? []).map((slot) => ({
-        id: slot.id,
-        dayOfWeek: slot.day_of_week,
-        startTime: slot.starts_at.slice(0, 5),
-        durationMinutes: slot.duration_minutes,
-      }));
-      return {
-        scheduleSlots,
-        schedule: scheduleSlots.length
-          ? formatScheduleSlots(scheduleSlots)
-          : (row.schedule_label ?? "Schedule not set"),
-      };
-    })(),
-    id: row.id,
-    name: row.name,
-    language: row.language,
-    level: row.level,
-    teacher: row.teacher?.full_name ?? "Unassigned",
-    students: row.class_enrollments?.[0]?.count ?? 0,
-    color: row.color ?? "#74a9d8",
-  }));
+  const teacherPaymentRows = (teacherPaymentResponse.data ??
+    []) as unknown as TeacherPaymentProfileRow[];
+  const teacherRateRows = (teacherRateResponse.data ?? []) as unknown as TeacherCohortRateRow[];
+  const homeworkRows = (homeworkResponse.data ?? []) as unknown as HomeworkRegisterRow[];
+  const announcementRows = (announcementResponse.data ?? []) as unknown as AnnouncementRow[];
+  const earningRows = (earningResponse.data ?? []) as unknown as TeacherEarningRow[];
+
+  const classes = mapClassRows(classRows);
   const students: StudentRecord[] = studentRows.map((row) => ({
     id: row.id,
     name: row.full_name,
     email: row.email,
-    classId: row.class_enrollments?.[0]?.class_id ?? "",
-    level: row.class_enrollments?.[0]?.classes?.level ?? "—",
+    cohortIds: (row.class_enrollments ?? [])
+      .filter((membership) => membership.status === "active")
+      .map((membership) => membership.class_id),
+    level:
+      (row.class_enrollments ?? [])
+        .filter((membership) => membership.status === "active")
+        .map((membership) => membership.classes?.level)
+        .filter(Boolean)
+        .join(" · ") || "—",
     paidThrough: row.billing_accounts?.[0]?.paid_through ?? "Not set",
     status: row.status === "paused" ? "paused" : "active",
   }));
-  const teachers: TeacherRecord[] = teacherRows.map((row) => ({
-    id: row.id,
-    name: row.full_name,
-    email: row.email,
-    specialty: row.specialty ?? "General English",
-    classCount: row.classes?.[0]?.count ?? 0,
-    status: row.status === "invited" ? "invited" : "active",
-  }));
+  const studentBilling: StudentBilling[] = studentRows.map((row) => {
+    const account = row.billing_accounts?.[0];
+    const paidThrough = account?.paid_through ?? new Date().toISOString().slice(0, 10);
+    const daysUntilDue = Math.ceil(
+      (new Date(`${paidThrough}T12:00:00`).getTime() - Date.now()) / (24 * 60 * 60 * 1000),
+    );
+    return {
+      studentId: row.id,
+      defaultLessonPrice: Number(account?.default_lesson_price ?? 0),
+      discountedLessonPrice: Number(account?.discounted_lesson_price ?? 0),
+      currency: account?.currency ?? "USD",
+      discountPercent: Number(account?.discount_percent ?? 0),
+      paidThrough,
+      status: daysUntilDue < 0 ? "overdue" : daysUntilDue <= 7 ? "due_soon" : "current",
+    };
+  });
+  const teachers: TeacherRecord[] = teacherRows.map((row) => {
+    const cohortIds = (row.class_teachers ?? [])
+      .filter((membership) => membership.status === "active")
+      .map((membership) => membership.class_id);
+    return {
+      id: row.id,
+      name: row.full_name,
+      email: row.email,
+      cohortIds,
+      classCount: cohortIds.length,
+      status: row.status === "paused" ? "paused" : row.status === "invited" ? "invited" : "active",
+    };
+  });
   const attendanceRecords: LessonAttendanceRecord[] = attendanceRows.map((row) => ({
     lessonId: row.lesson_id,
     classId: row.class_id,
@@ -298,10 +702,326 @@ export async function loadStaffData() {
     status: row.status,
   }));
   const monthlyClasswork: MonthlyClassworkRecord[] = classworkRows.map((row) => ({
-    classId: row.class_id,
+    classId: row.class_subjects?.class_id ?? "",
+    subjectId: row.class_subject_id,
     studentId: row.student_id,
-    month: row.month.slice(0, 7),
+    month: row.period_start.slice(0, 7),
     score: Number(row.score),
   }));
-  return { classes, students, teachers, attendanceRecords, monthlyClasswork };
+  const teacherTerms: TeacherPaymentTerms[] = teachers.map((teacher) => {
+    const paymentProfile = teacherPaymentRows.find((row) => row.teacher_id === teacher.id);
+    const cohortRates = Object.fromEntries(
+      teacherRateRows
+        .filter((row) => row.teacher_id === teacher.id)
+        .map((row) => [
+          row.class_id,
+          { amount: Number(row.hourly_rate), currency: row.currency ?? "USD" },
+        ]),
+    );
+    return {
+      teacherId: teacher.id,
+      cohortRates,
+      nextPayDate: paymentProfile?.next_pay_date ?? "",
+      status: paymentProfile?.status ?? (teacher.status === "active" ? "active" : "on_hold"),
+    };
+  });
+  const homeworkRecords: HomeworkRecord[] = homeworkRows.map((row) => ({
+    id: `${row.lesson_id}-${row.student_id}`,
+    lessonId: row.lesson_id,
+    classId: row.class_id,
+    className: row.class_name,
+    subjectId: row.class_subject_id,
+    subjectName: row.subject_name ?? "Lesson",
+    startsAt: row.starts_at,
+    studentId: row.student_id,
+    studentName: row.student_name,
+    status: row.status,
+  }));
+  const announcements: Announcement[] = announcementRows.map((row) => ({
+    id: row.id,
+    audience: row.audience,
+    title: row.title,
+    body: row.body,
+    author: row.author_name,
+    createdAt: row.published_at,
+    classId: row.class_id ?? undefined,
+    className: row.classes?.name ?? (row.audience === "students" ? "All students" : undefined),
+  }));
+  const lessonEarnings: LessonEarning[] = earningRows.flatMap((row) => {
+    const lesson = row.lessons;
+    if (!lesson) return [];
+    const isPast =
+      new Date(lesson.starts_at).getTime() + lesson.duration_minutes * 60_000 <= Date.now();
+    const status: LessonEarning["status"] =
+      lesson.status === "cancelled"
+        ? "cancelled"
+        : lesson.status === "completed" || isPast
+          ? "earned"
+          : "scheduled";
+    return [
+      {
+        id: `${lesson.id}-${row.teacher_id}`,
+        teacherId: row.teacher_id,
+        classId: lesson.class_id,
+        className: lesson.classes?.name ?? "Cohort",
+        subjectId: lesson.class_subject_id ?? "",
+        subjectName: lesson.class_subjects?.subject?.name ?? lesson.title,
+        teachingAssignmentId: row.teaching_assignment_id ?? "",
+        startsAt: lesson.starts_at,
+        durationMinutes: lesson.duration_minutes,
+        amount:
+          status === "cancelled"
+            ? 0
+            : Math.round(Number(row.rate_snapshot) * (lesson.duration_minutes / 60) * 100) / 100,
+        currency: row.currency,
+        status,
+      },
+    ];
+  });
+  return {
+    classes,
+    students,
+    teachers,
+    attendanceRecords,
+    monthlyClasswork,
+    teacherTerms,
+    studentBilling,
+    homeworkRecords,
+    announcements,
+    lessonEarnings,
+  };
+}
+
+export async function loadStudentData(studentId: string): Promise<StudentPortalData | null> {
+  if (!canUseSupabase() || !supabase) return null;
+  const classSelect =
+    "id,name,term,status,language,level,color,class_enrollments(student_id,status),class_teachers(teacher_id,status),class_subjects(id,color,status,subject:subjects(name),teaching_assignments(id,teacher_id,role,focus,hourly_rate,status),subject_schedule_slots(id,teaching_assignment_id,day_of_week,starts_at,duration_minutes))";
+  const [
+    classResponse,
+    lessonResponse,
+    attendanceResponse,
+    homeworkResponse,
+    performanceResponse,
+    announcementResponse,
+    billingResponse,
+    paymentResponse,
+    examResponse,
+    certificateResponse,
+  ] = await Promise.all([
+    supabase.from("classes").select(classSelect).order("name"),
+    supabase
+      .from("lessons")
+      .select(
+        "id,class_id,class_subject_id,title,starts_at,duration_minutes,meeting_url,status,classes(name),class_subjects(subject:subjects(name))",
+      )
+      .order("starts_at", { ascending: true }),
+    supabase
+      .from("lesson_attendance_register")
+      .select(
+        "lesson_id,class_id,class_name,level,lesson_title,starts_at,duration_minutes,student_id,student_name,status",
+      )
+      .eq("student_id", studentId)
+      .order("starts_at", { ascending: false }),
+    supabase
+      .from("lesson_homework_register")
+      .select(
+        "lesson_id,class_id,class_name,class_subject_id,subject_name,starts_at,student_id,student_name,status",
+      )
+      .eq("student_id", studentId)
+      .order("starts_at", { ascending: false }),
+    supabase
+      .from("subject_performance")
+      .select("class_subject_id,student_id,period_start,score,class_subjects(class_id)")
+      .eq("student_id", studentId),
+    supabase
+      .from("announcements")
+      .select("id,audience,title,body,author_name,published_at,class_id,classes(name)")
+      .eq("audience", "students")
+      .order("published_at", { ascending: false }),
+    supabase
+      .from("billing_accounts")
+      .select(
+        "student_id,default_lesson_price,discounted_lesson_price,discount_percent,currency,paid_through",
+      )
+      .eq("student_id", studentId)
+      .maybeSingle(),
+    supabase
+      .from("payments")
+      .select("id,amount,currency,description,paid_at")
+      .eq("student_id", studentId)
+      .order("paid_at", { ascending: false }),
+    supabase
+      .from("exam_results")
+      .select("id,title,score,grade,taken_on,classes(name)")
+      .eq("student_id", studentId)
+      .order("taken_on", { ascending: false }),
+    supabase
+      .from("certificates")
+      .select("id,title,issued_at,file_url,classes(name)")
+      .eq("student_id", studentId)
+      .order("issued_at", { ascending: false }),
+  ]);
+  const error =
+    classResponse.error ??
+    lessonResponse.error ??
+    attendanceResponse.error ??
+    homeworkResponse.error ??
+    performanceResponse.error ??
+    announcementResponse.error ??
+    billingResponse.error ??
+    paymentResponse.error ??
+    examResponse.error ??
+    certificateResponse.error;
+  if (error) throw error;
+
+  const classes = mapClassRows((classResponse.data ?? []) as unknown as ClassRow[]);
+  const attendanceRows = (attendanceResponse.data ?? []) as unknown as AttendanceRegisterRow[];
+  const homeworkRows = (homeworkResponse.data ?? []) as unknown as HomeworkRegisterRow[];
+  const performanceRows = (performanceResponse.data ?? []) as unknown as MonthlyClassworkRow[];
+  const announcementRows = (announcementResponse.data ?? []) as unknown as AnnouncementRow[];
+  const lessons: StudentLesson[] = (lessonResponse.data ?? []).map((raw) => {
+    const row = raw as unknown as {
+      id: string;
+      class_id: string;
+      class_subject_id: string | null;
+      title: string;
+      starts_at: string;
+      duration_minutes: number;
+      meeting_url: string | null;
+      status: StudentLesson["status"];
+      classes: { name: string } | null;
+      class_subjects: { subject: { name: string } | null } | null;
+    };
+    const isPast = new Date(row.starts_at).getTime() + row.duration_minutes * 60_000 <= Date.now();
+    return {
+      id: row.id,
+      classId: row.class_id,
+      className: row.classes?.name ?? "Cohort",
+      subjectName: row.class_subjects?.subject?.name ?? row.title,
+      title: row.title,
+      startsAt: row.starts_at,
+      durationMinutes: row.duration_minutes,
+      meetingUrl: row.meeting_url ?? undefined,
+      status: row.status === "scheduled" && isPast ? "completed" : row.status,
+    };
+  });
+  const attendanceRecords: LessonAttendanceRecord[] = attendanceRows.map((row) => ({
+    lessonId: row.lesson_id,
+    classId: row.class_id,
+    className: row.class_name,
+    level: row.level,
+    lessonTitle: row.lesson_title,
+    startsAt: row.starts_at,
+    durationMinutes: row.duration_minutes,
+    studentId: row.student_id,
+    studentName: row.student_name,
+    status: row.status,
+  }));
+  const homeworkRecords: HomeworkRecord[] = homeworkRows.map((row) => ({
+    id: `${row.lesson_id}-${row.student_id}`,
+    lessonId: row.lesson_id,
+    classId: row.class_id,
+    className: row.class_name,
+    subjectId: row.class_subject_id,
+    subjectName: row.subject_name ?? "Lesson",
+    startsAt: row.starts_at,
+    studentId: row.student_id,
+    studentName: row.student_name,
+    status: row.status,
+  }));
+  const performanceRecords: MonthlyClassworkRecord[] = performanceRows.map((row) => ({
+    classId: row.class_subjects?.class_id ?? "",
+    subjectId: row.class_subject_id,
+    studentId: row.student_id,
+    month: row.period_start.slice(0, 7),
+    score: Number(row.score),
+  }));
+  const announcements: Announcement[] = announcementRows.map((row) => ({
+    id: row.id,
+    audience: row.audience,
+    title: row.title,
+    body: row.body,
+    author: row.author_name,
+    createdAt: row.published_at,
+    classId: row.class_id ?? undefined,
+    className: row.classes?.name ?? "All students",
+  }));
+  const billingRow = billingResponse.data as null | {
+    default_lesson_price: number;
+    discounted_lesson_price: number;
+    discount_percent: number;
+    currency: string;
+    paid_through: string | null;
+  };
+  const billing = billingRow
+    ? {
+        studentId,
+        defaultLessonPrice: Number(billingRow.default_lesson_price),
+        discountedLessonPrice: Number(billingRow.discounted_lesson_price),
+        discountPercent: Number(billingRow.discount_percent),
+        currency: billingRow.currency,
+        paidThrough: billingRow.paid_through ?? "",
+        status: billingRow.paid_through
+          ? new Date(`${billingRow.paid_through}T12:00:00`).getTime() < Date.now()
+            ? ("overdue" as const)
+            : new Date(`${billingRow.paid_through}T12:00:00`).getTime() - Date.now() <=
+                7 * 24 * 60 * 60 * 1000
+              ? ("due_soon" as const)
+              : ("current" as const)
+          : ("overdue" as const),
+      }
+    : null;
+  const payments: StudentPayment[] = (paymentResponse.data ?? []).map((row) => ({
+    id: row.id,
+    amount: Number(row.amount),
+    currency: row.currency,
+    description: row.description,
+    paidAt: row.paid_at,
+  }));
+  const exams: StudentExamResult[] = (examResponse.data ?? []).map((raw) => {
+    const row = raw as unknown as {
+      id: string;
+      title: string;
+      score: number;
+      grade: string | null;
+      taken_on: string;
+      classes: { name: string } | null;
+    };
+    return {
+      id: row.id,
+      title: row.title,
+      score: Number(row.score),
+      grade: row.grade ?? "—",
+      takenOn: row.taken_on,
+      className: row.classes?.name ?? "Cohort",
+    };
+  });
+  const certificates: StudentCertificate[] = (certificateResponse.data ?? []).map((raw) => {
+    const row = raw as unknown as {
+      id: string;
+      title: string;
+      issued_at: string;
+      file_url: string | null;
+      classes: { name: string } | null;
+    };
+    return {
+      id: row.id,
+      title: row.title,
+      issuedAt: row.issued_at,
+      fileUrl: row.file_url ?? undefined,
+      className: row.classes?.name ?? undefined,
+    };
+  });
+  return {
+    classes,
+    lessons,
+    attendanceRecords,
+    homeworkRecords,
+    performanceRecords,
+    announcements,
+    billing,
+    payments,
+    exams,
+    certificates,
+  };
 }
