@@ -1,0 +1,246 @@
+import { NotificationOperations } from "./MonthlyEvaluations";
+import { useEffect, useState } from "react";
+import { Bell, CheckCheck, ChevronLeft, ChevronRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useNotifications } from "@/context/NotificationProvider";
+import { usePortalLocation } from "@/hooks/use-portal-location";
+import {
+  loadNotifications,
+  notificationLabels,
+  type NotificationKind,
+  type PortalNotification,
+} from "@/lib/notifications";
+
+function NotificationSummary({ item }: { item: PortalNotification }) {
+  return (
+    <>
+      <span
+        className={`mt-1 h-2 w-2 shrink-0 rounded-full ${!item.read_at && !item.resolved_at ? "bg-sky-600" : "bg-slate-200"}`}
+      />
+      <span className="min-w-0">
+        <span className="block text-sm font-semibold">{item.title}</span>
+        <span className="mt-1 block text-xs leading-5 text-slate-500">{item.body}</span>
+        <span className="mt-2 block text-[11px] text-slate-400">
+          {new Date(item.created_at).toLocaleString()} · {notificationLabels[item.kind]}
+          {item.resolved_at ? " · Resolved" : item.read_at ? " · Read" : " · Unread"}
+        </span>
+      </span>
+    </>
+  );
+}
+
+function NotificationItem({ item, onOpen }: { item: PortalNotification; onOpen: () => void }) {
+  return (
+    <button
+      onClick={onOpen}
+      className="flex w-full items-start gap-3 rounded-xl p-3 text-left hover:bg-sky-50"
+    >
+      <NotificationSummary item={item} />
+    </button>
+  );
+}
+
+export function NotificationBell() {
+  const { recent, unread, error, loading, refresh, markRead } = useNotifications();
+  const { open, setActive } = usePortalLocation();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          aria-label={`Open notifications${unread ? `, ${unread} unread` : ""}`}
+          variant="ghost"
+          size="icon"
+          className="relative rounded-xl bg-white/40"
+        >
+          <Bell className="h-[18px] w-[18px]" />
+          {unread > 0 && (
+            <span className="absolute -right-1 -top-1 rounded-full bg-sky-700 px-1.5 text-[10px] text-white">
+              {unread > 99 ? "99+" : unread}
+            </span>
+          )}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-[min(380px,calc(100vw-24px))] rounded-2xl p-2">
+        <DropdownMenuLabel className="flex justify-between">
+          Notifications{" "}
+          <span className="text-xs text-sky-700" aria-live="polite">
+            {unread} unread
+          </span>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {error ? (
+          <div className="p-3 text-xs text-red-700">
+            {error}
+            <Button variant="ghost" onClick={() => void refresh()}>
+              Retry
+            </Button>
+          </div>
+        ) : loading ? (
+          <p className="p-4 text-sm">Loading…</p>
+        ) : !recent.length ? (
+          <p className="p-4 text-sm text-slate-500">No notifications yet.</p>
+        ) : (
+          recent.map((item) => (
+            <DropdownMenuItem
+              key={item.id}
+              className="items-start gap-3 rounded-xl p-3"
+              onSelect={() => {
+                open(item.target);
+                void markRead(item.id);
+              }}
+            >
+              <NotificationSummary item={item} />
+            </DropdownMenuItem>
+          ))
+        )}
+        <DropdownMenuSeparator />
+        {unread > 0 && (
+          <DropdownMenuItem onSelect={() => void markRead()}>
+            <CheckCheck className="h-4 w-4" /> Mark all read
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem onSelect={() => setActive("notifications")}>
+          View all notifications
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export function NotificationInbox() {
+  const { refreshVersion, markRead, unread } = useNotifications();
+  const { open } = usePortalLocation();
+  const [kind, setKind] = useState<NotificationKind | "all">("all");
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [page, setPage] = useState(0);
+  const [data, setData] = useState<{ items: PortalNotification[]; total: number }>({
+    items: [],
+    total: 0,
+  });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    setPage(0);
+  }, [kind, unreadOnly]);
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    loadNotifications({ kind: kind === "all" ? undefined : kind, unread: unreadOnly, page })
+      .then((result) => {
+        if (!cancelled) {
+          setData(result);
+          if (page > 0 && page * 20 >= result.total)
+            setPage(Math.max(0, Math.ceil(result.total / 20) - 1));
+          setError("");
+        }
+      })
+      .catch((caught) => {
+        if (!cancelled) setError(caught.message ?? "Could not load inbox");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [kind, unreadOnly, page, refreshVersion, retry]);
+  return (
+    <>
+      <NotificationOperations />
+      <section className="portal-card rounded-[26px] p-5 sm:p-7">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-xs uppercase tracking-widest text-sky-700">Your inbox</p>
+            <h1 className="mt-2 font-serif text-3xl">Notifications</h1>
+          </div>
+          <Button variant="outline" disabled={!unread} onClick={() => void markRead()}>
+            <CheckCheck className="mr-2 h-4 w-4" />
+            Mark all read
+          </Button>
+        </div>
+        <div className="my-5 flex flex-wrap gap-3">
+          <select
+            aria-label="Notification type"
+            value={kind}
+            onChange={(e) => setKind(e.target.value as NotificationKind | "all")}
+            className="rounded-xl border bg-white p-2 text-sm"
+          >
+            <option value="all">All types</option>
+            {Object.entries(notificationLabels).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={unreadOnly}
+              onChange={(e) => setUnreadOnly(e.target.checked)}
+            />
+            Unread only
+          </label>
+        </div>
+        {error ? (
+          <p className="text-red-700">
+            {error}
+            <Button variant="ghost" onClick={() => setRetry((v) => v + 1)}>
+              Retry
+            </Button>
+          </p>
+        ) : loading ? (
+          <p className="py-8 text-slate-500">Loading notifications…</p>
+        ) : data.items.length ? (
+          <div className="divide-y">
+            {data.items.map((item) => (
+              <NotificationItem
+                key={item.id}
+                item={item}
+                onOpen={() => {
+                  open(item.target);
+                  void markRead(item.id);
+                }}
+              />
+            ))}
+          </div>
+        ) : (
+          <p className="py-10 text-center text-slate-500">
+            {unreadOnly ? "You’re all caught up." : "No notifications in this view."}
+          </p>
+        )}
+        <div className="mt-5 flex items-center justify-between border-t pt-4 text-xs text-slate-500">
+          <span>{data.total} notifications</span>
+          <div className="flex gap-2">
+            <Button
+              aria-label="Previous page"
+              variant="outline"
+              size="icon"
+              disabled={page === 0 || loading}
+              onClick={() => setPage((v) => v - 1)}
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <Button
+              aria-label="Next page"
+              variant="outline"
+              size="icon"
+              disabled={(page + 1) * 20 >= data.total || loading}
+              onClick={() => setPage((v) => v + 1)}
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      </section>
+    </>
+  );
+}

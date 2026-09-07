@@ -1,17 +1,32 @@
-import { useState, type ReactNode } from "react";
+import { NotificationBell, NotificationInbox } from "./NotificationCenter";
+import { PortalRecordDetail } from "./MonthlyReports";
+import { usePortalLocation } from "@/hooks/use-portal-location";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
   Bell,
   CheckCircle2,
+  ChevronLeft,
   ChevronDown,
-  GraduationCap,
+  KeyRound,
   LogOut,
+  Mail,
   Menu,
+  Settings2,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { toast } from "sonner";
+import auraUniversityLogo from "@/assets/aura-university-logo.png";
 import { useAuth } from "@/context/AuthProvider";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,6 +35,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 export type PortalNavItem = { id: string; label: string; icon: LucideIcon };
@@ -60,33 +77,267 @@ function PortalNavigation({
   );
 }
 
+function AccountSettingsDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { user, demoMode, changeCredentials } = useAuth();
+  const [saving, setSaving] = useState(false);
+  const [view, setView] = useState<"menu" | "email" | "password">("menu");
+
+  const closeDialog = () => {
+    setView("menu");
+    onOpenChange(false);
+  };
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) setView("menu");
+    onOpenChange(nextOpen);
+  };
+
+  const submitEmail = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+
+    setSaving(true);
+    try {
+      const result = await changeCredentials({
+        email: String(form.get("email") ?? ""),
+        currentPassword: String(form.get("currentPassword") ?? ""),
+      });
+      formElement.reset();
+      closeDialog();
+      toast.success("Email change requested", {
+        description: result.emailConfirmationRequired
+          ? "Complete the confirmation email before using your new address to sign in."
+          : "Your new email address is ready to use.",
+      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update your email");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const submitPassword = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const newPassword = String(form.get("newPassword") ?? "");
+    const confirmPassword = String(form.get("confirmPassword") ?? "");
+    if (newPassword !== confirmPassword) {
+      toast.error("New passwords do not match.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await changeCredentials({
+        email: user?.email ?? "",
+        currentPassword: String(form.get("currentPassword") ?? ""),
+        newPassword,
+      });
+      formElement.reset();
+      closeDialog();
+      toast.success("Password updated", {
+        description: "Your new password is ready to use.",
+      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update your password");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent className="rounded-[24px] sm:max-w-lg">
+        {view === "menu" && (
+          <>
+            <DialogHeader>
+              <DialogTitle className="font-serif text-2xl font-normal">
+                Account settings
+              </DialogTitle>
+              <DialogDescription>
+                Choose which sign-in credential you want to change.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="mt-3 grid gap-3">
+              <button
+                type="button"
+                onClick={() => setView("email")}
+                className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 text-left transition-colors hover:border-sky-200 hover:bg-sky-50/60"
+              >
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-sky-700">
+                  <Mail className="h-5 w-5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold text-slate-800">Change email</span>
+                  <span className="mt-1 block truncate text-xs text-slate-400">
+                    Current login: {user?.email}
+                  </span>
+                </span>
+                <ChevronDown className="h-4 w-4 -rotate-90 text-slate-300" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setView("password")}
+                className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 text-left transition-colors hover:border-sky-200 hover:bg-sky-50/60"
+              >
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-violet-100 text-violet-700">
+                  <KeyRound className="h-5 w-5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold text-slate-800">
+                    Change password
+                  </span>
+                  <span className="mt-1 block text-xs text-slate-400">
+                    Replace your current sign-in password
+                  </span>
+                </span>
+                <ChevronDown className="h-4 w-4 -rotate-90 text-slate-300" />
+              </button>
+            </div>
+          </>
+        )}
+
+        {view === "email" && (
+          <>
+            <button
+              type="button"
+              onClick={() => setView("menu")}
+              className="mb-1 inline-flex w-fit items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-900"
+            >
+              <ChevronLeft className="h-4 w-4" /> Account settings
+            </button>
+            <DialogHeader>
+              <DialogTitle className="font-serif text-2xl font-normal">Change email</DialogTitle>
+              <DialogDescription>
+                Enter your new login email and confirm the change with your current password.
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={submitEmail} className="mt-3 grid gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="account-email">New email address</Label>
+                <Input
+                  id="account-email"
+                  key={user?.email}
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  defaultValue={user?.email}
+                  className="h-11 rounded-xl border-slate-200 bg-white shadow-none"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="email-current-password">Current password</Label>
+                <Input
+                  id="email-current-password"
+                  name="currentPassword"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  className="h-11 rounded-xl border-slate-200 bg-white shadow-none"
+                />
+              </div>
+              <p className="text-[11px] leading-relaxed text-slate-400">
+                Supabase may email you a confirmation link. Your original login remains saved in
+                your protected account record.
+              </p>
+              <Button disabled={saving || demoMode} className="mt-1 h-11 rounded-xl bg-[#173c5a]">
+                <Mail className="mr-1 h-4 w-4" />
+                {demoMode ? "Unavailable in preview" : saving ? "Saving…" : "Change email"}
+              </Button>
+            </form>
+          </>
+        )}
+
+        {view === "password" && (
+          <>
+            <button
+              type="button"
+              onClick={() => setView("menu")}
+              className="mb-1 inline-flex w-fit items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-900"
+            >
+              <ChevronLeft className="h-4 w-4" /> Account settings
+            </button>
+            <DialogHeader>
+              <DialogTitle className="font-serif text-2xl font-normal">Change password</DialogTitle>
+              <DialogDescription>
+                Confirm your current password, then choose a new one with at least 8 characters.
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={submitPassword} className="mt-3 grid gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="password-current-password">Current password</Label>
+                <Input
+                  id="password-current-password"
+                  name="currentPassword"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  className="h-11 rounded-xl border-slate-200 bg-white shadow-none"
+                />
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="new-password">New password</Label>
+                  <Input
+                    id="new-password"
+                    name="newPassword"
+                    type="password"
+                    autoComplete="new-password"
+                    required
+                    minLength={8}
+                    placeholder="At least 8 characters"
+                    className="h-11 rounded-xl border-slate-200 bg-white shadow-none"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="confirm-password">Confirm password</Label>
+                  <Input
+                    id="confirm-password"
+                    name="confirmPassword"
+                    type="password"
+                    autoComplete="new-password"
+                    required
+                    minLength={8}
+                    placeholder="Repeat new password"
+                    className="h-11 rounded-xl border-slate-200 bg-white shadow-none"
+                  />
+                </div>
+              </div>
+              <p className="text-[11px] leading-relaxed text-slate-400">
+                Passwords are handled only by Supabase Auth and are never saved in portal profile
+                data.
+              </p>
+              <Button disabled={saving || demoMode} className="mt-1 h-11 rounded-xl bg-[#173c5a]">
+                <KeyRound className="mr-1 h-4 w-4" />
+                {demoMode ? "Unavailable in preview" : saving ? "Saving…" : "Change password"}
+              </Button>
+            </form>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function PortalShell({ active, onNavigate, nav, children }: PortalShellProps) {
   const { user, demoMode, signOut } = useAuth();
-  const [hasUnreadNotifications, setHasUnreadNotifications] = useState(true);
-  const notifications =
-    user?.role === "student"
-      ? [
-          { title: "Friday conversation club", meta: "Elena Rossi · 2 hours ago" },
-          { title: "Homework record updated", meta: "English B2 · Yesterday" },
-        ]
-      : [
-          { title: "2 homework exceptions recorded", meta: "English B2 · Today" },
-          { title: "Monday attendance is incomplete", meta: "English A2 · Yesterday" },
-        ];
+  const [accountSettingsOpen, setAccountSettingsOpen] = useState(false);
+  const { location } = usePortalLocation();
 
   return (
     <div className="portal-surface min-h-screen text-slate-800">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] border-r border-white/60 bg-white/35 px-5 py-6 backdrop-blur-2xl lg:flex lg:flex-col">
-        <Link to="/" className="flex items-center gap-3 px-2">
-          <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#17324b] text-white shadow-lg shadow-slate-800/10">
-            <GraduationCap className="h-5 w-5" />
-          </span>
-          <span>
-            <span className="block font-serif text-lg leading-none text-slate-900">Aura</span>
-            <span className="mt-1 block text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">
-              University
-            </span>
-          </span>
+        <Link to="/" className="flex items-center px-2 py-1">
+          <img src={auraUniversityLogo} alt="Aura" className="h-auto w-36" />
         </Link>
 
         <div className="mt-10 flex-1">
@@ -95,6 +346,15 @@ export function PortalShell({ active, onNavigate, nav, children }: PortalShellPr
           </p>
           <PortalNavigation nav={nav} active={active} onNavigate={onNavigate} />
         </div>
+
+        <button
+          type="button"
+          onClick={() => setAccountSettingsOpen(true)}
+          className="mb-3 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-500 transition-colors hover:bg-white/60 hover:text-slate-900"
+        >
+          <Settings2 className="h-[18px] w-[18px]" strokeWidth={1.8} />
+          Account settings
+        </button>
 
         <div className="rounded-2xl border border-white/70 bg-white/50 p-3">
           <div className="flex items-center gap-3">
@@ -123,16 +383,13 @@ export function PortalShell({ active, onNavigate, nav, children }: PortalShellPr
                   <SheetHeader className="sr-only">
                     <SheetTitle>Portal navigation</SheetTitle>
                   </SheetHeader>
-                  <Link to="/" className="mb-9 flex items-center gap-3">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#17324b] text-white">
-                      <GraduationCap className="h-5 w-5" />
-                    </span>
-                    <span className="font-serif text-xl">Aura University</span>
+                  <Link to="/" className="mb-9 flex items-center py-1">
+                    <img src={auraUniversityLogo} alt="Aura" className="h-auto w-36" />
                   </Link>
                   <PortalNavigation nav={nav} active={active} onNavigate={onNavigate} />
                 </SheetContent>
               </Sheet>
-              <span className="font-serif text-lg text-slate-900">Aura</span>
+              <img src={auraUniversityLogo} alt="Aura" className="h-auto w-20" />
             </div>
 
             <div className="ml-auto flex items-center gap-2">
@@ -141,62 +398,7 @@ export function PortalShell({ active, onNavigate, nav, children }: PortalShellPr
                   Preview data
                 </span>
               )}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    aria-label="Open notifications"
-                    variant="ghost"
-                    size="icon"
-                    className="relative rounded-xl bg-white/40"
-                  >
-                    <Bell className="h-[18px] w-[18px]" />
-                    {hasUnreadNotifications && (
-                      <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-sky-500" />
-                    )}
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-80 rounded-2xl p-2">
-                  <DropdownMenuLabel className="flex items-center justify-between px-3 py-2">
-                    <span>Notifications</span>
-                    <span className="text-[10px] font-medium text-sky-700">
-                      {hasUnreadNotifications ? "2 new" : "All caught up"}
-                    </span>
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  {notifications.map((notification) => (
-                    <DropdownMenuItem
-                      key={notification.title}
-                      onClick={() => {
-                        setHasUnreadNotifications(false);
-                        onNavigate("announcements");
-                      }}
-                      className="items-start gap-3 rounded-xl px-3 py-3"
-                    >
-                      <span className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sky-700">
-                        <Bell className="h-3.5 w-3.5" />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block text-xs font-medium text-slate-800">
-                          {notification.title}
-                        </span>
-                        <span className="mt-1 block text-[11px] text-slate-400">
-                          {notification.meta}
-                        </span>
-                      </span>
-                    </DropdownMenuItem>
-                  ))}
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() => {
-                      setHasUnreadNotifications(false);
-                      onNavigate("announcements");
-                    }}
-                    className="justify-center rounded-xl py-2 text-xs font-medium text-sky-700"
-                  >
-                    <CheckCircle2 className="h-4 w-4" /> View all announcements
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <NotificationBell />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button className="flex items-center gap-2 rounded-xl bg-white/45 p-1.5 pr-2 text-left hover:bg-white/70">
@@ -214,6 +416,9 @@ export function PortalShell({ active, onNavigate, nav, children }: PortalShellPr
                     </span>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => setAccountSettingsOpen(true)} className="gap-2">
+                    <Settings2 className="h-4 w-4" /> Account settings
+                  </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => void signOut()} className="gap-2">
                     <LogOut className="h-4 w-4" /> Sign out
                   </DropdownMenuItem>
@@ -233,9 +438,16 @@ export function PortalShell({ active, onNavigate, nav, children }: PortalShellPr
               <ArrowLeft className="h-3.5 w-3.5" /> Back to overview
             </button>
           )}
-          {children}
+          {active === "notifications" ? (
+            <NotificationInbox />
+          ) : location.report || location.lesson || location.announcement ? (
+            <PortalRecordDetail />
+          ) : (
+            children
+          )}
         </main>
       </div>
+      <AccountSettingsDialog open={accountSettingsOpen} onOpenChange={setAccountSettingsOpen} />
     </div>
   );
 }

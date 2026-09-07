@@ -1,10 +1,20 @@
 import { useMemo, useState } from "react";
-import { BookOpenCheck, Check, CircleAlert, MinusCircle, Sparkles } from "lucide-react";
+import { BookOpenCheck, Check, ChevronsUpDown, CircleAlert, MinusCircle } from "lucide-react";
 import { toast } from "sonner";
 import type { ClassRecord } from "@/lib/portal-data";
 import type { HomeworkRecord, HomeworkStatus } from "@/lib/portal-workflows";
 import { ExpandableDataSection } from "./ExpandableDataSection";
+import { AttendanceCalendar } from "./AttendanceCalendar";
 import { Button } from "@/components/ui/button";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 const statusMeta: Record<
   HomeworkStatus,
@@ -58,7 +68,7 @@ export function HomeworkTracker({
 }: {
   classes: ClassRecord[];
   records: HomeworkRecord[];
-  onChange: (recordIds: string[], status: HomeworkStatus) => void;
+  onChange: (recordIds: string[], status: HomeworkStatus) => Promise<void>;
   embedded?: boolean;
 }) {
   const lessonGroups = useMemo(() => {
@@ -72,8 +82,29 @@ export function HomeworkTracker({
       (a, b) => new Date(b[0].startsAt).getTime() - new Date(a[0].startsAt).getTime(),
     );
   }, [classes, records]);
+  const [selectedClassId, setSelectedClassId] = useState(classes[0]?.id ?? "");
+  const [classPickerOpen, setClassPickerOpen] = useState(false);
   const [selectedLessonId, setSelectedLessonId] = useState("");
-  const selected = lessonGroups.find((group) => group[0].lessonId === selectedLessonId);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const activeClassId = embedded ? classes[0]?.id : selectedClassId;
+  const activeClass = classes.find((classRecord) => classRecord.id === activeClassId) ?? classes[0];
+  const visibleLessonGroups = lessonGroups.filter((group) => group[0].classId === activeClass?.id);
+  const selected = visibleLessonGroups.find((group) => group[0].lessonId === selectedLessonId);
+  const selectedDayGroups = selectedDate
+    ? visibleLessonGroups.filter((group) => group[0].startsAt.slice(0, 10) === selectedDate)
+    : [];
+  const updateStatus = async (
+    recordIds: string[],
+    status: HomeworkStatus,
+    successMessage?: string,
+  ) => {
+    try {
+      await onChange(recordIds, status);
+      if (successMessage) toast.success(successMessage);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update homework");
+    }
+  };
 
   if (!lessonGroups.length) {
     return (
@@ -97,74 +128,122 @@ export function HomeworkTracker({
             Homework tracker
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-            A register is created from every scheduled lesson. Everyone starts as completed—record
-            only the exceptions after class.
+            A register is created from every scheduled lesson. Upcoming lessons are shown as
+            scheduled. Record completion exceptions after class.
           </p>
         </div>
       )}
 
-      <Panel className="mb-5 !bg-[#e5f2ee]/80">
-        <div className="flex gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
-            <Sparkles className="h-5 w-5" />
-          </span>
-          <div>
-            <p className="text-sm font-semibold text-slate-800">No setup or distribution needed</p>
-            <p className="mt-1 text-xs leading-5 text-slate-500">
-              New lesson registers default every enrolled student to completed. “No homework” can be
-              applied to the whole lesson in one click.
-            </p>
-          </div>
-        </div>
-      </Panel>
-
-      <div className="grid gap-5 xl:grid-cols-[330px_1fr]">
-        <ExpandableDataSection
-          title="Lesson registers"
-          description="Open to browse recent lessons"
-          total={lessonGroups.length}
-          initialCount={5}
-          className="h-fit"
-          renderContent={(visibleCount) => (
-            <div className="max-h-[620px] space-y-2 overflow-y-auto pt-2">
-              {lessonGroups.slice(0, visibleCount).map((group) => {
-                const lesson = group[0];
-                const exceptions = group.filter((item) => item.status !== "completed").length;
-                const isSelected = selected?.[0].lessonId === lesson.lessonId;
-                return (
-                  <button
+      <div className="grid gap-5 xl:grid-cols-[.9fr_1.1fr]">
+        <Panel className="h-fit">
+          {!embedded && (
+            <div className="mb-5 border-b border-slate-100 pb-5">
+              <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                Class
+              </p>
+              <Popover open={classPickerOpen} onOpenChange={setClassPickerOpen}>
+                <PopoverTrigger asChild>
+                  <Button
                     type="button"
-                    key={lesson.lessonId}
-                    onClick={() => setSelectedLessonId(lesson.lessonId)}
-                    className={`w-full rounded-2xl p-3 text-left transition ${isSelected ? "bg-[#173c5a] text-white" : "bg-white/60 hover:bg-white"}`}
+                    variant="outline"
+                    role="combobox"
+                    aria-expanded={classPickerOpen}
+                    className="h-11 w-full justify-between rounded-xl bg-white px-4 font-normal"
                   >
-                    <span className="block truncate text-xs font-semibold">{lesson.className}</span>
-                    <span
-                      className={`mt-1 block text-[11px] ${isSelected ? "text-sky-200" : "text-slate-400"}`}
-                    >
-                      {formatLessonDate(lesson.startsAt)}
-                    </span>
-                    <span
-                      className={`mt-2 block text-[10px] ${exceptions ? "text-amber-500" : "text-emerald-500"}`}
-                    >
-                      {exceptions
-                        ? `${exceptions} exception${exceptions === 1 ? "" : "s"}`
-                        : "Everyone completed"}
-                    </span>
-                  </button>
-                );
-              })}
+                    <span className="truncate">{activeClass?.name ?? "Choose a class"}</span>
+                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 text-slate-400" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent
+                  align="start"
+                  className="w-[var(--radix-popover-trigger-width)] p-0"
+                >
+                  <Command>
+                    <CommandInput placeholder="Search every class…" />
+                    <CommandList>
+                      <CommandEmpty>No class found.</CommandEmpty>
+                      <CommandGroup>
+                        {classes.map((classRecord) => (
+                          <CommandItem
+                            key={classRecord.id}
+                            value={`${classRecord.name} ${classRecord.level} ${classRecord.language}`}
+                            onSelect={() => {
+                              setSelectedClassId(classRecord.id);
+                              setSelectedDate(null);
+                              setSelectedLessonId("");
+                              setClassPickerOpen(false);
+                            }}
+                          >
+                            <Check
+                              className={`h-4 w-4 ${activeClass?.id === classRecord.id ? "opacity-100" : "opacity-0"}`}
+                            />
+                            <span className="min-w-0 flex-1 truncate">{classRecord.name}</span>
+                            <span className="text-[10px] text-slate-400">{classRecord.level}</span>
+                          </CommandItem>
+                        ))}
+                      </CommandGroup>
+                    </CommandList>
+                  </Command>
+                </PopoverContent>
+              </Popover>
             </div>
           )}
-        />
-
+          <div className="mb-5">
+            <p className="text-sm font-semibold">Homework calendar</p>
+            <p className="mt-1 text-xs text-slate-400">
+              Select a lesson day to review completion and record exceptions.
+            </p>
+          </div>
+          <AttendanceCalendar
+            mode="homework"
+            selectedDate={selectedDate}
+            entries={visibleLessonGroups.map((group) => ({
+              date: group[0].startsAt,
+              status:
+                Date.parse(group[0].startsAt) > Date.now()
+                  ? "scheduled"
+                  : group.every((item) => item.status === "not_assigned")
+                    ? "neutral"
+                    : group.some((item) => item.status === "incomplete" || item.status === "poor")
+                      ? "incomplete"
+                      : "complete",
+              label: `${group[0].subjectName} · ${group.filter((item) => item.status !== "completed").length} exceptions`,
+            }))}
+            onDateSelect={(date) => {
+              const dayGroups = visibleLessonGroups.filter(
+                (group) => group[0].startsAt.slice(0, 10) === date,
+              );
+              setSelectedDate(date);
+              setSelectedLessonId(dayGroups[0]?.[0].lessonId ?? "");
+            }}
+          />
+        </Panel>
         {selected ? (
           <Panel>
+            {selectedDayGroups.length > 1 && (
+              <div className="mb-4 flex flex-wrap gap-2 border-b border-slate-100 pb-4">
+                {selectedDayGroups.map((group) => (
+                  <button
+                    type="button"
+                    key={group[0].lessonId}
+                    onClick={() => setSelectedLessonId(group[0].lessonId)}
+                    className={`rounded-full px-3 py-2 text-[10px] font-semibold transition ${selectedLessonId === group[0].lessonId ? "bg-[#173c5a] text-white" : "bg-slate-100 text-slate-500"}`}
+                  >
+                    {group[0].subjectName} ·{" "}
+                    {new Date(group[0].startsAt).toLocaleTimeString("en", {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="flex flex-col gap-4 border-b border-slate-100 pb-5 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-sm font-semibold">{selected[0].className}</p>
+                <p className="text-sm font-semibold">{selected[0].subjectName}</p>
                 <p className="mt-1 text-xs text-slate-400">
-                  {formatLessonDate(selected[0].startsAt)} · {selected.length} students
+                  {selected[0].className} · {formatLessonDate(selected[0].startsAt)} ·{" "}
+                  {selected.length} students
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -172,11 +251,11 @@ export function HomeworkTracker({
                   type="button"
                   variant="outline"
                   onClick={() => {
-                    onChange(
+                    void updateStatus(
                       selected.map((item) => item.id),
                       "completed",
+                      "Everyone marked completed",
                     );
-                    toast.success("Everyone marked completed");
                   }}
                   className="rounded-full"
                 >
@@ -186,11 +265,11 @@ export function HomeworkTracker({
                   type="button"
                   variant="outline"
                   onClick={() => {
-                    onChange(
+                    void updateStatus(
                       selected.map((item) => item.id),
                       "not_assigned",
+                      "Lesson marked as no homework assigned",
                     );
-                    toast.success("Lesson marked as no homework assigned");
                   }}
                   className="rounded-full"
                 >
@@ -215,7 +294,9 @@ export function HomeworkTracker({
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{record.studentName}</p>
                       <p className="mt-0.5 text-[11px] text-slate-400">
-                        {statusMeta[record.status].label}
+                        {Date.parse(record.startsAt) > Date.now()
+                          ? "Scheduled"
+                          : statusMeta[record.status].label}
                       </p>
                     </div>
                   </div>
@@ -227,7 +308,7 @@ export function HomeworkTracker({
                           type="button"
                           key={status}
                           aria-pressed={record.status === status}
-                          onClick={() => onChange([record.id], status)}
+                          onClick={() => void updateStatus([record.id], status)}
                           className={`rounded-lg px-2.5 py-2 text-[10px] font-semibold transition-colors ${record.status === status ? option.style : "text-slate-500 hover:bg-white/70"}`}
                         >
                           {option.shortLabel}
@@ -244,7 +325,7 @@ export function HomeworkTracker({
             <div>
               <p className="text-sm font-semibold">Choose a lesson</p>
               <p className="mt-2 text-xs text-slate-400">
-                Expand the register list to update homework exceptions.
+                Select a date on the calendar to update homework exceptions.
               </p>
             </div>
           </Panel>
@@ -258,8 +339,12 @@ export function StudentHomeworkHistory({ records }: { records: HomeworkRecord[] 
   const visible = [...records].sort(
     (a, b) => new Date(b.startsAt).getTime() - new Date(a.startsAt).getTime(),
   );
-  const completed = visible.filter((item) => item.status === "completed").length;
-  const assigned = visible.filter((item) => item.status !== "not_assigned").length;
+  const completed = visible.filter(
+    (item) => item.status === "completed" && Date.parse(item.startsAt) <= Date.now(),
+  ).length;
+  const assigned = visible.filter(
+    (item) => item.status !== "not_assigned" && Date.parse(item.startsAt) <= Date.now(),
+  ).length;
   const completionRate = assigned ? Math.round((completed / assigned) * 100) : 100;
   return (
     <>
@@ -297,7 +382,10 @@ export function StudentHomeworkHistory({ records }: { records: HomeworkRecord[] 
         renderContent={(visibleCount) => (
           <div>
             {visible.slice(0, visibleCount).map((record) => {
-              const meta = statusMeta[record.status];
+              const meta =
+                Date.parse(record.startsAt) > Date.now()
+                  ? { label: "Scheduled", icon: BookOpenCheck, style: "bg-sky-50 text-sky-700" }
+                  : statusMeta[record.status];
               const Icon = meta.icon;
               return (
                 <div

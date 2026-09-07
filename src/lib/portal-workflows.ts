@@ -1,3 +1,4 @@
+import type { BillingStatus } from "./billing";
 import type { ClassRecord, StudentRecord, TeacherRecord } from "./portal-data";
 
 export type HomeworkStatus = "completed" | "incomplete" | "poor" | "not_assigned";
@@ -7,6 +8,8 @@ export type HomeworkRecord = {
   lessonId: string;
   classId: string;
   className: string;
+  subjectId: string;
+  subjectName: string;
   startsAt: string;
   studentId: string;
   studentName: string;
@@ -28,15 +31,18 @@ export type Announcement = {
 
 export type StudentBilling = {
   studentId: string;
-  lessonPrice: number;
+  defaultLessonPrice: number;
+  discountedLessonPrice: number;
+  currency: string;
   discountPercent: number;
   paidThrough: string;
-  status: "current" | "due_soon" | "overdue";
+  openingPaidThrough?: string;
+  status: BillingStatus;
 };
 
 export type TeacherPaymentTerms = {
   teacherId: string;
-  ratePerLesson: number;
+  cohortRates: Record<string, ManualPrice>;
   nextPayDate: string;
   status: "active" | "on_hold";
 };
@@ -46,11 +52,54 @@ export type LessonEarning = {
   teacherId: string;
   classId: string;
   className: string;
+  subjectId: string;
+  subjectName: string;
+  teachingAssignmentId: string;
   startsAt: string;
   durationMinutes: number;
   amount: number;
+  currency: string;
   status: "earned" | "paid" | "scheduled" | "cancelled";
 };
+
+export type ManualPrice = {
+  amount: number;
+  currency: string;
+};
+
+export function formatManualPrice(price: ManualPrice) {
+  const amount = new Intl.NumberFormat("en-US", {
+    maximumFractionDigits: 2,
+  }).format(price.amount);
+  return [price.currency.trim(), amount].filter(Boolean).join(" ");
+}
+
+export function parseManualPrice(value: string): ManualPrice | null {
+  const trimmed = value.trim();
+  const match = trimmed.match(/-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?/);
+  if (!match) return null;
+  const amount = Number(match[0].replaceAll(",", ""));
+  const currency =
+    `${trimmed.slice(0, match.index)} ${trimmed.slice((match.index ?? 0) + match[0].length)}`
+      .trim()
+      .replace(/\s+/g, " ");
+  if (!Number.isFinite(amount) || amount < 0 || !currency) return null;
+  return { amount, currency };
+}
+
+export function formatPriceTotals(prices: ManualPrice[]) {
+  const totals = new Map<string, { amount: number; currency: string }>();
+  prices.forEach(({ amount, currency }) => {
+    const label = currency.trim();
+    const key = label.toLocaleLowerCase();
+    const current = totals.get(key);
+    totals.set(key, {
+      amount: (current?.amount ?? 0) + amount,
+      currency: current?.currency ?? label,
+    });
+  });
+  return [...totals.values()].map(formatManualPrice).join(" · ");
+}
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
@@ -76,32 +125,36 @@ export function createHomeworkRecords(
 ): HomeworkRecord[] {
   const records: HomeworkRecord[] = [];
   classes.forEach((classRecord) => {
-    const classStudents = students.filter((student) => student.classId === classRecord.id);
-    classRecord.scheduleSlots.forEach((slot) => {
-      recentDatesForDay(slot.dayOfWeek, 3, referenceDate).forEach((date) => {
-        const dateKey = localDateKey(date);
-        const lessonId = `homework-${classRecord.id}-${slot.id}-${dateKey}`;
-        classStudents.forEach((student) => {
-          let status: HomeworkStatus = "completed";
-          if (
-            student.id === "s2" &&
-            records.filter((record) => record.studentId === "s2").length === 0
-          )
-            status = "incomplete";
-          if (
-            student.id === "s3" &&
-            records.filter((record) => record.studentId === "s3").length === 1
-          )
-            status = "poor";
-          records.push({
-            id: `${lessonId}-${student.id}`,
-            lessonId,
-            classId: classRecord.id,
-            className: classRecord.name,
-            startsAt: `${dateKey}T${slot.startTime}:00`,
-            studentId: student.id,
-            studentName: student.name,
-            status,
+    const classStudents = students.filter((student) => student.cohortIds.includes(classRecord.id));
+    classRecord.subjects.forEach((subject) => {
+      subject.scheduleSlots.forEach((slot) => {
+        recentDatesForDay(slot.dayOfWeek, 3, referenceDate).forEach((date) => {
+          const dateKey = localDateKey(date);
+          const lessonId = `homework-${classRecord.id}-${subject.id}-${slot.id}-${dateKey}`;
+          classStudents.forEach((student) => {
+            let status: HomeworkStatus = "completed";
+            if (
+              student.id === "s2" &&
+              records.filter((record) => record.studentId === "s2").length === 0
+            )
+              status = "incomplete";
+            if (
+              student.id === "s3" &&
+              records.filter((record) => record.studentId === "s3").length === 1
+            )
+              status = "poor";
+            records.push({
+              id: `${lessonId}-${student.id}`,
+              lessonId,
+              classId: classRecord.id,
+              className: classRecord.name,
+              subjectId: subject.id,
+              subjectName: subject.name,
+              startsAt: `${dateKey}T${slot.startTime}:00`,
+              studentId: student.id,
+              studentName: student.name,
+              status,
+            });
           });
         });
       });
@@ -151,19 +204,15 @@ export function loadAnnouncements() {
   }
 }
 
-export function storeAnnouncements(announcements: Announcement[]) {
-  if (typeof window !== "undefined") {
-    window.localStorage.setItem(ANNOUNCEMENT_STORAGE_KEY, JSON.stringify(announcements));
-  }
-}
-
 export function createStudentBilling(students: StudentRecord[]): StudentBilling[] {
   return students.map((student, index) => {
     const parsedPaidThrough = new Date(student.paidThrough);
     return {
       studentId: student.id,
-      lessonPrice: index === 0 ? 28 : 33,
-      discountPercent: index === 0 ? 15 : 0,
+      defaultLessonPrice: 33,
+      discountedLessonPrice: index === 0 ? 28 : 33,
+      currency: "USD",
+      discountPercent: index === 0 ? Math.ceil((1 - 28 / 33) * 100) : 0,
       paidThrough: Number.isNaN(parsedPaidThrough.getTime())
         ? new Date().toISOString().slice(0, 10)
         : localDateKey(parsedPaidThrough),
@@ -172,10 +221,33 @@ export function createStudentBilling(students: StudentRecord[]): StudentBilling[
   });
 }
 
-export function createTeacherPaymentTerms(teachers: TeacherRecord[]): TeacherPaymentTerms[] {
+export function createTeacherPaymentTerms(
+  teachers: TeacherRecord[],
+  classes: ClassRecord[],
+): TeacherPaymentTerms[] {
   return teachers.map((teacher, index) => ({
     teacherId: teacher.id,
-    ratePerLesson: index === 0 ? 52 : index === 1 ? 48 : 45,
+    cohortRates: Object.fromEntries(
+      classes
+        .filter((classRecord) => classRecord.teacherIds.includes(teacher.id))
+        .map((classRecord, classIndex) => {
+          const legacyRate = classRecord.subjects
+            .flatMap((subject) => subject.assignments)
+            .find(
+              (assignment) =>
+                assignment.teacherId === teacher.id &&
+                assignment.status === "active" &&
+                assignment.role === "lead",
+            )?.hourlyRate;
+          return [
+            classRecord.id,
+            {
+              amount: legacyRate || (index === 0 ? 52 : index === 1 ? 48 : 45) + classIndex * 3,
+              currency: "USD",
+            },
+          ];
+        }),
+    ),
     nextPayDate: "2026-09-30",
     status: teacher.status === "active" ? "active" : "on_hold",
   }));
@@ -189,42 +261,55 @@ export function createLessonEarnings(
 ): LessonEarning[] {
   const result: LessonEarning[] = [];
   classes.forEach((classRecord) => {
-    const teacher = teachers.find((item) => item.name === classRecord.teacher);
-    if (!teacher) return;
-    const rate = terms.find((item) => item.teacherId === teacher.id)?.ratePerLesson ?? 0;
-    classRecord.scheduleSlots.forEach((slot) => {
-      recentDatesForDay(slot.dayOfWeek, 4, referenceDate).forEach((date, index) => {
-        const dateKey = localDateKey(date);
-        const startsAt = `${dateKey}T${slot.startTime}:00`;
-        const isUpcoming = new Date(startsAt).getTime() > referenceDate.getTime();
-        const isMixedCancellation =
-          teacher.id === "t1" &&
-          classRecord.id === "class-c1" &&
-          date.getDay() === 3 &&
-          index === 0;
-        const isFullCancellation =
-          teacher.id === "t1" &&
-          classRecord.id === "class-c1" &&
-          date.getDay() === 2 &&
-          index === 0;
-        const status: LessonEarning["status"] =
-          isMixedCancellation || isFullCancellation
-            ? "cancelled"
-            : isUpcoming
-              ? "scheduled"
-              : index >= 2
-                ? "paid"
-                : "earned";
-        result.push({
-          id: `earning-${classRecord.id}-${slot.id}-${dateKey}`,
-          teacherId: teacher.id,
-          classId: classRecord.id,
-          className: classRecord.name,
-          startsAt,
-          durationMinutes: slot.durationMinutes,
-          amount:
-            status === "cancelled" ? 0 : Math.round(rate * (slot.durationMinutes / 60) * 100) / 100,
-          status,
+    classRecord.subjects.forEach((subject) => {
+      subject.scheduleSlots.forEach((slot) => {
+        const assignment =
+          subject.assignments.find((item) => item.id === slot.teachingAssignmentId) ??
+          subject.assignments.find((item) => item.role === "lead" && item.status === "active");
+        const teacher = teachers.find((item) => item.id === assignment?.teacherId);
+        if (!teacher || !assignment) return;
+        const rate = terms.find((item) => item.teacherId === teacher.id)?.cohortRates[
+          classRecord.id
+        ] ?? { amount: assignment.hourlyRate, currency: "USD" };
+        recentDatesForDay(slot.dayOfWeek, 4, referenceDate).forEach((date, index) => {
+          const dateKey = localDateKey(date);
+          const startsAt = `${dateKey}T${slot.startTime}:00`;
+          const isUpcoming = new Date(startsAt).getTime() > referenceDate.getTime();
+          const isMixedCancellation =
+            teacher.id === "t1" &&
+            classRecord.id === "class-c1" &&
+            date.getDay() === 3 &&
+            index === 0;
+          const isFullCancellation =
+            teacher.id === "t3" &&
+            classRecord.id === "class-c1" &&
+            date.getDay() === 2 &&
+            index === 0;
+          const status: LessonEarning["status"] =
+            isMixedCancellation || isFullCancellation
+              ? "cancelled"
+              : isUpcoming
+                ? "scheduled"
+                : index >= 2
+                  ? "paid"
+                  : "earned";
+          result.push({
+            id: `earning-${classRecord.id}-${subject.id}-${slot.id}-${dateKey}-${teacher.id}`,
+            teacherId: teacher.id,
+            classId: classRecord.id,
+            className: classRecord.name,
+            subjectId: subject.id,
+            subjectName: subject.name,
+            teachingAssignmentId: assignment.id,
+            startsAt,
+            durationMinutes: slot.durationMinutes,
+            amount:
+              status === "cancelled"
+                ? 0
+                : Math.round(rate.amount * (slot.durationMinutes / 60) * 100) / 100,
+            currency: rate.currency,
+            status,
+          });
         });
       });
     });

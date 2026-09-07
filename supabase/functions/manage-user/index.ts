@@ -6,14 +6,12 @@ const corsHeaders = {
 };
 
 type RequestBody = {
-  action: "create" | "update";
+  action: "create" | "update" | "delete";
   userId?: string;
   role?: "student" | "teacher";
-  fullName: string;
-  email: string;
+  fullName?: string;
+  email?: string;
   password?: string;
-  classId?: string;
-  specialty?: string;
   status?: "active" | "paused" | "invited";
 };
 
@@ -61,11 +59,13 @@ Deno.serve(async (request) => {
   }
 
   const canManageRole = (targetRole: "student" | "teacher") =>
-    caller.role === "admin" || (caller.role === "teacher" && targetRole === "student");
+    caller.role === "admin" && (targetRole === "student" || targetRole === "teacher");
 
   if (body.action === "create") {
     if (!body.role || !canManageRole(body.role))
       return response({ error: "You cannot create this account type" }, 403);
+    if (!body.fullName?.trim() || !body.email?.trim())
+      return response({ error: "Full name and email are required" }, 400);
     if (!body.password || body.password.length < 8)
       return response({ error: "Password must contain at least 8 characters" }, 400);
 
@@ -74,32 +74,15 @@ Deno.serve(async (request) => {
       password: body.password,
       email_confirm: true,
       app_metadata: { role: body.role },
-      user_metadata: { full_name: body.fullName.trim(), specialty: body.specialty?.trim() ?? "" },
+      user_metadata: { full_name: body.fullName.trim() },
     });
     if (error || !data.user)
       return response({ error: error?.message ?? "Could not create user" }, 400);
 
     if (body.role === "student") {
-      await adminClient.from("billing_accounts").insert({ student_id: data.user.id });
-      if (body.classId) {
-        const { data: managedClass } = await adminClient
-          .from("classes")
-          .select("teacher_id,class_teachers(teacher_id)")
-          .eq("id", body.classId)
-          .single();
-        const teacherParticipates =
-          managedClass?.teacher_id === authData.user.id ||
-          managedClass?.class_teachers?.some(
-            (membership: { teacher_id: string }) => membership.teacher_id === authData.user.id,
-          );
-        if (caller.role !== "admin" && !teacherParticipates) {
-          await adminClient.auth.admin.deleteUser(data.user.id);
-          return response({ error: "You can only add students to your own classes" }, 403);
-        }
-        await adminClient
-          .from("class_enrollments")
-          .insert({ class_id: body.classId, student_id: data.user.id });
-      }
+      await adminClient
+        .from("billing_accounts")
+        .upsert({ student_id: data.user.id }, { onConflict: "student_id" });
     }
 
     return response({ user: { id: data.user.id, email: data.user.email } }, 201);
@@ -107,6 +90,10 @@ Deno.serve(async (request) => {
 
   if (body.action === "update") {
     if (!body.userId) return response({ error: "userId is required" }, 400);
+    if (!body.fullName?.trim() || !body.email?.trim())
+      return response({ error: "Full name and email are required" }, 400);
+    if (body.password && body.password.length < 8)
+      return response({ error: "Password must contain at least 8 characters" }, 400);
     const { data: target } = await adminClient
       .from("profiles")
       .select("role")
@@ -114,46 +101,42 @@ Deno.serve(async (request) => {
       .single();
     if (!target || !canManageRole(target.role))
       return response({ error: "You cannot update this account" }, 403);
-
-    if (caller.role === "teacher") {
-      const { data: memberships } = await adminClient
-        .from("class_enrollments")
-        .select("classes!inner(teacher_id,class_teachers(teacher_id))")
-        .eq("student_id", body.userId);
-      const typedMemberships = memberships as unknown as
-        | {
-            classes: {
-              teacher_id: string;
-              class_teachers: { teacher_id: string }[];
-            } | null;
-          }[]
-        | null;
-      const manageable = typedMemberships?.some(
-        (membership) =>
-          membership.classes?.teacher_id === authData.user.id ||
-          membership.classes?.class_teachers.some(
-            (teacher) => teacher.teacher_id === authData.user.id,
-          ),
-      );
-      if (!manageable)
-        return response({ error: "This student is not in one of your classes" }, 403);
-    }
-
     const { error } = await adminClient.auth.admin.updateUserById(body.userId, {
       email: body.email.trim().toLowerCase(),
-      user_metadata: { full_name: body.fullName.trim(), specialty: body.specialty?.trim() ?? "" },
+      user_metadata: { full_name: body.fullName.trim() },
+      ...(body.password ? { password: body.password } : {}),
+      ...(body.status === "paused"
+        ? { ban_duration: "876000h" }
+        : body.status === "active"
+          ? { ban_duration: "none" as const }
+          : {}),
     });
     if (error) return response({ error: error.message }, 400);
-    await adminClient
+    const { error: profileError } = await adminClient
       .from("profiles")
       .update({
         full_name: body.fullName.trim(),
         email: body.email.trim().toLowerCase(),
-        specialty: body.specialty?.trim() || null,
         status: body.status,
       })
       .eq("id", body.userId);
+    if (profileError) return response({ error: profileError.message }, 400);
     return response({ user: { id: body.userId, email: body.email } });
+  }
+
+  if (body.action === "delete") {
+    if (!body.userId) return response({ error: "userId is required" }, 400);
+    const { data: target, error: targetError } = await adminClient
+      .from("profiles")
+      .select("role")
+      .eq("id", body.userId)
+      .single();
+    if (targetError || !target || !canManageRole(target.role))
+      return response({ error: "You cannot delete this account" }, 403);
+
+    const { error } = await adminClient.auth.admin.deleteUser(body.userId);
+    if (error) return response({ error: error.message }, 400);
+    return response({ deleted: true, userId: body.userId });
   }
 
   return response({ error: "Unsupported action" }, 400);

@@ -2,7 +2,12 @@ import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { AttendanceStatus } from "@/lib/portal-data";
 
-export type CalendarAttendanceStatus = AttendanceStatus | "complete" | "incomplete";
+export type CalendarAttendanceStatus =
+  | AttendanceStatus
+  | "scheduled"
+  | "complete"
+  | "incomplete"
+  | "neutral";
 
 export type CalendarAttendanceEntry = {
   date: string;
@@ -11,21 +16,25 @@ export type CalendarAttendanceEntry = {
 };
 
 const statusTone: Record<CalendarAttendanceStatus, string> = {
+  scheduled: "border border-sky-200 bg-sky-50 text-sky-700",
   present: "bg-emerald-500 text-white",
   late: "bg-amber-400 text-white",
   absent: "bg-red-500 text-white",
   excused: "bg-sky-500 text-white",
   complete: "bg-emerald-500 text-white",
   incomplete: "bg-amber-400 text-white",
+  neutral: "bg-slate-400 text-white",
 };
 
 const statusDot: Record<CalendarAttendanceStatus, string> = {
+  scheduled: "bg-sky-200",
   present: "bg-emerald-500",
   late: "bg-amber-400",
   absent: "bg-red-500",
   excused: "bg-sky-500",
   complete: "bg-emerald-500",
   incomplete: "bg-amber-400",
+  neutral: "bg-slate-400",
 };
 
 function dateKey(date: Date) {
@@ -48,12 +57,25 @@ export function AttendanceCalendar({
   entries,
   mode = "student",
   onDateSelect,
+  selectedDate,
 }: {
   entries: CalendarAttendanceEntry[];
-  mode?: "student" | "teacher";
+  mode?: "student" | "teacher" | "homework";
   onDateSelect?: (date: string) => void;
+  selectedDate?: string | null;
 }) {
-  const initialMonth = entries.length ? dateFromKey(entries[0].date) : new Date();
+  const now = new Date();
+  const currentMonthKey = dateKey(now).slice(0, 7);
+  const nextEntry = [...entries]
+    .filter((entry) => Date.parse(entry.date) >= now.getTime())
+    .sort((a, b) => a.date.localeCompare(b.date))[0];
+  const initialMonth = entries.some((entry) => entry.date.startsWith(currentMonthKey))
+    ? now
+    : nextEntry
+      ? dateFromKey(nextEntry.date)
+      : entries.length
+        ? dateFromKey(entries[0].date)
+        : now;
   const [month, setMonth] = useState(
     new Date(initialMonth.getFullYear(), initialMonth.getMonth(), 1),
   );
@@ -65,7 +87,9 @@ export function AttendanceCalendar({
     });
     return result;
   }, [entries]);
-  const firstCell = new Date(month.getFullYear(), month.getMonth(), 1 - month.getDay());
+  const firstOfMonth = new Date(month.getFullYear(), month.getMonth(), 1);
+  const daysSinceMonday = (firstOfMonth.getDay() + 6) % 7;
+  const firstCell = new Date(month.getFullYear(), month.getMonth(), 1 - daysSinceMonday);
   const days = Array.from({ length: 42 }, (_, index) => {
     const day = new Date(firstCell);
     day.setDate(firstCell.getDate() + index);
@@ -73,8 +97,10 @@ export function AttendanceCalendar({
   });
   const legend =
     mode === "student"
-      ? (["present", "late", "absent", "excused"] as CalendarAttendanceStatus[])
-      : (["complete", "incomplete"] as CalendarAttendanceStatus[]);
+      ? (["present", "late", "absent", "excused", "scheduled"] as CalendarAttendanceStatus[])
+      : mode === "homework"
+        ? (["complete", "incomplete", "neutral", "scheduled"] as CalendarAttendanceStatus[])
+        : (["complete", "incomplete", "scheduled"] as CalendarAttendanceStatus[]);
 
   return (
     <div>
@@ -100,7 +126,7 @@ export function AttendanceCalendar({
         </button>
       </div>
       <div className="grid grid-cols-7 gap-1.5 text-center">
-        {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
+        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
           <span key={day} className="pb-2 text-[10px] font-semibold uppercase text-slate-400">
             {day}
           </span>
@@ -120,7 +146,7 @@ export function AttendanceCalendar({
               title={dayEntries.map((entry) => entry.label ?? entry.status).join(" · ")}
               className={`relative mx-auto flex h-9 w-9 items-center justify-center rounded-xl text-xs transition ${
                 primary
-                  ? `${statusTone[primary.status]} shadow-sm hover:-translate-y-0.5`
+                  ? `${statusTone[primary.status]} shadow-sm hover:-translate-y-0.5 ${selectedDate === key ? "ring-2 ring-[#173c5a] ring-offset-2" : ""}`
                   : inMonth
                     ? "text-slate-600"
                     : "text-slate-300"
@@ -143,7 +169,13 @@ export function AttendanceCalendar({
             className="flex items-center gap-2 text-[11px] capitalize text-slate-500"
           >
             <span className={`h-2 w-2 rounded-full ${statusDot[status]}`} />
-            {status === "incomplete" ? "Needs marking" : status}
+            {status === "incomplete"
+              ? mode === "homework"
+                ? "Exceptions"
+                : "Needs marking"
+              : status === "neutral"
+                ? "No homework"
+                : status}
           </span>
         ))}
       </div>
