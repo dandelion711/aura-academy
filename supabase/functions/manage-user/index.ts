@@ -79,6 +79,30 @@ Deno.serve(async (request) => {
     if (error || !data.user)
       return response({ error: error?.message ?? "Could not create user" }, 400);
 
+    // `handle_new_user` normally copies this role from Auth metadata. Persist it
+    // explicitly as well: an older or misconfigured trigger defaults profiles to
+    // `student`, which would put a newly-created teacher in the student directory.
+    const { data: profile, error: profileError } = await adminClient
+      .from("profiles")
+      .update({
+        role: body.role,
+        full_name: body.fullName.trim(),
+        email: body.email.trim().toLowerCase(),
+        status: "active",
+      })
+      .eq("id", data.user.id)
+      .select("id, role")
+      .single();
+    if (profileError || !profile || profile.role !== body.role) {
+      // Do not leave an account that the administrator cannot find in the
+      // requested directory if profile provisioning failed.
+      await adminClient.auth.admin.deleteUser(data.user.id);
+      return response(
+        { error: profileError?.message ?? "Could not assign the requested account role" },
+        500,
+      );
+    }
+
     if (body.role === "student") {
       await adminClient
         .from("billing_accounts")
