@@ -1,4 +1,5 @@
-import { billingStatus } from "./billing";
+import { mapBillingAccount, type BillingAccountRow, type LessonCoverage } from "./billing";
+import { isMissingSchema, notificationErrorMessage } from "./notification-schema";
 import type { MonthlyReportVersion } from "./notifications";
 import { canUseSupabase, supabase } from "./supabase";
 import {
@@ -83,13 +84,7 @@ type StudentRow = {
   email: string;
   status: string;
   class_enrollments: { class_id: string; status: string; classes: { level: string } | null }[];
-  billing_accounts: {
-    default_lesson_price: number;
-    discounted_lesson_price: number;
-    discount_percent: number;
-    currency: string;
-    paid_through: string | null;
-  }[];
+  billing_accounts: BillingAccountRow | BillingAccountRow[] | null;
 };
 
 type TeacherRow = {
@@ -200,6 +195,7 @@ export type StudentPortalData = {
   announcements: Announcement[];
   billing: StudentBilling | null;
   payments: StudentPayment[];
+  lessonCoverage: LessonCoverage[];
   exams: StudentExamResult[];
   certificates: StudentCertificate[];
 };
@@ -448,19 +444,114 @@ export async function saveTeacherPaymentProfile(terms: TeacherPaymentTerms) {
   if (error) throw error;
 }
 
-export async function saveStudentBilling(billing: StudentBilling) {
-  if (!canUseSupabase() || !supabase) return;
-  const { error } = await supabase.from("billing_accounts").upsert(
-    {
-      student_id: billing.studentId,
+export async function saveStudentBilling(billing: StudentBilling): Promise<StudentBilling> {
+  if (!canUseSupabase() || !supabase) return billing;
+  const { data, error } = await supabase
+    .from("billing_accounts")
+    .update({
       price_per_lesson: billing.defaultLessonPrice,
       default_lesson_price: billing.defaultLessonPrice,
       discounted_lesson_price: billing.discountedLessonPrice,
-      currency: billing.currency,
-      paid_through: billing.paidThrough || null,
+      currency: billing.currency.trim(),
       updated_at: new Date().toISOString(),
+    })
+    .eq("student_id", billing.studentId)
+    .select("student_id")
+    .single();
+  if (error) throw error;
+  // Reload after the database triggers have finished calculating coverage.
+  return (await loadStudentBillingDetails(data.student_id)).billing;
+}
+
+export type StudentBillingDetails = {
+  billing: StudentBilling;
+  payments: StudentPayment[];
+  lessons: LessonCoverage[];
+};
+
+export async function loadStudentBillingDetails(studentId: string): Promise<StudentBillingDetails> {
+  if (!canUseSupabase() || !supabase) throw new Error("Billing is unavailable in this session");
+  const [account, payments, lessons] = await Promise.all([
+    supabase.from("billing_accounts").select("*").eq("student_id", studentId).single(),
+    loadStudentPayments(studentId),
+    loadLessonCoverage(studentId),
+  ]);
+  if (account.error) throw account.error;
+  return {
+    billing: mapBillingAccount(studentId, account.data),
+    payments,
+    lessons,
+  };
+}
+
+export async function loadStudentPayments(studentId: string): Promise<StudentPayment[]> {
+  if (!canUseSupabase() || !supabase) return [];
+  const payments: StudentPayment[] = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await supabase
+      .from("payments")
+      .select("id,amount,currency,description,paid_at")
+      .eq("student_id", studentId)
+      .order("paid_at", { ascending: false })
+      .order("id")
+      .range(offset, offset + 499);
+    if (error) throw error;
+    payments.push(
+      ...(data ?? []).map((row) => ({
+        id: row.id,
+        amount: Number(row.amount),
+        currency: row.currency,
+        description: row.description,
+        paidAt: row.paid_at,
+      })),
+    );
+    if (!data || data.length < 500) return payments;
+  }
+}
+
+export async function loadLessonCoverage(studentId: string): Promise<LessonCoverage[]> {
+  if (!canUseSupabase() || !supabase) return [];
+  // Page explicitly: billing must not silently stop at the Data API's row limit.
+  const rows: LessonCoverage[] = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await supabase
+      .from("student_lesson_coverage")
+      .select(
+        "lesson_id,class_name,title,starts_at,currency,lesson_price,amount_paid,coverage_status",
+      )
+      .eq("student_id", studentId)
+      .order("starts_at")
+      .order("lesson_id")
+      .range(offset, offset + 499);
+    if (error) throw error;
+    rows.push(
+      ...(data ?? []).map((row) => ({
+        lessonId: row.lesson_id,
+        className: row.class_name,
+        title: row.title,
+        startsAt: row.starts_at,
+        currency: row.currency,
+        lessonPrice: row.lesson_price === null ? null : Number(row.lesson_price),
+        amountPaid: Number(row.amount_paid),
+        status: row.coverage_status as LessonCoverage["status"],
+      })),
+    );
+    if (!data || data.length < 500) return rows;
+  }
+}
+
+export async function recordStudentPayment(studentId: string, payment: StudentPayment) {
+  if (!canUseSupabase() || !supabase) return;
+  const { error } = await supabase.from("payments").upsert(
+    {
+      id: payment.id,
+      student_id: studentId,
+      amount: payment.amount,
+      currency: payment.currency,
+      description: payment.description,
+      paid_at: payment.paidAt,
     },
-    { onConflict: "student_id" },
+    { onConflict: "id", ignoreDuplicates: true },
   );
   if (error) throw error;
 }
@@ -527,7 +618,7 @@ export async function saveMonthlyClasswork(
     p_note: note,
     p_submit: submit,
   });
-  if (error) throw error;
+  if (error) throw new Error(notificationErrorMessage(error));
 }
 
 export async function saveHomeworkStatuses(
@@ -584,7 +675,7 @@ export async function loadStaffData() {
     supabase
       .from("profiles")
       .select(
-        "id,full_name,email,status,class_enrollments(class_id,status,classes(level)),billing_accounts(default_lesson_price,discounted_lesson_price,discount_percent,currency,paid_through)",
+        "id,full_name,email,status,class_enrollments(class_id,status,classes(level)),billing_accounts(default_lesson_price,discounted_lesson_price,discount_percent,currency,paid_through,opening_paid_through)",
       )
       .eq("role", "student"),
     supabase
@@ -597,11 +688,8 @@ export async function loadStaffData() {
         "lesson_id,class_id,class_name,level,lesson_title,starts_at,duration_minutes,student_id,student_name,status",
       )
       .order("starts_at", { ascending: false }),
-    supabase
-      .from("subject_performance")
-      .select(
-        "class_subject_id,student_id,period_start,score,note,submitted_at,class_subjects(class_id)",
-      ),
+    // Submission metadata is optional until the notification migration is applied.
+    supabase.from("subject_performance").select("*,class_subjects(class_id)"),
     supabase.from("teacher_payment_profiles").select("teacher_id,next_pay_date,status"),
     supabase
       .from("cohort_teacher_payment_rates")
@@ -662,22 +750,10 @@ export async function loadStaffData() {
         .map((membership) => membership.classes?.level)
         .filter(Boolean)
         .join(" · ") || "—",
-    paidThrough: row.billing_accounts?.[0]?.paid_through ?? "Not set",
+    paidThrough: mapBillingAccount(row.id, row.billing_accounts).paidThrough || "Not set",
     status: row.status === "paused" ? "paused" : "active",
   }));
-  const studentBilling: StudentBilling[] = studentRows.map((row) => {
-    const account = row.billing_accounts?.[0];
-    const paidThrough = account?.paid_through ?? "";
-    return {
-      studentId: row.id,
-      defaultLessonPrice: Number(account?.default_lesson_price ?? 0),
-      discountedLessonPrice: Number(account?.discounted_lesson_price ?? 0),
-      currency: account?.currency ?? "USD",
-      discountPercent: Number(account?.discount_percent ?? 0),
-      paidThrough,
-      status: billingStatus(paidThrough),
-    };
-  });
+  const studentBilling = studentRows.map((row) => mapBillingAccount(row.id, row.billing_accounts));
   const teachers: TeacherRecord[] = teacherRows.map((row) => {
     const cohortIds = (row.class_teachers ?? [])
       .filter((membership) => membership.status === "active")
@@ -836,7 +912,13 @@ export async function loadStudentData(studentId: string): Promise<StudentPortalD
     supabase
       .from("monthly_report_versions")
       .select("id,report_id,revision,snapshot,published_at")
-      .order("revision", { ascending: false }),
+      .order("revision", { ascending: false })
+      .then((response) =>
+        // Keep the portal usable before rollout without exposing raw evaluation drafts.
+        isMissingSchema(response.error, "monthly_report_versions")
+          ? { ...response, data: [], error: null }
+          : response,
+      ),
     supabase
       .from("announcements")
       .select("id,audience,title,body,author_name,published_at,class_id,classes(name)")
@@ -845,15 +927,11 @@ export async function loadStudentData(studentId: string): Promise<StudentPortalD
     supabase
       .from("billing_accounts")
       .select(
-        "student_id,default_lesson_price,discounted_lesson_price,discount_percent,currency,paid_through",
+        "student_id,default_lesson_price,discounted_lesson_price,discount_percent,currency,paid_through,opening_paid_through",
       )
       .eq("student_id", studentId)
       .maybeSingle(),
-    supabase
-      .from("payments")
-      .select("id,amount,currency,description,paid_at")
-      .eq("student_id", studentId)
-      .order("paid_at", { ascending: false }),
+    loadStudentPayments(studentId),
     supabase
       .from("exam_results")
       .select("id,title,score,grade,taken_on,classes(name)")
@@ -873,7 +951,6 @@ export async function loadStudentData(studentId: string): Promise<StudentPortalD
     performanceResponse.error ??
     announcementResponse.error ??
     billingResponse.error ??
-    paymentResponse.error ??
     examResponse.error ??
     certificateResponse.error;
   if (error) throw error;
@@ -957,31 +1034,9 @@ export async function loadStudentData(studentId: string): Promise<StudentPortalD
     classId: row.class_id ?? undefined,
     className: row.classes?.name ?? "All students",
   }));
-  const billingRow = billingResponse.data as null | {
-    default_lesson_price: number;
-    discounted_lesson_price: number;
-    discount_percent: number;
-    currency: string;
-    paid_through: string | null;
-  };
-  const billing = billingRow
-    ? {
-        studentId,
-        defaultLessonPrice: Number(billingRow.default_lesson_price),
-        discountedLessonPrice: Number(billingRow.discounted_lesson_price),
-        discountPercent: Number(billingRow.discount_percent),
-        currency: billingRow.currency,
-        paidThrough: billingRow.paid_through ?? "",
-        status: billingStatus(billingRow.paid_through),
-      }
-    : null;
-  const payments: StudentPayment[] = (paymentResponse.data ?? []).map((row) => ({
-    id: row.id,
-    amount: Number(row.amount),
-    currency: row.currency,
-    description: row.description,
-    paidAt: row.paid_at,
-  }));
+  const billing = billingResponse.data ? mapBillingAccount(studentId, billingResponse.data) : null;
+  const lessonCoverage = await loadLessonCoverage(studentId);
+  const payments = paymentResponse;
   const exams: StudentExamResult[] = (examResponse.data ?? []).map((raw) => {
     const row = raw as unknown as {
       id: string;
@@ -1025,6 +1080,7 @@ export async function loadStudentData(studentId: string): Promise<StudentPortalD
     announcements,
     billing,
     payments,
+    lessonCoverage,
     exams,
     certificates,
   };

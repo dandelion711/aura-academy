@@ -36,6 +36,7 @@ export type StudentBilling = {
   currency: string;
   discountPercent: number;
   paidThrough: string;
+  openingPaidThrough?: string;
   status: BillingStatus;
 };
 

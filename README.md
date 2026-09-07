@@ -106,3 +106,34 @@ for the SQL suites. `supabase/tests/notification_delivery_test.sql` exercises pu
 revisions, audience isolation, read receipts, homework transitions, reminder timing, catch-up,
 and access control using temporary fixture users in a rolled-back transaction. Actual concurrent
 sessions and hosted Cron/Realtime transport should additionally be verified during rollout.
+
+## Student billing
+
+Admins set a standard lesson price and a discounted lesson price in **Payments → Student billing**.
+The **Payments** button records a receipt (amount, payment date, and optional reference) and shows
+payment history, lesson allocation, outstanding charges for started lessons, and unallocated credit.
+The same coverage and history are visible in the student's Billing page. Billing dates use Asia/Dubai.
+
+The database allocates payments oldest lesson first across all enrolled cohorts. Every scheduled or
+completed lesson costs one lesson price regardless of duration or attendance; cancelled lessons cost
+nothing. Partial payments combine, and excess money remains credit until more lessons are scheduled.
+A date is paid through only when all lessons on that date and earlier dates are fully covered. The
+calculation uses actual lesson records, so it never projects coverage beyond the generated schedule.
+Lesson changes, payment changes, enrollment pauses/resumptions, and price changes refresh coverage.
+Completed enrollment pauses are retained so resuming does not introduce charges for the gap.
+
+Prices are snapshotted per lesson. Started, paid, and partially paid lessons keep their price; future
+unpaid lessons use the updated rate. An unset standard price does not create free tuition. A positive
+standard price with a zero discounted price explicitly represents a full scholarship. Receipt IDs
+make retries idempotent. Payments must be positive, use the account currency, and have a date no later
+than today. The account currency cannot change after receipts or priced past lessons exist.
+
+The automatic billing migration preserves previously acknowledged dates as read-only
+`opening_paid_through` coverage, clearly labeled in the admin details, without inventing receipts.
+The migration and matching frontend must be deployed together: admins can no longer write
+`paid_through` directly. Student lesson charges are readable only by that student and admins;
+only private database triggers may write them. Existing payment reminders consume the calculated date.
+
+`supabase/tests/student_billing_test.sql` checks allocation, date boundaries, price persistence,
+rate snapshots, cancellations, enrollment changes, payment corrections, rounding, and access control
+in a rolled-back transaction. Run it with the other SQL suites using `supabase test db`.

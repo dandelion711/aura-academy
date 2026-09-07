@@ -1,3 +1,4 @@
+import { notificationErrorMessage } from "@/lib/notification-schema";
 import { useEffect, useState } from "react";
 import { ArrowLeft, FileCheck2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -23,7 +24,7 @@ export function MonthlyReports() {
       .limit(limit)
       .then(({ data, error: caught, count }) => {
         if (cancelled) return;
-        setError(caught?.message ?? "");
+        setError(caught ? notificationErrorMessage(caught) : "");
         if (!caught) {
           setReports(data as MonthlyReportVersion[]);
           setTotal(count ?? 0);
@@ -175,7 +176,7 @@ export function PortalRecordDetail() {
         if (!cancelled) setData(result);
       })
       .catch((caught) => {
-        if (!cancelled) setError(caught.message ?? "Could not load this record");
+        if (!cancelled) setError(notificationErrorMessage(caught));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);

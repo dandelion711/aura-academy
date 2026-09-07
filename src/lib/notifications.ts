@@ -1,3 +1,4 @@
+import { notificationErrorMessage } from "./notification-schema";
 import { canUseSupabase, supabase } from "./supabase";
 
 export type NotificationKind = "announcement" | "monthly_report" | "homework" | "payment";
@@ -40,7 +41,7 @@ export async function loadNotifications(
   if (options.kind) query = query.eq("kind", options.kind);
   if (options.unread) query = query.is("read_at", null).is("resolved_at", null);
   const { data, count, error } = await query;
-  if (error) throw error;
+  if (error) throw new Error(notificationErrorMessage(error));
   return { items: data as PortalNotification[], total: count ?? 0 };
 }
 
@@ -51,7 +52,7 @@ export async function unreadNotificationCount() {
     .select("id", { count: "exact", head: true })
     .is("read_at", null)
     .is("resolved_at", null);
-  if (error) throw error;
+  if (error) throw new Error(notificationErrorMessage(error));
   return count ?? 0;
 }
 
@@ -60,7 +61,7 @@ export async function markNotificationsRead(id?: string) {
   const { error } = await supabase.rpc("mark_notifications_read", {
     p_id: id ?? null,
   });
-  if (error) throw error;
+  if (error) throw new Error(notificationErrorMessage(error));
 }
 
 export type ReportSubject = {
@@ -93,7 +94,7 @@ export async function loadReportProgress(month: string): Promise<ReportProgress[
   const { data, error } = await supabase.rpc("monthly_report_progress", {
     p_period: `${month}-01`,
   });
-  if (error) throw error;
+  if (error) throw new Error(notificationErrorMessage(error));
   return data ?? [];
 }
 export async function reconcileReport(report: string, subjects: string[], reason: string) {
@@ -103,5 +104,5 @@ export async function reconcileReport(report: string, subjects: string[], reason
     p_subjects: subjects,
     p_reason: reason,
   });
-  if (error) throw error;
+  if (error) throw new Error(notificationErrorMessage(error));
 }

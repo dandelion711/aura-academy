@@ -1,3 +1,4 @@
+import { BillingTotals, LessonCoverageList } from "./StudentBillingDetails";
 import { MonthlyReports } from "./MonthlyReports";
 import { usePortalLocation } from "@/hooks/use-portal-location";
 import { useNotifications } from "@/context/NotificationProvider";
@@ -445,7 +446,7 @@ function BillingView({ data }: { data: StudentPortalData }) {
               : "Not set"}
           </p>
           <p className="mt-3 text-sm text-slate-300">
-            Coverage is managed by the university billing team.
+            Coverage is calculated from recorded payments and your enrolled lessons.
           </p>
         </Tile>
         <Tile>
@@ -474,6 +475,17 @@ function BillingView({ data }: { data: StudentPortalData }) {
           )}
         </Tile>
       </div>
+      {billing && (
+        <div className="mt-5 space-y-5">
+          <BillingTotals
+            details={{ billing, payments: data.payments, lessons: data.lessonCoverage }}
+          />
+          <Tile>
+            <h2 className="font-semibold">Lesson coverage</h2>
+            <LessonCoverageList lessons={data.lessonCoverage} />
+          </Tile>
+        </div>
+      )}
       <ExpandableDataSection
         title="Payment history"
         description="Recorded tuition payments"
@@ -688,6 +700,7 @@ function previewData(studentId: string): StudentPortalData {
         post.audience === "students" && (!post.classId || student.cohortIds.includes(post.classId)),
     ),
     billing: createStudentBilling([student])[0],
+    lessonCoverage: [],
     payments: [
       {
         id: "preview-payment-1",

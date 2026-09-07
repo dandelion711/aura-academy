@@ -1,3 +1,4 @@
+import { notificationErrorMessage } from "@/lib/notification-schema";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthProvider";
@@ -160,7 +161,7 @@ export function PerformanceEditor({
         }
       })
       .catch((caught) => {
-        if (!cancelled) setError(caught.message);
+        if (!cancelled) setError(notificationErrorMessage(caught));
       });
     return () => {
       cancelled = true;
@@ -281,7 +282,7 @@ export function NotificationOperations() {
         setError("");
       })
       .catch((caught) => {
-        if (!cancelled) setError(caught.message);
+        if (!cancelled) setError(notificationErrorMessage(caught));
       });
     return () => {
       cancelled = true;

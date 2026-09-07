@@ -1774,12 +1774,12 @@ export function StaffPortal() {
       ...items,
       {
         studentId: result.id,
-        defaultLessonPrice: 33,
-        discountedLessonPrice: 33,
+        defaultLessonPrice: 0,
+        discountedLessonPrice: 0,
         currency: "USD",
         discountPercent: 0,
-        paidThrough: new Date().toISOString().slice(0, 10),
-        status: "due_soon",
+        paidThrough: "",
+        status: "not_set",
       },
     ]);
   };
@@ -1958,7 +1958,7 @@ export function StaffPortal() {
     );
   };
   const updateStudentBilling = async (nextBilling: StudentBilling) => {
-    await saveStudentBilling(nextBilling);
+    nextBilling = await saveStudentBilling(nextBilling);
     setStudentBilling((items) =>
       items.map((item) => (item.studentId === nextBilling.studentId ? nextBilling : item)),
     );
@@ -2047,6 +2047,18 @@ export function StaffPortal() {
         billing={studentBilling}
         onUpdateTeacherTerms={updateTeacherTerms}
         onUpdateStudentBilling={updateStudentBilling}
+        onBillingRefresh={(account) => {
+          setStudentBilling((items) =>
+            items.map((item) => (item.studentId === account.studentId ? account : item)),
+          );
+          setStudents((items) =>
+            items.map((item) =>
+              item.id === account.studentId
+                ? { ...item, paidThrough: account.paidThrough || "Not set" }
+                : item,
+            ),
+          );
+        }}
       />
     ) : active === "class" && selectedClass ? (
       <CohortWorkspace

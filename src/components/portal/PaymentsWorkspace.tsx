@@ -1,4 +1,4 @@
-import { billingStatus } from "@/lib/billing";
+import { StudentBillingDetailsDialog } from "./StudentBillingDetails";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Pencil } from "lucide-react";
 import { toast } from "sonner";
@@ -234,7 +234,6 @@ function StudentBillingDialog({
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
     if (!parsedDefaultPrice || !parsedDiscountedPrice) {
       toast.error("Enter each price as one amount with its currency, such as AED 33");
       return;
@@ -243,6 +242,10 @@ function StudentBillingDialog({
       parsedDefaultPrice.currency.toLowerCase() !== parsedDiscountedPrice.currency.toLowerCase()
     ) {
       toast.error("Default and discounted prices must use the same currency label");
+      return;
+    }
+    if (parsedDefaultPrice.amount <= 0) {
+      toast.error("Default lesson price must be greater than zero");
       return;
     }
     if (parsedDiscountedPrice.amount > parsedDefaultPrice.amount) {
@@ -257,8 +260,6 @@ function StudentBillingDialog({
         discountedLessonPrice: parsedDiscountedPrice.amount,
         currency: parsedDefaultPrice.currency,
         discountPercent,
-        paidThrough: String(form.get("paidThrough")),
-        status: billingStatus(String(form.get("paidThrough"))),
       });
       setOpen(false);
       toast.success(`${student.name}’s billing updated`);
@@ -283,9 +284,7 @@ function StudentBillingDialog({
       <DialogContent className="rounded-[24px] sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="font-serif text-2xl font-normal">Student billing</DialogTitle>
-          <DialogDescription>
-            Edit lesson pricing and payment coverage for {student.name}.
-          </DialogDescription>
+          <DialogDescription>Edit lesson pricing for {student.name}.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="mt-3 space-y-4">
           <div className="grid grid-cols-2 gap-4">
@@ -320,19 +319,9 @@ function StudentBillingDialog({
               {discountPercent}%
             </span>
           </div>
-          <div className="space-y-2">
-            <Label>Paid through</Label>
-            <Input
-              name="paidThrough"
-              type="date"
-              required
-              defaultValue={inputDate(billing.paidThrough)}
-              className={fieldClass}
-            />
-          </div>
-          <p className="text-xs text-slate-500">
-            Account status is calculated from the paid-through date. A reminder appears seven days
-            before coverage ends.
+          <p className="text-sm text-slate-500">
+            Payments calculate coverage automatically. Price changes apply to future unpaid lessons;
+            started and already funded lessons retain their agreed price.
           </p>
           <Button disabled={saving} type="submit" className="h-11 w-full rounded-xl bg-[#173c5a]">
             {saving ? "Saving…" : "Save billing"}
@@ -486,6 +475,7 @@ export function PaymentsWorkspace({
   billing,
   onUpdateTeacherTerms,
   onUpdateStudentBilling,
+  onBillingRefresh,
 }: {
   role: "teacher" | "admin";
   currentTeacherId?: string;
@@ -497,6 +487,7 @@ export function PaymentsWorkspace({
   billing: StudentBilling[];
   onUpdateTeacherTerms: (terms: TeacherPaymentTerms) => Promise<void>;
   onUpdateStudentBilling: (billing: StudentBilling) => Promise<void>;
+  onBillingRefresh: (billing: StudentBilling) => void;
 }) {
   const [section, setSection] = useState<"teacher" | "student">("teacher");
   const [selectedTeacherId, setSelectedTeacherId] = useState(
@@ -593,8 +584,9 @@ export function PaymentsWorkspace({
             {role === "admin" ? "Payments & billing" : "Pay calendar"}
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-            Review completed and cancelled teaching days, then compare earnings by class for the
-            selected month.
+            {section === "student"
+              ? "Record tuition payments and review which lessons are covered."
+              : "Review completed and cancelled teaching days, then compare earnings by class for the selected month."}
           </p>
         </div>
         {role === "admin" && (
@@ -773,7 +765,7 @@ export function PaymentsWorkspace({
       {role === "admin" && section === "student" && (
         <PaginatedDataSection
           title="Student billing accounts"
-          description="Default prices, discounted prices, and coverage dates"
+          description="Lesson prices, recorded payments, and automatic coverage"
           total={students.length}
           initialCount={5}
           renderContent={(visibleCount) => (
@@ -787,7 +779,7 @@ export function PaymentsWorkspace({
                     <th className="pb-3">Discount</th>
                     <th className="pb-3">Paid through</th>
                     <th className="pb-3">Status</th>
-                    <th className="pb-3 text-right">Edit</th>
+                    <th className="pb-3 text-right">Manage</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -832,6 +824,11 @@ export function PaymentsWorkspace({
                           </span>
                         </td>
                         <td className="py-4 text-right">
+                          <StudentBillingDetailsDialog
+                            name={student.name}
+                            billing={account}
+                            onRefresh={onBillingRefresh}
+                          />
                           <StudentBillingDialog
                             student={student}
                             billing={account}
