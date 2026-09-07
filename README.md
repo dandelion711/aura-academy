@@ -115,8 +115,8 @@ payment history, lesson allocation, outstanding charges for started lessons, and
 The same coverage and history are visible in the student's Billing page. Billing dates use Asia/Dubai.
 
 The database allocates payments oldest lesson first across all enrolled cohorts. Every scheduled or
-completed lesson costs one lesson price regardless of duration or attendance; cancelled lessons cost
-nothing. Partial payments combine, and excess money remains credit until more lessons are scheduled.
+completed lesson costs one lesson price regardless of duration; cancelled lessons and excused absences cost
+nothing. Changing or removing an excused mark recalculates that student’s charge and credit. Partial payments combine, and excess money remains credit until more lessons are scheduled.
 A date is paid through only when all lessons on that date and earlier dates are fully covered. The
 calculation uses actual lesson records, so it never projects coverage beyond the generated schedule.
 Lesson changes, payment changes, enrollment pauses/resumptions, and price changes refresh coverage.
@@ -137,3 +137,17 @@ only private database triggers may write them. Existing payment reminders consum
 `supabase/tests/student_billing_test.sql` checks allocation, date boundaries, price persistence,
 rate snapshots, cancellations, enrollment changes, payment corrections, rounding, and access control
 in a rolled-back transaction. Run it with the other SQL suites using `supabase test db`.
+
+## Cohort schedule dates
+
+Admins set beginning and ending dates in **Cohorts → Schedule → Cohort dates**. Dates are inclusive
+in each weekly slot’s timezone. Explicit dates generate the full weekly schedule, including cohorts
+that begin beyond 90 days from today. Cohorts without explicit dates retain the existing 90-day default.
+Changes preserve existing lesson IDs and records: upcoming occurrences outside the date range are
+excluded from attendance/homework and billing; extending the range restores those occurrences.
+Deliberately cancelled lessons and past history remain intact. Future lessons appear as Scheduled
+in attendance and homework and are excluded from completion-rate denominators. Schedule lists page
+through all database rows rather than silently truncating long cohorts.
+
+Run `supabase/tests/cohort_dates_excused_test.sql` for inclusive dates, schedule propagation,
+record preservation, teacher/student visibility, and excused attendance allocation regressions.

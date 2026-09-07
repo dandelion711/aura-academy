@@ -735,6 +735,82 @@ function PeopleList({
   );
 }
 
+function CohortDates({
+  cohort,
+  canManage,
+  onSave,
+}: {
+  cohort: ClassRecord;
+  canManage: boolean;
+  onSave: (startsOn: string, endsOn: string) => Promise<void>;
+}) {
+  const [startsOn, setStartsOn] = useState(cohort.startsOn ?? "");
+  const [endsOn, setEndsOn] = useState(cohort.endsOn ?? "");
+  const [saving, setSaving] = useState(false);
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!startsOn || !endsOn || endsOn < startsOn) {
+      toast.error("Choose an ending date on or after the beginning date");
+      return;
+    }
+    setSaving(true);
+    try {
+      await onSave(startsOn, endsOn);
+      toast.success("Cohort dates and scheduled lessons updated");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update cohort dates");
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <section className="mb-6 border-b border-slate-200 pb-6">
+      <h2 className="font-semibold">Cohort dates</h2>
+      {canManage ? (
+        <form onSubmit={submit} className="mt-3 space-y-3">
+          <div className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+            <div className="space-y-2">
+              <Label htmlFor="cohort-start">Beginning date</Label>
+              <Input
+                id="cohort-start"
+                type="date"
+                required
+                value={startsOn}
+                disabled={saving}
+                onChange={(event) => setStartsOn(event.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="cohort-end">Ending date</Label>
+              <Input
+                id="cohort-end"
+                type="date"
+                required
+                min={startsOn}
+                value={endsOn}
+                disabled={saving}
+                onChange={(event) => setEndsOn(event.target.value)}
+              />
+            </div>
+            <Button type="submit" disabled={saving} className="h-10 rounded-xl bg-[#173c5a]">
+              {saving ? "Updating lessons…" : "Save dates"}
+            </Button>
+          </div>
+          <p className="text-sm text-slate-500">
+            Both dates are included. Weekly lessons fill this date range across attendance,
+            homework, and timetables. Date changes adjust upcoming lessons and preserve lesson
+            history.
+          </p>
+        </form>
+      ) : (
+        <p className="mt-2 text-sm text-slate-600">
+          {cohort.startsOn || "Beginning date not set"} → {cohort.endsOn || "Ending date not set"}
+        </p>
+      )}
+    </section>
+  );
+}
+
 export function CohortWorkspace({
   role,
   cohort,
@@ -744,6 +820,7 @@ export function CohortWorkspace({
   onTab,
   onBack,
   onUpdateDetails,
+  onUpdateDates,
   onSetStudent,
   onSetTeacher,
   onAddSubject,
@@ -764,6 +841,7 @@ export function CohortWorkspace({
   onTab: (tab: string) => void;
   onBack: () => void;
   onUpdateDetails: (value: CohortDetailsInput) => Promise<void>;
+  onUpdateDates: (startsOn: string, endsOn: string) => Promise<void>;
   onSetStudent: (studentId: string, active: boolean) => Promise<void>;
   onSetTeacher: (teacherId: string, active: boolean) => Promise<void>;
   onAddSubject: (subject: CohortSubject) => Promise<void>;
@@ -1052,6 +1130,12 @@ export function CohortWorkspace({
       )}
       {tab === "schedule" && (
         <CohortPanel>
+          <CohortDates
+            key={`${cohort.id}-${cohort.startsOn}-${cohort.endsOn}`}
+            cohort={cohort}
+            canManage={canManage}
+            onSave={onUpdateDates}
+          />
           <div>
             <p className="text-sm font-semibold">Weekly teaching plan</p>
             <p className="mt-1 text-xs text-slate-400">

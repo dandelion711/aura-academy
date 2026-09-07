@@ -252,8 +252,8 @@ export function StudentBillingDetailsDialog({
         <DialogHeader>
           <DialogTitle className="font-serif text-2xl font-normal">{name} · Billing</DialogTitle>
           <DialogDescription>
-            Payments cover enrolled lessons in date order. Cancelled lessons are excluded;
-            attendance does not change the lesson charge.
+            Payments cover enrolled lessons in date order. Cancelled lessons and excused absences
+            are not charged.
           </DialogDescription>
         </DialogHeader>
         {loading && (

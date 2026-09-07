@@ -2,7 +2,12 @@ import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { AttendanceStatus } from "@/lib/portal-data";
 
-export type CalendarAttendanceStatus = AttendanceStatus | "complete" | "incomplete" | "neutral";
+export type CalendarAttendanceStatus =
+  | AttendanceStatus
+  | "scheduled"
+  | "complete"
+  | "incomplete"
+  | "neutral";
 
 export type CalendarAttendanceEntry = {
   date: string;
@@ -11,6 +16,7 @@ export type CalendarAttendanceEntry = {
 };
 
 const statusTone: Record<CalendarAttendanceStatus, string> = {
+  scheduled: "border border-sky-200 bg-sky-50 text-sky-700",
   present: "bg-emerald-500 text-white",
   late: "bg-amber-400 text-white",
   absent: "bg-red-500 text-white",
@@ -21,6 +27,7 @@ const statusTone: Record<CalendarAttendanceStatus, string> = {
 };
 
 const statusDot: Record<CalendarAttendanceStatus, string> = {
+  scheduled: "bg-sky-200",
   present: "bg-emerald-500",
   late: "bg-amber-400",
   absent: "bg-red-500",
@@ -57,7 +64,18 @@ export function AttendanceCalendar({
   onDateSelect?: (date: string) => void;
   selectedDate?: string | null;
 }) {
-  const initialMonth = entries.length ? dateFromKey(entries[0].date) : new Date();
+  const now = new Date();
+  const currentMonthKey = dateKey(now).slice(0, 7);
+  const nextEntry = [...entries]
+    .filter((entry) => Date.parse(entry.date) >= now.getTime())
+    .sort((a, b) => a.date.localeCompare(b.date))[0];
+  const initialMonth = entries.some((entry) => entry.date.startsWith(currentMonthKey))
+    ? now
+    : nextEntry
+      ? dateFromKey(nextEntry.date)
+      : entries.length
+        ? dateFromKey(entries[0].date)
+        : now;
   const [month, setMonth] = useState(
     new Date(initialMonth.getFullYear(), initialMonth.getMonth(), 1),
   );
@@ -79,10 +97,10 @@ export function AttendanceCalendar({
   });
   const legend =
     mode === "student"
-      ? (["present", "late", "absent", "excused"] as CalendarAttendanceStatus[])
+      ? (["present", "late", "absent", "excused", "scheduled"] as CalendarAttendanceStatus[])
       : mode === "homework"
-        ? (["complete", "incomplete", "neutral"] as CalendarAttendanceStatus[])
-        : (["complete", "incomplete"] as CalendarAttendanceStatus[]);
+        ? (["complete", "incomplete", "neutral", "scheduled"] as CalendarAttendanceStatus[])
+        : (["complete", "incomplete", "scheduled"] as CalendarAttendanceStatus[]);
 
   return (
     <div>

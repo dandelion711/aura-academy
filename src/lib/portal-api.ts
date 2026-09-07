@@ -26,6 +26,8 @@ type ClassRow = {
   id: string;
   name: string;
   term: string | null;
+  starts_on: string | null;
+  ends_on: string | null;
   status: ClassRecord["status"];
   language: string;
   level: string;
@@ -205,6 +207,8 @@ function mapClassRows(classRows: ClassRow[]): ClassRecord[] {
     id: row.id,
     name: row.name,
     term: row.term ?? "",
+    startsOn: row.starts_on ?? "",
+    endsOn: row.ends_on ?? "",
     status: row.status ?? "active",
     language: row.language,
     level: row.level,
@@ -319,6 +323,16 @@ export async function updateClassRecord(id: string, input: CohortDetailsInput) {
       color: input.color,
     })
     .eq("id", id);
+  if (error) throw error;
+}
+
+export async function setCohortDates(cohortId: string, startsOn: string, endsOn: string) {
+  if (!canUseSupabase() || !supabase) return;
+  const { error } = await supabase.rpc("set_cohort_dates", {
+    p_cohort: cohortId,
+    p_starts_on: startsOn,
+    p_ends_on: endsOn,
+  });
   if (error) throw error;
 }
 
@@ -653,6 +667,18 @@ export async function publishAnnouncement(announcement: Announcement, authorId: 
   if (error) throw error;
 }
 
+async function allRows<T>(query: {
+  range: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>;
+}) {
+  const data: T[] = [];
+  for (let offset = 0; ; offset += 500) {
+    const page = await query.range(offset, offset + 499);
+    if (page.error) return { data: null, error: page.error };
+    data.push(...(page.data ?? []));
+    if (!page.data || page.data.length < 500) return { data, error: null };
+  }
+}
+
 export async function loadStaffData() {
   if (!canUseSupabase() || !supabase) return null;
   const [
@@ -670,7 +696,7 @@ export async function loadStaffData() {
     supabase
       .from("classes")
       .select(
-        "id,name,term,status,language,level,color,class_enrollments(student_id,status),class_teachers(teacher_id,status),class_subjects(id,color,status,subject:subjects(name),teaching_assignments(id,teacher_id,role,focus,hourly_rate,status),subject_schedule_slots(id,teaching_assignment_id,day_of_week,starts_at,duration_minutes))",
+        "id,name,term,starts_on,ends_on,status,language,level,color,class_enrollments(student_id,status),class_teachers(teacher_id,status),class_subjects(id,color,status,subject:subjects(name),teaching_assignments(id,teacher_id,role,focus,hourly_rate,status),subject_schedule_slots(id,teaching_assignment_id,day_of_week,starts_at,duration_minutes))",
       ),
     supabase
       .from("profiles")
@@ -682,34 +708,46 @@ export async function loadStaffData() {
       .from("profiles")
       .select("id,full_name,email,status,class_teachers(class_id,status)")
       .eq("role", "teacher"),
-    supabase
-      .from("lesson_attendance_register")
-      .select(
-        "lesson_id,class_id,class_name,level,lesson_title,starts_at,duration_minutes,student_id,student_name,status",
-      )
-      .order("starts_at", { ascending: false }),
+    allRows(
+      supabase
+        .from("lesson_attendance_register")
+        .select(
+          "lesson_id,class_id,class_name,level,lesson_title,starts_at,duration_minutes,student_id,student_name,status",
+        )
+        .order("starts_at", { ascending: false })
+        .order("lesson_id")
+        .order("student_id"),
+    ),
     // Submission metadata is optional until the notification migration is applied.
     supabase.from("subject_performance").select("*,class_subjects(class_id)"),
     supabase.from("teacher_payment_profiles").select("teacher_id,next_pay_date,status"),
     supabase
       .from("cohort_teacher_payment_rates")
       .select("class_id,teacher_id,hourly_rate,currency"),
-    supabase
-      .from("lesson_homework_register")
-      .select(
-        "lesson_id,class_id,class_name,class_subject_id,subject_name,starts_at,student_id,student_name,status",
-      )
-      .order("starts_at", { ascending: false }),
+    allRows(
+      supabase
+        .from("lesson_homework_register")
+        .select(
+          "lesson_id,class_id,class_name,class_subject_id,subject_name,starts_at,student_id,student_name,status",
+        )
+        .order("starts_at", { ascending: false })
+        .order("lesson_id")
+        .order("student_id"),
+    ),
     supabase
       .from("announcements")
       .select("id,audience,title,body,author_name,published_at,class_id,classes(name)")
       .order("published_at", { ascending: false }),
-    supabase
-      .from("lesson_teachers")
-      .select(
-        "teacher_id,teaching_assignment_id,rate_snapshot,currency,lessons!inner(id,class_id,class_subject_id,title,starts_at,duration_minutes,status,classes(name),class_subjects(subject:subjects(name)))",
-      )
-      .order("starts_at", { referencedTable: "lessons", ascending: false }),
+    allRows(
+      supabase
+        .from("lesson_teachers")
+        .select(
+          "teacher_id,teaching_assignment_id,rate_snapshot,currency,lessons!inner(id,class_id,class_subject_id,title,starts_at,duration_minutes,status,classes(name),class_subjects(subject:subjects(name)))",
+        )
+        .order("starts_at", { referencedTable: "lessons", ascending: false })
+        .order("lesson_id")
+        .order("teacher_id"),
+    ),
   ]);
   const error =
     classResponse.error ??
@@ -875,7 +913,7 @@ export async function loadStaffData() {
 export async function loadStudentData(studentId: string): Promise<StudentPortalData | null> {
   if (!canUseSupabase() || !supabase) return null;
   const classSelect =
-    "id,name,term,status,language,level,color,class_enrollments(student_id,status),class_teachers(teacher_id,status),class_subjects(id,color,status,subject:subjects(name),teaching_assignments(id,teacher_id,role,focus,hourly_rate,status),subject_schedule_slots(id,teaching_assignment_id,day_of_week,starts_at,duration_minutes))";
+    "id,name,term,starts_on,ends_on,status,language,level,color,class_enrollments(student_id,status),class_teachers(teacher_id,status),class_subjects(id,color,status,subject:subjects(name),teaching_assignments(id,teacher_id,role,focus,hourly_rate,status),subject_schedule_slots(id,teaching_assignment_id,day_of_week,starts_at,duration_minutes))";
   const [
     classResponse,
     lessonResponse,
@@ -889,26 +927,37 @@ export async function loadStudentData(studentId: string): Promise<StudentPortalD
     certificateResponse,
   ] = await Promise.all([
     supabase.from("classes").select(classSelect).order("name"),
-    supabase
-      .from("lessons")
-      .select(
-        "id,class_id,class_subject_id,title,starts_at,duration_minutes,meeting_url,status,classes(name),class_subjects(subject:subjects(name))",
-      )
-      .order("starts_at", { ascending: true }),
-    supabase
-      .from("lesson_attendance_register")
-      .select(
-        "lesson_id,class_id,class_name,level,lesson_title,starts_at,duration_minutes,student_id,student_name,status",
-      )
-      .eq("student_id", studentId)
-      .order("starts_at", { ascending: false }),
-    supabase
-      .from("lesson_homework_register")
-      .select(
-        "lesson_id,class_id,class_name,class_subject_id,subject_name,starts_at,student_id,student_name,status",
-      )
-      .eq("student_id", studentId)
-      .order("starts_at", { ascending: false }),
+    allRows(
+      supabase
+        .from("lessons")
+        .select(
+          "id,class_id,class_subject_id,title,starts_at,duration_minutes,meeting_url,status,classes(name),class_subjects(subject:subjects(name))",
+        )
+        .order("starts_at", { ascending: true })
+        .order("id"),
+    ),
+    allRows(
+      supabase
+        .from("lesson_attendance_register")
+        .select(
+          "lesson_id,class_id,class_name,level,lesson_title,starts_at,duration_minutes,student_id,student_name,status",
+        )
+        .eq("student_id", studentId)
+        .order("starts_at", { ascending: false })
+        .order("lesson_id")
+        .order("student_id"),
+    ),
+    allRows(
+      supabase
+        .from("lesson_homework_register")
+        .select(
+          "lesson_id,class_id,class_name,class_subject_id,subject_name,starts_at,student_id,student_name,status",
+        )
+        .eq("student_id", studentId)
+        .order("starts_at", { ascending: false })
+        .order("lesson_id")
+        .order("student_id"),
+    ),
     supabase
       .from("monthly_report_versions")
       .select("id,report_id,revision,snapshot,published_at")

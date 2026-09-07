@@ -118,7 +118,9 @@ function formatDate(value: string, options?: Intl.DateTimeFormatOptions) {
 }
 
 function attendanceRate(data: StudentPortalData) {
-  const marked = data.attendanceRecords.filter((record) => record.status);
+  const marked = data.attendanceRecords.filter(
+    (record) => record.status && Date.parse(record.startsAt) <= Date.now(),
+  );
   if (!marked.length) return 100;
   const attended = marked.filter(
     (record) =>
@@ -128,7 +130,9 @@ function attendanceRate(data: StudentPortalData) {
 }
 
 function homeworkRate(data: StudentPortalData) {
-  const assigned = data.homeworkRecords.filter((record) => record.status !== "not_assigned");
+  const assigned = data.homeworkRecords.filter(
+    (record) => record.status !== "not_assigned" && Date.parse(record.startsAt) <= Date.now(),
+  );
   if (!assigned.length) return 100;
   return Math.round(
     (assigned.filter((record) => record.status === "completed").length / assigned.length) * 100,
@@ -299,7 +303,9 @@ function StudentOverview({
 }
 
 function ScheduleView({ lessons }: { lessons: StudentLesson[] }) {
-  const visible = lessons.filter((lesson) => lesson.status === "scheduled").slice(0, 24);
+  const [visibleCount, setVisibleCount] = useState(24);
+  const upcoming = lessons.filter((lesson) => lesson.status === "scheduled");
+  const visible = upcoming.slice(0, visibleCount);
   return (
     <>
       <Header
@@ -348,16 +354,24 @@ function ScheduleView({ lessons }: { lessons: StudentLesson[] }) {
           </p>
         )}
       </Tile>
+      {upcoming.length > visibleCount && (
+        <Button
+          variant="outline"
+          className="mt-4"
+          onClick={() => setVisibleCount((count) => count + 24)}
+        >
+          Show more scheduled lessons
+        </Button>
+      )}
     </>
   );
 }
 
 function AttendanceView({ data }: { data: StudentPortalData }) {
-  const rows = data.attendanceRecords.filter((record) => record.status) as Array<
-    (typeof data.attendanceRecords)[number] & { status: AttendanceStatus }
-  >;
-  const counts = rows.reduce<Record<AttendanceStatus, number>>(
-    (acc, row) => ({ ...acc, [row.status]: acc[row.status] + 1 }),
+  const rows = data.attendanceRecords;
+  const marked = rows.filter((row) => row.status && Date.parse(row.startsAt) <= Date.now());
+  const counts = marked.reduce<Record<AttendanceStatus, number>>(
+    (acc, row) => ({ ...acc, [row.status!]: acc[row.status!] + 1 }),
     { present: 0, late: 0, absent: 0, excused: 0 },
   );
   return (
@@ -365,7 +379,7 @@ function AttendanceView({ data }: { data: StudentPortalData }) {
       <Header
         eyebrow="Course record"
         title="Attendance"
-        body="Your attendance history across every cohort."
+        body="Scheduled lessons and attendance history across every cohort."
       />
       <div className="grid gap-5 lg:grid-cols-[1.2fr_.8fr]">
         <Tile>
@@ -373,14 +387,15 @@ function AttendanceView({ data }: { data: StudentPortalData }) {
           <AttendanceCalendar
             entries={rows.map((row) => ({
               date: row.startsAt,
-              status: row.status,
-              label: `${row.lessonTitle} · ${row.status}`,
+              status:
+                row.status ?? (Date.parse(row.startsAt) > Date.now() ? "scheduled" : "neutral"),
+              label: `${row.lessonTitle} · ${row.status ?? (Date.parse(row.startsAt) > Date.now() ? "Scheduled" : "Not marked")}`,
             }))}
           />
         </Tile>
         <Tile>
           <p className="text-sm font-semibold">Attendance mix</p>
-          <p className="mt-1 text-xs text-slate-400">Based on {rows.length} marked lessons.</p>
+          <p className="mt-1 text-xs text-slate-400">Based on {marked.length} marked lessons.</p>
           <div className="mt-7 grid grid-cols-2 gap-3">
             {(Object.keys(counts) as AttendanceStatus[]).map((status) => (
               <div key={status} className="rounded-2xl bg-white/60 p-4">
@@ -411,9 +426,10 @@ function AttendanceView({ data }: { data: StudentPortalData }) {
                   {row.className} · {row.lessonTitle}
                 </span>
                 <span
-                  className={`rounded-full px-3 py-1 text-[10px] font-semibold uppercase ${statusStyle[row.status]}`}
+                  className={`rounded-full px-3 py-1 text-[10px] font-semibold uppercase ${row.status ? statusStyle[row.status] : "bg-sky-50 text-sky-700"}`}
                 >
-                  {row.status}
+                  {row.status ??
+                    (Date.parse(row.startsAt) > Date.now() ? "Scheduled" : "Not marked")}
                 </span>
               </div>
             ))}

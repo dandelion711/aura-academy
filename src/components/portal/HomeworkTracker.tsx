@@ -128,8 +128,8 @@ export function HomeworkTracker({
             Homework tracker
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-            A register is created from every scheduled lesson. Everyone starts as completed—record
-            only the exceptions after class.
+            A register is created from every scheduled lesson. Upcoming lessons are shown as
+            scheduled. Record completion exceptions after class.
           </p>
         </div>
       )}
@@ -199,11 +199,14 @@ export function HomeworkTracker({
             selectedDate={selectedDate}
             entries={visibleLessonGroups.map((group) => ({
               date: group[0].startsAt,
-              status: group.every((item) => item.status === "not_assigned")
-                ? "neutral"
-                : group.some((item) => item.status === "incomplete" || item.status === "poor")
-                  ? "incomplete"
-                  : "complete",
+              status:
+                Date.parse(group[0].startsAt) > Date.now()
+                  ? "scheduled"
+                  : group.every((item) => item.status === "not_assigned")
+                    ? "neutral"
+                    : group.some((item) => item.status === "incomplete" || item.status === "poor")
+                      ? "incomplete"
+                      : "complete",
               label: `${group[0].subjectName} · ${group.filter((item) => item.status !== "completed").length} exceptions`,
             }))}
             onDateSelect={(date) => {
@@ -291,7 +294,9 @@ export function HomeworkTracker({
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{record.studentName}</p>
                       <p className="mt-0.5 text-[11px] text-slate-400">
-                        {statusMeta[record.status].label}
+                        {Date.parse(record.startsAt) > Date.now()
+                          ? "Scheduled"
+                          : statusMeta[record.status].label}
                       </p>
                     </div>
                   </div>
@@ -334,8 +339,12 @@ export function StudentHomeworkHistory({ records }: { records: HomeworkRecord[] 
   const visible = [...records].sort(
     (a, b) => new Date(b.startsAt).getTime() - new Date(a.startsAt).getTime(),
   );
-  const completed = visible.filter((item) => item.status === "completed").length;
-  const assigned = visible.filter((item) => item.status !== "not_assigned").length;
+  const completed = visible.filter(
+    (item) => item.status === "completed" && Date.parse(item.startsAt) <= Date.now(),
+  ).length;
+  const assigned = visible.filter(
+    (item) => item.status !== "not_assigned" && Date.parse(item.startsAt) <= Date.now(),
+  ).length;
   const completionRate = assigned ? Math.round((completed / assigned) * 100) : 100;
   return (
     <>
@@ -373,7 +382,10 @@ export function StudentHomeworkHistory({ records }: { records: HomeworkRecord[] 
         renderContent={(visibleCount) => (
           <div>
             {visible.slice(0, visibleCount).map((record) => {
-              const meta = statusMeta[record.status];
+              const meta =
+                Date.parse(record.startsAt) > Date.now()
+                  ? { label: "Scheduled", icon: BookOpenCheck, style: "bg-sky-50 text-sky-700" }
+                  : statusMeta[record.status];
               const Icon = meta.icon;
               return (
                 <div

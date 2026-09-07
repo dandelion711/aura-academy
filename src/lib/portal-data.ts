@@ -70,6 +70,8 @@ export type ClassRecord = {
   id: string;
   name: string;
   term: string;
+  startsOn?: string;
+  endsOn?: string;
   status: CohortStatus;
   language: string;
   level: string;

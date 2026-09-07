@@ -57,7 +57,14 @@ export type LessonCoverage = {
   currency: string;
   lessonPrice: number | null;
   amountPaid: number;
-  status: "paid" | "partial" | "unpaid" | "cancelled" | "opening_coverage" | "price_not_set";
+  status:
+    | "paid"
+    | "partial"
+    | "unpaid"
+    | "cancelled"
+    | "excused"
+    | "opening_coverage"
+    | "price_not_set";
 };
 
 export function coverageSummary(

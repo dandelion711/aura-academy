@@ -63,6 +63,7 @@ import {
   saveHomeworkStatuses,
   saveStudentBilling,
   saveTeacherPaymentProfile,
+  setCohortDates,
   setClassStudentMembership,
   setClassTeacherMembership,
   updateClassRecord,
@@ -273,7 +274,10 @@ function Overview({
     .slice(0, 3);
   const attendanceAttention = classes.flatMap((classRecord) => {
     const classRecords = attendanceRecords.filter(
-      (record) => record.classId === classRecord.id && !record.status,
+      (record) =>
+        record.classId === classRecord.id &&
+        !record.status &&
+        Date.parse(record.startsAt) + record.durationMinutes * 60_000 <= Date.now(),
     );
     return classRecords.length
       ? [{ classRecord, count: classRecords.length, meta: `${classRecords.length} unmarked` }]
@@ -1169,6 +1173,7 @@ function LessonRegister({
         <div>
           <p className="text-sm font-semibold">{records[0].lessonTitle}</p>
           <p className="mt-1 text-xs text-slate-400">
+            {Date.parse(records[0].startsAt) > Date.now() ? "Scheduled · " : ""}
             {lessonDate(records[0].startsAt)} · {records[0].level} · {records.length} students
           </p>
         </div>
@@ -1246,7 +1251,7 @@ function AttendanceManager({
             <div className="mb-5">
               <p className="text-sm font-semibold">Register calendar</p>
               <p className="mt-1 text-xs text-slate-400">
-                Select a lesson day to open its register. Amber dates still need marking.
+                Blue dates are scheduled lessons. Amber dates still need marking.
               </p>
             </div>
             <AttendanceCalendar
@@ -1254,7 +1259,12 @@ function AttendanceManager({
               selectedDate={selectedDate}
               entries={lessonGroups.map((group) => ({
                 date: group[0].startsAt,
-                status: group.some((item) => !item.status) ? "incomplete" : "complete",
+                status:
+                  Date.parse(group[0].startsAt) > Date.now()
+                    ? "scheduled"
+                    : group.some((item) => !item.status)
+                      ? "incomplete"
+                      : "complete",
                 label: `${group[0].className} · ${group[0].lessonTitle}`,
               }))}
               onDateSelect={(date) => {
@@ -1303,7 +1313,7 @@ function AttendanceManager({
         </div>
       ) : (
         <Panel>
-          <p className="text-sm font-semibold">No completed lessons yet</p>
+          <p className="text-sm font-semibold">No scheduled lessons yet</p>
           <p className="mt-2 text-sm text-slate-500">
             Registers will appear automatically when a scheduled lesson has finished.
           </p>
@@ -1397,6 +1407,7 @@ export function StaffPortal() {
   const role = user?.role === "admin" ? "admin" : "teacher";
   const { active, setActive } = usePortalLocation();
   const { refreshVersion } = useNotifications();
+  const [dataRevision, setRefreshVersion] = useState(0);
   const [classes, setClasses] = useState(() => (demoMode ? demoClasses : []));
   const [students, setStudents] = useState(() => (demoMode ? demoStudents : []));
   const [teachers, setTeachers] = useState(() => (demoMode ? demoTeachers : []));
@@ -1447,7 +1458,7 @@ export function StaffPortal() {
         setAnnouncements(data.announcements);
       })
       .catch((error) => toast.error("Could not load portal data", { description: error.message }));
-  }, [demoMode, refreshVersion]);
+  }, [demoMode, refreshVersion, dataRevision, active, selectedClassId, classTab]);
   useEffect(() => {
     if (!demoMode) return;
     const generated = createHomeworkRecords(classes, students);
@@ -1672,6 +1683,7 @@ export function StaffPortal() {
   };
   const addCohortSchedule = async (classId: string, subjectId: string, slot: ScheduleSlot) => {
     await createSubjectScheduleSlot(classId, subjectId, slot);
+    setRefreshVersion((value) => value + 1);
     setClasses((items) =>
       items.map((item) =>
         item.id === classId
@@ -1689,6 +1701,7 @@ export function StaffPortal() {
   };
   const removeCohortSchedule = async (classId: string, subjectId: string, slotId: string) => {
     await removeSubjectScheduleSlot(slotId);
+    setRefreshVersion((value) => value + 1);
     setClasses((items) =>
       items.map((item) =>
         item.id === classId
@@ -1712,6 +1725,7 @@ export function StaffPortal() {
     statuses: Record<string, AttendanceStatus>,
   ) => {
     await saveAttendance(lessonId, statuses, user!.id);
+    setRefreshVersion((value) => value + 1);
     setAttendanceRecords((records) =>
       records.map((record) =>
         record.lessonId === lessonId
@@ -2070,6 +2084,15 @@ export function StaffPortal() {
         onTab={setClassTab}
         onBack={() => setActive("classes")}
         onUpdateDetails={(value) => editClass(selectedClass, value)}
+        onUpdateDates={async (startsOn, endsOn) => {
+          await setCohortDates(selectedClass.id, startsOn, endsOn);
+          setClasses((items) =>
+            items.map((item) =>
+              item.id === selectedClass.id ? { ...item, startsOn, endsOn } : item,
+            ),
+          );
+          setRefreshVersion((value) => value + 1);
+        }}
         onSetStudent={(studentId, isActive) =>
           setCohortStudent(selectedClass.id, studentId, isActive)
         }
@@ -2099,9 +2122,9 @@ export function StaffPortal() {
             />
           ) : (
             <Panel>
-              <p className="text-sm font-semibold">No completed lessons yet</p>
+              <p className="text-sm font-semibold">No scheduled lessons yet</p>
               <p className="mt-2 text-sm text-slate-500">
-                Attendance registers will appear here after a scheduled lesson finishes.
+                Add weekly lessons and cohort dates to populate the attendance schedule.
               </p>
             </Panel>
           )
