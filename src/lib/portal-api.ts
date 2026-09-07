@@ -1,3 +1,5 @@
+import { billingStatus } from "./billing";
+import type { MonthlyReportVersion } from "./notifications";
 import { canUseSupabase, supabase } from "./supabase";
 import {
   type AttendanceStatus,
@@ -66,6 +68,8 @@ type AttendanceRegisterRow = {
 };
 
 type MonthlyClassworkRow = {
+  note?: string;
+  submitted_at?: string | null;
   class_subject_id: string;
   student_id: string;
   period_start: string;
@@ -510,20 +514,19 @@ export async function saveMonthlyClasswork(
   studentId: string,
   month: string,
   score: number,
-  updatedBy: string,
+  _updatedBy: string,
+  note = "",
+  submit = false,
 ) {
   if (!canUseSupabase() || !supabase) return;
-  const { error } = await supabase.from("subject_performance").upsert(
-    {
-      class_subject_id: subjectId,
-      student_id: studentId,
-      period_start: `${month}-01`,
-      score,
-      updated_by: updatedBy,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: "class_subject_id,student_id,period_start" },
-  );
+  const { error } = await supabase.rpc("save_subject_evaluation", {
+    p_subject: subjectId,
+    p_student: studentId,
+    p_period: `${month}-01`,
+    p_score: score,
+    p_note: note,
+    p_submit: submit,
+  });
   if (error) throw error;
 }
 
@@ -596,7 +599,9 @@ export async function loadStaffData() {
       .order("starts_at", { ascending: false }),
     supabase
       .from("subject_performance")
-      .select("class_subject_id,student_id,period_start,score,class_subjects(class_id)"),
+      .select(
+        "class_subject_id,student_id,period_start,score,note,submitted_at,class_subjects(class_id)",
+      ),
     supabase.from("teacher_payment_profiles").select("teacher_id,next_pay_date,status"),
     supabase
       .from("cohort_teacher_payment_rates")
@@ -662,10 +667,7 @@ export async function loadStaffData() {
   }));
   const studentBilling: StudentBilling[] = studentRows.map((row) => {
     const account = row.billing_accounts?.[0];
-    const paidThrough = account?.paid_through ?? new Date().toISOString().slice(0, 10);
-    const daysUntilDue = Math.ceil(
-      (new Date(`${paidThrough}T12:00:00`).getTime() - Date.now()) / (24 * 60 * 60 * 1000),
-    );
+    const paidThrough = account?.paid_through ?? "";
     return {
       studentId: row.id,
       defaultLessonPrice: Number(account?.default_lesson_price ?? 0),
@@ -673,7 +675,7 @@ export async function loadStaffData() {
       currency: account?.currency ?? "USD",
       discountPercent: Number(account?.discount_percent ?? 0),
       paidThrough,
-      status: daysUntilDue < 0 ? "overdue" : daysUntilDue <= 7 ? "due_soon" : "current",
+      status: billingStatus(paidThrough),
     };
   });
   const teachers: TeacherRecord[] = teacherRows.map((row) => {
@@ -707,6 +709,8 @@ export async function loadStaffData() {
     studentId: row.student_id,
     month: row.period_start.slice(0, 7),
     score: Number(row.score),
+    note: row.note ?? "",
+    submittedAt: row.submitted_at ?? null,
   }));
   const teacherTerms: TeacherPaymentTerms[] = teachers.map((teacher) => {
     const paymentProfile = teacherPaymentRows.find((row) => row.teacher_id === teacher.id);
@@ -830,9 +834,9 @@ export async function loadStudentData(studentId: string): Promise<StudentPortalD
       .eq("student_id", studentId)
       .order("starts_at", { ascending: false }),
     supabase
-      .from("subject_performance")
-      .select("class_subject_id,student_id,period_start,score,class_subjects(class_id)")
-      .eq("student_id", studentId),
+      .from("monthly_report_versions")
+      .select("id,report_id,revision,snapshot,published_at")
+      .order("revision", { ascending: false }),
     supabase
       .from("announcements")
       .select("id,audience,title,body,author_name,published_at,class_id,classes(name)")
@@ -877,7 +881,7 @@ export async function loadStudentData(studentId: string): Promise<StudentPortalD
   const classes = mapClassRows((classResponse.data ?? []) as unknown as ClassRow[]);
   const attendanceRows = (attendanceResponse.data ?? []) as unknown as AttendanceRegisterRow[];
   const homeworkRows = (homeworkResponse.data ?? []) as unknown as HomeworkRegisterRow[];
-  const performanceRows = (performanceResponse.data ?? []) as unknown as MonthlyClassworkRow[];
+  const performanceRows = (performanceResponse.data ?? []) as unknown as MonthlyReportVersion[];
   const announcementRows = (announcementResponse.data ?? []) as unknown as AnnouncementRow[];
   const lessons: StudentLesson[] = (lessonResponse.data ?? []).map((raw) => {
     const row = raw as unknown as {
@@ -929,13 +933,20 @@ export async function loadStudentData(studentId: string): Promise<StudentPortalD
     studentName: row.student_name,
     status: row.status,
   }));
-  const performanceRecords: MonthlyClassworkRecord[] = performanceRows.map((row) => ({
-    classId: row.class_subjects?.class_id ?? "",
-    subjectId: row.class_subject_id,
-    studentId: row.student_id,
-    month: row.period_start.slice(0, 7),
-    score: Number(row.score),
-  }));
+  const latestReports = [
+    ...new Map([...performanceRows].reverse().map((row) => [row.report_id, row])).values(),
+  ];
+  const performanceRecords: MonthlyClassworkRecord[] = latestReports.flatMap((report) =>
+    report.snapshot.subjects.map((subject) => ({
+      classId: subject.class_id,
+      subjectId: subject.subject_id,
+      studentId,
+      month: report.snapshot.month,
+      score: Number(subject.score),
+      note: subject.note,
+      submittedAt: report.published_at,
+    })),
+  );
   const announcements: Announcement[] = announcementRows.map((row) => ({
     id: row.id,
     audience: row.audience,
@@ -961,14 +972,7 @@ export async function loadStudentData(studentId: string): Promise<StudentPortalD
         discountPercent: Number(billingRow.discount_percent),
         currency: billingRow.currency,
         paidThrough: billingRow.paid_through ?? "",
-        status: billingRow.paid_through
-          ? new Date(`${billingRow.paid_through}T12:00:00`).getTime() < Date.now()
-            ? ("overdue" as const)
-            : new Date(`${billingRow.paid_through}T12:00:00`).getTime() - Date.now() <=
-                7 * 24 * 60 * 60 * 1000
-              ? ("due_soon" as const)
-              : ("current" as const)
-          : ("overdue" as const),
+        status: billingStatus(billingRow.paid_through),
       }
     : null;
   const payments: StudentPayment[] = (paymentResponse.data ?? []).map((row) => ({

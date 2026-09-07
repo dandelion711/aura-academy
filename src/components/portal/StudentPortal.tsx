@@ -1,3 +1,6 @@
+import { MonthlyReports } from "./MonthlyReports";
+import { usePortalLocation } from "@/hooks/use-portal-location";
+import { useNotifications } from "@/context/NotificationProvider";
 import { useEffect, useMemo, useState } from "react";
 import {
   Award,
@@ -42,6 +45,7 @@ const nav: PortalNavItem[] = [
   { id: "attendance", label: "Attendance", icon: CheckCircle2 },
   { id: "performance", label: "Performance", icon: Award },
   { id: "announcements", label: "Announcements", icon: Megaphone },
+  { id: "notifications", label: "Notifications", icon: Bell },
   { id: "billing", label: "Billing", icon: WalletCards },
 ];
 
@@ -104,7 +108,7 @@ function CircularScore({ value, label, color }: { value: number; label: string; 
 }
 
 function formatDate(value: string, options?: Intl.DateTimeFormatOptions) {
-  const date = new Date(value);
+  const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00` : value);
   if (Number.isNaN(date.getTime())) return "Not set";
   return date.toLocaleDateString(
     "en",
@@ -515,6 +519,7 @@ function PerformanceView({ data }: { data: StudentPortalData }) {
         title="Performance & certificates"
         body="Your progress combines attendance, homework, and work completed in class."
       />
+      <MonthlyReports />
       <div className="grid gap-5 lg:grid-cols-[1fr_.75fr]">
         <Tile>
           <div className="flex items-center justify-between">
@@ -715,7 +720,8 @@ function previewData(studentId: string): StudentPortalData {
 
 export function StudentPortal() {
   const { user, demoMode } = useAuth();
-  const [active, setActive] = useState("overview");
+  const { active, setActive } = usePortalLocation();
+  const { refreshVersion } = useNotifications();
   const [data, setData] = useState<StudentPortalData | null>(() =>
     demoMode && user ? previewData(user.id) : null,
   );
@@ -728,7 +734,7 @@ export function StudentPortal() {
       .catch((caught) =>
         setError(caught instanceof Error ? caught.message : "Could not load portal data"),
       );
-  }, [demoMode, user]);
+  }, [demoMode, user, refreshVersion, active]);
 
   const content = useMemo(() => {
     if (!data) return null;
@@ -739,7 +745,7 @@ export function StudentPortal() {
     if (active === "performance") return <PerformanceView data={data} />;
     if (active === "assignments") return <StudentHomeworkHistory records={data.homeworkRecords} />;
     return <AnnouncementsView announcements={data.announcements} />;
-  }, [active, data]);
+  }, [active, data, setActive]);
 
   return (
     <PortalShell active={active} onNavigate={setActive} nav={nav}>

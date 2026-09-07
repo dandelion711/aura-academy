@@ -55,12 +55,15 @@ export function AnnouncementsWorkspace({
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const title = String(form.get("title") ?? "").trim();
     const body = String(form.get("body") ?? "").trim();
     const classId = audience === "students" ? String(form.get("classId") ?? "all") : undefined;
     if (!title || !body) return toast.error("Add a title and message");
     const classRecord = classes.find((item) => item.id === classId);
+    if (role === "teacher" && !classRecord)
+      return toast.error("Choose one of your assigned cohorts");
     try {
       await onPublish({
         id: crypto.randomUUID(),
@@ -72,7 +75,7 @@ export function AnnouncementsWorkspace({
         classId: classRecord?.id,
         className: classRecord?.name ?? (audience === "students" ? "All students" : undefined),
       });
-      event.currentTarget.reset();
+      formElement.reset();
       setComposerOpen(false);
       toast.success("Announcement published", {
         description:
@@ -139,12 +142,12 @@ export function AnnouncementsWorkspace({
               {audience === "students" && (
                 <div className="space-y-2">
                   <Label>Audience</Label>
-                  <Select name="classId" defaultValue="all">
+                  <Select name="classId" defaultValue={role === "teacher" ? classes[0]?.id : "all"}>
                     <SelectTrigger className={fieldClass}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="all">All students</SelectItem>
+                      {role === "admin" && <SelectItem value="all">All students</SelectItem>}
                       {classes.map((item) => (
                         <SelectItem key={item.id} value={item.id}>
                           {item.name}

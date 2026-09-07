@@ -1,3 +1,4 @@
+import type { BillingStatus } from "./billing";
 import type { ClassRecord, StudentRecord, TeacherRecord } from "./portal-data";
 
 export type HomeworkStatus = "completed" | "incomplete" | "poor" | "not_assigned";
@@ -35,7 +36,7 @@ export type StudentBilling = {
   currency: string;
   discountPercent: number;
   paidThrough: string;
-  status: "current" | "due_soon" | "overdue";
+  status: BillingStatus;
 };
 
 export type TeacherPaymentTerms = {

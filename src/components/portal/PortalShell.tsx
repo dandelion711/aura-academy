@@ -1,3 +1,6 @@
+import { NotificationBell, NotificationInbox } from "./NotificationCenter";
+import { PortalRecordDetail } from "./MonthlyReports";
+import { usePortalLocation } from "@/hooks/use-portal-location";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import {
@@ -327,18 +330,8 @@ function AccountSettingsDialog({
 
 export function PortalShell({ active, onNavigate, nav, children }: PortalShellProps) {
   const { user, demoMode, signOut } = useAuth();
-  const [hasUnreadNotifications, setHasUnreadNotifications] = useState(true);
   const [accountSettingsOpen, setAccountSettingsOpen] = useState(false);
-  const notifications =
-    user?.role === "student"
-      ? [
-          { title: "Friday conversation club", meta: "Elena Rossi · 2 hours ago" },
-          { title: "Homework record updated", meta: "English B2 · Yesterday" },
-        ]
-      : [
-          { title: "2 homework exceptions recorded", meta: "English B2 · Today" },
-          { title: "Monday attendance is incomplete", meta: "English A2 · Yesterday" },
-        ];
+  const { location } = usePortalLocation();
 
   return (
     <div className="portal-surface min-h-screen text-slate-800">
@@ -405,62 +398,7 @@ export function PortalShell({ active, onNavigate, nav, children }: PortalShellPr
                   Preview data
                 </span>
               )}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    aria-label="Open notifications"
-                    variant="ghost"
-                    size="icon"
-                    className="relative rounded-xl bg-white/40"
-                  >
-                    <Bell className="h-[18px] w-[18px]" />
-                    {hasUnreadNotifications && (
-                      <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-sky-500" />
-                    )}
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-80 rounded-2xl p-2">
-                  <DropdownMenuLabel className="flex items-center justify-between px-3 py-2">
-                    <span>Notifications</span>
-                    <span className="text-[10px] font-medium text-sky-700">
-                      {hasUnreadNotifications ? "2 new" : "All caught up"}
-                    </span>
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  {notifications.map((notification) => (
-                    <DropdownMenuItem
-                      key={notification.title}
-                      onClick={() => {
-                        setHasUnreadNotifications(false);
-                        onNavigate("announcements");
-                      }}
-                      className="items-start gap-3 rounded-xl px-3 py-3"
-                    >
-                      <span className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sky-700">
-                        <Bell className="h-3.5 w-3.5" />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block text-xs font-medium text-slate-800">
-                          {notification.title}
-                        </span>
-                        <span className="mt-1 block text-[11px] text-slate-400">
-                          {notification.meta}
-                        </span>
-                      </span>
-                    </DropdownMenuItem>
-                  ))}
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() => {
-                      setHasUnreadNotifications(false);
-                      onNavigate("announcements");
-                    }}
-                    className="justify-center rounded-xl py-2 text-xs font-medium text-sky-700"
-                  >
-                    <CheckCircle2 className="h-4 w-4" /> View all announcements
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <NotificationBell />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button className="flex items-center gap-2 rounded-xl bg-white/45 p-1.5 pr-2 text-left hover:bg-white/70">
@@ -500,7 +438,13 @@ export function PortalShell({ active, onNavigate, nav, children }: PortalShellPr
               <ArrowLeft className="h-3.5 w-3.5" /> Back to overview
             </button>
           )}
-          {children}
+          {active === "notifications" ? (
+            <NotificationInbox />
+          ) : location.report || location.lesson || location.announcement ? (
+            <PortalRecordDetail />
+          ) : (
+            children
+          )}
         </main>
       </div>
       <AccountSettingsDialog open={accountSettingsOpen} onOpenChange={setAccountSettingsOpen} />

@@ -1,6 +1,10 @@
+import { PerformanceEditor } from "./MonthlyEvaluations";
+import { usePortalLocation } from "@/hooks/use-portal-location";
+import { useNotifications } from "@/context/NotificationProvider";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   BarChart3,
+  Bell,
   BookOpenCheck,
   CalendarDays,
   CheckCircle2,
@@ -134,6 +138,7 @@ const baseNav: PortalNavItem[] = [
   { id: "assignments", label: "Homework", icon: BookOpenCheck },
   { id: "performance", label: "Performance", icon: BarChart3 },
   { id: "announcements", label: "Announcements", icon: Megaphone },
+  { id: "notifications", label: "Notifications", icon: Bell },
   { id: "payments", label: "Payments", icon: WalletCards },
 ];
 
@@ -278,18 +283,27 @@ function Overview({
     const classStudents = students.filter(
       (student) => student.cohortIds.includes(classRecord.id) && student.status === "active",
     );
-    const missing = classRecord.subjects.flatMap((subject) =>
-      classStudents.filter(
-        (student) =>
-          !classworkRecords.some(
-            (record) =>
-              record.classId === classRecord.id &&
-              record.subjectId === subject.id &&
-              record.studentId === student.id &&
-              record.month === currentMonth,
+    const missing = classRecord.subjects
+      .filter(
+        (subject) =>
+          user?.role === "admin" ||
+          subject.assignments.some(
+            (assignment) => assignment.teacherId === user?.id && assignment.status === "active",
           ),
-      ),
-    ).length;
+      )
+      .flatMap((subject) =>
+        classStudents.filter(
+          (student) =>
+            !classworkRecords.some(
+              (record) =>
+                record.classId === classRecord.id &&
+                record.subjectId === subject.id &&
+                record.studentId === student.id &&
+                record.month === currentMonth &&
+                Boolean(record.submittedAt),
+            ),
+        ),
+      ).length;
     return missing ? [{ classRecord, count: missing, meta: `${missing} missing` }] : [];
   });
   const attentionItems = [
@@ -1299,159 +1313,6 @@ function AttendanceManager({
   );
 }
 
-function PerformanceEditor({
-  classRecord,
-  students,
-  records,
-  onSave,
-}: {
-  classRecord: ClassRecord;
-  students: StudentRecord[];
-  records: MonthlyClassworkRecord[];
-  onSave: (subjectId: string, studentId: string, month: string, score: number) => Promise<void>;
-}) {
-  const [month, setMonth] = useState(() => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  });
-  const [selectedSubjectId, setSelectedSubjectId] = useState(classRecord.subjects[0]?.id ?? "");
-  const [editing, setEditing] = useState<string | null>(null);
-  const selectedSubject =
-    classRecord.subjects.find((subject) => subject.id === selectedSubjectId) ??
-    classRecord.subjects[0];
-  const scoreFor = (studentId: string) =>
-    records.find(
-      (record) =>
-        record.classId === classRecord.id &&
-        record.subjectId === selectedSubject?.id &&
-        record.studentId === studentId &&
-        record.month === month,
-    )?.score;
-  const save = async (studentId: string, score: number) => {
-    if (!Number.isFinite(score) || score < 0 || score > 100) {
-      return toast.error("Classwork must be between 0 and 100");
-    }
-    if (!selectedSubject) return toast.error("Add a subject before recording performance");
-    try {
-      await onSave(selectedSubject.id, studentId, month, score);
-      setEditing(null);
-      toast.success("Monthly classwork saved");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not save classwork");
-    }
-  };
-  return (
-    <Panel>
-      <div className="mb-5 flex flex-col justify-between gap-3 border-b border-slate-100 pb-5 sm:flex-row sm:items-end">
-        <div>
-          <p className="text-sm font-semibold">Monthly classwork</p>
-          <p className="mt-1 text-xs text-slate-400">
-            Required once per subject, per month, for every student in {classRecord.name}.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <div className="space-y-1">
-            <Label className="text-[11px] text-slate-500">Subject</Label>
-            <Select value={selectedSubject?.id ?? ""} onValueChange={setSelectedSubjectId}>
-              <SelectTrigger className={`${fieldClass} w-52`}>
-                <SelectValue placeholder="Choose subject" />
-              </SelectTrigger>
-              <SelectContent>
-                {classRecord.subjects.map((subject) => (
-                  <SelectItem key={subject.id} value={subject.id}>
-                    {subject.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="classwork-month" className="text-[11px] text-slate-500">
-              Month
-            </Label>
-            <Input
-              id="classwork-month"
-              type="month"
-              value={month}
-              onChange={(event) => setMonth(event.target.value)}
-              className={`${fieldClass} w-44`}
-            />
-          </div>
-        </div>
-      </div>
-      <ExpandableDataSection
-        title="Student scores"
-        description={`${selectedSubject?.name ?? "No subject"} · ${month}`}
-        total={students.length}
-        initialCount={5}
-        className="!bg-white/30 !shadow-none"
-        renderContent={(visibleCount) => (
-          <div>
-            {students.slice(0, visibleCount).map((student) => (
-              <div
-                key={student.id}
-                className="flex flex-col gap-3 border-b border-slate-100 py-4 last:border-0 last:pb-0 sm:flex-row sm:items-center"
-              >
-                <div className="flex-1">
-                  <p className="text-sm font-medium">{student.name}</p>
-                  <p className="mt-1 text-xs text-slate-400">
-                    {scoreFor(student.id) === undefined
-                      ? "Not completed"
-                      : `${scoreFor(student.id)}% saved`}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  {editing === student.id && (
-                    <Input
-                      autoFocus
-                      aria-label={`${student.name} classwork score`}
-                      type="number"
-                      min={0}
-                      max={100}
-                      defaultValue={scoreFor(student.id) ?? ""}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter") {
-                          save(student.id, Number(event.currentTarget.value));
-                        }
-                      }}
-                      className={`${fieldClass} w-24`}
-                    />
-                  )}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => save(student.id, 100)}
-                    className="rounded-full"
-                  >
-                    100%
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={editing === student.id ? "default" : "outline"}
-                    onClick={(event) => {
-                      if (editing === student.id) {
-                        const input = event.currentTarget.parentElement?.querySelector("input");
-                        if (input) save(student.id, Number(input.value));
-                      } else {
-                        setEditing(student.id);
-                      }
-                    }}
-                    className={
-                      editing === student.id ? "rounded-full bg-[#173c5a]" : "rounded-full"
-                    }
-                  >
-                    {editing === student.id ? "Save" : "Other"}
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      />
-    </Panel>
-  );
-}
-
 function PerformanceWorkspace({
   classes,
   students,
@@ -1467,6 +1328,8 @@ function PerformanceWorkspace({
     studentId: string,
     month: string,
     score: number,
+    note: string,
+    submit: boolean,
   ) => Promise<void>;
 }) {
   const [selectedClassId, setSelectedClassId] = useState(classes[0]?.id ?? "");
@@ -1521,8 +1384,8 @@ function PerformanceWorkspace({
         classRecord={selectedClass}
         students={classStudents}
         records={records}
-        onSave={(subjectId, studentId, month, score) =>
-          onSave(selectedClass.id, subjectId, studentId, month, score)
+        onSave={(subjectId, studentId, month, score, note, submit) =>
+          onSave(selectedClass.id, subjectId, studentId, month, score, note, submit)
         }
       />
     </>
@@ -1532,7 +1395,8 @@ function PerformanceWorkspace({
 export function StaffPortal() {
   const { user, demoMode } = useAuth();
   const role = user?.role === "admin" ? "admin" : "teacher";
-  const [active, setActive] = useState("overview");
+  const { active, setActive } = usePortalLocation();
+  const { refreshVersion } = useNotifications();
   const [classes, setClasses] = useState(() => (demoMode ? demoClasses : []));
   const [students, setStudents] = useState(() => (demoMode ? demoStudents : []));
   const [teachers, setTeachers] = useState(() => (demoMode ? demoTeachers : []));
@@ -1583,7 +1447,7 @@ export function StaffPortal() {
         setAnnouncements(data.announcements);
       })
       .catch((error) => toast.error("Could not load portal data", { description: error.message }));
-  }, [demoMode]);
+  }, [demoMode, refreshVersion]);
   useEffect(() => {
     if (!demoMode) return;
     const generated = createHomeworkRecords(classes, students);
@@ -1862,8 +1726,10 @@ export function StaffPortal() {
     studentId: string,
     month: string,
     score: number,
+    note: string,
+    submit: boolean,
   ) => {
-    await saveMonthlyClasswork(classId, subjectId, studentId, month, score, user!.id);
+    await saveMonthlyClasswork(classId, subjectId, studentId, month, score, user!.id, note, submit);
     setMonthlyClasswork((records) => [
       ...records.filter(
         (record) =>
@@ -1874,7 +1740,15 @@ export function StaffPortal() {
             record.month === month
           ),
       ),
-      { classId, subjectId, studentId, month, score },
+      {
+        classId,
+        subjectId,
+        studentId,
+        month,
+        score,
+        note,
+        submittedAt: submit ? new Date().toISOString() : null,
+      },
     ]);
   };
   const createStudent = async (value: { name: string; email: string; password: string }) => {
@@ -2235,8 +2109,8 @@ export function StaffPortal() {
               student.cohortIds.includes(selectedClass.id),
             )}
             records={monthlyClasswork}
-            onSave={(subjectId, studentId, month, score) =>
-              saveClassworkScore(selectedClass.id, subjectId, studentId, month, score)
+            onSave={(subjectId, studentId, month, score, note, submit) =>
+              saveClassworkScore(selectedClass.id, subjectId, studentId, month, score, note, submit)
             }
           />
         }

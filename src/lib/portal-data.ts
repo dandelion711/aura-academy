@@ -108,6 +108,8 @@ export type LessonAttendanceRecord = {
 };
 
 export type MonthlyClassworkRecord = {
+  note?: string;
+  submittedAt?: string | null;
   classId: string;
   subjectId: string;
   studentId: string;

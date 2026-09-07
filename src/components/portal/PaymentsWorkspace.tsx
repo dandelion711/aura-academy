@@ -1,3 +1,4 @@
+import { billingStatus } from "@/lib/billing";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Pencil } from "lucide-react";
 import { toast } from "sonner";
@@ -37,7 +38,7 @@ function Panel({ children, className = "" }: { children: React.ReactNode; classN
 }
 
 function dateLabel(value: string) {
-  const date = new Date(value);
+  const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00` : value);
   if (Number.isNaN(date.getTime())) return "Not set";
   return new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" }).format(
     date,
@@ -50,7 +51,7 @@ function dateKey(date: Date) {
 }
 
 function inputDate(value: string) {
-  const date = new Date(value);
+  const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00` : value);
   return Number.isNaN(date.getTime()) ? value : dateKey(date);
 }
 
@@ -257,7 +258,7 @@ function StudentBillingDialog({
         currency: parsedDefaultPrice.currency,
         discountPercent,
         paidThrough: String(form.get("paidThrough")),
-        status: String(form.get("status")) as StudentBilling["status"],
+        status: billingStatus(String(form.get("paidThrough"))),
       });
       setOpen(false);
       toast.success(`${student.name}’s billing updated`);
@@ -329,19 +330,10 @@ function StudentBillingDialog({
               className={fieldClass}
             />
           </div>
-          <div className="space-y-2">
-            <Label>Account status</Label>
-            <Select name="status" defaultValue={billing.status}>
-              <SelectTrigger className={fieldClass}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="current">Current</SelectItem>
-                <SelectItem value="due_soon">Due soon</SelectItem>
-                <SelectItem value="overdue">Overdue</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+          <p className="text-xs text-slate-500">
+            Account status is calculated from the paid-through date. A reminder appears seven days
+            before coverage ends.
+          </p>
           <Button disabled={saving} type="submit" className="h-11 w-full rounded-xl bg-[#173c5a]">
             {saving ? "Saving…" : "Save billing"}
           </Button>
@@ -831,7 +823,9 @@ export function PaymentsWorkspace({
                                 ? "bg-emerald-100 text-emerald-700"
                                 : account.status === "due_soon"
                                   ? "bg-amber-100 text-amber-700"
-                                  : "bg-red-100 text-red-700"
+                                  : account.status === "not_set"
+                                    ? "bg-slate-100 text-slate-600"
+                                    : "bg-red-100 text-red-700"
                             }`}
                           >
                             {account.status.replace("_", " ")}
