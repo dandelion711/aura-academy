@@ -47,7 +47,7 @@ const statusMeta: Record<
 };
 
 function formatLessonDate(value: string) {
-  return new Intl.DateTimeFormat("en", {
+  return new Intl.DateTimeFormat("en-GB", {
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -230,7 +230,7 @@ export function HomeworkTracker({
                     className={`rounded-full px-3 py-2 text-[10px] font-semibold transition ${selectedLessonId === group[0].lessonId ? "bg-[#173c5a] text-white" : "bg-slate-100 text-slate-500"}`}
                   >
                     {group[0].subjectName} ·{" "}
-                    {new Date(group[0].startsAt).toLocaleTimeString("en", {
+                    {new Date(group[0].startsAt).toLocaleTimeString("en-GB", {
                       hour: "2-digit",
                       minute: "2-digit",
                     })}

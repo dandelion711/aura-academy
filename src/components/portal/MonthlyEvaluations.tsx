@@ -322,7 +322,9 @@ export function NotificationOperations() {
                 Reminder scheduler: {stale ? "Needs attention" : "Running"}
                 <span className="mt-1 block text-xs">
                   Last success:{" "}
-                  {health.last_run ? new Date(health.last_run).toLocaleString() : "Not yet run"}
+                  {health.last_run
+                    ? new Date(health.last_run).toLocaleString("en-GB")
+                    : "Not yet run"}
                 </span>
               </p>
               <p className="rounded-xl bg-white/70 p-3 text-sm">

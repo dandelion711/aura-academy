@@ -59,7 +59,7 @@ export function MonthlyReports() {
                 </span>
                 <span className="mt-1 block text-xs text-slate-500">
                   {report.snapshot.subjects.length} subjects · Version {report.revision} · Published{" "}
-                  {new Date(report.published_at).toLocaleDateString()}
+                  {new Date(report.published_at).toLocaleDateString("en-GB")}
                 </span>
               </span>
               <span aria-hidden>→</span>
@@ -83,7 +83,7 @@ export function ReportContent({ report }: { report: MonthlyReportVersion }) {
       <h1 className="mt-2 font-serif text-3xl">{report.snapshot.month} performance report</h1>
       <p className="mt-3 text-sm text-slate-500">
         All {report.snapshot.subjects.length} subject evaluations submitted · Version{" "}
-        {report.revision} · {new Date(report.published_at).toLocaleString()}
+        {report.revision} · {new Date(report.published_at).toLocaleString("en-GB")}
       </p>
       <div className="mt-6 space-y-4">
         {report.snapshot.subjects.map((subject) => (
@@ -147,7 +147,7 @@ export function PortalRecordDetail() {
           ? {
               title: data.title,
               body: data.body,
-              meta: `${data.author_name} · ${new Date(data.published_at).toLocaleString()}`,
+              meta: `${data.author_name} · ${new Date(data.published_at).toLocaleString("en-GB")}`,
             }
           : null;
       }
@@ -167,7 +167,7 @@ export function PortalRecordDetail() {
         ? {
             title: `${data.subject_name} homework`,
             body: `${labels[data.status] ?? data.status}${data.note ? `\n\n${data.note}` : ""}`,
-            meta: `${data.class_name} · ${new Date(data.starts_at).toLocaleString()}`,
+            meta: `${data.class_name} · ${new Date(data.starts_at).toLocaleString("en-GB")}`,
           }
         : null;
     };

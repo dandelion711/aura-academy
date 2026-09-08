@@ -32,7 +32,7 @@ function relativeDate(value: string) {
   const hours = Math.max(0, Math.round((now.getTime() - date.getTime()) / 3_600_000));
   if (hours < 1) return "Just now";
   if (hours < 24) return `${hours}h ago`;
-  return date.toLocaleDateString("en", { month: "short", day: "numeric" });
+  return date.toLocaleDateString("en-GB", { month: "short", day: "numeric" });
 }
 
 export function AnnouncementsWorkspace({

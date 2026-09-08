@@ -23,7 +23,7 @@ import {
 
 function billingDate(value: string) {
   if (!value) return "No lessons covered";
-  return new Intl.DateTimeFormat("en", {
+  return new Intl.DateTimeFormat("en-GB", {
     timeZone: "Asia/Dubai",
     year: "numeric",
     month: "short",
@@ -57,7 +57,7 @@ export function LessonCoverageList({ lessons }: { lessons: LessonCoverage[] }) {
                 <td className="py-3 pr-3">
                   <p className="font-medium">
                     {billingDate(lesson.startsAt)} ·{" "}
-                    {new Intl.DateTimeFormat("en", {
+                    {new Intl.DateTimeFormat("en-GB", {
                       timeZone: "Asia/Dubai",
                       hour: "2-digit",
                       minute: "2-digit",

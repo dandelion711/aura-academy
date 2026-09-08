@@ -40,9 +40,11 @@ function Panel({ children, className = "" }: { children: React.ReactNode; classN
 function dateLabel(value: string) {
   const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00` : value);
   if (Number.isNaN(date.getTime())) return "Not set";
-  return new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" }).format(
-    date,
-  );
+  return new Intl.DateTimeFormat("en-GB", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(date);
 }
 
 function dateKey(date: Date) {
@@ -393,7 +395,7 @@ function PaymentCalendar({
         </Button>
         <div className="text-center">
           <p className="text-sm font-semibold text-slate-800">
-            {month.toLocaleDateString("en", { month: "long", year: "numeric" })}
+            {month.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}
           </p>
           <p className="mt-1 text-[11px] text-slate-400">Select a teaching day</p>
         </div>
@@ -427,7 +429,7 @@ function PaymentCalendar({
               onClick={() => onDateSelect(key)}
               aria-label={
                 tone
-                  ? `${day.toLocaleDateString("en", { month: "long", day: "numeric" })}, ${tone}`
+                  ? `${day.toLocaleDateString("en-GB", { month: "long", day: "numeric" })}, ${tone}`
                   : undefined
               }
               className={`relative mx-auto flex h-10 w-10 items-center justify-center rounded-xl text-xs transition ${
@@ -682,7 +684,7 @@ export function PaymentsWorkspace({
                               {record.subjectName}
                             </p>
                             <p className="mt-1 text-xs text-slate-400">
-                              {new Date(record.startsAt).toLocaleTimeString("en", {
+                              {new Date(record.startsAt).toLocaleTimeString("en-GB", {
                                 hour: "2-digit",
                                 minute: "2-digit",
                               })}{" "}
@@ -729,7 +731,7 @@ export function PaymentsWorkspace({
 
           <ExpandableDataSection
             title="Earnings by class"
-            description={`${month.toLocaleDateString("en", { month: "long", year: "numeric" })} summary`}
+            description={`${month.toLocaleDateString("en-GB", { month: "long", year: "numeric" })} summary`}
             total={classSummaries.length}
             initialCount={4}
             renderContent={(visibleCount) => (

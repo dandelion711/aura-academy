@@ -25,7 +25,9 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (typeof document !== "undefined") {
-      document.documentElement.lang = locale;
+      // Use a day-first English locale so native date fields follow the
+      // international DD/MM/YYYY convention.
+      document.documentElement.lang = locale === "en" ? "en-GB" : locale;
     }
   }, [locale]);
 

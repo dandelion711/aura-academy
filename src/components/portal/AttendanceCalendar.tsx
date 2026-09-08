@@ -114,7 +114,7 @@ export function AttendanceCalendar({
           <ChevronLeft className="h-4 w-4" />
         </button>
         <p className="font-serif text-xl text-slate-900">
-          {month.toLocaleDateString("en", { month: "long", year: "numeric" })}
+          {month.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}
         </p>
         <button
           type="button"

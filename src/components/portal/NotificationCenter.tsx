@@ -29,7 +29,7 @@ function NotificationSummary({ item }: { item: PortalNotification }) {
         <span className="block text-sm font-semibold">{item.title}</span>
         <span className="mt-1 block text-xs leading-5 text-slate-500">{item.body}</span>
         <span className="mt-2 block text-[11px] text-slate-400">
-          {new Date(item.created_at).toLocaleString()} · {notificationLabels[item.kind]}
+          {new Date(item.created_at).toLocaleString("en-GB")} · {notificationLabels[item.kind]}
           {item.resolved_at ? " · Resolved" : item.read_at ? " · Read" : " · Unread"}
         </span>
       </span>
