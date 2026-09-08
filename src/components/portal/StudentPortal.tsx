@@ -112,7 +112,7 @@ function formatDate(value: string, options?: Intl.DateTimeFormatOptions) {
   const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00` : value);
   if (Number.isNaN(date.getTime())) return "Not set";
   return date.toLocaleDateString(
-    "en",
+    "en-GB",
     options ?? { month: "short", day: "numeric", year: "numeric" },
   );
 }
@@ -176,7 +176,7 @@ function StudentOverview({
     <>
       <div className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
         <Header
-          eyebrow={new Date().toLocaleDateString("en", {
+          eyebrow={new Date().toLocaleDateString("en-GB", {
             weekday: "long",
             month: "long",
             day: "numeric",
@@ -216,7 +216,7 @@ function StudentOverview({
                 <div className="mb-5 flex flex-wrap gap-4 text-sm text-slate-200">
                   <span className="flex items-center gap-2">
                     <Clock3 className="h-4 w-4" />
-                    {new Date(nextLesson.startsAt).toLocaleString("en", {
+                    {new Date(nextLesson.startsAt).toLocaleString("en-GB", {
                       weekday: "short",
                       hour: "2-digit",
                       minute: "2-digit",
@@ -325,9 +325,10 @@ function ScheduleView({ lessons }: { lessons: StudentLesson[] }) {
                   {formatDate(lesson.startsAt, { month: "short", day: "numeric" })}
                 </p>
                 <p className="mt-1 text-xs text-slate-400">
-                  {new Date(lesson.startsAt).toLocaleTimeString("en", {
+                  {new Date(lesson.startsAt).toLocaleTimeString("en-GB", {
                     hour: "2-digit",
                     minute: "2-digit",
+                    timeZoneName: "short",
                   })}
                 </p>
               </div>

@@ -1,3 +1,4 @@
+import { dateInZone, settingsOn, type ScheduleSeries } from "./schedule";
 import { mapBillingAccount, type BillingAccountRow, type LessonCoverage } from "./billing";
 import { isMissingSchema, notificationErrorMessage } from "./notification-schema";
 import type { MonthlyReportVersion } from "./notifications";
@@ -42,18 +43,10 @@ type ClassRow = {
     teaching_assignments: {
       id: string;
       teacher_id: string | null;
-      role: TeachingAssignment["role"];
-      focus: string | null;
       hourly_rate: number;
       status: TeachingAssignment["status"];
     }[];
-    subject_schedule_slots: {
-      id: string;
-      teaching_assignment_id: string | null;
-      day_of_week: number;
-      starts_at: string;
-      duration_minutes: number;
-    }[];
+    subject_schedule_slots: ScheduleSeries[];
   }[];
 };
 
@@ -229,20 +222,35 @@ function mapClassRows(classRows: ClassRow[]): ClassRecord[] {
           .map((assignment) => ({
             id: assignment.id,
             teacherId: assignment.teacher_id!,
-            role: assignment.role,
-            focus: assignment.focus ?? "",
             hourlyRate: Number(assignment.hourly_rate),
             status: assignment.status,
           })),
-        scheduleSlots: (subject.subject_schedule_slots ?? []).map((slot) => ({
-          id: slot.id,
-          subjectId: subject.id,
-          teachingAssignmentId: slot.teaching_assignment_id ?? undefined,
-          dayOfWeek: slot.day_of_week,
-          startTime: slot.starts_at.slice(0, 5),
-          durationMinutes: slot.duration_minutes,
-        })),
+        scheduleSlots: (subject.subject_schedule_slots ?? []).flatMap((slot) => {
+          const day = dateInZone(new Date(), slot.timezone);
+          const current = settingsOn(slot, day);
+          if (
+            current.paused ||
+            (row.starts_on && day < row.starts_on) ||
+            (row.ends_on && day > row.ends_on)
+          )
+            return [];
+          return [
+            {
+              id: slot.id,
+              subjectId: subject.id,
+              teachingAssignmentId: current.teaching_assignment_id ?? undefined,
+              dayOfWeek: current.day_of_week,
+              startTime: current.starts_at.slice(0, 5),
+              durationMinutes: current.duration_minutes,
+              timezone: current.timezone,
+              repeatWeeks: current.repeat_weeks,
+            },
+          ];
+        }),
       })),
+    hasSchedulePlan: (row.class_subjects ?? []).some(
+      (subject) => subject.subject_schedule_slots?.length > 0,
+    ),
     color: row.color ?? "#74a9d8",
   }));
 }
@@ -408,8 +416,6 @@ export async function createTeachingAssignment(
     id: assignment.id,
     class_subject_id: classSubjectId,
     teacher_id: assignment.teacherId,
-    role: assignment.role,
-    focus: assignment.focus || null,
     hourly_rate: assignment.hourlyRate,
     status: assignment.status,
   });
@@ -421,8 +427,6 @@ export async function updateTeachingAssignment(assignment: TeachingAssignment) {
   const { error } = await supabase
     .from("teaching_assignments")
     .update({
-      role: assignment.role,
-      focus: assignment.focus || null,
       hourly_rate: assignment.hourlyRate,
       status: assignment.status,
     })
@@ -570,30 +574,6 @@ export async function recordStudentPayment(studentId: string, payment: StudentPa
   if (error) throw error;
 }
 
-export async function createSubjectScheduleSlot(
-  classId: string,
-  subjectId: string,
-  slot: CohortSubject["scheduleSlots"][number],
-) {
-  if (!canUseSupabase() || !supabase) return;
-  const { error } = await supabase.from("subject_schedule_slots").insert({
-    id: slot.id,
-    class_id: classId,
-    class_subject_id: subjectId,
-    teaching_assignment_id: slot.teachingAssignmentId ?? null,
-    day_of_week: slot.dayOfWeek,
-    starts_at: slot.startTime,
-    duration_minutes: slot.durationMinutes,
-  });
-  if (error) throw error;
-}
-
-export async function removeSubjectScheduleSlot(slotId: string) {
-  if (!canUseSupabase() || !supabase) return;
-  const { error } = await supabase.from("subject_schedule_slots").delete().eq("id", slotId);
-  if (error) throw error;
-}
-
 export async function saveAttendance(
   lessonId: string,
   statuses: Record<string, AttendanceStatus>,
@@ -696,7 +676,7 @@ export async function loadStaffData() {
     supabase
       .from("classes")
       .select(
-        "id,name,term,starts_on,ends_on,status,language,level,color,class_enrollments(student_id,status),class_teachers(teacher_id,status),class_subjects(id,color,status,subject:subjects(name),teaching_assignments(id,teacher_id,role,focus,hourly_rate,status),subject_schedule_slots(id,teaching_assignment_id,day_of_week,starts_at,duration_minutes))",
+        "id,name,term,starts_on,ends_on,status,language,level,color,class_enrollments(student_id,status),class_teachers(teacher_id,status),class_subjects(id,color,status,subject:subjects(name),teaching_assignments(id,teacher_id,hourly_rate,status),subject_schedule_slots(id,class_id,class_subject_id,teaching_assignment_id,day_of_week,starts_at,duration_minutes,timezone,effective_from,effective_until,repeat_weeks,schedule_changes(id,revision,effective_from,effective_until,settings,reason,created_at)))",
       ),
     supabase
       .from("profiles")
@@ -913,7 +893,7 @@ export async function loadStaffData() {
 export async function loadStudentData(studentId: string): Promise<StudentPortalData | null> {
   if (!canUseSupabase() || !supabase) return null;
   const classSelect =
-    "id,name,term,starts_on,ends_on,status,language,level,color,class_enrollments(student_id,status),class_teachers(teacher_id,status),class_subjects(id,color,status,subject:subjects(name),teaching_assignments(id,teacher_id,role,focus,hourly_rate,status),subject_schedule_slots(id,teaching_assignment_id,day_of_week,starts_at,duration_minutes))";
+    "id,name,term,starts_on,ends_on,status,language,level,color,class_enrollments(student_id,status),class_teachers(teacher_id,status),class_subjects(id,color,status,subject:subjects(name),teaching_assignments(id,teacher_id,hourly_rate,status),subject_schedule_slots(id,class_id,class_subject_id,teaching_assignment_id,day_of_week,starts_at,duration_minutes,timezone,effective_from,effective_until,repeat_weeks,schedule_changes(id,revision,effective_from,effective_until,settings,reason,created_at)))";
   const [
     classResponse,
     lessonResponse,

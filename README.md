@@ -151,3 +151,64 @@ through all database rows rather than silently truncating long cohorts.
 
 Run `supabase/tests/cohort_dates_excused_test.sql` for inclusive dates, schedule propagation,
 record preservation, teacher/student visibility, and excused attendance allocation regressions.
+
+## Dated schedule changes
+
+Admins manage schedule history in **Cohorts → Schedule**. Add a weekly series with an explicit
+beginning date, then choose **From this date onward**, **For a date range**, or **This lesson only**
+when editing it. Review the before/after times, durations, teachers, existing billing exposure,
+and overlap warnings before saving. A reason is required. Past corrections require the explicit
+historical-correction checkbox. A new weekly series does not inherit the cohort's entire history.
+
+Bounded changes resume the previous plan afterward. Pause a series for a holiday range or end it
+from a date; neither operation deletes attendance, homework, or payment receipts. A later change
+can resume an ended series. Two weekly lessons are two separate series, each with its own dates.
+Every 2–8 weeks is supported with the initial series beginning date as its interval anchor.
+
+Each occurrence keeps its original series/date identity independently of the current timestamp.
+Change boundaries refer to that original date. Changing the weekday moves the occurrence within
+the same Monday–Sunday week; the preview shows the actual resulting date. Individual moves and
+cancellations override the recurring plan and survive subsequent regeneration, including cohort
+boundary edits. Edit that occurrence explicitly to change its exception. Completed or elapsed
+lessons are preserved unless a historical correction is explicitly requested for their dates.
+Daylight-saving gaps and ambiguous recurring local times are rejected for reviewed changes;
+choose an unambiguous time or a dated exception. Times in the weekly plan include the named zone;
+the student's lesson list labels its browser-local timezone.
+
+Teacher replacement removes only the outgoing generated teacher assignment, preserving separate
+co-teacher rows and historical earnings. Ended or out-of-date assignments leave future lessons
+unassigned instead of accruing earnings to an ineligible teacher. The review flags unassigned
+lessons and overlapping cohort/teacher times. Financial audit snapshots stay in a private table;
+public schedule history contains the plan and reason, without billing previews.
+
+The server locks the cohort during saves, verifies the preview token, and records an idempotent
+request ID. The newest saved applicable change wins when ranges overlap. Payment allocation is
+recalculated using actual lesson records; the review reports current affected charges and
+allocations, not a forecast of the resulting balance. Unknown historical timetable changes are
+never inferred during migration. Existing duplicate or ambiguous occurrence records are retained
+for deliberate review rather than merged or deleted.
+
+### Validation and rollout
+
+`npm test` checks timezone conversion, DST boundaries, calendar ranges, and temporary overrides.
+`npm run test:db` runs all SQL suites in isolated embedded PostgreSQL, including schedule history,
+historical corrections, teacher replacement, privacy, payment preservation, stale previews, and
+horizon renewal. The embedded runner uses minimal Auth/pgTAP shims. Hosted Cron, Realtime transport,
+and truly concurrent database sessions are outside this test runner's scope.
+
+Apply `20260908104437_dated_schedule_changes.sql` with the matching frontend. It revokes direct
+client slot writes in favor of reviewed schedule RPCs, so the old schedule editor cannot be used
+after this migration. It is compatible with both the legacy assignment role/focus columns and
+their removal. Do not roll back only the frontend to the old direct-write editor.
+
+The migration creates the `aura-cohort-schedules-daily` Cron job at 00:15 UTC. It renews the 90-day
+horizon for open-ended, non-archived cohorts without backfilling elapsed lessons. After deployment,
+verify this job is active, check the admin/teacher/student schedule views, and check the hosted
+database advisors. The database migration and matching frontend must be released together.
+
+On 2026-09-08, the dated schedule migration and
+`20260908104625_remove_teaching_assignment_role_and_focus.sql` were applied to Aura University's
+database. All 26 existing lesson IDs, start times, and statuses were preserved, and the renewal
+job was confirmed active. The matching frontend is available in this local workspace; website
+publishing and GitHub pushes were excluded at the owner's request. The local migration filenames
+match the database's recorded versions.

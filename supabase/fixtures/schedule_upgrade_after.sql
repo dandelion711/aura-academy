@@ -1,0 +1,11 @@
+begin;
+select no_plan();
+select is((select count(*) from public.lessons),6::bigint,'Migration retains all existing lessons, including unresolved duplicates');
+select is((select count(*) from public.lessons l join upgrade_before b using(id) where l.starts_at=b.starts_at and l.status=b.status),6::bigint,'Migration preserves IDs, timestamps and statuses');
+select is((select count(*) from public.lessons where occurrence_on is not null),5::bigint,'Existing weekly occurrences receive stable identities');
+select is((select count(*) from public.lessons where schedule_override),2::bigint,'Intentional cancellation and unresolved extra occurrence are protected');
+select is((select effective_from from public.subject_schedule_slots),'2020-08-03'::date,'Existing series begins at its first known occurrence');
+select private.sync_cohort_schedule('e2000000-0000-4000-8000-000000000001');
+select is((select count(*) from public.lessons l join upgrade_before b using(id) where l.starts_at=b.starts_at and l.status=b.status),6::bigint,'First regeneration leaves migrated historical records intact');
+select * from finish();
+rollback;

@@ -8,6 +8,8 @@ export type ScheduleSlot = {
   dayOfWeek: number;
   startTime: string;
   durationMinutes: number;
+  timezone?: string;
+  repeatWeeks?: number;
 };
 
 export const WEEKDAYS = [
@@ -31,7 +33,10 @@ export function formatScheduleSlots(slots: ScheduleSlot[]) {
           WEEKDAY_ORDER.indexOf(b.dayOfWeek as (typeof WEEKDAY_ORDER)[number]) ||
         a.startTime.localeCompare(b.startTime),
     )
-    .map((slot) => `${WEEKDAYS[slot.dayOfWeek].slice(0, 3)} · ${slot.startTime}`)
+    .map(
+      (slot) =>
+        `${WEEKDAYS[slot.dayOfWeek].slice(0, 3)} · ${slot.startTime}${slot.timezone ? ` ${slot.timezone}` : ""}${slot.repeatWeeks && slot.repeatWeeks > 1 ? ` (every ${slot.repeatWeeks} weeks)` : ""}`,
+    )
     .join("  •  ");
 }
 
@@ -46,8 +51,6 @@ export type PortalUser = {
 export type TeachingAssignment = {
   id: string;
   teacherId: string;
-  role: "lead" | "support";
-  focus: string;
   hourlyRate: number;
   status: "active" | "inactive";
 };
@@ -68,6 +71,7 @@ export type CohortStatus = "draft" | "active" | "archived";
  */
 export type ClassRecord = {
   id: string;
+  hasSchedulePlan?: boolean;
   name: string;
   term: string;
   startsOn?: string;
@@ -181,8 +185,6 @@ export const demoClasses: ClassRecord[] = [
           {
             id: "assignment-b2-speaking-elena",
             teacherId: "t1",
-            role: "lead",
-            focus: "Fluency, discussion, and pronunciation",
             hourlyRate: 52,
             status: "active",
           },
@@ -214,8 +216,6 @@ export const demoClasses: ClassRecord[] = [
           {
             id: "assignment-b2-grammar-daniel",
             teacherId: "t2",
-            role: "lead",
-            focus: "Grammar in context",
             hourlyRate: 49,
             status: "active",
           },
@@ -252,8 +252,6 @@ export const demoClasses: ClassRecord[] = [
           {
             id: "assignment-a2-foundations-daniel",
             teacherId: "t2",
-            role: "lead",
-            focus: "Grammar and core vocabulary",
             hourlyRate: 48,
             status: "active",
           },
@@ -298,16 +296,12 @@ export const demoClasses: ClassRecord[] = [
           {
             id: "assignment-c1-writing-elena",
             teacherId: "t1",
-            role: "lead",
-            focus: "Academic writing and composition",
             hourlyRate: 58,
             status: "active",
           },
           {
             id: "assignment-c1-writing-nora",
             teacherId: "t3",
-            role: "support",
-            focus: "Research and feedback workshops",
             hourlyRate: 46,
             status: "active",
           },
@@ -329,8 +323,6 @@ export const demoClasses: ClassRecord[] = [
           {
             id: "assignment-c1-seminar-nora",
             teacherId: "t3",
-            role: "lead",
-            focus: "Critical discussion and presentation",
             hourlyRate: 50,
             status: "active",
           },

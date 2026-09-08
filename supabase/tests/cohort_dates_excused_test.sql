@@ -16,8 +16,14 @@ insert into public.teaching_assignments(id,class_subject_id,teacher_id) values (
 select set_config('request.jwt.claim.sub','d1000000-0000-4000-8000-000000000001',true);
 set local role authenticated;
 select public.set_cohort_dates('d2000000-0000-4000-8000-000000000001','2099-01-01','2099-01-29');
-insert into public.subject_schedule_slots(id,class_id,class_subject_id,teaching_assignment_id,day_of_week,starts_at,duration_minutes,timezone)
-values ('d6000000-0000-4000-8000-000000000001','d2000000-0000-4000-8000-000000000001','d4000000-0000-4000-8000-000000000001','d5000000-0000-4000-8000-000000000001',extract(dow from date '2099-01-01'),'08:00',60,'Asia/Dubai');
+do $$ declare change jsonb; begin
+  change:=jsonb_build_object('kind','create','class_id','d2000000-0000-4000-8000-000000000001',
+    'class_subject_id','d4000000-0000-4000-8000-000000000001','teaching_assignment_id','d5000000-0000-4000-8000-000000000001',
+    'day_of_week',extract(dow from date '2099-01-01'),'starts_at','08:00','duration_minutes',60,'timezone','Asia/Dubai',
+    'effective_from','2099-01-01','effective_until',null,'repeat_weeks',1,'paused',false,'historical',false,'reason','Initial teaching plan');
+  perform public.save_schedule_change('d6000000-0000-4000-8000-000000000001',change,gen_random_uuid(),
+    public.preview_schedule_change('d6000000-0000-4000-8000-000000000001',change)->>'token');
+end $$;
 update public.classes set status='active', is_active=true where id='d2000000-0000-4000-8000-000000000001';
 select is((select count(*) from public.lessons),5::bigint,'Dates beyond the old 90-day horizon generate the full range');
 select is((select min(starts_at) from public.lessons),'2099-01-01T04:00:00Z'::timestamptz,'Beginning date is inclusive in schedule timezone');

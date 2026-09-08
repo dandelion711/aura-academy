@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "test": "node --experimental-strip-types --test src/lib/billing.test.ts src/lib/notification-schema.test.ts"
+    "test": "node --experimental-strip-types --test src/lib/billing.test.ts src/lib/notification-schema.test.ts src/lib/schedule.test.ts",
+    "test:db": "node scripts/test-database.mjs"
   },
   "dependencies": {
     "@cloudflare/vite-plugin": "^1.25.5",
@@ -69,6 +70,7 @@
     "zod": "^3.24.2"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.5.8",
     "@eslint/js": "^9.32.0",
     "@lovable.dev/vite-tanstack-config": "^1.4.0",
     "@types/node": "^22.16.5",

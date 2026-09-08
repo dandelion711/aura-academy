@@ -1,3 +1,4 @@
+import { CohortSchedule } from "./CohortSchedule";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import {
   ArrowLeft,
@@ -35,13 +36,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  WEEKDAY_ORDER,
-  WEEKDAYS,
   classScheduleLabel,
   classScheduleSlots,
   type ClassRecord,
   type CohortSubject,
-  type ScheduleSlot,
   type StudentRecord,
   type TeacherRecord,
   type TeachingAssignment,
@@ -74,7 +72,7 @@ function cohortReadiness(cohort: ClassRecord) {
     {
       id: "schedule",
       label: "Schedule lessons",
-      done: classScheduleSlots(cohort).length > 0,
+      done: cohort.hasSchedulePlan ?? classScheduleSlots(cohort).length > 0,
       tab: "schedule",
     },
   ];
@@ -422,8 +420,6 @@ function TeachingAssignmentDialog({
       await onSave({
         id: crypto.randomUUID(),
         teacherId,
-        role: String(form.get("role") ?? "lead") as TeachingAssignment["role"],
-        focus: String(form.get("focus") ?? "").trim(),
         hourlyRate: 0,
         status: "active",
       });
@@ -451,8 +447,8 @@ function TeachingAssignmentDialog({
         <DialogHeader>
           <DialogTitle className="font-serif text-2xl font-normal">Assign teacher</DialogTitle>
           <DialogDescription>
-            Set the teaching role and focus for {subject.name}. Cohort payment rates are managed in
-            Payments & billing.
+            Assign a teacher to {subject.name}. Cohort payment rates are managed in Payments &
+            billing.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="mt-3 grid gap-4">
@@ -471,146 +467,8 @@ function TeachingAssignmentDialog({
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-2">
-            <Label>Role</Label>
-            <Select name="role" defaultValue="lead">
-              <SelectTrigger className={fieldClass}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="lead">Lead</SelectItem>
-                <SelectItem value="support">Support</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-2">
-            <Label>Teaching focus</Label>
-            <Input name="focus" placeholder="Discussion and pronunciation" className={fieldClass} />
-          </div>
           <Button disabled={saving} className="h-11 rounded-xl bg-[#173c5a]">
             {saving ? "Assigning…" : "Assign teacher"}
-          </Button>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function ScheduleDialog({
-  subject,
-  onSave,
-}: {
-  subject: CohortSubject;
-  onSave: (slot: ScheduleSlot) => Promise<void>;
-}) {
-  const [open, setOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const activeAssignments = subject.assignments.filter(
-    (assignment) => assignment.status === "active",
-  );
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    setSaving(true);
-    try {
-      await onSave({
-        id: crypto.randomUUID(),
-        subjectId: subject.id,
-        teachingAssignmentId: String(form.get("teachingAssignmentId") ?? "") || undefined,
-        dayOfWeek: Number(form.get("dayOfWeek") ?? 1),
-        startTime: String(form.get("startTime") ?? "17:00"),
-        durationMinutes: Number(form.get("durationMinutes") ?? 60),
-      });
-      setOpen(false);
-      toast.success("Weekly lesson added");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not add lesson");
-    } finally {
-      setSaving(false);
-    }
-  };
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={!activeAssignments.length}
-          className="rounded-full bg-white/60"
-        >
-          <Plus className="mr-1 h-3.5 w-3.5" /> Add lesson
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="rounded-[24px] sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="font-serif text-2xl font-normal">
-            Schedule {subject.name}
-          </DialogTitle>
-          <DialogDescription>
-            Each weekly slot points to the teacher assignment responsible for that lesson.
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit} className="mt-3 grid gap-4">
-          <div className="space-y-2">
-            <Label>Teacher assignment</Label>
-            <Select name="teachingAssignmentId" required>
-              <SelectTrigger className={fieldClass}>
-                <SelectValue placeholder="Choose teacher" />
-              </SelectTrigger>
-              <SelectContent>
-                {activeAssignments.map((assignment) => (
-                  <SelectItem key={assignment.id} value={assignment.id}>
-                    {assignment.role === "lead" ? "Lead" : "Support"} ·{" "}
-                    {assignment.focus || "General instruction"}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="grid grid-cols-3 gap-3">
-            <div className="space-y-2">
-              <Label>Day</Label>
-              <Select name="dayOfWeek" defaultValue="1">
-                <SelectTrigger className={fieldClass}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {WEEKDAY_ORDER.map((day) => (
-                    <SelectItem key={day} value={String(day)}>
-                      {WEEKDAYS[day]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>Start</Label>
-              <Input
-                name="startTime"
-                type="time"
-                defaultValue="17:00"
-                required
-                className={fieldClass}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Duration</Label>
-              <Select name="durationMinutes" defaultValue="60">
-                <SelectTrigger className={fieldClass}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {[45, 60, 90, 120].map((minutes) => (
-                    <SelectItem key={minutes} value={String(minutes)}>
-                      {minutes} min
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <Button disabled={saving} className="h-11 rounded-xl bg-[#173c5a]">
-            {saving ? "Adding…" : "Add weekly lesson"}
           </Button>
         </form>
       </DialogContent>
@@ -827,8 +685,7 @@ export function CohortWorkspace({
   onRemoveSubject,
   onAddAssignment,
   onRemoveAssignment,
-  onAddSchedule,
-  onRemoveSchedule,
+  onScheduleChanged,
   attendance,
   homework,
   performance,
@@ -848,8 +705,7 @@ export function CohortWorkspace({
   onRemoveSubject: (subjectId: string) => Promise<void>;
   onAddAssignment: (subjectId: string, assignment: TeachingAssignment) => Promise<void>;
   onRemoveAssignment: (subjectId: string, assignment: TeachingAssignment) => Promise<void>;
-  onAddSchedule: (subjectId: string, slot: ScheduleSlot) => Promise<void>;
-  onRemoveSchedule: (subjectId: string, slotId: string) => Promise<void>;
+  onScheduleChanged: () => void;
   attendance: ReactNode;
   homework: ReactNode;
   performance: ReactNode;
@@ -1026,9 +882,9 @@ export function CohortWorkspace({
         <CohortPanel>
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-sm font-semibold">Subjects & teaching assignments</p>
+              <p className="text-sm font-semibold">Subjects & teachers</p>
               <p className="mt-1 text-xs text-slate-400">
-                One teacher can hold different roles and specialties in each subject
+                Assign the teachers who teach each subject
               </p>
             </div>
             {canManage && <SubjectDialog onSave={onAddSubject} />}
@@ -1048,7 +904,7 @@ export function CohortWorkspace({
                         subject.assignments.filter((assignment) => assignment.status === "active")
                           .length
                       }{" "}
-                      teachers · {subject.scheduleSlots.length} weekly lessons
+                      teachers · {subject.scheduleSlots.length} recurring lessons
                     </p>
                   </div>
                   {canManage && (
@@ -1081,7 +937,7 @@ export function CohortWorkspace({
                             {teacherName(assignment.teacherId)}
                           </span>
                           <span className="block truncate text-[11px] text-slate-400">
-                            {assignment.role} · {assignment.focus || "General instruction"}
+                            Assigned to this subject
                           </span>
                         </span>
                         {canManage && (
@@ -1121,7 +977,7 @@ export function CohortWorkspace({
                   Start with the first subject
                 </p>
                 <p className="mt-1 text-xs text-slate-400">
-                  A subject holds its own teachers, specialties, and weekly lessons.
+                  A subject holds its own teachers and weekly lessons.
                 </p>
               </div>
             )}
@@ -1136,89 +992,12 @@ export function CohortWorkspace({
             canManage={canManage}
             onSave={onUpdateDates}
           />
-          <div>
-            <p className="text-sm font-semibold">Weekly teaching plan</p>
-            <p className="mt-1 text-xs text-slate-400">
-              Monday is the first day of the week. Lessons are grouped by subject.
-            </p>
-          </div>
-          <div className="mt-5 space-y-4">
-            {cohort.subjects.map((subject) => (
-              <article key={subject.id} className="rounded-2xl bg-white/60 p-4">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <span
-                      className="h-8 w-2 rounded-full"
-                      style={{ backgroundColor: subject.color }}
-                    />
-                    <div>
-                      <p className="text-sm font-semibold">{subject.name}</p>
-                      <p className="mt-0.5 text-[11px] text-slate-400">
-                        {subject.scheduleSlots.length} weekly lessons
-                      </p>
-                    </div>
-                  </div>
-                  {canManage && (
-                    <ScheduleDialog
-                      subject={subject}
-                      onSave={(slot) => onAddSchedule(subject.id, slot)}
-                    />
-                  )}
-                </div>
-                <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                  {[...subject.scheduleSlots]
-                    .sort(
-                      (a, b) =>
-                        WEEKDAY_ORDER.indexOf(a.dayOfWeek as (typeof WEEKDAY_ORDER)[number]) -
-                          WEEKDAY_ORDER.indexOf(b.dayOfWeek as (typeof WEEKDAY_ORDER)[number]) ||
-                        a.startTime.localeCompare(b.startTime),
-                    )
-                    .map((slot) => {
-                      const assignment = subject.assignments.find(
-                        (item) => item.id === slot.teachingAssignmentId,
-                      );
-                      return (
-                        <div
-                          key={slot.id}
-                          className="flex items-center gap-3 rounded-xl bg-white/80 p-3"
-                        >
-                          <CalendarDays className="h-4 w-4 text-sky-600" />
-                          <span className="min-w-0 flex-1">
-                            <span className="block text-sm font-medium">
-                              {WEEKDAYS[slot.dayOfWeek]} · {slot.startTime}
-                            </span>
-                            <span className="block truncate text-[11px] text-slate-400">
-                              {slot.durationMinutes} min ·{" "}
-                              {assignment ? teacherName(assignment.teacherId) : "Teacher not set"}
-                            </span>
-                          </span>
-                          {canManage && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => onRemoveSchedule(subject.id, slot.id)}
-                              className="h-8 w-8 rounded-lg text-slate-400 hover:text-red-600"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          )}
-                        </div>
-                      );
-                    })}
-                  {!subject.scheduleSlots.length && (
-                    <p className="col-span-full rounded-xl bg-slate-50 p-3 text-xs text-slate-400">
-                      No weekly lessons scheduled.
-                    </p>
-                  )}
-                </div>
-              </article>
-            ))}
-            {!cohort.subjects.length && (
-              <p className="rounded-2xl bg-slate-50 p-5 text-sm text-slate-500">
-                Add a subject before scheduling lessons.
-              </p>
-            )}
-          </div>
+          <CohortSchedule
+            cohort={cohort}
+            teachers={teachers}
+            canManage={canManage}
+            onChanged={onScheduleChanged}
+          />
         </CohortPanel>
       )}
       {tab === "attendance" && attendance}

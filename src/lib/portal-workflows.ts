@@ -234,10 +234,7 @@ export function createTeacherPaymentTerms(
           const legacyRate = classRecord.subjects
             .flatMap((subject) => subject.assignments)
             .find(
-              (assignment) =>
-                assignment.teacherId === teacher.id &&
-                assignment.status === "active" &&
-                assignment.role === "lead",
+              (assignment) => assignment.teacherId === teacher.id && assignment.status === "active",
             )?.hourlyRate;
           return [
             classRecord.id,
@@ -265,7 +262,7 @@ export function createLessonEarnings(
       subject.scheduleSlots.forEach((slot) => {
         const assignment =
           subject.assignments.find((item) => item.id === slot.teachingAssignmentId) ??
-          subject.assignments.find((item) => item.role === "lead" && item.status === "active");
+          subject.assignments.find((item) => item.status === "active");
         const teacher = teachers.find((item) => item.id === assignment?.teacherId);
         if (!teacher || !assignment) return;
         const rate = terms.find((item) => item.teacherId === teacher.id)?.cohortRates[

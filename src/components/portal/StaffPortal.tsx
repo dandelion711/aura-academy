@@ -42,7 +42,6 @@ import {
   type CohortSubject,
   type LessonAttendanceRecord,
   type MonthlyClassworkRecord,
-  type ScheduleSlot,
   type StudentRecord,
   type TeacherRecord,
   type TeachingAssignment,
@@ -52,12 +51,10 @@ import {
   createClassSubject,
   createClassRecord,
   createManagedAccount,
-  createSubjectScheduleSlot,
   createTeachingAssignment,
   deleteManagedAccount,
   loadStaffData,
   publishAnnouncement as publishAnnouncementRecord,
-  removeSubjectScheduleSlot,
   saveAttendance,
   saveMonthlyClasswork,
   saveHomeworkStatuses,
@@ -404,7 +401,11 @@ function Overview({
                 {todaysClasses.length} {todaysClasses.length === 1 ? "class" : "classes"} today
               </h2>
               <p className="mt-2 text-sm text-slate-300">
-                {today.toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric" })}
+                {today.toLocaleDateString("en-GB", {
+                  weekday: "long",
+                  month: "long",
+                  day: "numeric",
+                })}
               </p>
             </div>
             <CalendarDays className="h-6 w-6 text-sky-200" />
@@ -559,7 +560,7 @@ function Overview({
                       </span>
                       <span className="mt-0.5 block text-[10px] text-slate-400">
                         {announcement.audience === "students" ? "Students" : "Staff"} ·{" "}
-                        {new Date(announcement.createdAt).toLocaleDateString("en", {
+                        {new Date(announcement.createdAt).toLocaleDateString("en-GB", {
                           month: "short",
                           day: "numeric",
                         })}
@@ -991,10 +992,7 @@ function TeachersView({
     );
   const filtered = teachers.filter((teacher) => {
     const assignmentSearch = assignmentsForTeacher(teacher.id)
-      .map(
-        ({ classRecord, subject, assignment }) =>
-          `${classRecord.name} ${subject.name} ${assignment.focus}`,
-      )
+      .map(({ classRecord, subject, assignment }) => `${classRecord.name} ${subject.name}`)
       .join(" ");
     return `${teacher.name} ${teacher.email} ${teacher.status} ${assignmentSearch}`
       .toLowerCase()
@@ -1072,9 +1070,6 @@ function TeachersView({
                             {classRecord.name}
                           </p>
                           <p className="mt-1 text-sm text-slate-700">{subject.name}</p>
-                          <p className="mt-0.5 truncate text-[11px] text-slate-400">
-                            {assignment.role} · {assignment.focus || "General instruction"}
-                          </p>
                         </div>
                       ))
                   ) : (
@@ -1108,7 +1103,7 @@ function TeachersView({
 }
 
 function lessonDate(value: string) {
-  return new Intl.DateTimeFormat("en", {
+  return new Intl.DateTimeFormat("en-GB", {
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -1289,9 +1284,10 @@ function AttendanceManager({
                         className={`rounded-full px-3 py-2 text-[10px] font-semibold transition ${selectedLesson === group[0].lessonId ? "bg-[#173c5a] text-white" : "bg-slate-100 text-slate-500"}`}
                       >
                         {group[0].className} ·{" "}
-                        {new Date(group[0].startsAt).toLocaleTimeString("en", {
+                        {new Date(group[0].startsAt).toLocaleTimeString("en-GB", {
                           hour: "2-digit",
                           minute: "2-digit",
+                          timeZoneName: "short",
                         })}
                       </button>
                     ))}
@@ -1681,45 +1677,6 @@ export function StaffPortal() {
     );
     toast.success("Teaching assignment ended; its history is preserved");
   };
-  const addCohortSchedule = async (classId: string, subjectId: string, slot: ScheduleSlot) => {
-    await createSubjectScheduleSlot(classId, subjectId, slot);
-    setRefreshVersion((value) => value + 1);
-    setClasses((items) =>
-      items.map((item) =>
-        item.id === classId
-          ? {
-              ...item,
-              subjects: item.subjects.map((subject) =>
-                subject.id === subjectId
-                  ? { ...subject, scheduleSlots: [...subject.scheduleSlots, slot] }
-                  : subject,
-              ),
-            }
-          : item,
-      ),
-    );
-  };
-  const removeCohortSchedule = async (classId: string, subjectId: string, slotId: string) => {
-    await removeSubjectScheduleSlot(slotId);
-    setRefreshVersion((value) => value + 1);
-    setClasses((items) =>
-      items.map((item) =>
-        item.id === classId
-          ? {
-              ...item,
-              subjects: item.subjects.map((subject) =>
-                subject.id === subjectId
-                  ? {
-                      ...subject,
-                      scheduleSlots: subject.scheduleSlots.filter((slot) => slot.id !== slotId),
-                    }
-                  : subject,
-              ),
-            }
-          : item,
-      ),
-    );
-  };
   const saveLessonAttendance = async (
     lessonId: string,
     statuses: Record<string, AttendanceStatus>,
@@ -2107,10 +2064,7 @@ export function StaffPortal() {
         onRemoveAssignment={(subjectId, assignment) =>
           removeCohortAssignment(selectedClass.id, subjectId, assignment)
         }
-        onAddSchedule={(subjectId, slot) => addCohortSchedule(selectedClass.id, subjectId, slot)}
-        onRemoveSchedule={(subjectId, slotId) =>
-          removeCohortSchedule(selectedClass.id, subjectId, slotId)
-        }
+        onScheduleChanged={() => setRefreshVersion((value) => value + 1)}
         attendance={
           visibleAttendanceRecords.some((record) => record.classId === selectedClass.id) ? (
             <AttendanceManager
