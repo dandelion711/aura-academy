@@ -40,7 +40,7 @@ select is((select lesson_price from public.student_lesson_coverage where title='
 insert into public.payments(id,student_id,amount,currency,description) values
 ('b4000000-0000-4000-8000-000000000002','b1000000-0000-4000-8000-000000000002',50,'AED','Top-up');
 select is((select paid_through from public.billing_accounts where student_id='b1000000-0000-4000-8000-000000000002'),'2099-01-02'::date,'Top-up covers both lessons on the Dubai date');
-select throws_ok($$insert into public.payments(student_id,amount,currency,description) values('b1000000-0000-4000-8000-000000000002',10,'USD','Wrong currency')$$,'P0001','Payment currency must match the student billing currency','Currency mismatches are rejected');
+select throws_ok($$insert into public.payments(student_id,amount,currency,description) values('b1000000-0000-4000-8000-000000000002',10,'USD','Wrong currency')$$,'P0001','Payment currency must match this cohort billing currency','Currency mismatches are rejected');
 select throws_ok($$insert into public.payments(student_id,amount,currency,description) values('b1000000-0000-4000-8000-000000000002',0,'AED','Zero')$$,'P0001','Payment amount must be greater than zero','Zero payments are rejected');
 select throws_ok($$insert into public.payments(student_id,amount,currency,description,paid_at) values('b1000000-0000-4000-8000-000000000002',10,'AED','Future',now()+interval '1 day')$$,'P0001','Payment date cannot be in the future','Future receipts cannot create credit');
 select throws_ok($$update public.billing_accounts set currency='USD' where student_id='b1000000-0000-4000-8000-000000000002'$$,'P0001','Cannot change billing currency after payments have been recorded','Historical payments cannot be relabeled in a different currency');
@@ -74,7 +74,7 @@ reset role;
 delete from public.payments where description='Advance';
 select is((select paid_through from public.billing_accounts where student_id='b1000000-0000-4000-8000-000000000002'),'2099-01-02'::date,'Removing an incorrect payment rolls coverage back');
 -- Migration-only opening coverage remains explicit and is not a fabricated receipt.
-update public.billing_accounts set opening_paid_through='2099-01-02' where student_id='b1000000-0000-4000-8000-000000000002';
+update public.cohort_student_billing set opening_paid_through='2099-01-02' where student_id='b1000000-0000-4000-8000-000000000002';
 delete from public.payments;
 select is((select paid_through from public.billing_accounts where student_id='b1000000-0000-4000-8000-000000000002'),'2099-01-02'::date,'Opening coverage survives without payment receipts');
 select is((select count(*) from public.student_lesson_coverage where coverage_status='opening_coverage'),2::bigint,'Opening coverage identifies carried-over lessons');

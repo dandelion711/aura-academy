@@ -3,6 +3,7 @@ import { canUseSupabase, supabase } from "./supabase";
 
 export type NotificationKind = "announcement" | "monthly_report" | "homework" | "payment";
 export type PortalLocation = {
+  cohort?: string;
   view?: string;
   report?: string;
   lesson?: string;

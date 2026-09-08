@@ -51,6 +51,7 @@ export type ScheduleLesson = {
 };
 
 export type SchedulePreview = {
+  makeup?: import("./schedule-api").CancellationPreview;
   token: string;
   rows: {
     occurrence_on: string;

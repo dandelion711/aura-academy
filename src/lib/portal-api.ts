@@ -29,6 +29,7 @@ type ClassRow = {
   term: string | null;
   starts_on: string | null;
   ends_on: string | null;
+  regular_ends_on: string | null;
   status: ClassRecord["status"];
   language: string;
   level: string;
@@ -80,6 +81,7 @@ type StudentRow = {
   status: string;
   class_enrollments: { class_id: string; status: string; classes: { level: string } | null }[];
   billing_accounts: BillingAccountRow | BillingAccountRow[] | null;
+  cohort_student_billing: BillingAccountRow[];
 };
 
 type TeacherRow = {
@@ -157,6 +159,8 @@ export type StudentLesson = {
 };
 
 export type StudentPayment = {
+  classId?: string | null;
+  className?: string;
   id: string;
   amount: number;
   currency: string;
@@ -189,6 +193,7 @@ export type StudentPortalData = {
   performanceRecords: MonthlyClassworkRecord[];
   announcements: Announcement[];
   billing: StudentBilling | null;
+  billings: StudentBilling[];
   payments: StudentPayment[];
   lessonCoverage: LessonCoverage[];
   exams: StudentExamResult[];
@@ -202,6 +207,7 @@ function mapClassRows(classRows: ClassRow[]): ClassRecord[] {
     term: row.term ?? "",
     startsOn: row.starts_on ?? "",
     endsOn: row.ends_on ?? "",
+    regularEndsOn: row.regular_ends_on ?? "",
     status: row.status ?? "active",
     language: row.language,
     level: row.level,
@@ -231,7 +237,7 @@ function mapClassRows(classRows: ClassRow[]): ClassRecord[] {
           if (
             current.paused ||
             (row.starts_on && day < row.starts_on) ||
-            (row.ends_on && day > row.ends_on)
+            ((row.regular_ends_on || row.ends_on) && day > (row.regular_ends_on || row.ends_on!))
           )
             return [];
           return [
@@ -436,69 +442,58 @@ export async function updateTeachingAssignment(assignment: TeachingAssignment) {
 
 export async function saveTeacherPaymentProfile(terms: TeacherPaymentTerms) {
   if (!canUseSupabase() || !supabase) return;
-  const rateRows = Object.entries(terms.cohortRates).map(([classId, rate]) => ({
-    class_id: classId,
-    teacher_id: terms.teacherId,
-    hourly_rate: rate.amount,
-    currency: rate.currency,
-  }));
-  const [profileResponse, rateResponse] = await Promise.all([
-    supabase.from("teacher_payment_profiles").upsert(
-      {
-        teacher_id: terms.teacherId,
-        next_pay_date: terms.nextPayDate || null,
-        status: terms.status,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "teacher_id" },
-    ),
-    rateRows.length
-      ? supabase
-          .from("cohort_teacher_payment_rates")
-          .upsert(rateRows, { onConflict: "class_id,teacher_id" })
-      : Promise.resolve({ error: null }),
-  ]);
-  const error = profileResponse.error ?? rateResponse.error;
+  const { error } = await supabase.rpc("save_teacher_cohort_payment_terms", {
+    p_teacher: terms.teacherId,
+    p_rates: terms.cohortRates,
+    p_next_pay_date: terms.nextPayDate || null,
+    p_status: terms.status,
+  });
   if (error) throw error;
 }
 
 export async function saveStudentBilling(billing: StudentBilling): Promise<StudentBilling> {
   if (!canUseSupabase() || !supabase) return billing;
-  const { data, error } = await supabase
-    .from("billing_accounts")
-    .update({
-      price_per_lesson: billing.defaultLessonPrice,
-      default_lesson_price: billing.defaultLessonPrice,
-      discounted_lesson_price: billing.discountedLessonPrice,
-      currency: billing.currency.trim(),
-      updated_at: new Date().toISOString(),
-    })
-    .eq("student_id", billing.studentId)
-    .select("student_id")
-    .single();
+  if (!billing.classId) throw new Error("Choose a cohort before editing billing");
+  const { error } = await supabase.rpc("save_cohort_student_billing", {
+    p_class: billing.classId,
+    p_student: billing.studentId,
+    p_default: billing.defaultLessonPrice,
+    p_discounted: billing.discountedLessonPrice,
+    p_currency: billing.currency.trim(),
+  });
   if (error) throw error;
-  // Reload after the database triggers have finished calculating coverage.
-  return (await loadStudentBillingDetails(data.student_id)).billing;
+  return (await loadStudentBillingDetails(billing.studentId, billing.classId)).billing;
 }
 
 export type StudentBillingDetails = {
   billing: StudentBilling;
+  unassignedPayments?: StudentPayment[];
   payments: StudentPayment[];
   lessons: LessonCoverage[];
 };
 
-export async function loadStudentBillingDetails(studentId: string): Promise<StudentBillingDetails> {
+export async function loadStudentBillingDetails(
+  studentId: string,
+  classId?: string,
+): Promise<StudentBillingDetails> {
   if (!canUseSupabase() || !supabase) throw new Error("Billing is unavailable in this session");
+  if (!classId) throw new Error("Choose a cohort to view billing");
   const [account, payments, lessons] = await Promise.all([
-    supabase.from("billing_accounts").select("*").eq("student_id", studentId).single(),
+    supabase
+      .from("cohort_student_billing")
+      .select("*,classes(name)")
+      .eq("student_id", studentId)
+      .eq("class_id", classId ?? "")
+      .single(),
     loadStudentPayments(studentId),
     loadLessonCoverage(studentId),
   ]);
   if (account.error) throw account.error;
   return {
     billing: mapBillingAccount(studentId, account.data),
-    payments,
-    lessons,
+    payments: payments.filter((payment) => payment.classId === classId),
+    unassignedPayments: payments.filter((payment) => !payment.classId),
+    lessons: lessons.filter((lesson) => lesson.classId === classId),
   };
 }
 
@@ -508,7 +503,7 @@ export async function loadStudentPayments(studentId: string): Promise<StudentPay
   for (let offset = 0; ; offset += 500) {
     const { data, error } = await supabase
       .from("payments")
-      .select("id,amount,currency,description,paid_at")
+      .select("id,class_id,classes(name),amount,currency,description,paid_at")
       .eq("student_id", studentId)
       .order("paid_at", { ascending: false })
       .order("id")
@@ -517,6 +512,8 @@ export async function loadStudentPayments(studentId: string): Promise<StudentPay
     payments.push(
       ...(data ?? []).map((row) => ({
         id: row.id,
+        classId: row.class_id,
+        className: (row.classes as unknown as { name: string } | null)?.name,
         amount: Number(row.amount),
         currency: row.currency,
         description: row.description,
@@ -535,7 +532,7 @@ export async function loadLessonCoverage(studentId: string): Promise<LessonCover
     const { data, error } = await supabase
       .from("student_lesson_coverage")
       .select(
-        "lesson_id,class_name,title,starts_at,currency,lesson_price,amount_paid,coverage_status",
+        "lesson_id,class_id,class_name,title,starts_at,currency,lesson_price,amount_paid,coverage_status",
       )
       .eq("student_id", studentId)
       .order("starts_at")
@@ -545,6 +542,7 @@ export async function loadLessonCoverage(studentId: string): Promise<LessonCover
     rows.push(
       ...(data ?? []).map((row) => ({
         lessonId: row.lesson_id,
+        classId: row.class_id,
         className: row.class_name,
         title: row.title,
         startsAt: row.starts_at,
@@ -564,6 +562,7 @@ export async function recordStudentPayment(studentId: string, payment: StudentPa
     {
       id: payment.id,
       student_id: studentId,
+      class_id: payment.classId,
       amount: payment.amount,
       currency: payment.currency,
       description: payment.description,
@@ -676,12 +675,12 @@ export async function loadStaffData() {
     supabase
       .from("classes")
       .select(
-        "id,name,term,starts_on,ends_on,status,language,level,color,class_enrollments(student_id,status),class_teachers(teacher_id,status),class_subjects(id,color,status,subject:subjects(name),teaching_assignments(id,teacher_id,hourly_rate,status),subject_schedule_slots(id,class_id,class_subject_id,teaching_assignment_id,day_of_week,starts_at,duration_minutes,timezone,effective_from,effective_until,repeat_weeks,schedule_changes(id,revision,effective_from,effective_until,settings,reason,created_at)))",
+        "id,name,term,starts_on,ends_on,regular_ends_on,status,language,level,color,class_enrollments(student_id,status),class_teachers(teacher_id,status),class_subjects(id,color,status,subject:subjects(name),teaching_assignments(id,teacher_id,hourly_rate,status),subject_schedule_slots(id,class_id,class_subject_id,teaching_assignment_id,day_of_week,starts_at,duration_minutes,timezone,effective_from,effective_until,repeat_weeks,schedule_changes(id,revision,effective_from,effective_until,settings,reason,created_at)))",
       ),
     supabase
       .from("profiles")
       .select(
-        "id,full_name,email,status,class_enrollments(class_id,status,classes(level)),billing_accounts(default_lesson_price,discounted_lesson_price,discount_percent,currency,paid_through,opening_paid_through)",
+        "id,full_name,email,status,class_enrollments(class_id,status,classes(level)),billing_accounts(default_lesson_price,discounted_lesson_price,discount_percent,currency,paid_through,opening_paid_through),cohort_student_billing(class_id,class_name,classes(name),default_lesson_price,discounted_lesson_price,discount_percent,currency,paid_through,opening_paid_through)",
       )
       .eq("role", "student"),
     supabase
@@ -771,7 +770,9 @@ export async function loadStaffData() {
     paidThrough: mapBillingAccount(row.id, row.billing_accounts).paidThrough || "Not set",
     status: row.status === "paused" ? "paused" : "active",
   }));
-  const studentBilling = studentRows.map((row) => mapBillingAccount(row.id, row.billing_accounts));
+  const studentBilling = studentRows.flatMap((row) =>
+    (row.cohort_student_billing ?? []).map((account) => mapBillingAccount(row.id, account)),
+  );
   const teachers: TeacherRecord[] = teacherRows.map((row) => {
     const cohortIds = (row.class_teachers ?? [])
       .filter((membership) => membership.status === "active")
@@ -893,7 +894,7 @@ export async function loadStaffData() {
 export async function loadStudentData(studentId: string): Promise<StudentPortalData | null> {
   if (!canUseSupabase() || !supabase) return null;
   const classSelect =
-    "id,name,term,starts_on,ends_on,status,language,level,color,class_enrollments(student_id,status),class_teachers(teacher_id,status),class_subjects(id,color,status,subject:subjects(name),teaching_assignments(id,teacher_id,hourly_rate,status),subject_schedule_slots(id,class_id,class_subject_id,teaching_assignment_id,day_of_week,starts_at,duration_minutes,timezone,effective_from,effective_until,repeat_weeks,schedule_changes(id,revision,effective_from,effective_until,settings,reason,created_at)))";
+    "id,name,term,starts_on,ends_on,regular_ends_on,status,language,level,color,class_enrollments(student_id,status),class_teachers(teacher_id,status),class_subjects(id,color,status,subject:subjects(name),teaching_assignments(id,teacher_id,hourly_rate,status),subject_schedule_slots(id,class_id,class_subject_id,teaching_assignment_id,day_of_week,starts_at,duration_minutes,timezone,effective_from,effective_until,repeat_weeks,schedule_changes(id,revision,effective_from,effective_until,settings,reason,created_at)))";
   const [
     classResponse,
     lessonResponse,
@@ -954,12 +955,11 @@ export async function loadStudentData(studentId: string): Promise<StudentPortalD
       .eq("audience", "students")
       .order("published_at", { ascending: false }),
     supabase
-      .from("billing_accounts")
+      .from("cohort_student_billing")
       .select(
-        "student_id,default_lesson_price,discounted_lesson_price,discount_percent,currency,paid_through,opening_paid_through",
+        "student_id,class_id,class_name,classes(name),default_lesson_price,discounted_lesson_price,discount_percent,currency,paid_through,opening_paid_through",
       )
-      .eq("student_id", studentId)
-      .maybeSingle(),
+      .eq("student_id", studentId),
     loadStudentPayments(studentId),
     supabase
       .from("exam_results")
@@ -1063,7 +1063,10 @@ export async function loadStudentData(studentId: string): Promise<StudentPortalD
     classId: row.class_id ?? undefined,
     className: row.classes?.name ?? "All students",
   }));
-  const billing = billingResponse.data ? mapBillingAccount(studentId, billingResponse.data) : null;
+  const billings = (billingResponse.data ?? []).map((row) =>
+    mapBillingAccount(studentId, row as unknown as BillingAccountRow),
+  );
+  const billing = billings.length === 1 ? billings[0] : null;
   const lessonCoverage = await loadLessonCoverage(studentId);
   const payments = paymentResponse;
   const exams: StudentExamResult[] = (examResponse.data ?? []).map((raw) => {
@@ -1107,10 +1110,23 @@ export async function loadStudentData(studentId: string): Promise<StudentPortalD
     homeworkRecords,
     performanceRecords,
     announcements,
+    billings,
     billing,
     payments,
     lessonCoverage,
     exams,
     certificates,
   };
+}
+
+export async function assignPaymentToCohort(paymentId: string, classId: string) {
+  if (!canUseSupabase() || !supabase) throw new Error("Billing is unavailable in this session");
+  const { error } = await supabase
+    .from("payments")
+    .update({ class_id: classId })
+    .eq("id", paymentId)
+    .is("class_id", null)
+    .select("id")
+    .single();
+  if (error) throw error;
 }

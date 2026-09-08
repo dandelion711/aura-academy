@@ -286,7 +286,10 @@ function StudentBillingDialog({
       <DialogContent className="rounded-[24px] sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="font-serif text-2xl font-normal">Student billing</DialogTitle>
-          <DialogDescription>Edit lesson pricing for {student.name}.</DialogDescription>
+          <DialogDescription>
+            Edit lesson pricing for {student.name} in {billing.className ?? "this cohort"}. Other
+            cohorts keep their own rates.
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="mt-3 space-y-4">
           <div className="grid grid-cols-2 gap-4">
@@ -491,6 +494,8 @@ export function PaymentsWorkspace({
   onUpdateStudentBilling: (billing: StudentBilling) => Promise<void>;
   onBillingRefresh: (billing: StudentBilling) => void;
 }) {
+  const [cohortId, setCohortId] = useState("");
+  const cohortBilling = billing.filter((account) => !cohortId || account.classId === cohortId);
   const [section, setSection] = useState<"teacher" | "student">("teacher");
   const [selectedTeacherId, setSelectedTeacherId] = useState(
     currentTeacherId ?? teachers[0]?.id ?? "",
@@ -524,6 +529,7 @@ export function PaymentsWorkspace({
     const date = new Date(item.startsAt);
     return (
       item.teacherId === activeTeacherId &&
+      (!cohortId || item.classId === cohortId) &&
       date.getFullYear() === month.getFullYear() &&
       date.getMonth() === month.getMonth()
     );
@@ -573,7 +579,7 @@ export function PaymentsWorkspace({
   );
   const cancelledCount = classSummaries.reduce((sum, item) => sum + item.cancelled, 0);
 
-  useEffect(() => setSelectedDate(null), [activeTeacherId, month]);
+  useEffect(() => setSelectedDate(null), [activeTeacherId, month, cohortId]);
 
   return (
     <>
@@ -611,6 +617,21 @@ export function PaymentsWorkspace({
         )}
       </div>
 
+      <label className="mb-5 block max-w-sm space-y-2 text-sm">
+        Cohort
+        <select
+          value={cohortId}
+          onChange={(event) => setCohortId(event.target.value)}
+          className={`${fieldClass} w-full`}
+        >
+          <option value="">All cohorts</option>
+          {classes.map((cohort) => (
+            <option key={cohort.id} value={cohort.id}>
+              {cohort.name}
+            </option>
+          ))}
+        </select>
+      </label>
       {(role === "teacher" || section === "teacher") && activeTeacher && activeTerms && (
         <>
           <Panel className="mb-5">
@@ -767,8 +788,8 @@ export function PaymentsWorkspace({
       {role === "admin" && section === "student" && (
         <PaginatedDataSection
           title="Student billing accounts"
-          description="Lesson prices, recorded payments, and automatic coverage"
-          total={students.length}
+          description="Separate prices, payment credit, and schedule coverage for each student and cohort"
+          total={cohortBilling.length}
           initialCount={5}
           renderContent={(visibleCount) => (
             <div className="overflow-x-auto">
@@ -785,14 +806,21 @@ export function PaymentsWorkspace({
                   </tr>
                 </thead>
                 <tbody>
-                  {students.slice(0, visibleCount).map((student) => {
-                    const account = billing.find((item) => item.studentId === student.id);
-                    if (!account) return null;
+                  {cohortBilling.slice(0, visibleCount).map((account) => {
+                    const student = students.find((item) => item.id === account.studentId);
+                    if (!student) return null;
                     return (
-                      <tr key={student.id} className="border-b border-slate-100 last:border-0">
+                      <tr
+                        key={`${student.id}-${account.classId}`}
+                        className="border-b border-slate-100 last:border-0"
+                      >
                         <td className="py-4">
                           <p className="text-sm font-medium">{student.name}</p>
-                          <p className="mt-0.5 text-xs text-slate-400">{student.email}</p>
+                          <p className="mt-0.5 text-xs text-slate-500">
+                            {account.className ??
+                              classes.find((cohort) => cohort.id === account.classId)?.name ??
+                              "Cohort"}
+                          </p>
                         </td>
                         <td className="py-4 text-sm">
                           {formatManualPrice({

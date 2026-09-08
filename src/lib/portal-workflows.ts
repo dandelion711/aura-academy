@@ -30,6 +30,8 @@ export type Announcement = {
 };
 
 export type StudentBilling = {
+  classId?: string;
+  className?: string;
   studentId: string;
   defaultLessonPrice: number;
   discountedLessonPrice: number;
@@ -205,20 +207,23 @@ export function loadAnnouncements() {
 }
 
 export function createStudentBilling(students: StudentRecord[]): StudentBilling[] {
-  return students.map((student, index) => {
-    const parsedPaidThrough = new Date(student.paidThrough);
-    return {
-      studentId: student.id,
-      defaultLessonPrice: 33,
-      discountedLessonPrice: index === 0 ? 28 : 33,
-      currency: "USD",
-      discountPercent: index === 0 ? Math.ceil((1 - 28 / 33) * 100) : 0,
-      paidThrough: Number.isNaN(parsedPaidThrough.getTime())
-        ? new Date().toISOString().slice(0, 10)
-        : localDateKey(parsedPaidThrough),
-      status: index === 3 ? "overdue" : index === 1 ? "due_soon" : "current",
-    };
-  });
+  return students.flatMap((student, index) =>
+    student.cohortIds.map((classId) => {
+      const parsedPaidThrough = new Date(student.paidThrough);
+      return {
+        studentId: student.id,
+        classId,
+        defaultLessonPrice: 33,
+        discountedLessonPrice: index === 0 ? 28 : 33,
+        currency: "USD",
+        discountPercent: index === 0 ? Math.ceil((1 - 28 / 33) * 100) : 0,
+        paidThrough: Number.isNaN(parsedPaidThrough.getTime())
+          ? new Date().toISOString().slice(0, 10)
+          : localDateKey(parsedPaidThrough),
+        status: index === 3 ? "overdue" : index === 1 ? "due_soon" : "current",
+      };
+    }),
+  );
 }
 
 export function createTeacherPaymentTerms(

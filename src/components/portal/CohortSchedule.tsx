@@ -1,3 +1,4 @@
+import { LessonCancellation, ReplacementSummary } from "./LessonCancellation";
 import { useEffect, useState, type FormEvent } from "react";
 import { CalendarDays, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -425,6 +426,13 @@ function ScheduleEditor({
         </form>
         {review && (
           <section className="space-y-3 rounded-2xl bg-slate-50 p-4">
+            {review.preview.makeup && (
+              <ReplacementSummary
+                preview={review.preview.makeup}
+                cohort={cohort}
+                teachers={teachers}
+              />
+            )}
             <p className="font-semibold">{review.preview.rows.length} affected lessons</p>
             <div className="max-h-52 space-y-2 overflow-y-auto">
               {review.preview.rows.map((row) => (
@@ -509,6 +517,7 @@ export function CohortSchedule({
   canManage: boolean;
   onChanged: () => void;
 }) {
+  const [cancelling, setCancelling] = useState(false);
   const [series, setSeries] = useState<ScheduleSeries[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -581,9 +590,26 @@ export function CohortSchedule({
           />
         </label>
       </div>
+      {connected && (
+        <Button variant="outline" onClick={() => setCancelling(true)}>
+          Cancel and replace a lesson
+        </Button>
+      )}
+      {cancelling && (
+        <LessonCancellation
+          cohort={cohort}
+          teachers={teachers}
+          canManage={canManage}
+          onClose={() => setCancelling(false)}
+          onSaved={() => {
+            setRevision((v) => v + 1);
+            onChanged();
+          }}
+        />
+      )}
       {!connected && (
         <p className="rounded-xl bg-sky-50 p-3 text-sm text-sky-800">
-          Schedule history and changes are available with a connected administrator account.
+          Schedule history and lesson cancellations are available with a connected staff account.
         </p>
       )}
       {error && (
@@ -622,7 +648,8 @@ export function CohortSchedule({
                 );
                 const outsideCohort = Boolean(
                   (cohort.startsOn && viewDate < cohort.startsOn) ||
-                  (cohort.endsOn && viewDate > cohort.endsOn),
+                  ((cohort.regularEndsOn || cohort.endsOn) &&
+                    viewDate > (cohort.regularEndsOn || cohort.endsOn!)),
                 );
                 return (
                   <div key={s.id} className="rounded-xl bg-white p-3">

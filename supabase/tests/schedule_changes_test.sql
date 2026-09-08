@@ -48,10 +48,10 @@ select is((select count(*) from public.lessons where status='scheduled'),2::bigi
 select is((select count(*) from public.attendance),1::bigint,'Holiday retains attendance');
 select is((select paid_through from public.billing_accounts where student_id='d1000000-0000-4000-8000-000000000003'),'2099-01-29'::date,'Holiday releases payment credit to the next lesson');
 update request set change=change||jsonb_build_object('kind','exception','paused',true,'lesson_id',(select id from public.lessons where occurrence_on='2099-01-29'),
-  'effective_from','2099-01-29','effective_until',null,'new_starts_at','2099-01-29T13:00:00Z','reason','Cancel only this lesson');
+  'effective_from','2099-01-29','effective_until',null,'new_starts_at','2099-01-29T13:00:00Z','historical',true,'reason','Cancel only this lesson');
 update request set token=public.preview_schedule_change('d6000000-0000-4000-8000-000000000001',change)->>'token';
 select public.save_schedule_change('d6000000-0000-4000-8000-000000000001',change,'d7000000-0000-4000-8000-000000000005',token) from request;
-update request set change=change||'{"kind":"change","paused":false,"effective_from":"2099-01-15","starts_at":"20:00","reason":"Permanent later time"}'::jsonb;
+update request set change=change||'{"kind":"change","historical":false,"paused":false,"effective_from":"2099-01-15","starts_at":"20:00","reason":"Permanent later time"}'::jsonb;
 update request set token=public.preview_schedule_change('d6000000-0000-4000-8000-000000000001',change)->>'token';
 select public.save_schedule_change('d6000000-0000-4000-8000-000000000001',change,'d7000000-0000-4000-8000-000000000006',token) from request;
 select is((select status::text from public.lessons where occurrence_on='2099-01-29'),'cancelled','Cancellation survives a recurring time change');

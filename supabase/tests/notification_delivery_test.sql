@@ -63,15 +63,15 @@ select is((select count(*) from public.notifications where kind='homework' and r
 
 -- Explicit time inputs cover the Dubai calendar boundary without depending on today's date.
 select set_config('request.jwt.claim.sub','f1000000-0000-4000-8000-000000000001',true);
-update public.billing_accounts set paid_through='2090-01-10' where student_id='f1000000-0000-4000-8000-000000000004';
+update public.cohort_student_billing set paid_through='2090-01-10' where student_id='f1000000-0000-4000-8000-000000000004';
 select is(private.generate_payment_reminders('2090-01-03T04:59:59Z','f1000000-0000-4000-8000-000000000004'),0,'No reminder before 09:00 Dubai seven days ahead');
 select is(private.generate_payment_reminders('2090-01-03T05:00:00Z','f1000000-0000-4000-8000-000000000004'),1,'Reminder at exactly 09:00 Dubai seven days ahead');
 select is(private.generate_payment_reminders('2090-01-04T05:00:00Z','f1000000-0000-4000-8000-000000000004'),0,'Repeated scheduler run is idempotent');
-update public.billing_accounts set paid_through='2090-02-10' where student_id='f1000000-0000-4000-8000-000000000004';
+update public.cohort_student_billing set paid_through='2090-02-10' where student_id='f1000000-0000-4000-8000-000000000004';
 select is((select count(*) from public.notifications where kind='payment' and recipient_id='f1000000-0000-4000-8000-000000000004' and resolved_at is null),0::bigint,'Coverage extension resolves the old reminder');
 select is(private.generate_payment_reminders('2090-02-07T05:00:00Z','f1000000-0000-4000-8000-000000000004'),1,'Scheduler recovers a missed reminder inside the remaining window');
 select is(private.generate_payment_reminders('2090-02-07T05:00:00Z','f1000000-0000-4000-8000-000000000005'),0,'Missing paid-through date produces no reminder');
-update public.billing_accounts set paid_through='2090-03-10' where student_id='f1000000-0000-4000-8000-000000000004';
+update public.cohort_student_billing set paid_through='2090-03-10' where student_id='f1000000-0000-4000-8000-000000000004';
 select is(private.generate_payment_reminders('2090-03-11T05:00:00Z','f1000000-0000-4000-8000-000000000004'),0,'No belated seven-day reminder after expiry');
 
 -- RLS and function privileges are exercised as authenticated users, not as the owner.
@@ -111,9 +111,9 @@ select is((select count(*) from public.monthly_report_reconciliations where reas
 select public.save_subject_evaluation('f4000000-0000-4000-8000-000000000003','f1000000-0000-4000-8000-000000000004',date_trunc('month',now() at time zone 'Asia/Dubai')::date,75,'New subject evaluation',true);
 select is((select revision from public.monthly_reports where student_id='f1000000-0000-4000-8000-000000000004'),3,'Reconciled report publishes only after the newly required subject is submitted');
 select ok(jsonb_array_length(public.monthly_report_progress(date_trunc('month',now() at time zone 'Asia/Dubai')::date)) >= 2,'Staff progress RPC includes students without an initialized report');
-update public.billing_accounts set paid_through='2090-01-10' where student_id='f1000000-0000-4000-8000-000000000004';
+update public.cohort_student_billing set paid_through='2090-01-10' where student_id='f1000000-0000-4000-8000-000000000004';
 select is(private.generate_payment_reminders('2090-01-05T05:00:00Z','f1000000-0000-4000-8000-000000000004'),1,'Restoring an old coverage date reactivates its existing reminder');
-select is((select count(*) from public.notifications where event_key='payment:2090-01-10' and recipient_id='f1000000-0000-4000-8000-000000000004'),1::bigint,'Restored coverage still has only one reminder per date');
+select is((select count(*) from public.notifications where event_key='payment:f2000000-0000-4000-8000-000000000001:2090-01-10' and recipient_id='f1000000-0000-4000-8000-000000000004'),1::bigint,'Restored coverage still has only one reminder per date');
 -- Paused accounts cannot read stored notices or reports even with an old JWT.
 update public.profiles set status='paused' where id='f1000000-0000-4000-8000-000000000004';
 set local role authenticated;

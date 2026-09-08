@@ -287,14 +287,18 @@ function StudentOverview({
           <WalletCards className="h-5 w-5 text-sky-700" />
           <p className="mt-7 text-sm text-slate-500">Lessons covered through</p>
           <p className="mt-1 font-serif text-2xl text-slate-900">
-            {billing?.paidThrough
-              ? formatDate(billing.paidThrough, { month: "long", day: "numeric" })
-              : "Not set"}
+            {data.billings.length > 1
+              ? `${data.billings.length} cohort accounts`
+              : billing?.paidThrough
+                ? formatDate(billing.paidThrough, { month: "long", day: "numeric" })
+                : "Not set"}
           </p>
           <p className="mt-4 text-xs text-slate-400">
             {billing
               ? `${formatManualPrice({ amount: billing.discountedLessonPrice, currency: billing.currency })} / lesson · ${billing.discountPercent}% discount`
-              : "Billing terms are not configured"}
+              : data.billings.length > 1
+                ? "View prices and covered lessons by cohort"
+                : "Billing terms are not configured"}
           </p>
         </Tile>
       </div>
@@ -442,14 +446,45 @@ function AttendanceView({ data }: { data: StudentPortalData }) {
 }
 
 function BillingView({ data }: { data: StudentPortalData }) {
-  const billing = data.billing;
+  const { location, open } = usePortalLocation();
+  const classId = location.cohort ?? data.billings[0]?.classId;
+  const billing = data.billings.find((account) => account.classId === classId) ?? data.billings[0];
+  const payments = data.payments.filter((payment) => payment.classId === billing?.classId);
+  const lessons = data.lessonCoverage.filter((lesson) => lesson.classId === billing?.classId);
+  const unassigned = data.payments.filter((payment) => !payment.classId);
   return (
     <>
       <Header
         eyebrow="Account"
         title="Billing & payments"
-        body="Your current lesson price, coverage, and payment history."
+        body="Prices, coverage, and payment credit are separate for each cohort."
       />
+      <label className="mb-5 block max-w-sm space-y-2 text-sm">
+        Cohort
+        <select
+          className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3"
+          value={billing?.classId ?? ""}
+          onChange={(e) => open({ ...location, view: "billing", cohort: e.target.value })}
+        >
+          {data.billings.map((account) => (
+            <option key={account.classId} value={account.classId}>
+              {account.className ??
+                data.classes.find((cohort) => cohort.id === account.classId)?.name ??
+                "Cohort"}
+            </option>
+          ))}
+        </select>
+      </label>
+      {!!unassigned.length && (
+        <div className="mb-5 rounded-xl bg-amber-50 p-4 text-sm">
+          <p>These payments are waiting for your administrator to assign a cohort:</p>
+          {unassigned.map((payment) => (
+            <p key={payment.id}>
+              {formatManualPrice(payment)} · {payment.description}
+            </p>
+          ))}
+        </div>
+      )}
       <div className="grid gap-5 lg:grid-cols-3">
         <Tile className="!bg-[#183d5b] text-white lg:col-span-2">
           <p className="text-xs uppercase tracking-wider text-sky-200">Paid through</p>
@@ -494,24 +529,22 @@ function BillingView({ data }: { data: StudentPortalData }) {
       </div>
       {billing && (
         <div className="mt-5 space-y-5">
-          <BillingTotals
-            details={{ billing, payments: data.payments, lessons: data.lessonCoverage }}
-          />
+          <BillingTotals details={{ billing, payments, lessons }} />
           <Tile>
             <h2 className="font-semibold">Lesson coverage</h2>
-            <LessonCoverageList lessons={data.lessonCoverage} />
+            <LessonCoverageList key={billing.classId} lessons={lessons} />
           </Tile>
         </div>
       )}
       <ExpandableDataSection
         title="Payment history"
         description="Recorded tuition payments"
-        total={data.payments.length}
+        total={payments.length}
         initialCount={5}
         className="mt-5"
         renderContent={(visibleCount) => (
           <div>
-            {data.payments.slice(0, visibleCount).map((payment) => (
+            {payments.slice(0, visibleCount).map((payment) => (
               <div
                 key={payment.id}
                 className="grid grid-cols-[110px_1fr_auto] items-center gap-4 border-b border-slate-100 py-4 last:border-0"
@@ -716,11 +749,13 @@ function previewData(studentId: string): StudentPortalData {
       (post) =>
         post.audience === "students" && (!post.classId || student.cohortIds.includes(post.classId)),
     ),
-    billing: createStudentBilling([student])[0],
+    billing: student.cohortIds.length === 1 ? createStudentBilling([student])[0] : null,
+    billings: createStudentBilling([student]),
     lessonCoverage: [],
     payments: [
       {
         id: "preview-payment-1",
+        classId: student.cohortIds[0],
         amount: 336,
         currency: "USD",
         description: "September tuition · 12 lessons",

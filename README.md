@@ -83,7 +83,7 @@ saves are silent; later status changes resolve earlier notices. Automatically ge
 registers do not notify. Announcements notify the selected student cohort or staff audience;
 teachers must select an assigned cohort, while administrators can publish schoolwide.
 
-Payment reminders use the saved `billing_accounts.paid_through` date. The `aura-notifications-hourly`
+Payment reminders use each `cohort_student_billing.paid_through` date and open the matching cohort account. The `aura-notifications-hourly`
 Supabase Cron job creates reminders at/after 09:00 Asia/Dubai seven calendar days before coverage
 ends, with one reminder per student/date and catch-up through the coverage end date. Coverage edits
 also reconcile reminders immediately. Missing dates remain unset; they are never treated as a
@@ -109,15 +109,15 @@ sessions and hosted Cron/Realtime transport should additionally be verified duri
 
 ## Student billing
 
-Admins set a standard lesson price and a discounted lesson price in **Payments → Student billing**.
+Admins set a standard lesson price and a discounted lesson price for each student/cohort in **Payments → Student billing**.
 The **Payments** button records a receipt (amount, payment date, and optional reference) and shows
 payment history, lesson allocation, outstanding charges for started lessons, and unallocated credit.
 The same coverage and history are visible in the student's Billing page. Billing dates use Asia/Dubai.
 
-The database allocates payments oldest lesson first across all enrolled cohorts. Every scheduled or
+The database allocates payments oldest lesson first within their designated cohort and currency. Every scheduled or
 completed lesson costs one lesson price regardless of duration; cancelled lessons and excused absences cost
 nothing. Changing or removing an excused mark recalculates that student’s charge and credit. Partial payments combine, and excess money remains credit until more lessons are scheduled.
-A date is paid through only when all lessons on that date and earlier dates are fully covered. The
+A cohort date is paid through only when all its lessons on that date and earlier dates are fully covered. The
 calculation uses actual lesson records, so it never projects coverage beyond the generated schedule.
 Lesson changes, payment changes, enrollment pauses/resumptions, and price changes refresh coverage.
 Completed enrollment pauses are retained so resuming does not introduce charges for the gap.
@@ -212,3 +212,74 @@ database. All 26 existing lesson IDs, start times, and statuses were preserved, 
 job was confirmed active. The matching frontend is available in this local workspace; website
 publishing and GitHub pushes were excluded at the owner's request. The local migration filenames
 match the database's recorded versions.
+
+### Cancelled lessons and cohort extensions
+
+Staff can use **Schedule → Cancel and replace a lesson**. Assigned teachers can cancel their own
+upcoming scheduled lessons; administrators can cancel any upcoming lesson. The existing admin
+single-lesson cancellation editor uses the same rule. A review shows the replacement's date,
+time, teacher and the new cohort end before saving.
+
+Each cancellation adds exactly one replacement for the same subject after the current cohort
+end. The search considers all of that subject's dated weekly series, changed times/weekdays,
+alternating weeks, temporary pauses, active teacher assignment dates, and existing cohort/teacher
+conflicts. It skips ambiguous or nonexistent DST times. If there is no eligible slot within three
+years, the action leaves the lesson unchanged and asks for an administrator to adjust the plan.
+Open-ended cohorts need an explicit end date before this action can determine their extension.
+
+`classes.regular_ends_on` keeps normal generation bounded while `ends_on` includes replacements.
+Extending one subject does not generate extra lessons for other subjects. Replacement rows retain
+a link to their cancelled source and survive recurring schedule regeneration. Cancelling a
+replacement creates its successor; request retries do not create duplicates. Cancellation reason
+and original lesson records remain available, receipts stay unchanged, and standard billing
+allocates released credit chronologically within the same cohort; replacement lessons use that cohort’s current billing/teacher rates.
+
+Historical corrections explicitly selected in the admin editor do not add replacements. Restoring
+an original lesson cancels its unused future replacements, with all records retained; restoration
+is blocked if a replacement has already been used. Restoration does not automatically shorten the
+cohort end date. An administrator can explicitly review and change it. Saving unchanged cohort dates
+does not turn an automatic replacement extension into additional regular lessons.
+
+The cancellation migration does not backfill replacements for previously cancelled lessons.
+`supabase/tests/lesson_cancellation_test.sql` tests replacement counts, permissions, retries,
+changed timetables, pauses, conflicts, billing credit, restoration and cancellation chains.
+
+Applied `20260908111458_lesson_cancellation_makeups.sql` to Aura University's database on
+2026-09-08. All 26 existing lesson IDs, start times and statuses were unchanged. The website
+changes remain local; no website deployment or GitHub push was performed.
+
+### Cohort-specific rates and credit
+
+`cohort_student_billing` stores one account per student/cohort enrollment, including standard and
+discounted lesson prices, currency, opening coverage, and calculated paid-through date. Each receipt
+has a `payments.class_id`; credit is allocated only within that cohort and currency, in actual lesson
+order. Students can choose their cohort on the Billing page; administrators can filter both student
+billing and teacher earnings by cohort. Paused/former enrollments retain their financial history.
+
+Teacher hourly rates remain keyed by `(class_id, teacher_id)`, with each lesson's assigned teacher
+rate snapshot multiplied by its actual scheduled duration. The same cohort can pay multiple teachers
+different rates. Saving a teacher's rates and payment profile is atomic; past earnings remain fixed.
+Cancellation, replacement, movement, excused attendance, and enrollment changes recalculate the
+corresponding student cohort accounts without sharing payment credit between cohorts.
+
+Existing student terms are copied into their existing cohort accounts. Once a cohort has explicit
+terms, legacy defaults cannot replace them. Legacy editors cannot change one global price for a
+student with multiple cohorts. Paid/part-paid or started lesson prices are permanently locked against
+routine repricing, including after a payment correction or movement of credit. Future uncommitted
+lessons use their cohort's updated prices. Cancelled/excused lessons are still waived.
+
+Old receipts are assigned automatically only for a student with exactly one cohort. Ambiguous
+receipts retain their IDs, amounts, and currencies but are held as unassigned credit; the admin
+payment dialog can explicitly assign them to a cohort. They never count toward multiple balances.
+Coverage reminders now include the cohort in their identity, wording and destination, so two
+cohorts with the same coverage date generate separate reminders.
+
+`supabase/tests/cohort_billing_test.sql` covers student/cohort isolation, different rates and
+currencies, replacement credit, teacher snapshots, atomic saves, reminders and financial privacy.
+`npm run test:db -- --billing-upgrade` verifies receipt and price preservation during migration,
+including ambiguous historical payments and their subsequent assignment.
+
+Applied `20260908162215_cohort_student_billing.sql` on 2026-09-08. Verification confirmed that
+all 27 existing charge records retained their prices and currencies, and all 55 lesson records
+retained their IDs, times and statuses. There were no existing receipts requiring assignment.
+The matching frontend remains local; no website deployment or GitHub push was performed.

@@ -331,7 +331,7 @@ export function NotificationOperations() {
                 {health.failed_runs} failed runs in 24 hours
               </p>
               <p className="rounded-xl bg-white/70 p-3 text-sm">
-                {health.missing_billing_dates} active accounts need a paid-through date
+                {health.missing_billing_dates} active cohort accounts have no calculated coverage
               </p>
             </div>
           )}

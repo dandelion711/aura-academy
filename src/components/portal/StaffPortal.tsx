@@ -1908,6 +1908,7 @@ export function StaffPortal() {
   };
   const updateTeacherTerms = async (nextTerms: TeacherPaymentTerms) => {
     await saveTeacherPaymentProfile(nextTerms);
+    setRefreshVersion((value) => value + 1);
     setTeacherTerms((items) =>
       items.map((item) => (item.teacherId === nextTerms.teacherId ? nextTerms : item)),
     );
@@ -1930,13 +1931,21 @@ export function StaffPortal() {
   };
   const updateStudentBilling = async (nextBilling: StudentBilling) => {
     nextBilling = await saveStudentBilling(nextBilling);
+    setRefreshVersion((value) => value + 1);
     setStudentBilling((items) =>
-      items.map((item) => (item.studentId === nextBilling.studentId ? nextBilling : item)),
+      items.map((item) =>
+        item.studentId === nextBilling.studentId && item.classId === nextBilling.classId
+          ? nextBilling
+          : item,
+      ),
     );
     setStudents((items) =>
       items.map((item) =>
         item.id === nextBilling.studentId
-          ? { ...item, paidThrough: nextBilling.paidThrough }
+          ? {
+              ...item,
+              paidThrough: item.cohortIds.length > 1 ? "By cohort" : nextBilling.paidThrough,
+            }
           : item,
       ),
     );
@@ -2009,7 +2018,7 @@ export function StaffPortal() {
     ) : active === "payments" ? (
       <PaymentsWorkspace
         role={role}
-        currentTeacherId={teachers.find((teacher) => teacher.name === user?.name)?.id}
+        currentTeacherId={role === "teacher" ? user?.id : undefined}
         classes={classes}
         teachers={teachers}
         students={students}
@@ -2020,12 +2029,20 @@ export function StaffPortal() {
         onUpdateStudentBilling={updateStudentBilling}
         onBillingRefresh={(account) => {
           setStudentBilling((items) =>
-            items.map((item) => (item.studentId === account.studentId ? account : item)),
+            items.map((item) =>
+              item.studentId === account.studentId && item.classId === account.classId
+                ? account
+                : item,
+            ),
           );
           setStudents((items) =>
             items.map((item) =>
               item.id === account.studentId
-                ? { ...item, paidThrough: account.paidThrough || "Not set" }
+                ? {
+                    ...item,
+                    paidThrough:
+                      item.cohortIds.length > 1 ? "By cohort" : account.paidThrough || "Not set",
+                  }
                 : item,
             ),
           );

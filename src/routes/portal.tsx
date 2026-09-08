@@ -9,7 +9,14 @@ import { StaffPortal } from "@/components/portal/StaffPortal";
 export const Route = createFileRoute("/portal")({
   validateSearch: (search: Record<string, unknown>): PortalLocation => {
     const result: PortalLocation = {};
-    for (const key of ["view", "report", "lesson", "announcement", "paid_through"] as const) {
+    for (const key of [
+      "view",
+      "report",
+      "lesson",
+      "announcement",
+      "paid_through",
+      "cohort",
+    ] as const) {
       if (typeof search[key] === "string" && search[key].length <= 80) result[key] = search[key];
     }
     return result;

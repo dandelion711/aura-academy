@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { coverageSummary, schoolDate, type LessonCoverage } from "@/lib/billing";
 import { canUseSupabase } from "@/lib/supabase";
 import {
+  assignPaymentToCohort,
   loadStudentBillingDetails,
   recordStudentPayment,
   type StudentBillingDetails as BillingDetails,
@@ -162,7 +163,7 @@ export function StudentBillingDetailsDialog({
     let active = true;
     setLoading(true);
     setError("");
-    loadStudentBillingDetails(billing.studentId)
+    loadStudentBillingDetails(billing.studentId, billing.classId)
       .then((data) => {
         if (!active) return;
         setDetails(data);
@@ -177,7 +178,7 @@ export function StudentBillingDetailsDialog({
     return () => {
       active = false;
     };
-  }, [open, billing.studentId, revision]);
+  }, [open, billing.studentId, billing.classId, revision]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -198,6 +199,7 @@ export function StudentBillingDetailsDialog({
     setError("");
     const payment = pendingPayment.current ?? {
       id: crypto.randomUUID(),
+      classId: billing.classId,
       amount: value,
       currency: details.billing.currency,
       description: description.trim() || "Tuition payment",
@@ -225,7 +227,7 @@ export function StudentBillingDetailsDialog({
     toast.success("Payment recorded");
     try {
       const next = canUseSupabase()
-        ? await loadStudentBillingDetails(billing.studentId)
+        ? await loadStudentBillingDetails(billing.studentId, billing.classId)
         : { ...details, payments: [payment, ...details.payments] };
       setDetails(next);
       onRefresh(next.billing);
@@ -250,10 +252,12 @@ export function StudentBillingDetailsDialog({
       </DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto rounded-3xl sm:max-w-4xl">
         <DialogHeader>
-          <DialogTitle className="font-serif text-2xl font-normal">{name} · Billing</DialogTitle>
+          <DialogTitle className="font-serif text-2xl font-normal">
+            {name} · {billing.className ?? "Cohort billing"}
+          </DialogTitle>
           <DialogDescription>
-            Payments cover enrolled lessons in date order. Cancelled lessons and excused absences
-            are not charged.
+            Payments cover enrolled lessons in this cohort in date order. Credit stays within this
+            cohort. Cancelled lessons and excused absences are not charged.
           </DialogDescription>
         </DialogHeader>
         {loading && (
@@ -288,6 +292,51 @@ export function StudentBillingDetailsDialog({
               )}
             </div>
             <BillingTotals details={details} />
+            {!!details.unassignedPayments?.length && (
+              <div className="rounded-xl bg-amber-50 p-4 text-sm">
+                <p className="font-semibold">Payments awaiting a cohort</p>
+                <p>
+                  These receipts have not been allocated. Assigning one here applies its credit only
+                  to {billing.className ?? "this cohort"}.
+                </p>
+                {details.unassignedPayments.map((payment) => (
+                  <div
+                    key={payment.id}
+                    className="mt-3 flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <span>
+                      {billingDate(payment.paidAt)} · {formatManualPrice(payment)} ·{" "}
+                      {payment.description}
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={
+                        saving ||
+                        payment.currency.trim().toLowerCase() !==
+                          details.billing.currency.trim().toLowerCase()
+                      }
+                      onClick={async () => {
+                        if (!billing.classId) return;
+                        setSaving(true);
+                        try {
+                          await assignPaymentToCohort(payment.id, billing.classId);
+                          setRevision((value) => value + 1);
+                        } catch (error) {
+                          setError(
+                            error instanceof Error ? error.message : "Could not assign receipt",
+                          );
+                        } finally {
+                          setSaving(false);
+                        }
+                      }}
+                    >
+                      Assign to this cohort
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
             <form onSubmit={submit} className="space-y-3 rounded-2xl border border-slate-200 p-4">
               <h3 className="font-semibold">Add payment</h3>
               {details.billing.defaultLessonPrice <= 0 && (

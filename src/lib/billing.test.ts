@@ -92,3 +92,30 @@ test("summary keeps fractional credit and separates future coverage from money d
   );
   assert.equal(coverageSummary([], [{ amount: 0.1 }, { amount: 0.2 }]).credit, 0.3);
 });
+
+test("cohort accounts retain their identity, discount, and independent currency", () => {
+  const first = mapBillingAccount("student", {
+    class_id: "cohort-a",
+    class_name: "Morning cohort",
+    default_lesson_price: 100,
+    discounted_lesson_price: 80,
+    discount_percent: 20,
+    currency: "AED",
+    paid_through: "2099-01-29",
+  });
+  const second = mapBillingAccount("student", {
+    class_id: "cohort-b",
+    class_name: "Evening cohort",
+    default_lesson_price: 60,
+    discounted_lesson_price: 50,
+    discount_percent: 17,
+    currency: "USD",
+    paid_through: null,
+  });
+  assert.equal(first.classId, "cohort-a");
+  assert.equal(first.className, "Morning cohort");
+  assert.equal(first.discountedLessonPrice, 80);
+  assert.equal(second.classId, "cohort-b");
+  assert.equal(second.currency, "USD");
+  assert.equal(second.paidThrough, "");
+});

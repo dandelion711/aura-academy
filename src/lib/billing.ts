@@ -23,6 +23,9 @@ export function billingStatus(
 
 /** PostgREST embeds the shared-primary-key relation as an object (older shapes used arrays). */
 export type BillingAccountRow = {
+  class_id?: string;
+  class_name?: string;
+  classes?: { name: string } | null;
   student_id?: string;
   default_lesson_price: number;
   discounted_lesson_price: number;
@@ -39,6 +42,9 @@ export function mapBillingAccount(
   const account = Array.isArray(embedded) ? embedded[0] : embedded;
   return {
     studentId,
+    ...(account?.class_id
+      ? { classId: account.class_id, className: account.class_name ?? account.classes?.name }
+      : {}),
     defaultLessonPrice: Number(account?.default_lesson_price ?? 0),
     discountedLessonPrice: Number(account?.discounted_lesson_price ?? 0),
     discountPercent: Number(account?.discount_percent ?? 0),
@@ -50,6 +56,7 @@ export function mapBillingAccount(
 }
 
 export type LessonCoverage = {
+  classId?: string;
   lessonId: string;
   className: string;
   title: string;

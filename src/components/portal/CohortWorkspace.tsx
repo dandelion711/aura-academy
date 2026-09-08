@@ -624,6 +624,12 @@ function CohortDates({
   return (
     <section className="mb-6 border-b border-slate-200 pb-6">
       <h2 className="font-semibold">Cohort dates</h2>
+      {cohort.regularEndsOn && cohort.regularEndsOn !== cohort.endsOn && (
+        <p className="mt-2 text-sm text-sky-800">
+          Regular teaching ends {cohort.regularEndsOn}. Replacement lessons extend the cohort
+          through {cohort.endsOn}.
+        </p>
+      )}
       {canManage ? (
         <form onSubmit={submit} className="mt-3 space-y-3">
           <div className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">

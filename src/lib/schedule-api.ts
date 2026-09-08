@@ -4,7 +4,7 @@ import type { ScheduleChange, ScheduleLesson, SchedulePreview, ScheduleSeries } 
 function client() {
   if (!canUseSupabase() || !supabase)
     throw new Error(
-      "Schedule changes require a connected administrator account. Preview data is read-only.",
+      "Schedule actions require a connected staff account. Preview data is read-only.",
     );
   return supabase;
 }
@@ -54,6 +54,59 @@ export async function saveScheduleChange(
   const { error } = await client().rpc("save_schedule_change", {
     p_slot: slotId,
     p_change: change,
+    p_request_id: requestId,
+    p_expected_token: token,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export type CancellationPreview = {
+  token: string;
+  lesson_id: string;
+  old_starts_at: string;
+  old_ends_on: string;
+  new_ends_on: string;
+  replacement: {
+    starts_at: string;
+    timezone: string;
+    duration_minutes: number;
+    teaching_assignment_id: string;
+  };
+};
+
+export async function loadCancellableLessons(classId: string, teacherId?: string) {
+  const { data, error } = await client()
+    .from("lessons")
+    .select("id,title,starts_at,makeup_for_lesson_id,lesson_teachers(teacher_id)")
+    .eq("class_id", classId)
+    .eq("status", "scheduled")
+    .gt("starts_at", new Date().toISOString())
+    .order("starts_at");
+  if (error) throw new Error(error.message);
+  return (data ?? []).filter(
+    (lesson) =>
+      !teacherId || lesson.lesson_teachers.some((teacher) => teacher.teacher_id === teacherId),
+  );
+}
+
+export async function previewLessonCancellation(lessonId: string, reason: string) {
+  const { data, error } = await client().rpc("preview_lesson_cancellation", {
+    p_lesson: lessonId,
+    p_reason: reason,
+  });
+  if (error) throw new Error(error.message);
+  return data as CancellationPreview;
+}
+
+export async function cancelLessonWithMakeup(
+  lessonId: string,
+  reason: string,
+  requestId: string,
+  token: string,
+) {
+  const { error } = await client().rpc("cancel_lesson_with_makeup", {
+    p_lesson: lessonId,
+    p_reason: reason,
     p_request_id: requestId,
     p_expected_token: token,
   });
