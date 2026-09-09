@@ -356,15 +356,11 @@ export async function setClassStudentMembership(
   active: boolean,
 ) {
   if (!canUseSupabase() || !supabase) return;
-  const { error } = await supabase.from("class_enrollments").upsert(
-    {
-      class_id: classId,
-      student_id: studentId,
-      status: active ? "active" : "paused",
-      left_at: active ? null : new Date().toISOString(),
-    },
-    { onConflict: "class_id,student_id" },
-  );
+  const { error } = await supabase.rpc("set_class_student_membership", {
+    p_class: classId,
+    p_student: studentId,
+    p_active: active,
+  });
   if (error) throw error;
 }
 
