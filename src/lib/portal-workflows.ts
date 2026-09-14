@@ -42,6 +42,13 @@ export type StudentBilling = {
   status: BillingStatus;
 };
 
+export type BillingCurrencyScope = "future" | "next_lessons";
+
+export type StudentBillingSaveOptions = {
+  currencyScope: BillingCurrencyScope;
+  lessonCount?: number;
+};
+
 export type TeacherPaymentTerms = {
   teacherId: string;
   cohortRates: Record<string, ManualPrice>;

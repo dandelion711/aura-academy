@@ -1,0 +1,1149 @@
+import { useEffect, useState } from "react";
+import { Plus, RefreshCw, Save, ArrowRight, X, CalendarDays, Wallet, Users } from "lucide-react";
+import { useAuth } from "@/context/AuthProvider";
+import {
+  loadCourses,
+  reviewCourses,
+  applyCourses,
+  saveCourseDraft,
+  type Review,
+} from "@/lib/course-platform/api";
+import {
+  addDays,
+  localTime,
+  type State,
+  type Command,
+  type AccountSummary,
+} from "@/lib/course-platform/domain";
+import { operations, type Field } from "@/lib/course-platform/forms";
+const box = "rounded-2xl border border-slate-200 bg-white p-5";
+const input = "w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900";
+const button =
+  "inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40";
+const secondary =
+  "inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-40";
+const minor = (currency: string) =>
+  10 **
+  new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions()
+    .maximumFractionDigits!;
+const price = (amount: number, currency: string) =>
+  new Intl.NumberFormat("en", { style: "currency", currency }).format(amount / minor(currency));
+type Person = { id: string; name: string; role?: string };
+export function CoursePlatform({
+  view,
+  students = [],
+  teachers = [],
+}: {
+  view: string;
+  students?: Person[];
+  teachers?: Person[];
+}) {
+  const { user } = useAuth();
+  const admin = user?.role === "admin";
+  const [state, setState] = useState<State | null>(null),
+    [accounts, setAccounts] = useState<AccountSummary[]>([]);
+  const [courseId, setCourseId] = useState(""),
+    [operation, setOperation] = useState(""),
+    [values, setValues] = useState<Record<string, any>>({});
+  const [commands, setCommands] = useState<Command[]>([]),
+    [draftId, setDraftId] = useState<string>(() => crypto.randomUUID());
+  const [reason, setReason] = useState(""),
+    [historical, setHistorical] = useState(false);
+  const [review, setReview] = useState<Review | null>(null),
+    [acknowledged, setAcknowledged] = useState(false);
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [notice, setNotice] = useState("");
+  const [directory, setDirectory] = useState<Person[]>([]);
+  const [unpricedIds, setUnpricedIds] = useState<string[]>([]);
+  const refresh = async () => {
+    const loaded = await loadCourses();
+    setState(loaded.state);
+    setUnpricedIds(loaded.unpricedCourseIds ?? []);
+    setAccounts(loaded.balances);
+    setDirectory(loaded.people ?? []);
+    setCourseId((id) =>
+      loaded.state.courses.some((c) => c.id === id) ? id : (loaded.state.courses[0]?.id ?? ""),
+    );
+  };
+  useEffect(() => {
+    let alive = true;
+    loadCourses()
+      .then((result) => {
+        if (alive) {
+          setState(result.state);
+          setUnpricedIds(result.unpricedCourseIds ?? []);
+          setAccounts(result.balances);
+          setDirectory(result.people ?? []);
+          setCourseId((id) => id || result.state.courses[0]?.id || "");
+        }
+      })
+      .catch((e) => alive && setError(e.message));
+    return () => {
+      alive = false;
+    };
+  }, [user?.id, view]);
+  const perform = async (action: () => Promise<void>) => {
+    setBusy(true);
+    setError("");
+    try {
+      await action();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to save");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const people = [...directory, ...students, ...teachers];
+  const name = (id: string) => people.find((p) => p.id === id)?.name ?? id;
+  const cohort = state?.courses.find((c) => c.id === courseId);
+  const op = operations.find((o) => o.type === operation);
+  const choose = (type: string, initial: Record<string, any> = {}) => {
+    const next = operations.find((o) => o.type === type);
+    const defaults = Object.fromEntries(
+      (next?.fields ?? []).map((f) => [
+        f.key,
+        f.value ?? (f.type === "check" ? false : (f.options?.[0] ?? "")),
+      ]),
+    );
+    if (type === "course.edit" && cohort) Object.assign(defaults, cohort);
+    const today = localTime(new Date().toISOString(), cohort?.timezone ?? "Asia/Dubai").slice(
+      0,
+      10,
+    );
+    for (const f of next?.fields ?? [])
+      if (f.type === "date" && !f.optional && !defaults[f.key]) defaults[f.key] = today;
+    if (type === "plan.set" && cohort) {
+      const effective = today > cohort.start ? today : cohort.start;
+      const current = state?.plans
+        .filter(
+          (p) => p.courseId === cohort.id && !p.temporary && (!p.until || p.until > effective),
+        )
+        .sort((a, b) => b.from.localeCompare(a.from))[0];
+      Object.assign(
+        defaults,
+        current
+          ? { ...current, from: effective, until: current.until ? addDays(current.until, -1) : "" }
+          : { from: effective, anchor: effective },
+      );
+    }
+
+    if (type === "enrollment.set" && cohort)
+      Object.assign(defaults, {
+        from: today > cohort.start ? today : cohort.start,
+        until: cohort.end ? addDays(cohort.end, -0) : "",
+      });
+    setOperation(type);
+    setValues({ ...defaults, ...initial });
+    setReview(null);
+    setReason(next?.label ?? "");
+    setHistorical(false);
+  };
+  const options = (f: Field): { id: string; name: string }[] => {
+    if (!state) return [];
+    if (f.options) return f.options.map((id) => ({ id, name: id }));
+    const inCourse = <T extends { courseId: string }>(rows: T[]) =>
+      rows.filter((x) => x.courseId === courseId);
+    switch (f.type) {
+      case "student":
+      case "students":
+        return [
+          ...new Map(
+            [...directory.filter((p) => p.role === "student"), ...students].map((p) => [p.id, p]),
+          ).values(),
+        ];
+      case "teacher":
+      case "teachers":
+        return [
+          ...new Map(
+            [...directory.filter((p) => p.role === "teacher"), ...teachers].map((p) => [p.id, p]),
+          ).values(),
+        ];
+      case "subject":
+        return cohort?.subjects ?? [];
+      case "course":
+      case "courses":
+        return state.courses.map((c) => ({ id: c.id, name: c.name }));
+      case "session":
+      case "sessions":
+        return inCourse(state.sessions).map((l) => ({
+          id: l.id,
+          name: `${l.date} ${localTime(l.startsAt, l.timezone).slice(11)} · ${cohort?.subjects.find((x) => x.id === l.subjectId)?.name} · ${l.status}`,
+        }));
+      case "plan":
+        return inCourse(state.plans)
+          .map((p) => ({
+            id: f.key === "series" ? p.series : p.id,
+            name: `${p.from} → ${p.until ? addDays(p.until, -1) : "ongoing"} · ${p.time}${p.temporary ? " · temporary" : ""}`,
+          }))
+          .filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i);
+      case "enrollment":
+        return inCourse(state.enrollments).map((e) => ({
+          id: e.id,
+          name: `${name(e.studentId)} · ${e.from} → ${e.until ? addDays(e.until, -1) : "ongoing"}`,
+        }));
+      case "obligation":
+      case "obligations":
+        return inCourse(state.obligations).map((o) => ({
+          id: o.id,
+          name: `${name(o.studentId)} · ${o.date} · ${price(o.amount + o.adjustment, o.currency)}${o.committed ? " · agreed" : ""}${o.active ? "" : " · released"}`,
+        }));
+      case "receipt":
+        return state.events
+          .filter((e) => e.kind === "receipt" && e.legs.some((l) => l.courseId === courseId))
+          .map((e) => ({
+            id: e.id,
+            name: `${e.date} · ${e.reference} · ${price(e.amount, e.currency)} · ${e.status}`,
+          }));
+      case "earning":
+        return inCourse(state.earnings).map((e) => ({
+          id: e.id,
+          name: `${name(e.teacherId)} · ${state.sessions.find((l) => l.id === e.sessionId)?.date} · ${price(e.amount + e.adjustment, e.currency)}`,
+        }));
+      case "resource":
+        return state.resources;
+      case "tuition":
+        return inCourse(state.terms).map((t) => ({
+          id: t.id,
+          name: `${t.studentId ? name(t.studentId) : "Cohort default"} · ${t.from} · ${price(t.amount, t.currency)}`,
+        }));
+      default:
+        return [];
+    }
+  };
+  const update = (field: Field, value: any) => {
+    setReview(null);
+    setValues((current) => {
+      let extra: Record<string, any> = {};
+      if (field.type === "session" && value) {
+        const l = state!.sessions.find((l) => l.id === value)!;
+        if (operation === "session.edit")
+          extra = { ...l, time: localTime(l.startsAt, l.timezone).slice(11) };
+      }
+      if (field.type === "enrollment" && value) {
+        const e = state!.enrollments.find((e) => e.id === value)!;
+        if (operation === "enrollment.set")
+          extra = { ...e, until: e.until ? addDays(e.until, -1) : "" };
+      }
+      if (field.type === "plan" && field.key === "series" && value) {
+        const p = state!.plans
+          .filter((p) => p.series === value)
+          .sort((a, b) => b.from.localeCompare(a.from))[0];
+        extra = {
+          ...p,
+          from: [
+            p.from,
+            cohort?.start ?? p.from,
+            localTime(new Date().toISOString(), cohort?.timezone ?? "Asia/Dubai").slice(0, 10),
+          ]
+            .sort()
+            .at(-1),
+          until: p.until ? addDays(p.until, -1) : "",
+        };
+      }
+      return { ...current, ...extra, [field.key]: value };
+    });
+  };
+  const stage = () => {
+    if (!op) return;
+    if (!reason.trim()) throw new Error("Enter a reason for this change");
+    const data: Record<string, any> = {};
+    for (const f of op.fields) {
+      const v = values[f.key];
+      if ((v === "" || v === undefined) && f.optional) {
+        if (["end", "until", "resourceId", "studentId", "subjectId"].includes(f.key))
+          data[f.key] = null;
+        continue;
+      }
+      if ((v === "" || v === undefined) && f.type !== "check")
+        throw new Error(`Complete ${f.label.toLowerCase()}`);
+      data[f.key] = f.type === "number" ? Number(v) : v;
+    }
+    if (data.until) data.until = addDays(data.until, 1);
+    if (data.subjectNames) {
+      data.subjects = data.subjectNames
+        .split("\n")
+        .map((v: string) => v.trim())
+        .filter(Boolean)
+        .map((name: string) => ({ id: crypto.randomUUID(), name }));
+      delete data.subjectNames;
+    }
+    if (op.type === "session.split") {
+      data.parts = ["first", "second"].map((k) => ({
+        date: data[`${k}Date`],
+        time: data[`${k}Time`],
+        minutes: data[`${k}Minutes`],
+      }));
+    }
+    const selectedCurrency =
+      data.currency ??
+      state?.events.find((e) => e.id === data.id)?.currency ??
+      state?.obligations.find((o) => o.id === data.id)?.currency ??
+      state?.earnings.find((e) => e.id === data.id)?.currency ??
+      "AED";
+    for (const key of ["amount", "minimum", "extra", "fixedOff"])
+      if (data[key] !== undefined)
+        data[key] = Math.round(
+          data[key] * (key === "amount" && data.basis === "share" ? 100 : minor(selectedCurrency)),
+        );
+    if (data.percentOff !== undefined) data.percentOff = Math.round(data.percentOff * 100);
+    if (op.type === "course.reorganize") {
+      const learners = [
+        ...new Set(
+          state!.enrollments
+            .filter((e) => e.courseId === courseId && (!e.until || e.until > data.from))
+            .map((e) => e.studentId),
+        ),
+      ];
+      data.targets = [
+        { id: crypto.randomUUID(), name: data.firstName, students: data.firstStudents },
+        {
+          id: crypto.randomUUID(),
+          name: data.secondName,
+          students: learners.filter((id) => !data.firstStudents.includes(id)),
+        },
+      ];
+    }
+    if (op.type === "course.merge") data.id = crypto.randomUUID();
+    if (op.type === "receipt.shared" || data.allocations?.length)
+      data.legs = data.allocations.map((a: any) => ({
+        ...a,
+        amount: Math.round(Number(a.amount) * minor(selectedCurrency)),
+        currency: selectedCurrency,
+      }));
+    if (data.teacherMinutes)
+      data.teacherMinutes = Object.fromEntries(
+        Object.entries(data.teacherMinutes).filter(([id]) => data.teachers.includes(id)),
+      );
+    if (historical) data.historical = true;
+    const command: Command = {
+      id: crypto.randomUUID(),
+      type: op.type === "receipt.shared" ? "receipt.record" : op.type,
+      courseId: op.type === "course.create" || op.type === "resource.set" ? undefined : courseId,
+      reason: reason.trim(),
+      data,
+    };
+    setCommands((list) => [...list, command]);
+    setOperation("");
+    setReview(null);
+    setNotice("Change added to your draft. Review the combined impact before saving.");
+  };
+  const visibleSessions =
+    state?.sessions
+      .filter((l) => !courseId || l.courseId === courseId)
+      .sort((a, b) => a.startsAt.localeCompare(b.startsAt)) ?? [];
+  const visibleAccounts = accounts.filter((a) => !courseId || a.courseId === courseId);
+  const showMoney = ["payments", "billing", "overview"].includes(view);
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-widest text-sky-700">
+            Course workspace
+          </p>
+          <h1 className="mt-1 text-2xl font-bold text-slate-900">
+            {showMoney
+              ? "Payments and coverage"
+              : view === "attendance"
+                ? "Attendance and delivery"
+                : "Cohorts and timetable"}
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            {admin
+              ? "Review calendar, tuition, and teacher costs together before saving."
+              : "Your timetable and financial records, kept together."}
+          </p>
+        </div>
+        <button className={secondary} disabled={busy} onClick={() => perform(refresh)}>
+          <RefreshCw size={16} />
+          Refresh
+        </button>
+      </div>
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+        >
+          {error}
+        </div>
+      )}
+      {notice && (
+        <div role="status" className="rounded-xl bg-sky-50 p-3 text-sm text-sky-900">
+          {notice}
+        </div>
+      )}
+      {!state && !error && <p>Loading courses…</p>}
+      {state && (
+        <>
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="min-w-64 flex-1 text-sm font-medium">
+              Cohort
+              <select
+                className={`${input} mt-1`}
+                value={courseId}
+                onChange={(e) => {
+                  setCourseId(e.target.value);
+                  setOperation("");
+                }}
+              >
+                <option value="">All cohorts</option>
+                {state.courses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} · {c.status}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {admin && (
+              <button className={button} onClick={() => choose("course.create")}>
+                <Plus size={16} />
+                New cohort
+              </button>
+            )}
+          </div>
+          {cohort && (
+            <div className={`${box} flex flex-wrap items-center justify-between gap-4`}>
+              <div>
+                <h2 className="font-bold">{cohort.name}</h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  {cohort.start} → {cohort.end ?? "Open-ended"} · {cohort.timezone} ·{" "}
+                  {cohort.endRule === "date"
+                    ? "Date bounded"
+                    : `${cohort.target} ${cohort.endRule}`}
+                </p>
+                {!cohort.end && (
+                  <p className="mt-1 text-xs text-amber-800">
+                    Future lessons are a limited forecast; a credit balance does not mean the entire
+                    open-ended course is paid.
+                  </p>
+                )}
+              </div>
+              {admin && (
+                <div className="flex gap-2">
+                  <button className={secondary} onClick={() => choose("course.edit")}>
+                    Edit details
+                  </button>
+                  <button className={secondary} onClick={() => choose("plan.set")}>
+                    Edit timetable
+                  </button>
+                  <button className={secondary} onClick={() => choose("receipt.record")}>
+                    Record payment
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+          {(admin || user?.role === "teacher") && (
+            <div className={box}>
+              <label className="text-sm font-semibold">
+                Make a change
+                <select
+                  value={operation}
+                  onChange={(e) => choose(e.target.value)}
+                  className={`${input} mt-2`}
+                >
+                  <option value="">Choose an action…</option>
+                  {[...new Set(operations.map((o) => o.group))].map((group) => (
+                    <optgroup key={group} label={group}>
+                      {operations
+                        .filter(
+                          (o) => o.group === group && (admin || o.type === "session.attendance"),
+                        )
+                        .map((o) => (
+                          <option
+                            key={o.type}
+                            disabled={
+                              !courseId && !["course.create", "resource.set"].includes(o.type)
+                            }
+                            value={o.type}
+                          >
+                            {o.label}
+                          </option>
+                        ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </label>
+              {op && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    perform(async () => stage());
+                  }}
+                  className="mt-5 space-y-4"
+                >
+                  <p className="text-sm text-slate-500">{op.help}</p>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {op.fields.map((f) => {
+                      const choices = options(f),
+                        multi = [
+                          "teachers",
+                          "sessions",
+                          "obligations",
+                          "students",
+                          "courses",
+                        ].includes(f.type ?? "");
+                      return (
+                        <label key={f.key} className="text-sm font-medium">
+                          {f.label}
+                          {f.optional && (
+                            <span className="font-normal text-slate-400"> · optional</span>
+                          )}
+                          {f.type === "participation" ? (
+                            <div className="mt-2 space-y-2">
+                              {(values.teachers || []).map((id: string) => (
+                                <label key={id} className="flex items-center gap-2">
+                                  {name(id)}
+                                  <input
+                                    className={input}
+                                    aria-label={`${name(id)} teaching minutes`}
+                                    type="number"
+                                    min={0}
+                                    max={values.minutes}
+                                    value={values.teacherMinutes?.[id] ?? values.minutes ?? 60}
+                                    onChange={(e) =>
+                                      update(f, {
+                                        ...(values.teacherMinutes || {}),
+                                        [id]: Number(e.target.value),
+                                      })
+                                    }
+                                  />
+                                </label>
+                              ))}
+                            </div>
+                          ) : f.type === "allocations" ? (
+                            <div className="mt-2 space-y-2">
+                              {(values[f.key] || []).map((leg: any, i: number) => (
+                                <div key={i} className="grid grid-cols-3 gap-2">
+                                  <select
+                                    aria-label="Allocation student"
+                                    className={input}
+                                    value={leg.studentId}
+                                    onChange={(e) =>
+                                      update(
+                                        f,
+                                        values[f.key].map((a: any, j: number) =>
+                                          j === i ? { ...a, studentId: e.target.value } : a,
+                                        ),
+                                      )
+                                    }
+                                  >
+                                    <option value="">Student</option>
+                                    {options({
+                                      key: "studentId",
+                                      label: "Student",
+                                      type: "student",
+                                    }).map((p) => (
+                                      <option key={p.id} value={p.id}>
+                                        {p.name}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <select
+                                    aria-label="Allocation cohort"
+                                    className={input}
+                                    value={leg.courseId}
+                                    onChange={(e) =>
+                                      update(
+                                        f,
+                                        values[f.key].map((a: any, j: number) =>
+                                          j === i ? { ...a, courseId: e.target.value } : a,
+                                        ),
+                                      )
+                                    }
+                                  >
+                                    <option value="">Cohort</option>
+                                    {state.courses.map((c) => (
+                                      <option key={c.id} value={c.id}>
+                                        {c.name}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <input
+                                    aria-label="Allocation amount"
+                                    type="number"
+                                    step="any"
+                                    className={input}
+                                    value={leg.amount}
+                                    onChange={(e) =>
+                                      update(
+                                        f,
+                                        values[f.key].map((a: any, j: number) =>
+                                          j === i ? { ...a, amount: e.target.value } : a,
+                                        ),
+                                      )
+                                    }
+                                  />
+                                </div>
+                              ))}
+                              <button
+                                type="button"
+                                className={secondary}
+                                onClick={() =>
+                                  update(f, [
+                                    ...(values[f.key] || []),
+                                    { studentId: "", courseId, amount: "" },
+                                  ])
+                                }
+                              >
+                                Add allocation
+                              </button>
+                            </div>
+                          ) : f.type === "check" ? (
+                            <input
+                              className="ml-3"
+                              type="checkbox"
+                              checked={!!values[f.key]}
+                              onChange={(e) => update(f, e.target.checked)}
+                            />
+                          ) : f.type === "weekdays" ? (
+                            <div className="mt-2 flex flex-wrap gap-2">
+                              {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day, i) => (
+                                <label className="flex items-center gap-1" key={day}>
+                                  <input
+                                    type="checkbox"
+                                    checked={(values[f.key] || []).includes(i)}
+                                    onChange={(e) =>
+                                      update(
+                                        f,
+                                        e.target.checked
+                                          ? [...(values[f.key] || []), i]
+                                          : (values[f.key] || []).filter((x: number) => x !== i),
+                                      )
+                                    }
+                                  />
+                                  {day}
+                                </label>
+                              ))}
+                            </div>
+                          ) : f.options ||
+                            !["text", "date", "number", "time", undefined].includes(f.type) ? (
+                            <select
+                              className={`${input} mt-1`}
+                              multiple={multi}
+                              value={values[f.key] || (multi ? [] : "")}
+                              onChange={(e) =>
+                                update(
+                                  f,
+                                  multi
+                                    ? Array.from(e.target.selectedOptions, (x) => x.value)
+                                    : e.target.value,
+                                )
+                              }
+                            >
+                              {!multi && (
+                                <option value="">
+                                  {f.optional ? "None / inherit" : "Choose…"}
+                                </option>
+                              )}
+                              {choices.map((x, i) => (
+                                <option key={`${x.id}/${i}`} value={x.id}>
+                                  {x.name}
+                                </option>
+                              ))}
+                            </select>
+                          ) : f.key === "subjectNames" ? (
+                            <textarea
+                              className={`${input} mt-1`}
+                              value={values[f.key] ?? ""}
+                              onChange={(e) => update(f, e.target.value)}
+                            />
+                          ) : (
+                            <input
+                              className={`${input} mt-1`}
+                              type={f.type ?? "text"}
+                              step={f.type === "number" ? "any" : undefined}
+                              value={values[f.key] ?? ""}
+                              onChange={(e) => update(f, e.target.value)}
+                            />
+                          )}
+                        </label>
+                      );
+                    })}
+                  </div>
+                  <label className="block text-sm font-medium">
+                    Reason
+                    <textarea
+                      className={`${input} mt-1`}
+                      maxLength={1000}
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                      required
+                    />
+                  </label>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={historical}
+                      onChange={(e) => setHistorical(e.target.checked)}
+                    />
+                    This is a deliberate historical correction
+                  </label>
+                  <div className="flex gap-2">
+                    <button className={button} disabled={busy}>
+                      Add to draft
+                      <ArrowRight size={16} />
+                    </button>
+                    <button type="button" className={secondary} onClick={() => setOperation("")}>
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          )}
+          {admin && state.drafts.length > 0 && (
+            <div className={box}>
+              <h2 className="font-semibold">Saved drafts</h2>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {state.drafts.map((d) => (
+                  <button
+                    key={d.id}
+                    className={secondary}
+                    disabled={commands.length > 0}
+                    onClick={() => {
+                      setCommands(d.commands);
+                      setDraftId(d.id);
+                      setReview(null);
+                      setNotice(
+                        d.revision === state.revision
+                          ? "Draft restored."
+                          : "Draft restored. Published data has changed; review its new impact.",
+                      );
+                    }}
+                  >
+                    {d.commands.length} changes · revision {d.revision}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {commands.length > 0 && (
+            <div className={box}>
+              <h2 className="font-bold">Your draft · {commands.length} changes</h2>
+              <ol className="my-4 space-y-2">
+                {commands.map((c, i) => (
+                  <li
+                    key={c.id}
+                    className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 p-3 text-sm"
+                  >
+                    <div>
+                      <span>
+                        {i + 1}. {operations.find((o) => o.type === c.type)?.label} — {c.reason}
+                      </span>
+                      <details className="mt-2 text-xs text-slate-600">
+                        <summary className="cursor-pointer">Review entered values</summary>
+                        <dl className="mt-2 grid gap-1">
+                          {operations
+                            .find((o) => o.type === c.type)
+                            ?.fields.filter((f) => c.data[f.key] !== undefined)
+                            .map((f) => {
+                              const raw = c.data[f.key];
+                              const display =
+                                typeof raw === "boolean"
+                                  ? raw
+                                    ? "Yes"
+                                    : "No"
+                                  : f.key === "amount" && c.data.basis === "share"
+                                    ? `${raw / 100}%`
+                                    : ["amount", "minimum", "extra", "fixedOff"].includes(f.key)
+                                      ? price(
+                                          raw,
+                                          c.data.currency ??
+                                            state.events.find((e) => e.id === c.data.id)
+                                              ?.currency ??
+                                            state.obligations.find((o) => o.id === c.data.id)
+                                              ?.currency ??
+                                            state.earnings.find((e) => e.id === c.data.id)
+                                              ?.currency ??
+                                            "AED",
+                                        )
+                                      : f.key === "percentOff"
+                                        ? `${raw / 100}%`
+                                        : f.key === "until"
+                                          ? raw
+                                            ? addDays(raw, -1)
+                                            : "Open-ended"
+                                          : Array.isArray(raw)
+                                            ? raw
+                                                .map((v) =>
+                                                  typeof v === "string" ? name(v) : String(v),
+                                                )
+                                                .join(", ")
+                                            : (options(f).find((o) => o.id === raw)?.name ??
+                                              String(raw));
+                              return (
+                                <div key={f.key}>
+                                  <dt className="inline font-semibold">{f.label}: </dt>
+                                  <dd className="inline">{display}</dd>
+                                </div>
+                              );
+                            })}
+                          {c.data.legs?.map((l: any, index: number) => (
+                            <div key={index}>
+                              {name(l.studentId)} ·{" "}
+                              {state.courses.find((x) => x.id === l.courseId)?.name} ·{" "}
+                              {price(l.amount, l.currency)}
+                            </div>
+                          ))}
+                        </dl>
+                      </details>
+                    </div>
+                    <button
+                      aria-label="Remove draft change"
+                      onClick={() => {
+                        setCommands(commands.filter((x) => x.id !== c.id));
+                        setReview(null);
+                      }}
+                    >
+                      <X size={16} />
+                    </button>
+                  </li>
+                ))}
+              </ol>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  className={secondary}
+                  disabled={busy || !admin}
+                  onClick={() =>
+                    perform(async () => {
+                      await saveCourseDraft(draftId, commands);
+                      setNotice("Draft saved. Published lessons and billing are unchanged.");
+                      await refresh();
+                    })
+                  }
+                >
+                  <Save size={16} />
+                  Save draft
+                </button>
+                <button
+                  className={button}
+                  disabled={busy}
+                  onClick={() =>
+                    perform(async () => {
+                      setReview(await reviewCourses(commands));
+                      setAcknowledged(false);
+                    })
+                  }
+                >
+                  Review combined impact
+                  <ArrowRight size={16} />
+                </button>
+              </div>
+            </div>
+          )}
+          {review && (
+            <div className={`${box} space-y-4`}>
+              <h2 className="text-lg font-bold">Review before applying</h2>
+              <p className="text-sm text-slate-500">
+                {review.lessons.length} lesson changes. Financial amounts stay separated by student,
+                cohort, and currency.
+              </p>
+              <div className="max-h-64 overflow-auto">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr>
+                      <th className="p-2">Lesson</th>
+                      <th className="p-2">Before</th>
+                      <th className="p-2">After</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {review.lessons.map((l) => (
+                      <tr key={l.id} className="border-t">
+                        <td className="p-2">
+                          {state.courses.find((c) => c.id === l.after.courseId)?.name ??
+                            "New cohort"}
+                        </td>
+                        <td className="p-2">
+                          {l.before
+                            ? `${localTime(l.before.startsAt, l.before.timezone)} · ${l.before.minutes}m · ${l.before.status} · ${l.before.teachers.map(name).join(", ") || "No teacher"}`
+                            : "New"}
+                        </td>
+                        <td className="p-2">
+                          {localTime(l.after.startsAt, l.after.timezone)} · {l.after.minutes}m ·{" "}
+                          {l.after.status} · {l.after.teachers.map(name).join(", ") || "No teacher"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="overflow-auto">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr>
+                      <th className="p-2">Student / currency</th>
+                      <th className="p-2">Outstanding before → after</th>
+                      <th className="p-2">Credit before → after</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {review.after.map((a) => {
+                      const before = review.before.find(
+                        (b) =>
+                          b.courseId === a.courseId &&
+                          b.studentId === a.studentId &&
+                          b.currency === a.currency,
+                      );
+                      return (
+                        <tr key={`${a.courseId}/${a.studentId}/${a.currency}`} className="border-t">
+                          <td className="p-2">
+                            {name(a.studentId)} · {a.currency}
+                          </td>
+                          <td className="p-2">
+                            {price(before?.outstanding ?? 0, a.currency)} →{" "}
+                            {price(a.outstanding, a.currency)}
+                          </td>
+                          <td className="p-2">
+                            {price(before?.credit ?? 0, a.currency)} → {price(a.credit, a.currency)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <details>
+                <summary className="cursor-pointer text-sm font-semibold">
+                  Teacher cost changes
+                </summary>
+                {review.teacherAfter
+                  .filter(
+                    (e) =>
+                      JSON.stringify(review.teacherBefore.find((b) => b.id === e.id)) !==
+                      JSON.stringify(e),
+                  )
+                  .map((e) => (
+                    <p key={e.id} className="mt-2 text-sm">
+                      {name(e.teacherId)} ·{" "}
+                      {price(
+                        review.teacherBefore.find((b) => b.id === e.id)?.amount ?? 0,
+                        e.currency,
+                      )}{" "}
+                      → {price(e.amount + e.adjustment, e.currency)}
+                      {e.paid ? ` · paid ${price(e.paid, e.currency)}` : ""}
+                    </p>
+                  ))}
+              </details>
+              {review.issues.length > 0 && (
+                <div className="rounded-xl bg-amber-50 p-4 text-sm text-amber-950">
+                  <ul className="max-h-40 list-disc space-y-1 overflow-auto pl-4">
+                    {review.issues.map((x) => (
+                      <li key={x}>{x}</li>
+                    ))}
+                  </ul>
+                  <label className="mt-3 flex gap-2">
+                    <input
+                      type="checkbox"
+                      checked={acknowledged}
+                      onChange={(e) => setAcknowledged(e.target.checked)}
+                    />
+                    I have reviewed these warnings and their resolution.
+                  </label>
+                </div>
+              )}
+              <button
+                className={button}
+                disabled={busy || (review.issues.length > 0 && !acknowledged)}
+                onClick={() =>
+                  perform(async () => {
+                    const result = await applyCourses(commands, review.token, acknowledged);
+                    setState(result.state);
+                    setAccounts(result.balances);
+                    setCommands([]);
+                    setReview(null);
+                    setOperation("");
+                    const saved = draftId;
+                    setDraftId(crypto.randomUUID());
+                    setNotice(
+                      "Changes saved. The calendar and financial accounts were updated together.",
+                    );
+                    try {
+                      if (admin) await saveCourseDraft(saved, [], true);
+                    } catch {
+                      setNotice(
+                        "Changes saved. The saved draft could not be cleared; retrying it will not apply changes twice.",
+                      );
+                    }
+                    await refresh();
+                  })
+                }
+              >
+                Apply reviewed changes
+              </button>
+            </div>
+          )}
+          {showMoney && unpricedIds.some((id) => !courseId || id === courseId) && (
+            <div className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
+              Tuition is still being configured for some lessons. The displayed balance covers only
+              lessons with an agreed or configured price.
+            </div>
+          )}
+          {showMoney && (
+            <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {visibleAccounts.map((a) => (
+                <div key={`${a.courseId}/${a.studentId}/${a.currency}`} className={box}>
+                  <div className="flex justify-between">
+                    <h2 className="font-semibold">{name(a.studentId)}</h2>
+                    <Wallet size={18} />
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    {state.courses.find((c) => c.id === a.courseId)?.name} · {a.currency}
+                  </p>
+                  <p className="mt-4 text-2xl font-bold">{price(a.outstanding, a.currency)}</p>
+                  <p className="text-sm text-slate-500">
+                    Outstanding forecast · due now {price(a.dueNow, a.currency)}
+                  </p>
+                  <p className="mt-2 text-sm">
+                    Credit {price(a.credit, a.currency)} · received {price(a.received, a.currency)}
+                  </p>
+                  <details className="mt-3 text-sm">
+                    <summary className="cursor-pointer">Charge coverage</summary>
+                    {a.coverage.map((x) => (
+                      <p key={x.id} className="mt-2">
+                        {state.obligations.find((o) => o.id === x.id)?.basis === "month"
+                          ? "Subscription " +
+                            state.obligations
+                              .find((o) => o.id === x.id)
+                              ?.billingPeriod?.from.slice(0, 7)
+                          : state.obligations.find((o) => o.id === x.id)?.date}
+                        : {price(x.paid, a.currency)} of {price(x.amount, a.currency)}
+                      </p>
+                    ))}
+                  </details>
+                </div>
+              ))}
+              {visibleAccounts.length === 0 && (
+                <p className="text-sm text-slate-500">No charges or payments yet.</p>
+              )}
+            </section>
+          )}
+          <section className={box}>
+            <div className="flex items-center gap-2">
+              <CalendarDays size={18} />
+              <h2 className="font-bold">Lessons</h2>
+              <span className="text-sm text-slate-400">{visibleSessions.length}</span>
+            </div>
+            <div className="mt-4 max-h-[36rem] overflow-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="sticky top-0 bg-white">
+                  <tr>
+                    <th className="p-2">Date and time</th>
+                    <th className="p-2">Subject / teacher</th>
+                    <th className="p-2">Delivery</th>
+                    <th className="p-2">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleSessions.map((l) => (
+                    <tr key={l.id} className="border-t border-slate-100">
+                      <td className="p-2">
+                        {localTime(l.startsAt, l.timezone).replace("T", " ")}
+                        <span className="block text-xs text-slate-400">
+                          {l.timezone} · {l.minutes} min
+                        </span>
+                      </td>
+                      <td className="p-2">
+                        {
+                          state.courses
+                            .find((c) => c.id === l.courseId)
+                            ?.subjects.find((x) => x.id === l.subjectId)?.name
+                        }
+                        <span className="block text-xs text-slate-500">
+                          {l.teachers.map(name).join(", ") || "Teacher not set"}
+                        </span>
+                      </td>
+                      <td className="p-2">
+                        {l.status === "planned" && l.startsAt < new Date().toISOString()
+                          ? "Awaiting confirmation"
+                          : l.status}
+                        {l.attendance?.[user?.id ?? ""] && (
+                          <span className="block">{l.attendance[user!.id].status}</span>
+                        )}
+                      </td>
+                      <td className="p-2">
+                        {admin && (
+                          <div className="flex gap-2">
+                            <button
+                              className="font-semibold text-sky-700"
+                              onClick={() => {
+                                setCourseId(l.courseId);
+                                choose("session.edit", {
+                                  ...l,
+                                  time: localTime(l.startsAt, l.timezone).slice(11),
+                                });
+                              }}
+                            >
+                              Edit
+                            </button>
+                            <button
+                              className="font-semibold text-sky-700"
+                              onClick={() => {
+                                setCourseId(l.courseId);
+                                choose("session.outcome", { id: l.id });
+                              }}
+                            >
+                              Outcome
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {!visibleSessions.length && (
+                <p className="py-6 text-slate-500">
+                  No lessons yet. Add a timetable to this cohort.
+                </p>
+              )}
+            </div>
+          </section>
+          {state.earnings.length > 0 && (user?.role === "teacher" || (admin && showMoney)) && (
+            <section className={box}>
+              <h2 className="font-bold">{admin ? "Teacher earnings" : "Your earnings"}</h2>
+              {state.earnings
+                .filter((e) => !courseId || e.courseId === courseId)
+                .map((e) => (
+                  <p className="mt-2 text-sm" key={e.id}>
+                    {name(e.teacherId)} · {state.sessions.find((l) => l.id === e.sessionId)?.date} ·{" "}
+                    {price(e.amount + e.adjustment, e.currency)} ·{" "}
+                    {e.committed ? "Earned" : "Projected"} · net paid{" "}
+                    {price(e.paid - (e.recovered ?? 0), e.currency)} ·{" "}
+                    {e.amount + e.adjustment - e.paid + (e.recovered ?? 0) < 0
+                      ? "Recovery due"
+                      : "Remaining"}{" "}
+                    {price(
+                      Math.abs(e.amount + e.adjustment - e.paid + (e.recovered ?? 0)),
+                      e.currency,
+                    )}
+                  </p>
+                ))}
+            </section>
+          )}
+          {admin && (
+            <details className={box}>
+              <summary className="cursor-pointer font-semibold">
+                Change history and delivery status
+              </summary>
+              {state.audit
+                .slice()
+                .reverse()
+                .slice(0, 50)
+                .map((a) => (
+                  <p className="mt-3 text-sm" key={a.id}>
+                    {a.at} · {name(a.actor)} · {a.command.type} · {a.command.reason}
+                  </p>
+                ))}
+              <p className="mt-4 text-xs text-slate-500">
+                {state.outbox.filter((x) => x.status === "pending").length} updates pending
+                delivery.
+              </p>
+            </details>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

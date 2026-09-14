@@ -20,6 +20,7 @@ import type {
   HomeworkStatus,
   LessonEarning,
   StudentBilling,
+  StudentBillingSaveOptions,
   TeacherPaymentTerms,
 } from "./portal-workflows";
 
@@ -447,15 +448,20 @@ export async function saveTeacherPaymentProfile(terms: TeacherPaymentTerms) {
   if (error) throw error;
 }
 
-export async function saveStudentBilling(billing: StudentBilling): Promise<StudentBilling> {
+export async function saveStudentBilling(
+  billing: StudentBilling,
+  options: StudentBillingSaveOptions = { currencyScope: "future" },
+): Promise<StudentBilling> {
   if (!canUseSupabase() || !supabase) return billing;
   if (!billing.classId) throw new Error("Choose a cohort before editing billing");
-  const { error } = await supabase.rpc("save_cohort_student_billing", {
+  const { error } = await supabase.rpc("save_scoped_cohort_student_billing", {
     p_class: billing.classId,
     p_student: billing.studentId,
     p_default: billing.defaultLessonPrice,
     p_discounted: billing.discountedLessonPrice,
     p_currency: billing.currency.trim(),
+    p_scope: options.currencyScope,
+    p_lesson_count: options.lessonCount ?? null,
   });
   if (error) throw error;
   return (await loadStudentBillingDetails(billing.studentId, billing.classId)).billing;

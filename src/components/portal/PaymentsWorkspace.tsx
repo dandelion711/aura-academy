@@ -9,6 +9,7 @@ import {
   parseManualPrice,
   type LessonEarning,
   type StudentBilling,
+  type StudentBillingSaveOptions,
   type TeacherPaymentTerms,
 } from "@/lib/portal-workflows";
 import { ExpandableDataSection, PaginatedDataSection } from "./ExpandableDataSection";
@@ -207,10 +208,14 @@ function StudentBillingDialog({
 }: {
   student: StudentRecord;
   billing: StudentBilling;
-  onSave: (billing: StudentBilling) => Promise<void>;
+  onSave: (billing: StudentBilling, options?: StudentBillingSaveOptions) => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [pendingBilling, setPendingBilling] = useState<StudentBilling | null>(null);
+  const [currencyScope, setCurrencyScope] =
+    useState<StudentBillingSaveOptions["currencyScope"]>("future");
+  const [lessonCount, setLessonCount] = useState("1");
   const [defaultPrice, setDefaultPrice] = useState(() =>
     formatManualPrice({ amount: billing.defaultLessonPrice, currency: billing.currency }),
   );
@@ -226,6 +231,9 @@ function StudentBillingDialog({
 
   useEffect(() => {
     if (!open) return;
+    setPendingBilling(null);
+    setCurrencyScope("future");
+    setLessonCount("1");
     setDefaultPrice(
       formatManualPrice({ amount: billing.defaultLessonPrice, currency: billing.currency }),
     );
@@ -233,6 +241,19 @@ function StudentBillingDialog({
       formatManualPrice({ amount: billing.discountedLessonPrice, currency: billing.currency }),
     );
   }, [billing.currency, billing.defaultLessonPrice, billing.discountedLessonPrice, open]);
+
+  const persist = async (nextBilling: StudentBilling, options?: StudentBillingSaveOptions) => {
+    setSaving(true);
+    try {
+      await onSave(nextBilling, options);
+      setOpen(false);
+      toast.success(`${student.name}’s billing updated`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update billing");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -254,25 +275,40 @@ function StudentBillingDialog({
       toast.error("The discounted price cannot exceed the default price");
       return;
     }
-    setSaving(true);
-    try {
-      await onSave({
-        ...billing,
-        defaultLessonPrice: parsedDefaultPrice.amount,
-        discountedLessonPrice: parsedDiscountedPrice.amount,
-        currency: parsedDefaultPrice.currency,
-        discountPercent,
-      });
-      setOpen(false);
-      toast.success(`${student.name}’s billing updated`);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not update billing");
-    } finally {
-      setSaving(false);
+    const nextBilling = {
+      ...billing,
+      defaultLessonPrice: parsedDefaultPrice.amount,
+      discountedLessonPrice: parsedDiscountedPrice.amount,
+      currency: parsedDefaultPrice.currency,
+      discountPercent,
+    };
+    if (nextBilling.currency.trim().toLowerCase() !== billing.currency.trim().toLowerCase()) {
+      setPendingBilling(nextBilling);
+      return;
     }
+    await persist(nextBilling);
+  };
+  const confirmCurrencyChange = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!pendingBilling) return;
+    const count = Number(lessonCount);
+    if (currencyScope === "next_lessons" && (!Number.isInteger(count) || count <= 0)) {
+      toast.error("Enter a positive whole number of lessons");
+      return;
+    }
+    await persist(pendingBilling, {
+      currencyScope,
+      ...(currencyScope === "next_lessons" ? { lessonCount: count } : {}),
+    });
   };
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(value) => {
+        setOpen(value);
+        if (!value) setPendingBilling(null);
+      }}
+    >
       <DialogTrigger asChild>
         <Button
           variant="ghost"
@@ -291,47 +327,127 @@ function StudentBillingDialog({
             cohorts keep their own rates.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="mt-3 space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label>Default price</Label>
-              <Input
-                name="defaultLessonPrice"
-                type="text"
-                required
-                placeholder="AED 33"
-                value={defaultPrice}
-                onChange={(event) => setDefaultPrice(event.target.value)}
-                className={fieldClass}
-              />
+        {pendingBilling ? (
+          <form onSubmit={confirmCurrencyChange} className="mt-3 space-y-4">
+            <div className="rounded-2xl bg-amber-50 p-4">
+              <p className="font-semibold text-amber-950">
+                Change {billing.currency} to {pendingBilling.currency} where?
+              </p>
+              <p className="mt-1 text-xs text-amber-800">
+                Amounts are not exchange-rate converted. This only changes their currency label.
+              </p>
             </div>
             <div className="space-y-2">
-              <Label>Discounted price</Label>
-              <Input
-                name="discountedLessonPrice"
-                type="text"
-                required
-                placeholder="AED 28"
-                value={discountedPrice}
-                onChange={(event) => setDiscountedPrice(event.target.value)}
-                className={fieldClass}
-              />
+              {[
+                {
+                  value: "future" as const,
+                  title: "All future unpaid lessons",
+                  body: "Keep funded lessons and existing payments in their original currencies.",
+                },
+                {
+                  value: "next_lessons" as const,
+                  title: "A certain number of lessons",
+                  body: "Apply the new price and currency only to the next upcoming lessons.",
+                },
+              ].map((option) => (
+                <label
+                  key={option.value}
+                  className={`block cursor-pointer rounded-2xl border p-3 ${
+                    currencyScope === option.value
+                      ? "border-[#173c5a] bg-sky-50"
+                      : "border-slate-200"
+                  }`}
+                >
+                  <span className="flex items-start gap-3">
+                    <input
+                      type="radio"
+                      name="currencyScope"
+                      value={option.value}
+                      checked={currencyScope === option.value}
+                      onChange={() => setCurrencyScope(option.value)}
+                      className="mt-1"
+                    />
+                    <span>
+                      <span className="block text-sm font-semibold">{option.title}</span>
+                      <span className="mt-0.5 block text-xs text-slate-500">{option.body}</span>
+                    </span>
+                  </span>
+                </label>
+              ))}
             </div>
-          </div>
-          <div className="flex items-center justify-between rounded-2xl bg-slate-50 p-3">
-            <span className="text-xs text-slate-500">Calculated discount</span>
-            <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
-              {discountPercent}%
-            </span>
-          </div>
-          <p className="text-sm text-slate-500">
-            Payments calculate coverage automatically. Price changes apply to future unpaid lessons;
-            started and already funded lessons retain their agreed price.
-          </p>
-          <Button disabled={saving} type="submit" className="h-11 w-full rounded-xl bg-[#173c5a]">
-            {saving ? "Saving…" : "Save billing"}
-          </Button>
-        </form>
+            {currencyScope === "next_lessons" && (
+              <div className="space-y-2">
+                <Label htmlFor="currency-lesson-count">Number of upcoming lessons</Label>
+                <Input
+                  id="currency-lesson-count"
+                  type="number"
+                  min="1"
+                  step="1"
+                  required
+                  value={lessonCount}
+                  onChange={(event) => setLessonCount(event.target.value)}
+                  className={fieldClass}
+                />
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={saving}
+                className="h-11 rounded-xl"
+                onClick={() => setPendingBilling(null)}
+              >
+                Back
+              </Button>
+              <Button disabled={saving} type="submit" className="h-11 rounded-xl bg-[#173c5a]">
+                {saving ? "Saving…" : "Apply currency change"}
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <form onSubmit={submit} className="mt-3 space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Default price</Label>
+                <Input
+                  name="defaultLessonPrice"
+                  type="text"
+                  required
+                  placeholder="AED 33"
+                  value={defaultPrice}
+                  onChange={(event) => setDefaultPrice(event.target.value)}
+                  className={fieldClass}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Discounted price</Label>
+                <Input
+                  name="discountedLessonPrice"
+                  type="text"
+                  required
+                  placeholder="AED 28"
+                  value={discountedPrice}
+                  onChange={(event) => setDiscountedPrice(event.target.value)}
+                  className={fieldClass}
+                />
+              </div>
+            </div>
+            <div className="flex items-center justify-between rounded-2xl bg-slate-50 p-3">
+              <span className="text-xs text-slate-500">Calculated discount</span>
+              <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
+                {discountPercent}%
+              </span>
+            </div>
+            <p className="text-sm text-slate-500">
+              Payments calculate coverage automatically. Price changes apply to future unpaid
+              lessons; started and already funded lessons retain their agreed price.
+            </p>
+            <Button disabled={saving} type="submit" className="h-11 w-full rounded-xl bg-[#173c5a]">
+              {saving ? "Saving…" : "Save billing"}
+            </Button>
+          </form>
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -491,7 +607,10 @@ export function PaymentsWorkspace({
   earnings: LessonEarning[];
   billing: StudentBilling[];
   onUpdateTeacherTerms: (terms: TeacherPaymentTerms) => Promise<void>;
-  onUpdateStudentBilling: (billing: StudentBilling) => Promise<void>;
+  onUpdateStudentBilling: (
+    billing: StudentBilling,
+    options?: StudentBillingSaveOptions,
+  ) => Promise<void>;
   onBillingRefresh: (billing: StudentBilling) => void;
 }) {
   const [cohortId, setCohortId] = useState("");

@@ -9,7 +9,7 @@ import {
   type StudentBillingDetails as BillingDetails,
   type StudentPayment,
 } from "@/lib/portal-api";
-import { formatManualPrice, type StudentBilling } from "@/lib/portal-workflows";
+import { formatManualPrice, formatPriceTotals, type StudentBilling } from "@/lib/portal-workflows";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -74,13 +74,17 @@ export function LessonCoverageList({ lessons }: { lessons: LessonCoverage[] }) {
                     : formatManualPrice({ amount: lesson.lessonPrice, currency: lesson.currency })}
                 </td>
                 <td className="pr-3">
-                  {formatManualPrice({ amount: lesson.amountPaid, currency: lesson.currency })}
+                  {lesson.status === "opening_coverage"
+                    ? "Previously covered"
+                    : formatManualPrice({ amount: lesson.amountPaid, currency: lesson.currency })}
                 </td>
                 <td>
                   <span
                     className={`inline-block rounded-lg px-2 py-1 ${lesson.status === "paid" || lesson.status === "opening_coverage" ? "bg-emerald-50 text-emerald-700" : lesson.status === "partial" ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-600"}`}
                   >
-                    {lesson.status.replaceAll("_", " ")}
+                    {lesson.status === "opening_coverage"
+                      ? "Previously covered"
+                      : lesson.status.replaceAll("_", " ")}
                   </span>
                 </td>
               </tr>
@@ -102,25 +106,63 @@ export function LessonCoverageList({ lessons }: { lessons: LessonCoverage[] }) {
 }
 
 export function BillingTotals({ details }: { details: BillingDetails }) {
-  const summary = coverageSummary(details.lessons, details.payments);
+  const currencyLabels = new Map<string, string>();
+  [
+    details.billing.currency,
+    ...details.payments.map((payment) => payment.currency),
+    ...details.lessons.map((lesson) => lesson.currency),
+  ].forEach((currency) => currencyLabels.set(currency.trim().toLowerCase(), currency.trim()));
+  const summaries = [...currencyLabels].map(([key, currency]) => ({
+    currency,
+    summary: coverageSummary(
+      details.lessons.filter((lesson) => lesson.currency.trim().toLowerCase() === key),
+      details.payments.filter((payment) => payment.currency.trim().toLowerCase() === key),
+    ),
+  }));
+  const totalLabel = (field: "totalPaid" | "credit" | "outstanding") => {
+    const prices = summaries
+      .map(({ currency, summary }) => ({ currency, amount: summary[field] }))
+      .filter(({ amount }) => amount !== 0);
+    return formatPriceTotals(
+      prices.length ? prices : [{ amount: 0, currency: details.billing.currency }],
+    );
+  };
+  const unusedCredit = summaries.filter(
+    ({ currency, summary }) =>
+      summary.credit > 0 &&
+      !details.lessons.some(
+        (lesson) =>
+          lesson.currency.trim().toLowerCase() === currency.trim().toLowerCase() &&
+          (lesson.status === "unpaid" || lesson.status === "partial"),
+      ),
+  );
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      {[
-        ["Payments received", summary.totalPaid],
-        ["Unallocated credit", summary.credit],
-        ["Due for started lessons", summary.outstanding],
-      ].map(([label, amount]) => (
-        <div key={label} className="rounded-xl bg-slate-50 p-3">
-          <p className="text-sm text-slate-500">{label}</p>
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          ["Payments received", totalLabel("totalPaid")],
+          ["Unallocated credit", totalLabel("credit")],
+          ["Due for started lessons", totalLabel("outstanding")],
+        ].map(([label, value]) => (
+          <div key={label} className="rounded-xl bg-slate-50 p-3">
+            <p className="text-sm text-slate-500">{label}</p>
+            <p className="mt-2 font-semibold">{value}</p>
+          </div>
+        ))}
+        <div className="rounded-xl bg-slate-50 p-3">
+          <p className="text-sm text-slate-500">Covered lessons</p>
           <p className="mt-2 font-semibold">
-            {formatManualPrice({ amount: Number(amount), currency: details.billing.currency })}
+            {summaries.reduce((total, item) => total + item.summary.coveredLessons, 0)}
           </p>
         </div>
-      ))}
-      <div className="rounded-xl bg-slate-50 p-3">
-        <p className="text-sm text-slate-500">Covered lessons</p>
-        <p className="mt-2 font-semibold">{summary.coveredLessons}</p>
       </div>
+      {unusedCredit.map(({ currency, summary }) => (
+        <p key={currency} className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
+          {formatManualPrice({ amount: summary.credit, currency })} remains as credit because there
+          are no unpaid {currency} lessons. It will apply automatically when an eligible {currency}
+          lesson is added.
+        </p>
+      ))}
     </div>
   );
 }

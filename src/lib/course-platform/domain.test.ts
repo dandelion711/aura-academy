@@ -1,0 +1,1628 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  emptyState,
+  execute,
+  preview,
+  balances,
+  instantFor,
+  issues,
+  addDays,
+  type State,
+  type Command,
+} from "./domain.ts";
+const now = "2026-09-01T00:00:00.000Z";
+const actor = { id: "admin", role: "admin", active: true };
+let sequence = 0;
+const cmd = (type: string, data: Record<string, any> = {}, courseId = "c"): Command => ({
+  id: `request-${++sequence}`,
+  type,
+  courseId,
+  reason: "Acceptance test",
+  data,
+});
+const run = (s: State, type: string, data: Record<string, any> = {}, courseId = "c", at = now) =>
+  execute(s, [cmd(type, data, courseId)], actor, at, s.revision);
+function fixture() {
+  let s = execute(
+    emptyState(),
+    [
+      {
+        ...cmd("course.create", {
+          id: "c",
+          name: "Test cohort",
+          start: "2026-09-07",
+          end: "2026-09-28",
+          timezone: "UTC",
+          subjects: [
+            { id: "math", name: "Mathematics" },
+            { id: "english", name: "English" },
+          ],
+        }),
+        courseId: undefined,
+      },
+    ],
+    actor,
+    now,
+    0,
+  );
+  s = run(s, "plan.set", {
+    series: "weekly",
+    subjectId: "math",
+    from: "2026-09-07",
+    days: [1],
+    time: "12:00",
+    minutes: 60,
+    teachers: ["teacher"],
+  });
+  s = run(s, "enrollment.set", { id: "enrollment", studentId: "student", from: "2026-09-07" });
+  s = run(s, "tuition.set", { from: "2026-09-07", amount: 10000, currency: "AED" });
+  s = run(s, "rate.set", {
+    teacherId: "teacher",
+    from: "2026-09-07",
+    amount: 5000,
+    currency: "AED",
+  });
+  return run(s, "course.status", { status: "active" });
+}
+const active = (s: State) => s.sessions.filter((l) => l.status !== "cancelled");
+const total = (s: State) =>
+  s.obligations.filter((o) => o.active).reduce((n, o) => n + o.amount + o.adjustment, 0);
+const pay = (s: State, amount = 10000, currency = "AED") =>
+  run(s, "receipt.record", {
+    id: `receipt-${++sequence}`,
+    studentId: "student",
+    amount,
+    currency,
+    date: "2026-09-01",
+    reference: `bank-${sequence}`,
+  });
+const plan = (s: State, data: Record<string, any>) =>
+  run(s, "plan.set", {
+    series: "weekly",
+    subjectId: "math",
+    from: "2026-09-14",
+    days: [1],
+    time: "12:00",
+    minutes: 60,
+    teachers: ["teacher"],
+    ...data,
+  });
+const tuition = (s: State, data: Record<string, any>) =>
+  run(s, "tuition.set", { from: "2026-09-14", amount: 20000, currency: "AED", ...data });
+const move = (s: State, data: Record<string, any> = {}) =>
+  run(s, "session.edit", { id: s.sessions[0].id, date: "2026-09-09", time: "12:00", ...data });
+const cancel = (s: State, data: Record<string, any> = {}) =>
+  run(s, "session.outcome", {
+    id: s.sessions[0].id,
+    status: "cancelled",
+    studentCharge: false,
+    teacherPay: false,
+    ...data,
+  });
+const account = (s: State, currency = "AED") =>
+  balances(s, now).find(
+    (x) => x.studentId === "student" && x.courseId === "c" && x.currency === currency,
+  )!;
+const cases: [string, string, (s: State) => void][] = [
+  [
+    "A01",
+    "Delay start",
+    (s) => {
+      s = run(s, "course.edit", { start: "2026-09-14" });
+      assert.equal(active(s).length, 3);
+      assert.equal(s.enrollments[0].from, "2026-09-07");
+    },
+  ],
+  [
+    "A02",
+    "Earlier start does not invent past delivery",
+    (s) => {
+      s = run(s, "course.edit", { start: "2026-08-01" });
+      assert.equal(s.sessions.filter((l) => l.startsAt < now).length, 0);
+    },
+  ],
+  [
+    "A03",
+    "Extend end",
+    (s) => {
+      s = run(s, "course.edit", { end: "2026-10-05" });
+      assert.equal(active(s).length, 5);
+      assert.equal(total(s), 50000);
+    },
+  ],
+  [
+    "A04",
+    "Shorten prepaid course releases credit",
+    (s) => {
+      s = pay(s, 40000);
+      s = run(s, "course.edit", { end: "2026-09-14" });
+      assert.equal(account(s).credit, 20000);
+      assert.equal(s.events.length, 1);
+      assert.equal(s.obligations.length, 4);
+    },
+  ],
+  [
+    "A05",
+    "Target sessions and teaching minutes",
+    (s) => {
+      s = run(s, "course.edit", { end: null, endRule: "sessions", target: 20 });
+      assert.equal(active(s).length, 20);
+      s = run(s, "course.edit", { endRule: "minutes", target: 1800 });
+      assert.equal(
+        active(s).reduce((n, l) => n + l.minutes, 0),
+        1800,
+      );
+    },
+  ],
+  [
+    "A06",
+    "Midweek boundary uses actual dates",
+    (s) => {
+      s = plan(s, { from: "2026-09-16", days: [5] });
+      assert.deepEqual(
+        active(s)
+          .map((l) => l.date)
+          .sort(),
+        ["2026-09-07", "2026-09-14", "2026-09-18", "2026-09-25"],
+      );
+    },
+  ],
+  [
+    "A07",
+    "Timezone wall time or instant is explicit",
+    (s) => {
+      const l = s.sessions[0];
+      const kept = move(s, { date: l.date, timezone: "Asia/Dubai", preserveInstant: true });
+      assert.equal(kept.sessions[0].startsAt, l.startsAt);
+      const wall = move(s, { date: l.date, timezone: "Asia/Dubai" });
+      assert.equal(wall.sessions[0].startsAt, "2026-09-07T08:00:00.000Z");
+    },
+  ],
+  [
+    "A08",
+    "DST gap and repeat require valid resolution",
+    () => {
+      assert.throws(() => instantFor("2026-03-08T02:30", "America/New_York"), /does not exist/);
+      assert.throws(() => instantFor("2026-11-01T01:30", "America/New_York"), /twice/);
+      assert.equal(
+        instantFor("2026-11-01T01:30", "America/New_York", -240),
+        "2026-11-01T05:30:00.000Z",
+      );
+    },
+  ],
+  [
+    "A09",
+    "Leap dates and midnight",
+    () => {
+      assert.equal(addDays("2028-02-28", 1), "2028-02-29");
+      assert.equal(addDays("2028-12-31", 1), "2029-01-01");
+      assert.equal(instantFor("2028-02-29T00:00", "Asia/Dubai"), "2028-02-28T20:00:00.000Z");
+    },
+  ],
+  [
+    "A10",
+    "Open horizon grows without duplicate identities",
+    (s) => {
+      s = run(s, "course.edit", { end: null });
+      const first = s.sessions.length;
+      s = run(s, "renew", {}, "c", "2026-10-01T00:00:00.000Z");
+      assert.ok(s.sessions.length > first);
+      assert.equal(new Set(s.sessions.map((l) => l.id)).size, s.sessions.length);
+    },
+  ],
+  [
+    "B01",
+    "Add weekly day",
+    (s) => {
+      s = plan(s, { days: [1, 3] });
+      assert.equal(active(s).length, 6);
+    },
+  ],
+  [
+    "B02",
+    "Remove teaching day retains cancelled records",
+    (s) => {
+      s = plan(s, { days: [3] });
+      assert.equal(active(s).length, 3);
+      assert.ok(s.sessions.some((l) => l.status === "cancelled"));
+    },
+  ],
+  [
+    "B03",
+    "Holiday ends exactly",
+    (s) => {
+      s = plan(s, { temporary: true, paused: true, until: "2026-09-21" });
+      assert.deepEqual(
+        active(s).map((l) => l.date),
+        ["2026-09-07", "2026-09-21", "2026-09-28"],
+      );
+    },
+  ],
+  [
+    "B04",
+    "Temporary plan survives permanent change",
+    (s) => {
+      s = plan(s, { temporary: true, until: "2026-09-21", time: "14:00" });
+      s = plan(s, { time: "16:00" });
+      assert.ok(
+        active(s)
+          .find((l) => l.date === "2026-09-14")!
+          .startsAt.includes("14:00"),
+      );
+      assert.ok(
+        active(s)
+          .find((l) => l.date === "2026-09-21")!
+          .startsAt.includes("16:00"),
+      );
+    },
+  ],
+  [
+    "B05",
+    "Indefinite pause and explicit resume",
+    (s) => {
+      s = plan(s, { paused: true });
+      s = plan(s, { from: "2026-09-28", paused: false });
+      assert.deepEqual(
+        active(s).map((l) => l.date),
+        ["2026-09-07", "2026-09-28"],
+      );
+    },
+  ],
+  [
+    "B06",
+    "Alternating anchored weeks",
+    (s) => {
+      s = plan(s, { from: "2026-09-07", every: 2, anchor: "2026-09-07" });
+      assert.deepEqual(
+        active(s).map((l) => l.date),
+        ["2026-09-07", "2026-09-21"],
+      );
+      s = plan(s, { from: "2026-09-21", every: 1 });
+      assert.equal(active(s).length, 3);
+    },
+  ],
+  [
+    "B07",
+    "Lesson exception survives plan update",
+    (s) => {
+      s = move(s);
+      s = plan(s, { from: "2026-09-07", time: "16:00" });
+      assert.equal(s.sessions[0].date, "2026-09-09");
+      assert.ok(s.sessions[0].startsAt.includes("12:00"));
+    },
+  ],
+  [
+    "B08",
+    "Out-of-bounds exception remains visible for resolution",
+    (s) => {
+      s = move(s, { date: "2026-10-01" });
+      s = run(s, "course.edit", { end: "2026-09-21" });
+      assert.ok(issues(s, now).some((x) => x.includes("outside")));
+    },
+  ],
+  [
+    "B09",
+    "New versus new conflicts detected",
+    (s) => {
+      s = run(s, "session.add", {
+        subjectId: "math",
+        date: "2026-09-08",
+        time: "10:00",
+        minutes: 60,
+        teachers: ["teacher"],
+      });
+      s = run(s, "session.add", {
+        subjectId: "english",
+        date: "2026-09-08",
+        time: "10:30",
+        minutes: 60,
+        teachers: ["teacher"],
+      });
+      assert.ok(issues(s, now).some((x) => x.includes("overlapping")));
+    },
+  ],
+  [
+    "B10",
+    "Extra lesson survives renewal",
+    (s) => {
+      s = run(s, "session.add", {
+        id: "extra",
+        subjectId: "math",
+        date: "2026-09-08",
+        time: "10:00",
+        minutes: 60,
+        teachers: ["teacher"],
+      });
+      s = run(s, "renew");
+      assert.ok(active(s).some((l) => l.id === "extra"));
+      assert.equal(total(s), 50000);
+    },
+  ],
+  [
+    "C01",
+    "Rename retains financial identity",
+    (s) => {
+      s = pay(s);
+      const old = structuredClone(s.obligations);
+      s = run(s, "course.edit", { name: "New name" });
+      assert.deepEqual(s.obligations, old);
+    },
+  ],
+  [
+    "C02",
+    "Archive and reopen retains receipts",
+    (s) => {
+      s = pay(s);
+      s = run(s, "course.status", { status: "archived" });
+      s = run(s, "course.status", { status: "active" });
+      assert.equal(s.events.length, 1);
+      assert.equal(active(s).length, 4);
+    },
+  ],
+  [
+    "C03",
+    "Clone copies configuration only",
+    (s) => {
+      s = pay(s);
+      s = run(s, "course.clone", { id: "copy", name: "Copy", start: "2026-10-05" });
+      assert.equal(s.courses[1].status, "draft");
+      assert.equal(s.enrollments.filter((e) => e.courseId === "copy").length, 0);
+      assert.ok(s.plans.some((p) => p.courseId === "copy"));
+    },
+  ],
+  [
+    "C04",
+    "Subject retirement is dated",
+    (s) => {
+      s = run(s, "course.subject", { id: "math", remove: true, from: "2026-09-21" });
+      assert.equal(active(s).length, 2);
+      assert.equal(s.courses[0].subjects.length, 2);
+    },
+  ],
+  [
+    "C05",
+    "Subject move retains prepaid tuition",
+    (s) => {
+      s = pay(s);
+      s = tuition(s, { from: "2026-09-07", subjectId: "english", amount: 30000 });
+      s = move(s, { subjectId: "english" });
+      assert.equal(s.obligations[0].amount, 10000);
+    },
+  ],
+  [
+    "C06",
+    "Cohort split has explicit membership mapping",
+    (s) => {
+      s = run(s, "course.reorganize", {
+        from: "2026-09-14",
+        targets: [{ id: "split", name: "Split", students: ["student"] }],
+      });
+      assert.ok(s.enrollments.some((e) => e.courseId === "split" && e.studentId === "student"));
+      assert.equal(active(s).filter((l) => l.courseId === "c").length, 1);
+    },
+  ],
+  [
+    "C07",
+    "Cohort merge deduplicates participation",
+    (s) => {
+      s = run(s, "course.clone", { id: "other", name: "Other", start: "2026-09-07" });
+      s = run(s, "enrollment.set", { studentId: "student", from: "2026-09-07" }, "other");
+      s = run(s, "course.merge", {
+        from: "2026-09-14",
+        sourceIds: ["c", "other"],
+        id: "merged",
+        name: "Merged",
+      });
+      assert.equal(s.enrollments.filter((e) => e.courseId === "merged").length, 1);
+    },
+  ],
+  [
+    "C08",
+    "Split preserves single purchase",
+    (s) => {
+      s = pay(s);
+      s = run(s, "session.split", {
+        id: s.sessions[0].id,
+        parts: [
+          { date: "2026-09-08", time: "12:00", minutes: 30 },
+          { date: "2026-09-09", time: "12:00", minutes: 30 },
+        ],
+      });
+      assert.equal(total(s), 40000);
+      assert.equal(s.obligations[0].sessionIds.length, 3);
+    },
+  ],
+  [
+    "C09",
+    "Merge fulfills both purchases",
+    (s) => {
+      s = run(s, "session.merge", {
+        ids: s.sessions.slice(0, 2).map((l) => l.id),
+        date: "2026-09-08",
+        time: "12:00",
+      });
+      assert.equal(total(s), 40000);
+      assert.equal(active(s).find((l) => l.predecessors.length === 2)!.minutes, 120);
+    },
+  ],
+  [
+    "C10",
+    "Resource capacity and buffers",
+    (s) => {
+      s = run(s, "resource.set", { id: "room", name: "Room", capacity: 1, bufferMinutes: 30 });
+      s = plan(s, { resourceId: "room" });
+      s = run(s, "enrollment.set", { studentId: "second", from: "2026-09-07" });
+      assert.ok(issues(s, now).some((x) => x.includes("capacity")));
+    },
+  ],
+  ["D01", "Whole course enrollment", (s) => assert.equal(s.obligations.length, 4)],
+  [
+    "D02",
+    "Late join excludes earlier lessons",
+    (s) => {
+      s = run(s, "enrollment.set", { id: "enrollment", studentId: "student", from: "2026-09-21" });
+      assert.equal(total(s), 20000);
+    },
+  ],
+  [
+    "D03",
+    "Withdrawal has exclusive endpoint",
+    (s) => {
+      s = run(s, "enrollment.set", {
+        id: "enrollment",
+        studentId: "student",
+        from: "2026-09-07",
+        until: "2026-09-21",
+      });
+      assert.equal(total(s), 20000);
+    },
+  ],
+  [
+    "D04",
+    "Repeated pauses retain periods",
+    (s) => {
+      s = run(s, "enrollment.pause", { id: "enrollment", from: "2026-09-14", until: "2026-09-21" });
+      s = run(s, "enrollment.pause", { id: "enrollment", from: "2026-09-28" });
+      assert.equal(total(s), 20000);
+      assert.equal(s.enrollments[0].pauses.length, 2);
+    },
+  ],
+  [
+    "D05",
+    "Enrollment correction retains settled records",
+    (s) => {
+      s = pay(s, 40000);
+      s = run(s, "enrollment.set", { id: "enrollment", studentId: "student", from: "2026-09-21" });
+      assert.equal(s.obligations.length, 4);
+      assert.equal(account(s).credit, 20000);
+    },
+  ],
+  [
+    "D06",
+    "Transfer participation and credit atomically",
+    (s) => {
+      s = pay(s, 50000);
+      s = run(s, "course.clone", { id: "other", name: "Other", start: "2026-09-07" });
+      s = run(s, "enrollment.transfer", {
+        studentId: "student",
+        from: "2026-09-14",
+        toCourseId: "other",
+        amount: 40000,
+        currency: "AED",
+      });
+      assert.equal(account(s).credit, 0);
+      assert.equal(
+        s.events.at(-1)!.legs.reduce((n, l) => n + l.amount, 0),
+        0,
+      );
+    },
+  ],
+  [
+    "D07",
+    "Overlapping enrollment rejected",
+    (s) =>
+      assert.throws(
+        () => run(s, "enrollment.set", { studentId: "student", from: "2026-09-14" }),
+        /overlapping/,
+      ),
+  ],
+  [
+    "D08",
+    "Move across enrollment boundary releases charge",
+    (s) => {
+      s = pay(s);
+      s = run(s, "enrollment.set", {
+        id: "enrollment",
+        studentId: "student",
+        from: "2026-09-07",
+        until: "2026-09-09",
+      });
+      s = move(s);
+      assert.equal(account(s).credit, 10000);
+    },
+  ],
+  [
+    "D09",
+    "One excusal does not excuse classmates",
+    (s) => {
+      s = run(s, "enrollment.set", { studentId: "second", from: "2026-09-07" });
+      s = run(s, "session.attendance", {
+        id: s.sessions[0].id,
+        studentId: "student",
+        status: "excused",
+      });
+      assert.equal(total(s), 70000);
+      assert.equal(s.obligations.find((o) => o.studentId === "second")!.active, true);
+    },
+  ],
+  [
+    "D10",
+    "Inactive caller rejected without financial mutation",
+    (s) => {
+      const old = structuredClone(s);
+      assert.throws(
+        () => execute(s, [cmd("renew")], { ...actor, active: false }, now, s.revision),
+        /administrator/,
+      );
+      assert.deepEqual(s, old);
+    },
+  ],
+  [
+    "E01",
+    "Default future price protects history",
+    (s) => {
+      s = tuition(s, {});
+      assert.equal(total(s), 70000);
+      assert.equal(s.obligations[0].amount, 10000);
+    },
+  ],
+  [
+    "E02",
+    "Individual override removal reveals default",
+    (s) => {
+      s = tuition(s, { studentId: "student", amount: 5000 });
+      const id = s.terms.find((t) => t.studentId)!.id;
+      s = run(s, "tuition.remove", { id });
+      assert.equal(total(s), 40000);
+    },
+  ],
+  [
+    "E03",
+    "Next N scope survives move and renewal",
+    (s) => {
+      s = run(s, "tuition.scope", {
+        studentId: "student",
+        from: "2026-09-14",
+        count: 2,
+        amount: 8000,
+        currency: "GBP",
+      });
+      const ids = s.obligations.filter((o) => o.currency === "GBP").map((o) => o.id);
+      s = move(s, { id: s.sessions[1].id, date: "2026-09-16" });
+      s = run(s, "renew");
+      assert.deepEqual(
+        s.obligations.filter((o) => o.currency === "GBP").map((o) => o.id),
+        ids,
+      );
+    },
+  ],
+  [
+    "E04",
+    "Temporary price reverts",
+    (s) => {
+      s = tuition(s, { until: "2026-09-21", amount: 5000 });
+      assert.deepEqual(
+        s.obligations.map((o) => o.amount),
+        [10000, 5000, 10000, 10000],
+      );
+    },
+  ],
+  [
+    "E05",
+    "Funded purchase crosses currency boundary unchanged",
+    (s) => {
+      s = pay(s);
+      s = tuition(s, { currency: "GBP" });
+      s = move(s, { date: "2026-09-16" });
+      assert.equal(s.obligations[0].currency, "AED");
+      assert.equal(s.obligations[0].amount, 10000);
+    },
+  ],
+  [
+    "E06",
+    "Partial funding locks unpaid remainder",
+    (s) => {
+      s = pay(s, 1);
+      s = tuition(s, { from: "2026-09-07" });
+      assert.equal(s.obligations[0].amount, 10000);
+      assert.equal(account(s).coverage[0].remaining, 9999);
+    },
+  ],
+  [
+    "E07",
+    "Zero differs from missing terms",
+    (s) => {
+      s = tuition(s, { from: "2026-09-07", amount: 0 });
+      assert.equal(total(s), 0);
+      assert.ok(!issues(s, now).some((x) => x.includes("tuition")));
+      s = run(s, "tuition.remove", { id: s.terms.find((t) => !t.retired)!.id });
+      assert.ok(issues(s, now).some((x) => x.includes("tuition")));
+    },
+  ],
+  [
+    "E08",
+    "Student-subject specificity",
+    (s) => {
+      s = tuition(s, { from: "2026-09-07", subjectId: "math", amount: 8000 });
+      s = tuition(s, { from: "2026-09-07", studentId: "student", amount: 7000 });
+      s = tuition(s, { from: "2026-09-07", studentId: "student", subjectId: "math", amount: 6000 });
+      assert.equal(total(s), 24000);
+    },
+  ],
+  [
+    "E09",
+    "Explicit conversion supports each purchase basis",
+    (s) => {
+      assert.throws(() => tuition(s, { from: "2026-09-07", basis: "course" }), /purchase model/);
+      for (const [basis, expected] of [
+        ["hour", 40000],
+        ["course", 10000],
+        ["package", 20000],
+        ["month", 10000],
+      ] as const) {
+        const next = run(s, "tuition.convert", {
+          from: "2026-09-07",
+          ids: s.obligations.map((o) => o.id),
+          basis,
+          units: 2,
+          amount: 10000,
+          currency: "AED",
+        });
+        assert.equal(total(next), expected);
+        assert.equal(next.obligations.filter((o) => o.retired).length, 4);
+      }
+    },
+  ],
+  [
+    "E10",
+    "Discount percentage then fixed with minor-unit rounding",
+    (s) => {
+      s = tuition(s, { from: "2026-09-07", amount: 10001, percentOff: 1250, fixedOff: 100 });
+      assert.equal(s.obligations[0].amount, 8651);
+    },
+  ],
+  [
+    "F01",
+    "Partial receipts sum exactly",
+    (s) => {
+      s = pay(pay(s, 3333), 6667);
+      assert.equal(account(s).coverage[0].remaining, 0);
+      assert.equal(account(s).allocated, 10000);
+    },
+  ],
+  [
+    "F02",
+    "Overpayment remains credit",
+    (s) => {
+      s = pay(s, 50000);
+      assert.equal(account(s).credit, 10000);
+    },
+  ],
+  [
+    "F03",
+    "Old currency remains payable",
+    (s) => {
+      s = tuition(s, { currency: "GBP" });
+      s = pay(s, 10000);
+      assert.equal(account(s).outstanding, 0);
+      assert.equal(account(s, "GBP").outstanding, 60000);
+    },
+  ],
+  [
+    "F04",
+    "Refund conserves balance and links source",
+    (s) => {
+      s = pay(s, 50000);
+      s = run(s, "receipt.refund", { id: s.events[0].id, amount: 10000 });
+      assert.equal(account(s).credit, 0);
+      assert.equal(s.events[1].source, s.events[0].id);
+    },
+  ],
+  [
+    "F05",
+    "Reverse and replace receipt retains original",
+    (s) => {
+      s = pay(s);
+      const original = structuredClone(s.events[0]);
+      s = run(s, "receipt.reverse", { id: original.id });
+      s = pay(s, 12000);
+      assert.deepEqual(s.events[0], original);
+      assert.equal(account(s).received, 12000);
+    },
+  ],
+  [
+    "F06",
+    "Pending and failed payments never fund tuition",
+    (s) => {
+      s = run(s, "receipt.record", {
+        id: "pending",
+        studentId: "student",
+        amount: 10000,
+        currency: "AED",
+        date: "2026-09-01",
+        status: "pending",
+      });
+      assert.equal(account(s).allocated, 0);
+      s = run(s, "receipt.status", { id: "pending", status: "failed" });
+      assert.equal(account(s).allocated, 0);
+      s = run(s, "receipt.status", { id: "pending", status: "settled" });
+      assert.equal(account(s).allocated, 10000);
+    },
+  ],
+  [
+    "F07",
+    "Chargeback restores debt without erasing delivery",
+    (s) => {
+      s = pay(s);
+      s = run(s, "session.outcome", { id: s.sessions[0].id, status: "delivered" });
+      s = run(s, "receipt.chargeback", { id: s.events[0].id, amount: 10000 });
+      assert.equal(s.sessions[0].status, "delivered");
+      assert.equal(account(s).outstanding, 40000);
+    },
+  ],
+  [
+    "F08",
+    "Receipt retries and request misuse",
+    (s) => {
+      const c = cmd("receipt.record", {
+        studentId: "student",
+        amount: 10000,
+        currency: "AED",
+        date: "2026-09-01",
+      });
+      s = execute(s, [c], actor, now, s.revision);
+      const again = execute(s, [c], actor, now, 0);
+      assert.equal(again.events.length, 1);
+      assert.throws(
+        () => execute(s, [{ ...c, data: { ...c.data, amount: 20000 } }], actor, now, s.revision),
+        /different change/,
+      );
+    },
+  ],
+  [
+    "F09",
+    "One receipt across cohorts",
+    (s) => {
+      s = run(s, "course.clone", { id: "other", name: "Other", start: "2026-09-07" });
+      s = run(s, "enrollment.set", { studentId: "student", from: "2026-09-07" }, "other");
+      s = run(s, "receipt.record", {
+        amount: 15000,
+        currency: "AED",
+        date: "2026-09-01",
+        legs: [
+          { studentId: "student", courseId: "c", amount: 10000, currency: "AED" },
+          { studentId: "student", courseId: "other", amount: 5000, currency: "AED" },
+        ],
+      });
+      assert.equal(s.events.length, 1);
+      assert.equal(
+        s.events[0].legs.reduce((n, l) => n + l.amount, 0),
+        15000,
+      );
+    },
+  ],
+  [
+    "F10",
+    "Shared payer allocations cannot over-reverse",
+    (s) => {
+      s = run(s, "enrollment.set", { studentId: "second", from: "2026-09-07" });
+      s = run(s, "receipt.record", {
+        id: "shared",
+        amount: 20000,
+        currency: "AED",
+        date: "2026-09-01",
+        payer: "Parent",
+        legs: [
+          { studentId: "student", courseId: "c", amount: 10000, currency: "AED" },
+          { studentId: "second", courseId: "c", amount: 10000, currency: "AED" },
+        ],
+      });
+      const legs = [{ studentId: "student", courseId: "c", amount: 6000, currency: "AED" }];
+      s = run(s, "receipt.reverse", { id: "shared", amount: 6000, legs });
+      assert.throws(
+        () => run(s, "receipt.reverse", { id: "shared", amount: 6000, legs }),
+        /allocation/,
+      );
+    },
+  ],
+  [
+    "G01",
+    "Free cancellation retains lesson history",
+    (s) => {
+      s = cancel(s);
+      assert.equal(s.sessions.length, 4);
+      assert.equal(total(s), 30000);
+    },
+  ],
+  [
+    "G02",
+    "Prepaid makeup carries original purchase",
+    (s) => {
+      s = pay(s);
+      s = run(s, "session.replace", { id: s.sessions[0].id, date: "2026-10-01", time: "12:00" });
+      assert.equal(s.obligations[0].sessionIds.length, 2);
+      assert.equal(total(s), 40000);
+    },
+  ],
+  [
+    "G03",
+    "Student cancellation can keep teacher payable",
+    (s) => {
+      s = cancel(s, { teacherPay: true });
+      assert.equal(s.earnings[0].amount, 5000);
+      assert.equal(total(s), 30000);
+    },
+  ],
+  [
+    "G04",
+    "Teacher cancellation can waive both charges",
+    (s) => {
+      s = cancel(s);
+      assert.equal(s.earnings[0].amount, 0);
+      assert.equal(total(s), 30000);
+    },
+  ],
+  [
+    "G05",
+    "Restoration after refund creates debt",
+    (s) => {
+      s = pay(s, 40000);
+      s = cancel(s);
+      s = run(s, "receipt.refund", { id: s.events[0].id, amount: 10000 });
+      s = run(s, "session.outcome", { id: s.sessions[0].id, status: "planned" });
+      assert.equal(account(s).outstanding, 10000);
+    },
+  ],
+  [
+    "G06",
+    "Makeup does not extend ordinary series",
+    (s) => {
+      s = run(s, "session.replace", { id: s.sessions[0].id, date: "2026-10-01", time: "12:00" });
+      assert.equal(s.courses[0].end, "2026-09-28");
+      assert.equal(active(s).length, 4);
+    },
+  ],
+  [
+    "G07",
+    "Replacement chain cannot double fulfill",
+    (s) => {
+      const original = s.sessions[0].id;
+      s = run(s, "session.replace", { id: original, date: "2026-09-08", time: "12:00" });
+      s = run(s, "session.replace", {
+        id: s.sessions.at(-1)!.id,
+        date: "2026-09-09",
+        time: "12:00",
+      });
+      s = run(s, "session.outcome", { id: s.sessions.at(-1)!.id, status: "delivered" });
+      assert.throws(
+        () => run(s, "session.outcome", { id: original, status: "planned" }),
+        /already been delivered/,
+      );
+    },
+  ],
+  [
+    "G08",
+    "Course shortening cannot erase a future teacher advance",
+    (s) => {
+      s = run(s, "earning.advance", { id: s.earnings[3].id, amount: 5000 });
+      assert.equal(s.earnings[3].committed, false);
+      s = run(s, "course.edit", { end: "2026-09-14" });
+      assert.equal(s.earnings[3].paid, 5000);
+      assert.equal(s.earnings[3].amount, 5000);
+      assert.ok(issues(s, now).some((x) => x.includes("paid teacher")));
+      s = run(s, "earning.adjust", { id: s.earnings[3].id, amount: -5000 });
+      s = run(s, "earning.recover", { id: s.earnings[3].id, amount: 5000 });
+      assert.equal(s.earnings[3].recovered, 5000);
+    },
+  ],
+  [
+    "G09",
+    "Historical correction needs explicit mode",
+    (s) => {
+      assert.throws(
+        () =>
+          run(
+            s,
+            "session.outcome",
+            { id: s.sessions[0].id, status: "delivered" },
+            "c",
+            "2026-10-01T00:00:00.000Z",
+          ),
+        /historical/,
+      );
+      s = run(
+        s,
+        "session.outcome",
+        { id: s.sessions[0].id, status: "delivered", historical: true },
+        "c",
+        "2026-10-01T00:00:00.000Z",
+      );
+      assert.equal(s.audit.at(-1)!.command.data.historical, true);
+    },
+  ],
+  [
+    "G10",
+    "Actual duration drives hourly teacher earnings",
+    (s) => {
+      s = run(s, "session.outcome", {
+        id: s.sessions[0].id,
+        status: "delivered",
+        actualMinutes: 30,
+      });
+      assert.equal(s.sessions[0].minutes, 60);
+      assert.equal(s.earnings[0].amount, 2500);
+    },
+  ],
+  [
+    "H01",
+    "Dated permanent replacement",
+    (s) => {
+      s = plan(s, { teachers: ["substitute"] });
+      assert.deepEqual(s.sessions[0].teachers, ["teacher"]);
+      assert.deepEqual(s.sessions[1].teachers, ["substitute"]);
+    },
+  ],
+  [
+    "H02",
+    "Substitute does not pay outgoing teacher",
+    (s) => {
+      s = run(s, "rate.set", {
+        teacherId: "substitute",
+        from: "2026-09-07",
+        amount: 6000,
+        currency: "AED",
+      });
+      s = move(s, { teachers: ["substitute"] });
+      assert.equal(
+        s.earnings.find((e) => e.sessionId === s.sessions[0].id && e.teacherId === "teacher")!
+          .amount,
+        0,
+      );
+    },
+  ],
+  [
+    "H03",
+    "Co-teacher participation duration",
+    (s) => {
+      s = run(s, "rate.set", {
+        teacherId: "second",
+        from: "2026-09-07",
+        amount: 6000,
+        currency: "AED",
+      });
+      s = move(s, { teachers: ["teacher", "second"], teacherMinutes: { second: 30 } });
+      assert.equal(s.earnings.find((e) => e.teacherId === "second")!.amount, 3000);
+    },
+  ],
+  [
+    "H04",
+    "Future teacher rate",
+    (s) => {
+      s = run(s, "rate.set", {
+        teacherId: "teacher",
+        from: "2026-09-14",
+        amount: 6000,
+        currency: "AED",
+      });
+      assert.deepEqual(
+        s.earnings.map((e) => e.amount),
+        [5000, 6000, 6000, 6000],
+      );
+    },
+  ],
+  [
+    "H05",
+    "Historical teacher correction is an adjustment",
+    (s) => {
+      s = run(s, "session.outcome", { id: s.sessions[0].id, status: "delivered" });
+      s = run(s, "earning.adjust", { id: s.earnings[0].id, amount: 1000 });
+      assert.equal(s.earnings[0].amount, 5000);
+      assert.equal(s.earnings[0].adjustment, 1000);
+    },
+  ],
+  [
+    "H06",
+    "Paid quantity frozen on duration edit",
+    (s) => {
+      s = run(s, "session.outcome", { id: s.sessions[0].id, status: "delivered" });
+      s = run(s, "earning.approve", { id: s.earnings[0].id });
+      s = run(s, "earning.pay", { id: s.earnings[0].id, amount: 5000 });
+      s = move(s, { minutes: 90 });
+      assert.equal(s.earnings[0].amount, 5000);
+      assert.equal(s.earnings[0].paid, 5000);
+    },
+  ],
+  [
+    "H07",
+    "Uncovered future teacher flagged",
+    (s) => {
+      s = plan(s, { teachers: [] });
+      assert.ok(issues(s, now).some((x) => x.includes("no teacher")));
+      assert.equal(s.earnings[1].amount, 0);
+    },
+  ],
+  [
+    "H08",
+    "Cancellation after payout retains settlement",
+    (s) => {
+      s = run(s, "session.outcome", { id: s.sessions[0].id, status: "delivered" });
+      s = run(s, "earning.approve", { id: s.earnings[0].id });
+      s = run(s, "earning.pay", { id: s.earnings[0].id, amount: 5000 });
+      s = cancel(s);
+      assert.equal(s.earnings[0].paid, 5000);
+      s = run(s, "earning.adjust", { id: s.earnings[0].id, amount: -5000 });
+      assert.equal(s.earnings[0].paid - s.earnings[0].amount - s.earnings[0].adjustment, 5000);
+    },
+  ],
+  [
+    "H09",
+    "Teacher currency independent",
+    (s) => {
+      s = run(s, "rate.set", {
+        teacherId: "teacher",
+        from: "2026-09-07",
+        amount: 5000,
+        currency: "USD",
+      });
+      assert.equal(s.earnings[0].currency, "USD");
+      assert.equal(s.obligations[0].currency, "AED");
+    },
+  ],
+  [
+    "H10",
+    "Fee minimum travel and revenue share",
+    (s) => {
+      s = run(s, "rate.set", {
+        teacherId: "teacher",
+        from: "2026-09-07",
+        amount: 2000,
+        currency: "AED",
+        basis: "share",
+        minimum: 3000,
+        extra: 500,
+      });
+      assert.equal(s.earnings[0].amount, 3500);
+      s = cancel(s);
+      assert.equal(s.earnings[0].amount, 0);
+    },
+  ],
+  [
+    "I01",
+    "Historical correction remains audited",
+    (s) => {
+      s = run(s, "tuition.set", {
+        from: "2026-08-01",
+        historical: true,
+        amount: 20000,
+        currency: "AED",
+      });
+      assert.ok(s.audit.at(-1)!.command.reason);
+    },
+  ],
+  [
+    "I02",
+    "Invoice issuance commits terms",
+    (s) => {
+      s = run(s, "obligation.invoice", { ids: [s.obligations[0].id], reference: "INV-1" });
+      s = tuition(s, { from: "2026-09-07" });
+      assert.equal(s.obligations[0].amount, 10000);
+    },
+  ],
+  [
+    "I03",
+    "Archive retains account balances",
+    (s) => {
+      s = pay(s, 50000);
+      s = run(s, "course.status", { status: "archived" });
+      assert.equal(account(s).credit, 10000);
+    },
+  ],
+  [
+    "I04",
+    "Closed service period cannot be rewritten",
+    (s) => {
+      s = run(s, "period.close", { date: "2026-09-14" });
+      assert.throws(() => move(s, { historical: true }), /closed/);
+    },
+  ],
+  [
+    "I05",
+    "Compensating edits retain prior audit events",
+    (s) => {
+      const original = s.sessions[0].date;
+      s = move(s);
+      const previous = structuredClone(s.audit);
+      s = move(s, { date: original });
+      assert.deepEqual(s.audit.slice(0, -1), previous);
+    },
+  ],
+  [
+    "I06",
+    "Preview never mutates live state",
+    (s) => {
+      const before = structuredClone(s);
+      preview(s, [cmd("course.edit", { end: "2026-10-05" })], actor, now);
+      assert.deepEqual(s, before);
+    },
+  ],
+  [
+    "I07",
+    "Batch publish commits once",
+    (s) => {
+      const initial = s.revision;
+      s = execute(
+        s,
+        [
+          cmd("course.edit", { name: "Edited" }),
+          cmd("tuition.set", { from: "2026-09-14", amount: 11000, currency: "AED" }),
+        ],
+        actor,
+        now,
+        s.revision,
+      );
+      assert.equal(s.revision, initial + 1);
+    },
+  ],
+  [
+    "I08",
+    "Audit includes actor request reason and time",
+    (s) => {
+      const a = s.audit[0];
+      assert.equal(a.actor, "admin");
+      assert.equal(a.at, now);
+      assert.equal(a.id, a.command.id);
+      assert.ok(a.command.reason);
+    },
+  ],
+  [
+    "I09",
+    "Unknown operation cannot delete history",
+    (s) => {
+      const before = structuredClone(s);
+      assert.throws(() => run(s, "account.delete", { id: "student" }), /Unknown/);
+      assert.deepEqual(s, before);
+    },
+  ],
+  [
+    "I10",
+    "Opening balance has provenance distinct from receipts",
+    (s) => {
+      s = run(s, "balance.opening", {
+        studentId: "student",
+        amount: 50000,
+        currency: "AED",
+        provenance: "Opening trial balance",
+      });
+      assert.equal(s.events[0].kind, "opening");
+      assert.equal(account(s).credit, 10000);
+    },
+  ],
+  [
+    "J01",
+    "Stale revision rejected",
+    (s) => assert.throws(() => execute(s, [cmd("renew")], actor, now, s.revision - 1), /changed/),
+  ],
+  [
+    "J02",
+    "Receipt invalidates financial preview revision",
+    (s) => {
+      const revision = s.revision;
+      s = pay(s);
+      assert.throws(
+        () => execute(s, [cmd("course.edit", { end: "2026-10-05" })], actor, now, revision),
+        /changed/,
+      );
+    },
+  ],
+  [
+    "J03",
+    "Lesson starting invalidates an unreviewed edit",
+    (s) =>
+      assert.throws(
+        () =>
+          run(
+            s,
+            "session.edit",
+            { id: s.sessions[0].id, time: "14:00" },
+            "c",
+            "2026-09-07T12:01:00.000Z",
+          ),
+        /started/,
+      ),
+  ],
+  [
+    "J04",
+    "Network retry returns same revision",
+    (s) => {
+      const c = cmd("course.edit", { name: "Edited" });
+      s = execute(s, [c], actor, now, s.revision);
+      assert.equal(execute(s, [c], actor, now, 0).revision, s.revision);
+    },
+  ],
+  [
+    "J05",
+    "Failure leaves entire input unchanged",
+    (s) => {
+      const before = structuredClone(s);
+      assert.throws(() =>
+        execute(
+          s,
+          [
+            cmd("course.edit", { name: "Unsaved" }),
+            cmd("tuition.set", { from: "2026-09-07", amount: -1, currency: "AED" }),
+          ],
+          actor,
+          now,
+          s.revision,
+        ),
+      );
+      assert.deepEqual(s, before);
+    },
+  ],
+  [
+    "J06",
+    "Renewal replay is idempotent",
+    (s) => {
+      const ids = s.sessions.map((l) => l.id);
+      s = run(run(s, "renew"), "renew");
+      assert.deepEqual(
+        s.sessions.map((l) => l.id),
+        ids,
+      );
+      assert.equal(total(s), 40000);
+    },
+  ],
+  [
+    "J07",
+    "Bulk edits have a bounded command limit",
+    (s) =>
+      assert.throws(
+        () =>
+          execute(
+            s,
+            Array.from({ length: 251 }, () => cmd("renew")),
+            actor,
+            now,
+            s.revision,
+          ),
+        /250/,
+      ),
+  ],
+  [
+    "J08",
+    "Outbox supersedes obsolete notices",
+    (s) => {
+      s = run(s, "course.edit", { name: "Latest" });
+      assert.equal(s.outbox.filter((x) => x.status === "pending" && x.courseId === "c").length, 1);
+      assert.ok(s.outbox.some((x) => x.status === "superseded"));
+    },
+  ],
+  [
+    "J09",
+    "Failed preview preserves draft commands",
+    (s) => {
+      const commands = [cmd("tuition.set", { from: "2026-09-07", amount: -1, currency: "AED" })];
+      const before = structuredClone(commands);
+      assert.throws(() => preview(s, commands, actor, now));
+      assert.deepEqual(commands, before);
+    },
+  ],
+  [
+    "J10",
+    "Invalid date currency money and role rejected",
+    (s) => {
+      for (const data of [
+        { from: "2026-99-01", amount: 1, currency: "AED" },
+        { from: "2026-09-07", amount: -1, currency: "AED" },
+        { from: "2026-09-07", amount: 1, currency: "ZZZ" },
+      ])
+        assert.throws(() => tuition(s, data));
+      assert.throws(() =>
+        execute(s, [cmd("renew")], { ...actor, role: "student" }, now, s.revision),
+      );
+    },
+  ],
+];
+assert.equal(cases.length, 100);
+for (const [id, name, check] of cases) test(`${id}: ${name}`, () => check(fixture()));
+
+test("Closed historical changes cannot fabricate unrelated past cohorts", () => {
+  let s = fixture();
+  s = run(s, "course.clone", { id: "other", name: "Other", start: "2026-08-03" });
+  s = run(s, "tuition.set", {
+    from: "2026-08-01",
+    historical: true,
+    amount: 20000,
+    currency: "AED",
+  });
+  assert.equal(s.sessions.filter((l) => l.courseId === "other" && l.startsAt < now).length, 0);
+});
+test("Revenue-share split allocates the purchase once", () => {
+  let s = fixture();
+  s = run(s, "rate.set", {
+    teacherId: "teacher",
+    from: "2026-09-07",
+    amount: 2000,
+    currency: "AED",
+    basis: "share",
+  });
+  s = run(s, "session.split", {
+    id: s.sessions[0].id,
+    parts: [
+      { date: "2026-09-08", time: "12:00", minutes: 30 },
+      { date: "2026-09-09", time: "12:00", minutes: 30 },
+    ],
+  });
+  assert.equal(
+    s.earnings.reduce((n, e) => n + e.amount, 0),
+    8000,
+  );
+});
+test("Excusing delivered attendance releases only the student charge", () => {
+  let s = fixture();
+  s = run(s, "session.outcome", { id: s.sessions[0].id, status: "delivered" });
+  s = run(s, "session.attendance", {
+    id: s.sessions[0].id,
+    studentId: "student",
+    status: "excused",
+  });
+  assert.equal(total(s), 30000);
+  assert.equal(s.earnings[0].amount, 5000);
+});
+test("Target course extends after cancellation", () => {
+  let s = fixture();
+  s = run(s, "course.edit", { end: null, endRule: "sessions", target: 4 });
+  s = cancel(s);
+  assert.equal(active(s).length, 4);
+  assert.equal(active(s).at(-1)!.date, "2026-10-05");
+});
+
+test("Cohort timezone changes preserve instants or wall time explicitly", () => {
+  const base = fixture(),
+    ids = base.sessions.map((l) => l.id);
+  let kept = run(base, "course.timezone", {
+    from: "2026-09-14",
+    timezone: "Asia/Dubai",
+    preserveInstant: true,
+  });
+  assert.equal(kept.sessions[1].startsAt, base.sessions[1].startsAt);
+  assert.equal(kept.sessions[1].timezone, "Asia/Dubai");
+  kept = run(kept, "renew");
+  assert.deepEqual(
+    kept.sessions.map((l) => l.id),
+    ids,
+  );
+  const shifted = run(base, "course.timezone", {
+    from: "2026-09-14",
+    timezone: "Asia/Dubai",
+    preserveInstant: false,
+  });
+  assert.equal(shifted.sessions[0].startsAt, base.sessions[0].startsAt);
+  assert.equal(shifted.sessions[1].startsAt, "2026-09-14T08:00:00.000Z");
+});
+test("Timezone date-boundary changes keep recurrence identities across renewal", () => {
+  let s = plan(fixture(), { from: "2026-09-07", time: "00:30" });
+  const ids = s.sessions.map((l) => l.id);
+  s = run(s, "course.timezone", {
+    from: "2026-09-14",
+    timezone: "America/Los_Angeles",
+    preserveInstant: true,
+  });
+  assert.equal(s.sessions[1].date, "2026-09-13");
+  s = run(s, "renew");
+  assert.deepEqual(
+    s.sessions.map((l) => l.id),
+    ids,
+  );
+});
+test("Cohort reorganization preserves future joining dates and pauses", () => {
+  let s = fixture();
+  s = run(s, "enrollment.pause", { id: "enrollment", from: "2026-09-21", until: "2026-09-28" });
+  s = run(s, "enrollment.set", { studentId: "later", from: "2026-09-21" });
+  s = run(s, "course.reorganize", {
+    from: "2026-09-14",
+    targets: [{ id: "next", name: "Next", students: ["student", "later"] }],
+  });
+  assert.equal(
+    s.enrollments.find((e) => e.courseId === "next" && e.studentId === "later")!.from,
+    "2026-09-21",
+  );
+  assert.deepEqual(
+    s.enrollments.find((e) => e.courseId === "next" && e.studentId === "student")!.pauses,
+    [{ from: "2026-09-21", until: "2026-09-28" }],
+  );
+});
+test("Retired tuition remains available as historical provenance", () => {
+  let s = fixture();
+  const id = s.terms[0].id;
+  s = pay(s);
+  s = tuition(s, { from: "2026-09-07", amount: 20000 });
+  assert.ok(s.terms.find((t) => t.id === id)?.retired);
+  assert.equal(s.obligations[0].termId, id);
+});
+test("Explicit agreement conversion credits funded purchases without changing their original money", () => {
+  let s = pay(fixture(), 40000);
+  const old = s.obligations.map((o) => ({ id: o.id, amount: o.amount, currency: o.currency }));
+  s = run(s, "tuition.convert", {
+    from: "2026-09-07",
+    ids: old.map((o) => o.id),
+    basis: "course",
+    units: 1,
+    amount: 30000,
+    currency: "AED",
+    releaseCommitments: true,
+  });
+  assert.equal(total(s), 30000);
+  assert.equal(account(s).credit, 10000);
+  for (const o of old) {
+    const after = s.obligations.find((x) => x.id === o.id)!;
+    assert.equal(after.amount, o.amount);
+    assert.equal(after.currency, o.currency);
+    assert.equal(after.adjustment, -o.amount);
+  }
+});
+
+test("Teachers cannot use attendance to override the charging policy", () => {
+  const s = fixture();
+  const change = cmd("session.attendance", {
+    id: s.sessions[0].id,
+    studentId: "student",
+    status: "present",
+    charge: false,
+  });
+  assert.throws(
+    () => execute(s, [change], { id: "teacher", role: "teacher", active: true }, now, s.revision),
+    /administrator/,
+  );
+});
+test("Closed attendance cannot be rewritten through historical correction", () => {
+  let s = fixture();
+  s = run(s, "period.close", { date: "2026-09-07" });
+  assert.throws(
+    () =>
+      run(s, "session.attendance", {
+        id: s.sessions[0].id,
+        studentId: "student",
+        status: "excused",
+        historical: true,
+      }),
+    /closed/,
+  );
+});
+
+function subscription(s = fixture()) {
+  return run(s, "tuition.convert", {
+    from: "2026-09-07",
+    ids: s.obligations.filter((o) => o.active).map((o) => o.id),
+    basis: "month",
+    amount: 10000,
+    currency: "AED",
+  });
+}
+test("Monthly subscription bills without any teaching sessions", () => {
+  let s = subscription();
+  s = run(s, "plan.remove", { id: s.plans[0].id });
+  assert.equal(s.sessions.filter((l) => l.status !== "cancelled").length, 0);
+  assert.equal(total(s), 10000);
+  assert.deepEqual(s.obligations.find((o) => o.active)!.billingPeriod, {
+    from: "2026-09-01",
+    until: "2026-10-01",
+  });
+});
+test("Monthly subscriptions continue through months without teaching", () => {
+  let s = subscription();
+  s = run(s, "plan.remove", { id: s.plans[0].id });
+  s = run(s, "course.edit", { end: "2026-11-30" });
+  assert.equal(s.obligations.filter((o) => o.active).length, 3);
+  assert.equal(total(s), 30000);
+});
+test("Cancelling physical meetings does not silently cancel a subscription", () => {
+  let s = subscription();
+  for (const l of s.sessions)
+    s = run(s, "session.outcome", {
+      id: l.id,
+      status: "cancelled",
+      studentCharge: false,
+      teacherPay: false,
+    });
+  assert.equal(total(s), 10000);
+});
+test("A full participation pause releases a prepaid monthly subscription", () => {
+  let s = pay(subscription(), 10000);
+  s = run(s, "enrollment.pause", { id: "enrollment", from: "2026-09-07", until: "2026-10-01" });
+  assert.equal(total(s), 0);
+  assert.equal(account(s).credit, 10000);
+  assert.equal(s.events[0].amount, 10000);
+});
+test("Partial participation month has one full fee with explicit proration", () => {
+  let s = subscription();
+  s = run(s, "enrollment.pause", { id: "enrollment", from: "2026-09-14", until: "2026-09-21" });
+  assert.equal(total(s), 10000);
+  s = run(s, "obligation.adjust", { id: s.obligations.find((o) => o.active)!.id, amount: -2500 });
+  assert.equal(total(s), 7500);
+});
+test("Moving lessons across months does not duplicate monthly fees", () => {
+  let s = run(subscription(), "course.edit", { end: "2026-10-31" });
+  const id = s.obligations.find((o) => o.active)!.id;
+  s = run(s, "session.edit", { id: s.sessions[0].id, date: "2026-10-06", time: "12:00" });
+  assert.equal(total(s), 20000);
+  assert.ok(s.obligations.find((o) => o.id === id && o.active));
+});
+test("Monthly currency changes retain funded original currency", () => {
+  let s = run(pay(subscription(), 10000), "course.edit", { end: "2026-10-31" });
+  s = tuition(s, { from: "2026-10-01", basis: "month", currency: "USD", amount: 12000 });
+  assert.equal(
+    s.obligations.find((o) => o.active && o.date.startsWith("2026-09"))!.currency,
+    "AED",
+  );
+  assert.equal(
+    s.obligations.find((o) => o.active && o.date.startsWith("2026-10"))!.currency,
+    "USD",
+  );
+});
+test("Midmonth price changes apply at the next subscription period", () => {
+  let s = run(subscription(), "course.edit", { end: "2026-10-31" });
+  s = tuition(s, { from: "2026-09-14", basis: "month", amount: 20000 });
+  assert.equal(s.obligations.find((o) => o.active && o.date.startsWith("2026-09"))!.amount, 10000);
+  assert.equal(s.obligations.find((o) => o.active && o.date.startsWith("2026-10"))!.amount, 20000);
+});
+test("Future joining dates start the fee on that participation date", () => {
+  let s = run(subscription(), "course.edit", { end: "2026-10-31" });
+  s = run(s, "enrollment.set", { id: "enrollment", studentId: "student", from: "2026-10-15" });
+  assert.equal(total(s), 10000);
+  assert.equal(s.obligations.find((o) => o.active)!.date, "2026-10-15");
+});
+test("Midmonth subscription conversion requires an explicit boundary", () => {
+  const s = subscription();
+  assert.throws(
+    () =>
+      run(s, "tuition.convert", {
+        from: "2026-09-14",
+        ids: [],
+        basis: "lesson",
+        amount: 10000,
+        currency: "AED",
+      }),
+    /month boundary/,
+  );
+});
+test("Subscription can convert at the next calendar-month boundary", () => {
+  let s = run(subscription(), "course.edit", { end: "2026-10-31" });
+  s = run(s, "tuition.convert", {
+    from: "2026-10-01",
+    ids: s.obligations.filter((o) => o.active && o.date >= "2026-10-01").map((o) => o.id),
+    basis: "lesson",
+    amount: 10000,
+    currency: "AED",
+  });
+  assert.equal(total(s), 50000);
+  assert.equal(s.obligations.filter((o) => o.active && o.basis === "month").length, 1);
+});
+test("Completed monthly periods remain in financial history after renewal", () => {
+  let s = subscription();
+  s = run(s, "renew", {}, "c", "2026-10-01T00:00:00.000Z");
+  assert.equal(total(s), 10000);
+});
+
+test("Started subscription periods become agreed without physical delivery", () => {
+  let s = subscription();
+  s = run(s, "renew", {}, "c", "2026-10-01T00:00:00.000Z");
+  assert.ok(s.obligations.find((o) => o.active)!.committed);
+});
+test("Removing subscription terms cannot erase a closed period", () => {
+  let s = subscription();
+  s = run(s, "period.close", { date: "2026-09-30" });
+  const t = s.terms.find((t) => t.basis === "month" && !t.retired)!;
+  assert.throws(() => run(s, "tuition.remove", { id: t.id }), /closed/);
+});

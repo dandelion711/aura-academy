@@ -1,3 +1,4 @@
+import { CoursePlatform } from "./CoursePlatform";
 import { BillingTotals, LessonCoverageList } from "./StudentBillingDetails";
 import { MonthlyReports } from "./MonthlyReports";
 import { usePortalLocation } from "@/hooks/use-portal-location";
@@ -802,6 +803,7 @@ export function StudentPortal() {
   }, [demoMode, user, refreshVersion, active]);
 
   const content = useMemo(() => {
+    if (!demoMode && ["overview", "schedule", "billing", "attendance"].includes(active)) return <CoursePlatform view={active} />;
     if (!data) return null;
     if (active === "overview") return <StudentOverview data={data} navigate={setActive} />;
     if (active === "schedule") return <ScheduleView lessons={data.lessons} />;
@@ -810,7 +812,7 @@ export function StudentPortal() {
     if (active === "performance") return <PerformanceView data={data} />;
     if (active === "assignments") return <StudentHomeworkHistory records={data.homeworkRecords} />;
     return <AnnouncementsView announcements={data.announcements} />;
-  }, [active, data, setActive]);
+  }, [active, data, setActive, demoMode]);
 
   return (
     <PortalShell active={active} onNavigate={setActive} nav={nav}>

@@ -1,0 +1,2318 @@
+/** Shared by the authenticated server and its acceptance tests. Money is in minor units. */
+export type Money = { amount: number; currency: string };
+export type Period = { from: string; until: string | null };
+export type Course = {
+  level?: string;
+  color?: string;
+  id: string;
+  name: string;
+  start: string;
+  end: string | null;
+  timezone: string;
+  status: "draft" | "active" | "archived";
+  endRule: "date" | "sessions" | "minutes";
+  target: number;
+  subjects: { id: string; name: string }[];
+  dueDays: number;
+};
+export type Plan = Period & {
+  displayTimezone?: string;
+  id: string;
+  series: string;
+  courseId: string;
+  subjectId: string;
+  days: number[];
+  time: string;
+  minutes: number;
+  timezone: string;
+  every: number;
+  anchor: string;
+  temporary: boolean;
+  paused: boolean;
+  teachers: string[];
+  resourceId: string | null;
+};
+export type Session = {
+  anchorDate?: string;
+  id: string;
+  courseId: string;
+  subjectId: string;
+  series: string | null;
+  date: string;
+  startsAt: string;
+  timezone: string;
+  minutes: number;
+  actualMinutes: number | null;
+  teachers: string[];
+  resourceId: string | null;
+  status: "planned" | "delivered" | "cancelled";
+  exception: boolean;
+  predecessors: string[];
+  studentCharge: boolean;
+  teacherPay: boolean;
+  reason: string;
+  attendance?: Record<string, { status: "present" | "absent" | "excused"; charge: boolean }>;
+  teacherMinutes?: Record<string, number>;
+};
+export type Enrollment = Period & {
+  id: string;
+  courseId: string;
+  studentId: string;
+  pauses: Period[];
+};
+export type Tuition = Period &
+  Money & {
+    id: string;
+    courseId: string;
+    studentId: string | null;
+    subjectId: string | null;
+    basis: "lesson" | "hour" | "course" | "package" | "month";
+    units: number;
+    percentOff: number;
+    fixedOff: number;
+    retired?: boolean;
+  };
+export type Obligation = Money & {
+  billingPeriod?: Period;
+  id: string;
+  courseId: string;
+  studentId: string;
+  sessionIds: string[];
+  date: string;
+  due: string;
+  committed: boolean;
+  termId: string;
+  override: Money | null;
+  active: boolean;
+  invoice: string | null;
+  adjustment: number;
+  retired?: boolean;
+  basis?: Tuition["basis"];
+};
+export type Leg = Money & { courseId: string; studentId: string };
+export type FinancialEvent = {
+  id: string;
+  kind: "receipt" | "refund" | "reversal" | "chargeback" | "transfer" | "opening";
+  date: string;
+  amount: number;
+  currency: string;
+  payer: string;
+  reference: string;
+  source: string | null;
+  status: "pending" | "settled" | "failed";
+  legs: Leg[];
+  reason: string;
+};
+export type Rate = Period &
+  Money & {
+    id: string;
+    courseId: string;
+    teacherId: string;
+    basis: "hour" | "lesson" | "share";
+    minimum: number;
+    extra: number;
+  };
+export type Earning = Money & {
+  id: string;
+  courseId: string;
+  sessionId: string;
+  teacherId: string;
+  committed: boolean;
+  paid: number;
+  adjustment: number;
+  approved: boolean;
+  agreed?: boolean;
+  recovered?: number;
+};
+export type Resource = { id: string; name: string; capacity: number; bufferMinutes: number };
+export type Command = {
+  id: string;
+  type: string;
+  courseId?: string;
+  reason: string;
+  data: Record<string, any>;
+};
+export type State = {
+  revision: number;
+  courses: Course[];
+  plans: Plan[];
+  sessions: Session[];
+  enrollments: Enrollment[];
+  terms: Tuition[];
+  obligations: Obligation[];
+  events: FinancialEvent[];
+  rates: Rate[];
+  earnings: Earning[];
+  resources: Resource[];
+  closedThrough: string | null;
+  audit: { id: string; actor: string; at: string; command: Command }[];
+  drafts: { id: string; actor: string; revision: number; commands: Command[] }[];
+  outbox: {
+    id: string;
+    courseId: string;
+    revision: number;
+    status: "pending" | "delivered" | "superseded";
+    attempts: number;
+    studentIds?: string[];
+    teacherIds?: string[];
+  }[];
+};
+export const emptyState = (): State => ({
+  revision: 0,
+  courses: [],
+  plans: [],
+  sessions: [],
+  enrollments: [],
+  terms: [],
+  obligations: [],
+  events: [],
+  rates: [],
+  earnings: [],
+  resources: [],
+  closedThrough: null,
+  audit: [],
+  drafts: [],
+  outbox: [],
+});
+export function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (value && typeof value === "object")
+    return `{${Object.keys(value)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${canonical((value as Record<string, unknown>)[k])}`)
+      .join(",")}}`;
+  return JSON.stringify(value);
+}
+export function requireValue(condition: unknown, message: string): asserts condition {
+  if (!condition) throw new Error(message);
+}
+export function validDate(value: string) {
+  const d = new Date(`${value}T12:00Z`);
+  return (
+    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    Number.isFinite(d.getTime()) &&
+    d.toISOString().slice(0, 10) === value
+  );
+}
+export function addDays(day: string, count: number) {
+  const d = new Date(`${day}T12:00Z`);
+  d.setUTCDate(d.getUTCDate() + count);
+  return d.toISOString().slice(0, 10);
+}
+function distance(a: string, b: string) {
+  return Math.round((Date.parse(`${a}T12:00Z`) - Date.parse(`${b}T12:00Z`)) / 86400000);
+}
+function inPeriod(day: string, period: Period) {
+  return day >= period.from && (!period.until || day < period.until);
+}
+function overlaps(a: Period, b: Period) {
+  return (!a.until || b.from < a.until) && (!b.until || a.from < b.until);
+}
+const formatters = new Map<string, Intl.DateTimeFormat>();
+const instants = new Map<string, string>();
+export function localTime(instant: string, zone: string) {
+  let formatter = formatters.get(zone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-CA", {
+      timeZone: zone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    });
+    if (formatters.size > 128) formatters.clear();
+    formatters.set(zone, formatter);
+  }
+  const parts = formatter.formatToParts(new Date(instant));
+  const p = (name: string) => parts.find((x) => x.type === name)?.value;
+  return `${p("year")}-${p("month")}-${p("day")}T${p("hour")}:${p("minute")}`;
+}
+export function instantFor(local: string, zone: string, offsetMinutes?: number) {
+  requireValue(
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(local) && validDate(local.slice(0, 10)),
+    "Choose a valid local date and time",
+  );
+  const wall = Date.parse(`${local}:00Z`);
+  requireValue(Number.isFinite(wall), "Choose a valid time");
+  if (offsetMinutes !== undefined) {
+    const result = new Date(wall - offsetMinutes * 60000).toISOString();
+    requireValue(
+      localTime(result, zone) === local,
+      "The explicit UTC offset does not match this timezone and date",
+    );
+    return result;
+  }
+  const key = `${zone}/${local}`;
+  const cached = instants.get(key);
+  if (cached) return cached;
+  const offsets = new Set<number>();
+  for (let hours = -36; hours <= 36; hours += 6) {
+    const probe = wall + hours * 3600000;
+    offsets.add(Date.parse(`${localTime(new Date(probe).toISOString(), zone)}:00Z`) - probe);
+  }
+  const matches = [...offsets]
+    .map((offset) => new Date(wall - offset).toISOString())
+    .filter((value) => localTime(value, zone) === local);
+  requireValue(matches.length > 0, "This local time does not exist. Choose another time");
+  requireValue(matches.length === 1, "This local time occurs twice. Choose an explicit UTC offset");
+  if (instants.size > 20000) instants.clear();
+  instants.set(key, matches[0]);
+  return matches[0];
+}
+function money(m: Money) {
+  requireValue(
+    Number.isSafeInteger(m.amount) && m.amount >= 0 && m.amount <= 100000000000,
+    "Enter a nonnegative amount in minor currency units",
+  );
+  requireValue(
+    /^[A-Z]{3}$/.test(m.currency) && Intl.supportedValuesOf("currency").includes(m.currency),
+    "Choose a supported ISO currency",
+  );
+}
+function period(p: Period) {
+  requireValue(
+    validDate(p.from) && (!p.until || (validDate(p.until) && p.until > p.from)),
+    "Ending date must follow the beginning date",
+  );
+}
+function byId<T extends { id: string }>(rows: T[], id: string): T {
+  const row = rows.find((x) => x.id === id);
+  requireValue(row, "The selected record no longer exists");
+  return row;
+}
+function course(s: State, id: string) {
+  return byId(s.courses, id);
+}
+function enrolled(s: State, student: string, courseId: string, day: string) {
+  return s.enrollments.some(
+    (e) =>
+      e.courseId === courseId &&
+      e.studentId === student &&
+      inPeriod(day, e) &&
+      !e.pauses.some((p) => inPeriod(day, p)),
+  );
+}
+function unique<T extends { id: string }>(rows: T[], row: T) {
+  requireValue(!rows.some((x) => x.id === row.id), "This record already exists");
+  rows.push(row);
+}
+function replacePeriod<T extends Period>(
+  rows: T[],
+  incoming: T,
+  matches: (row: T) => boolean,
+  retain = false,
+) {
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const old = rows[i];
+    if ((old as any).retired || !matches(old) || !overlaps(old, incoming)) continue;
+    rows.splice(i, 1);
+    if (old.from < incoming.from) rows.push({ ...old, until: incoming.from });
+    else if (retain) rows.push({ ...old, retired: true } as T);
+    if (incoming.until && (!old.until || old.until > incoming.until))
+      rows.push({
+        ...old,
+        id: `${(old as any).id}/after/${incoming.until}`,
+        from: incoming.until,
+      } as T);
+  }
+  rows.push(incoming);
+}
+
+/** Union participation across source cohorts, retaining pauses as the complement. */
+function mergedEnrollment(
+  rows: Enrollment[],
+  from: string,
+): Pick<Enrollment, "from" | "until" | "pauses"> {
+  const source = rows.filter((e) => !e.until || e.until > from);
+  requireValue(source.length > 0, "This student has no remaining participation");
+  const start = source.map((e) => (e.from > from ? e.from : from)).sort()[0];
+  const until = source.some((e) => !e.until)
+    ? null
+    : source
+        .map((e) => e.until!)
+        .sort()
+        .at(-1)!;
+  let windows: Period[] = [];
+  for (const e of source) {
+    let parts: Period[] = [{ from: e.from > from ? e.from : from, until: e.until }];
+    for (const pause of e.pauses)
+      parts = parts.flatMap((p) =>
+        !overlaps(p, pause)
+          ? [p]
+          : [
+              ...(p.from < pause.from ? [{ from: p.from, until: pause.from }] : []),
+              ...(pause.until && (!p.until || pause.until < p.until)
+                ? [{ from: pause.until, until: p.until }]
+                : []),
+            ],
+      );
+    windows.push(...parts);
+  }
+  windows.sort((a, b) => a.from.localeCompare(b.from));
+  const merged: Period[] = [];
+  for (const p of windows) {
+    const last = merged.at(-1);
+    if (last && (!last.until || last.until >= p.from)) {
+      last.until = !last.until || !p.until ? null : last.until > p.until ? last.until : p.until;
+    } else merged.push({ ...p });
+  }
+  const pauses: Period[] = [];
+  let cursor: string | null = start;
+  for (const p of merged) {
+    if (cursor && cursor < p.from) pauses.push({ from: cursor, until: p.from });
+    cursor = p.until;
+  }
+  if (cursor && (!until || cursor < until)) pauses.push({ from: cursor, until });
+  return { from: start, until, pauses };
+}
+
+function resolveTerm(
+  s: State,
+  session: Pick<Session, "courseId" | "subjectId" | "date">,
+  student: string,
+) {
+  const terms = s.terms.filter(
+    (t) =>
+      !t.retired &&
+      t.courseId === session.courseId &&
+      inPeriod(session.date, t) &&
+      (!t.studentId || t.studentId === student) &&
+      (!t.subjectId || t.subjectId === session.subjectId),
+  );
+  terms.sort(
+    (a, b) =>
+      (b.studentId ? 2 : 0) +
+      (b.subjectId ? 1 : 0) -
+      ((a.studentId ? 2 : 0) + (a.subjectId ? 1 : 0)),
+  );
+  return terms[0];
+}
+function tuitionAmount(t: Tuition, minutes: number) {
+  const base = t.basis === "hour" ? Math.round((t.amount * minutes) / 60) : t.amount;
+  return Math.max(0, Math.round((base * (10000 - t.percentOff)) / 10000) - t.fixedOff);
+}
+
+/** Calendar generation evaluates every rule on the actual civil date, never the old weekday. */
+export function regenerate(s: State, now: string, historicalCourses = new Set<string>()) {
+  for (const c of s.courses.filter((c) => c.status !== "archived")) {
+    const historical = historicalCourses.has(c.id);
+    const today = localTime(now, c.timezone).slice(0, 10);
+    const until =
+      c.end ?? addDays(today > c.start ? today : c.start, c.endRule === "date" ? 180 : 1095);
+    requireValue(
+      distance(until, c.start) <= 7300,
+      "A timetable may span at most 20 years; split a longer course into terms",
+    );
+    const plans = s.plans.filter((p) => p.courseId === c.id);
+    const desired: Session[] = [];
+    let deliveredUnits =
+      c.endRule === "date"
+        ? 0
+        : s.sessions
+            .filter((l) => l.courseId === c.id && l.exception && l.status !== "cancelled")
+            .reduce(
+              (n, l) => n + (c.endRule === "minutes" ? (l.actualMinutes ?? l.minutes) : 1),
+              0,
+            );
+    requireValue(
+      c.endRule === "date" || deliveredUnits <= c.target,
+      "The target is below delivery already completed or explicitly scheduled; resolve those lessons first",
+    );
+    for (let day = c.start; day <= until; day = addDays(day, 1)) {
+      const dow = new Date(`${day}T12:00Z`).getUTCDay();
+      for (const series of [...new Set(plans.map((p) => p.series))]) {
+        const active = plans
+          .filter((p) => p.series === series && inPeriod(day, p))
+          .sort((a, b) => Number(b.temporary) - Number(a.temporary));
+        const p = active[0];
+        if (!p || p.paused || !p.days.includes(dow)) continue;
+        const week = Math.floor(
+          distance(
+            day,
+            addDays(p.anchor, -((new Date(`${p.anchor}T12:00Z`).getUTCDay() + 6) % 7)),
+          ) / 7,
+        );
+        if (((week % p.every) + p.every) % p.every !== 0) continue;
+        if (c.endRule !== "date" && deliveredUnits >= c.target) continue;
+        const exceptional = s.sessions.find((l) => l.id === `${series}/${day}` && l.exception);
+        if (exceptional) continue;
+        const exact = s.sessions.find(
+          (l) => l.series === series && (l.anchorDate ?? l.date) === day && !l.exception,
+        );
+        const id = exact?.id ?? `${series}/${day}`;
+        const minutes =
+          c.endRule === "minutes" ? Math.min(p.minutes, c.target - deliveredUnits) : p.minutes;
+        requireValue(
+          minutes >= 15,
+          "The remaining teaching-hours target is shorter than 15 minutes; adjust the target or final lesson",
+        );
+        desired.push({
+          id,
+          courseId: c.id,
+          subjectId: p.subjectId,
+          series,
+          anchorDate: day,
+          date: p.displayTimezone
+            ? localTime(instantFor(`${day}T${p.time}`, p.timezone), p.displayTimezone).slice(0, 10)
+            : day,
+          startsAt: instantFor(`${day}T${p.time}`, p.timezone),
+          timezone: p.displayTimezone ?? p.timezone,
+          minutes,
+          actualMinutes: null,
+          teachers: [...p.teachers],
+          resourceId: p.resourceId,
+          status: "planned",
+          exception: false,
+          predecessors: [],
+          studentCharge: true,
+          teacherPay: true,
+          reason: "",
+        });
+        deliveredUnits +=
+          c.endRule === "minutes"
+            ? exact?.status === "delivered"
+              ? (exact.actualMinutes ?? exact.minutes)
+              : minutes
+            : 1;
+      }
+    }
+    // Match changed physical dates within their teaching week, retaining the actual
+    // lesson ID and purchase links. The old date is never used to select a version.
+    const used = new Set(
+      desired.filter((d) => s.sessions.some((l) => l.id === d.id)).map((d) => d.id),
+    );
+    const weekOf = (date: string) =>
+      addDays(date, -((new Date(`${date}T12:00Z`).getUTCDay() + 6) % 7));
+    for (const wanted of desired.filter((d) => !s.sessions.some((l) => l.id === d.id))) {
+      const old = s.sessions.find(
+        (l) =>
+          l.series === wanted.series &&
+          !l.exception &&
+          !used.has(l.id) &&
+          l.status !== "delivered" &&
+          (historical || l.startsAt > now) &&
+          weekOf(l.date) === weekOf(wanted.date),
+      );
+      if (old) {
+        wanted.id = old.id;
+        used.add(old.id);
+      }
+    }
+    for (const old of s.sessions.filter((l) => l.courseId === c.id && l.series && !l.exception)) {
+      const wanted = desired.find((l) => l.id === old.id);
+      if (old.status === "delivered" || (!historical && old.startsAt <= now)) continue;
+      if (!wanted) {
+        old.status = "cancelled";
+        old.reason = "Excluded by the current teaching plan";
+      } else {
+        Object.assign(old, wanted);
+      }
+    }
+    for (const wanted of desired)
+      if (!s.sessions.some((l) => l.id === wanted.id) && (historical || wanted.startsAt > now))
+        s.sessions.push(wanted);
+    if (c.endRule !== "date")
+      requireValue(
+        deliveredUnits >= c.target,
+        "The teaching target cannot be met within the available timetable. Extend its rules or dates",
+      );
+  }
+}
+
+export type AccountSummary = {
+  courseId: string;
+  studentId: string;
+  currency: string;
+  received: number;
+  allocated: number;
+  credit: number;
+  outstanding: number;
+  dueNow: number;
+  nextUnpaid: string | null;
+  status: "current" | "overdue" | "not_set";
+  coverage: { id: string; amount: number; paid: number; remaining: number }[];
+};
+export function balances(s: State, now: string): AccountSummary[] {
+  const keys = new Set<string>();
+  const key = (x: Leg | Obligation) => `${x.courseId}|${x.studentId}|${x.currency}`;
+  const obligationGroups = new Map<string, Obligation[]>(),
+    totals = new Map<string, number>();
+  for (const o of s.obligations) {
+    const k = key(o);
+    keys.add(k);
+    if (o.active) {
+      const rows = obligationGroups.get(k) ?? [];
+      rows.push(o);
+      obligationGroups.set(k, rows);
+    }
+  }
+  for (const e of s.events)
+    for (const leg of e.legs) {
+      const k = key(leg);
+      keys.add(k);
+      if (e.status === "settled") totals.set(k, (totals.get(k) ?? 0) + leg.amount);
+    }
+  return [...keys].map((k) => {
+    const [courseId, studentId, currency] = k.split("|");
+    const received = totals.get(k) ?? 0;
+    let available = Math.max(0, received),
+      outstanding = Math.max(0, -received),
+      dueNow = Math.max(0, -received),
+      nextUnpaid: string | null = null;
+    const today = localTime(now, course(s, courseId).timezone).slice(0, 10);
+    const coverage = (obligationGroups.get(k) ?? [])
+      .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
+      .map((o) => {
+        const amount = Math.max(0, o.amount + o.adjustment),
+          paid = Math.min(available, amount);
+        available -= paid;
+        const remaining = amount - paid;
+        outstanding += remaining;
+        if (remaining && o.due <= today) dueNow += remaining;
+        if (remaining && !nextUnpaid) nextUnpaid = o.date;
+        return { id: o.id, amount, paid, remaining };
+      });
+    return {
+      courseId,
+      studentId,
+      currency,
+      received,
+      allocated: Math.max(0, received) - available,
+      credit: available,
+      outstanding,
+      dueNow,
+      nextUnpaid,
+      status: dueNow > 0 ? "overdue" : "current",
+      coverage,
+    };
+  });
+}
+
+/** Monthly subscriptions cover calendar participation, independently of physical meetings.
+ * A partial participating month has one full fee; proration is an explicit adjustment.
+ */
+function reconcileMonthlySubscriptions(s: State, now: string) {
+  const monthly = s.obligations.filter((o) => o.basis === "month" && !o.retired);
+  const existing = new Map(
+    monthly.map((o) => [
+      `${o.studentId}/${o.courseId}/${o.billingPeriod?.from ?? o.date.slice(0, 7) + "-01"}`,
+      o,
+    ]),
+  );
+  const seen = new Set<string>();
+  for (const c of s.courses.filter(
+    (c) =>
+      c.status === "active" &&
+      s.terms.some((t) => t.courseId === c.id && t.basis === "month" && !t.retired),
+  )) {
+    const today = localTime(now, c.timezone).slice(0, 10);
+    const horizon = c.end ?? addDays(today, 180);
+    const learners = [
+      ...new Set(s.enrollments.filter((e) => e.courseId === c.id).map((e) => e.studentId)),
+    ];
+    // Past periods are retained below; introducing new historical subscription debt
+    // requires an explicit opening balance, rather than implicit forecast backfill.
+    let month = (c.start > today ? c.start : today).slice(0, 7) + "-01";
+    for (; month <= horizon; ) {
+      const next = new Date(month + "T12:00:00Z");
+      next.setUTCMonth(next.getUTCMonth() + 1);
+      const until = next.toISOString().slice(0, 10);
+      for (const student of learners) {
+        let first: string | undefined;
+        let term: Tuition | undefined;
+        for (
+          let day = month > c.start ? month : c.start;
+          day < until && day <= horizon;
+          day = addDays(day, 1)
+        ) {
+          if (!enrolled(s, student, c.id, day)) continue;
+          const candidate = resolveTerm(s, { courseId: c.id, date: day, subjectId: "" }, student);
+          if (candidate?.basis === "month") {
+            first = day;
+            term = candidate;
+            break;
+          }
+        }
+        if (!first || !term) continue;
+        const key = `${student}/${c.id}/${month}`;
+        let obligation = existing.get(key);
+        if (!obligation) {
+          const base = `${student}/${c.id}/month/${month}`;
+          const id = s.obligations.some((o) => o.id === base) ? `${base}/${term.id}` : base;
+          obligation = {
+            id,
+            courseId: c.id,
+            studentId: student,
+            sessionIds: [],
+            date: first,
+            due: addDays(first, -c.dueDays),
+            amount: tuitionAmount(term, 0),
+            currency: term.currency,
+            committed: false,
+            termId: term.id,
+            override: null,
+            active: true,
+            invoice: null,
+            adjustment: 0,
+            basis: "month",
+            billingPeriod: { from: month, until },
+          };
+          s.obligations.push(obligation);
+          existing.set(key, obligation);
+        }
+        obligation.billingPeriod = { from: month, until };
+        obligation.active = true;
+        obligation.sessionIds = s.sessions
+          .filter(
+            (l) =>
+              l.courseId === c.id &&
+              l.date >= month &&
+              l.date < until &&
+              enrolled(s, student, c.id, l.date),
+          )
+          .map((l) => l.id);
+        if (!obligation.committed) {
+          Object.assign(
+            obligation,
+            obligation.override ?? { amount: tuitionAmount(term, 0), currency: term.currency },
+          );
+          obligation.termId = term.id;
+          obligation.date = first;
+        }
+        if (!obligation.invoice) obligation.due = addDays(obligation.date, -c.dueDays);
+        if (obligation.date <= today) obligation.committed = true;
+        seen.add(obligation.id);
+      }
+      month = until;
+    }
+  }
+  for (const o of monthly) {
+    const c = course(s, o.courseId),
+      today = localTime(now, c.timezone).slice(0, 10);
+    if (o.active && o.date <= today) o.committed = true;
+    if (c.status === "archived" || (o.billingPeriod?.until && o.billingPeriod.until <= today))
+      continue;
+    if (!seen.has(o.id)) o.active = false;
+  }
+}
+
+function reconcile(s: State, now: string) {
+  reconcileMonthlySubscriptions(s, now);
+  const obligationById = new Map(s.obligations.map((o) => [o.id, o]));
+  const sessionById = new Map(s.sessions.map((l) => [l.id, l]));
+  const represented = new Set(
+    s.obligations
+      .filter((o) => !o.retired)
+      .flatMap((o) => o.sessionIds.map((id) => `${o.studentId}|${id}`)),
+  );
+  for (const l of s.sessions.filter(
+    (l) => l.status !== "cancelled" && course(s, l.courseId).status !== "draft",
+  )) {
+    for (const student of new Set(
+      s.enrollments.filter((e) => e.courseId === l.courseId).map((e) => e.studentId),
+    )) {
+      if (!enrolled(s, student, l.courseId, l.date) || represented.has(`${student}|${l.id}`))
+        continue;
+      const t = resolveTerm(s, l, student);
+      const linked = l.predecessors.length
+        ? s.obligations.find(
+            (o) =>
+              o.studentId === student &&
+              !o.retired &&
+              l.predecessors.some((id) => o.sessionIds.includes(id)),
+          )
+        : undefined;
+      if (linked) {
+        linked.sessionIds.push(l.id);
+        represented.add(`${student}|${l.id}`);
+        continue;
+      }
+      if (!t || t.basis === "month") continue;
+      let grouping = l.id;
+      if (t.basis === "course") grouping = t.id;
+      if (t.basis === "package") {
+        const eligible = s.sessions
+          .filter(
+            (x) =>
+              x.courseId === l.courseId &&
+              x.status !== "cancelled" &&
+              enrolled(s, student, x.courseId, x.date) &&
+              resolveTerm(s, x, student)?.id === t.id,
+          )
+          .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+        grouping = `${t.id}/package/${Math.floor(eligible.findIndex((x) => x.id === l.id) / t.units)}`;
+      }
+      const id = `${student}/${grouping}${obligationById.get(`${student}/${grouping}`)?.retired ? `/${t.id}` : ""}`;
+      const existing = obligationById.get(id);
+      if (existing) existing.sessionIds.push(l.id);
+      else
+        s.obligations.push({
+          id,
+          courseId: l.courseId,
+          studentId: student,
+          sessionIds: [l.id],
+          date: l.date,
+          due: addDays(l.date, -course(s, l.courseId).dueDays),
+          amount: tuitionAmount(t, l.minutes),
+          currency: t.currency,
+          committed: l.status === "delivered",
+          termId: t.id,
+          override: null,
+          active: true,
+          invoice: null,
+          adjustment: 0,
+          basis: t.basis,
+        });
+      if (!existing) obligationById.set(id, s.obligations.at(-1)!);
+      represented.add(`${student}|${l.id}`);
+    }
+  }
+  for (const o of s.obligations) {
+    if (o.retired) {
+      o.active = false;
+      continue;
+    }
+    if (o.basis === "month") continue;
+    const lessons = o.sessionIds.map((id) => sessionById.get(id)).filter((l): l is Session => !!l);
+    const eligible = lessons.filter(
+      (l) =>
+        l.studentCharge &&
+        l.attendance?.[o.studentId]?.charge !== false &&
+        (l.status !== "cancelled" || l.exception) &&
+        enrolled(s, o.studentId, l.courseId, l.date),
+    );
+    o.active =
+      eligible.length > 0 ||
+      (o.committed &&
+        lessons.some(
+          (l) =>
+            l.status === "delivered" &&
+            l.studentCharge &&
+            l.attendance?.[o.studentId]?.charge !== false,
+        ));
+    if (!o.committed && eligible.length) {
+      const l = eligible.sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0],
+        t = resolveTerm(s, l, o.studentId);
+      if (t) {
+        const originalBasis = o.basis ?? s.terms.find((x) => x.id === o.termId)?.basis;
+        requireValue(
+          !originalBasis || originalBasis === t.basis,
+          "Changing the purchase model requires ending the old agreement and explicitly mapping existing obligations",
+        );
+        Object.assign(
+          o,
+          o.override ?? {
+            amount: tuitionAmount(
+              t,
+              l.predecessors.length
+                ? lessons.filter((x) => !x.predecessors.length).reduce((n, x) => n + x.minutes, 0)
+                : l.minutes,
+            ),
+            currency: t.currency,
+          },
+        );
+        o.termId = t.id;
+      } else if (!o.override) o.active = false;
+      o.date = l.date;
+      o.due = addDays(l.date, -course(s, o.courseId).dueDays);
+    }
+    if (eligible.length) {
+      o.date = eligible.map((l) => l.date).sort()[0];
+      if (!o.invoice) o.due = addDays(o.date, -course(s, o.courseId).dueDays);
+    }
+    if (
+      lessons.some(
+        (l) => l.status === "delivered" || (l.status !== "cancelled" && l.startsAt <= now),
+      )
+    )
+      o.committed = true;
+  }
+  const funded = new Set(
+    balances(s, now).flatMap((a) => a.coverage.filter((x) => x.paid > 0).map((x) => x.id)),
+  );
+  for (const o of s.obligations) if (funded.has(o.id)) o.committed = true;
+  for (const l of s.sessions)
+    for (const teacher of l.teachers) {
+      const rate = s.rates.filter(
+        (r) => r.courseId === l.courseId && r.teacherId === teacher && inPeriod(l.date, r),
+      )[0];
+      if (!rate) continue;
+      const id = `${l.id}/${teacher}`,
+        old = s.earnings.find((e) => e.id === id);
+      if (old?.committed || old?.agreed) {
+        if (l.status === "delivered") old.committed = true;
+        continue;
+      }
+      const amount =
+        !l.teacherPay || (l.status === "cancelled" && !l.exception)
+          ? 0
+          : Math.max(
+              rate.minimum,
+              rate.basis === "hour"
+                ? Math.round(
+                    (rate.amount * (l.teacherMinutes?.[teacher] ?? l.actualMinutes ?? l.minutes)) /
+                      60,
+                  )
+                : rate.basis === "lesson"
+                  ? rate.amount
+                  : Math.round(
+                      (s.obligations
+                        .filter(
+                          (o) =>
+                            o.sessionIds.includes(l.id) && o.active && o.currency === rate.currency,
+                        )
+                        .reduce((a, o) => {
+                          const deliveries = s.sessions.filter(
+                            (x) => o.sessionIds.includes(x.id) && x.status !== "cancelled",
+                          );
+                          const minutes = deliveries.reduce((n, x) => n + x.minutes, 0);
+                          return (
+                            a + (minutes ? ((o.amount + o.adjustment) * l.minutes) / minutes : 0)
+                          );
+                        }, 0) *
+                        rate.amount) /
+                        10000,
+                    ),
+            ) + rate.extra;
+      const entry: Earning = {
+        id,
+        courseId: l.courseId,
+        sessionId: l.id,
+        teacherId: teacher,
+        amount,
+        currency: rate.currency,
+        committed: l.status === "delivered",
+        approved: false,
+        paid: 0,
+        adjustment: 0,
+      };
+      if (old) Object.assign(old, entry);
+      else s.earnings.push(entry);
+    }
+  for (const e of s.earnings)
+    if (!e.committed && !e.agreed && !byId(s.sessions, e.sessionId).teachers.includes(e.teacherId))
+      e.amount = 0;
+}
+
+export function unpricedCourses(s: State, studentId?: string): string[] {
+  const missing = new Set<string>();
+  for (const l of s.sessions.filter(
+    (l) => l.status !== "cancelled" && course(s, l.courseId).status === "active",
+  ))
+    for (const student of new Set(
+      s.enrollments
+        .filter((e) => e.courseId === l.courseId && (!studentId || e.studentId === studentId))
+        .map((e) => e.studentId),
+    ))
+      if (
+        enrolled(s, student, l.courseId, l.date) &&
+        !resolveTerm(s, l, student) &&
+        !s.obligations.some(
+          (o) =>
+            o.studentId === student && o.sessionIds.includes(l.id) && (o.committed || o.override),
+        )
+      )
+        missing.add(l.courseId);
+  return [...missing];
+}
+
+export function issues(s: State, now: string) {
+  const result: string[] = [];
+  const sessions = s.sessions
+    .filter((l) => l.status !== "cancelled" && course(s, l.courseId).status === "active")
+    .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  for (let i = 0; i < sessions.length; i++) {
+    const a = sessions[i],
+      owner = course(s, a.courseId),
+      resource = s.resources.find((r) => r.id === a.resourceId);
+    const label = `${owner.name} · ${owner.subjects.find((x) => x.id === a.subjectId)?.name ?? "Lesson"} · ${localTime(a.startsAt, a.timezone).replace("T", " ")}`;
+    if (a.date < owner.start || (owner.end && a.date > owner.end))
+      result.push(
+        `${label}: exception is outside regular course dates; keep as a makeup, move, or cancel explicitly`,
+      );
+    if (!a.teachers.length) result.push(`${label}: lesson has no teacher`);
+    for (const teacher of a.teachers)
+      if (
+        !s.rates.some(
+          (r) => r.courseId === a.courseId && r.teacherId === teacher && inPeriod(a.date, r),
+        )
+      )
+        result.push(`${label}: teacher rate is not set`);
+    const students = new Set(
+      s.enrollments
+        .filter((e) => enrolled(s, e.studentId, a.courseId, a.date) && e.courseId === a.courseId)
+        .map((e) => e.studentId),
+    );
+    if (resource && students.size > resource.capacity)
+      result.push(`${label}: ${resource.name} capacity is exceeded`);
+    for (const student of students)
+      if (!resolveTerm(s, a, student)) result.push(`${label}: student tuition is not set`);
+    for (let j = i + 1; j < sessions.length; j++) {
+      const b = sessions[j];
+      if (
+        Date.parse(b.startsAt) >=
+        Date.parse(a.startsAt) + (a.minutes + (resource?.bufferMinutes ?? 0)) * 60000
+      )
+        break;
+      if (
+        a.courseId === b.courseId ||
+        a.teachers.some((t) => b.teachers.includes(t)) ||
+        (a.resourceId && a.resourceId === b.resourceId)
+      )
+        result.push(`${label}: overlapping cohort, teacher, or room lessons`);
+    }
+  }
+  for (const e of s.earnings.filter((e) => e.paid > (e.recovered ?? 0))) {
+    const l = s.sessions.find((l) => l.id === e.sessionId);
+    if (l && (l.status === "cancelled" || !l.teacherPay) && e.amount + e.adjustment > 0)
+      result.push(
+        `${course(s, e.courseId).name} · ${l.date}: paid teacher compensation needs an explicit keep-payment or recovery adjustment`,
+      );
+  }
+  return [...new Set(result)];
+}
+
+function applyOne(s: State, cmd: Command, now: string, actor: string, defer = false) {
+  const d = cmd.data,
+    c = cmd.courseId ? course(s, cmd.courseId) : null;
+  requireValue(
+    cmd.id && cmd.reason.trim() && cmd.reason.length <= 1000,
+    "Enter a reason for the change",
+  );
+  const historical = d.historical === true;
+  const checkPast = (day: string) => {
+    requireValue(
+      !s.closedThrough || day > s.closedThrough,
+      "This period is closed. Post a current adjustment instead",
+    );
+    requireValue(
+      day >= localTime(now, c?.timezone ?? "Asia/Dubai").slice(0, 10) || historical,
+      "Review this as a historical correction",
+    );
+  };
+  if (cmd.type.startsWith("session.") && cmd.type !== "session.add" && d.id) {
+    const l = byId(s.sessions, d.id);
+    checkPast(l.date);
+    requireValue(
+      l.startsAt > now || historical,
+      "This lesson has started. Review this as a historical correction",
+    );
+  }
+  if (cmd.type === "plan.set") {
+    const p = s.plans.find((p) => p.series === d.series);
+    requireValue(!p || p.courseId === c?.id, "This series belongs to another cohort");
+  }
+  switch (cmd.type) {
+    case "course.create": {
+      const entry: Course = {
+        id: d.id ?? cmd.id,
+        name: d.name,
+        start: d.start,
+        end: d.end || null,
+        timezone: d.timezone ?? "Asia/Dubai",
+        status: "draft",
+        endRule: d.endRule ?? "date",
+        target: d.target ?? 0,
+        subjects: d.subjects ?? [],
+        dueDays: d.dueDays ?? 0,
+      };
+      unique(s.courses, entry);
+      break;
+    }
+    case "course.edit":
+      requireValue(c, "Choose a cohort");
+      if (d.start && d.start < c.start && historical) checkPast(d.start);
+      Object.assign(
+        c,
+        Object.fromEntries(
+          Object.entries(d).filter(([k]) =>
+            [
+              "name",
+              "level",
+              "color",
+              "start",
+              "end",
+              "endRule",
+              "target",
+              "dueDays",
+              "subjects",
+            ].includes(k),
+          ),
+        ),
+      );
+      break;
+    case "course.timezone": {
+      requireValue(c, "Choose a cohort");
+      checkPast(d.from);
+      new Intl.DateTimeFormat("en", { timeZone: d.timezone });
+      for (const p of s.plans.filter(
+        (p) => p.courseId === c.id && (!p.until || p.until > d.from),
+      )) {
+        const next = {
+          ...p,
+          id: `${cmd.id}/${p.id}`,
+          from: p.from > d.from ? p.from : d.from,
+          timezone: d.preserveInstant ? p.timezone : d.timezone,
+          displayTimezone: d.timezone,
+        };
+        replacePeriod(s.plans, next, (x) => x.id === p.id);
+      }
+      for (const l of s.sessions.filter(
+        (l) => l.courseId === c.id && l.exception && l.date >= d.from && l.startsAt > now,
+      )) {
+        const wall = localTime(l.startsAt, l.timezone);
+        if (!d.preserveInstant) l.startsAt = instantFor(wall, d.timezone, d.offsetMinutes);
+        l.timezone = d.timezone;
+        l.date = localTime(l.startsAt, d.timezone).slice(0, 10);
+      }
+      c.timezone = d.timezone;
+      break;
+    }
+    case "course.status":
+      requireValue(
+        c && ["draft", "active", "archived"].includes(d.status),
+        "Choose a valid cohort status",
+      );
+      requireValue(
+        d.status !== "draft" || c.status === "draft",
+        "Save a draft revision instead of unpublishing an active cohort",
+      );
+      c.status = d.status;
+      break;
+    case "course.clone": {
+      requireValue(c, "Choose a cohort");
+      const id = d.id ?? cmd.id,
+        delta = distance(d.start, c.start);
+      unique(s.courses, {
+        ...structuredClone(c),
+        id,
+        name: d.name,
+        start: d.start,
+        end: c.end ? addDays(c.end, delta) : null,
+        status: "draft",
+      });
+      for (const p of s.plans.filter((p) => p.courseId === c.id))
+        s.plans.push({
+          ...structuredClone(p),
+          id: `${id}/${p.id}`,
+          series: `${id}/${p.series}`,
+          courseId: id,
+          from: addDays(p.from, delta),
+          until: p.until ? addDays(p.until, delta) : null,
+          anchor: addDays(p.anchor, delta),
+        });
+      for (const t of s.terms.filter((t) => t.courseId === c.id && !t.studentId))
+        s.terms.push({
+          ...t,
+          id: `${id}/${t.id}`,
+          courseId: id,
+          from: addDays(t.from, delta),
+          until: t.until ? addDays(t.until, delta) : null,
+        });
+      break;
+    }
+    case "course.reorganize":
+    case "course.merge": {
+      requireValue(c, "Choose a source cohort");
+      checkPast(d.from);
+      const sources =
+        cmd.type === "course.merge" ? (d.sourceIds as string[]).map((id) => course(s, id)) : [c];
+      requireValue(
+        sources.length > 0 && new Set(sources.map((x) => x.id)).size === sources.length,
+        "Choose distinct source cohorts",
+      );
+      const learners = [
+        ...new Set(
+          s.enrollments
+            .filter(
+              (e) => sources.some((x) => x.id === e.courseId) && (!e.until || e.until > d.from),
+            )
+            .map((e) => e.studentId),
+        ),
+      ];
+      const targets =
+        cmd.type === "course.merge" ? [{ id: d.id, name: d.name, students: learners }] : d.targets;
+      requireValue(
+        Array.isArray(targets) &&
+          targets.length > 0 &&
+          targets.every((t) => t.id && t.name && Array.isArray(t.students)),
+        "Define destination cohorts and students",
+      );
+      const mapped = targets.flatMap((t) => t.students);
+      requireValue(
+        new Set(mapped).size === mapped.length &&
+          mapped.length === learners.length &&
+          learners.every((id) => mapped.includes(id)),
+        "Map every participating student to exactly one destination cohort",
+      );
+      requireValue(
+        !s.sessions.some(
+          (l) =>
+            sources.some((x) => x.id === l.courseId) &&
+            l.date >= d.from &&
+            (l.exception || l.status === "delivered") &&
+            l.status !== "cancelled",
+        ),
+        "Resolve future exceptional or delivered lessons before reorganizing cohorts",
+      );
+      for (const target of targets) {
+        applyOne(
+          s,
+          {
+            ...cmd,
+            type: "course.clone",
+            data: { id: target.id, name: target.name, start: c.start },
+          },
+          now,
+          actor,
+        );
+        const next = course(s, target.id);
+        next.start = d.from;
+        next.status = c.status;
+        if (c.endRule !== "date")
+          next.target = s.sessions
+            .filter((l) => l.courseId === c.id && l.date >= d.from && l.status !== "cancelled")
+            .reduce((n, l) => n + (c.endRule === "minutes" ? l.minutes : 1), 0);
+        for (const studentId of target.students)
+          s.enrollments.push({
+            id: `${cmd.id}/${target.id}/${studentId}`,
+            courseId: target.id,
+            studentId,
+            ...mergedEnrollment(
+              s.enrollments.filter(
+                (e) => e.studentId === studentId && sources.some((x) => x.id === e.courseId),
+              ),
+              d.from,
+            ),
+          });
+      }
+      for (const source of sources) {
+        requireValue(
+          d.from > source.start,
+          "The reorganization must follow the source beginning date",
+        );
+        source.end = addDays(d.from, -1);
+        source.endRule = "date";
+        for (const e of s.enrollments.filter(
+          (e) => e.courseId === source.id && (!e.until || e.until > d.from),
+        )) {
+          if (e.from >= d.from) e.pauses = [{ from: e.from, until: e.until }];
+          else e.until = d.from;
+        }
+      }
+      break;
+    }
+    case "plan.set": {
+      requireValue(c, "Choose a cohort");
+      checkPast(d.from);
+      const p: Plan = {
+        id: cmd.id,
+        series: d.series ?? cmd.id,
+        courseId: c.id,
+        subjectId: d.subjectId,
+        from: d.from,
+        until: d.until || null,
+        days: d.days,
+        time: d.time,
+        minutes: d.minutes,
+        timezone: d.timezone ?? c.timezone,
+        every: d.every ?? 1,
+        anchor: d.anchor ?? d.from,
+        temporary: d.temporary ?? false,
+        paused: d.paused ?? false,
+        teachers: d.teachers ?? [],
+        resourceId: d.resourceId ?? null,
+      };
+      period(p);
+      requireValue(!p.temporary || p.until, "Temporary changes need an ending date");
+      if (p.temporary)
+        requireValue(
+          !s.plans.some((x) => x.series === p.series && x.temporary && overlaps(x, p)),
+          "This temporary plan overlaps another temporary change. Edit or remove that change first",
+        );
+      replacePeriod(s.plans, p, (x) => x.series === p.series && x.temporary === p.temporary);
+      break;
+    }
+    case "plan.remove": {
+      const p = byId(s.plans, d.id);
+      requireValue(p.courseId === c?.id, "Choose a plan in this cohort");
+      checkPast(p.from);
+      s.plans = s.plans.filter((x) => x.id !== p.id);
+      break;
+    }
+    case "enrollment.set": {
+      requireValue(c, "Choose a cohort");
+      checkPast(d.from);
+      const e: Enrollment = {
+        id: d.id ?? cmd.id,
+        courseId: c.id,
+        studentId: d.studentId,
+        from: d.from,
+        until: d.until || null,
+        pauses: d.pauses ?? [],
+      };
+      period(e);
+      e.pauses.forEach(period);
+      requireValue(
+        !s.enrollments.some(
+          (x) =>
+            x.id !== e.id &&
+            x.courseId === e.courseId &&
+            x.studentId === e.studentId &&
+            overlaps(x, e),
+        ),
+        "This student already has an overlapping enrollment",
+      );
+      s.enrollments = s.enrollments.filter((x) => x.id !== e.id);
+      s.enrollments.push(e);
+      break;
+    }
+    case "enrollment.pause": {
+      const e = byId(s.enrollments, d.id);
+      requireValue(e.courseId === c?.id, "Choose an enrollment in this cohort");
+      checkPast(d.from);
+      const p = { from: d.from, until: d.until || null };
+      period(p);
+      requireValue(
+        p.from >= e.from && (!e.until || (p.until && p.until <= e.until)),
+        "The pause must fit inside enrollment",
+      );
+      requireValue(!e.pauses.some((x) => overlaps(x, p)), "This pause overlaps an existing pause");
+      e.pauses.push(p);
+      break;
+    }
+    case "enrollment.resume": {
+      const e = byId(s.enrollments, d.id);
+      requireValue(e.courseId === c?.id, "Choose an enrollment in this cohort");
+      checkPast(d.from);
+      const p = e.pauses.find((p) => inPeriod(d.from, p));
+      requireValue(p, "There is no pause on this date");
+      if (p.from === d.from) e.pauses = e.pauses.filter((x) => x !== p);
+      else p.until = d.from;
+      break;
+    }
+    case "session.attendance": {
+      const l = byId(s.sessions, d.id);
+      requireValue(
+        l.courseId === c?.id && enrolled(s, d.studentId, l.courseId, l.date),
+        "Choose a participating student",
+      );
+      requireValue(
+        ["present", "absent", "excused"].includes(d.status),
+        "Choose a valid attendance outcome",
+      );
+      l.attendance = {
+        ...l.attendance,
+        [d.studentId]: { status: d.status, charge: d.charge ?? d.status !== "excused" },
+      };
+      break;
+    }
+    case "course.subject": {
+      requireValue(c, "Choose a cohort");
+      if (d.remove) {
+        checkPast(d.from);
+        for (const p of s.plans.filter(
+          (x) => x.courseId === c.id && x.subjectId === d.id && (!x.until || x.until > d.from),
+        )) {
+          if (p.from >= d.from) s.plans = s.plans.filter((x) => x !== p);
+          else p.until = d.from;
+        }
+      } else {
+        requireValue(d.name?.trim(), "Enter a subject name");
+        const subject = c.subjects.find((x) => x.id === d.id);
+        if (subject) subject.name = d.name;
+        else c.subjects.push({ id: d.id ?? cmd.id, name: d.name });
+      }
+      break;
+    }
+    case "balance.opening": {
+      requireValue(c && d.provenance?.trim(), "Describe the source of the opening balance");
+      money({ amount: d.amount, currency: d.currency });
+      requireValue(
+        s.enrollments.some((e) => e.courseId === c.id && e.studentId === d.studentId),
+        "Choose a student account",
+      );
+      unique(s.events, {
+        id: cmd.id,
+        kind: "opening",
+        date: now.slice(0, 10),
+        amount: d.amount,
+        currency: d.currency,
+        payer: "",
+        reference: d.provenance,
+        source: null,
+        status: "settled",
+        legs: [
+          {
+            courseId: c.id,
+            studentId: d.studentId,
+            amount: d.debt ? -d.amount : d.amount,
+            currency: d.currency,
+          },
+        ],
+        reason: cmd.reason,
+      });
+      break;
+    }
+    case "tuition.convert": {
+      requireValue(c, "Choose a cohort");
+      checkPast(d.from);
+      requireValue(
+        !s.obligations.some(
+          (o) =>
+            o.courseId === c.id &&
+            o.active &&
+            o.basis === "month" &&
+            (!d.studentId || o.studentId === d.studentId) &&
+            o.billingPeriod &&
+            o.billingPeriod.from < d.from &&
+            (!o.billingPeriod.until || d.from < o.billingPeriod.until),
+        ),
+        "Convert monthly agreements at a calendar-month boundary; use an explicit adjustment for the current month",
+      );
+      const affected = s.obligations.filter(
+        (o) =>
+          o.courseId === c.id &&
+          o.active &&
+          o.date >= d.from &&
+          (!d.studentId || o.studentId === d.studentId),
+      );
+      requireValue(
+        Array.isArray(d.ids) &&
+          affected.length === d.ids.length &&
+          affected.every((o) => d.ids.includes(o.id)),
+        "Select every affected obligation explicitly before converting the purchase model",
+      );
+      requireValue(
+        affected.every((o) => !o.committed) || d.releaseCommitments === true,
+        "Committed purchases need an explicit credit adjustment before converting their agreement",
+      );
+      if (d.releaseCommitments)
+        for (const o of affected.filter((o) => o.committed)) o.adjustment = -o.amount;
+      for (const o of affected) {
+        o.retired = true;
+        o.active = false;
+      }
+      s.terms = s.terms.map((t) =>
+        t.courseId === c.id &&
+        t.studentId === (d.studentId || null) &&
+        (!t.until || t.until > d.from)
+          ? t.from < d.from
+            ? { ...t, until: d.from }
+            : { ...t, retired: true }
+          : t,
+      );
+      applyOne(s, { ...cmd, type: "tuition.set" }, now, actor);
+      break;
+    }
+    case "tuition.set": {
+      requireValue(c, "Choose a cohort");
+      checkPast(d.from);
+      const t: Tuition = {
+        id: cmd.id,
+        courseId: c.id,
+        studentId: d.studentId || null,
+        subjectId: d.subjectId || null,
+        from: d.from,
+        until: d.until || null,
+        amount: d.amount,
+        currency: d.currency,
+        basis: d.basis ?? "lesson",
+        units: d.units ?? 1,
+        percentOff: d.percentOff ?? 0,
+        fixedOff: d.fixedOff ?? 0,
+      };
+      money(t);
+      period(t);
+      requireValue(
+        t.basis !== "month" || !t.subjectId,
+        "Monthly subscriptions cover the whole cohort; use a separate cohort for a separate subscription",
+      );
+      requireValue(
+        !s.terms.some(
+          (x) =>
+            !x.retired &&
+            x.courseId === t.courseId &&
+            overlaps(x, t) &&
+            ((t.basis === "month" && x.subjectId) || (x.basis === "month" && t.subjectId)),
+        ),
+        "Monthly subscriptions cannot overlap subject-specific pricing; end or convert that pricing first",
+      );
+      requireValue(
+        !s.obligations.some(
+          (o) =>
+            o.courseId === t.courseId &&
+            o.active &&
+            (o.basis === "month"
+              ? !o.billingPeriod?.until || o.billingPeriod.until > t.from
+              : o.date >= t.from) &&
+            (!t.studentId || o.studentId === t.studentId) &&
+            o.basis !== t.basis &&
+            (o.basis === "month" || t.basis === "month"),
+        ),
+        "Changing the purchase model requires an explicit conversion of existing obligations",
+      );
+      requireValue(
+        !s.terms.some(
+          (x) =>
+            !x.retired &&
+            x.courseId === t.courseId &&
+            x.studentId === t.studentId &&
+            x.subjectId === t.subjectId &&
+            overlaps(x, t) &&
+            x.basis !== t.basis,
+        ) || !s.obligations.some((o) => o.courseId === t.courseId && o.active),
+        "Changing the purchase model requires an explicit conversion of existing obligations",
+      );
+      replacePeriod(
+        s.terms,
+        t,
+        (x) =>
+          x.courseId === t.courseId && x.studentId === t.studentId && x.subjectId === t.subjectId,
+        true,
+      );
+      break;
+    }
+    case "tuition.remove": {
+      const t = byId(s.terms, d.id);
+      requireValue(t.courseId === c?.id, "Choose tuition in this cohort");
+      t.retired = true;
+      break;
+    }
+    case "tuition.scope": {
+      money({ amount: d.amount, currency: d.currency });
+      requireValue(Number.isInteger(d.count) && d.count > 0, "Choose a positive number of lessons");
+      const selected = s.obligations
+        .filter(
+          (o) =>
+            o.courseId === c?.id &&
+            o.studentId === d.studentId &&
+            !o.committed &&
+            o.active &&
+            o.date >= d.from,
+        )
+        .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
+        .slice(0, d.count);
+      requireValue(
+        selected.length === d.count,
+        "There are fewer eligible uncommitted obligations than requested",
+      );
+      for (const o of selected) {
+        o.override = { amount: d.amount, currency: d.currency };
+        Object.assign(o, o.override);
+      }
+      break;
+    }
+    case "session.add": {
+      requireValue(c, "Choose a cohort");
+      checkPast(d.date);
+      unique(s.sessions, {
+        id: d.id ?? cmd.id,
+        courseId: c.id,
+        subjectId: d.subjectId,
+        series: null,
+        date: d.date,
+        startsAt: instantFor(`${d.date}T${d.time}`, d.timezone ?? c.timezone, d.offsetMinutes),
+        timezone: d.timezone ?? c.timezone,
+        minutes: d.minutes,
+        actualMinutes: null,
+        teachers: d.teachers ?? [],
+        resourceId: d.resourceId ?? null,
+        status: "planned",
+        exception: true,
+        predecessors: d.predecessors ?? [],
+        studentCharge: true,
+        teacherPay: true,
+        reason: cmd.reason,
+      });
+      break;
+    }
+    case "session.edit": {
+      const l = byId(s.sessions, d.id);
+      requireValue(l.courseId === c?.id, "Choose a lesson in this cohort");
+      checkPast(l.date);
+      if (d.date) {
+        checkPast(d.date);
+        l.date = d.date;
+      }
+      if (d.preserveInstant && d.timezone) {
+        l.timezone = d.timezone;
+        l.date = localTime(l.startsAt, d.timezone).slice(0, 10);
+      } else if (d.date || d.time || d.timezone) {
+        l.timezone = d.timezone ?? l.timezone;
+        l.startsAt = instantFor(
+          `${l.date}T${d.time ?? localTime(l.startsAt, l.timezone).slice(11)}`,
+          l.timezone,
+          d.offsetMinutes,
+        );
+      }
+      for (const k of [
+        "minutes",
+        "subjectId",
+        "teachers",
+        "resourceId",
+        "actualMinutes",
+        "teacherMinutes",
+      ] as const)
+        if (d[k] !== undefined) (l as any)[k] = d[k];
+      l.exception = true;
+      l.reason = cmd.reason;
+      break;
+    }
+    case "session.outcome": {
+      const l = byId(s.sessions, d.id);
+      requireValue(l.courseId === c?.id, "Choose a lesson in this cohort");
+      checkPast(l.date);
+      requireValue(
+        ["planned", "delivered", "cancelled"].includes(d.status),
+        "Choose a lesson outcome",
+      );
+      const descendants = new Set([l.id]);
+      let previous = 0;
+      while (previous !== descendants.size) {
+        previous = descendants.size;
+        for (const x of s.sessions)
+          if (x.predecessors.some((id) => descendants.has(id))) descendants.add(x.id);
+      }
+      if (d.status === "planned")
+        requireValue(
+          !s.sessions.some(
+            (x) => x.id !== l.id && descendants.has(x.id) && x.status === "delivered",
+          ),
+          "A replacement has already been delivered. Correct that delivery before restoring this lesson",
+        );
+      Object.assign(l, {
+        status: d.status,
+        studentCharge: d.studentCharge ?? d.status !== "cancelled",
+        teacherPay: d.teacherPay ?? d.status !== "cancelled",
+        exception: true,
+        reason: cmd.reason,
+      });
+      if (d.actualMinutes !== undefined) l.actualMinutes = d.actualMinutes;
+      if (d.status === "planned")
+        for (const x of s.sessions.filter(
+          (x) => x.id !== l.id && descendants.has(x.id) && x.status !== "delivered",
+        )) {
+          x.status = "cancelled";
+          x.studentCharge = false;
+          x.teacherPay = false;
+        }
+      break;
+    }
+    case "session.replace": {
+      const l = byId(s.sessions, d.id);
+      requireValue(
+        l.status !== "delivered" && l.courseId === c?.id,
+        "Choose an undelivered lesson in this cohort",
+      );
+      requireValue(
+        !s.sessions.some((x) => x.predecessors.includes(l.id) && x.status !== "cancelled"),
+        "This lesson already has an active replacement",
+      );
+      l.status = "cancelled";
+      l.studentCharge = false;
+      l.teacherPay = d.payOriginalTeacher ?? false;
+      l.exception = true;
+      applyOne(
+        s,
+        {
+          ...cmd,
+          id: `${cmd.id}/replacement`,
+          type: "session.add",
+          data: {
+            ...l,
+            ...d,
+            id: `${cmd.id}/replacement`,
+            predecessors: [l.id],
+            minutes: d.minutes ?? l.minutes,
+            teachers: d.teachers ?? l.teachers,
+          },
+        },
+        now,
+        actor,
+      );
+      break;
+    }
+    case "session.split": {
+      const l = byId(s.sessions, d.id);
+      requireValue(
+        l.courseId === c?.id && l.status !== "delivered",
+        "Only an undelivered lesson can be split",
+      );
+      requireValue(
+        Array.isArray(d.parts) &&
+          d.parts.length >= 2 &&
+          d.parts.reduce((n: number, x: any) => n + x.minutes, 0) === l.minutes,
+        "Split delivery must preserve the purchased duration",
+      );
+      l.status = "cancelled";
+      l.studentCharge = false;
+      l.teacherPay = false;
+      l.exception = true;
+      d.parts.forEach((part: any, index: number) =>
+        applyOne(
+          s,
+          {
+            ...cmd,
+            type: "session.add",
+            id: `${cmd.id}/${index}`,
+            data: { ...l, ...part, id: `${cmd.id}/${index}`, predecessors: [l.id] },
+          },
+          now,
+          actor,
+        ),
+      );
+      break;
+    }
+    case "session.merge": {
+      requireValue(
+        Array.isArray(d.ids) && new Set(d.ids).size >= 2,
+        "Choose at least two different lessons",
+      );
+      const lessons = d.ids.map((id: string) => byId(s.sessions, id));
+      requireValue(
+        lessons.every((l: Session) => l.courseId === c?.id && l.status !== "delivered"),
+        "Only undelivered lessons in this cohort can merge",
+      );
+      for (const l of lessons) {
+        l.status = "cancelled";
+        l.studentCharge = false;
+        l.teacherPay = false;
+        l.exception = true;
+      }
+      applyOne(
+        s,
+        {
+          ...cmd,
+          type: "session.add",
+          data: {
+            ...lessons[0],
+            ...d,
+            id: cmd.id,
+            minutes: lessons.reduce((n: number, l: Session) => n + l.minutes, 0),
+            predecessors: d.ids,
+          },
+        },
+        now,
+        actor,
+      );
+      for (const o of s.obligations.filter((o) => o.sessionIds.some((id) => d.ids.includes(id))))
+        o.sessionIds.push(cmd.id);
+      break;
+    }
+    case "obligation.adjust": {
+      const o = byId(s.obligations, d.id);
+      requireValue(
+        o.courseId === c?.id &&
+          Number.isSafeInteger(d.amount) &&
+          o.amount + o.adjustment + d.amount >= 0,
+        "Adjustment cannot reduce the charge below zero",
+      );
+      o.adjustment += d.amount;
+      break;
+    }
+    case "obligation.invoice":
+      for (const id of d.ids) {
+        const o = byId(s.obligations, id);
+        requireValue(o.courseId === c?.id, "Choose charges in this cohort");
+        o.committed = true;
+        o.invoice = d.reference || cmd.id;
+      }
+      break;
+    case "receipt.record": {
+      money({ amount: d.amount, currency: d.currency });
+      requireValue(
+        d.amount > 0 && validDate(d.date) && d.date <= now.slice(0, 10),
+        "Enter a positive receipt dated today or earlier",
+      );
+      requireValue(
+        ["pending", "settled", "failed"].includes(d.status ?? "settled"),
+        "Choose a payment status",
+      );
+      const legs: Leg[] = d.legs ?? [
+        { courseId: c?.id, studentId: d.studentId, amount: d.amount, currency: d.currency },
+      ];
+      requireValue(
+        legs.length &&
+          legs.every((x) => x.currency === d.currency && x.amount > 0) &&
+          legs.reduce((a, x) => a + x.amount, 0) === d.amount,
+        "Receipt allocations must equal the receipt amount in its currency",
+      );
+      for (const leg of legs) {
+        money(leg);
+        course(s, leg.courseId);
+        requireValue(
+          s.enrollments.some((e) => e.courseId === leg.courseId && e.studentId === leg.studentId),
+          "Allocate payments to an enrolled student account",
+        );
+      }
+      unique(s.events, {
+        id: d.id ?? cmd.id,
+        kind: "receipt",
+        date: d.date,
+        amount: d.amount,
+        currency: d.currency,
+        payer: d.payer || d.studentId || "",
+        reference: d.reference || cmd.id,
+        source: null,
+        status: d.status ?? "settled",
+        legs,
+        reason: cmd.reason,
+      });
+      break;
+    }
+    case "receipt.status": {
+      const e = byId(s.events, d.id);
+      requireValue(
+        e.kind === "receipt" && e.status !== "settled" && ["settled", "failed"].includes(d.status),
+        "Only a pending or failed receipt can be settled or failed",
+      );
+      e.status = d.status;
+      break;
+    }
+    case "receipt.reverse":
+    case "receipt.refund":
+    case "receipt.chargeback": {
+      const source = byId(s.events, d.id);
+      requireValue(
+        source.kind === "receipt" && source.status === "settled",
+        "Choose a settled original receipt",
+      );
+      const used = -s.events
+        .filter((e) => e.source === source.id && e.status === "settled")
+        .reduce((n, e) => n + e.legs.reduce((a, l) => a + l.amount, 0), 0);
+      const amount = d.amount ?? source.amount;
+      requireValue(
+        Number.isSafeInteger(amount) && amount > 0 && amount + used <= source.amount,
+        "The refund or reversal exceeds the remaining original receipt",
+      );
+      requireValue(
+        source.legs.length === 1 || d.legs,
+        "Choose which student/cohort allocations to reverse",
+      );
+      const legs: Leg[] = d.legs ?? [{ ...source.legs[0], amount }];
+      requireValue(
+        legs.reduce((n, x) => n + x.amount, 0) === amount,
+        "Correction allocations must equal the corrected amount",
+      );
+      for (const l of legs) {
+        money(l);
+        const original = source.legs
+          .filter(
+            (x) =>
+              x.studentId === l.studentId && x.courseId === l.courseId && x.currency === l.currency,
+          )
+          .reduce((n, x) => n + x.amount, 0);
+        const corrected = -s.events
+          .filter((e) => e.source === source.id && e.status === "settled")
+          .flatMap((e) => e.legs)
+          .filter(
+            (x) =>
+              x.studentId === l.studentId && x.courseId === l.courseId && x.currency === l.currency,
+          )
+          .reduce((n, x) => n + x.amount, 0);
+        const requested = legs
+          .filter(
+            (x) =>
+              x.studentId === l.studentId && x.courseId === l.courseId && x.currency === l.currency,
+          )
+          .reduce((n, x) => n + x.amount, 0);
+        requireValue(
+          requested + corrected <= original,
+          "Correction exceeds the remaining original allocation",
+        );
+      }
+      if (cmd.type === "receipt.refund")
+        for (const l of legs)
+          requireValue(
+            (balances(s, now).find(
+              (a) =>
+                a.courseId === l.courseId &&
+                a.studentId === l.studentId &&
+                a.currency === l.currency,
+            )?.credit ?? 0) >= l.amount,
+            "Release the affected charge or choose an adjustment before refunding allocated money",
+          );
+      s.events.push({
+        ...structuredClone(source),
+        id: cmd.id,
+        kind:
+          cmd.type === "receipt.refund"
+            ? "refund"
+            : cmd.type === "receipt.chargeback"
+              ? "chargeback"
+              : "reversal",
+        amount,
+        source: source.id,
+        date: now.slice(0, 10),
+        legs: legs.map((l) => ({ ...l, amount: -l.amount })),
+        reason: cmd.reason,
+      });
+      break;
+    }
+    case "credit.transfer": {
+      requireValue(c && d.toCourseId !== c.id, "Choose a different destination cohort");
+      money({ amount: d.amount, currency: d.currency });
+      course(s, d.toCourseId);
+      requireValue(
+        s.enrollments.some((e) => e.courseId === d.toCourseId && e.studentId === d.studentId),
+        "Enroll the student in the destination first",
+      );
+      requireValue(
+        (balances(s, now).find(
+          (a) => a.courseId === c.id && a.studentId === d.studentId && a.currency === d.currency,
+        )?.credit ?? 0) >= d.amount,
+        "Transfer exceeds available source credit",
+      );
+      s.events.push({
+        id: cmd.id,
+        kind: "transfer",
+        date: now.slice(0, 10),
+        amount: d.amount,
+        currency: d.currency,
+        payer: d.studentId,
+        reference: cmd.id,
+        source: null,
+        status: "settled",
+        legs: [
+          { courseId: c.id, studentId: d.studentId, amount: -d.amount, currency: d.currency },
+          {
+            courseId: d.toCourseId,
+            studentId: d.studentId,
+            amount: d.amount,
+            currency: d.currency,
+          },
+        ],
+        reason: cmd.reason,
+      });
+      break;
+    }
+    case "enrollment.transfer": {
+      requireValue(c, "Choose a cohort");
+      checkPast(d.from);
+      for (const e of s.enrollments.filter(
+        (e) => e.courseId === c.id && e.studentId === d.studentId && inPeriod(d.from, e),
+      ))
+        e.until = d.from;
+      applyOne(
+        s,
+        {
+          ...cmd,
+          id: `${cmd.id}/enroll`,
+          type: "enrollment.set",
+          courseId: d.toCourseId,
+          data: { studentId: d.studentId, from: d.from, until: d.until ?? null },
+        },
+        now,
+        actor,
+      );
+      reconcile(s, now);
+      if (d.amount > 0)
+        applyOne(s, { ...cmd, id: `${cmd.id}/credit`, type: "credit.transfer" }, now, actor);
+      break;
+    }
+    case "rate.set": {
+      requireValue(c, "Choose a cohort");
+      const r: Rate = {
+        id: cmd.id,
+        courseId: c.id,
+        teacherId: d.teacherId,
+        from: d.from,
+        until: d.until || null,
+        amount: d.amount,
+        currency: d.currency,
+        basis: d.basis ?? "hour",
+        minimum: d.minimum ?? 0,
+        extra: d.extra ?? 0,
+      };
+      money(r);
+      period(r);
+      checkPast(r.from);
+      replacePeriod(s.rates, r, (x) => x.courseId === r.courseId && x.teacherId === r.teacherId);
+      break;
+    }
+    case "earning.approve":
+    case "earning.pay":
+    case "earning.adjust":
+    case "earning.advance":
+    case "earning.recover": {
+      const e = byId(s.earnings, d.id);
+      requireValue(e.courseId === c?.id, "Choose earnings in this cohort");
+      if (cmd.type === "earning.advance") {
+        requireValue(
+          !e.committed &&
+            Number.isSafeInteger(d.amount) &&
+            d.amount > 0 &&
+            e.paid + d.amount <= e.amount + e.adjustment,
+          "Advance exceeds the agreed future earning",
+        );
+        e.agreed = true;
+        e.approved = true;
+        e.paid += d.amount;
+      } else if (cmd.type === "earning.recover") {
+        requireValue(
+          Number.isSafeInteger(d.amount) &&
+            d.amount > 0 &&
+            d.amount <= e.paid - (e.recovered ?? 0) - e.amount - e.adjustment,
+          "Recovery exceeds the overpayment",
+        );
+        e.recovered = (e.recovered ?? 0) + d.amount;
+      } else if (cmd.type === "earning.adjust") {
+        requireValue(
+          Number.isSafeInteger(d.amount) && e.amount + e.adjustment + d.amount >= 0,
+          "Invalid earning adjustment",
+        );
+        e.adjustment += d.amount;
+      } else if (cmd.type === "earning.approve") {
+        requireValue(e.committed, "Confirm lesson delivery first");
+        e.approved = true;
+      } else {
+        requireValue(
+          e.approved &&
+            Number.isSafeInteger(d.amount) &&
+            d.amount > 0 &&
+            e.paid - (e.recovered ?? 0) + d.amount <= e.amount + e.adjustment,
+          "Payout exceeds approved outstanding earnings",
+        );
+        e.paid += d.amount;
+      }
+      break;
+    }
+    case "resource.set": {
+      const r: Resource = {
+        id: d.id ?? cmd.id,
+        name: d.name,
+        capacity: d.capacity,
+        bufferMinutes: d.bufferMinutes ?? 0,
+      };
+      s.resources = s.resources.filter((x) => x.id !== r.id);
+      s.resources.push(r);
+      break;
+    }
+    case "period.close":
+      requireValue(
+        validDate(d.date) && (!s.closedThrough || d.date >= s.closedThrough),
+        "Choose a later closing date",
+      );
+      s.closedThrough = d.date;
+      break;
+    case "renew":
+      break;
+    default:
+      throw new Error("Unknown course operation");
+  }
+  if (
+    s.closedThrough &&
+    ![
+      "obligation.adjust",
+      "earning.adjust",
+      "receipt.record",
+      "receipt.refund",
+      "receipt.reverse",
+      "receipt.chargeback",
+      "period.close",
+    ].includes(cmd.type)
+  )
+    requireValue(
+      !d.from || d.from > s.closedThrough,
+      "This period is closed. Post a current adjustment instead",
+    );
+  if (!defer) {
+    validate(s);
+    regenerate(s, now, new Set(historical && c ? [c.id] : []));
+    reconcile(s, now);
+  }
+}
+
+function validate(s: State) {
+  for (const c of s.courses) {
+    requireValue(
+      new Set(c.subjects.map((x) => x.id)).size === c.subjects.length &&
+        new Set(c.subjects.map((x) => x.name.trim().toLowerCase())).size === c.subjects.length &&
+        c.subjects.every((x) => x.name.trim()),
+      "Subject names and identities must be distinct",
+    );
+    requireValue(
+      c.name?.trim() && validDate(c.start) && (!c.end || (validDate(c.end) && c.end >= c.start)),
+      "Enter a cohort name and valid dates",
+    );
+    requireValue(
+      ["date", "sessions", "minutes"].includes(c.endRule) &&
+        (c.endRule === "date" || (Number.isInteger(c.target) && c.target > 0)),
+      "Enter a positive teaching target",
+    );
+    new Intl.DateTimeFormat("en", { timeZone: c.timezone });
+    requireValue(
+      Number.isInteger(c.dueDays) && c.dueDays >= 0 && c.dueDays <= 365,
+      "Payment lead time must be 0–365 days",
+    );
+  }
+  for (const p of s.plans) {
+    period(p);
+    requireValue(
+      Number.isInteger(p.minutes) &&
+        p.minutes >= 15 &&
+        p.minutes <= 1440 &&
+        /^([01]\d|2[0-3]):[0-5]\d$/.test(p.time),
+      "Choose a valid lesson time and duration",
+    );
+    requireValue(
+      p.days.length > 0 &&
+        new Set(p.days).size === p.days.length &&
+        p.days.every((d) => Number.isInteger(d) && d >= 0 && d <= 6),
+      "Choose distinct weekdays",
+    );
+    requireValue(
+      Number.isInteger(p.every) && p.every >= 1 && p.every <= 52 && validDate(p.anchor),
+      "Choose a valid recurrence interval and anchor",
+    );
+  }
+  for (const l of s.sessions) {
+    requireValue(
+      !l.resourceId || s.resources.some((r) => r.id === l.resourceId),
+      "Choose an existing room or online resource",
+    );
+    requireValue(
+      Number.isInteger(l.minutes) && l.minutes >= 15 && l.minutes <= 1440,
+      "Lesson duration must be 15–1440 minutes",
+    );
+    requireValue(
+      new Set(l.teachers).size === l.teachers.length,
+      "A teacher cannot be assigned twice to a lesson",
+    );
+    requireValue(
+      course(s, l.courseId).subjects.some((x) => x.id === l.subjectId),
+      "Choose a subject belonging to this cohort",
+    );
+    if (l.teacherMinutes)
+      for (const [id, minutes] of Object.entries(l.teacherMinutes))
+        requireValue(
+          l.teachers.includes(id) &&
+            Number.isInteger(minutes) &&
+            minutes >= 0 &&
+            minutes <= l.minutes,
+          "Teacher participation must fit the lesson",
+        );
+    if (l.actualMinutes !== null)
+      requireValue(
+        Number.isInteger(l.actualMinutes) && l.actualMinutes >= 0 && l.actualMinutes <= l.minutes,
+        "Actual delivery must fit the booked duration",
+      );
+  }
+  for (const t of s.terms) {
+    money(t);
+    period(t);
+    requireValue(
+      ["lesson", "hour", "course", "package", "month"].includes(t.basis) &&
+        Number.isInteger(t.units) &&
+        t.units > 0 &&
+        Number.isInteger(t.percentOff) &&
+        t.percentOff >= 0 &&
+        t.percentOff <= 10000 &&
+        Number.isSafeInteger(t.fixedOff) &&
+        t.fixedOff >= 0,
+      "Choose valid tuition, package quantity, and discount values",
+    );
+  }
+  for (const r of s.rates) {
+    money(r);
+    requireValue(
+      ["hour", "lesson", "share"].includes(r.basis) &&
+        (r.basis !== "share" || r.amount <= 10000) &&
+        Number.isSafeInteger(r.minimum) &&
+        r.minimum >= 0 &&
+        Number.isSafeInteger(r.extra) &&
+        r.extra >= 0,
+      "Choose a valid teacher compensation rule",
+    );
+  }
+  for (const r of s.resources)
+    requireValue(
+      r.name?.trim() &&
+        Number.isInteger(r.capacity) &&
+        r.capacity > 0 &&
+        Number.isInteger(r.bufferMinutes) &&
+        r.bufferMinutes >= 0 &&
+        r.bufferMinutes <= 1440,
+      "Enter resource name, capacity, and buffer time",
+    );
+  requireValue(
+    s.sessions.length <= 20000 && s.obligations.length <= 100000,
+    "This workspace exceeds the supported preview size; archive and export earlier terms before adding more",
+  );
+  for (const rows of [s.courses, s.sessions, s.obligations, s.events, s.earnings])
+    requireValue(new Set(rows.map((x) => x.id)).size === rows.length, "Duplicate record identity");
+}
+
+export function execute(
+  state: State,
+  commands: Command[],
+  actor: { id: string; role: string; active: boolean },
+  now: string,
+  expectedRevision: number,
+): State {
+  requireValue(
+    actor.active &&
+      (actor.role === "admin" ||
+        (actor.role === "teacher" &&
+          commands.every(
+            (c) =>
+              c.type === "session.attendance" &&
+              (c.data.charge === undefined || c.data.charge === (c.data.status !== "excused")) &&
+              state.sessions.some((l) => l.id === c.data.id && l.teachers.includes(actor.id)),
+          ))),
+    "Active administrator access required",
+  );
+  requireValue(
+    Array.isArray(commands) && commands.length > 0 && commands.length <= 250,
+    "Submit 1–250 operations",
+  );
+  const existing = commands.map((c) => state.audit.find((a) => a.id === c.id));
+  if (existing.every(Boolean)) {
+    requireValue(
+      existing.every((a, i) => canonical(a!.command) === canonical(commands[i])),
+      "Request ID was already used for a different change",
+    );
+    return structuredClone(state);
+  }
+  requireValue(
+    existing.every((a) => !a),
+    "A batch cannot mix previously applied and new requests",
+  );
+  requireValue(
+    state.revision === expectedRevision,
+    "The cohort or financial data changed. Refresh the preview; your draft is retained",
+  );
+  const s = structuredClone(state);
+  reconcile(s, now); // Delivery/funding commitments are evaluated at save time.
+  requireValue(
+    new Set(commands.map((c) => c.id)).size === commands.length,
+    "Duplicate command request identity",
+  );
+  const historicalCourses = new Set<string>();
+  const refresh = () => {
+    validate(s);
+    regenerate(s, now, historicalCourses);
+    reconcile(s, now);
+  };
+  for (const command of commands) {
+    if (command.data.historical && command.courseId) historicalCourses.add(command.courseId);
+    // Read-dependent financial operations see preceding edits. Plain bulk dated
+    // configuration changes share a single generation and account refresh.
+    if (
+      /^(receipt\.|obligation\.|earning\.|credit\.|tuition\.(scope|convert)$|session\.(split|merge|replace)$|enrollment\.transfer$)/.test(
+        command.type,
+      )
+    )
+      refresh();
+    applyOne(s, command, now, actor.id, true);
+    if (/^(receipt\.|obligation\.invoice$|session\.outcome$)/.test(command.type)) reconcile(s, now);
+    s.audit.push({ id: command.id, actor: actor.id, at: now, command: structuredClone(command) });
+  }
+  refresh();
+  if (state.closedThrough) {
+    const next = new Map(s.obligations.map((o) => [o.id, o]));
+    for (const old of state.obligations.filter((o) => o.date <= state.closedThrough!)) {
+      const current = next.get(old.id);
+      requireValue(
+        current &&
+          current.amount === old.amount &&
+          current.currency === old.currency &&
+          current.active === old.active &&
+          current.date === old.date,
+        "This financial period is closed. Post a current adjustment instead",
+      );
+    }
+  }
+  s.revision++;
+  const affectedBy = (command: Command) => {
+    const d = command.data;
+    const referenced = s.events.find((e) => e.id === d.id);
+    return new Set(
+      [
+        command.courseId,
+        d.toCourseId,
+        d.id,
+        command.type === "course.create" ? command.id : undefined,
+        ...(d.sourceIds ?? []),
+        ...(d.targets ?? []).map((t: any) => t.id),
+        ...(d.legs ?? referenced?.legs ?? []).map((l: Leg) => l.courseId),
+      ].filter((id): id is string => !!id && s.courses.some((c) => c.id === id)),
+    );
+  };
+  const changedCommands = commands.filter((c) => c.type !== "renew");
+  for (const courseId of new Set(changedCommands.flatMap((c) => [...affectedBy(c)]))) {
+    const relevant = changedCommands.filter((c) => affectedBy(c).has(courseId));
+    const broad = relevant.some(
+      (c) =>
+        /^(course\.|plan\.|session\.(?!attendance)|resource\.)/.test(c.type) ||
+        (c.type.startsWith("tuition.") && !c.data.studentId),
+    );
+    const students = new Set<string>(),
+      teachers = new Set<string>();
+    if (broad) {
+      for (const e of [...state.enrollments, ...s.enrollments].filter(
+        (e) =>
+          e.courseId === courseId &&
+          (!e.until || e.until >= localTime(now, course(s, courseId).timezone).slice(0, 10)),
+      ))
+        students.add(e.studentId);
+      for (const l of [...state.sessions, ...s.sessions].filter((l) => l.courseId === courseId))
+        for (const id of l.teachers) teachers.add(id);
+    }
+    for (const command of relevant) {
+      const d = command.data;
+      if (d.studentId) students.add(d.studentId);
+      if (d.teacherId) teachers.add(d.teacherId);
+      for (const e of s.enrollments.filter((e) => e.id === d.id)) students.add(e.studentId);
+      for (const o of s.obligations.filter((o) => o.id === d.id || d.ids?.includes(o.id)))
+        students.add(o.studentId);
+      for (const e of s.earnings.filter((e) => e.id === d.id)) teachers.add(e.teacherId);
+      const event = s.events.find((e) => e.id === d.id || e.id === command.id);
+      for (const leg of d.legs ?? event?.legs ?? [])
+        if (leg.courseId === courseId) students.add(leg.studentId);
+    }
+    for (const entry of s.outbox.filter((x) => x.courseId === courseId && x.status === "pending")) {
+      for (const id of entry.studentIds ?? []) students.add(id);
+      for (const id of entry.teacherIds ?? []) teachers.add(id);
+      entry.status = "superseded";
+    }
+    s.outbox.push({
+      id: `${commands[0].id}/${courseId}`,
+      courseId,
+      revision: s.revision,
+      status: "pending",
+      attempts: 0,
+      studentIds: [...students],
+      teacherIds: [...teachers],
+    });
+  }
+  return s;
+}
+
+export function preview(
+  state: State,
+  commands: Command[],
+  actor: { id: string; role: string; active: boolean },
+  now: string,
+) {
+  const next = execute(state, commands, actor, now, state.revision);
+  const before = new Map(state.sessions.map((l) => [l.id, l]));
+  const previousIssues = new Set(issues(state, now));
+  const changed = next.sessions.filter(
+    (l) => JSON.stringify(before.get(l.id)) !== JSON.stringify(l),
+  );
+  return {
+    revision: state.revision,
+    at: now,
+    next,
+    lessons: changed.map((l) => ({ id: l.id, before: before.get(l.id) ?? null, after: l })),
+    before: balances(state, now),
+    after: balances(next, now),
+    issues: issues(next, now).filter((issue) => !previousIssues.has(issue)),
+    teacherBefore: state.earnings,
+    teacherAfter: next.earnings,
+  };
+}

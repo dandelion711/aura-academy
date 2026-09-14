@@ -1,3 +1,4 @@
+import { CoursePlatform } from "./CoursePlatform";
 import { PerformanceEditor } from "./MonthlyEvaluations";
 import { usePortalLocation } from "@/hooks/use-portal-location";
 import { useNotifications } from "@/context/NotificationProvider";
@@ -78,6 +79,7 @@ import {
   type Announcement,
   type HomeworkStatus,
   type StudentBilling,
+  type StudentBillingSaveOptions,
   type TeacherPaymentTerms,
 } from "@/lib/portal-workflows";
 import { PortalShell, type PortalNavItem } from "./PortalShell";
@@ -1929,8 +1931,11 @@ export function StaffPortal() {
       ),
     );
   };
-  const updateStudentBilling = async (nextBilling: StudentBilling) => {
-    nextBilling = await saveStudentBilling(nextBilling);
+  const updateStudentBilling = async (
+    nextBilling: StudentBilling,
+    options?: StudentBillingSaveOptions,
+  ) => {
+    nextBilling = await saveStudentBilling(nextBilling, options);
     setRefreshVersion((value) => value + 1);
     setStudentBilling((items) =>
       items.map((item) =>
@@ -1953,7 +1958,9 @@ export function StaffPortal() {
   const selectedClass =
     visibleClasses.find((item) => item.id === selectedClassId) ?? visibleClasses[0];
   const content =
-    active === "overview" ? (
+    !demoMode && ["overview", "classes", "class", "payments", "attendance"].includes(active) ? (
+      <CoursePlatform view={active} students={students} teachers={teachers} />
+    ) : active === "overview" ? (
       <Overview
         role={role}
         students={visibleStudents}
@@ -1986,7 +1993,7 @@ export function StaffPortal() {
     ) : active === "students" && role === "admin" ? (
       <StudentsView
         role={role}
-        students={visibleStudents}
+        students={demoMode ? visibleStudents : visibleStudents.map(student => ({...student, paidThrough: "See course account"}))}
         classes={visibleClasses}
         onCreate={createStudent}
         onEdit={editStudent}

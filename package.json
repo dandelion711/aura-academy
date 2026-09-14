@@ -10,8 +10,13 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "test": "node --experimental-strip-types --test src/lib/billing.test.ts src/lib/notification-schema.test.ts src/lib/schedule.test.ts",
-    "test:db": "node scripts/test-database.mjs"
+    "test": "node --experimental-strip-types --test src/lib/billing.test.ts src/lib/notification-schema.test.ts src/lib/schedule.test.ts src/lib/course-platform/*.test.ts",
+    "test:db": "node scripts/test-database.mjs",
+    "test:course": "node --experimental-strip-types --test src/lib/course-platform/*.test.ts",
+    "test:course:db": "node --experimental-strip-types scripts/test-course-platform-database.mjs",
+    "test:course:benchmark": "node --experimental-strip-types scripts/benchmark-course-platform.mjs",
+    "test:course:stress": "node --experimental-strip-types scripts/stress-course-implementation.mjs",
+    "test:all": "npm test && npm run test:db && npm run test:course:db && npm run test:course:stress"
   },
   "dependencies": {
     "@cloudflare/vite-plugin": "^1.25.5",

@@ -52,8 +52,15 @@ select is((select min(lesson_price) from public.student_lesson_charges where stu
 insert into public.payments(student_id,class_id,amount,currency,description) values
  ('d1000000-0000-4000-8000-000000000004','d2000000-0000-4000-8000-000000000002',60,'USD','Different currency cohort');
 select is((select sum(amount_paid) from public.student_lesson_coverage where student_id='d1000000-0000-4000-8000-000000000004' and class_id='d2000000-0000-4000-8000-000000000002'),60::numeric,'Different cohort currency is supported');
-select throws_ok($$select public.save_cohort_student_billing('d2000000-0000-4000-8000-000000000001','d1000000-0000-4000-8000-000000000003',100,80,'USD')$$,
- 'P0001','Cannot change cohort currency after payments have been recorded','Receipt currency history stays intact');
+savepoint currency_change_with_receipt;
+select public.save_cohort_student_billing('d2000000-0000-4000-8000-000000000001','d1000000-0000-4000-8000-000000000003',100,80,'USD');
+select ok(
+  (select currency='USD' from public.cohort_student_billing where class_id='d2000000-0000-4000-8000-000000000001' and student_id='d1000000-0000-4000-8000-000000000003')
+  and (select bool_and(currency='AED') from public.payments where class_id='d2000000-0000-4000-8000-000000000001' and student_id='d1000000-0000-4000-8000-000000000003'),
+  'Future currency changes preserve existing receipt currencies'
+);
+rollback to savepoint currency_change_with_receipt;
+release savepoint currency_change_with_receipt;
 -- Cancellation and its replacement release/reuse credit only inside the same cohort.
 create temporary table cancellation as select id,gen_random_uuid() as request_id,public.preview_lesson_cancellation(id,'Cohort billing integration') as preview
 from public.lessons where subject_schedule_slot_id='d6000000-0000-4000-8000-000000000001' and occurrence_on='2099-01-08';
