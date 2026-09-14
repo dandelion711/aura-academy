@@ -1,5 +1,15 @@
 import { useEffect, useState } from "react";
-import { Plus, RefreshCw, Save, ArrowRight, X, CalendarDays, Wallet, Users } from "lucide-react";
+import {
+  Plus,
+  RefreshCw,
+  Save,
+  ArrowRight,
+  X,
+  CalendarDays,
+  Wallet,
+  Users,
+  BookOpen,
+} from "lucide-react";
 import { useAuth } from "@/context/AuthProvider";
 import {
   loadCourses,
@@ -354,10 +364,21 @@ export function CoursePlatform({
               : "Your timetable and financial records, kept together."}
           </p>
         </div>
-        <button className={secondary} disabled={busy} onClick={() => perform(refresh)}>
-          <RefreshCw size={16} />
-          Refresh
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <a
+            className={secondary}
+            href="/guide"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="System guide (opens in a new tab)"
+          >
+            <BookOpen size={16} /> System guide
+          </a>
+          <button className={secondary} disabled={busy} onClick={() => perform(refresh)}>
+            <RefreshCw size={16} />
+            Refresh
+          </button>
+        </div>
       </div>
       {error && (
         <div
@@ -473,6 +494,14 @@ export function CoursePlatform({
                   className="mt-5 space-y-4"
                 >
                   <p className="text-sm text-slate-500">{op.help}</p>
+                  <a
+                    href={`/guide?article=${encodeURIComponent(op.type)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 text-sm font-semibold text-sky-700 underline underline-offset-4"
+                  >
+                    <BookOpen size={16} /> Help for this action (opens in a new tab)
+                  </a>
                   <div className="grid gap-4 sm:grid-cols-2">
                     {op.fields.map((f) => {
                       const choices = options(f),

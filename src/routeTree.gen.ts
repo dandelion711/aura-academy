@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as CoursesRouteImport } from './routes/courses'
+import { Route as GuideRouteImport } from './routes/guide'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as PortalRouteImport } from './routes/portal'
@@ -29,6 +30,11 @@ const AboutRoute = AboutRouteImport.update({
 const CoursesRoute = CoursesRouteImport.update({
   id: '/courses',
   path: '/courses',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GuideRoute = GuideRouteImport.update({
+  id: '/guide',
+  path: '/guide',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HowItWorksRoute = HowItWorksRouteImport.update({
@@ -51,6 +57,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/courses': typeof CoursesRoute
+  '/guide': typeof GuideRoute
   '/how-it-works': typeof HowItWorksRoute
   '/login': typeof LoginRoute
   '/portal': typeof PortalRoute
@@ -59,6 +66,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/courses': typeof CoursesRoute
+  '/guide': typeof GuideRoute
   '/how-it-works': typeof HowItWorksRoute
   '/login': typeof LoginRoute
   '/portal': typeof PortalRoute
@@ -68,6 +76,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/courses': typeof CoursesRoute
+  '/guide': typeof GuideRoute
   '/how-it-works': typeof HowItWorksRoute
   '/login': typeof LoginRoute
   '/portal': typeof PortalRoute
@@ -78,16 +87,25 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/courses'
+    | '/guide'
     | '/how-it-works'
     | '/login'
     | '/portal'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/about' | '/courses' | '/how-it-works' | '/login' | '/portal'
+  to:
+    | '/'
+    | '/about'
+    | '/courses'
+    | '/guide'
+    | '/how-it-works'
+    | '/login'
+    | '/portal'
   id:
     | '__root__'
     | '/'
     | '/about'
     | '/courses'
+    | '/guide'
     | '/how-it-works'
     | '/login'
     | '/portal'
@@ -97,6 +115,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
   CoursesRoute: typeof CoursesRoute
+  GuideRoute: typeof GuideRoute
   HowItWorksRoute: typeof HowItWorksRoute
   LoginRoute: typeof LoginRoute
   PortalRoute: typeof PortalRoute
@@ -123,6 +142,13 @@ declare module '@tanstack/react-router' {
       path: '/courses'
       fullPath: '/courses'
       preLoaderRoute: typeof CoursesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guide': {
+      id: '/guide'
+      path: '/guide'
+      fullPath: '/guide'
+      preLoaderRoute: typeof GuideRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/how-it-works': {
@@ -153,6 +179,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
   CoursesRoute: CoursesRoute,
+  GuideRoute: GuideRoute,
   HowItWorksRoute: HowItWorksRoute,
   LoginRoute: LoginRoute,
   PortalRoute: PortalRoute,
