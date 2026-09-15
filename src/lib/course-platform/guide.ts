@@ -746,7 +746,7 @@ export const handbookArticles: GuideArticle[] = [
         title: "Fields shared by every action",
         paragraphs: [
           "Reason is required, up to 1,000 characters. Write the real business reason and any document reference, such as ‘Family holiday agreed by email; student free, teacher still payable.’ The form pre-fills the action label; make it useful for later review.",
-          "This is a deliberate historical correction authorizes review of backdated or already-started teaching changes. Check it only after checking past attendance and finance effects. It does not override closed-period protection or automatically make an invalid change acceptable.",
+          "Allow this change to correct past records authorizes one backdated or already-started teaching change. Check it only after checking past attendance and finance effects. It does not override closed-period protection or automatically make an invalid change acceptable.",
         ],
       },
       {
@@ -754,6 +754,7 @@ export const handbookArticles: GuideArticle[] = [
         paragraphs: [
           "Add to draft stages the completed action. It does not apply the change. Cancel closes the current form without adding it; already staged changes remain. Your draft lists staged actions in order, possibly across cohorts. Review entered values expands a staged item; Remove draft change (×) removes only that staged item.",
           "Save draft stores the staged actions without updating published lessons or billing. Saved drafts can be opened to resume work only when the current staged list is empty. Delete opens a confirmation and permanently removes that saved draft; it does not undo or change applied cohort data. If the deleted draft is currently open, its working changes are cleared too. If you already have other staged changes, finish them or save them and reload before opening another draft. Unstaged form inputs are not saved. Switching pages or reloading can lose unsaved work. A saved draft is not a reservation of the current data.",
+          "Allow past-record corrections for this entire draft is available beside the review controls. Use it after opening a saved draft when preview reports ‘Review this as a historical correction’ or a lesson has already started. It marks all cohort changes in that review as intentional historical corrections. Changing it clears the old preview, so review again before applying. It cannot alter a closed financial period or bypass conflicts and financial safeguards.",
         ],
       },
       {

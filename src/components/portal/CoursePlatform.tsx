@@ -46,6 +46,7 @@ import {
   timedActions,
 } from "@/lib/course-platform/timezones";
 import { TimezoneSelect } from "./TimezoneSelect";
+import { prepareDraftCommands } from "@/lib/course-platform/drafts";
 const box = "rounded-2xl border border-slate-200 bg-white p-5";
 const input = "w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900";
 const button =
@@ -88,6 +89,7 @@ export function CoursePlatform({
     [draftId, setDraftId] = useState<string>(() => crypto.randomUUID());
   const [reason, setReason] = useState(""),
     [historical, setHistorical] = useState(false);
+  const [draftHistorical, setDraftHistorical] = useState(false);
   const [review, setReview] = useState<Review | null>(null),
     [acknowledged, setAcknowledged] = useState(false);
   const [busy, setBusy] = useState(false),
@@ -849,7 +851,7 @@ export function CoursePlatform({
                       checked={historical}
                       onChange={(e) => setHistorical(e.target.checked)}
                     />
-                    This is a deliberate historical correction
+                    Allow this change to correct past records
                   </label>
                   <div className="flex gap-2">
                     <button className={button} disabled={busy}>
@@ -895,6 +897,7 @@ export function CoursePlatform({
                         onClick={() => {
                           setCommands(d.commands);
                           setDraftId(d.id);
+                          setDraftHistorical(false);
                           setReview(null);
                           setNotice(
                             d.revision === state.revision
@@ -936,6 +939,7 @@ export function CoursePlatform({
                                     setCommands([]);
                                     setReview(null);
                                     setOperation("");
+                                    setDraftHistorical(false);
                                     setDraftId(crypto.randomUUID());
                                   }
                                   setNotice("Saved draft deleted. Published data was not changed.");
@@ -1036,7 +1040,9 @@ export function CoursePlatform({
                     <button
                       aria-label="Remove draft change"
                       onClick={() => {
-                        setCommands(commands.filter((x) => x.id !== c.id));
+                        const remaining = commands.filter((x) => x.id !== c.id);
+                        setCommands(remaining);
+                        if (!remaining.length) setDraftHistorical(false);
                         setReview(null);
                       }}
                     >
@@ -1045,34 +1051,60 @@ export function CoursePlatform({
                   </li>
                 ))}
               </ol>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  className={secondary}
-                  disabled={busy || !admin}
-                  onClick={() =>
-                    perform(async () => {
-                      await saveCourseDraft(draftId, commands);
-                      setNotice("Draft saved. Published lessons and billing are unchanged.");
-                      await refresh();
-                    })
-                  }
-                >
-                  <Save size={16} />
-                  Save draft
-                </button>
-                <button
-                  className={button}
-                  disabled={busy}
-                  onClick={() =>
-                    perform(async () => {
-                      setReview(await reviewCourses(commands));
-                      setAcknowledged(false);
-                    })
-                  }
-                >
-                  Review combined impact
-                  <ArrowRight size={16} />
-                </button>
+              <div className="space-y-3">
+                <label className="flex max-w-xl items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+                  <input
+                    className="mt-1"
+                    type="checkbox"
+                    checked={draftHistorical}
+                    onChange={(e) => {
+                      setDraftHistorical(e.target.checked);
+                      setReview(null);
+                    }}
+                  />
+                  <span>
+                    <strong>Allow past-record corrections for this entire draft</strong>
+                    <span className="mt-1 block font-normal">
+                      Use this when a restored draft contains past dates or started lessons. It
+                      allows historical recalculation but does not bypass closed periods, conflicts,
+                      financial safeguards, or the final review.
+                    </span>
+                  </span>
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    className={secondary}
+                    disabled={busy || !admin}
+                    onClick={() =>
+                      perform(async () => {
+                        await saveCourseDraft(
+                          draftId,
+                          prepareDraftCommands(commands, draftHistorical),
+                        );
+                        setNotice("Draft saved. Published lessons and billing are unchanged.");
+                        await refresh();
+                      })
+                    }
+                  >
+                    <Save size={16} />
+                    Save draft
+                  </button>
+                  <button
+                    className={button}
+                    disabled={busy}
+                    onClick={() =>
+                      perform(async () => {
+                        setReview(
+                          await reviewCourses(prepareDraftCommands(commands, draftHistorical)),
+                        );
+                        setAcknowledged(false);
+                      })
+                    }
+                  >
+                    Review combined impact
+                    <ArrowRight size={16} />
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -1193,12 +1225,14 @@ export function CoursePlatform({
                 disabled={busy || (review.issues.length > 0 && !acknowledged)}
                 onClick={() =>
                   perform(async () => {
-                    const result = await applyCourses(commands, review.token, acknowledged);
+                    const reviewedCommands = prepareDraftCommands(commands, draftHistorical);
+                    const result = await applyCourses(reviewedCommands, review.token, acknowledged);
                     setState(result.state);
                     setAccounts(result.balances);
                     setCommands([]);
                     setReview(null);
                     setOperation("");
+                    setDraftHistorical(false);
                     const saved = draftId;
                     setDraftId(crypto.randomUUID());
                     setNotice(
