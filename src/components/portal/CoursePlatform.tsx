@@ -26,6 +26,13 @@ import {
   type AccountSummary,
 } from "@/lib/course-platform/domain";
 import { operations, type Field } from "@/lib/course-platform/forms";
+import {
+  browserTimezone,
+  lessonInputs,
+  convertLessonInput,
+  timedActions,
+} from "@/lib/course-platform/timezones";
+import { TimezoneSelect } from "./TimezoneSelect";
 const box = "rounded-2xl border border-slate-200 bg-white p-5";
 const input = "w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900";
 const button =
@@ -50,6 +57,15 @@ export function CoursePlatform({
 }) {
   const { user } = useAuth();
   const admin = user?.role === "admin";
+  const [deviceZone, setDeviceZone] = useState("UTC");
+  const [displayZone, setDisplayZone] = useState("UTC");
+  const [inputZone, setInputZone] = useState("UTC");
+  useEffect(() => {
+    const zone = browserTimezone();
+    setDeviceZone(zone);
+    setDisplayZone(zone);
+    setInputZone(zone);
+  }, []);
   const [state, setState] = useState<State | null>(null),
     [accounts, setAccounts] = useState<AccountSummary[]>([]);
   const [courseId, setCourseId] = useState(""),
@@ -117,10 +133,12 @@ export function CoursePlatform({
       ]),
     );
     if (type === "course.edit" && cohort) Object.assign(defaults, cohort);
-    const today = localTime(new Date().toISOString(), cohort?.timezone ?? "Asia/Dubai").slice(
-      0,
-      10,
-    );
+    if (type === "course.create") defaults.timezone = deviceZone;
+    if (type === "course.timezone") defaults.timezone = cohort?.timezone ?? deviceZone;
+    const today = localTime(
+      new Date().toISOString(),
+      type === "course.create" ? deviceZone : (cohort?.timezone ?? deviceZone),
+    ).slice(0, 10);
     for (const f of next?.fields ?? [])
       if (f.type === "date" && !f.optional && !defaults[f.key]) defaults[f.key] = today;
     if (type === "plan.set" && cohort) {
@@ -144,7 +162,21 @@ export function CoursePlatform({
         until: cohort.end ? addDays(cohort.end, -0) : "",
       });
     setOperation(type);
-    setValues({ ...defaults, ...initial });
+    const nextValues = { ...defaults, ...initial };
+    if (timedActions.has(type)) {
+      setInputZone(displayZone);
+      nextValues.date = localTime(new Date().toISOString(), displayZone).slice(0, 10);
+      if (type === "session.split") {
+        nextValues.firstDate = nextValues.date;
+        nextValues.secondDate = nextValues.date;
+      }
+      if (type === "session.edit" && initial.startsAt) {
+        Object.assign(nextValues, lessonInputs(initial.startsAt, displayZone));
+      }
+      if (type === "session.edit")
+        nextValues.timezone = initial.timezone ?? cohort?.timezone ?? deviceZone;
+    }
+    setValues(nextValues);
     setReview(null);
     setReason(next?.label ?? "");
     setHistorical(false);
@@ -178,7 +210,7 @@ export function CoursePlatform({
       case "sessions":
         return inCourse(state.sessions).map((l) => ({
           id: l.id,
-          name: `${l.date} ${localTime(l.startsAt, l.timezone).slice(11)} · ${cohort?.subjects.find((x) => x.id === l.subjectId)?.name} · ${l.status}`,
+          name: `${localTime(l.startsAt, displayZone).replace("T", " ")} ${displayZone} · ${cohort?.subjects.find((x) => x.id === l.subjectId)?.name} · ${l.status}`,
         }));
       case "plan":
         return inCourse(state.plans)
@@ -228,7 +260,12 @@ export function CoursePlatform({
       if (field.type === "session" && value) {
         const l = state!.sessions.find((l) => l.id === value)!;
         if (operation === "session.edit")
-          extra = { ...l, time: localTime(l.startsAt, l.timezone).slice(11) };
+          extra = {
+            ...l,
+            ...lessonInputs(l.startsAt, inputZone),
+            offsetMinutes: "",
+            preserveInstant: false,
+          };
       }
       if (field.type === "enrollment" && value) {
         const e = state!.enrollments.find((e) => e.id === value)!;
@@ -269,6 +306,46 @@ export function CoursePlatform({
         throw new Error(`Complete ${f.label.toLowerCase()}`);
       data[f.key] = f.type === "number" ? Number(v) : v;
     }
+    if (timedActions.has(op.type)) {
+      const selectedId = data.id ?? data.ids?.[0];
+      const selected = state?.sessions.find((l) => l.id === selectedId);
+      const calendarZone = data.timezone ?? selected?.timezone ?? cohort?.timezone ?? deviceZone;
+      if (op.type === "session.split") {
+        for (const prefix of ["first", "second"]) {
+          const converted = convertLessonInput(
+            data[`${prefix}Date`],
+            data[`${prefix}Time`],
+            inputZone,
+            calendarZone,
+          );
+          data[`${prefix}Date`] = converted.date;
+          data[`${prefix}Time`] = converted.time;
+          data[`${prefix}Offset`] =
+            (Date.parse(`${converted.date}T${converted.time}:00Z`) -
+              Date.parse(converted.startsAt)) /
+            60000;
+        }
+      } else if (!data.preserveInstant) {
+        const converted = convertLessonInput(
+          data.date,
+          data.time,
+          inputZone,
+          calendarZone,
+          data.offsetMinutes,
+        );
+        data.date = converted.date;
+        data.time = converted.time;
+        // The server resolves the canonical wall time; use that instant's offset,
+        // not the input zone's offset, for a repeated local hour.
+        data.offsetMinutes =
+          (Date.parse(`${converted.date}T${converted.time}:00Z`) - Date.parse(converted.startsAt)) /
+          60000;
+      }
+      data.timezone = calendarZone;
+      if (data.preserveInstant && selected)
+        Object.assign(data, lessonInputs(selected.startsAt, calendarZone));
+    }
+    if (op.type === "plan.set") data.timezone = values.timezone ?? cohort?.timezone ?? deviceZone;
     if (data.until) data.until = addDays(data.until, 1);
     if (data.subjectNames) {
       data.subjects = data.subjectNames
@@ -283,6 +360,7 @@ export function CoursePlatform({
         date: data[`${k}Date`],
         time: data[`${k}Time`],
         minutes: data[`${k}Minutes`],
+        offsetMinutes: data[`${k}Offset`],
       }));
     }
     const selectedCurrency =
@@ -379,6 +457,24 @@ export function CoursePlatform({
             Refresh
           </button>
         </div>
+      </div>
+      <div className="flex flex-wrap items-end gap-3 rounded-xl border border-sky-100 bg-sky-50 p-4">
+        <label className="min-w-64 text-sm font-semibold">
+          Show lesson times in
+          <TimezoneSelect
+            value={displayZone}
+            onChange={setDisplayZone}
+            localZone={deviceZone}
+            label="Display timezone"
+          />
+        </label>
+        <button className={secondary} onClick={() => setDisplayZone(deviceZone)}>
+          Use my device timezone
+        </button>
+        <p className="text-sm text-slate-600">
+          Detected: {deviceZone}. Changing this view does not reschedule lessons or change billing
+          dates.
+        </p>
       </div>
       {error && (
         <div
@@ -494,6 +590,33 @@ export function CoursePlatform({
                   className="mt-5 space-y-4"
                 >
                   <p className="text-sm text-slate-500">{op.help}</p>
+                  {timedActions.has(op.type) ? (
+                    <div className="rounded-xl bg-sky-50 p-4 text-sm">
+                      <label className="block font-semibold">
+                        Enter lesson dates and times in
+                        <TimezoneSelect
+                          value={inputZone}
+                          onChange={(zone) => {
+                            setInputZone(zone);
+                            setReview(null);
+                          }}
+                          localZone={deviceZone}
+                          label="Input timezone"
+                        />
+                      </label>
+                      <p className="mt-2">
+                        Starts in your display timezone. Choose the timezone first, then enter local
+                        dates and times. The saved lesson and review are converted automatically.
+                        Changing this selection reinterprets the entered numbers.
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="rounded-xl bg-sky-50 p-3 text-sm text-sky-950">
+                      {op.type === "plan.set"
+                        ? `Weekly times, weekdays and effective dates use the schedule timezone: ${values.timezone ?? cohort?.timezone ?? deviceZone}. This keeps recurring lessons at the agreed local time through daylight-saving changes.`
+                        : `Calendar and billing dates use the cohort timezone (${cohort?.timezone ?? values.timezone ?? deviceZone}); date-only agreements are not converted between timezones.`}
+                    </p>
+                  )}
                   <a
                     href={`/guide?article=${encodeURIComponent(op.type)}`}
                     target="_blank"
@@ -518,7 +641,14 @@ export function CoursePlatform({
                           {f.optional && (
                             <span className="font-normal text-slate-400"> · optional</span>
                           )}
-                          {f.type === "participation" ? (
+                          {f.key === "timezone" ? (
+                            <TimezoneSelect
+                              value={values[f.key] ?? deviceZone}
+                              onChange={(zone) => update(f, zone)}
+                              localZone={deviceZone}
+                              label={f.label}
+                            />
+                          ) : f.type === "participation" ? (
                             <div className="mt-2 space-y-2">
                               {(values.teachers || []).map((id: string) => (
                                 <label key={id} className="flex items-center gap-2">
@@ -762,6 +892,14 @@ export function CoursePlatform({
                       </span>
                       <details className="mt-2 text-xs text-slate-600">
                         <summary className="cursor-pointer">Review entered values</summary>
+                        {timedActions.has(c.type) && (
+                          <p className="mt-2">
+                            Saved calendar times:{" "}
+                            {c.data.timezone ??
+                              state.courses.find((x) => x.id === c.courseId)?.timezone}
+                            . The combined review shows {displayZone}.
+                          </p>
+                        )}
                         <dl className="mt-2 grid gap-1">
                           {operations
                             .find((o) => o.type === c.type)
@@ -886,12 +1024,13 @@ export function CoursePlatform({
                         </td>
                         <td className="p-2">
                           {l.before
-                            ? `${localTime(l.before.startsAt, l.before.timezone)} · ${l.before.minutes}m · ${l.before.status} · ${l.before.teachers.map(name).join(", ") || "No teacher"}`
+                            ? `${localTime(l.before.startsAt, displayZone)} ${displayZone} · ${l.before.minutes}m · ${l.before.status} · ${l.before.teachers.map(name).join(", ") || "No teacher"}`
                             : "New"}
                         </td>
                         <td className="p-2">
-                          {localTime(l.after.startsAt, l.after.timezone)} · {l.after.minutes}m ·{" "}
-                          {l.after.status} · {l.after.teachers.map(name).join(", ") || "No teacher"}
+                          {localTime(l.after.startsAt, displayZone)} {displayZone} ·{" "}
+                          {l.after.minutes}m · {l.after.status} ·{" "}
+                          {l.after.teachers.map(name).join(", ") || "No teacher"}
                         </td>
                       </tr>
                     ))}
@@ -1068,10 +1207,16 @@ export function CoursePlatform({
                   {visibleSessions.map((l) => (
                     <tr key={l.id} className="border-t border-slate-100">
                       <td className="p-2">
-                        {localTime(l.startsAt, l.timezone).replace("T", " ")}
+                        {localTime(l.startsAt, displayZone).replace("T", " ")}
                         <span className="block text-xs text-slate-400">
-                          {l.timezone} · {l.minutes} min
+                          {displayZone} · {l.minutes} min
                         </span>
+                        {displayZone !== l.timezone && (
+                          <span className="block text-xs text-slate-500">
+                            Schedule: {localTime(l.startsAt, l.timezone).replace("T", " ")}{" "}
+                            {l.timezone}
+                          </span>
+                        )}
                       </td>
                       <td className="p-2">
                         {

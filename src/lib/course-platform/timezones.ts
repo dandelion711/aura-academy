@@ -1,0 +1,43 @@
+import { instantFor, localTime } from "./domain.ts";
+
+export function browserTimezone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    return "UTC";
+  }
+}
+export function timezoneChoices(...included: string[]) {
+  const intl = Intl as typeof Intl & { supportedValuesOf?: (key: string) => string[] };
+  const supported = intl.supportedValuesOf?.("timeZone") ?? [
+    "Asia/Dubai",
+    "Europe/London",
+    "Europe/Berlin",
+    "America/New_York",
+    "Asia/Kolkata",
+    "Asia/Tokyo",
+    "Australia/Sydney",
+  ];
+  return [...new Set(["UTC", ...included.filter(Boolean), ...supported])].sort();
+}
+export function lessonInputs(startsAt: string, zone: string) {
+  const local = localTime(startsAt, zone);
+  return { date: local.slice(0, 10), time: local.slice(11) };
+}
+export function convertLessonInput(
+  date: string,
+  time: string,
+  inputZone: string,
+  calendarZone: string,
+  offsetMinutes?: number,
+) {
+  const startsAt = instantFor(`${date}T${time}`, inputZone, offsetMinutes);
+  return { ...lessonInputs(startsAt, calendarZone), startsAt };
+}
+export const timedActions = new Set([
+  "session.add",
+  "session.edit",
+  "session.replace",
+  "session.split",
+  "session.merge",
+]);

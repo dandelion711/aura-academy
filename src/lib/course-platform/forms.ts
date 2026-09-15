@@ -67,7 +67,7 @@ export const operations: Operation[] = [
       { key: "name", label: "Cohort name" },
       { key: "start", label: "Beginning date", type: "date" },
       { key: "end", label: "Regular teaching ends", type: "date", optional: true },
-      { key: "timezone", label: "Timezone", value: "Asia/Dubai" },
+      { key: "timezone", label: "Timezone" },
       { key: "subjectNames", label: "Subject names (one per line)" },
     ],
   },
@@ -154,7 +154,7 @@ export const operations: Operation[] = [
       minutes,
       teachers,
       location,
-      { key: "timezone", label: "Timezone", value: "Asia/Dubai" },
+      { key: "timezone", label: "Lesson calendar timezone" },
       {
         key: "preserveInstant",
         label: "Keep the same instant when changing timezone",
@@ -570,7 +570,7 @@ operations.push({
   help: "Keep local wall time or preserve each instant explicitly. Preserving instants keeps the original recurrence timezone as its anchor; displayed dates and enrollment eligibility use the new timezone.",
   fields: [
     date,
-    { key: "timezone", label: "New timezone", value: "Asia/Dubai" },
+    { key: "timezone", label: "New timezone" },
     {
       key: "preserveInstant",
       label: "Preserve instants (keep the original recurrence anchor)",

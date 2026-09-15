@@ -27,7 +27,7 @@ const common: Record<string, string> = {
     "The first date on which regular teaching can occur. This does not itself create a lesson; the weekly timetable determines teaching days.",
   end: "The last date allowed for regular teaching. Leave blank for an open-ended plan or a lesson/minute target without a fixed cutoff. Check exceptions and purchased charges in the preview when shortening a course.",
   timezone:
-    "An IANA timezone name, for example Asia/Dubai or Europe/Berlin. Local dates and times are interpreted in this zone; use a region name rather than a fixed abbreviation such as GST.",
+    "Choose a named timezone from the list, for example Asia/Dubai or Europe/Berlin. Your device timezone is identified automatically and is the starting default for new cohorts. Existing cohorts retain their agreed timezone. For a lesson edit, this is the saved calendar timezone; enter the meeting in the separate Input timezone and the website converts it automatically.",
   from: "The first date this change applies, included in the new period. Check it explicitly: forms often start with today’s date. Changes in the past may require the historical-correction checkbox.",
   until:
     "The final included date of this period. Leave blank for no specified end. It is not the first day after the change ends.",
@@ -169,7 +169,7 @@ export const actionHelp: Record<string, ActionHelp> = {
     fields: {
       id: lessonId,
       preserveInstant:
-        "Checked: keep the exact moment and display it in the selected timezone; the entered date/time do not reschedule that instant. Unchecked: interpret the entered local date and time in the selected timezone.",
+        "Checked: keep the exact moment and display it in the selected timezone; the entered date/time do not reschedule that instant. Unchecked: interpret the entered local date and time in Input timezone, then convert to the selected lesson calendar timezone.",
       offsetMinutes:
         "Only needed when daylight-saving rollback repeats a local time. Supply the intended UTC offset in minutes (for example 120 for UTC+02:00). Leave blank for an ordinary unambiguous time. Nonexistent local times must be changed.",
       teacherMinutes:
@@ -215,12 +215,12 @@ export const actionHelp: Record<string, ActionHelp> = {
       id: lessonId,
       firstDate: "Local date for the first replacement meeting.",
       firstTime:
-        "Local start time for the first replacement meeting in the original lesson’s timezone.",
+        "Local start time for the first replacement meeting in the selected Input timezone.",
       firstMinutes:
         "Duration of the first meeting. Both positive durations must add up to the original planned duration.",
       secondDate: "Local date for the second replacement meeting.",
       secondTime:
-        "Local start time for the second replacement meeting in the original lesson’s timezone.",
+        "Local start time for the second replacement meeting in the selected Input timezone.",
       secondMinutes:
         "Duration of the second meeting. For a 60-minute original and a 30-minute first part, enter 30.",
     },
@@ -628,6 +628,41 @@ export const referenceArticles: GuideArticle[] = operations.map((op) => {
 
 export const handbookArticles: GuideArticle[] = [
   {
+    id: "timezones",
+    title: "Local times and timezones",
+    category: "Handbook",
+    summary: "Enter and view lesson times locally without changing the agreed recurring schedule.",
+    sections: [
+      {
+        title: "Automatic local display",
+        paragraphs: [
+          "The portal reads the timezone reported by your device, not your physical location or a guessed UTC offset. Show lesson times in defaults to that zone for each visit. Choose another timezone to see lessons and review tables there; Use my device timezone resets the view. This changes display only and does not reschedule classes or alter billing. If your device is set to the wrong timezone, correct the device or select the right viewing zone.",
+        ],
+      },
+      {
+        title: "Enter a one-off lesson in local time",
+        paragraphs: [
+          "Add, move, replace, split and combine lesson forms have an Input timezone selector. It starts in your chosen display timezone. Choose it first, then type dates and times as they appear on your local clock. Changing Input timezone reinterprets the existing numbers; check them again. The website converts the result to the lesson’s saved calendar timezone and stores the meeting as a UTC timestamp. Another user sees the same instant in their own timezone.",
+          "For example, September 15 at 23:30 in New York is September 16 at 07:30 in Dubai. The saved calendar date can therefore differ from the input date. Enrollment and financial dates continue to follow the saved calendar rules; they do not change because somebody views from another country. Draft values show the saved calendar timezone; the combined review shows your display timezone.",
+          "For an existing lesson, the form converts its current date and time to your input timezone before editing. Keep the same instant ignores entered rescheduling dates/times and preserves the original timestamp when changing its calendar timezone. If daylight-saving changes make a local time nonexistent, choose another time. Repeated local times require an unambiguous choice; the lesson-edit form supports an explicit input UTC offset in minutes.",
+        ],
+      },
+      {
+        title: "Recurring schedules need an anchor",
+        paragraphs: [
+          "New cohorts default to the device timezone, selected from a named-zone list. Weekly plan times and weekdays use the schedule timezone printed above the form, normally the cohort’s timezone. Enter recurring times in that named zone. This preserves Friday at 12:00 there even across daylight-saving changes; viewers elsewhere may see the class move by an hour seasonally.",
+          "Changing your display timezone never changes the weekly anchor. Use Change cohort timezone for an intentional schedule change: preserving instants keeps the original recurrence anchor; keeping local wall time changes the actual meeting moments. Review the consequences before applying. Do not change a cohort’s timezone merely because an administrator is travelling.",
+        ],
+      },
+      {
+        title: "Date-only fields stay date-only",
+        paragraphs: [
+          "Enrollment dates, price effective dates, receipt dates and closing dates describe calendar agreements, not moments in time. They are not converted when changing the viewing timezone. The form shows the applicable cohort or schedule timezone. This prevents a student’s charges changing just because the student or administrator travels.",
+        ],
+      },
+    ],
+  },
+  {
     id: "start",
     title: "Start here",
     category: "Handbook",
@@ -868,7 +903,7 @@ export const handbookArticles: GuideArticle[] = [
         title: "Dates and values",
         paragraphs: [
           "Effective from includes its date. Last included date includes its date too. Blank end dates mean ongoing where supported. Resume date is the first day back. Regular teaching ends is a cutoff for recurring teaching, not a guarantee that every exception or financial obligation vanishes.",
-          "Use local times in the named timezone and ordinary money units (5 EUR, not 500 cents). Percentages use ordinary numbers (10 means 10%). Explicit zero tuition means free; leaving a price unconfigured means unknown. Inspect defaults every time, particularly today’s effective date, Asia/Dubai timezone, AED currency, and the cancellation charge/pay checkboxes.",
+          "Use local times in the named timezone and ordinary money units (5 EUR, not 500 cents). Percentages use ordinary numbers (10 means 10%). Explicit zero tuition means free; leaving a price unconfigured means unknown. Inspect defaults every time, particularly today’s effective date, the detected or saved timezone, AED currency, and the cancellation charge/pay checkboxes.",
         ],
       },
     ],

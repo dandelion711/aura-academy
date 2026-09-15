@@ -280,7 +280,7 @@ function SystemGuide() {
             )}
             <footer className="guide-footer mt-8 border-t border-slate-200 pt-5">
               <p className="text-sm text-slate-500">
-                Reference reviewed September 14, 2026. Read the combined preview before applying any
+                Reference reviewed September 15, 2026. Read the combined preview before applying any
                 change.
               </p>
               <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-sky-700">
