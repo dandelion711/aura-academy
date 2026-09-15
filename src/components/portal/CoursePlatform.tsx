@@ -9,6 +9,7 @@ import {
   Wallet,
   Users,
   BookOpen,
+  Trash2,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthProvider";
 import {
@@ -16,8 +17,20 @@ import {
   reviewCourses,
   applyCourses,
   saveCourseDraft,
+  deleteCourseDraft,
   type Review,
 } from "@/lib/course-platform/api";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import {
   addDays,
   localTime,
@@ -854,25 +867,89 @@ export function CoursePlatform({
           {admin && state.drafts.length > 0 && (
             <div className={box}>
               <h2 className="font-semibold">Saved drafts</h2>
-              <div className="mt-2 flex flex-wrap gap-2">
+              <p className="mt-1 text-sm text-slate-500">
+                Open a draft to continue it, or delete it permanently. Applied cohort data is not
+                affected.
+              </p>
+              <div className="mt-3 grid gap-2">
                 {state.drafts.map((d) => (
-                  <button
+                  <div
                     key={d.id}
-                    className={secondary}
-                    disabled={commands.length > 0}
-                    onClick={() => {
-                      setCommands(d.commands);
-                      setDraftId(d.id);
-                      setReview(null);
-                      setNotice(
-                        d.revision === state.revision
-                          ? "Draft restored."
-                          : "Draft restored. Published data has changed; review its new impact.",
-                      );
-                    }}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3"
                   >
-                    {d.commands.length} changes · revision {d.revision}
-                  </button>
+                    <div className="min-w-0">
+                      <p className="font-semibold">
+                        {d.commands.length} {d.commands.length === 1 ? "change" : "changes"}
+                        {d.commands[0]
+                          ? ` · ${operations.find((o) => o.type === d.commands[0].type)?.label ?? d.commands[0].type}`
+                          : ""}
+                      </p>
+                      <p className="mt-1 truncate text-sm text-slate-500">
+                        {d.commands[0]?.reason || `Saved at revision ${d.revision}`}
+                      </p>
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        className={secondary}
+                        disabled={busy || commands.length > 0}
+                        onClick={() => {
+                          setCommands(d.commands);
+                          setDraftId(d.id);
+                          setReview(null);
+                          setNotice(
+                            d.revision === state.revision
+                              ? "Draft restored."
+                              : "Draft restored. Published data has changed; review its new impact.",
+                          );
+                        }}
+                      >
+                        Open draft
+                      </button>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <button
+                            className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-40"
+                            disabled={busy}
+                            aria-label={`Delete saved draft with ${d.commands.length} changes`}
+                          >
+                            <Trash2 size={16} /> Delete
+                          </button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Delete this saved draft?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              This permanently removes its {d.commands.length}{" "}
+                              {d.commands.length === 1 ? "change" : "changes"}. It does not undo or
+                              change anything already applied to cohorts, lessons, billing, or
+                              teacher payments.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Keep draft</AlertDialogCancel>
+                            <AlertDialogAction
+                              className="bg-red-700 text-white hover:bg-red-800"
+                              onClick={() =>
+                                perform(async () => {
+                                  await deleteCourseDraft(d.id);
+                                  if (draftId === d.id) {
+                                    setCommands([]);
+                                    setReview(null);
+                                    setOperation("");
+                                    setDraftId(crypto.randomUUID());
+                                  }
+                                  setNotice("Saved draft deleted. Published data was not changed.");
+                                  await refresh();
+                                })
+                              }
+                            >
+                              Delete saved draft
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </div>
+                  </div>
                 ))}
               </div>
             </div>

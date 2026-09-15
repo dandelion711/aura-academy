@@ -753,7 +753,7 @@ export const handbookArticles: GuideArticle[] = [
         title: "Draft controls",
         paragraphs: [
           "Add to draft stages the completed action. It does not apply the change. Cancel closes the current form without adding it; already staged changes remain. Your draft lists staged actions in order, possibly across cohorts. Review entered values expands a staged item; Remove draft change (×) removes only that staged item.",
-          "Save draft stores the staged actions without updating published lessons or billing. Saved drafts can be opened to resume work only when the current staged list is empty. If you already have staged changes, finish them or save them and reload before opening another draft. Unstaged form inputs are not saved. Switching pages or reloading can lose unsaved work. A saved draft is not a reservation of the current data.",
+          "Save draft stores the staged actions without updating published lessons or billing. Saved drafts can be opened to resume work only when the current staged list is empty. Delete opens a confirmation and permanently removes that saved draft; it does not undo or change applied cohort data. If the deleted draft is currently open, its working changes are cleared too. If you already have other staged changes, finish them or save them and reload before opening another draft. Unstaged form inputs are not saved. Switching pages or reloading can lose unsaved work. A saved draft is not a reservation of the current data.",
         ],
       },
       {

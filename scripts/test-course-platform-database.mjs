@@ -103,6 +103,9 @@ select is(public.course_platform_snapshot()->'courses'->0->>'name','Integration 
 select public.course_platform_draft('${admin}','draft',1,'[]');
 select is((public.course_platform_snapshot()->>'revision')::integer,1,'Draft does not change published revision');
 select is((select count(*)::integer from private.course_platform_records where kind='drafts'),1,'Draft persists independently');
+select public.course_platform_draft('${admin}','draft',1,'[]',true);
+select is((select count(*)::integer from private.course_platform_records where kind='drafts'),0,'Draft deletion removes the saved draft');
+select is((public.course_platform_snapshot()->>'revision')::integer,1,'Draft deletion does not change published revision');
 select set_config('request.jwt.claim.sub','${admin}',true);
 set local role authenticated;
 select throws_ok('select public.course_platform_snapshot()','42501','permission denied for function course_platform_snapshot','Client cannot read the private unfiltered snapshot');

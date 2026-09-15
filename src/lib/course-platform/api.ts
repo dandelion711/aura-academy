@@ -40,3 +40,7 @@ export async function applyCourses(
 export async function saveCourseDraft(id: string, commands: Command[], remove = false) {
   return call({ action: "draft", id, commands, remove });
 }
+
+export async function deleteCourseDraft(id: string) {
+  return call({ action: "draft", id, commands: [], remove: true });
+}
