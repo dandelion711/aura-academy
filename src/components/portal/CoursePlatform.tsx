@@ -46,7 +46,11 @@ import {
   timedActions,
 } from "@/lib/course-platform/timezones";
 import { TimezoneSelect } from "./TimezoneSelect";
-import { prepareDraftCommands } from "@/lib/course-platform/drafts";
+import {
+  isHistoricalCorrectionError,
+  prepareDraftCommands,
+  removeHistoricalCorrections,
+} from "@/lib/course-platform/drafts";
 const box = "rounded-2xl border border-slate-200 bg-white p-5";
 const input = "w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900";
 const button =
@@ -87,9 +91,9 @@ export function CoursePlatform({
     [values, setValues] = useState<Record<string, any>>({});
   const [commands, setCommands] = useState<Command[]>([]),
     [draftId, setDraftId] = useState<string>(() => crypto.randomUUID());
-  const [reason, setReason] = useState(""),
-    [historical, setHistorical] = useState(false);
-  const [draftHistorical, setDraftHistorical] = useState(false);
+  const [reason, setReason] = useState("");
+  const [historicalPrompt, setHistoricalPrompt] = useState(false),
+    [historicalApproved, setHistoricalApproved] = useState(false);
   const [review, setReview] = useState<Review | null>(null),
     [acknowledged, setAcknowledged] = useState(false);
   const [busy, setBusy] = useState(false),
@@ -133,6 +137,25 @@ export function CoursePlatform({
       setError(e instanceof Error ? e.message : "Unable to save");
     } finally {
       setBusy(false);
+    }
+  };
+  const reviewDraft = async (allowHistoricalCorrections = false) => {
+    try {
+      const nextReview = await reviewCourses(
+        prepareDraftCommands(commands, allowHistoricalCorrections),
+      );
+      setReview(nextReview);
+      setHistoricalApproved(allowHistoricalCorrections);
+      setHistoricalPrompt(false);
+      setAcknowledged(false);
+    } catch (e) {
+      if (!allowHistoricalCorrections && isHistoricalCorrectionError(e)) {
+        setReview(null);
+        setHistoricalApproved(false);
+        setHistoricalPrompt(true);
+        return;
+      }
+      throw e;
     }
   };
   const people = [...directory, ...students, ...teachers];
@@ -193,8 +216,9 @@ export function CoursePlatform({
     }
     setValues(nextValues);
     setReview(null);
+    setHistoricalApproved(false);
+    setHistoricalPrompt(false);
     setReason(next?.label ?? "");
-    setHistorical(false);
   };
   const options = (f: Field): { id: string; name: string }[] => {
     if (!state) return [];
@@ -418,7 +442,6 @@ export function CoursePlatform({
       data.teacherMinutes = Object.fromEntries(
         Object.entries(data.teacherMinutes).filter(([id]) => data.teachers.includes(id)),
       );
-    if (historical) data.historical = true;
     const command: Command = {
       id: crypto.randomUUID(),
       type: op.type === "receipt.shared" ? "receipt.record" : op.type,
@@ -429,6 +452,8 @@ export function CoursePlatform({
     setCommands((list) => [...list, command]);
     setOperation("");
     setReview(null);
+    setHistoricalApproved(false);
+    setHistoricalPrompt(false);
     setNotice("Change added to your draft. Review the combined impact before saving.");
   };
   const visibleSessions =
@@ -845,14 +870,6 @@ export function CoursePlatform({
                       required
                     />
                   </label>
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={historical}
-                      onChange={(e) => setHistorical(e.target.checked)}
-                    />
-                    Allow this change to correct past records
-                  </label>
                   <div className="flex gap-2">
                     <button className={button} disabled={busy}>
                       Add to draft
@@ -895,9 +912,10 @@ export function CoursePlatform({
                         className={secondary}
                         disabled={busy || commands.length > 0}
                         onClick={() => {
-                          setCommands(d.commands);
+                          setCommands(removeHistoricalCorrections(d.commands));
                           setDraftId(d.id);
-                          setDraftHistorical(false);
+                          setHistoricalApproved(false);
+                          setHistoricalPrompt(false);
                           setReview(null);
                           setNotice(
                             d.revision === state.revision
@@ -939,7 +957,8 @@ export function CoursePlatform({
                                     setCommands([]);
                                     setReview(null);
                                     setOperation("");
-                                    setDraftHistorical(false);
+                                    setHistoricalApproved(false);
+                                    setHistoricalPrompt(false);
                                     setDraftId(crypto.randomUUID());
                                   }
                                   setNotice("Saved draft deleted. Published data was not changed.");
@@ -1042,7 +1061,8 @@ export function CoursePlatform({
                       onClick={() => {
                         const remaining = commands.filter((x) => x.id !== c.id);
                         setCommands(remaining);
-                        if (!remaining.length) setDraftHistorical(false);
+                        setHistoricalApproved(false);
+                        setHistoricalPrompt(false);
                         setReview(null);
                       }}
                     >
@@ -1052,35 +1072,13 @@ export function CoursePlatform({
                 ))}
               </ol>
               <div className="space-y-3">
-                <label className="flex max-w-xl items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
-                  <input
-                    className="mt-1"
-                    type="checkbox"
-                    checked={draftHistorical}
-                    onChange={(e) => {
-                      setDraftHistorical(e.target.checked);
-                      setReview(null);
-                    }}
-                  />
-                  <span>
-                    <strong>Allow past-record corrections for this entire draft</strong>
-                    <span className="mt-1 block font-normal">
-                      Use this when a restored draft contains past dates or started lessons. It
-                      allows historical recalculation but does not bypass closed periods, conflicts,
-                      financial safeguards, or the final review.
-                    </span>
-                  </span>
-                </label>
                 <div className="flex flex-wrap gap-2">
                   <button
                     className={secondary}
                     disabled={busy || !admin}
                     onClick={() =>
                       perform(async () => {
-                        await saveCourseDraft(
-                          draftId,
-                          prepareDraftCommands(commands, draftHistorical),
-                        );
+                        await saveCourseDraft(draftId, removeHistoricalCorrections(commands));
                         setNotice("Draft saved. Published lessons and billing are unchanged.");
                         await refresh();
                       })
@@ -1092,14 +1090,7 @@ export function CoursePlatform({
                   <button
                     className={button}
                     disabled={busy}
-                    onClick={() =>
-                      perform(async () => {
-                        setReview(
-                          await reviewCourses(prepareDraftCommands(commands, draftHistorical)),
-                        );
-                        setAcknowledged(false);
-                      })
-                    }
+                    onClick={() => perform(() => reviewDraft(false))}
                   >
                     Review combined impact
                     <ArrowRight size={16} />
@@ -1111,6 +1102,12 @@ export function CoursePlatform({
           {review && (
             <div className={`${box} space-y-4`}>
               <h2 className="text-lg font-bold">Review before applying</h2>
+              {historicalApproved && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+                  Historical correction approved for this review. Check the past lesson, attendance,
+                  student charge, and teacher earning effects below before applying.
+                </div>
+              )}
               <p className="text-sm text-slate-500">
                 {review.lessons.length} lesson changes. Financial amounts stay separated by student,
                 cohort, and currency.
@@ -1225,14 +1222,15 @@ export function CoursePlatform({
                 disabled={busy || (review.issues.length > 0 && !acknowledged)}
                 onClick={() =>
                   perform(async () => {
-                    const reviewedCommands = prepareDraftCommands(commands, draftHistorical);
+                    const reviewedCommands = prepareDraftCommands(commands, historicalApproved);
                     const result = await applyCourses(reviewedCommands, review.token, acknowledged);
                     setState(result.state);
                     setAccounts(result.balances);
                     setCommands([]);
                     setReview(null);
                     setOperation("");
-                    setDraftHistorical(false);
+                    setHistoricalApproved(false);
+                    setHistoricalPrompt(false);
                     const saved = draftId;
                     setDraftId(crypto.randomUUID());
                     setNotice(
@@ -1249,7 +1247,9 @@ export function CoursePlatform({
                   })
                 }
               >
-                Apply reviewed changes
+                {historicalApproved
+                  ? "Apply reviewed historical changes"
+                  : "Apply reviewed changes"}
               </button>
             </div>
           )}
@@ -1429,6 +1429,29 @@ export function CoursePlatform({
           )}
         </>
       )}
+      <AlertDialog open={historicalPrompt} onOpenChange={setHistoricalPrompt}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>This draft changes past records</AlertDialogTitle>
+            <AlertDialogDescription>
+              One or more dates are in the past, or a lesson has already started. Continuing can
+              recalculate past lessons, attendance, student charges, and teacher earnings. Closed
+              financial periods and all other safeguards still apply. Do you agree to review this
+              draft as a historical correction?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-amber-700 text-white hover:bg-amber-800"
+              disabled={busy}
+              onClick={() => perform(() => reviewDraft(true))}
+            >
+              I agree — review historical changes
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -223,7 +223,8 @@ function SystemGuide() {
               <section className="mt-8">
                 <h3 className="text-xl font-bold">Fields and choices</h3>
                 <p className="mt-2 text-sm leading-6 text-slate-500">
-                  All actions also include Reason and the historical-correction checkbox.{" "}
+                  All actions also include Reason. Historical correction confirmation appears only
+                  when combined review detects a past date or started lesson.{" "}
                   <Link
                     to="/guide"
                     search={{ article: "review" }}

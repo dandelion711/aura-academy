@@ -157,8 +157,9 @@ record preservation, teacher/student visibility, and excused attendance allocati
 Admins manage schedule history in **Cohorts → Schedule**. Add a weekly series with an explicit
 beginning date, then choose **From this date onward**, **For a date range**, or **This lesson only**
 when editing it. Review the before/after times, durations, teachers, existing billing exposure,
-and overlap warnings before saving. A reason is required. Past corrections require the explicit
-historical-correction checkbox. A new weekly series does not inherit the cohort's entire history.
+and overlap warnings before saving. A reason is required. When review detects a past correction, it
+shows a warning and requires explicit agreement before generating the historically authorized
+impact preview. A new weekly series does not inherit the cohort's entire history.
 
 Bounded changes resume the previous plan afterward. Pause a series for a holiday range or end it
 from a date; neither operation deletes attendance, homework, or payment receipts. A later change

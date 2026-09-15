@@ -28,7 +28,7 @@ const common: Record<string, string> = {
   end: "The last date allowed for regular teaching. Leave blank for an open-ended plan or a lesson/minute target without a fixed cutoff. Check exceptions and purchased charges in the preview when shortening a course.",
   timezone:
     "Choose a named timezone from the list, for example Asia/Dubai or Europe/Berlin. Your device timezone is identified automatically and is the starting default for new cohorts. Existing cohorts retain their agreed timezone. For a lesson edit, this is the saved calendar timezone; enter the meeting in the separate Input timezone and the website converts it automatically.",
-  from: "The first date this change applies, included in the new period. Check it explicitly: forms often start with today’s date. Changes in the past may require the historical-correction checkbox.",
+  from: "The first date this change applies, included in the new period. Check it explicitly: forms often start with today’s date. A past date triggers a historical-correction warning during combined review.",
   until:
     "The final included date of this period. Leave blank for no specified end. It is not the first day after the change ends.",
   subjectId:
@@ -715,7 +715,7 @@ export const handbookArticles: GuideArticle[] = [
           "Use Set cohort tuition or an override with student and subject blank for the default. Choose the actual currency, purchase model and amount. Add any student-specific exceptions explicitly. For €5 per lesson: EUR, lesson, 5, discounts 0.",
           "Use Set teacher compensation for each teacher with its effective dates. For €5 per lesson: EUR, lesson, 5, minimum 0, extra 0. Assignment to the timetable and compensation are separate steps.",
           "Add resources if needed and apply them before selecting them in a timetable. Use Add or change weekly timetable for each distinct time/subject/teacher pattern. Select the weekdays, local time, minutes, teacher(s), repeat interval and anchor date. Blank existing series adds a series; selecting a series changes it.",
-          "Review and apply this configuration while the cohort remains draft. Then use the saved lesson selectors to record known cancellations, makeups or one-off edits. For a cancellation without charge or pay, uncheck both financial checkboxes. If dates are already in the past, explicitly review each change as a historical correction.",
+          "Review and apply this configuration while the cohort remains draft. Then use the saved lesson selectors to record known cancellations, makeups or one-off edits. For a cancellation without charge or pay, uncheck both financial checkboxes. If dates are already in the past, read and accept the historical-correction warning when the combined review detects them.",
           "Preview the resulting dates, total non-cancelled meetings or minutes, enrollment, student coverage and teacher costs. The Lessons count includes cancelled records: count the teaching meetings, not just all table rows. Apply any corrections.",
           "Finally choose Publish, archive, or reopen → active. Review and apply. Verify that the active cohort shows the intended timetable and prices. Record actual deposits/payments separately; setting a price does not mean it has been paid.",
         ],
@@ -746,7 +746,7 @@ export const handbookArticles: GuideArticle[] = [
         title: "Fields shared by every action",
         paragraphs: [
           "Reason is required, up to 1,000 characters. Write the real business reason and any document reference, such as ‘Family holiday agreed by email; student free, teacher still payable.’ The form pre-fills the action label; make it useful for later review.",
-          "Allow this change to correct past records authorizes one backdated or already-started teaching change. Check it only after checking past attendance and finance effects. It does not override closed-period protection or automatically make an invalid change acceptable.",
+          "Historical correction confirmation is not shown during normal entry. If Review combined impact detects a past effective date or an already-started lesson, a warning dialog explains the possible effects and asks whether to continue. Cancelling leaves the draft unchanged.",
         ],
       },
       {
@@ -754,7 +754,7 @@ export const handbookArticles: GuideArticle[] = [
         paragraphs: [
           "Add to draft stages the completed action. It does not apply the change. Cancel closes the current form without adding it; already staged changes remain. Your draft lists staged actions in order, possibly across cohorts. Review entered values expands a staged item; Remove draft change (×) removes only that staged item.",
           "Save draft stores the staged actions without updating published lessons or billing. Saved drafts can be opened to resume work only when the current staged list is empty. Delete opens a confirmation and permanently removes that saved draft; it does not undo or change applied cohort data. If the deleted draft is currently open, its working changes are cleared too. If you already have other staged changes, finish them or save them and reload before opening another draft. Unstaged form inputs are not saved. Switching pages or reloading can lose unsaved work. A saved draft is not a reservation of the current data.",
-          "Allow past-record corrections for this entire draft is available beside the review controls. Use it after opening a saved draft when preview reports ‘Review this as a historical correction’ or a lesson has already started. It marks all cohort changes in that review as intentional historical corrections. Changing it clears the old preview, so review again before applying. It cannot alter a closed financial period or bypass conflicts and financial safeguards.",
+          "When the historical-correction warning appears, agreeing retries the combined preview with the staged cohort changes marked as intentional corrections. Review the resulting past lesson, attendance, student-charge and teacher-earning effects before applying. The confirmation cannot alter a closed financial period or bypass conflicts, financial checks or the final review.",
         ],
       },
       {
@@ -861,7 +861,7 @@ export const handbookArticles: GuideArticle[] = [
         title: "Conflicts and date errors",
         paragraphs: [
           "For teacher, student or resource conflicts, inspect the actual start/end times and timezone of both meetings, including preparation buffers. Select another time or resource and review again. Nonexistent daylight-saving times require another local time; repeated times may require an explicit UTC offset for a one-off lesson.",
-          "Historical correction required: confirm that the past date is intentional and tick the historical checkbox. Closed-period rejection: do not try to backdate around it; use a current adjustment/correction. Overlapping temporary plans or enrollment pauses must be resolved before adding another overlapping period.",
+          "Historical correction required: select Review combined impact, read the warning dialog and agree only when the past date is intentional. The system then shows a historically authorized preview for final review. Closed-period rejection: do not try to backdate around it; use a current adjustment/correction. Overlapping temporary plans or enrollment pauses must be resolved before adding another overlapping period.",
         ],
       },
       {
