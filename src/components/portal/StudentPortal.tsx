@@ -1,6 +1,6 @@
 import { CourseBilling } from "./CoursePortalFinance";
 import { loadCourses } from "@/lib/course-platform/api";
-import { integrateStudent } from "@/lib/course-platform/portal-adapter";
+import { integrateStudent, localDateKey } from "@/lib/course-platform/portal-adapter";
 import { BillingTotals, LessonCoverageList } from "./StudentBillingDetails";
 import { MonthlyReports } from "./MonthlyReports";
 import { usePortalLocation } from "@/hooks/use-portal-location";
@@ -8,6 +8,7 @@ import { useNotifications } from "@/context/NotificationProvider";
 import { useEffect, useMemo, useState } from "react";
 import {
   Award,
+  ArrowLeft,
   Bell,
   BookOpenCheck,
   CalendarDays,
@@ -29,6 +30,7 @@ import {
   demoMonthlyClasswork,
   demoStudents,
   type AttendanceStatus,
+  type LessonAttendanceRecord,
 } from "@/lib/portal-data";
 import { loadStudentData, type StudentLesson, type StudentPortalData } from "@/lib/portal-api";
 import {
@@ -74,6 +76,18 @@ const attendanceMixConfig = {
   absent: { label: "Absent", color: "#ef4444" },
   excused: { label: "Excused", color: "#38bdf8" },
 } satisfies ChartConfig;
+
+function attendanceLabel(
+  row: Pick<LessonAttendanceRecord, "lessonStatus" | "startsAt" | "status">,
+) {
+  if (row.lessonStatus === "cancelled") return "Cancelled";
+  return row.status ?? (Date.parse(row.startsAt) > Date.now() ? "Scheduled" : "Not marked");
+}
+
+function attendanceTone(row: Pick<LessonAttendanceRecord, "lessonStatus" | "status">) {
+  if (row.lessonStatus === "cancelled") return "bg-slate-200 text-slate-700";
+  return row.status ? statusStyle[row.status] : "bg-sky-50 text-sky-700";
+}
 
 function Header({ eyebrow, title, body }: { eyebrow: string; title: string; body?: string }) {
   return (
@@ -430,6 +444,7 @@ function ScheduleView({ lessons }: { lessons: StudentLesson[] }) {
 }
 
 function AttendanceView({ data }: { data: StudentPortalData }) {
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const lessonsById = new Map(data.lessons.map((lesson) => [lesson.id, lesson]));
   const attendanceLessonIds = new Set(data.attendanceRecords.map((row) => row.lessonId));
   const rows = [
@@ -468,6 +483,11 @@ function AttendanceView({ data }: { data: StudentPortalData }) {
     count: counts[status],
   }));
   const chartData = mix.filter((item) => item.count > 0);
+  const selectedRows = selectedDate
+    ? rows
+        .filter((row) => localDateKey(row.startsAt) === selectedDate)
+        .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+    : [];
   return (
     <>
       <Header
@@ -479,6 +499,8 @@ function AttendanceView({ data }: { data: StudentPortalData }) {
         <Tile>
           <p className="mb-5 text-sm font-semibold">Attendance calendar</p>
           <AttendanceCalendar
+            selectedDate={selectedDate}
+            onDateSelect={setSelectedDate}
             entries={rows.map((row) => ({
               date: row.startsAt,
               status:
@@ -496,88 +518,150 @@ function AttendanceView({ data }: { data: StudentPortalData }) {
           />
         </Tile>
         <Tile>
-          <p className="text-sm font-semibold">Attendance mix</p>
-          <p className="mt-1 text-xs text-slate-400">Based on {marked.length} marked lessons.</p>
-          {chartData.length ? (
+          {selectedDate ? (
             <>
-              <div className="relative isolate mx-auto mt-4 max-w-52">
-                <ChartContainer
-                  config={attendanceMixConfig}
-                  className="relative z-10 mx-auto aspect-square h-52 w-full"
-                  role="img"
-                  aria-label={`Attendance mix: ${mix
-                    .map((item) => `${item.count} ${item.status}`)
-                    .join(", ")}`}
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setSelectedDate(null)}
+                  aria-label="Back to attendance mix"
+                  title="Back to attendance mix"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/70 text-slate-600 transition hover:bg-white hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
                 >
-                  <PieChart>
-                    <ChartTooltip
-                      cursor={false}
-                      wrapperStyle={{ zIndex: 30 }}
-                      content={
-                        <ChartTooltipContent
-                          hideLabel
-                          nameKey="status"
-                          className="!bg-white shadow-xl"
-                        />
-                      }
-                    />
-                    <Pie
-                      data={chartData}
-                      dataKey="count"
-                      nameKey="status"
-                      innerRadius={52}
-                      outerRadius={78}
-                      paddingAngle={3}
-                      strokeWidth={0}
-                    >
-                      {chartData.map((item) => (
-                        <Cell
-                          key={item.status}
-                          fill={attendanceMixConfig[item.status].color}
-                          className="outline-none"
-                        />
-                      ))}
-                    </Pie>
-                  </PieChart>
-                </ChartContainer>
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 z-0 flex flex-col items-center justify-center"
-                >
-                  <span className="font-serif text-3xl text-slate-900">{marked.length}</span>
-                  <span className="text-[10px] uppercase tracking-wider text-slate-400">
-                    Marked
-                  </span>
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <div>
+                  <p className="font-serif text-xl text-slate-900">
+                    {formatDate(selectedDate, {
+                      weekday: "long",
+                      day: "numeric",
+                      month: "long",
+                    })}
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-400">
+                    {selectedRows.length} lesson{selectedRows.length === 1 ? "" : "s"}
+                  </p>
                 </div>
               </div>
-              <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2">
-                {mix.map((item) => (
+              <div className="mt-5 divide-y divide-slate-100">
+                {selectedRows.map((row) => (
                   <div
-                    key={item.status}
-                    className="flex items-center justify-between gap-3 text-xs"
+                    key={row.lessonId}
+                    className="flex items-start justify-between gap-4 py-4 first:pt-1 last:pb-0"
                   >
-                    <span className="flex items-center gap-2 capitalize text-slate-500">
-                      <span
-                        className="h-2.5 w-2.5 rounded-full"
-                        style={{ backgroundColor: attendanceMixConfig[item.status].color }}
-                      />
-                      {item.status}
+                    <div>
+                      <p className="text-sm font-semibold text-slate-800">{row.lessonTitle}</p>
+                      <p className="mt-1 text-xs text-slate-400">
+                        {new Date(row.startsAt).toLocaleTimeString("en-GB", {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                        <span aria-hidden="true"> · </span>
+                        {row.className}
+                      </p>
+                    </div>
+                    <span
+                      className={[
+                        "shrink-0 rounded-full px-3 py-1 text-[10px] font-semibold uppercase",
+                        attendanceTone(row),
+                      ].join(" ")}
+                    >
+                      {attendanceLabel(row)}
                     </span>
-                    <span className="font-semibold tabular-nums text-slate-800">{item.count}</span>
                   </div>
                 ))}
               </div>
             </>
           ) : (
-            <div className="mt-6 flex min-h-52 items-center justify-center rounded-2xl bg-white/50 px-6 text-center">
-              <div>
-                <CheckCircle2 className="mx-auto h-7 w-7 text-slate-300" />
-                <p className="mt-3 text-sm font-medium text-slate-600">No attendance yet</p>
-                <p className="mt-1 text-xs leading-5 text-slate-400">
-                  The chart will appear after a lesson is marked.
-                </p>
-              </div>
-            </div>
+            <>
+              <p className="text-sm font-semibold">Attendance mix</p>
+              <p className="mt-1 text-xs text-slate-400">
+                Based on {marked.length} marked lessons.
+              </p>
+              {chartData.length ? (
+                <>
+                  <div className="relative isolate mx-auto mt-4 max-w-52">
+                    <ChartContainer
+                      config={attendanceMixConfig}
+                      className="relative z-10 mx-auto aspect-square h-52 w-full"
+                      role="img"
+                      aria-label={`Attendance mix: ${mix
+                        .map((item) => `${item.count} ${item.status}`)
+                        .join(", ")}`}
+                    >
+                      <PieChart>
+                        <ChartTooltip
+                          cursor={false}
+                          wrapperStyle={{ zIndex: 30 }}
+                          content={
+                            <ChartTooltipContent
+                              hideLabel
+                              nameKey="status"
+                              className="!bg-white shadow-xl"
+                            />
+                          }
+                        />
+                        <Pie
+                          data={chartData}
+                          dataKey="count"
+                          nameKey="status"
+                          innerRadius={52}
+                          outerRadius={78}
+                          paddingAngle={3}
+                          strokeWidth={0}
+                        >
+                          {chartData.map((item) => (
+                            <Cell
+                              key={item.status}
+                              fill={attendanceMixConfig[item.status].color}
+                              className="outline-none"
+                            />
+                          ))}
+                        </Pie>
+                      </PieChart>
+                    </ChartContainer>
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 z-0 flex flex-col items-center justify-center"
+                    >
+                      <span className="font-serif text-3xl text-slate-900">{marked.length}</span>
+                      <span className="text-[10px] uppercase tracking-wider text-slate-400">
+                        Marked
+                      </span>
+                    </div>
+                  </div>
+                  <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2">
+                    {mix.map((item) => (
+                      <div
+                        key={item.status}
+                        className="flex items-center justify-between gap-3 text-xs"
+                      >
+                        <span className="flex items-center gap-2 capitalize text-slate-500">
+                          <span
+                            className="h-2.5 w-2.5 rounded-full"
+                            style={{ backgroundColor: attendanceMixConfig[item.status].color }}
+                          />
+                          {item.status}
+                        </span>
+                        <span className="font-semibold tabular-nums text-slate-800">
+                          {item.count}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <div className="mt-6 flex min-h-52 items-center justify-center rounded-2xl bg-white/50 px-6 text-center">
+                  <div>
+                    <CheckCircle2 className="mx-auto h-7 w-7 text-slate-300" />
+                    <p className="mt-3 text-sm font-medium text-slate-600">No attendance yet</p>
+                    <p className="mt-1 text-xs leading-5 text-slate-400">
+                      The chart will appear after a lesson is marked.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </Tile>
       </div>
