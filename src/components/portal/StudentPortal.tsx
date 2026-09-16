@@ -416,8 +416,35 @@ function ScheduleView({ lessons }: { lessons: StudentLesson[] }) {
 }
 
 function AttendanceView({ data }: { data: StudentPortalData }) {
-  const rows = data.attendanceRecords;
-  const marked = rows.filter((row) => row.status && Date.parse(row.startsAt) <= Date.now());
+  const lessonsById = new Map(data.lessons.map((lesson) => [lesson.id, lesson]));
+  const attendanceLessonIds = new Set(data.attendanceRecords.map((row) => row.lessonId));
+  const rows = [
+    ...data.attendanceRecords.map((row) => ({
+      ...row,
+      lessonStatus: row.lessonStatus ?? lessonsById.get(row.lessonId)?.status,
+    })),
+    // The relational attendance register intentionally omits cancelled lessons.
+    // Rehydrate those rows from the student's visible lesson history.
+    ...data.lessons
+      .filter((lesson) => lesson.status === "cancelled" && !attendanceLessonIds.has(lesson.id))
+      .map((lesson) => ({
+        lessonId: lesson.id,
+        classId: lesson.classId,
+        className: lesson.className,
+        level: data.classes.find((cohort) => cohort.id === lesson.classId)?.level ?? "",
+        lessonTitle: lesson.title,
+        startsAt: lesson.startsAt,
+        durationMinutes: lesson.durationMinutes,
+        studentId: "",
+        studentName: "",
+        lessonStatus: "cancelled" as const,
+        status: null,
+      })),
+  ];
+  const marked = rows.filter(
+    (row) =>
+      row.lessonStatus !== "cancelled" && row.status && Date.parse(row.startsAt) <= Date.now(),
+  );
   const counts = marked.reduce<Record<AttendanceStatus, number>>(
     (acc, row) => ({ ...acc, [row.status!]: acc[row.status!] + 1 }),
     { present: 0, late: 0, absent: 0, excused: 0 },
@@ -436,8 +463,16 @@ function AttendanceView({ data }: { data: StudentPortalData }) {
             entries={rows.map((row) => ({
               date: row.startsAt,
               status:
-                row.status ?? (Date.parse(row.startsAt) > Date.now() ? "scheduled" : "neutral"),
-              label: `${row.lessonTitle} · ${row.status ?? (Date.parse(row.startsAt) > Date.now() ? "Scheduled" : "Not marked")}`,
+                row.lessonStatus === "cancelled"
+                  ? "cancelled"
+                  : (row.status ??
+                    (Date.parse(row.startsAt) > Date.now() ? "scheduled" : "neutral")),
+              label: `${row.lessonTitle} · ${
+                row.lessonStatus === "cancelled"
+                  ? "Cancelled"
+                  : (row.status ??
+                    (Date.parse(row.startsAt) > Date.now() ? "Scheduled" : "Not marked"))
+              }`,
             }))}
           />
         </Tile>
@@ -474,10 +509,18 @@ function AttendanceView({ data }: { data: StudentPortalData }) {
                   {row.className} · {row.lessonTitle}
                 </span>
                 <span
-                  className={`rounded-full px-3 py-1 text-[10px] font-semibold uppercase ${row.status ? statusStyle[row.status] : "bg-sky-50 text-sky-700"}`}
+                  className={`rounded-full px-3 py-1 text-[10px] font-semibold uppercase ${
+                    row.lessonStatus === "cancelled"
+                      ? "bg-slate-200 text-slate-700"
+                      : row.status
+                        ? statusStyle[row.status]
+                        : "bg-sky-50 text-sky-700"
+                  }`}
                 >
-                  {row.status ??
-                    (Date.parse(row.startsAt) > Date.now() ? "Scheduled" : "Not marked")}
+                  {row.lessonStatus === "cancelled"
+                    ? "Cancelled"
+                    : (row.status ??
+                      (Date.parse(row.startsAt) > Date.now() ? "Scheduled" : "Not marked"))}
                 </span>
               </div>
             ))}

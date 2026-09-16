@@ -83,7 +83,7 @@ test("Portal lessons and attendance respect each learner's join, pause and leave
   assert.equal(portalClasses(snapshot)[0].subjects[0].id, snapshot.identities["course/s"]);
   assert.equal(portalClasses(snapshot)[0].subjects[0].scheduleSlots.length, 0);
 });
-test("Cancelled lessons stay in schedule history but disappear from homework and attendance", () => {
+test("Cancelled lessons stay in student schedule and attendance history but disappear from homework", () => {
   const snapshot = fixture();
   const lesson = snapshot.state.sessions.find((l) => l.date === "2026-10-12")!;
   lesson.status = "cancelled";
@@ -103,7 +103,13 @@ test("Cancelled lessons stay in schedule history but disappear from homework and
   } as unknown as StudentPortalData;
   const adapted = integrateStudent(data, snapshot, "student");
   assert.equal(adapted.lessons.length, 2);
-  assert.equal(adapted.attendanceRecords.length, 1);
+  assert.equal(adapted.attendanceRecords.length, 2);
+  assert.equal(
+    adapted.attendanceRecords.find((record) => record.lessonId === snapshot.identities[lesson.id])
+      ?.lessonStatus,
+    "cancelled",
+  );
+  assert.equal(portalAttendance(snapshot).length, 1);
   assert.equal(adapted.homeworkRecords.length, 0);
   assert.equal(adapted.courses, snapshot);
 });

@@ -6,6 +6,7 @@ import type { AttendanceStatus } from "@/lib/portal-data";
 export type CalendarAttendanceStatus =
   | AttendanceStatus
   | "scheduled"
+  | "cancelled"
   | "complete"
   | "incomplete"
   | "neutral";
@@ -18,6 +19,7 @@ export type CalendarAttendanceEntry = {
 
 const statusTone: Record<CalendarAttendanceStatus, string> = {
   scheduled: "border border-sky-200 bg-sky-50 text-sky-700",
+  cancelled: "bg-slate-500 text-white",
   present: "bg-emerald-500 text-white",
   late: "bg-amber-400 text-white",
   absent: "bg-red-500 text-white",
@@ -29,6 +31,7 @@ const statusTone: Record<CalendarAttendanceStatus, string> = {
 
 const statusDot: Record<CalendarAttendanceStatus, string> = {
   scheduled: "bg-sky-200",
+  cancelled: "bg-slate-500",
   present: "bg-emerald-500",
   late: "bg-amber-400",
   absent: "bg-red-500",
@@ -98,7 +101,14 @@ export function AttendanceCalendar({
   });
   const legend =
     mode === "student"
-      ? (["present", "late", "absent", "excused", "scheduled"] as CalendarAttendanceStatus[])
+      ? ([
+          "present",
+          "late",
+          "absent",
+          "excused",
+          "scheduled",
+          "cancelled",
+        ] as CalendarAttendanceStatus[])
       : mode === "homework"
         ? (["complete", "incomplete", "neutral", "scheduled"] as CalendarAttendanceStatus[])
         : (["complete", "incomplete", "scheduled"] as CalendarAttendanceStatus[]);
@@ -136,6 +146,7 @@ export function AttendanceCalendar({
           const key = dateKey(day);
           const dayEntries = entriesByDate.get(key) ?? [];
           const primary =
+            dayEntries.find((entry) => entry.status === "cancelled") ??
             dayEntries.find((entry) => entry.status === "incomplete") ?? dayEntries[0];
           const inMonth = day.getMonth() === month.getMonth();
           return (

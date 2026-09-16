@@ -95,35 +95,45 @@ export function portalAttendance(
   snapshot: CoursePortalSnapshot,
   studentId?: string,
 ): LessonAttendanceRecord[] {
-  return snapshot.state.sessions
-    .filter((l) => l.status !== "cancelled")
-    .flatMap((l) => {
-      const c = snapshot.state.courses.find((c) => c.id === l.courseId)!;
-      const students = [
-        ...new Set(
-          snapshot.state.enrollments
-            .filter(
-              (e) =>
-                e.courseId === c.id &&
-                (!studentId || e.studentId === studentId) &&
-                participates(snapshot.state, e.studentId, l),
-            )
-            .map((e) => e.studentId),
-        ),
-      ];
-      return students.map((id) => ({
-        lessonId: portalId(snapshot, l.id),
-        classId: portalId(snapshot, c.id),
-        className: c.name,
-        level: c.level ?? "",
-        lessonTitle: c.subjects.find((sub) => sub.id === l.subjectId)?.name ?? "Lesson",
-        startsAt: l.startsAt,
-        durationMinutes: l.minutes,
-        studentId: id,
-        studentName: snapshot.people?.find((p) => p.id === id)?.name ?? "Student",
-        status: l.attendance?.[id]?.status ?? null,
-      }));
-    });
+  // Cancelled lessons remain useful history for a student, but must not be
+  // presented to staff as registers that can still be marked.
+  const sessions = snapshot.state.sessions.filter(
+    (lesson) => lesson.status !== "cancelled" || Boolean(studentId),
+  );
+  return sessions.flatMap((lesson) => {
+    const course = snapshot.state.courses.find((item) => item.id === lesson.courseId)!;
+    const students = [
+      ...new Set(
+        snapshot.state.enrollments
+          .filter(
+            (enrollment) =>
+              enrollment.courseId === course.id &&
+              (!studentId || enrollment.studentId === studentId) &&
+              participates(snapshot.state, enrollment.studentId, lesson),
+          )
+          .map((enrollment) => enrollment.studentId),
+      ),
+    ];
+    return students.map((id) => ({
+      lessonId: portalId(snapshot, lesson.id),
+      classId: portalId(snapshot, course.id),
+      className: course.name,
+      level: course.level ?? "",
+      lessonTitle:
+        course.subjects.find((subject) => subject.id === lesson.subjectId)?.name ?? "Lesson",
+      startsAt: lesson.startsAt,
+      durationMinutes: lesson.minutes,
+      studentId: id,
+      studentName: snapshot.people?.find((person) => person.id === id)?.name ?? "Student",
+      lessonStatus:
+        lesson.status === "planned"
+          ? ("scheduled" as const)
+          : lesson.status === "delivered"
+            ? ("completed" as const)
+            : ("cancelled" as const),
+      status: lesson.status === "cancelled" ? null : (lesson.attendance?.[id]?.status ?? null),
+    }));
+  });
 }
 export function integrateStudent(
   data: StudentPortalData,

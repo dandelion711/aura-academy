@@ -117,6 +117,7 @@ export type LessonAttendanceRecord = {
   durationMinutes: number;
   studentId: string;
   studentName: string;
+  lessonStatus?: "scheduled" | "completed" | "cancelled";
   status: AttendanceStatus | null;
 };
 
