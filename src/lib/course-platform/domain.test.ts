@@ -699,6 +699,16 @@ const cases: [string, string, (s: State) => void][] = [
       s = pay(pay(s, 3333), 6667);
       assert.equal(account(s).coverage[0].remaining, 0);
       assert.equal(account(s).allocated, 10000);
+      assert.equal(account(s).paidThrough, "2026-09-07");
+      assert.equal(account(s).accountFunds, 10000);
+      s = run(
+        s,
+        "session.outcome",
+        { id: s.sessions[0].id, status: "delivered", historical: true },
+        "c",
+        "2026-09-07T23:00:00.000Z",
+      );
+      assert.equal(account(s).accountFunds, 0);
     },
   ],
   [
@@ -707,6 +717,8 @@ const cases: [string, string, (s: State) => void][] = [
     (s) => {
       s = pay(s, 50000);
       assert.equal(account(s).credit, 10000);
+      assert.equal(account(s).paidThrough, "2026-09-28");
+      assert.equal(account(s).accountFunds, 50000);
     },
   ],
   [
@@ -1519,6 +1531,9 @@ test("Monthly subscription bills without any teaching sessions", () => {
     from: "2026-09-01",
     until: "2026-10-01",
   });
+  s = pay(s);
+  assert.equal(account(s).paidThrough, "2026-09-30");
+  assert.equal(account(s).accountFunds, 10000);
 });
 test("Monthly subscriptions continue through months without teaching", () => {
   let s = subscription();

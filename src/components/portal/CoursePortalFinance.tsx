@@ -1,17 +1,187 @@
 import { usePortalLocation } from "@/hooks/use-portal-location";
 import { useState } from "react";
-import { WalletCards } from "lucide-react";
+import { CalendarDays, WalletCards } from "lucide-react";
 import type { CoursePortalSnapshot } from "@/lib/course-platform/api";
-import { formatCourseMoney as money } from "@/lib/course-platform/portal-adapter";
+import { formatCourseMoney as money, localDateKey } from "@/lib/course-platform/portal-adapter";
+import { AttendanceCalendar } from "./AttendanceCalendar";
 import { ExpandableDataSection } from "./ExpandableDataSection";
 
 const card = "portal-card rounded-[26px] p-5 sm:p-6";
+type BillingAccount = CoursePortalSnapshot["balances"][number];
+type CoverageRecord = {
+  key: string;
+  obligationId: string;
+  date: string;
+  startsAt: string | null;
+  timezone: string | null;
+  status: "covered" | "partial" | "uncovered";
+  subject: string;
+  basis: string;
+  coverage: BillingAccount["coverage"][number];
+};
 const date = (value: string) =>
   new Date(`${value.slice(0, 10)}T12:00:00`).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
     year: "numeric",
   });
+const time = (value: string, timezone: string) =>
+  new Date(value).toLocaleTimeString("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: timezone,
+  });
+
+function tuitionCoverageRecords(
+  snapshot: CoursePortalSnapshot,
+  account: BillingAccount,
+): CoverageRecord[] {
+  const course = snapshot.state.courses.find((item) => item.id === account.courseId);
+  return account.coverage.flatMap((coverage) => {
+    const obligation = snapshot.state.obligations.find((item) => item.id === coverage.id);
+    if (!obligation) return [];
+    const sessions = obligation.sessionIds
+      .map((id) => snapshot.state.sessions.find((session) => session.id === id))
+      .filter((session) => Boolean(session));
+    const occurrences = sessions.length
+      ? sessions.map((session) => ({ date: session!.date, session: session! }))
+      : [{ date: obligation.date, session: null }];
+    const status =
+      coverage.remaining === 0 ? "covered" : coverage.paid > 0 ? "partial" : "uncovered";
+    return occurrences.map((occurrence) => {
+      const subject = occurrence.session
+        ? course?.subjects.find((item) => item.id === occurrence.session!.subjectId)?.name
+        : null;
+      return {
+        key: `${coverage.id}/${occurrence.session?.id ?? occurrence.date}`,
+        obligationId: coverage.id,
+        date: occurrence.date,
+        startsAt: occurrence.session?.startsAt ?? null,
+        timezone: occurrence.session?.timezone ?? null,
+        status,
+        subject: subject ?? `${obligation.basis ?? "Lesson"} tuition`,
+        basis: obligation.basis ?? "lesson",
+        coverage,
+      };
+    });
+  });
+}
+
+function unspentAccountFunds(snapshot: CoursePortalSnapshot, account: BillingAccount) {
+  if (Number.isFinite(account.accountFunds)) return account.accountFunds;
+  return account.coverage.reduce((sum, coverage) => {
+    if (coverage.paid <= 0) return sum;
+    const obligation = snapshot.state.obligations.find((item) => item.id === coverage.id);
+    if (!obligation) return sum;
+    const chargeable = obligation.sessionIds
+      .map((id) => snapshot.state.sessions.find((session) => session.id === id))
+      .filter(
+        (session) =>
+          session &&
+          session.attendance?.[account.studentId]?.charge !== false &&
+          (session.status !== "cancelled" || (session.exception && session.studentCharge)),
+      );
+    if (!chargeable.length) return sum;
+    const undelivered = chargeable.filter((session) => session?.status === "planned").length;
+    return sum + Math.round((coverage.paid * undelivered) / chargeable.length);
+  }, account.credit);
+}
+
+function TuitionCoverageCalendar({
+  account,
+  records,
+}: {
+  account: BillingAccount;
+  records: CoverageRecord[];
+}) {
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const selectedRecords = selectedDate
+    ? records.filter((record) => localDateKey(record.date) === selectedDate)
+    : [];
+
+  return (
+    <section className={card}>
+      <div className="mb-5 flex items-center gap-3">
+        <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-sky-50 text-sky-700">
+          <CalendarDays className="h-5 w-5" />
+        </span>
+        <div>
+          <h2 className="text-sm font-semibold text-slate-800">Tuition coverage</h2>
+          <p className="mt-1 text-xs text-slate-400">
+            Select a lesson date to see how its tuition is covered.
+          </p>
+        </div>
+      </div>
+      {records.length ? (
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(15rem,.9fr)]">
+          <AttendanceCalendar
+            mode="billing"
+            selectedDate={selectedDate}
+            entries={records.map((record) => ({
+              date: record.date,
+              status: record.status,
+              label: `${record.subject} · ${record.status}`,
+            }))}
+            onDateSelect={setSelectedDate}
+          />
+          <div className="rounded-2xl bg-white/60 p-4">
+            {selectedRecords.length ? (
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  {date(selectedDate!)}
+                </p>
+                <div className="mt-2 divide-y divide-slate-100">
+                  {selectedRecords.map((record) => (
+                    <div key={record.key} className="py-3 first:pt-1 last:pb-0">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-sm font-medium text-slate-800">{record.subject}</p>
+                          <p className="mt-1 text-xs capitalize text-slate-400">
+                            {record.startsAt && record.timezone
+                              ? `${time(record.startsAt, record.timezone)} · ${record.basis} tuition`
+                              : `${record.basis} tuition`}
+                          </p>
+                        </div>
+                        <span
+                          className={`rounded-full px-2.5 py-1 text-[10px] font-semibold capitalize ${
+                            record.status === "covered"
+                              ? "bg-emerald-100 text-emerald-700"
+                              : record.status === "partial"
+                                ? "bg-amber-100 text-amber-700"
+                                : "bg-slate-100 text-slate-600"
+                          }`}
+                        >
+                          {record.status}
+                        </span>
+                      </div>
+                      <p className="mt-3 text-xs text-slate-500">
+                        {money(record.coverage.paid, account.currency)} of{" "}
+                        {money(record.coverage.amount, account.currency)} funded
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="flex min-h-40 items-center justify-center text-center">
+                <div>
+                  <CalendarDays className="mx-auto h-6 w-6 text-slate-300" />
+                  <p className="mt-3 text-sm font-medium text-slate-600">Choose a lesson date</p>
+                  <p className="mt-1 text-xs text-slate-400">
+                    Its tuition status will appear here.
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        <p className="py-6 text-center text-sm text-slate-400">No tuition purchases yet.</p>
+      )}
+    </section>
+  );
+}
+
 export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) {
   const { location } = usePortalLocation();
   const [selected, setSelected] = useState(
@@ -55,94 +225,57 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
       {!accounts.length && (
         <div className={card}>Billing terms have not been configured for this cohort.</div>
       )}
-      {accounts.map((account) => (
-        <section key={account.currency} className="mb-5 space-y-5">
-          <div className="grid gap-5 md:grid-cols-3">
-            <div className={`${card} !bg-[#183d5b] text-white md:col-span-2`}>
-              <WalletCards className="h-5 w-5 text-sky-200" />
-              <p className="mt-5 text-xs uppercase tracking-wider text-sky-200">
-                Due now · {account.currency}
-              </p>
-              <p className="mt-3 font-serif text-4xl">{money(account.dueNow, account.currency)}</p>
-              <p className="mt-3 text-sm text-slate-300">
-                {snapshot.unpricedCourseIds?.includes(courseId ?? "") ||
-                account.status === "not_set"
-                  ? "Some tuition is not priced yet."
-                  : account.status === "overdue"
-                    ? "A payment is overdue."
-                    : "Your account is up to date."}
-              </p>
-            </div>
-            <div className={card}>
-              <p className="text-xs text-slate-500">Available credit</p>
-              <p className="mt-3 font-serif text-3xl">{money(account.credit, account.currency)}</p>
-              <p className="mt-5 text-xs text-slate-500">
-                Credit stays in this cohort and currency.
-              </p>
-            </div>
-          </div>
-          <div className="grid gap-5 sm:grid-cols-3">
-            {[
-              ["Net funding", account.received],
-              ["Allocated to tuition", account.allocated],
-              ["Remaining tuition", account.outstanding],
-            ].map(([label, amount]) => (
-              <div key={label} className={card}>
-                <p className="text-xs text-slate-500">{label}</p>
-                <p className="mt-2 text-xl">{money(Number(amount), account.currency)}</p>
+      {accounts.map((account) => {
+        const records = tuitionCoverageRecords(snapshot, account);
+        const continuouslyCovered = new Set<string>();
+        for (const coverage of account.coverage) {
+          if (coverage.remaining > 0) break;
+          continuouslyCovered.add(coverage.id);
+        }
+        const lastCoveredLesson = records
+          .filter((record) => record.startsAt && continuouslyCovered.has(record.obligationId))
+          .sort((a, b) => (a.startsAt ?? a.date).localeCompare(b.startsAt ?? b.date))
+          .at(-1);
+        const coveredThrough = lastCoveredLesson?.date ?? account.paidThrough;
+        const funds = unspentAccountFunds(snapshot, account);
+        return (
+          <section key={account.currency} className="mb-5 space-y-5">
+            <div className="grid gap-5 md:grid-cols-3">
+              <div className={`${card} !bg-[#183d5b] text-white md:col-span-2`}>
+                <WalletCards className="h-5 w-5 text-sky-200" />
+                <p className="mt-5 text-xs uppercase tracking-wider text-sky-200">
+                  Covered through
+                </p>
+                <p className="mt-3 font-serif text-4xl">
+                  {coveredThrough ? date(coveredThrough) : "Not covered yet"}
+                </p>
+                <p className="mt-3 text-sm text-slate-300">
+                  {snapshot.unpricedCourseIds?.includes(courseId ?? "") ||
+                  account.status === "not_set"
+                    ? "Some tuition is not priced yet."
+                    : lastCoveredLesson
+                      ? `${lastCoveredLesson.subject}${
+                          lastCoveredLesson.startsAt && lastCoveredLesson.timezone
+                            ? ` · ${time(lastCoveredLesson.startsAt, lastCoveredLesson.timezone)}`
+                            : ""
+                        } is the last fully funded lesson.`
+                      : coveredThrough
+                        ? "Tuition is fully funded through this date."
+                        : "No lessons have been fully funded yet."}
+                </p>
               </div>
-            ))}
-          </div>
-          <ExpandableDataSection
-            title="Tuition coverage"
-            description="Coverage follows each purchase, including packages and monthly tuition."
-            total={account.coverage.length}
-            initialCount={6}
-            renderContent={(count) => (
-              <div>
-                {account.coverage.slice(0, count).map((coverage) => {
-                  const obligation = state.obligations.find((o) => o.id === coverage.id);
-                  const sessions = state.sessions.filter((l) =>
-                    obligation?.sessionIds.includes(l.id),
-                  );
-                  return (
-                    <div
-                      key={coverage.id}
-                      className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 py-4 last:border-0"
-                    >
-                      <div>
-                        <p className="text-sm font-medium capitalize">
-                          {obligation?.basis ?? "lesson"} tuition ·{" "}
-                          {obligation ? date(obligation.date) : ""}
-                        </p>
-                        <p className="mt-1 text-xs text-slate-500">
-                          {obligation?.billingPeriod
-                            ? `Period: ${date(obligation.billingPeriod.from)} – ${obligation.billingPeriod.until ? date(new Date(Date.parse(obligation.billingPeriod.until) - 86400000).toISOString()) : "ongoing"}`
-                            : `${sessions.length} linked lesson${sessions.length === 1 ? "" : "s"}`}
-                          {obligation && ` · Due ${date(obligation.due)}`}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-sm">
-                          {money(coverage.paid, account.currency)} /{" "}
-                          {money(coverage.amount, account.currency)}
-                        </p>
-                        <span
-                          className={`mt-1 inline-block rounded-full px-2 py-1 text-[10px] ${coverage.remaining === 0 ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}
-                        >
-                          {coverage.remaining === 0
-                            ? "Covered"
-                            : `${money(coverage.remaining, account.currency)} remaining`}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
+              <div className={card}>
+                <p className="text-xs text-slate-500">Account Funds</p>
+                <p className="mt-3 font-serif text-3xl">{money(funds, account.currency)}</p>
+                <p className="mt-5 text-xs text-slate-500">
+                  Prepaid tuition for lessons that have not been delivered yet.
+                </p>
               </div>
-            )}
-          />
-        </section>
-      ))}
+            </div>
+            <TuitionCoverageCalendar account={account} records={records} />
+          </section>
+        );
+      })}
       <ExpandableDataSection
         title="Payment history"
         description="Payments, refunds, reversals, and transfers for this cohort."

@@ -9,7 +9,10 @@ export type CalendarAttendanceStatus =
   | "cancelled"
   | "complete"
   | "incomplete"
-  | "neutral";
+  | "neutral"
+  | "covered"
+  | "partial"
+  | "uncovered";
 
 export type CalendarAttendanceEntry = {
   date: string;
@@ -27,6 +30,9 @@ const statusTone: Record<CalendarAttendanceStatus, string> = {
   complete: "bg-emerald-500 text-white",
   incomplete: "bg-amber-400 text-white",
   neutral: "bg-slate-400 text-white",
+  covered: "bg-emerald-500 text-white",
+  partial: "bg-amber-400 text-white",
+  uncovered: "bg-slate-400 text-white",
 };
 
 const statusDot: Record<CalendarAttendanceStatus, string> = {
@@ -39,6 +45,9 @@ const statusDot: Record<CalendarAttendanceStatus, string> = {
   complete: "bg-emerald-500",
   incomplete: "bg-amber-400",
   neutral: "bg-slate-400",
+  covered: "bg-emerald-500",
+  partial: "bg-amber-400",
+  uncovered: "bg-slate-400",
 };
 
 function dateKey(date: Date) {
@@ -64,7 +73,7 @@ export function AttendanceCalendar({
   selectedDate,
 }: {
   entries: CalendarAttendanceEntry[];
-  mode?: "student" | "teacher" | "homework";
+  mode?: "student" | "teacher" | "homework" | "billing";
   onDateSelect?: (date: string) => void;
   selectedDate?: string | null;
 }) {
@@ -109,9 +118,11 @@ export function AttendanceCalendar({
           "scheduled",
           "cancelled",
         ] as CalendarAttendanceStatus[])
-      : mode === "homework"
-        ? (["complete", "incomplete", "neutral", "scheduled"] as CalendarAttendanceStatus[])
-        : (["complete", "incomplete", "scheduled"] as CalendarAttendanceStatus[]);
+      : mode === "billing"
+        ? (["covered", "partial", "uncovered"] as CalendarAttendanceStatus[])
+        : mode === "homework"
+          ? (["complete", "incomplete", "neutral", "scheduled"] as CalendarAttendanceStatus[])
+          : (["complete", "incomplete", "scheduled"] as CalendarAttendanceStatus[]);
 
   return (
     <div>
@@ -146,8 +157,10 @@ export function AttendanceCalendar({
           const key = dateKey(day);
           const dayEntries = entriesByDate.get(key) ?? [];
           const primary =
+            dayEntries.find((entry) => entry.status === "uncovered") ??
             dayEntries.find((entry) => entry.status === "cancelled") ??
-            dayEntries.find((entry) => entry.status === "incomplete") ?? dayEntries[0];
+            dayEntries.find((entry) => ["partial", "incomplete"].includes(entry.status)) ??
+            dayEntries[0];
           const inMonth = day.getMonth() === month.getMonth();
           return (
             <button

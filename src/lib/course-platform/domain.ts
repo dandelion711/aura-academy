@@ -534,8 +534,10 @@ export type AccountSummary = {
   received: number;
   allocated: number;
   credit: number;
+  accountFunds: number;
   outstanding: number;
   dueNow: number;
+  paidThrough: string | null;
   nextUnpaid: string | null;
   status: "current" | "overdue" | "not_set";
   coverage: { id: string; amount: number; paid: number; remaining: number }[];
@@ -543,6 +545,8 @@ export type AccountSummary = {
 export function balances(s: State, now: string): AccountSummary[] {
   const keys = new Set<string>();
   const key = (x: Leg | Obligation) => `${x.courseId}|${x.studentId}|${x.currency}`;
+  const sessionsById = new Map(s.sessions.map((session) => [session.id, session]));
+  const obligationsById = new Map(s.obligations.map((obligation) => [obligation.id, obligation]));
   const obligationGroups = new Map<string, Obligation[]>(),
     totals = new Map<string, number>();
   for (const o of s.obligations) {
@@ -566,6 +570,8 @@ export function balances(s: State, now: string): AccountSummary[] {
     let available = Math.max(0, received),
       outstanding = Math.max(0, -received),
       dueNow = Math.max(0, -received),
+      paidThrough: string | null = null,
+      coverageInterrupted = false,
       nextUnpaid: string | null = null;
     const today = localTime(now, course(s, courseId).timezone).slice(0, 10);
     const coverage = (obligationGroups.get(k) ?? [])
@@ -578,8 +584,37 @@ export function balances(s: State, now: string): AccountSummary[] {
         outstanding += remaining;
         if (remaining && o.due <= today) dueNow += remaining;
         if (remaining && !nextUnpaid) nextUnpaid = o.date;
+        if (remaining) coverageInterrupted = true;
+        else if (!coverageInterrupted) {
+          const lessonDates = o.sessionIds
+            .map((id) => sessionsById.get(id)?.date)
+            .filter((value): value is string => Boolean(value));
+          paidThrough = o.billingPeriod?.until
+            ? addDays(o.billingPeriod.until, -1)
+            : (lessonDates.sort().at(-1) ?? o.date);
+        }
         return { id: o.id, amount, paid, remaining };
       });
+    const accountFunds = coverage.reduce((sum, item) => {
+      const obligation = obligationsById.get(item.id);
+      if (!obligation || item.paid <= 0) return sum;
+      const chargeable = obligation.sessionIds
+        .map((id) => sessionsById.get(id))
+        .filter(
+          (session): session is Session =>
+            Boolean(session) &&
+            session!.attendance?.[studentId]?.charge !== false &&
+            (session!.status !== "cancelled" || (session!.exception && session!.studentCharge)),
+        );
+      if (!chargeable.length) {
+        const serviceStillOpen = obligation.billingPeriod?.until
+          ? today < obligation.billingPeriod.until
+          : obligation.date > today;
+        return sum + (serviceStillOpen ? item.paid : 0);
+      }
+      const undelivered = chargeable.filter((session) => session.status === "planned").length;
+      return sum + Math.round((item.paid * undelivered) / chargeable.length);
+    }, available);
     return {
       courseId,
       studentId,
@@ -587,8 +622,10 @@ export function balances(s: State, now: string): AccountSummary[] {
       received,
       allocated: Math.max(0, received) - available,
       credit: available,
+      accountFunds,
       outstanding,
       dueNow,
+      paidThrough,
       nextUnpaid,
       status: dueNow > 0 ? "overdue" : "current",
       coverage,
