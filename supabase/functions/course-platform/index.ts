@@ -89,7 +89,29 @@ Deno.serve(async (request) => {
           people = result.data;
         }
       }
+      const ids = [
+        ...safe.courses.map((c) => c.id),
+        ...safe.courses.flatMap((c) => c.subjects.map((sub) => `${c.id}/${sub.id}`)),
+        ...safe.sessions.map((l) => l.id),
+      ];
+      const mapped = await admin.rpc("course_portal_identities", { p_ids: ids });
+      if (mapped.error) throw mapped.error;
+      const identities = mapped.data as Record<string, string>;
+      const meetingUrls: Record<string, string> = {};
+      for (let start = 0; start < safe.sessions.length; start += 200) {
+        const rows = await admin
+          .from("lessons")
+          .select("id,meeting_url")
+          .in(
+            "id",
+            safe.sessions.slice(start, start + 200).map((l) => identities[l.id]),
+          );
+        if (rows.error) throw rows.error;
+        for (const row of rows.data) if (row.meeting_url) meetingUrls[row.id] = row.meeting_url;
+      }
       return response({
+        identities,
+        meetingUrls,
         state: safe,
         balances: balances(safe, now),
         now,
@@ -104,7 +126,9 @@ Deno.serve(async (request) => {
       profile.role !== "admin" &&
       (profile.role !== "teacher" ||
         !Array.isArray(body.commands) ||
-        body.commands.some((c: Command) => c.type !== "session.attendance"))
+        body.commands.some(
+          (c: Command) => !["session.attendance", "session.cancel_replace"].includes(c.type),
+        ))
     )
       return response({ error: "Administrator access required" }, 403);
     const actor = { id: profile.id, role: profile.role, active: true };
@@ -161,11 +185,17 @@ Deno.serve(async (request) => {
           : {
               revision: result.revision,
               at: result.at,
-              lessons: result.lessons.map((x) => ({
-                ...x,
-                before: x.before ? { ...x.before, attendance: undefined } : null,
-                after: { ...x.after, attendance: undefined },
-              })),
+              lessons: result.lessons
+                .filter(
+                  (x) =>
+                    x.after.teachers.includes(profile.id) ||
+                    x.before?.teachers.includes(profile.id),
+                )
+                .map((x) => ({
+                  ...x,
+                  before: x.before ? { ...x.before, attendance: undefined, reason: "" } : null,
+                  after: { ...x.after, attendance: undefined, reason: "" },
+                })),
               before: [],
               after: [],
               teacherBefore: [],

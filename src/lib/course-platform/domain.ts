@@ -51,7 +51,10 @@ export type Session = {
   studentCharge: boolean;
   teacherPay: boolean;
   reason: string;
-  attendance?: Record<string, { status: "present" | "absent" | "excused"; charge: boolean }>;
+  attendance?: Record<
+    string,
+    { status: "present" | "late" | "absent" | "excused"; charge: boolean }
+  >;
   teacherMinutes?: Record<string, number>;
 };
 export type Enrollment = Period & {
@@ -285,7 +288,7 @@ function byId<T extends { id: string }>(rows: T[], id: string): T {
 function course(s: State, id: string) {
   return byId(s.courses, id);
 }
-function enrolled(s: State, student: string, courseId: string, day: string) {
+export function enrolled(s: State, student: string, courseId: string, day: string) {
   return s.enrollments.some(
     (e) =>
       e.courseId === courseId &&
@@ -974,6 +977,126 @@ export function issues(s: State, now: string) {
   return [...new Set(result)];
 }
 
+export function findReplacement(s: State, lesson: Session, now: string) {
+  const owner = course(s, lesson.courseId);
+  requireValue(owner.end, "Ask an administrator to set the cohort end before cancelling a lesson");
+  const last = s.sessions
+    .filter(
+      (l) =>
+        l.courseId === owner.id && l.subjectId === lesson.subjectId && l.status !== "cancelled",
+    )
+    .reduce((day, l) => (l.date > day ? l.date : day), owner.end);
+  const plans = s.plans.filter((p) => p.courseId === owner.id && p.subjectId === lesson.subjectId);
+  const learners = [
+    ...new Set(
+      s.enrollments
+        .filter((e) => e.courseId === owner.id && enrolled(s, e.studentId, owner.id, lesson.date))
+        .map((e) => e.studentId),
+    ),
+  ];
+  let best: {
+    startsAt: string;
+    offset: number;
+    date: string;
+    time: string;
+    timezone: string;
+    minutes: number;
+    teachers: string[];
+    subjectId: string;
+    resourceId: string | null;
+  } | null = null;
+  // Plan and display zones can fall on different dates. Look ahead two more
+  // plan days after finding a candidate so the earliest physical instant wins.
+  for (let offset = -1; offset <= 1095 && (!best || offset <= best.offset + 2); offset++) {
+    const day = addDays(last, offset);
+    for (const series of new Set(plans.map((p) => p.series))) {
+      const plan = plans
+        .filter((p) => p.series === series && inPeriod(day, p))
+        .sort((a, b) => Number(b.temporary) - Number(a.temporary))[0];
+      if (
+        !plan ||
+        plan.paused ||
+        !plan.teachers.length ||
+        !plan.days.includes(new Date(`${day}T12:00Z`).getUTCDay())
+      )
+        continue;
+      const week = Math.floor(
+        distance(
+          day,
+          addDays(plan.anchor, -((new Date(`${plan.anchor}T12:00Z`).getUTCDay() + 6) % 7)),
+        ) / 7,
+      );
+      if (((week % plan.every) + plan.every) % plan.every !== 0) continue;
+      let startsAt: string;
+      try {
+        startsAt = instantFor(`${day}T${plan.time}`, plan.timezone);
+      } catch {
+        continue;
+      }
+      const timezone = plan.displayTimezone ?? plan.timezone;
+      const wall = localTime(startsAt, timezone),
+        date = wall.slice(0, 10);
+      if (date <= last || startsAt <= now || (best && startsAt >= best.startsAt)) continue;
+      // A teacher cancellation cannot silently drop learners or change payroll policy.
+      if (learners.some((id) => !enrolled(s, id, owner.id, date))) continue;
+      if (
+        plan.teachers.some(
+          (id) =>
+            !s.rates.some(
+              (r) => r.courseId === owner.id && r.teacherId === id && inPeriod(date, r),
+            ),
+        )
+      )
+        continue;
+      const start = Date.parse(startsAt),
+        end = start + plan.minutes * 60000;
+      const room = s.resources.find((r) => r.id === plan.resourceId);
+      if (
+        room &&
+        new Set(
+          s.enrollments
+            .filter((e) => e.courseId === owner.id && enrolled(s, e.studentId, owner.id, date))
+            .map((e) => e.studentId),
+        ).size > room.capacity
+      )
+        continue;
+      if (
+        s.sessions.some(
+          (l) =>
+            l.status !== "cancelled" &&
+            l.id !== lesson.id &&
+            (l.courseId === owner.id ||
+              l.teachers.some((t) => plan.teachers.includes(t)) ||
+              (plan.resourceId && l.resourceId === plan.resourceId)) &&
+            start <
+              Date.parse(l.startsAt) +
+                (l.minutes + (s.resources.find((r) => r.id === l.resourceId)?.bufferMinutes ?? 0)) *
+                  60000 &&
+            end + (room?.bufferMinutes ?? 0) * 60000 > Date.parse(l.startsAt),
+        )
+      )
+        continue;
+      best = {
+        startsAt,
+        offset,
+        date,
+        time: wall.slice(11),
+        timezone,
+        minutes: plan.minutes,
+        teachers: plan.teachers,
+        subjectId: plan.subjectId,
+        resourceId: plan.resourceId,
+      };
+    }
+  }
+  requireValue(
+    best,
+    "No replacement is available within three years. Ask an administrator to update the schedule.",
+  );
+  const { startsAt, offset, ...replacement } = best;
+  return replacement;
+}
+
 function applyOne(s: State, cmd: Command, now: string, actor: string, defer = false) {
   const d = cmd.data,
     c = cmd.courseId ? course(s, cmd.courseId) : null;
@@ -1300,7 +1423,7 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
         "Choose a participating student",
       );
       requireValue(
-        ["present", "absent", "excused"].includes(d.status),
+        ["present", "late", "absent", "excused"].includes(d.status),
         "Choose a valid attendance outcome",
       );
       l.attendance = {
@@ -1601,6 +1724,25 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
         }
       break;
     }
+    case "session.cancel_replace": {
+      const lesson = byId(s.sessions, d.id);
+      requireValue(
+        c &&
+          c.status === "active" &&
+          lesson.courseId === c.id &&
+          lesson.status === "planned" &&
+          lesson.startsAt > now,
+        "Choose an upcoming assigned lesson",
+      );
+      const replacement = findReplacement(s, lesson, now);
+      applyOne(
+        s,
+        { ...cmd, type: "session.replace", data: { id: lesson.id, ...replacement } },
+        now,
+        actor,
+      );
+      break;
+    }
     case "session.replace": {
       const l = byId(s.sessions, d.id);
       requireValue(
@@ -1614,6 +1756,7 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
       l.status = "cancelled";
       l.studentCharge = false;
       l.teacherPay = d.payOriginalTeacher ?? false;
+      l.reason = cmd.reason;
       l.exception = true;
       applyOne(
         s,
@@ -2159,8 +2302,10 @@ export function execute(
         (actor.role === "teacher" &&
           commands.every(
             (c) =>
-              c.type === "session.attendance" &&
-              (c.data.charge === undefined || c.data.charge === (c.data.status !== "excused")) &&
+              ((c.type === "session.attendance" &&
+                (c.data.charge === undefined || c.data.charge === (c.data.status !== "excused"))) ||
+                (c.type === "session.cancel_replace" &&
+                  Object.keys(c.data).every((key) => key === "id"))) &&
               state.sessions.some((l) => l.id === c.data.id && l.teachers.includes(actor.id)),
           ))),
     "Active administrator access required",

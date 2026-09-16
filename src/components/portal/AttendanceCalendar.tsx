@@ -1,3 +1,4 @@
+import { localDateKey } from "@/lib/course-platform/portal-adapter";
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { AttendanceStatus } from "@/lib/portal-data";
@@ -45,7 +46,7 @@ function dateKey(date: Date) {
 }
 
 function entryKey(value: string) {
-  return value.slice(0, 10);
+  return localDateKey(value);
 }
 
 function dateFromKey(value: string) {
@@ -69,7 +70,7 @@ export function AttendanceCalendar({
   const nextEntry = [...entries]
     .filter((entry) => Date.parse(entry.date) >= now.getTime())
     .sort((a, b) => a.date.localeCompare(b.date))[0];
-  const initialMonth = entries.some((entry) => entry.date.startsWith(currentMonthKey))
+  const initialMonth = entries.some((entry) => entryKey(entry.date).startsWith(currentMonthKey))
     ? now
     : nextEntry
       ? dateFromKey(nextEntry.date)
@@ -143,6 +144,7 @@ export function AttendanceCalendar({
               key={key}
               disabled={!dayEntries.length}
               onClick={() => onDateSelect?.(key)}
+              aria-label={`${day.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}${dayEntries.length ? ` · ${dayEntries.map((entry) => entry.label ?? entry.status).join(" · ")}` : ""}`}
               title={dayEntries.map((entry) => entry.label ?? entry.status).join(" · ")}
               className={`relative mx-auto flex h-9 w-9 items-center justify-center rounded-xl text-xs transition ${
                 primary

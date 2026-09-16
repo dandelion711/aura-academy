@@ -18,13 +18,16 @@ async function call(body: Record<string, unknown>) {
   if (data?.error) throw new Error(data.error);
   return data;
 }
-export async function loadCourses(): Promise<{
+export type CoursePortalSnapshot = {
   state: State;
   balances: AccountSummary[];
   now: string;
   unpricedCourseIds?: string[];
   people?: { id: string; name: string; role: string }[];
-}> {
+  identities: Record<string, string>;
+  meetingUrls?: Record<string, string>;
+};
+export async function loadCourses(): Promise<CoursePortalSnapshot> {
   return call({ action: "load" });
 }
 export async function reviewCourses(commands: Command[]): Promise<Review> {

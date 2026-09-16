@@ -695,6 +695,7 @@ export function CohortWorkspace({
   attendance,
   homework,
   performance,
+  schedule,
 }: {
   role: "teacher" | "admin";
   cohort: ClassRecord;
@@ -715,6 +716,7 @@ export function CohortWorkspace({
   attendance: ReactNode;
   homework: ReactNode;
   performance: ReactNode;
+  schedule?: ReactNode;
 }) {
   const readiness = cohortReadiness(cohort);
   const readyToActivate = readiness.every((item) => item.done);
@@ -756,7 +758,8 @@ export function CohortWorkspace({
             {cohort.name}
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-            {cohort.term || "Term not set"} · {classScheduleLabel(cohort)}
+            {cohort.engineId ? "" : `${cohort.term || "Term not set"} · `}
+            {classScheduleLabel(cohort)}
           </p>
         </div>
         {canManage && (
@@ -811,8 +814,14 @@ export function CohortWorkspace({
           <CohortPanel>
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-sm font-semibold">Cohort setup</p>
-                <p className="mt-1 text-xs text-slate-400">Build this cohort in any order</p>
+                <p className="text-sm font-semibold">
+                  {canManage ? "Cohort setup" : "Class workspace"}
+                </p>
+                <p className="mt-1 text-xs text-slate-400">
+                  {canManage
+                    ? "Build this cohort in any order"
+                    : "Your students, subjects, and lessons"}
+                </p>
               </div>
               <span className="rounded-full bg-white/80 px-2.5 py-1 text-[10px] font-semibold text-slate-500">
                 {readiness.filter((item) => item.done).length}/{readiness.length}
@@ -835,7 +844,17 @@ export function CohortWorkspace({
                       <CircleDashed className="h-4 w-4" />
                     )}
                   </span>
-                  <span className="flex-1 text-sm font-medium text-slate-700">{item.label}</span>
+                  <span className="flex-1 text-sm font-medium text-slate-700">
+                    {canManage
+                      ? item.label
+                      : {
+                          students: "Students",
+                          teachers: "Teaching team",
+                          subjects: "Subjects",
+                          assignments: "Subject teachers",
+                          schedule: "Class schedule",
+                        }[item.id]}
+                  </span>
                   <ChevronRight className="h-4 w-4 text-slate-300" />
                 </button>
               ))}
@@ -910,7 +929,10 @@ export function CohortWorkspace({
                         subject.assignments.filter((assignment) => assignment.status === "active")
                           .length
                       }{" "}
-                      teachers · {subject.scheduleSlots.length} recurring lessons
+                      teachers ·{" "}
+                      {cohort.engineId
+                        ? "See class schedule"
+                        : `${subject.scheduleSlots.length} recurring lessons`}
                     </p>
                   </div>
                   {canManage && (
@@ -990,22 +1012,23 @@ export function CohortWorkspace({
           </div>
         </CohortPanel>
       )}
-      {tab === "schedule" && (
-        <CohortPanel>
-          <CohortDates
-            key={`${cohort.id}-${cohort.startsOn}-${cohort.endsOn}`}
-            cohort={cohort}
-            canManage={canManage}
-            onSave={onUpdateDates}
-          />
-          <CohortSchedule
-            cohort={cohort}
-            teachers={teachers}
-            canManage={canManage}
-            onChanged={onScheduleChanged}
-          />
-        </CohortPanel>
-      )}
+      {tab === "schedule" &&
+        (schedule ?? (
+          <CohortPanel>
+            <CohortDates
+              key={`${cohort.id}-${cohort.startsOn}-${cohort.endsOn}`}
+              cohort={cohort}
+              canManage={canManage}
+              onSave={onUpdateDates}
+            />
+            <CohortSchedule
+              cohort={cohort}
+              teachers={teachers}
+              canManage={canManage}
+              onChanged={onScheduleChanged}
+            />
+          </CohortPanel>
+        ))}
       {tab === "attendance" && attendance}
       {tab === "homework" && homework}
       {tab === "performance" && performance}

@@ -70,6 +70,8 @@ export type CohortStatus = "draft" | "active" | "archived";
  * instead of being stored as one set of class-level fields.
  */
 export type ClassRecord = {
+  engineId?: string;
+  nextLessonAt?: string;
   id: string;
   hasSchedulePlan?: boolean;
   name: string;
@@ -99,7 +101,11 @@ export const classTeachingAssignments = (classRecord: ClassRecord) =>
   );
 
 export const classScheduleLabel = (classRecord: ClassRecord) =>
-  formatScheduleSlots(classScheduleSlots(classRecord));
+  classRecord.engineId
+    ? classRecord.nextLessonAt
+      ? `Next: ${new Date(classRecord.nextLessonAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZoneName: "short" })}`
+      : "No upcoming lessons"
+    : formatScheduleSlots(classScheduleSlots(classRecord));
 
 export type LessonAttendanceRecord = {
   lessonId: string;

@@ -40,8 +40,22 @@ function fixture(): State {
     { ...lesson, id: "c", courseId: "course", teachers: ["other-teacher"] },
   ] as State["sessions"];
   s.enrollments = [
-    { id: "a", courseId: "course", studentId: "student" },
-    { id: "b", courseId: "course", studentId: "other" },
+    {
+      id: "a",
+      courseId: "course",
+      studentId: "student",
+      from: "2026-01-01",
+      until: null,
+      pauses: [],
+    },
+    {
+      id: "b",
+      courseId: "course",
+      studentId: "other",
+      from: "2026-01-01",
+      until: null,
+      pauses: [],
+    },
     { id: "d", courseId: "draft", studentId: "student" },
   ] as State["enrollments"];
   s.events = [

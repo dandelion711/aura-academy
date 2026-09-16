@@ -67,6 +67,20 @@ const monthlyState = execute(
   "2026-09-01T00:00:00.000Z",
   state.revision,
 );
+const attendanceState = execute(
+  monthlyState,
+  [command("session.attendance", { id: state.sessions[0].id, studentId: student, status: "late" })],
+  { id: teacher, role: "teacher", active: true },
+  "2026-09-01T00:00:00.000Z",
+  monthlyState.revision,
+);
+const replacedState = execute(
+  attendanceState,
+  [command("session.cancel_replace", { id: state.sessions[0].id })],
+  { id: teacher, role: "teacher", active: true },
+  "2026-09-01T00:00:00.000Z",
+  attendanceState.revision,
+);
 const sqlString = (x) => `'${String(x).replaceAll("'", "''")}'`;
 const json = sqlString(JSON.stringify(state));
 const bad = structuredClone(state);
@@ -90,6 +104,10 @@ update public.profiles set status='active' where id in ('${admin}','${student}',
 select is(public.course_platform_commit('${admin}',0,${json}::jsonb),1::bigint,'Actual engine state commits atomically');
 select is((public.course_platform_snapshot()->>'revision')::integer,1,'Reload returns saved revision');
 select is((select count(*)::integer from public.lessons l join public.classes c on c.id=l.class_id where c.course_platform_id='integration'),4,'Projection exposes all four physical lessons');
+select is(public.course_portal_identities(array['integration'])->>'integration',private.course_platform_uuid('integration')::text,'Portal mapping matches relational cohort identity');
+select is(public.course_portal_identities(array[]::text[]),'{}'::jsonb,'Empty portal mapping is supported');
+select ok(not has_function_privilege('authenticated','public.course_portal_identities(text[])','execute'),'Client cannot bypass filtered identity mapping');
+select ok(has_function_privilege('service_role','public.course_portal_identities(text[])','execute'),'Authenticated edge service can resolve identities');
 select is((select count(*)::integer from public.lesson_homework h join public.lessons l on l.id=h.lesson_id join public.classes c on c.id=l.class_id where c.course_platform_id='integration' and h.student_id='${student}'),4,'Homework links remain connected');
 select is((select count(*)::integer from public.student_lesson_charges where student_id='${student}'),0,'Projection does not create duplicate legacy billing');
 select is((select count(*)::integer from public.lesson_homework where student_id='${lateStudent}'),2,'Each learner homework follows their own enrollment dates');
@@ -115,6 +133,11 @@ reset role;
 select throws_ok('delete from public.profiles where id=''${student}''','P0001','This account has course history. Deactivate it instead.','Student financial history prevents account deletion');
 select is(public.course_platform_commit('${admin}',1,${sqlString(JSON.stringify(monthlyState))}::jsonb),2::bigint,'Monthly conversion commits through the same transaction');
 select is((select count(*)::integer from private.course_platform_records where kind='obligations' and data->>'basis'='month' and (data->>'active')::boolean),2,'Monthly subscriptions persist independently for both learners');
+select is(public.course_platform_commit('${teacher}',2,${sqlString(JSON.stringify(attendanceState))}::jsonb),3::bigint,'Teacher can commit engine attendance');
+select is((select status::text from public.attendance where lesson_id=private.course_platform_uuid('${state.sessions[0].id}') and student_id='${student}'),'late','Late status projects into existing teaching tools');
+select is(public.course_platform_commit('${teacher}',3,${sqlString(JSON.stringify(replacedState))}::jsonb),4::bigint,'Teacher can commit a constrained automatic replacement');
+select is((select status::text from public.lessons where id=private.course_platform_uuid('${state.sessions[0].id}')),'cancelled','Cancellation is projected in the same transaction');
+select is((select count(*)::integer from public.student_lesson_charges where student_id='${student}'),0,'Teacher writes do not revive the legacy ledger');
 select is((select data->'billingPeriod'->>'until' from private.course_platform_records where kind='obligations' and data->>'basis'='month' limit 1),'2026-11-01','Monthly period survives database reload');
 rollback;
 `,

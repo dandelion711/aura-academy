@@ -284,3 +284,9 @@ Applied `20260908162215_cohort_student_billing.sql` on 2026-09-08. Verification 
 all 27 existing charge records retained their prices and currencies, and all 55 lesson records
 retained their IDs, times and statuses. There were no existing receipts requiring assignment.
 The matching frontend remains local; no website deployment or GitHub push was performed.
+
+## Restored student and teacher portals
+
+Live student and teacher screens use the original portal layout with the new scheduling and
+financial engine. See [the integration notes](docs/student-teacher-portal-integration.md) for
+behavior, validation, and the paired database/API/frontend release requirements.

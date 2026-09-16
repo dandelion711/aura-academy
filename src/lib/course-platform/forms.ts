@@ -255,7 +255,7 @@ export const operations: Operation[] = [
     fields: [
       session,
       student,
-      { key: "status", label: "Attendance", options: ["present", "absent", "excused"] },
+      { key: "status", label: "Attendance", options: ["present", "late", "absent", "excused"] },
     ],
   },
   {

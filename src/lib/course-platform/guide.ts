@@ -272,7 +272,7 @@ export const actionHelp: Record<string, ActionHelp> = {
     fields: {
       id: lessonId,
       status:
-        "present: attended and normally chargeable. absent: did not attend but remains normally chargeable. excused: release this student’s lesson-linked charge eligibility. Teacher compensation is unchanged.",
+        "present: attended and normally chargeable. late: attended late and normally chargeable. absent: did not attend but remains normally chargeable. excused: release this student’s lesson-linked charge eligibility. Teacher compensation is unchanged.",
     },
     notes: [
       "Select a student enrolled and not paused on the lesson date. Recording attendance does not confirm delivery for the entire lesson. An excusal does not automatically prorate a subscription or a purchase still covering other meetings. Teachers can record attendance only for their assigned lessons and cannot override financial policy.",

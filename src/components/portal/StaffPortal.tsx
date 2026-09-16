@@ -1,8 +1,24 @@
+import {
+  applyCourses,
+  loadCourses,
+  reviewCourses,
+  type CoursePortalSnapshot,
+} from "@/lib/course-platform/api";
+import {
+  portalClasses,
+  portalAttendance,
+  portalId,
+  localDateKey,
+} from "@/lib/course-platform/portal-adapter";
+import { CourseEarnings } from "./CoursePortalFinance";
+import { CourseLessonSchedule } from "./CourseLessonSchedule";
+import { useCourseActionReview } from "./CourseActionReview";
+import { isHistoricalCorrectionError } from "@/lib/course-platform/drafts";
 import { CoursePlatform } from "./CoursePlatform";
 import { PerformanceEditor } from "./MonthlyEvaluations";
 import { usePortalLocation } from "@/hooks/use-portal-location";
 import { useNotifications } from "@/context/NotificationProvider";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   BarChart3,
   Bell,
@@ -147,6 +163,10 @@ const fieldClass = "h-11 rounded-xl border-slate-200 bg-white shadow-none";
 function classesByNextLesson(classes: ClassRecord[], now = new Date()) {
   const currentMinutes = now.getHours() * 60 + now.getMinutes();
   const nextOffset = (classRecord: ClassRecord) => {
+    if (classRecord.engineId)
+      return classRecord.nextLessonAt
+        ? (Date.parse(classRecord.nextLessonAt) - now.getTime()) / 60000
+        : Number.MAX_SAFE_INTEGER;
     const slots = classScheduleSlots(classRecord);
     if (!slots.length) return Number.MAX_SAFE_INTEGER;
     return Math.min(
@@ -242,12 +262,14 @@ function Overview({
   announcements,
   navigate,
   openClass,
+  courseSnapshot,
 }: {
   role: "teacher" | "admin";
   students: StudentRecord[];
   classes: ClassRecord[];
   teachers: TeacherRecord[];
   pendingPayment: string;
+  courseSnapshot?: CoursePortalSnapshot | null;
   attendanceRecords: LessonAttendanceRecord[];
   classworkRecords: MonthlyClassworkRecord[];
   announcements: Announcement[];
@@ -259,13 +281,35 @@ function Overview({
   const [attentionVisible, setAttentionVisible] = useState<Record<string, number>>({});
   const [visibleClassCount, setVisibleClassCount] = useState(4);
   const today = new Date();
-  const todaysClasses = classes
-    .flatMap((classRecord) =>
-      classScheduleSlots(classRecord)
-        .filter((slot) => slot.dayOfWeek === today.getDay())
-        .map((slot) => ({ classRecord, slot })),
-    )
-    .sort((a, b) => a.slot.startTime.localeCompare(b.slot.startTime));
+  const todaysClasses = courseSnapshot
+    ? courseSnapshot.state.sessions
+        .filter(
+          (l) =>
+            l.status !== "cancelled" &&
+            localDateKey(l.startsAt) === localDateKey(today.toISOString()),
+        )
+        .map((l) => ({
+          classRecord: classes.find((c) => c.engineId === l.courseId)!,
+          slot: {
+            id: l.id,
+            subjectId: portalId(courseSnapshot, `${l.courseId}/${l.subjectId}`),
+            dayOfWeek: today.getDay(),
+            startTime: new Date(l.startsAt).toLocaleTimeString("en-GB", {
+              hour: "2-digit",
+              minute: "2-digit",
+            }),
+            durationMinutes: l.minutes,
+          },
+        }))
+        .filter((x) => x.classRecord)
+        .sort((a, b) => a.slot.startTime.localeCompare(b.slot.startTime))
+    : classes
+        .flatMap((classRecord) =>
+          classScheduleSlots(classRecord)
+            .filter((slot) => slot.dayOfWeek === today.getDay())
+            .map((slot) => ({ classRecord, slot })),
+        )
+        .sort((a, b) => a.slot.startTime.localeCompare(b.slot.startTime));
   const currentMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
   const relevantClasses = classesByNextLesson(classes, today);
   const recentAnnouncements = [...announcements]
@@ -595,7 +639,9 @@ function Overview({
               <p className="mt-1 text-xs text-slate-400">
                 {role === "admin"
                   ? "Teacher payroll and student billing controls"
-                  : `${pendingPayment || "—"} awaiting payout · paid Sep 30`}
+                  : courseSnapshot
+                    ? "View earnings, adjustments, and recorded payouts"
+                    : `${pendingPayment || "—"} awaiting payout`}
               </p>
             </Panel>
           </button>
@@ -1116,9 +1162,11 @@ function lessonDate(value: string) {
 function StatusButtons({
   status,
   onChange,
+  saving,
 }: {
   status: AttendanceStatus | null;
   onChange: (status: AttendanceStatus) => void;
+  saving: boolean;
 }) {
   const options: AttendanceStatus[] = ["present", "late", "absent", "excused"];
   return (
@@ -1127,8 +1175,9 @@ function StatusButtons({
         <button
           type="button"
           key={option}
+          disabled={saving}
           onClick={() => onChange(option)}
-          className={`rounded-lg px-2 py-2 text-[10px] font-semibold capitalize transition-colors ${status === option ? (option === "present" ? "bg-emerald-500 text-white" : option === "late" ? "bg-amber-400 text-white" : option === "absent" ? "bg-red-500 text-white" : "bg-sky-500 text-white") : "text-slate-500"}`}
+          className={`rounded-lg px-2 py-2 text-[10px] font-semibold capitalize transition-colors disabled:cursor-wait disabled:opacity-60 ${status === option ? (option === "present" ? "bg-emerald-500 text-white" : option === "late" ? "bg-amber-400 text-white" : option === "absent" ? "bg-red-500 text-white" : "bg-sky-500 text-white") : "text-slate-500"}`}
         >
           {option}
         </button>
@@ -1142,7 +1191,7 @@ function LessonRegister({
   onSave,
 }: {
   records: LessonAttendanceRecord[];
-  onSave: (lessonId: string, statuses: Record<string, AttendanceStatus>) => Promise<void>;
+  onSave: (lessonId: string, studentId: string, status: AttendanceStatus) => Promise<void>;
 }) {
   const [statuses, setStatuses] = useState<Record<string, AttendanceStatus>>(
     () =>
@@ -1150,18 +1199,30 @@ function LessonRegister({
         records.filter((item) => item.status).map((item) => [item.studentId, item.status]),
       ) as Record<string, AttendanceStatus>,
   );
-  const [saving, setSaving] = useState(false);
-  const complete = records.every((item) => statuses[item.studentId]);
-  const submit = async () => {
-    if (!complete) return toast.error("Choose a status for every student");
-    setSaving(true);
+  const [savingStudents, setSavingStudents] = useState<Set<string>>(() => new Set());
+  const selectStatus = async (record: LessonAttendanceRecord, status: AttendanceStatus) => {
+    const previous = statuses[record.studentId];
+    if (previous === status || savingStudents.has(record.studentId)) return;
+    setStatuses((value) => ({ ...value, [record.studentId]: status }));
+    setSavingStudents((value) => new Set(value).add(record.studentId));
     try {
-      await onSave(records[0].lessonId, statuses);
-      toast.success("Attendance saved");
+      await onSave(record.lessonId, record.studentId, status);
+      toast.success(`${record.studentName} marked ${status}`);
     } catch (error) {
+      setStatuses((value) => {
+        if (value[record.studentId] !== status) return value;
+        const next = { ...value };
+        if (previous) next[record.studentId] = previous;
+        else delete next[record.studentId];
+        return next;
+      });
       toast.error(error instanceof Error ? error.message : "Could not save attendance");
     } finally {
-      setSaving(false);
+      setSavingStudents((value) => {
+        const next = new Set(value);
+        next.delete(record.studentId);
+        return next;
+      });
     }
   };
   return (
@@ -1174,9 +1235,9 @@ function LessonRegister({
             {lessonDate(records[0].startsAt)} · {records[0].level} · {records.length} students
           </p>
         </div>
-        <Button disabled={saving} onClick={submit} className="rounded-full bg-[#173c5a]">
-          <Save className="mr-1 h-4 w-4" /> {saving ? "Saving…" : "Save register"}
-        </Button>
+        <p aria-live="polite" className="text-xs font-medium text-slate-400">
+          {savingStudents.size ? "Saving…" : "Status changes save automatically"}
+        </p>
       </div>
       {records.map((record) => (
         <div
@@ -1199,9 +1260,8 @@ function LessonRegister({
           </div>
           <StatusButtons
             status={statuses[record.studentId] ?? null}
-            onChange={(status) =>
-              setStatuses((value) => ({ ...value, [record.studentId]: status }))
-            }
+            saving={savingStudents.has(record.studentId)}
+            onChange={(status) => void selectStatus(record, status)}
           />
         </div>
       ))}
@@ -1215,7 +1275,7 @@ function AttendanceManager({
   embedded = false,
 }: {
   records: LessonAttendanceRecord[];
-  onSave: (lessonId: string, statuses: Record<string, AttendanceStatus>) => Promise<void>;
+  onSave: (lessonId: string, studentId: string, status: AttendanceStatus) => Promise<void>;
   embedded?: boolean;
 }) {
   const lessonGroups = useMemo(() => {
@@ -1231,7 +1291,7 @@ function AttendanceManager({
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const selected = lessonGroups.find((group) => group[0].lessonId === selectedLesson);
   const selectedDayGroups = selectedDate
-    ? lessonGroups.filter((group) => group[0].startsAt.slice(0, 10) === selectedDate)
+    ? lessonGroups.filter((group) => localDateKey(group[0].startsAt) === selectedDate)
     : [];
   return (
     <>
@@ -1266,7 +1326,7 @@ function AttendanceManager({
               }))}
               onDateSelect={(date) => {
                 const dayGroups = lessonGroups.filter(
-                  (group) => group[0].startsAt.slice(0, 10) === date,
+                  (group) => localDateKey(group[0].startsAt) === date,
                 );
                 setSelectedDate(date);
                 setSelectedLesson(dayGroups[0]?.[0].lessonId ?? "");
@@ -1406,6 +1466,10 @@ export function StaffPortal() {
   const { active, setActive } = usePortalLocation();
   const { refreshVersion } = useNotifications();
   const [dataRevision, setRefreshVersion] = useState(0);
+  const [courseSnapshot, setCourseSnapshot] = useState<CoursePortalSnapshot | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [portalLoading, setPortalLoading] = useState(!demoMode);
+  const courseReview = useCourseActionReview(() => setRefreshVersion((value) => value + 1));
   const [classes, setClasses] = useState(() => (demoMode ? demoClasses : []));
   const [students, setStudents] = useState(() => (demoMode ? demoStudents : []));
   const [teachers, setTeachers] = useState(() => (demoMode ? demoTeachers : []));
@@ -1438,10 +1502,34 @@ export function StaffPortal() {
   );
   const [selectedClassId, setSelectedClassId] = useState(() => (demoMode ? demoClasses[0].id : ""));
   const [classTab, setClassTab] = useState("overview");
+  const attendanceSaveQueue = useRef<Promise<void>>(Promise.resolve());
   useEffect(() => {
     if (demoMode) return;
-    loadStaffData()
-      .then((data) => {
+    let alive = true;
+    setLoadError("");
+    Promise.all([
+      loadStaffData(role === "teacher"),
+      role === "teacher" ? loadCourses() : Promise.resolve(null),
+    ])
+      .then(([data, snapshot]) => {
+        if (!alive) return;
+        if (snapshot && data) {
+          setCourseSnapshot(snapshot);
+          data.classes = portalClasses(snapshot);
+          data.attendanceRecords = portalAttendance(snapshot);
+          const eligible = new Set(
+            data.attendanceRecords.map((r) => `${r.lessonId}/${r.studentId}`),
+          );
+          data.homeworkRecords = data.homeworkRecords.filter((r) =>
+            eligible.has(`${r.lessonId}/${r.studentId}`),
+          );
+          data.students = data.students.map((student) => ({
+            ...student,
+            cohortIds: data.classes
+              .filter((c) => c.studentIds.includes(student.id))
+              .map((c) => c.id),
+          }));
+        }
         if (!data) return;
         setClasses(data.classes);
         setStudents(data.students);
@@ -1455,8 +1543,16 @@ export function StaffPortal() {
         setLessonEarnings(data.lessonEarnings);
         setAnnouncements(data.announcements);
       })
-      .catch((error) => toast.error("Could not load portal data", { description: error.message }));
-  }, [demoMode, refreshVersion, dataRevision, active, selectedClassId, classTab]);
+      .catch((error) => {
+        if (alive) setLoadError(error.message);
+      })
+      .finally(() => {
+        if (alive) setPortalLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [demoMode, role, user?.id, refreshVersion, dataRevision, active, selectedClassId, classTab]);
   useEffect(() => {
     if (!demoMode) return;
     const generated = createHomeworkRecords(classes, students);
@@ -1679,19 +1775,55 @@ export function StaffPortal() {
     );
     toast.success("Teaching assignment ended; its history is preserved");
   };
-  const saveLessonAttendance = async (
+  const saveLessonAttendanceNow = async (
     lessonId: string,
-    statuses: Record<string, AttendanceStatus>,
+    studentId: string,
+    status: AttendanceStatus,
   ) => {
-    await saveAttendance(lessonId, statuses, user!.id);
+    if (courseSnapshot) {
+      const lesson = courseSnapshot.state.sessions.find(
+        (l) => portalId(courseSnapshot, l.id) === lessonId,
+      );
+      if (!lesson) throw new Error("Refresh the portal to reload this lesson");
+      let command = {
+        id: crypto.randomUUID(),
+        type: "session.attendance",
+        courseId: lesson.courseId,
+        reason: `${students.find((student) => student.id === studentId)?.name ?? "Student"}: ${status}`,
+        data: {
+          id: lesson.id,
+          studentId,
+          status,
+          ...(lesson.startsAt <= courseSnapshot.now ? { historical: true } : {}),
+        },
+      };
+      let review;
+      try {
+        review = await reviewCourses([command]);
+      } catch (error) {
+        if (command.data.historical || !isHistoricalCorrectionError(error)) throw error;
+        command = { ...command, data: { ...command.data, historical: true } };
+        review = await reviewCourses([command]);
+      }
+      const result = await applyCourses([command], review.token, false);
+      setCourseSnapshot((snapshot) =>
+        snapshot ? { ...snapshot, state: result.state, balances: result.balances } : snapshot,
+      );
+    } else await saveAttendance(lessonId, { [studentId]: status }, user!.id);
     setRefreshVersion((value) => value + 1);
     setAttendanceRecords((records) =>
       records.map((record) =>
-        record.lessonId === lessonId
-          ? { ...record, status: statuses[record.studentId] ?? record.status }
+        record.lessonId === lessonId && record.studentId === studentId
+          ? { ...record, status }
           : record,
       ),
     );
+  };
+  const saveLessonAttendance = (lessonId: string, studentId: string, status: AttendanceStatus) => {
+    const save = () => saveLessonAttendanceNow(lessonId, studentId, status);
+    const result = attendanceSaveQueue.current.then(save, save);
+    attendanceSaveQueue.current = result.catch(() => undefined);
+    return result;
   };
   const saveClassworkScore = async (
     classId: string,
@@ -1958,24 +2090,31 @@ export function StaffPortal() {
   const selectedClass =
     visibleClasses.find((item) => item.id === selectedClassId) ?? visibleClasses[0];
   const content =
-    !demoMode && ["overview", "classes", "class", "payments", "attendance"].includes(active) ? (
+    !demoMode &&
+    role === "admin" &&
+    ["overview", "classes", "class", "payments", "attendance"].includes(active) ? (
       <CoursePlatform view={active} students={students} teachers={teachers} />
     ) : active === "overview" ? (
       <Overview
         role={role}
+        courseSnapshot={courseSnapshot}
         students={visibleStudents}
         classes={visibleClasses}
         teachers={teachers}
-        pendingPayment={formatPriceTotals(
-          lessonEarnings
-            .filter((earning) => {
-              if (earning.status !== "earned") return false;
-              if (role === "admin") return true;
-              const teacher = teachers.find((item) => item.name === user?.name);
-              return earning.teacherId === teacher?.id;
-            })
-            .map((earning) => ({ amount: earning.amount, currency: earning.currency })),
-        )}
+        pendingPayment={
+          courseSnapshot
+            ? "View earnings"
+            : formatPriceTotals(
+                lessonEarnings
+                  .filter((earning) => {
+                    if (earning.status !== "earned") return false;
+                    if (role === "admin") return true;
+                    const teacher = teachers.find((item) => item.name === user?.name);
+                    return earning.teacherId === teacher?.id;
+                  })
+                  .map((earning) => ({ amount: earning.amount, currency: earning.currency })),
+              )
+        }
         attendanceRecords={visibleAttendanceRecords}
         classworkRecords={monthlyClasswork}
         announcements={announcements}
@@ -1993,7 +2132,11 @@ export function StaffPortal() {
     ) : active === "students" && role === "admin" ? (
       <StudentsView
         role={role}
-        students={demoMode ? visibleStudents : visibleStudents.map(student => ({...student, paidThrough: "See course account"}))}
+        students={
+          demoMode
+            ? visibleStudents
+            : visibleStudents.map((student) => ({ ...student, paidThrough: "See course account" }))
+        }
         classes={visibleClasses}
         onCreate={createStudent}
         onEdit={editStudent}
@@ -2022,6 +2165,8 @@ export function StaffPortal() {
         records={monthlyClasswork}
         onSave={saveClassworkScore}
       />
+    ) : active === "payments" && courseSnapshot ? (
+      <CourseEarnings snapshot={courseSnapshot} />
     ) : active === "payments" ? (
       <PaymentsWorkspace
         role={role}
@@ -2089,6 +2234,16 @@ export function StaffPortal() {
           removeCohortAssignment(selectedClass.id, subjectId, assignment)
         }
         onScheduleChanged={() => setRefreshVersion((value) => value + 1)}
+        schedule={
+          courseSnapshot && selectedClass.engineId ? (
+            <CourseLessonSchedule
+              key={selectedClass.id}
+              snapshot={courseSnapshot}
+              courseId={selectedClass.engineId}
+              onReview={courseReview.run}
+            />
+          ) : undefined
+        }
         attendance={
           visibleAttendanceRecords.some((record) => record.classId === selectedClass.id) ? (
             <AttendanceManager
@@ -2139,7 +2294,21 @@ export function StaffPortal() {
     );
   return (
     <PortalShell active={active} onNavigate={setActive} nav={nav}>
-      {content}
+      {loadError ? (
+        <Panel>
+          <p role="alert" className="text-sm text-red-700">
+            {loadError}
+          </p>
+          <Button className="mt-4" onClick={() => setRefreshVersion((v) => v + 1)}>
+            Retry
+          </Button>
+        </Panel>
+      ) : portalLoading ? (
+        <p className="py-12 text-center text-sm text-slate-500">Loading your workspace…</p>
+      ) : (
+        content
+      )}
+      {courseReview.dialog}
     </PortalShell>
   );
 }

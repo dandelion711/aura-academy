@@ -1,3 +1,4 @@
+import { localDateKey } from "@/lib/course-platform/portal-adapter";
 import { useMemo, useState } from "react";
 import { BookOpenCheck, Check, ChevronsUpDown, CircleAlert, MinusCircle } from "lucide-react";
 import { toast } from "sonner";
@@ -91,7 +92,7 @@ export function HomeworkTracker({
   const visibleLessonGroups = lessonGroups.filter((group) => group[0].classId === activeClass?.id);
   const selected = visibleLessonGroups.find((group) => group[0].lessonId === selectedLessonId);
   const selectedDayGroups = selectedDate
-    ? visibleLessonGroups.filter((group) => group[0].startsAt.slice(0, 10) === selectedDate)
+    ? visibleLessonGroups.filter((group) => localDateKey(group[0].startsAt) === selectedDate)
     : [];
   const updateStatus = async (
     recordIds: string[],
@@ -211,7 +212,7 @@ export function HomeworkTracker({
             }))}
             onDateSelect={(date) => {
               const dayGroups = visibleLessonGroups.filter(
-                (group) => group[0].startsAt.slice(0, 10) === date,
+                (group) => localDateKey(group[0].startsAt) === date,
               );
               setSelectedDate(date);
               setSelectedLessonId(dayGroups[0]?.[0].lessonId ?? "");

@@ -1,4 +1,4 @@
-import { emptyState, type State } from "./domain.ts";
+import { enrolled, emptyState, type State } from "./domain.ts";
 
 export function filterCourseState(state: State, id: string, role: string): State {
   if (role === "admin") return { ...state, drafts: state.drafts.filter((d) => d.actor === id) };
@@ -14,7 +14,13 @@ export function filterCourseState(state: State, id: string, role: string): State
     revision: state.revision,
     courses,
     sessions: state.sessions
-      .filter((l) => ids.has(l.courseId) && (role !== "teacher" || l.teachers.includes(id)))
+      .filter(
+        (l) =>
+          ids.has(l.courseId) &&
+          (role === "teacher"
+            ? l.teachers.includes(id)
+            : enrolled(state, id, l.courseId, l.date) || Boolean(l.attendance?.[id])),
+      )
       .map((l) => ({
         ...l,
         reason: "",

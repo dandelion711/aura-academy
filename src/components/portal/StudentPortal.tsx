@@ -1,4 +1,6 @@
-import { CoursePlatform } from "./CoursePlatform";
+import { CourseBilling } from "./CoursePortalFinance";
+import { loadCourses } from "@/lib/course-platform/api";
+import { integrateStudent } from "@/lib/course-platform/portal-adapter";
 import { BillingTotals, LessonCoverageList } from "./StudentBillingDetails";
 import { MonthlyReports } from "./MonthlyReports";
 import { usePortalLocation } from "@/hooks/use-portal-location";
@@ -286,20 +288,26 @@ function StudentOverview({
 
         <Tile onClick={() => navigate("billing")} className="md:col-span-1 xl:col-span-2">
           <WalletCards className="h-5 w-5 text-sky-700" />
-          <p className="mt-7 text-sm text-slate-500">Lessons covered through</p>
+          <p className="mt-7 text-sm text-slate-500">
+            {data.courses ? "Your tuition accounts" : "Lessons covered through"}
+          </p>
           <p className="mt-1 font-serif text-2xl text-slate-900">
-            {data.billings.length > 1
-              ? `${data.billings.length} cohort accounts`
-              : billing?.paidThrough
-                ? formatDate(billing.paidThrough, { month: "long", day: "numeric" })
-                : "Not set"}
+            {data.courses
+              ? `${data.courses.balances.length} account${data.courses.balances.length === 1 ? "" : "s"}`
+              : data.billings.length > 1
+                ? `${data.billings.length} cohort accounts`
+                : billing?.paidThrough
+                  ? formatDate(billing.paidThrough, { month: "long", day: "numeric" })
+                  : "Not set"}
           </p>
           <p className="mt-4 text-xs text-slate-400">
-            {billing
-              ? `${formatManualPrice({ amount: billing.discountedLessonPrice, currency: billing.currency })} / lesson · ${billing.discountPercent}% discount`
-              : data.billings.length > 1
-                ? "View prices and covered lessons by cohort"
-                : "Billing terms are not configured"}
+            {data.courses
+              ? "View balances, covered tuition, and payment history"
+              : billing
+                ? `${formatManualPrice({ amount: billing.discountedLessonPrice, currency: billing.currency })} / lesson · ${billing.discountPercent}% discount`
+                : data.billings.length > 1
+                  ? "View prices and covered lessons by cohort"
+                  : "Billing terms are not configured"}
           </p>
         </Tile>
       </div>
@@ -309,6 +317,10 @@ function StudentOverview({
 
 function ScheduleView({ lessons }: { lessons: StudentLesson[] }) {
   const [visibleCount, setVisibleCount] = useState(24);
+  const history = lessons
+    .filter((l) => l.status !== "scheduled" || Date.parse(l.startsAt) < Date.now())
+    .slice()
+    .reverse();
   const upcoming = lessons.filter((lesson) => lesson.status === "scheduled");
   const visible = upcoming.slice(0, visibleCount);
   return (
@@ -369,6 +381,43 @@ function ScheduleView({ lessons }: { lessons: StudentLesson[] }) {
           Show more scheduled lessons
         </Button>
       )}
+      <ExpandableDataSection
+        className="mt-5"
+        title="Lesson history"
+        description="Completed, past, and cancelled lessons remain in your records."
+        total={history.length}
+        initialCount={8}
+        renderContent={(count) => (
+          <div>
+            {history.slice(0, count).map((lesson) => (
+              <div
+                key={lesson.id}
+                className="flex flex-wrap justify-between gap-3 border-b border-slate-100 py-4 last:border-0"
+              >
+                <div>
+                  <p className="text-sm font-medium">
+                    {lesson.subjectName} · {lesson.className}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {new Date(lesson.startsAt).toLocaleString("en-GB", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                      timeZoneName: "short",
+                    })}{" "}
+                    · {lesson.durationMinutes} min
+                  </p>
+                </div>
+                <span className="h-fit rounded-full bg-slate-100 px-3 py-1 text-xs capitalize">
+                  {lesson.status === "scheduled" ? "Past lesson" : lesson.status}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      />
     </>
   );
 }
@@ -795,20 +844,29 @@ export function StudentPortal() {
 
   useEffect(() => {
     if (!user || demoMode) return;
-    loadStudentData(user.id)
-      .then((result) => result && setData(result))
-      .catch((caught) =>
-        setError(caught instanceof Error ? caught.message : "Could not load portal data"),
+    let alive = true;
+    setError("");
+    Promise.all([loadStudentData(user.id, true), loadCourses()])
+      .then(([result, snapshot]) => {
+        if (alive && result) setData(integrateStudent(result, snapshot, user.id));
+      })
+      .catch(
+        (caught) =>
+          alive &&
+          setError(caught instanceof Error ? caught.message : "Could not load portal data"),
       );
+    return () => {
+      alive = false;
+    };
   }, [demoMode, user, refreshVersion, active]);
 
   const content = useMemo(() => {
-    if (!demoMode && ["overview", "schedule", "billing", "attendance"].includes(active)) return <CoursePlatform view={active} />;
     if (!data) return null;
     if (active === "overview") return <StudentOverview data={data} navigate={setActive} />;
     if (active === "schedule") return <ScheduleView lessons={data.lessons} />;
     if (active === "attendance") return <AttendanceView data={data} />;
-    if (active === "billing") return <BillingView data={data} />;
+    if (active === "billing")
+      return data.courses ? <CourseBilling snapshot={data.courses} /> : <BillingView data={data} />;
     if (active === "performance") return <PerformanceView data={data} />;
     if (active === "assignments") return <StudentHomeworkHistory records={data.homeworkRecords} />;
     return <AnnouncementsView announcements={data.announcements} />;
