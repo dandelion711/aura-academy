@@ -41,6 +41,7 @@ import { AttendanceCalendar } from "./AttendanceCalendar";
 import { StudentHomeworkHistory } from "./HomeworkTracker";
 import { ExpandableDataSection } from "./ExpandableDataSection";
 import { Button } from "@/components/ui/button";
+import { weightedAttendanceRate } from "@/lib/student-performance";
 
 const nav: PortalNavItem[] = [
   { id: "overview", label: "Overview", icon: TrendingUp },
@@ -121,15 +122,7 @@ function formatDate(value: string, options?: Intl.DateTimeFormatOptions) {
 }
 
 function attendanceRate(data: StudentPortalData) {
-  const marked = data.attendanceRecords.filter(
-    (record) => record.status && Date.parse(record.startsAt) <= Date.now(),
-  );
-  if (!marked.length) return 100;
-  const attended = marked.filter(
-    (record) =>
-      record.status === "present" || record.status === "late" || record.status === "excused",
-  ).length;
-  return Math.round((attended / marked.length) * 100);
+  return weightedAttendanceRate(data.attendanceRecords);
 }
 
 function homeworkRate(data: StudentPortalData) {

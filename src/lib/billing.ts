@@ -9,6 +9,12 @@ export function schoolDate(now = new Date()) {
   }).format(now);
 }
 
+/** The latest month whose final day has passed in the school's timezone. */
+export function latestCompletedSchoolMonth(now = new Date()) {
+  const currentMonthStart = Date.parse(`${schoolDate(now).slice(0, 7)}-01T00:00:00Z`);
+  return new Date(currentMonthStart - 1).toISOString().slice(0, 7);
+}
+
 export function billingStatus(
   paidThrough: string | null | undefined,
   now = new Date(),

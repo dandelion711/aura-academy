@@ -107,6 +107,7 @@ import { ExpandableDataSection, PaginatedDataSection } from "./ExpandableDataSec
 import { CohortsView, CohortWorkspace } from "./CohortWorkspace";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { latestCompletedSchoolMonth } from "@/lib/billing";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
@@ -310,7 +311,7 @@ function Overview({
             .map((slot) => ({ classRecord, slot })),
         )
         .sort((a, b) => a.slot.startTime.localeCompare(b.slot.startTime));
-  const currentMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
+  const evaluationMonth = latestCompletedSchoolMonth(today);
   const relevantClasses = classesByNextLesson(classes, today);
   const recentAnnouncements = [...announcements]
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
@@ -346,7 +347,7 @@ function Overview({
                 record.classId === classRecord.id &&
                 record.subjectId === subject.id &&
                 record.studentId === student.id &&
-                record.month === currentMonth &&
+                record.month === evaluationMonth &&
                 Boolean(record.submittedAt),
             ),
         ),

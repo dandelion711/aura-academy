@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { loadReportProgress, reconcileReport, type ReportProgress } from "@/lib/notifications";
 import { canUseSupabase, supabase } from "@/lib/supabase";
-import { schoolDate } from "@/lib/billing";
+import { latestCompletedSchoolMonth } from "@/lib/billing";
 import type { ClassRecord, MonthlyClassworkRecord, StudentRecord } from "@/lib/portal-data";
 
 type SaveEvaluation = (
@@ -141,7 +141,7 @@ export function PerformanceEditor({
       ),
   );
   const { refreshVersion } = useNotifications();
-  const [month, setMonth] = useState(schoolDate().slice(0, 7));
+  const [month, setMonth] = useState(latestCompletedSchoolMonth);
   const [selectedSubjectId, setSubjectId] = useState("");
   const subjectId = editableSubjects.some((subject) => subject.id === selectedSubjectId)
     ? selectedSubjectId
@@ -196,7 +196,7 @@ export function PerformanceEditor({
             aria-label="Evaluation month"
             type="month"
             value={month}
-            max={schoolDate().slice(0, 7)}
+            max={latestCompletedSchoolMonth()}
             onChange={(event) => setMonth(event.target.value)}
             className="mt-2 bg-white"
           />
@@ -250,7 +250,7 @@ export function PerformanceEditor({
 export function NotificationOperations() {
   const { user, demoMode } = useAuth();
   const { refreshVersion } = useNotifications();
-  const [month, setMonth] = useState(schoolDate().slice(0, 7));
+  const [month, setMonth] = useState(latestCompletedSchoolMonth);
   const [reports, setReports] = useState<ReportProgress[]>([]);
   const [health, setHealth] = useState<{
     last_run: string | null;
@@ -340,7 +340,7 @@ export function NotificationOperations() {
             <Input
               type="month"
               value={month}
-              max={schoolDate().slice(0, 7)}
+              max={latestCompletedSchoolMonth()}
               onChange={(e) => setMonth(e.target.value)}
               className="mt-2 w-48 bg-white"
             />

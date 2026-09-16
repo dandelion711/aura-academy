@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "test": "node --experimental-strip-types --test src/lib/billing.test.ts src/lib/notification-schema.test.ts src/lib/schedule.test.ts src/lib/course-platform/*.test.ts",
+    "test": "node --experimental-strip-types --test src/lib/billing.test.ts src/lib/notification-schema.test.ts src/lib/schedule.test.ts src/lib/student-performance.test.ts src/lib/course-platform/*.test.ts",
     "test:db": "node scripts/test-database.mjs",
     "test:course": "node --experimental-strip-types --test src/lib/course-platform/*.test.ts",
     "test:portal:browser": "node --experimental-strip-types scripts/test-learning-portals.mjs",

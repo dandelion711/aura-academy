@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   billingStatus,
+  latestCompletedSchoolMonth,
   schoolDate,
   mapBillingAccount,
   coverageSummary,
@@ -12,6 +13,12 @@ test("billing uses the Dubai calendar across the UTC midnight boundary", () => {
   const now = new Date("2026-09-06T20:01:00Z");
   assert.equal(schoolDate(now), "2026-09-07");
   assert.equal(billingStatus("2026-09-06", now), "overdue");
+});
+
+test("monthly evaluations target the latest fully completed Dubai month", () => {
+  assert.equal(latestCompletedSchoolMonth(new Date("2026-09-30T19:59:59Z")), "2026-08");
+  assert.equal(latestCompletedSchoolMonth(new Date("2026-09-30T20:00:00Z")), "2026-09");
+  assert.equal(latestCompletedSchoolMonth(new Date("2026-01-15T12:00:00Z")), "2025-12");
 });
 
 test("coverage remains valid through the end of its calendar date", () => {

@@ -11,38 +11,39 @@ insert into public.classes(id,name,level,status) values('f2000000-0000-4000-8000
 insert into public.subjects(id,name) values
 ('f3000000-0000-4000-8000-000000000001','Notification subject one'),
 ('f3000000-0000-4000-8000-000000000002','Notification subject two');
-insert into public.class_subjects(id,class_id,subject_id) values
-('f4000000-0000-4000-8000-000000000001','f2000000-0000-4000-8000-000000000001','f3000000-0000-4000-8000-000000000001'),
-('f4000000-0000-4000-8000-000000000002','f2000000-0000-4000-8000-000000000001','f3000000-0000-4000-8000-000000000002');
+insert into public.class_subjects(id,class_id,subject_id,created_at) values
+('f4000000-0000-4000-8000-000000000001','f2000000-0000-4000-8000-000000000001','f3000000-0000-4000-8000-000000000001',now() - interval '2 months'),
+('f4000000-0000-4000-8000-000000000002','f2000000-0000-4000-8000-000000000001','f3000000-0000-4000-8000-000000000002',now() - interval '2 months');
 insert into public.class_teachers(class_id,teacher_id) values
 ('f2000000-0000-4000-8000-000000000001','f1000000-0000-4000-8000-000000000002'),
 ('f2000000-0000-4000-8000-000000000001','f1000000-0000-4000-8000-000000000003');
 insert into public.teaching_assignments(class_subject_id,teacher_id) values
 ('f4000000-0000-4000-8000-000000000001','f1000000-0000-4000-8000-000000000002'),
 ('f4000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000003');
-insert into public.class_enrollments(class_id,student_id) values
-('f2000000-0000-4000-8000-000000000001','f1000000-0000-4000-8000-000000000004'),
-('f2000000-0000-4000-8000-000000000001','f1000000-0000-4000-8000-000000000005');
+insert into public.class_enrollments(class_id,student_id,enrolled_at) values
+('f2000000-0000-4000-8000-000000000001','f1000000-0000-4000-8000-000000000004',now() - interval '2 months'),
+('f2000000-0000-4000-8000-000000000001','f1000000-0000-4000-8000-000000000005',now() - interval '2 months');
 insert into public.lessons(id,class_id,class_subject_id,title,starts_at) values
 ('f5000000-0000-4000-8000-000000000001','f2000000-0000-4000-8000-000000000001','f4000000-0000-4000-8000-000000000001','Notification test lesson',now());
 select is((select count(*) from public.notifications where recipient_id::text like 'f100%'),0::bigint,'Generated completed homework is silent');
 
 select set_config('request.jwt.claim.sub','f1000000-0000-4000-8000-000000000002',true);
-select public.save_subject_evaluation('f4000000-0000-4000-8000-000000000001','f1000000-0000-4000-8000-000000000004',date_trunc('month',now() at time zone 'Asia/Dubai')::date,80,'Draft feedback',false);
+select throws_ok($$select public.save_subject_evaluation('f4000000-0000-4000-8000-000000000001','f1000000-0000-4000-8000-000000000004',date_trunc('month',now() at time zone 'Asia/Dubai')::date,80,'Too early',false)$$,'P0001','A completed month and a score from 0 to 100 are required','The active month cannot be evaluated');
+select public.save_subject_evaluation('f4000000-0000-4000-8000-000000000001','f1000000-0000-4000-8000-000000000004',(date_trunc('month',now() at time zone 'Asia/Dubai') - interval '1 month')::date,80,'Draft feedback',false);
 select is((select jsonb_array_length(required_subjects) from public.monthly_reports where student_id='f1000000-0000-4000-8000-000000000004'),2,'First draft freezes the full subject checklist');
 select is((select count(*) from public.notifications where recipient_id='f1000000-0000-4000-8000-000000000004'),0::bigint,'Draft does not notify');
-select public.save_subject_evaluation('f4000000-0000-4000-8000-000000000001','f1000000-0000-4000-8000-000000000004',date_trunc('month',now() at time zone 'Asia/Dubai')::date,80,'Final feedback',true);
+select public.save_subject_evaluation('f4000000-0000-4000-8000-000000000001','f1000000-0000-4000-8000-000000000004',(date_trunc('month',now() at time zone 'Asia/Dubai') - interval '1 month')::date,80,'Final feedback',true);
 select is((select count(*) from public.notifications where recipient_id='f1000000-0000-4000-8000-000000000004'),0::bigint,'First submitted subject does not publish a partial report');
-select throws_ok($$select public.save_subject_evaluation('f4000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000004',date_trunc('month',now() at time zone 'Asia/Dubai')::date,100,'Forged',true)$$,'P0001','Not authorized to evaluate this subject','Teacher cannot submit another teacher subject');
+select throws_ok($$select public.save_subject_evaluation('f4000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000004',(date_trunc('month',now() at time zone 'Asia/Dubai') - interval '1 month')::date,100,'Forged',true)$$,'P0001','Not authorized to evaluate this subject','Teacher cannot submit another teacher subject');
 select set_config('request.jwt.claim.sub','f1000000-0000-4000-8000-000000000003',true);
-select public.save_subject_evaluation('f4000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000004',date_trunc('month',now() at time zone 'Asia/Dubai')::date,90,'Good progress',true);
+select public.save_subject_evaluation('f4000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000004',(date_trunc('month',now() at time zone 'Asia/Dubai') - interval '1 month')::date,90,'Good progress',true);
 select is((select count(*) from public.notifications where kind='monthly_report' and recipient_id='f1000000-0000-4000-8000-000000000004'),1::bigint,'Final subject publishes exactly one combined notification');
 select is((select jsonb_array_length(v.snapshot->'subjects') from public.monthly_report_versions v join public.monthly_reports r on r.id=v.report_id where r.student_id='f1000000-0000-4000-8000-000000000004' and v.revision=1),2,'Published snapshot contains all subjects');
-select public.save_subject_evaluation('f4000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000004',date_trunc('month',now() at time zone 'Asia/Dubai')::date,90,'Good progress',true);
+select public.save_subject_evaluation('f4000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000004',(date_trunc('month',now() at time zone 'Asia/Dubai') - interval '1 month')::date,90,'Good progress',true);
 select is((select count(*) from public.notifications where kind='monthly_report' and recipient_id='f1000000-0000-4000-8000-000000000004'),1::bigint,'Retry of final submission does not duplicate publication');
-select public.save_subject_evaluation('f4000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000004',date_trunc('month',now() at time zone 'Asia/Dubai')::date,95,'Correction',false);
+select public.save_subject_evaluation('f4000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000004',(date_trunc('month',now() at time zone 'Asia/Dubai') - interval '1 month')::date,95,'Correction',false);
 select is((select revision from public.monthly_reports where student_id='f1000000-0000-4000-8000-000000000004'),1,'Draft correction leaves published report unchanged');
-select public.save_subject_evaluation('f4000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000004',date_trunc('month',now() at time zone 'Asia/Dubai')::date,95,'Correction',true);
+select public.save_subject_evaluation('f4000000-0000-4000-8000-000000000002','f1000000-0000-4000-8000-000000000004',(date_trunc('month',now() at time zone 'Asia/Dubai') - interval '1 month')::date,95,'Correction',true);
 select is((select count(*) from public.notifications where kind='monthly_report' and recipient_id='f1000000-0000-4000-8000-000000000004'),2::bigint,'Submitted correction publishes one new version');
 select is((select (v.snapshot->'subjects'->1->>'score')::numeric from public.monthly_report_versions v join public.monthly_reports r on r.id=v.report_id where r.student_id='f1000000-0000-4000-8000-000000000004' and v.revision=1),90::numeric,'Previous report snapshot is immutable');
 
@@ -103,14 +104,14 @@ select ok((public.notification_health()->>'missing_billing_dates')::integer >= 1
 
 -- Subject changes are deliberate, audited, and cannot silently alter published snapshots.
 insert into public.subjects(id,name) values('f3000000-0000-4000-8000-000000000003','Notification subject three');
-insert into public.class_subjects(id,class_id,subject_id) values('f4000000-0000-4000-8000-000000000003','f2000000-0000-4000-8000-000000000001','f3000000-0000-4000-8000-000000000003');
+insert into public.class_subjects(id,class_id,subject_id,created_at) values('f4000000-0000-4000-8000-000000000003','f2000000-0000-4000-8000-000000000001','f3000000-0000-4000-8000-000000000003',now() - interval '2 months');
 select is((select jsonb_array_length(required_subjects) from public.monthly_reports where student_id='f1000000-0000-4000-8000-000000000004'),2,'New subjects do not silently change the frozen checklist');
 select public.reconcile_monthly_report((select id from public.monthly_reports where student_id='f1000000-0000-4000-8000-000000000004'),array['f4000000-0000-4000-8000-000000000001','f4000000-0000-4000-8000-000000000002','f4000000-0000-4000-8000-000000000003']::uuid[],'New subject added to this month');
 select is((select revision from public.monthly_reports where student_id='f1000000-0000-4000-8000-000000000004'),2,'Adding an unsubmitted subject does not publish a partial revision');
 select is((select count(*) from public.monthly_report_reconciliations where reason='New subject added to this month'),1::bigint,'Checklist reconciliation retains an audit record');
-select public.save_subject_evaluation('f4000000-0000-4000-8000-000000000003','f1000000-0000-4000-8000-000000000004',date_trunc('month',now() at time zone 'Asia/Dubai')::date,75,'New subject evaluation',true);
+select public.save_subject_evaluation('f4000000-0000-4000-8000-000000000003','f1000000-0000-4000-8000-000000000004',(date_trunc('month',now() at time zone 'Asia/Dubai') - interval '1 month')::date,75,'New subject evaluation',true);
 select is((select revision from public.monthly_reports where student_id='f1000000-0000-4000-8000-000000000004'),3,'Reconciled report publishes only after the newly required subject is submitted');
-select ok(jsonb_array_length(public.monthly_report_progress(date_trunc('month',now() at time zone 'Asia/Dubai')::date)) >= 2,'Staff progress RPC includes students without an initialized report');
+select ok(jsonb_array_length(public.monthly_report_progress((date_trunc('month',now() at time zone 'Asia/Dubai') - interval '1 month')::date)) >= 2,'Staff progress RPC includes students without an initialized report');
 update public.cohort_student_billing set paid_through='2090-01-10' where student_id='f1000000-0000-4000-8000-000000000004';
 select is(private.generate_payment_reminders('2090-01-05T05:00:00Z','f1000000-0000-4000-8000-000000000004'),1,'Restoring an old coverage date reactivates its existing reminder');
 select is((select count(*) from public.notifications where event_key='payment:f2000000-0000-4000-8000-000000000001:2090-01-10' and recipient_id='f1000000-0000-4000-8000-000000000004'),1::bigint,'Restored coverage still has only one reminder per date');
