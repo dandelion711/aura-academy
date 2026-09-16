@@ -1,6 +1,13 @@
 import { localDateKey } from "@/lib/course-platform/portal-adapter";
 import { useMemo, useState } from "react";
-import { BookOpenCheck, Check, ChevronsUpDown, CircleAlert, MinusCircle } from "lucide-react";
+import {
+  ArrowLeft,
+  BookOpenCheck,
+  Check,
+  ChevronsUpDown,
+  CircleAlert,
+  MinusCircle,
+} from "lucide-react";
 import { toast } from "sonner";
 import type { ClassRecord } from "@/lib/portal-data";
 import type { HomeworkRecord, HomeworkStatus } from "@/lib/portal-workflows";
@@ -337,6 +344,7 @@ export function HomeworkTracker({
 }
 
 export function StudentHomeworkHistory({ records }: { records: HomeworkRecord[] }) {
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const visible = [...records].sort(
     (a, b) => new Date(b.startsAt).getTime() - new Date(a.startsAt).getTime(),
   );
@@ -347,6 +355,11 @@ export function StudentHomeworkHistory({ records }: { records: HomeworkRecord[] 
     (item) => item.status !== "not_assigned" && Date.parse(item.startsAt) <= Date.now(),
   ).length;
   const completionRate = assigned ? Math.round((completed / assigned) * 100) : 100;
+  const selectedRecords = selectedDate
+    ? visible
+        .filter((record) => localDateKey(record.startsAt) === selectedDate)
+        .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+    : [];
   return (
     <>
       <div className="mb-7">
@@ -360,19 +373,106 @@ export function StudentHomeworkHistory({ records }: { records: HomeworkRecord[] 
           Nothing to upload or hunt for. This is your lesson-by-lesson completion record.
         </p>
       </div>
-      <div className="mb-5 grid gap-4 sm:grid-cols-2">
-        <Panel className="!bg-[#173c5a] text-white">
-          <p className="text-xs uppercase tracking-wider text-sky-200">Completion rate</p>
-          <p className="mt-3 font-serif text-4xl">{completionRate}%</p>
-          <p className="mt-2 text-xs text-slate-300">Across {assigned} lessons with homework</p>
-        </Panel>
+      <div className="mb-5 grid gap-5 lg:grid-cols-[1.2fr_.8fr]">
         <Panel>
-          <BookOpenCheck className="h-5 w-5 text-violet-700" />
-          <p className="mt-5 text-sm font-semibold">Simple by design</p>
-          <p className="mt-2 text-xs leading-5 text-slate-500">
-            Your teacher records only exceptions after each class. There are no submissions or due
-            date queues here.
+          <p className="mb-1 text-sm font-semibold">Homework calendar</p>
+          <p className="mb-5 text-xs text-slate-400">
+            Select a lesson day to review homework across every subject.
           </p>
+          <AttendanceCalendar
+            mode="homework"
+            selectedDate={selectedDate}
+            onDateSelect={setSelectedDate}
+            entries={visible.map((record) => ({
+              date: record.startsAt,
+              status:
+                Date.parse(record.startsAt) > Date.now()
+                  ? "scheduled"
+                  : record.status === "not_assigned"
+                    ? "neutral"
+                    : record.status === "incomplete" || record.status === "poor"
+                      ? "incomplete"
+                      : "complete",
+              label: `${record.subjectName} · ${
+                Date.parse(record.startsAt) > Date.now()
+                  ? "Scheduled"
+                  : statusMeta[record.status].label
+              }`,
+            }))}
+          />
+        </Panel>
+        <Panel className={selectedDate ? "" : "!bg-[#173c5a] text-white"}>
+          {selectedDate ? (
+            <>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setSelectedDate(null)}
+                  aria-label="Back to homework summary"
+                  title="Back to homework summary"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/70 text-slate-600 transition hover:bg-white hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
+                >
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <div>
+                  <p className="font-serif text-xl text-slate-900">
+                    {new Date(`${selectedDate}T12:00:00`).toLocaleDateString("en-GB", {
+                      weekday: "long",
+                      day: "numeric",
+                      month: "long",
+                    })}
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-400">
+                    {selectedRecords.length} subject{selectedRecords.length === 1 ? "" : "s"}
+                  </p>
+                </div>
+              </div>
+              <div className="mt-5 divide-y divide-slate-100">
+                {selectedRecords.map((record) => {
+                  const meta =
+                    Date.parse(record.startsAt) > Date.now()
+                      ? {
+                          label: "Scheduled",
+                          icon: BookOpenCheck,
+                          style: "bg-sky-50 text-sky-700",
+                        }
+                      : statusMeta[record.status];
+                  return (
+                    <div
+                      key={record.id}
+                      className="flex items-start justify-between gap-4 py-4 first:pt-1 last:pb-0"
+                    >
+                      <div>
+                        <p className="text-sm font-semibold text-slate-800">{record.subjectName}</p>
+                        <p className="mt-1 text-xs text-slate-400">
+                          {new Date(record.startsAt).toLocaleTimeString("en-GB", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                          <span aria-hidden="true"> · </span>
+                          {record.className}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full px-3 py-1 text-[10px] font-semibold ${meta.style}`}
+                      >
+                        {meta.label}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <div className="flex h-full min-h-64 flex-col justify-center">
+              <BookOpenCheck className="h-5 w-5 text-sky-200" />
+              <p className="mt-5 text-xs uppercase tracking-wider text-sky-200">Completion rate</p>
+              <p className="mt-3 font-serif text-4xl text-white">{completionRate}%</p>
+              <p className="mt-2 text-xs text-slate-300">
+                Across {assigned} lesson{assigned === 1 ? "" : "s"} with homework
+              </p>
+            </div>
+          )}
         </Panel>
       </div>
       <ExpandableDataSection
