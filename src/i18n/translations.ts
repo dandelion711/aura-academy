@@ -9,7 +9,7 @@ export const translations = {
       about: "About",
       apply: "Apply",
       studentLogin: "Student Login",
-      brand: { pre: "", mid: "Aura", post: "University" },
+      brand: { pre: "", mid: "Aura", post: "Academy" },
     },
     language: { label: "Language", english: "English", russian: "Русский" },
     home: {
@@ -225,7 +225,7 @@ export const translations = {
         ],
         ["Traditional schools", "Buried in admin, fixed schedules, generic curriculums."],
         [
-          "Aura University",
+          "Aura Academy",
           "Small live cohorts, multiple specialised teachers, international classmates, common-sense structure.",
         ],
       ] as [string, string][],
@@ -236,7 +236,7 @@ export const translations = {
       eyebrow: "About",
       title1: "We're building the school ",
       title2: "we wished existed.",
-      p1: "Aura University is a language school built by teachers who got tired of corporate degeneracy — the busywork, the bloated admin, the curriculums written by people who don't teach.",
+      p1: "Aura Academy is a language school built by teachers who got tired of corporate degeneracy — the busywork, the bloated admin, the curriculums written by people who don't teach.",
       p2: "We use common sense to structure our work so the people who matter — students and teachers — are free to do the actual thing: learn a language together, in a real classroom, online.",
       facultyEyebrow: "Faculty",
       facultyTitle: "Specialist teachers, not generalists.",
@@ -292,7 +292,7 @@ export const translations = {
       about: "О нас",
       apply: "Подать заявку",
       studentLogin: "Вход для студентов",
-      brand: { pre: "", mid: "Aura", post: "University" },
+      brand: { pre: "", mid: "Aura", post: "Academy" },
     },
     language: { label: "Язык", english: "English", russian: "Русский" },
     home: {
@@ -514,7 +514,7 @@ export const translations = {
         ],
         ["Обычные школы", "Погрязли в бюрократии, фиксированные расписания, общие программы."],
         [
-          "Aura University",
+          "Aura Academy",
           "Небольшие живые группы, несколько специализированных преподавателей, международные одногруппники, здравый смысл в основе.",
         ],
       ] as [string, string][],
@@ -525,7 +525,7 @@ export const translations = {
       eyebrow: "О нас",
       title1: "Мы строим школу, ",
       title2: "которой нам не хватало.",
-      p1: "Aura University — это языковая школа, созданная преподавателями, уставшими от корпоративной деградации: бессмысленной рутины, раздутой администрации, программ, написанных людьми, которые не преподают.",
+      p1: "Aura Academy — это языковая школа, созданная преподавателями, уставшими от корпоративной деградации: бессмысленной рутины, раздутой администрации, программ, написанных людьми, которые не преподают.",
       p2: "Мы используем здравый смысл, чтобы выстроить работу — и те, кто действительно важен, студенты и преподаватели, свободны делать главное: учить язык вместе, в настоящем классе, онлайн.",
       facultyEyebrow: "Преподаватели",
       facultyTitle: "Специалисты, а не универсалы.",

@@ -4,7 +4,7 @@
 
 Reviewed the portal scheduling UI, API mapping, deployed PostgreSQL function definitions, migrations, billing propagation, teacher earnings, and existing database tests. Production queries were read-only. No application behavior or live data was changed.
 
-The connected Aura University database currently has one cohort, two weekly slots, and 26 lessons, all in the future. The cohort lacks a complete beginning/end date pair. There are no duplicate non-cancelled subject/start combinations and no lessons with multiple teacher records in that snapshot. These checks do not establish whether a timetable matches the real-world agreement or rule out overlaps at different times.
+The connected Aura Academy database currently has one cohort, two weekly slots, and 26 lessons, all in the future. The cohort lacks a complete beginning/end date pair. There are no duplicate non-cancelled subject/start combinations and no lessons with multiple teacher records in that snapshot. These checks do not establish whether a timetable matches the real-world agreement or rule out overlaps at different times.
 
 The working directory already contains unrelated edits, including a pending migration removing assignment role/focus. The deployed generator still uses those fields. The scheduling defects below exist in both versions; the existing edits were preserved.
 

@@ -19,12 +19,12 @@ import { useI18n } from "@/i18n/I18nProvider";
 export const Route = createFileRoute("/about")({
   head: () => ({
     meta: [
-      { title: "About & Apply — Aura University" },
+      { title: "About & Apply — Aura Academy" },
       {
         name: "description",
         content: "Our mission, our faculty and the application form for our first English cohort.",
       },
-      { property: "og:title", content: "About & Apply — Aura University" },
+      { property: "og:title", content: "About & Apply — Aura Academy" },
       {
         property: "og:description",
         content: "A new kind of language school. Apply for our first English cohort.",

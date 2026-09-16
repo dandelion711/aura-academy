@@ -1,6 +1,6 @@
 # Cohort schedules and billing: implementation review
 
-Reviewed 12 September 2026. This review covers the current working tree, including pre-existing uncommitted currency changes, and targeted read-only checks against the connected Aura University database. It supplements the earlier reviews with new scheduling and lifecycle reproductions. No application behavior, migration, live cohort, receipt, or notification was changed.
+Reviewed 12 September 2026. This review covers the current working tree, including pre-existing uncommitted currency changes, and targeted read-only checks against the connected Aura Academy database. It supplements the earlier reviews with new scheduling and lifecycle reproductions. No application behavior, migration, live cohort, receipt, or notification was changed.
 
 **Recommendation: retain the scheduling history and lesson identities, fix the boundary and billing defects, and build a unified cohort editor around explicit effective dates and a shared financial preview.** A complete scheduling-engine replacement is unnecessary. The existing admin workflow is fragmented enough that a UI-only cleanup would leave significant problems underneath it.
 

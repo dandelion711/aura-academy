@@ -17,7 +17,7 @@ export const Route = createFileRoute("/guide")({
   }),
   head: () => ({
     meta: [
-      { title: "Cohort system guide — Aura University" },
+      { title: "Cohort system guide — Aura Academy" },
       {
         name: "description",
         content:
@@ -51,7 +51,7 @@ function SystemGuide() {
           <div className="flex items-center gap-3">
             <BookOpen className="text-sky-700" aria-hidden="true" size={26} />
             <div>
-              <p className="text-sm font-semibold text-sky-700">Aura University</p>
+              <p className="text-sm font-semibold text-sky-700">Aura Academy</p>
               <h1 className="text-xl font-bold sm:text-2xl">Cohort system guide</h1>
             </div>
           </div>

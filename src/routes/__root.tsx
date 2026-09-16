@@ -34,14 +34,14 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Aura University — A new kind of language school" },
+      { title: "Aura Academy — A new kind of language school" },
       {
         name: "description",
         content:
           "Live, camera-on language courses taught by multiple expert teachers. 2–4 month intensives with classmates from around the world.",
       },
-      { name: "author", content: "Aura University" },
-      { property: "og:title", content: "Aura University — A new kind of language school" },
+      { name: "author", content: "Aura Academy" },
+      { property: "og:title", content: "Aura Academy — A new kind of language school" },
       {
         property: "og:description",
         content:
@@ -50,7 +50,7 @@ export const Route = createRootRoute({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:site", content: "@Lovable" },
-      { name: "twitter:title", content: "Aura University — A new kind of language school" },
+      { name: "twitter:title", content: "Aura Academy — A new kind of language school" },
       {
         name: "twitter:description",
         content:

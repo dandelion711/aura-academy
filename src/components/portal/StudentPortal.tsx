@@ -296,7 +296,7 @@ function StudentOverview({
             {latestAnnouncement?.title ?? "No announcements yet"}
           </p>
           <p className="mt-2 line-clamp-2 text-xs leading-5 text-slate-500">
-            {latestAnnouncement?.body ?? "New university updates will appear here."}
+            {latestAnnouncement?.body ?? "New academy updates will appear here."}
           </p>
           {latestAnnouncement && (
             <p className="mt-4 text-[11px] font-medium text-sky-700">

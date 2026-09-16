@@ -12,8 +12,8 @@ import auraUniversityLogo from "@/assets/aura-university-logo.png";
 export const Route = createFileRoute("/login")({
   head: () => ({
     meta: [
-      { title: "Sign in — Aura University" },
-      { name: "description", content: "Sign in to your Aura University learning center." },
+      { title: "Sign in — Aura Academy" },
+      { name: "description", content: "Sign in to your Aura Academy learning center." },
     ],
   }),
   component: LoginPage,
@@ -109,7 +109,7 @@ function LoginPage() {
             </div>
 
             <p className="relative text-xs text-slate-400">
-              © {new Date().getFullYear()} Aura University
+              © {new Date().getFullYear()} Aura Academy
             </p>
           </section>
 
@@ -119,7 +119,7 @@ function LoginPage() {
                 to="/"
                 className="mb-12 inline-flex items-center gap-2 text-sm text-slate-500 transition-colors hover:text-slate-900 lg:hidden"
               >
-                <ArrowLeft className="h-4 w-4" /> Back to Aura University
+                <ArrowLeft className="h-4 w-4" /> Back to Aura Academy
               </Link>
               <div className="mb-9 lg:hidden">
                 <img src={auraUniversityLogo} alt="Aura" className="h-auto w-36" />
@@ -132,7 +132,7 @@ function LoginPage() {
                 Sign in
               </h2>
               <p className="mt-3 text-sm leading-6 text-slate-500">
-                Enter the account details provided by Aura University.
+                Enter the account details provided by Aura Academy.
               </p>
 
               <form className="mt-9 space-y-5" onSubmit={submit}>
@@ -203,7 +203,7 @@ function LoginPage() {
                 </summary>
                 <div className="mt-4 border-t border-slate-100 pt-4">
                   <p className="text-xs leading-5 text-slate-500">
-                    Explore sample data without changing the live university records.
+                    Explore sample data without changing the live academy records.
                   </p>
                   <div className="mt-3 grid grid-cols-3 gap-2">
                     {(Object.keys(roleCopy) as UserRole[]).map((key) => (

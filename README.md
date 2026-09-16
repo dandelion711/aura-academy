@@ -1,6 +1,6 @@
-# Aura University
+# Aura Academy
 
-Aura University is a TanStack Start application with public marketing pages and a role-based learning center for students, teachers, and administrators.
+Aura Academy is a TanStack Start application with public marketing pages and a role-based learning center for students, teachers, and administrators.
 
 ## Run locally
 
@@ -208,7 +208,7 @@ verify this job is active, check the admin/teacher/student schedule views, and c
 database advisors. The database migration and matching frontend must be released together.
 
 On 2026-09-08, the dated schedule migration and
-`20260908104625_remove_teaching_assignment_role_and_focus.sql` were applied to Aura University's
+`20260908104625_remove_teaching_assignment_role_and_focus.sql` were applied to Aura Academy's
 database. All 26 existing lesson IDs, start times, and statuses were preserved, and the renewal
 job was confirmed active. The matching frontend is available in this local workspace; website
 publishing and GitHub pushes were excluded at the owner's request. The local migration filenames
@@ -245,7 +245,7 @@ The cancellation migration does not backfill replacements for previously cancell
 `supabase/tests/lesson_cancellation_test.sql` tests replacement counts, permissions, retries,
 changed timetables, pauses, conflicts, billing credit, restoration and cancellation chains.
 
-Applied `20260908111458_lesson_cancellation_makeups.sql` to Aura University's database on
+Applied `20260908111458_lesson_cancellation_makeups.sql` to Aura Academy's database on
 2026-09-08. All 26 existing lesson IDs, start times and statuses were unchanged. The website
 changes remain local; no website deployment or GitHub push was performed.
 

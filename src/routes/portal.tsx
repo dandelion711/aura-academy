@@ -23,7 +23,7 @@ export const Route = createFileRoute("/portal")({
   },
   head: () => ({
     meta: [
-      { title: "Learning Center — Aura University" },
+      { title: "Learning Center — Aura Academy" },
       { name: "robots", content: "noindex, nofollow" },
     ],
   }),

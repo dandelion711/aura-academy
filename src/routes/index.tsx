@@ -16,13 +16,13 @@ import methodImg from "@/assets/method-desk.jpg";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Aura University — Learn languages, the right way" },
+      { title: "Aura Academy — Learn languages, the right way" },
       {
         name: "description",
         content:
           "Live online language courses taught by a team of expert teachers. 2–4 month intensives with cameras-on classes and classmates from around the world.",
       },
-      { property: "og:title", content: "Aura University" },
+      { property: "og:title", content: "Aura Academy" },
       {
         property: "og:description",
         content: "Live online language courses taught by a team of expert teachers.",
