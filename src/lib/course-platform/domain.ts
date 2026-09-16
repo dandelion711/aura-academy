@@ -14,6 +14,7 @@ export type Course = {
   target: number;
   subjects: { id: string; name: string }[];
   dueDays: number;
+  payExcusedStudents?: boolean;
 };
 export type Plan = Period & {
   displayTimezone?: string;
@@ -50,6 +51,7 @@ export type Session = {
   predecessors: string[];
   studentCharge: boolean;
   teacherPay: boolean;
+  attendancePayFactor?: number;
   reason: string;
   attendance?: Record<
     string,
@@ -126,6 +128,7 @@ export type Earning = Money & {
   approved: boolean;
   agreed?: boolean;
   recovered?: number;
+  attendanceDeduction?: number;
 };
 export type Resource = { id: string; name: string; capacity: number; bufferMinutes: number };
 export type Command = {
@@ -864,7 +867,14 @@ function reconcile(s: State, now: string) {
                       (s.obligations
                         .filter(
                           (o) =>
-                            o.sessionIds.includes(l.id) && o.active && o.currency === rate.currency,
+                            o.sessionIds.includes(l.id) &&
+                            (o.active ||
+                              (l.attendancePayFactor !== undefined &&
+                                !o.retired &&
+                                l.studentCharge &&
+                                enrolled(s, o.studentId, l.courseId, l.date) &&
+                                l.attendance?.[o.studentId]?.status === "excused")) &&
+                            o.currency === rate.currency,
                         )
                         .reduce((a, o) => {
                           const deliveries = s.sessions.filter(
@@ -890,10 +900,20 @@ function reconcile(s: State, now: string) {
         approved: false,
         paid: 0,
         adjustment: 0,
+        attendanceDeduction: 0,
       };
       if (old) Object.assign(old, entry);
       else s.earnings.push(entry);
     }
+  // Keep recorded payouts and manual adjustments intact when attendance is corrected.
+  // The separate deduction makes repeated reconciliation idempotent and reversible.
+  for (const e of s.earnings) {
+    const factor = byId(s.sessions, e.sessionId).attendancePayFactor ?? 1;
+    const manualAdjustment = e.adjustment + (e.attendanceDeduction ?? 0);
+    const deduction = Math.round(Math.max(0, e.amount + manualAdjustment) * (1 - factor));
+    e.adjustment = manualAdjustment - deduction;
+    e.attendanceDeduction = deduction;
+  }
   for (const e of s.earnings)
     if (!e.committed && !e.agreed && !byId(s.sessions, e.sessionId).teachers.includes(e.teacherId))
       e.amount = 0;
@@ -1140,6 +1160,7 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
         target: d.target ?? 0,
         subjects: d.subjects ?? [],
         dueDays: d.dueDays ?? 0,
+        payExcusedStudents: d.payExcusedStudents ?? false,
       };
       unique(s.courses, entry);
       break;
@@ -1160,6 +1181,7 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
               "endRule",
               "target",
               "dueDays",
+              "payExcusedStudents",
               "subjects",
             ].includes(k),
           ),
@@ -1426,10 +1448,33 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
         ["present", "late", "absent", "excused"].includes(d.status),
         "Choose a valid attendance outcome",
       );
+      requireValue(
+        l.status !== "cancelled",
+        "Restore the cancelled lesson before recording attendance",
+      );
       l.attendance = {
         ...l.attendance,
         [d.studentId]: { status: d.status, charge: d.charge ?? d.status !== "excused" },
       };
+      const students = [
+        ...new Set(
+          s.enrollments
+            .filter(
+              (e) => e.courseId === l.courseId && enrolled(s, e.studentId, l.courseId, l.date),
+            )
+            .map((e) => e.studentId),
+        ),
+      ];
+      const excused = students.filter((id) => l.attendance?.[id]?.status === "excused").length;
+      l.attendancePayFactor = c?.payExcusedStudents
+        ? 1
+        : (students.length - excused) / students.length;
+      if (
+        l.status === "planned" &&
+        students.length > 0 &&
+        students.every((id) => l.attendance?.[id])
+      )
+        l.status = "delivered";
       break;
     }
     case "course.subject": {
@@ -2185,6 +2230,10 @@ function validate(s: State) {
       ["date", "sessions", "minutes"].includes(c.endRule) &&
         (c.endRule === "date" || (Number.isInteger(c.target) && c.target > 0)),
       "Enter a positive teaching target",
+    );
+    requireValue(
+      c.payExcusedStudents === undefined || typeof c.payExcusedStudents === "boolean",
+      "Choose a valid excused attendance pay policy",
     );
     new Intl.DateTimeFormat("en", { timeZone: c.timezone });
     requireValue(

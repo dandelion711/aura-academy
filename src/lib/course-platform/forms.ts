@@ -83,6 +83,12 @@ export const operations: Operation[] = [
       { key: "endRule", label: "Course finishes by", options: ["date", "sessions", "minutes"] },
       { key: "target", label: "Target sessions or minutes", type: "number", value: 0 },
       { key: "dueDays", label: "Payment due days before lesson", type: "number", value: 0 },
+      {
+        key: "payExcusedStudents",
+        label: "Keep full teacher pay for excused students",
+        type: "check",
+        value: false,
+      },
     ],
   },
   {
@@ -251,7 +257,7 @@ export const operations: Operation[] = [
     type: "session.attendance",
     label: "Record student attendance or excusal",
     group: "People",
-    help: "An excusal releases this student’s tuition only; teacher compensation is unchanged.",
+    help: "Complete attendance delivers the lesson. Excused students have no lesson charge; teacher pay is reduced proportionally unless the cohort keeps full pay.",
     fields: [
       session,
       student,

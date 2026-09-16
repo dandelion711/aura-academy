@@ -1369,8 +1369,8 @@ test("Revenue-share split allocates the purchase once", () => {
     8000,
   );
 });
-test("Excusing delivered attendance releases only the student charge", () => {
-  let s = fixture();
+test("Full-pay policy excuses the student without reducing delivered teacher earnings", () => {
+  let s = run(fixture(), "course.edit", { payExcusedStudents: true });
   s = run(s, "session.outcome", { id: s.sessions[0].id, status: "delivered" });
   s = run(s, "session.attendance", {
     id: s.sessions[0].id,
@@ -1378,7 +1378,7 @@ test("Excusing delivered attendance releases only the student charge", () => {
     status: "excused",
   });
   assert.equal(total(s), 30000);
-  assert.equal(s.earnings[0].amount, 5000);
+  assert.equal(s.earnings[0].amount + s.earnings[0].adjustment, 5000);
 });
 test("Target course extends after cancellation", () => {
   let s = fixture();
@@ -1791,4 +1791,104 @@ test("Replacement retains the display date after a timezone change preserving in
   assert.equal(replacement.startsAt, "2026-10-05T12:00:00.000Z");
   assert.equal(replacement.date, "2026-10-06");
   assert.equal(replacement.timezone, "Pacific/Kiritimati");
+});
+
+test("Teacher attendance completes only the full roster and prorates excusals", () => {
+  let s = fixture();
+  s = run(s, "enrollment.set", { studentId: "second", from: "2026-09-07" });
+  const id = s.sessions[0].id;
+  const mark = (studentId: string, status: string) => {
+    s = execute(
+      s,
+      [cmd("session.attendance", { id, studentId, status })],
+      { id: "teacher", role: "teacher", active: true },
+      now,
+      s.revision,
+    );
+  };
+  mark("student", "present");
+  assert.equal(s.sessions[0].status, "planned");
+  mark("second", "excused");
+  assert.equal(s.sessions[0].status, "delivered");
+  let e = s.earnings.find((e) => e.sessionId === id)!;
+  assert.equal(e.amount + e.adjustment, 2500);
+  assert.equal(e.committed, true);
+  assert.equal(
+    s.obligations.find((o) => o.studentId === "second" && o.sessionIds.includes(id))!.active,
+    false,
+  );
+  mark("second", "excused");
+  e = s.earnings.find((e) => e.sessionId === id)!;
+  assert.equal(e.amount + e.adjustment, 2500);
+  mark("second", "present");
+  e = s.earnings.find((e) => e.sessionId === id)!;
+  assert.equal(e.amount + e.adjustment, 5000);
+});
+
+test("All excused earns zero; full-pay policy is selectable", () => {
+  for (const keepPay of [false, true]) {
+    let s = fixture();
+    s = run(s, "course.edit", { payExcusedStudents: keepPay });
+    s = run(s, "session.attendance", {
+      id: s.sessions[0].id,
+      studentId: "student",
+      status: "excused",
+    });
+    assert.equal(s.sessions[0].status, "delivered");
+    assert.equal(s.earnings[0].amount + s.earnings[0].adjustment, keepPay ? 5000 : 0);
+    assert.equal(total(s), 30000);
+  }
+});
+
+test("Attendance completion ignores paused and not-yet-enrolled students", () => {
+  let s = fixture();
+  s = run(s, "enrollment.set", { studentId: "later", from: "2026-09-14" });
+  s.enrollments.push({
+    id: "paused",
+    courseId: "c",
+    studentId: "paused",
+    from: "2026-09-07",
+    until: null,
+    pauses: [{ from: "2026-09-07", until: "2026-09-08" }],
+  });
+  s = run(s, "session.attendance", { id: s.sessions[0].id, studentId: "student", status: "late" });
+  assert.equal(s.sessions[0].status, "delivered");
+  assert.equal(s.earnings[0].amount + s.earnings[0].adjustment, 5000);
+});
+
+test("Excusal preserves paid history and exposes recovery; cancelled lessons stay cancelled", () => {
+  let s = fixture();
+  const id = s.sessions[0].id;
+  s = run(s, "session.outcome", { id, status: "delivered" });
+  s = run(s, "earning.approve", { id: s.earnings[0].id });
+  s = run(s, "earning.pay", { id: s.earnings[0].id, amount: 5000 });
+  s = run(s, "session.attendance", { id, studentId: "student", status: "excused" });
+  assert.equal(s.earnings[0].paid, 5000);
+  assert.equal(s.earnings[0].amount + s.earnings[0].adjustment, 0);
+  s = cancel(fixture());
+  assert.throws(
+    () =>
+      run(s, "session.attendance", {
+        id: s.sessions[0].id,
+        studentId: "student",
+        status: "present",
+      }),
+    /cancelled lesson/,
+  );
+});
+
+test("Percentage compensation applies the excused proportion exactly once", () => {
+  let s = fixture();
+  s = run(s, "enrollment.set", { studentId: "second", from: "2026-09-07" });
+  s = run(s, "rate.set", {
+    teacherId: "teacher",
+    from: "2026-09-07",
+    basis: "share",
+    amount: 5000,
+    currency: "AED",
+  });
+  const id = s.sessions[0].id;
+  s = run(s, "session.attendance", { id, studentId: "student", status: "excused" });
+  s = run(s, "session.attendance", { id, studentId: "second", status: "present" });
+  assert.equal(s.earnings[0].amount + s.earnings[0].adjustment, 5000);
 });

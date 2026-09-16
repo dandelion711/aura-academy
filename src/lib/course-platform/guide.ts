@@ -95,6 +95,8 @@ export const actionHelp: Record<string, ActionHelp> = {
         "date: use the regular teaching end date (or a rolling forecast if blank). sessions: aim for a number of non-cancelled teaching meetings. minutes: aim for a total number of planned teaching minutes. Cancelled meetings do not count toward the target.",
       target:
         "The total sessions or minutes for the chosen finish rule; for example 36 with sessions, or 2160 with minutes. For minute targets, actual minutes on confirmed/exceptional delivery can count instead of planned minutes. It is not the number of additional lessons. It is ignored for date-based courses. A finite end date can prevent the timetable from reaching the target and cause review to reject it. Minute targets may shorten the final generated lesson; the remainder must be at least 15 minutes.",
+      payExcusedStudents:
+        "Unchecked (default): reduce teacher compensation by the proportion of enrolled, unpaused students marked excused. Checked: retain full teacher compensation. This policy is captured when attendance is saved; changing it does not rewrite previous payroll. Recorded payouts remain in history and any overpayment is shown for recovery.",
       dueDays:
         "A whole number from 0 to 365: how many days before a charge’s teaching/period date payment is due. 0 means on that date; 7 means one week before. This changes due dates, not prices. Invoiced charges preserve their due dates.",
       level:
@@ -272,10 +274,10 @@ export const actionHelp: Record<string, ActionHelp> = {
     fields: {
       id: lessonId,
       status:
-        "present: attended and normally chargeable. late: attended late and normally chargeable. absent: did not attend but remains normally chargeable. excused: release this student’s lesson-linked charge eligibility. Teacher compensation is unchanged.",
+        "present: attended and normally chargeable. late: attended late and normally chargeable. absent: did not attend but remains normally chargeable. excused: release this student’s lesson-linked charge eligibility. Teacher compensation is reduced proportionally unless the cohort keeps full pay.",
     },
     notes: [
-      "Select a student enrolled and not paused on the lesson date. Recording attendance does not confirm delivery for the entire lesson. An excusal does not automatically prorate a subscription or a purchase still covering other meetings. Teachers can record attendance only for their assigned lessons and cannot override financial policy.",
+      "Select a student enrolled and not paused on the lesson date. Recording attendance for every enrolled, unpaused student automatically confirms delivery for the lesson. An excusal does not automatically prorate a subscription or a purchase still covering other meetings. Teachers can record attendance only for their assigned lessons and cannot override financial policy.",
     ],
   },
   "course.subject": {
