@@ -281,16 +281,31 @@ try {
       })
       .waitFor({ timeout: 20000 });
     assert.equal(await page.getByText("Course workspace", { exact: true }).count(), 0);
+    if (role === "student") {
+      assert.doesNotMatch(await page.locator("main").innerText(), /\bcohorts?\b/i);
+      assert.equal(await page.getByRole("button", { name: "Schedule", exact: true }).count(), 0);
+      await page.getByText("View schedule", { exact: true }).click();
+      await page.getByRole("heading", { name: "Attendance", exact: true }).waitFor();
+      assert.ok(new URL(page.url()).searchParams.get("view") === "attendance");
+      await page.goto(`${origin}/portal?view=schedule`);
+      await page.getByRole("heading", { name: "Attendance", exact: true }).waitFor();
+      await page.waitForURL(/view=attendance/);
+      await page.goto(`${origin}/portal`);
+      await page.getByRole("heading", { name: /Good afternoon, Maya/ }).waitFor();
+    }
     await page.screenshot({ path: `${output}/${role}-overview.png`, fullPage: true });
     const views =
       role === "student"
-        ? ["schedule", "attendance", "assignments", "performance", "billing", "announcements"]
+        ? ["attendance", "assignments", "performance", "billing", "announcements"]
         : ["classes", "attendance", "assignments", "performance", "payments", "announcements"];
     for (const view of views) {
       await page.goto(`${origin}/portal?view=${view}`);
       await page.locator("main h1").first().waitFor();
       assert.equal(await page.getByText("Course workspace", { exact: true }).count(), 0);
       assert.equal(await page.getByText("Portal data could not be loaded").count(), 0);
+      if (role === "student") {
+        assert.doesNotMatch(await page.locator("main").innerText(), /\bcohorts?\b/i);
+      }
       if (view === "billing") {
         await page.getByRole("heading", { name: "Billing & payments" }).waitFor();
         await page.getByRole("button", { name: /Tuition coverage/ }).click();

@@ -1032,7 +1032,7 @@ export async function loadStudentData(
     return {
       id: row.id,
       classId: row.class_id,
-      className: row.classes?.name ?? "Cohort",
+      className: row.classes?.name ?? "Class",
       subjectName: row.class_subjects?.subject?.name ?? row.title,
       title: row.title,
       startsAt: row.starts_at,
@@ -1110,7 +1110,7 @@ export async function loadStudentData(
       score: Number(row.score),
       grade: row.grade ?? "—",
       takenOn: row.taken_on,
-      className: row.classes?.name ?? "Cohort",
+      className: row.classes?.name ?? "Class",
     };
   });
   const certificates: StudentCertificate[] = (certificateResponse.data ?? []).map((raw) => {

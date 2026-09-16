@@ -204,17 +204,17 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
         </p>
         <h1 className="mt-2 font-serif text-3xl sm:text-4xl">Billing & payments</h1>
         <p className="mt-2 text-sm text-slate-500">
-          Your tuition, covered purchases, and payment history by cohort.
+          Your tuition, covered purchases, and payment history by class.
         </p>
       </div>
       <label className="mb-5 block max-w-sm text-sm">
-        Cohort
+        Class
         <select
           className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3"
           value={courseId ?? ""}
           onChange={(e) => setSelected(e.target.value)}
         >
-          {!state.courses.length && <option value="">No cohort accounts</option>}
+          {!state.courses.length && <option value="">No class accounts</option>}
           {state.courses.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
@@ -223,7 +223,7 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
         </select>
       </label>
       {!accounts.length && (
-        <div className={card}>Billing terms have not been configured for this cohort.</div>
+        <div className={card}>Billing terms have not been configured for this class.</div>
       )}
       {accounts.map((account) => {
         const records = tuitionCoverageRecords(snapshot, account);
@@ -278,7 +278,7 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
       })}
       <ExpandableDataSection
         title="Payment history"
-        description="Payments, refunds, reversals, and transfers for this cohort."
+        description="Payments, refunds, reversals, and transfers for this class."
         total={events.length}
         initialCount={6}
         renderContent={(count) => (

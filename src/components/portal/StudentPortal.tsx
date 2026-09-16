@@ -43,7 +43,6 @@ import { PortalShell, type PortalNavItem } from "./PortalShell";
 import { AttendanceCalendar } from "./AttendanceCalendar";
 import { StudentHomeworkHistory } from "./HomeworkTracker";
 import { ExpandableDataSection } from "./ExpandableDataSection";
-import { Button } from "@/components/ui/button";
 import {
   ChartContainer,
   ChartTooltip,
@@ -54,7 +53,6 @@ import { weightedAttendanceRate } from "@/lib/student-performance";
 
 const nav: PortalNavItem[] = [
   { id: "overview", label: "Overview", icon: TrendingUp },
-  { id: "schedule", label: "Schedule", icon: CalendarDays },
   { id: "assignments", label: "Homework", icon: BookOpenCheck },
   { id: "attendance", label: "Attendance", icon: CheckCircle2 },
   { id: "performance", label: "Performance", icon: Award },
@@ -209,14 +207,14 @@ function StudentOverview({
           body="Here’s everything you need for a confident week."
         />
         <div className="mb-7 flex items-center gap-2 rounded-full border border-white/70 bg-white/55 px-4 py-2 text-xs text-slate-600">
-          <span className="h-2 w-2 rounded-full bg-emerald-500" /> {data.classes.length} cohorts ·{" "}
+          <span className="h-2 w-2 rounded-full bg-emerald-500" /> {data.classes.length} classes ·{" "}
           {subjectCount} subjects
         </div>
       </div>
 
       <div className="grid auto-rows-[minmax(160px,auto)] grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         <Tile
-          onClick={() => navigate("schedule")}
+          onClick={() => navigate("attendance")}
           className="relative overflow-hidden !bg-[#173c5a] text-white md:col-span-2 xl:row-span-2"
         >
           <div className="absolute -right-14 -top-14 h-52 w-52 rounded-full bg-sky-300/10" />
@@ -316,7 +314,7 @@ function StudentOverview({
             {data.courses
               ? `${data.courses.balances.length} account${data.courses.balances.length === 1 ? "" : "s"}`
               : data.billings.length > 1
-                ? `${data.billings.length} cohort accounts`
+                ? `${data.billings.length} class accounts`
                 : billing?.paidThrough
                   ? formatDate(billing.paidThrough, { month: "long", day: "numeric" })
                   : "Not set"}
@@ -327,118 +325,11 @@ function StudentOverview({
               : billing
                 ? `${formatManualPrice({ amount: billing.discountedLessonPrice, currency: billing.currency })} / lesson · ${billing.discountPercent}% discount`
                 : data.billings.length > 1
-                  ? "View prices and covered lessons by cohort"
+                  ? "View prices and covered lessons by class"
                   : "Billing terms are not configured"}
           </p>
         </Tile>
       </div>
-    </>
-  );
-}
-
-function ScheduleView({ lessons }: { lessons: StudentLesson[] }) {
-  const [visibleCount, setVisibleCount] = useState(24);
-  const history = lessons
-    .filter((l) => l.status !== "scheduled" || Date.parse(l.startsAt) < Date.now())
-    .slice()
-    .reverse();
-  const upcoming = lessons.filter((lesson) => lesson.status === "scheduled");
-  const visible = upcoming.slice(0, visibleCount);
-  return (
-    <>
-      <Header
-        eyebrow="Your classes"
-        title="Schedule"
-        body="Upcoming lessons across all of your cohorts."
-      />
-      <Tile>
-        {visible.length ? (
-          visible.map((lesson, index) => (
-            <div
-              key={lesson.id}
-              className="grid grid-cols-[92px_1fr_auto] items-center gap-4 border-b border-slate-100 py-4 last:border-0"
-            >
-              <div>
-                <p className="text-xs font-medium text-slate-500">
-                  {formatDate(lesson.startsAt, { month: "short", day: "numeric" })}
-                </p>
-                <p className="mt-1 text-xs text-slate-400">
-                  {new Date(lesson.startsAt).toLocaleTimeString("en-GB", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                    timeZoneName: "short",
-                  })}
-                </p>
-              </div>
-              <div>
-                <p className="text-sm font-medium text-slate-800">{lesson.subjectName}</p>
-                <p className="mt-0.5 text-xs text-slate-400">
-                  {lesson.className} · {lesson.durationMinutes} min
-                </p>
-              </div>
-              {index === 0 && lesson.meetingUrl ? (
-                <Button asChild size="sm" className="rounded-full bg-[#173c5a]">
-                  <a href={lesson.meetingUrl} target="_blank" rel="noreferrer">
-                    Join
-                  </a>
-                </Button>
-              ) : (
-                <ChevronRight className="h-4 w-4 text-slate-300" />
-              )}
-            </div>
-          ))
-        ) : (
-          <p className="py-8 text-center text-sm text-slate-500">
-            No upcoming lessons are scheduled.
-          </p>
-        )}
-      </Tile>
-      {upcoming.length > visibleCount && (
-        <Button
-          variant="outline"
-          className="mt-4"
-          onClick={() => setVisibleCount((count) => count + 24)}
-        >
-          Show more scheduled lessons
-        </Button>
-      )}
-      <ExpandableDataSection
-        className="mt-5"
-        title="Lesson history"
-        description="Completed, past, and cancelled lessons remain in your records."
-        total={history.length}
-        initialCount={8}
-        renderContent={(count) => (
-          <div>
-            {history.slice(0, count).map((lesson) => (
-              <div
-                key={lesson.id}
-                className="flex flex-wrap justify-between gap-3 border-b border-slate-100 py-4 last:border-0"
-              >
-                <div>
-                  <p className="text-sm font-medium">
-                    {lesson.subjectName} · {lesson.className}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    {new Date(lesson.startsAt).toLocaleString("en-GB", {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                      timeZoneName: "short",
-                    })}{" "}
-                    · {lesson.durationMinutes} min
-                  </p>
-                </div>
-                <span className="h-fit rounded-full bg-slate-100 px-3 py-1 text-xs capitalize">
-                  {lesson.status === "scheduled" ? "Past lesson" : lesson.status}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      />
     </>
   );
 }
@@ -493,7 +384,7 @@ function AttendanceView({ data }: { data: StudentPortalData }) {
       <Header
         eyebrow="Course record"
         title="Attendance"
-        body="Scheduled lessons and attendance history across every cohort."
+        body="Scheduled lessons and attendance history across every class."
       />
       <div className="grid gap-5 lg:grid-cols-[1.2fr_.8fr]">
         <Tile>
@@ -719,10 +610,10 @@ function BillingView({ data }: { data: StudentPortalData }) {
       <Header
         eyebrow="Account"
         title="Billing & payments"
-        body="Prices, coverage, and payment credit are separate for each cohort."
+        body="Prices, coverage, and payment credit are separate for each class."
       />
       <label className="mb-5 block max-w-sm space-y-2 text-sm">
-        Cohort
+        Class
         <select
           className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3"
           value={billing?.classId ?? ""}
@@ -732,14 +623,14 @@ function BillingView({ data }: { data: StudentPortalData }) {
             <option key={account.classId} value={account.classId}>
               {account.className ??
                 data.classes.find((cohort) => cohort.id === account.classId)?.name ??
-                "Cohort"}
+                "Class"}
             </option>
           ))}
         </select>
       </label>
       {!!unassigned.length && (
         <div className="mb-5 rounded-xl bg-amber-50 p-4 text-sm">
-          <p>These payments are waiting for your administrator to assign a cohort:</p>
+          <p>These payments are waiting for your administrator to assign a class:</p>
           {unassigned.map((payment) => (
             <p key={payment.id}>
               {formatManualPrice(payment)} · {payment.description}
@@ -858,7 +749,7 @@ function PerformanceView({ data }: { data: StudentPortalData }) {
         </Tile>
         <Tile className="bg-violet-100/60">
           <Award className="h-7 w-7 text-violet-700" />
-          <p className="mt-8 text-xs uppercase tracking-wider text-violet-700">Current cohorts</p>
+          <p className="mt-8 text-xs uppercase tracking-wider text-violet-700">Current classes</p>
           <p className="mt-2 font-serif text-3xl text-slate-900">
             {data.classes.map((cohort) => cohort.level).join(" · ") || "Not assigned"}
           </p>
@@ -1053,6 +944,11 @@ export function StudentPortal() {
     demoMode && user ? previewData(user.id) : null,
   );
   const [error, setError] = useState("");
+  const studentActive = active === "schedule" ? "attendance" : active;
+
+  useEffect(() => {
+    if (active === "schedule") setActive("attendance");
+  }, [active, setActive]);
 
   useEffect(() => {
     if (!user || demoMode) return;
@@ -1074,18 +970,18 @@ export function StudentPortal() {
 
   const content = useMemo(() => {
     if (!data) return null;
-    if (active === "overview") return <StudentOverview data={data} navigate={setActive} />;
-    if (active === "schedule") return <ScheduleView lessons={data.lessons} />;
-    if (active === "attendance") return <AttendanceView data={data} />;
-    if (active === "billing")
+    if (studentActive === "overview") return <StudentOverview data={data} navigate={setActive} />;
+    if (studentActive === "attendance") return <AttendanceView data={data} />;
+    if (studentActive === "billing")
       return data.courses ? <CourseBilling snapshot={data.courses} /> : <BillingView data={data} />;
-    if (active === "performance") return <PerformanceView data={data} />;
-    if (active === "assignments") return <StudentHomeworkHistory records={data.homeworkRecords} />;
+    if (studentActive === "performance") return <PerformanceView data={data} />;
+    if (studentActive === "assignments")
+      return <StudentHomeworkHistory records={data.homeworkRecords} />;
     return <AnnouncementsView announcements={data.announcements} />;
-  }, [active, data, setActive, demoMode]);
+  }, [data, setActive, studentActive]);
 
   return (
-    <PortalShell active={active} onNavigate={setActive} nav={nav}>
+    <PortalShell active={studentActive} onNavigate={setActive} nav={nav}>
       {error ? (
         <Tile>
           <p className="text-sm font-semibold text-red-700">Portal data could not be loaded</p>
