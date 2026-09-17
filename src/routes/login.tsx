@@ -192,16 +192,12 @@ function LoginPage() {
                 </Button>
               </form>
 
-              <details className="group mt-7 rounded-2xl border border-slate-200/80 bg-white/45 p-4">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-xs font-medium text-slate-500">
-                  <span className="flex items-center gap-2">
-                    <Sparkles className="h-4 w-4 text-sky-700" /> Preview the portal
-                  </span>
-                  <span className="text-[10px] uppercase tracking-wider text-slate-400 group-open:hidden">
-                    Open
-                  </span>
+              <details className="group mt-5 text-center">
+                <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-[11px] text-slate-400 opacity-60 transition hover:text-slate-600 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2">
+                  <Sparkles className="h-3 w-3" /> Preview portal
+                  <span className="sr-only group-open:hidden"> options</span>
                 </summary>
-                <div className="mt-4 border-t border-slate-100 pt-4">
+                <div className="mt-3 rounded-xl border border-slate-100 bg-white/60 p-3 text-left">
                   <p className="text-xs leading-5 text-slate-500">
                     Explore sample data without changing the live academy records.
                   </p>

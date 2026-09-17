@@ -38,6 +38,24 @@ Open [http://localhost:8080](http://localhost:8080). Without Supabase environmen
 
 6. Sign in as that administrator and create teacher accounts from the Teachers area. Teachers can then create classes and student accounts.
 
+## Deploy to Cloudflare Workers
+
+The Supabase URL and publishable key are compiled into the browser bundle by Vite. Before
+deploying, set these **build variables** for the production environment in Cloudflare:
+
+| Variable | Value |
+| --- | --- |
+| `VITE_SUPABASE_URL` | Your Supabase project URL, for example `https://PROJECT_REF.supabase.co` |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | The project's Supabase publishable key |
+
+In the Cloudflare dashboard, open **Workers & Pages → aura-university → Settings → Build →
+Build variables and secrets**, add both values, then trigger a new deployment. Add the same
+variables to Preview too if preview deployments should use the live sign-in flow.
+
+These are not Worker runtime bindings: a Vite `VITE_` value must exist while `npm run build`
+runs, and changing it requires a redeploy. The publishable key is designed for browser use;
+never set a Supabase `service_role` or secret key as a `VITE_` variable.
+
 ## Security model
 
 - Students can read their own attendance, billing, performance, submissions, exams, and certificates.
