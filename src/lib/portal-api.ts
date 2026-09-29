@@ -26,6 +26,7 @@ import type {
 
 type ClassRow = {
   id: string;
+  course_platform_id?: string | null;
   name: string;
   term: string | null;
   starts_on: string | null;
@@ -205,6 +206,7 @@ export type StudentPortalData = {
 function mapClassRows(classRows: ClassRow[]): ClassRecord[] {
   return classRows.map((row) => ({
     id: row.id,
+    engineId: row.course_platform_id ?? undefined,
     name: row.name,
     term: row.term ?? "",
     startsOn: row.starts_on ?? "",
@@ -680,7 +682,7 @@ export async function loadStaffData(teachingOnly = false) {
       : supabase
           .from("classes")
           .select(
-            "id,name,term,starts_on,ends_on,regular_ends_on,status,language,level,color,class_enrollments(student_id,status),class_teachers(teacher_id,status),class_subjects(id,color,status,subject:subjects(name),teaching_assignments(id,teacher_id,hourly_rate,status),subject_schedule_slots(id,class_id,class_subject_id,teaching_assignment_id,day_of_week,starts_at,duration_minutes,timezone,effective_from,effective_until,repeat_weeks,schedule_changes(id,revision,effective_from,effective_until,settings,reason,created_at)))",
+            "id,course_platform_id,name,term,starts_on,ends_on,regular_ends_on,status,language,level,color,class_enrollments(student_id,status),class_teachers(teacher_id,status),class_subjects(id,color,status,subject:subjects(name),teaching_assignments(id,teacher_id,hourly_rate,status),subject_schedule_slots(id,class_id,class_subject_id,teaching_assignment_id,day_of_week,starts_at,duration_minutes,timezone,effective_from,effective_until,repeat_weeks,schedule_changes(id,revision,effective_from,effective_until,settings,reason,created_at)))",
           ),
     supabase
       .from("profiles")

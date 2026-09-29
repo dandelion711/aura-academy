@@ -1781,9 +1781,16 @@ export function StaffPortal() {
     studentId: string,
     status: AttendanceStatus,
   ) => {
-    if (courseSnapshot) {
-      const lesson = courseSnapshot.state.sessions.find(
-        (l) => portalId(courseSnapshot, l.id) === lessonId,
+    const record = attendanceRecords.find(
+      (item) => item.lessonId === lessonId && item.studentId === studentId,
+    );
+    const classRecord = classes.find((item) => item.id === record?.classId);
+    if (classRecord?.engineId) {
+      const snapshot = role === "admin" ? await loadCourses() : courseSnapshot;
+      if (!snapshot) throw new Error("Refresh the portal to reload this lesson");
+      const lesson = snapshot.state.sessions.find(
+        (item) =>
+          item.courseId === classRecord.engineId && snapshot.identities[item.id] === lessonId,
       );
       if (!lesson) throw new Error("Refresh the portal to reload this lesson");
       let command = {
@@ -1795,7 +1802,7 @@ export function StaffPortal() {
           id: lesson.id,
           studentId,
           status,
-          ...(lesson.startsAt <= courseSnapshot.now ? { historical: true } : {}),
+          ...(lesson.startsAt <= snapshot.now ? { historical: true } : {}),
         },
       };
       let review;
@@ -1807,9 +1814,7 @@ export function StaffPortal() {
         review = await reviewCourses([command]);
       }
       const result = await applyCourses([command], review.token, false);
-      setCourseSnapshot((snapshot) =>
-        snapshot ? { ...snapshot, state: result.state, balances: result.balances } : snapshot,
-      );
+      setCourseSnapshot({ ...snapshot, state: result.state, balances: result.balances });
     } else await saveAttendance(lessonId, { [studentId]: status }, user!.id);
     setRefreshVersion((value) => value + 1);
     setAttendanceRecords((records) =>
@@ -2093,7 +2098,7 @@ export function StaffPortal() {
   const content =
     !demoMode &&
     role === "admin" &&
-    ["overview", "classes", "class", "payments", "attendance"].includes(active) ? (
+    ["overview", "classes", "class", "payments"].includes(active) ? (
       <CoursePlatform view={active} students={students} teachers={teachers} />
     ) : active === "overview" ? (
       <Overview
