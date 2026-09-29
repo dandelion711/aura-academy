@@ -1,5 +1,13 @@
 import { supabase, canUseSupabase } from "../supabase";
 import type { Assessment, Certificate, Template, Weights, Workspace } from "./domain";
+export type LanguageSuggestion = { code: string; name: string };
+export async function searchCertificateLanguages(query: string): Promise<LanguageSuggestion[]> {
+  const { data, error } = await client().rpc("search_certificate_languages", {
+    p_query: query.trim(),
+  });
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
 function client() {
   if (!supabase || !canUseSupabase())
     throw new Error("Live records are unavailable in preview mode.");

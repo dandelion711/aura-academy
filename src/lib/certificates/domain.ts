@@ -92,6 +92,7 @@ export type Course = {
   name: string;
   language: string;
   level: string;
+  status: "draft" | "active" | "archived";
   starts_on: string | null;
   ends_on: string | null;
 };

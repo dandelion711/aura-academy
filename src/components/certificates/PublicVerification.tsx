@@ -24,7 +24,7 @@ export function VerificationSearch() {
       </label>
       <Input
         id="certificate-search"
-        placeholder="AB-CHN-12345"
+        placeholder="AB-ZHO-12345"
         value={serial}
         onChange={(e) => setSerial(e.target.value)}
         maxLength={36}
@@ -122,7 +122,7 @@ export function PublicVerification({ token }: { token: string }) {
                   <h2 className="font-serif text-2xl">Request original examination papers</h2>
                 </div>
                 <p className="mt-3 text-sm leading-6 text-slate-500">
-                  For employers and institutions. The academy reviews each request and contacts you
+                  For employers and organizations. The academy reviews each request and contacts you
                   at the email provided before sharing any papers.
                 </p>
                 {receipt ? (
@@ -146,7 +146,7 @@ export function PublicVerification({ token }: { token: string }) {
                       />
                     </label>
                     <label className="text-sm">
-                      Organization / institution
+                      Organization
                       <Input
                         name="organization"
                         required

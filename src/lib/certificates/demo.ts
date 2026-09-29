@@ -8,6 +8,7 @@ export function previewWorkspace(studentId: string): Workspace {
         name: "English B2 · Academic communication",
         language: "English",
         level: "B2",
+        status: "active",
         starts_on: "2026-06-01",
         ends_on: "2026-08-31",
       },

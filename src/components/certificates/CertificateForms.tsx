@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -18,12 +18,16 @@ import {
   issueCertificate,
   saveAssessment,
   saveWeights,
+  searchCertificateLanguages,
+  type LanguageSuggestion,
 } from "@/lib/certificates/api";
 import { useAuth } from "@/context/AuthProvider";
 
 export const selectClass =
   "mt-2 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm";
 const fieldClass = "space-y-2 text-sm text-slate-700";
+const gradeableCourses = (data: Workspace) =>
+  data.courses.filter((course) => course.status !== "draft");
 export function MutationForm({
   children,
   submit,
@@ -65,7 +69,8 @@ export function MutationForm({
   );
 }
 export function AssessmentForm({ data, onDone }: { data: Workspace; onDone: () => void }) {
-  const [course, setCourse] = useState(data.courses[0]?.id ?? "");
+  const courses = gradeableCourses(data);
+  const [course, setCourse] = useState(courses[0]?.id ?? "");
   const [student, setStudent] = useState("");
   const people = data.enrollments.filter((e) => e.class_id === course);
   const selected = student || people[0]?.student_id || "";
@@ -84,7 +89,7 @@ export function AssessmentForm({ data, onDone }: { data: Workspace; onDone: () =
             setStudent("");
           }}
         >
-          {data.courses.map((c) => (
+          {courses.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
@@ -105,7 +110,7 @@ export function AssessmentForm({ data, onDone }: { data: Workspace; onDone: () =
           ))}
         </select>
       </label>
-      {selected ? (
+      {selected && course ? (
         <AssessmentFields
           key={`${course}:${selected}`}
           assessment={a}
@@ -113,7 +118,9 @@ export function AssessmentForm({ data, onDone }: { data: Workspace; onDone: () =
           onDone={onDone}
         />
       ) : (
-        <p className="text-sm text-slate-500">No students enrolled in this course.</p>
+        <p className="text-sm text-slate-500">
+          No published course with enrolled students is available.
+        </p>
       )}
     </div>
   );
@@ -141,7 +148,7 @@ function AssessmentFields({
     >
       <p className="text-sm leading-6 text-slate-500">
         Scores are out of 100. Leave ungraded components blank. Link each component to its original
-        record using an access-controlled HTTPS link.
+        record with an access-controlled HTTPS link when it is available. Links are optional.
       </p>
       {components.map((k) => (
         <fieldset key={k} className="rounded-xl border border-slate-200 p-4">
@@ -166,7 +173,7 @@ function AssessmentFields({
               />
             </label>
             <label className={fieldClass}>
-              Original record link
+              Original record link (optional)
               <Input
                 type="url"
                 placeholder="https://…"
@@ -194,25 +201,30 @@ function AssessmentFields({
   );
 }
 export function WeightsForm({ data, onDone }: { data: Workspace; onDone: () => void }) {
-  const [course, setCourse] = useState(data.courses[0]?.id ?? "");
+  const courses = gradeableCourses(data);
+  const [course, setCourse] = useState(courses[0]?.id ?? "");
   return (
     <div className="space-y-5">
       <label className="block text-sm">
         Course
         <select value={course} onChange={(e) => setCourse(e.target.value)} className={selectClass}>
-          {data.courses.map((c) => (
+          {courses.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
           ))}
         </select>
       </label>
-      <WeightFields
-        key={course}
-        course={course}
-        weights={data.grading.find((g) => g.class_id === course) ?? defaultWeights}
-        onDone={onDone}
-      />
+      {course ? (
+        <WeightFields
+          key={course}
+          course={course}
+          weights={data.grading.find((g) => g.class_id === course) ?? defaultWeights}
+          onDone={onDone}
+        />
+      ) : (
+        <p className="text-sm text-slate-500">No published course is available.</p>
+      )}
     </div>
   );
 }
@@ -267,21 +279,21 @@ function WeightFields({
 }
 const certificateFields = [
   ["student_name", "Student’s full legal name"],
-  ["institution", "Issuing institution"],
-  ["institution_address", "Institution address"],
-  ["qualification", "Qualification / level awarded"],
+  ["awarding_organization", "Awarding organization"],
+  ["qualification", "Course level / award"],
   ["course_name", "Course title (English)"],
   ["starts_on", "Study start date"],
   ["ends_on", "Study completion date"],
   ["hours", "Total study hours"],
-  ["issue_place", "Place of issue"],
+  ["issue_date", "Issue date"],
   ["issuer_position", "Your position / title"],
   ["issuer_email", "Your public contact email"],
   ["issuer_phone", "Your public contact phone (optional)"],
 ] as const;
 export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => void }) {
   const { user } = useAuth();
-  const [course, setCourse] = useState(data.courses[0]?.id ?? "");
+  const courses = gradeableCourses(data);
+  const [course, setCourse] = useState(courses[0]?.id ?? "");
   const [student, setStudent] = useState("");
   const [templateId, setTemplateId] = useState(data.templates[0]?.id ?? "");
   const [issueId] = useState(() => crypto.randomUUID());
@@ -291,14 +303,15 @@ export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => voi
     template = data.templates.find((t) => t.id === templateId);
   const a = data.assessments.find((a) => a.class_id === course && a.student_id === selected),
     weights = data.grading.find((g) => g.class_id === course) ?? defaultWeights;
-  const ready = a && components.every((k) => a[`${k}_score`] !== null && safeUrl(a[`${k}_url`]));
+  const ready = a && components.every((k) => a[`${k}_score`] !== null);
   const defaults: Record<string, string> = {
     student_name: data.people.find((p) => p.id === selected)?.full_name ?? "",
-    institution: "Aura Academy",
+    awarding_organization: "Aura Academy",
     qualification: c?.level ?? "",
     course_name: c?.name ?? "",
     starts_on: c?.starts_on ?? "",
     ends_on: c?.ends_on ?? "",
+    issue_date: new Date().toISOString().slice(0, 10),
     issuer_email: user?.email ?? "",
     issuer_position: user?.role === "admin" ? "Administrator" : "Teacher",
   };
@@ -307,8 +320,10 @@ export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => voi
       label="Issue English certificate"
       onDone={onDone}
       submit={async (f) => {
-        if (!ready)
-          throw new Error("Save all three scores and original record links before issuing.");
+        if (!ready) throw new Error("Save all three scores before issuing.");
+        if (!course || !selected) throw new Error("Select a published course and student.");
+        if (!f.get("language_code"))
+          throw new Error("Choose the course language from the official code suggestions.");
         const details: Record<string, string> = {};
         for (const [key] of certificateFields) details[key] = String(f.get(key) ?? "").trim();
         for (const key of template?.required_fields ?? [])
@@ -324,8 +339,9 @@ export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => voi
       }}
     >
       <div className="rounded-xl bg-sky-50 p-4 text-sm leading-6 text-sky-900">
-        Enter all certificate text in English. Your name, the issue date, grades, serial number and
-        verification QR code are added automatically. Issued documents cannot be edited.
+        Enter certificate text in English and use the academy's approved public name. Your name,
+        grades, serial number and verification QR code are added automatically. This course
+        certificate does not claim government accreditation. Issued documents cannot be edited.
       </div>
       <label className="block text-sm">
         Template
@@ -358,7 +374,7 @@ export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => voi
             }}
             className={selectClass}
           >
-            {data.courses.map((c) => (
+            {courses.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
@@ -385,7 +401,7 @@ export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => voi
       >
         {ready
           ? `Final score: ${finalScore(a, weights)} / 100 · Midterm ${weights.midterm_weight}% / Final ${weights.final_weight}% / Performance ${weights.performance_weight}%`
-          : "Complete all three scores and original record links in Assessments first."}
+          : "Complete all three scores in Assessments first. Original record links are optional."}
       </p>
       <div key={`${course}:${selected}`} className="grid gap-4 sm:grid-cols-2">
         {certificateFields.map(([key, label]) => (
@@ -394,7 +410,7 @@ export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => voi
             <Input
               name={key}
               type={
-                key.endsWith("_on")
+                key.endsWith("_on") || key === "issue_date"
                   ? "date"
                   : key === "hours"
                     ? "number"
@@ -411,21 +427,7 @@ export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => voi
             />
           </label>
         ))}
-        <label className={fieldClass}>
-          Course language code
-          <Input
-            name="language_code"
-            required
-            pattern="[A-Za-z]{3}"
-            maxLength={3}
-            defaultValue={
-              c?.language === "English" ? "ENG" : c?.language === "Chinese" ? "CHN" : ""
-            }
-            placeholder="ENG / CHN"
-            className="uppercase"
-          />
-          <span className="text-xs text-slate-500">Three letters used in the serial number.</span>
-        </label>
+        <LanguageCodeField key={course} />
       </div>
       {(template?.required_fields ?? []).map((key) => (
         <label key={key} className="block text-sm">
@@ -444,6 +446,126 @@ export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => voi
     </MutationForm>
   );
 }
+function LanguageCodeField() {
+  const listId = useId();
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<LanguageSuggestion | null>(null);
+  const [suggestions, setSuggestions] = useState<LanguageSuggestion[]>([]);
+  const [active, setActive] = useState(0);
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (selected || query.trim().length < 2) return;
+    let current = true;
+    const timer = window.setTimeout(() => {
+      searchCertificateLanguages(query)
+        .then((matches) => {
+          if (!current) return;
+          setSuggestions(matches);
+          setActive(0);
+          setOpen(true);
+          setError("");
+        })
+        .catch((caught) => {
+          if (current)
+            setError(caught instanceof Error ? caught.message : "Language search failed.");
+        });
+    }, 180);
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
+  }, [query, selected]);
+
+  const choose = (item: LanguageSuggestion) => {
+    setSelected(item);
+    setQuery(`${item.name} (${item.code})`);
+    setOpen(false);
+    setError("");
+  };
+
+  return (
+    <div className="relative text-sm sm:col-span-2">
+      <label htmlFor={`${listId}-input`} className="block">
+        Course language · ISO 639 Set 3
+      </label>
+      <Input
+        id={`${listId}-input`}
+        role="combobox"
+        aria-autocomplete="list"
+        aria-controls={`${listId}-options`}
+        aria-expanded={open && suggestions.length > 0}
+        aria-activedescendant={
+          open && suggestions.length ? `${listId}-option-${active}` : undefined
+        }
+        className="mt-2"
+        value={query}
+        placeholder="Search English, Chinese, ENG, ZHO…"
+        autoComplete="off"
+        onChange={(event) => {
+          setQuery(event.target.value);
+          setSelected(null);
+          setSuggestions([]);
+          setOpen(false);
+        }}
+        onFocus={() => {
+          if (!selected && suggestions.length) setOpen(true);
+        }}
+        onBlur={() => window.setTimeout(() => setOpen(false), 100)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") setOpen(false);
+          if (open && suggestions.length) {
+            if (event.key === "ArrowDown") {
+              event.preventDefault();
+              setActive((value) => (value + 1) % suggestions.length);
+            }
+            if (event.key === "ArrowUp") {
+              event.preventDefault();
+              setActive((value) => (value + suggestions.length - 1) % suggestions.length);
+            }
+            if (event.key === "Enter") {
+              event.preventDefault();
+              choose(suggestions[active]);
+            }
+          }
+        }}
+      />
+      <input type="hidden" name="language_code" value={selected?.code ?? ""} />
+      {open && suggestions.length > 0 && (
+        <div
+          id={`${listId}-options`}
+          role="listbox"
+          className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl"
+        >
+          {suggestions.map((item, index) => (
+            <button
+              key={item.code}
+              id={`${listId}-option-${index}`}
+              type="button"
+              role="option"
+              aria-selected={active === index}
+              className={`flex w-full justify-between rounded-lg px-3 py-2 text-left text-sm ${active === index ? "bg-sky-50 text-sky-900" : "hover:bg-slate-50"}`}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => choose(item)}
+            >
+              <span>{item.name}</span>
+              <span className="font-mono font-semibold">{item.code}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <p className="mt-2 text-xs text-slate-500">
+        Choose a suggestion. Chinese is ZHO; CHN identifies Chinook Jargon.
+      </p>
+      {error && (
+        <p role="alert" className="mt-2 text-xs text-red-700">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
 export function TemplateForm({ onDone }: { onDone: () => void }) {
   return (
     <MutationForm
@@ -459,6 +581,11 @@ export function TemplateForm({ onDone }: { onDone: () => void }) {
         const reserved = [
           ...certificateFields.map(([k]) => k),
           "course_name",
+          "awarding_organization",
+          "issue_date",
+          "institution",
+          "institution_address",
+          "issue_place",
           "template_name",
           "statement",
           "final_score",

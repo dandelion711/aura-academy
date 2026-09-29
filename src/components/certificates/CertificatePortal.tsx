@@ -213,7 +213,7 @@ export function CertificatePortal() {
             </section>
             <section className="rounded-2xl border border-slate-200 bg-white p-8">
               <FileCheck2 size={28} className="text-sky-700" />
-              <h2 className="mt-5 font-serif text-3xl">For employers & institutions</h2>
+              <h2 className="mt-5 font-serif text-3xl">For employers & organizations</h2>
               <p className="mt-3 text-sm leading-7 text-slate-500">
                 Enter a certificate serial number above or scan its QR code to see the original
                 online record and issuer contacts. Request midterm, final examination or performance

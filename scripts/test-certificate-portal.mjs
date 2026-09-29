@@ -43,13 +43,12 @@ const initialCertificate = {
   },
   details: {
     student_name: "Alex Morgan",
-    institution: "Aura Academy",
-    institution_address: "Dubai, United Arab Emirates",
+    awarding_organization: "Aura Academy",
     qualification: "English B2",
     starts_on: "2026-06-01",
     ends_on: "2026-08-31",
     hours: 120,
-    issue_place: "Dubai",
+    issue_date: "2026-09-01",
     course_name: "English B2 · Academic communication",
     statement: template.statement,
     final_score: 92,
@@ -136,8 +135,18 @@ try {
               name: "English B2 · Academic communication",
               language: "English",
               level: "B2",
+              status: "active",
               starts_on: "2026-06-01",
               ends_on: "2026-08-31",
+            },
+            {
+              id: "30000000-0000-4000-8000-000000000002",
+              name: "Draft course",
+              language: "English",
+              level: "A1",
+              status: "draft",
+              starts_on: "2026-09-01",
+              ends_on: "2026-12-01",
             },
           ],
           people: [{ id: student, full_name: "Alex Morgan" }],
@@ -148,6 +157,16 @@ try {
           certificates.find((c) =>
             [c.credential_code, c.verification_token].includes(body.lookup),
           ) ?? null,
+        );
+      if (table === "search_certificate_languages")
+        return send(
+          [
+            { code: "ENG", name: "English" },
+            { code: "ZHO", name: "Chinese" },
+            { code: "CHN", name: "Chinook jargon" },
+          ].filter((item) =>
+            `${item.code} ${item.name}`.toLowerCase().includes(String(body.p_query).toLowerCase()),
+          ),
         );
       if (table === "request_examination_papers") {
         assert.deepEqual(body.papers, ["midterm", "final"]);
@@ -275,7 +294,7 @@ try {
         `${origin}/verify/${initialCertificate.verification_token}`,
       );
       await page.getByLabel("Your name", { exact: true }).fill("Hiring Manager");
-      await page.getByLabel("Organization / institution").fill("Example Institution");
+      await page.getByLabel("Organization").fill("Example Institution");
       await page.getByLabel("Work email").fill("hr@example.invalid");
       await page.getByLabel("Purpose of request").fill("Verify qualification for employment");
       await page.getByLabel("I confirm I am authorized").check();
@@ -304,6 +323,7 @@ try {
       await page.setViewportSize({ width: 1440, height: 1050 });
       if (role === "teacher") {
         await page.getByRole("button", { name: "Grading weights", exact: true }).click();
+        assert.equal(await page.getByRole("option", { name: "Draft course" }).count(), 0);
         await page.getByLabel("Midterm exam (%)").fill("10");
         await page.getByLabel("Final exam (%)").fill("80");
         await page.getByLabel("Performance (%)").fill("10");
@@ -311,23 +331,36 @@ try {
         await page.getByRole("dialog").waitFor({ state: "hidden" });
         assert.equal(grading.final_weight, 80);
         await page.getByRole("button", { name: "Record assessments" }).click();
+        assert.equal(await page.getByRole("option", { name: "Draft course" }).count(), 0);
         await page
           .getByRole("group", { name: "Final exam · 80%" })
           .getByLabel("Score", { exact: true })
           .fill("95");
+        for (const component of ["Midterm exam", "Final exam", "Performance"])
+          await page
+            .getByRole("group", { name: new RegExp(component) })
+            .getByLabel("Original record link (optional)")
+            .fill("");
         await page.getByRole("button", { name: "Save assessment", exact: true }).click();
         await page.getByRole("dialog").waitFor({ state: "hidden" });
         assert.equal(assessment.final_score, 95);
+        assert.equal(assessment.final_url, "");
         await page.getByRole("button", { name: "Issue certificate", exact: true }).click();
+        assert.equal(await page.getByRole("option", { name: "Draft course" }).count(), 0);
+        assert.equal(await page.getByLabel("Institution address").count(), 0);
+        assert.equal(await page.getByLabel("Place of issue").count(), 0);
+        assert.equal(await page.getByLabel("Issue date").count(), 1);
         await page
-          .getByLabel("Institution address", { exact: true })
-          .fill("Dubai, United Arab Emirates");
+          .getByRole("combobox", { name: "Course language · ISO 639 Set 3" })
+          .fill("English");
+        await page.getByRole("option", { name: /English ENG/ }).click();
         await page.getByLabel("Total study hours").fill("120");
-        await page.getByLabel("Place of issue").fill("Dubai");
         await page.getByLabel("I have checked the details").check();
         await page.getByRole("button", { name: "Issue English certificate" }).click();
         await page.getByRole("dialog").waitFor({ state: "hidden" });
         assert.equal(certificates.length, 2);
+        assert.equal(certificates[1].language_code, "ENG");
+        assert.equal(certificates[1].details.issue_date, new Date().toISOString().slice(0, 10));
         await page.getByRole("button", { name: "Templates", exact: true }).click();
         await page.getByRole("button", { name: "Add template", exact: true }).click();
         await page.getByLabel("Template name", { exact: true }).fill("Diploma");

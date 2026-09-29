@@ -312,7 +312,7 @@ behavior, validation, and the paired database/API/frontend release requirements.
 ## Certificate portal
 
 `/certificates` uses the existing Supabase account and includes a public serial lookup.
-Students see all their course enrollments (including historical courses), their assessment
+Students see published course enrollments (including historical courses), their assessment
 scores and links, and their certificates. Teachers and administrators can browse all
 certificates and review examination-paper requests. Assigned teachers and administrators
 record assessments, set course grading weights, and issue certificates for enrolled students.
@@ -321,17 +321,23 @@ these rules independently of the UI.
 
 Each course defaults to midterm 20%, final exam 40%, and performance 40%. Weights must total
 100%; scores are out of 100. A missing score is ungraded, never an implicit zero. Issuance
-requires all three scores and HTTPS record links. Existing exam/monthly performance data are
+requires all three scores; original-record HTTPS links are optional for now. Draft courses are
+excluded from the grading and issuance menus and rejected by the database. Existing exam/monthly performance data are
 not automatically treated as final course assessments; staff explicitly enter the appropriate
-scores and record links. Store original papers in an access-controlled document system and
+scores. When available, store original papers in an access-controlled document system and
 use stable HTTPS URLs, rather than expiring links.
 
 Staff can add English templates with an award title, statement and additional required fields.
-The issue form collects the student's legal name, institution and address, qualification,
-study dates and hours, place of issue, issuer position and public contacts. Staff confirm that
-all text is in English. Course-language codes such as ENG or CHN identify the course language;
-the document language is always English. The database generates a random `AA-XXX-00000` serial,
-a unique verification token, current issue date and authenticated issuer identity. The document
+The issue form collects the student's legal name, awarding organization, course level or award,
+study dates and hours, issue date, issuer position and public contacts. Staff confirm that
+all text is in English. The organization name should be its approved public name; the certificate
+does not claim government accreditation. Course-language codes use the official ISO 639 Set 3
+list with staff autocomplete and server validation. For example, ENG is English and ZHO is
+Chinese; CHN means Chinook Jargon, not Chinese. The codes are sourced from
+[SIL's ISO 639-3 table](https://iso639-3.sil.org/code_tables/download_tables) and are not
+inferred from the current class language label. The document language is always English.
+The database generates a random `AA-XXX-00000` serial,
+a unique verification token, staff-selected issue date and authenticated issuer identity. The document
 snapshots its template, all grades and weights, and issuer contacts. Separate private-access
 evidence rows preserve the original assessment URLs. Editing course grades or templates cannot
 rewrite an issued certificate. Corrections require admin revocation and a new certificate.
@@ -341,7 +347,7 @@ and any revocation. Public endpoints allow only exact lookups, never bulk certif
 they omit account IDs and original paper links. Legacy certificates remain available in the
 signed-in list without fabricating missing metadata or publishing them automatically.
 
-Employers and institutions can submit their contact details, requested components and purpose
+Employers and other organizations can submit their contact details, requested components and purpose
 from a verified certificate page. Requests are rate limited to three per email per hour and
 appear under **Paper requests** for staff review. Staff verify authority and deliver papers
 through their approved channel, then update status and internal notes. The portal does not
@@ -350,7 +356,8 @@ not verified requester identity. Certificate erasure removes associated requests
 
 ### Rollout and validation
 
-The certificate and access optimization migrations were applied to the Aura University
+The certificate, access optimization, and issuance refinement migrations (through
+`20260929100801_refine_certificate_issuance.sql`) were applied to the Aura University
 Supabase project on 2026-09-29. Deploy the matching frontend when ready. No additional
 Supabase account or Edge Function is required. The migrations add tables and certificate
 columns and tighten the old certificate write permissions. They do not change existing

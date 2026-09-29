@@ -6,29 +6,52 @@ insert into auth.users(id,email,email_confirmed_at,raw_app_meta_data,raw_user_me
 ('c1000000-0000-4000-8000-000000000003','cert-other@example.invalid',now(),'{"role":"student"}','{"full_name":"Other Student"}'),
 ('c1000000-0000-4000-8000-000000000004','cert-teacher@example.invalid',now(),'{"role":"teacher"}','{"full_name":"Certificate Teacher"}'),
 ('c1000000-0000-4000-8000-000000000005','cert-other-teacher@example.invalid',now(),'{"role":"teacher"}','{"full_name":"Other Teacher"}');
-insert into public.classes(id,name,level) values('c2000000-0000-4000-8000-000000000001','Certificate course','B2');
+insert into public.classes(id,name,level,status) values
+('c2000000-0000-4000-8000-000000000001','Certificate course','B2','active'),
+('c2000000-0000-4000-8000-000000000002','Draft certificate course','A1','draft');
 insert into public.class_enrollments(class_id,student_id) values('c2000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-000000000002');
 insert into public.class_teachers(class_id,teacher_id) values('c2000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-000000000004');
+insert into public.class_enrollments(class_id,student_id) values('c2000000-0000-4000-8000-000000000002','c1000000-0000-4000-8000-000000000002');
+insert into public.class_teachers(class_id,teacher_id) values('c2000000-0000-4000-8000-000000000002','c1000000-0000-4000-8000-000000000004');
 select set_config('request.jwt.claim.sub','c1000000-0000-4000-8000-000000000004',true);
 set local role authenticated;
 insert into public.course_assessments(class_id,student_id,midterm_score,final_score,performance_score,midterm_url,final_url,performance_url) values
 ('c2000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-000000000002',80,90,100,'https://example.invalid/midterm','https://example.invalid/final','https://example.invalid/performance');
 select is((select count(*) from public.course_assessments),1::bigint,'Assigned teacher records assessments');
+reset role;
+select is((select name from private.certificate_languages where code='ENG'),'English','ENG is official English');
+select is((select name from private.certificate_languages where code='ZHO'),'Chinese','ZHO is official Chinese');
+select is((select name from private.certificate_languages where code='CHN'),'Chinook jargon','CHN does not mean Chinese');
+set local role authenticated;
+select is((select count(*) from public.search_certificate_languages('Chinese') where code='ZHO'),1::bigint,'Language autocomplete finds Chinese');
+select is(jsonb_array_length(public.certificate_directory()->'courses'),1,'Draft course is excluded from grade directory');
+select throws_ok($$insert into public.course_assessments(class_id,student_id,midterm_score,final_score,performance_score) values('c2000000-0000-4000-8000-000000000002','c1000000-0000-4000-8000-000000000002',80,80,80)$$,'42501','new row violates row-level security policy for table "course_assessments"','Draft course cannot receive grades directly');
+update public.course_assessments set midterm_url='',final_url='',performance_url='';
+select is((select final_url from public.course_assessments),'','Original record links are optional');
+savepoint optional_certificate_links;
+insert into public.certificates(id,student_id,class_id,title,credential_code,template_id,language_code,details) values
+('c3000000-0000-4000-8000-000000000009','c1000000-0000-4000-8000-000000000002','c2000000-0000-4000-8000-000000000001','','','00000000-0000-4000-8000-000000000001','ENG',
+'{"course_name":"Certificate course","student_name":"Certificate Student","awarding_organization":"Aura Academy","qualification":"B2","starts_on":"2026-01-01","ends_on":"2026-06-01","hours":"120","issue_date":"2026-09-29","issuer_position":"Teacher","issuer_email":"teacher@example.invalid"}');
+select is((select final_url from public.certificate_evidence where id='c3000000-0000-4000-8000-000000000009'),'','Certificate can issue without original record links');
+rollback to savepoint optional_certificate_links;
+update public.course_assessments set midterm_url='https://example.invalid/midterm',final_url='https://example.invalid/final',performance_url='https://example.invalid/performance';
 insert into public.course_grading(class_id) values('c2000000-0000-4000-8000-000000000001');
 select is((select midterm_weight+final_weight+performance_weight from public.course_grading),100::numeric,'Default weights total 100');
 select throws_ok($$update public.course_grading set final_weight=60$$,'23514','new row for relation "course_grading" violates check constraint "course_grading_check"','Invalid weight total rejected');
 select throws_ok($$update public.course_assessments set final_score=101$$,'23514','new row for relation "course_assessments" violates check constraint "course_assessments_final_score_check"','Scores above 100 rejected');
 select throws_ok($$update public.course_assessments set final_url='javascript:alert(1)'$$,'23514','new row for relation "course_assessments" violates check constraint "course_assessments_final_url_check"','Executable paper link rejected');
 insert into public.certificates(id,student_id,class_id,title,credential_code,template_id,language_code,details,issued_by) values
-('c3000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-000000000002','c2000000-0000-4000-8000-000000000001','Forged title','FORGED','00000000-0000-4000-8000-000000000001','CHN',
-'{"course_name":"Certificate course","student_name":"Certificate Student","institution":"Aura Academy","institution_address":"Academy address","qualification":"B2","starts_on":"2026-01-01","ends_on":"2026-06-01","hours":"120","issue_place":"Dubai","issuer_position":"Teacher","issuer_email":"teacher@example.invalid","final_score":1}',
+('c3000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-000000000002','c2000000-0000-4000-8000-000000000001','Forged title','FORGED','00000000-0000-4000-8000-000000000001','ZHO',
+'{"course_name":"Certificate course","student_name":"Certificate Student","awarding_organization":"Aura Academy","qualification":"B2","starts_on":"2026-01-01","ends_on":"2026-06-01","hours":"120","issue_date":"2026-09-29","issuer_position":"Teacher","issuer_email":"teacher@example.invalid","final_score":1}',
 'c1000000-0000-4000-8000-000000000001');
-select ok((select credential_code ~ '^[A-Z]{2}-CHN-[0-9]{5}$' from public.certificates),'Random serial follows the requested format');
+select ok((select credential_code ~ '^[A-Z]{2}-ZHO-[0-9]{5}$' from public.certificates),'Random serial follows the requested format');
 select is((select title from public.certificates),'Certificate of Completion','Template title replaces client title');
 select is((select issued_by from public.certificates),'c1000000-0000-4000-8000-000000000004'::uuid,'Issuer cannot be impersonated');
 select is((select issuer->>'name' from public.certificates),'Certificate Teacher','Issuer name is from account');
 select is((select details->>'final_score' from public.certificates),'92.00','Final grade is calculated by database');
-select is((select document_language from public.certificates),'English','Documents are English even for CHN course');
+select is((select document_language from public.certificates),'English','Documents are English even for Chinese course');
+select is((select details->>'issue_date' from public.certificates),'2026-09-29','Staff-selected issue date is preserved');
+select throws_ok($$insert into public.certificates(student_id,class_id,title,credential_code,template_id,language_code,details) values('c1000000-0000-4000-8000-000000000002','c2000000-0000-4000-8000-000000000001','','','00000000-0000-4000-8000-000000000001','QQQ','{"course_name":"Certificate course","student_name":"Student","awarding_organization":"Aura Academy","qualification":"B2","starts_on":"2026-01-01","ends_on":"2026-06-01","hours":"120","issue_date":"2026-09-29","issuer_position":"Teacher","issuer_email":"teacher@example.invalid"}')$$,'P0001','Choose an official ISO 639 Set 3 language code','Invented three-letter code is rejected');
 select set_config('test.cert_serial',(select credential_code from public.certificates),true);
 select set_config('test.cert_token',(select verification_token::text from public.certificates),true);
 select throws_ok($$update public.certificates set title='Changed'$$,'42501','permission denied for table certificates','Issued document cannot be edited');
@@ -72,7 +95,7 @@ select throws_ok($$select * from public.certificate_evidence$$,'42501','permissi
 select throws_ok($$select * from public.course_assessments$$,'42501','permission denied for table course_assessments','Public cannot read original papers');
 select is(public.verify_certificate(lower(current_setting('test.cert_serial')))->>'credential_code',current_setting('test.cert_serial'),'Serial lookup is case insensitive');
 select is(public.verify_certificate(current_setting('test.cert_token'))->>'credential_code',current_setting('test.cert_serial'),'QR token resolves same certificate');
-select is(public.verify_certificate('AB-CHN-00000'),null::jsonb,'Unknown serial returns no certificate');
+select is(public.verify_certificate('AB-ZHO-00000'),null::jsonb,'Unknown serial returns no certificate');
 select ok(not (public.verify_certificate(current_setting('test.cert_token'))::text like '%example.invalid/midterm%'),'Public response excludes examination links');
 select ok(not(public.verify_certificate(current_setting('test.cert_token')) ? 'student_id'),'Public response excludes account IDs');
 select ok(public.request_examination_papers(current_setting('test.cert_serial'),'Hiring Manager','Example Institution','hr@example.invalid','Verify qualification for employment',array['midterm','final']) is not null,'External institution can submit a request');
@@ -89,7 +112,7 @@ update public.examination_requests set status='reviewing',staff_note='Contact re
 select is((select count(*) from public.examination_requests where status='reviewing'),3::bigint,'Staff can review requests');
 insert into public.certificate_templates(id,name,title,statement,required_fields) values('c4000000-0000-4000-8000-000000000001','Diploma','Diploma in Language Studies','Has completed the programme.',array['Accreditation body']);
 select is((select count(*) from public.certificate_templates),2::bigint,'Staff can extend templates');
-select throws_ok($$insert into public.certificates(student_id,class_id,title,credential_code,template_id,language_code,details) values('c1000000-0000-4000-8000-000000000002','c2000000-0000-4000-8000-000000000001','','','c4000000-0000-4000-8000-000000000001','ENG','{"course_name":"Certificate course","student_name":"Student","institution":"Aura","institution_address":"Address","qualification":"B2","starts_on":"2026-01-01","ends_on":"2026-06-01","hours":"120","issue_place":"Dubai","issuer_position":"Teacher","issuer_email":"teacher@example.invalid"}')$$,'P0001','Missing or invalid certificate field: Accreditation body','Template-specific fields required server-side');
+select throws_ok($$insert into public.certificates(student_id,class_id,title,credential_code,template_id,language_code,details) values('c1000000-0000-4000-8000-000000000002','c2000000-0000-4000-8000-000000000001','','','c4000000-0000-4000-8000-000000000001','ENG','{"course_name":"Certificate course","student_name":"Student","awarding_organization":"Aura","qualification":"B2","starts_on":"2026-01-01","ends_on":"2026-06-01","hours":"120","issue_date":"2026-09-29","issuer_position":"Teacher","issuer_email":"teacher@example.invalid"}')$$,'P0001','Missing or invalid certificate field: Accreditation body','Template-specific fields required server-side');
 select set_config('request.jwt.claim.sub','c1000000-0000-4000-8000-000000000001',true);
 select throws_ok($$update public.certificates set revoked_at=now(),revocation_reason=''$$,'P0001','A revocation reason is required','Revocation needs a reason');
 update public.certificates set revoked_at=now(),revocation_reason='Issued in error';

@@ -8,11 +8,13 @@ const builtIn = new Set([
   "student_name",
   "institution",
   "institution_address",
+  "awarding_organization",
   "qualification",
   "starts_on",
   "ends_on",
   "hours",
   "issue_place",
+  "issue_date",
   "issuer_position",
   "issuer_email",
   "issuer_phone",
@@ -62,7 +64,7 @@ export function CertificateDocument({ certificate: c }: { certificate: Certifica
         <div className="pointer-events-none absolute inset-3 border border-[#e6dfcf]" />
         <div className="relative">
           <p className="text-xs font-semibold uppercase tracking-[0.3em] text-[#82704d]">
-            {d.institution}
+            {d.awarding_organization ?? d.institution}
           </p>
           <Award className="mx-auto my-7 text-[#ad9160]" size={44} strokeWidth={1.2} />
           <h1 className="font-serif text-3xl text-[#17324b] sm:text-5xl">{c.title}</h1>
@@ -109,9 +111,10 @@ export function CertificateDocument({ certificate: c }: { certificate: Certifica
                 {c.issuer?.name} · {c.issuer?.position}
               </p>
               <p>
-                Issued {new Date(c.issued_at).toLocaleDateString("en-GB")} · {d.issue_place}
+                Issued {d.issue_date ?? new Date(c.issued_at).toLocaleDateString("en-GB")}
+                {d.issue_place ? ` · ${d.issue_place}` : ""}
               </p>
-              <p>{d.institution_address}</p>
+              {d.institution_address && <p>{d.institution_address}</p>}
               <p className="font-mono tracking-wider">{c.credential_code}</p>
               <p>Course language: {c.language_code} · Document: English</p>
             </div>
