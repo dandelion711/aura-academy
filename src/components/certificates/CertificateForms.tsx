@@ -1,0 +1,533 @@
+import { useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  components,
+  labels,
+  defaultWeights,
+  emptyAssessment,
+  finalScore,
+  validWeights,
+  safeUrl,
+  type Workspace,
+  type Assessment,
+  type Weights,
+} from "@/lib/certificates/domain";
+import {
+  createTemplate,
+  issueCertificate,
+  saveAssessment,
+  saveWeights,
+} from "@/lib/certificates/api";
+import { useAuth } from "@/context/AuthProvider";
+
+export const selectClass =
+  "mt-2 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm";
+const fieldClass = "space-y-2 text-sm text-slate-700";
+export function MutationForm({
+  children,
+  submit,
+  label = "Save",
+  onDone,
+}: {
+  children: React.ReactNode;
+  submit: (form: FormData) => Promise<unknown>;
+  label?: string;
+  onDone: () => void;
+}) {
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  async function run(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await submit(new FormData(e.currentTarget));
+      onDone();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to save.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form onSubmit={run} className="space-y-5">
+      {children}
+      {error && (
+        <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">
+          {error}
+        </p>
+      )}
+      <Button type="submit" disabled={busy}>
+        {busy ? "Saving…" : label}
+      </Button>
+    </form>
+  );
+}
+export function AssessmentForm({ data, onDone }: { data: Workspace; onDone: () => void }) {
+  const [course, setCourse] = useState(data.courses[0]?.id ?? "");
+  const [student, setStudent] = useState("");
+  const people = data.enrollments.filter((e) => e.class_id === course);
+  const selected = student || people[0]?.student_id || "";
+  const a =
+    data.assessments.find((a) => a.class_id === course && a.student_id === selected) ??
+    emptyAssessment(course, selected);
+  return (
+    <div className="space-y-5">
+      <label className="block text-sm">
+        Course
+        <select
+          className={selectClass}
+          value={course}
+          onChange={(e) => {
+            setCourse(e.target.value);
+            setStudent("");
+          }}
+        >
+          {data.courses.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="block text-sm">
+        Student
+        <select
+          className={selectClass}
+          value={selected}
+          onChange={(e) => setStudent(e.target.value)}
+        >
+          {people.map((e) => (
+            <option key={e.student_id} value={e.student_id}>
+              {data.people.find((p) => p.id === e.student_id)?.full_name ?? e.student_id}
+            </option>
+          ))}
+        </select>
+      </label>
+      {selected ? (
+        <AssessmentFields
+          key={`${course}:${selected}`}
+          assessment={a}
+          weights={data.grading.find((w) => w.class_id === course) ?? defaultWeights}
+          onDone={onDone}
+        />
+      ) : (
+        <p className="text-sm text-slate-500">No students enrolled in this course.</p>
+      )}
+    </div>
+  );
+}
+function AssessmentFields({
+  assessment,
+  weights,
+  onDone,
+}: {
+  assessment: Assessment;
+  weights: Weights;
+  onDone: () => void;
+}) {
+  const [draft, setDraft] = useState(assessment);
+  return (
+    <MutationForm
+      onDone={onDone}
+      submit={async () => {
+        for (const k of components)
+          if (draft[`${k}_url`] && !safeUrl(draft[`${k}_url`]))
+            throw new Error("Assessment links must use HTTPS without embedded credentials.");
+        await saveAssessment(draft);
+      }}
+      label="Save assessment"
+    >
+      <p className="text-sm leading-6 text-slate-500">
+        Scores are out of 100. Leave ungraded components blank. Link each component to its original
+        record using an access-controlled HTTPS link.
+      </p>
+      {components.map((k) => (
+        <fieldset key={k} className="rounded-xl border border-slate-200 p-4">
+          <legend className="px-2 text-sm font-medium">
+            {labels[k]} · {weights[`${k}_weight`]}%
+          </legend>
+          <div className="grid gap-3 sm:grid-cols-[100px_1fr]">
+            <label className={fieldClass}>
+              Score
+              <Input
+                type="number"
+                min={0}
+                max={100}
+                step="0.01"
+                value={draft[`${k}_score`] ?? ""}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    [`${k}_score`]: e.target.value === "" ? null : Number(e.target.value),
+                  })
+                }
+              />
+            </label>
+            <label className={fieldClass}>
+              Original record link
+              <Input
+                type="url"
+                placeholder="https://…"
+                value={draft[`${k}_url`]}
+                onChange={(e) => setDraft({ ...draft, [`${k}_url`]: e.target.value })}
+              />
+            </label>
+          </div>
+        </fieldset>
+      ))}
+      <label className="block text-sm">
+        Teacher feedback
+        <textarea
+          className="mt-2 min-h-24 w-full rounded-lg border p-3"
+          value={draft.feedback}
+          maxLength={4000}
+          onChange={(e) => setDraft({ ...draft, feedback: e.target.value })}
+        />
+      </label>
+      <p className="rounded-xl bg-sky-50 p-4 text-sm text-sky-900">
+        Weighted final score:{" "}
+        <strong>{finalScore(draft, weights) ?? "Awaiting all three scores"}</strong>
+      </p>
+    </MutationForm>
+  );
+}
+export function WeightsForm({ data, onDone }: { data: Workspace; onDone: () => void }) {
+  const [course, setCourse] = useState(data.courses[0]?.id ?? "");
+  return (
+    <div className="space-y-5">
+      <label className="block text-sm">
+        Course
+        <select value={course} onChange={(e) => setCourse(e.target.value)} className={selectClass}>
+          {data.courses.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <WeightFields
+        key={course}
+        course={course}
+        weights={data.grading.find((g) => g.class_id === course) ?? defaultWeights}
+        onDone={onDone}
+      />
+    </div>
+  );
+}
+function WeightFields({
+  course,
+  weights,
+  onDone,
+}: {
+  course: string;
+  weights: Weights;
+  onDone: () => void;
+}) {
+  const [draft, setDraft] = useState(weights);
+  return (
+    <MutationForm
+      onDone={onDone}
+      submit={async () => {
+        if (!course) throw new Error("Select a course.");
+        if (!validWeights(draft)) throw new Error("Weights must add up to 100%.");
+        await saveWeights(course, {
+          midterm_weight: Number(draft.midterm_weight),
+          final_weight: Number(draft.final_weight),
+          performance_weight: Number(draft.performance_weight),
+        });
+      }}
+      label="Save course weights"
+    >
+      <p className="text-sm leading-6 text-slate-500">
+        Applies to every student in this course. Issued certificates retain their original scores
+        and weights.
+      </p>
+      {components.map((k) => (
+        <label key={k} className="block text-sm">
+          {labels[k]} (%)
+          <Input
+            className="mt-2"
+            type="number"
+            min={0}
+            max={100}
+            step="1"
+            required
+            value={draft[`${k}_weight`]}
+            onChange={(e) => setDraft({ ...draft, [`${k}_weight`]: Number(e.target.value) })}
+          />
+        </label>
+      ))}
+      <p className={`text-sm ${validWeights(draft) ? "text-emerald-700" : "text-red-700"}`}>
+        Total: {components.reduce((s, k) => s + Number(draft[`${k}_weight`]), 0)} / 100%
+      </p>
+    </MutationForm>
+  );
+}
+const certificateFields = [
+  ["student_name", "Student’s full legal name"],
+  ["institution", "Issuing institution"],
+  ["institution_address", "Institution address"],
+  ["qualification", "Qualification / level awarded"],
+  ["course_name", "Course title (English)"],
+  ["starts_on", "Study start date"],
+  ["ends_on", "Study completion date"],
+  ["hours", "Total study hours"],
+  ["issue_place", "Place of issue"],
+  ["issuer_position", "Your position / title"],
+  ["issuer_email", "Your public contact email"],
+  ["issuer_phone", "Your public contact phone (optional)"],
+] as const;
+export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => void }) {
+  const { user } = useAuth();
+  const [course, setCourse] = useState(data.courses[0]?.id ?? "");
+  const [student, setStudent] = useState("");
+  const [templateId, setTemplateId] = useState(data.templates[0]?.id ?? "");
+  const [issueId] = useState(() => crypto.randomUUID());
+  const enrollments = data.enrollments.filter((e) => e.class_id === course),
+    selected = student || enrollments[0]?.student_id || "";
+  const c = data.courses.find((c) => c.id === course),
+    template = data.templates.find((t) => t.id === templateId);
+  const a = data.assessments.find((a) => a.class_id === course && a.student_id === selected),
+    weights = data.grading.find((g) => g.class_id === course) ?? defaultWeights;
+  const ready = a && components.every((k) => a[`${k}_score`] !== null && safeUrl(a[`${k}_url`]));
+  const defaults: Record<string, string> = {
+    student_name: data.people.find((p) => p.id === selected)?.full_name ?? "",
+    institution: "Aura Academy",
+    qualification: c?.level ?? "",
+    course_name: c?.name ?? "",
+    starts_on: c?.starts_on ?? "",
+    ends_on: c?.ends_on ?? "",
+    issuer_email: user?.email ?? "",
+    issuer_position: user?.role === "admin" ? "Administrator" : "Teacher",
+  };
+  return (
+    <MutationForm
+      label="Issue English certificate"
+      onDone={onDone}
+      submit={async (f) => {
+        if (!ready)
+          throw new Error("Save all three scores and original record links before issuing.");
+        const details: Record<string, string> = {};
+        for (const [key] of certificateFields) details[key] = String(f.get(key) ?? "").trim();
+        for (const key of template?.required_fields ?? [])
+          details[key] = String(f.get(`custom:${key}`) ?? "").trim();
+        await issueCertificate({
+          id: issueId,
+          student_id: selected,
+          class_id: course,
+          template_id: templateId,
+          language_code: String(f.get("language_code")).toUpperCase(),
+          details,
+        });
+      }}
+    >
+      <div className="rounded-xl bg-sky-50 p-4 text-sm leading-6 text-sky-900">
+        Enter all certificate text in English. Your name, the issue date, grades, serial number and
+        verification QR code are added automatically. Issued documents cannot be edited.
+      </div>
+      <label className="block text-sm">
+        Template
+        <select
+          value={templateId}
+          onChange={(e) => setTemplateId(e.target.value)}
+          className={selectClass}
+        >
+          {data.templates.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {template && (
+        <div className="border-l-2 border-sky-200 pl-4 text-sm">
+          <strong>{template.title}</strong>
+          <p className="mt-2 text-slate-500">{template.statement}</p>
+        </div>
+      )}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="text-sm">
+          Course
+          <select
+            value={course}
+            onChange={(e) => {
+              setCourse(e.target.value);
+              setStudent("");
+            }}
+            className={selectClass}
+          >
+            {data.courses.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm">
+          Student
+          <select
+            value={selected}
+            onChange={(e) => setStudent(e.target.value)}
+            className={selectClass}
+          >
+            {enrollments.map((e) => (
+              <option key={e.student_id} value={e.student_id}>
+                {data.people.find((p) => p.id === e.student_id)?.full_name ?? e.student_id}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <p
+        className={`rounded-lg p-3 text-sm ${ready ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}
+      >
+        {ready
+          ? `Final score: ${finalScore(a, weights)} / 100 · Midterm ${weights.midterm_weight}% / Final ${weights.final_weight}% / Performance ${weights.performance_weight}%`
+          : "Complete all three scores and original record links in Assessments first."}
+      </p>
+      <div key={`${course}:${selected}`} className="grid gap-4 sm:grid-cols-2">
+        {certificateFields.map(([key, label]) => (
+          <label key={key} className={fieldClass}>
+            {label}
+            <Input
+              name={key}
+              type={
+                key.endsWith("_on")
+                  ? "date"
+                  : key === "hours"
+                    ? "number"
+                    : key === "issuer_email"
+                      ? "email"
+                      : "text"
+              }
+              required={key !== "issuer_phone"}
+              min={key === "hours" ? 0.01 : undefined}
+              max={key === "hours" ? 100000 : undefined}
+              step={key === "hours" ? "0.01" : undefined}
+              maxLength={2000}
+              defaultValue={defaults[key] ?? ""}
+            />
+          </label>
+        ))}
+        <label className={fieldClass}>
+          Course language code
+          <Input
+            name="language_code"
+            required
+            pattern="[A-Za-z]{3}"
+            maxLength={3}
+            defaultValue={
+              c?.language === "English" ? "ENG" : c?.language === "Chinese" ? "CHN" : ""
+            }
+            placeholder="ENG / CHN"
+            className="uppercase"
+          />
+          <span className="text-xs text-slate-500">Three letters used in the serial number.</span>
+        </label>
+      </div>
+      {(template?.required_fields ?? []).map((key) => (
+        <label key={key} className="block text-sm">
+          {key}
+          <Input name={`custom:${key}`} required maxLength={2000} className="mt-2" />
+        </label>
+      ))}
+      <p className="text-sm text-slate-500">
+        Issuer: <strong>{user?.name}</strong>. The document and the issuer contacts above will be
+        visible to anyone with its serial number or QR link.
+      </p>
+      <label className="flex items-start gap-3 text-sm">
+        <input type="checkbox" required className="mt-1" />I have checked the details, confirm the
+        student earned this award, and confirm all certificate text is in English.
+      </label>
+    </MutationForm>
+  );
+}
+export function TemplateForm({ onDone }: { onDone: () => void }) {
+  return (
+    <MutationForm
+      label="Create template"
+      onDone={onDone}
+      submit={async (f) => {
+        const fields = String(f.get("fields"))
+          .split("\n")
+          .map((s) => s.trim())
+          .filter(Boolean);
+        if (new Set(fields).size !== fields.length || fields.length > 20)
+          throw new Error("Use up to 20 unique additional fields.");
+        const reserved = [
+          ...certificateFields.map(([k]) => k),
+          "course_name",
+          "template_name",
+          "statement",
+          "final_score",
+          "midterm_score",
+          "exam_score",
+          "performance_score",
+          "midterm_weight",
+          "final_weight",
+          "performance_weight",
+        ];
+        if (fields.some((k) => reserved.includes(k as (typeof reserved)[number])))
+          throw new Error(
+            "Additional fields must have distinct names from standard certificate fields.",
+          );
+        await createTemplate({
+          name: String(f.get("name")).trim(),
+          title: String(f.get("title")).trim(),
+          statement: String(f.get("statement")).trim(),
+          required_fields: fields,
+        });
+      }}
+    >
+      <p className="text-sm leading-6 text-slate-500">
+        Create English templates for diplomas, proficiency awards and other credentials. All
+        templates include the student, course, dates, hours, grade breakdown, issuer and
+        verification QR code.
+      </p>
+      <label className="block text-sm">
+        Template name
+        <Input
+          name="name"
+          required
+          maxLength={120}
+          className="mt-2"
+          placeholder="Language proficiency"
+        />
+      </label>
+      <label className="block text-sm">
+        Document title
+        <Input
+          name="title"
+          required
+          maxLength={160}
+          className="mt-2"
+          placeholder="Certificate of Proficiency"
+        />
+      </label>
+      <label className="block text-sm">
+        Award statement
+        <textarea
+          name="statement"
+          required
+          maxLength={2000}
+          className="mt-2 min-h-28 w-full rounded-lg border p-3"
+        />
+      </label>
+      <label className="block text-sm">
+        Additional required fields (one per line)
+        <textarea
+          name="fields"
+          maxLength={2000}
+          className="mt-2 min-h-24 w-full rounded-lg border p-3"
+          placeholder={"Accreditation body\nQualification framework"}
+        />
+      </label>
+      <label className="flex gap-3 text-sm">
+        <input type="checkbox" required />
+        All template text is in English.
+      </label>
+    </MutationForm>
+  );
+}

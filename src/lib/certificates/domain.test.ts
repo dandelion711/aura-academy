@@ -1,0 +1,48 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { emptyAssessment, defaultWeights, finalScore, validWeights, safeUrl } from "./domain.ts";
+const a = {
+  ...emptyAssessment("course", "student"),
+  midterm_score: 80,
+  final_score: 90,
+  performance_score: 100,
+};
+test("default weights produce the final course score", () => assert.equal(finalScore(a), 92));
+test("changing final weight changes the result", () =>
+  assert.equal(
+    finalScore(a, { midterm_weight: 10, final_weight: 80, performance_weight: 10 }),
+    90,
+  ));
+test("missing grades are not silently converted to zero", () => {
+  assert.equal(finalScore({ ...a, final_score: null }), null);
+  assert.equal(finalScore(undefined), null);
+  assert.equal(finalScore({ ...a, final_score: 0 }), 56);
+  assert.equal(finalScore({ ...a, midterm_score: NaN }), null);
+});
+test("weights must be finite, nonnegative and total 100", () => {
+  assert.equal(validWeights(defaultWeights), true);
+  assert.equal(validWeights({ ...defaultWeights, final_weight: 50 }), false);
+  assert.equal(
+    validWeights({ midterm_weight: -10, final_weight: 70, performance_weight: 40 }),
+    false,
+  );
+  assert.equal(validWeights({ ...defaultWeights, final_weight: NaN }), false);
+  assert.equal(finalScore(a, { ...defaultWeights, final_weight: 50 }), null);
+});
+test("weighted score rounds to two decimals", () =>
+  assert.equal(
+    finalScore({ ...a, midterm_score: 81.23, final_score: 89.78, performance_score: 97.11 }),
+    91,
+  ));
+test("record links reject executable schemes and embedded credentials", () => {
+  for (const url of [
+    "javascript:alert(1)",
+    "data:text/html,test",
+    "http://example.com",
+    "https://user:pass@example.com",
+    "//example.com",
+    "invalid",
+  ])
+    assert.equal(safeUrl(url), undefined);
+  assert.equal(safeUrl("https://example.com/paper"), "https://example.com/paper");
+});

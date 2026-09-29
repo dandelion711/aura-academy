@@ -203,3 +203,14 @@
   background: rgba(255, 255, 255, 0.82);
   box-shadow: 0 22px 65px rgba(39, 62, 82, 0.12);
 }
+
+@media print {
+  .certificate-document {
+    break-inside: avoid;
+    box-shadow: none;
+    print-color-adjust: exact;
+  }
+  body {
+    background: white;
+  }
+}

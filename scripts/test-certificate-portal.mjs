@@ -1,0 +1,377 @@
+// Synthetic browser fixtures; every Supabase request is intercepted. No live writes.
+import { createRequire } from "node:module";
+import { readFileSync, mkdirSync } from "node:fs";
+import assert from "node:assert/strict";
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.AURA_PLAYWRIGHT_PATH || "playwright");
+const backend = readFileSync(".env.local", "utf8").match(
+  /^VITE_SUPABASE_URL=["']?([^"'\n]+)/m,
+)?.[1];
+if (!backend) throw new Error("Local Supabase URL is required for intercepted fixtures.");
+const origin = process.env.AURA_TEST_URL || "http://127.0.0.1:8080";
+const output = process.env.AURA_TEST_OUTPUT || "/tmp/aura-certificate-browser";
+mkdirSync(output, { recursive: true });
+const student = "10000000-0000-4000-8000-000000000001",
+  teacher = "20000000-0000-4000-8000-000000000001",
+  course = "30000000-0000-4000-8000-000000000001";
+const template = {
+  id: "00000000-0000-4000-8000-000000000001",
+  name: "Course completion",
+  title: "Certificate of Completion",
+  statement:
+    "This certifies that the student named below has successfully completed the course of study described in this certificate.",
+  required_fields: [],
+};
+const initialCertificate = {
+  id: "40000000-0000-4000-8000-000000000001",
+  student_id: student,
+  class_id: course,
+  template_id: template.id,
+  title: template.title,
+  credential_code: "AB-ENG-12345",
+  verification_token: "50000000-0000-4000-8000-000000000001",
+  language_code: "ENG",
+  document_language: "English",
+  issued_at: "2026-09-01T12:00:00Z",
+  revoked_at: null,
+  revocation_reason: null,
+  issuer: {
+    name: "Emma Wilson",
+    email: "emma@example.invalid",
+    phone: "+1 555 0100",
+    position: "Senior Teacher",
+  },
+  details: {
+    student_name: "Alex Morgan",
+    institution: "Aura Academy",
+    institution_address: "Dubai, United Arab Emirates",
+    qualification: "English B2",
+    starts_on: "2026-06-01",
+    ends_on: "2026-08-31",
+    hours: 120,
+    issue_place: "Dubai",
+    course_name: "English B2 · Academic communication",
+    statement: template.statement,
+    final_score: 92,
+    midterm_score: 80,
+    exam_score: 90,
+    performance_score: 100,
+    midterm_weight: 20,
+    final_weight: 40,
+    performance_weight: 40,
+  },
+};
+const browser = await chromium.launch({
+  headless: true,
+  channel: process.env.AURA_BROWSER_CHANNEL || "chrome",
+});
+const errors = [];
+try {
+  for (const role of ["student", "teacher", "admin", "public"]) {
+    const certificates = [structuredClone(initialCertificate)],
+      templates = [template],
+      requests =
+        role === "teacher" || role === "admin"
+          ? [
+              {
+                id: "request-1",
+                certificate_id: initialCertificate.id,
+                requester_name: "Hiring Manager",
+                organization: "Example Institution",
+                email: "hr@example.invalid",
+                purpose: "Verify qualification for employment",
+                papers: ["midterm", "final"],
+                status: "pending",
+                staff_note: "",
+                created_at: "2026-09-02T12:00:00Z",
+              },
+            ]
+          : [];
+    let assessment = {
+      class_id: course,
+      student_id: student,
+      midterm_score: 80,
+      final_score: 90,
+      performance_score: 100,
+      midterm_url: "https://example.invalid/midterm",
+      final_url: "https://example.invalid/final",
+      performance_url: "https://example.invalid/performance",
+      feedback: "Excellent progress in academic communication.",
+    };
+    let grading = {
+      class_id: course,
+      midterm_weight: 20,
+      final_weight: 40,
+      performance_weight: 40,
+    };
+    const profile = {
+      id: role === "student" ? student : teacher,
+      role,
+      full_name: role === "student" ? "Alex Morgan" : "Emma Wilson",
+      email: `${role}@example.invalid`,
+      status: "active",
+    };
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1050 } });
+    const page = await context.newPage();
+    page.on("pageerror", (e) => errors.push(`${role}: ${e.message}`));
+    await context.route(`${backend}/**`, async (route) => {
+      const req = route.request(),
+        url = new URL(req.url()),
+        table = url.pathname.split("/").at(-1),
+        body = req.postData() ? req.postDataJSON() : {};
+      const send = (data) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          headers: { "access-control-allow-origin": "*", "content-range": "0-0/1" },
+          body: JSON.stringify(data),
+        });
+      if (req.method() === "OPTIONS") return send({});
+      if (table === "profiles") return send(profile);
+      if (table === "certificate_directory")
+        return send({
+          courses: [
+            {
+              id: course,
+              name: "English B2 · Academic communication",
+              language: "English",
+              level: "B2",
+              starts_on: "2026-06-01",
+              ends_on: "2026-08-31",
+            },
+          ],
+          people: [{ id: student, full_name: "Alex Morgan" }],
+          enrollments: [{ class_id: course, student_id: student }],
+        });
+      if (table === "verify_certificate")
+        return send(
+          certificates.find((c) =>
+            [c.credential_code, c.verification_token].includes(body.lookup),
+          ) ?? null,
+        );
+      if (table === "request_examination_papers") {
+        assert.deepEqual(body.papers, ["midterm", "final"]);
+        requests.push(body);
+        return send("60000000-0000-4000-8000-000000000001");
+      }
+      if (table === "course_assessments") {
+        if (req.method() === "POST") assessment = { ...assessment, ...body };
+        return send([assessment]);
+      }
+      if (table === "course_grading") {
+        if (req.method() === "POST") grading = { ...grading, ...body };
+        return send([grading]);
+      }
+      if (table === "certificate_templates") {
+        if (req.method() === "POST") templates.push({ ...body, id: "new-template" });
+        return send(templates);
+      }
+      if (table === "examination_requests") {
+        if (req.method() === "PATCH") {
+          Object.assign(requests[0], body);
+          return send([{ id: requests[0].id }]);
+        }
+        return send(requests);
+      }
+      if (table === "certificate_evidence")
+        return send([
+          {
+            id: initialCertificate.id,
+            midterm_url: assessment.midterm_url,
+            final_url: assessment.final_url,
+            performance_url: assessment.performance_url,
+          },
+        ]);
+      if (table === "certificates") {
+        if (req.method() === "POST") {
+          const c = {
+            ...initialCertificate,
+            ...body,
+            title: template.title,
+            credential_code: "CD-ENG-67890",
+            details: { ...initialCertificate.details, ...body.details },
+          };
+          certificates.push(c);
+          return send(c);
+        }
+        if (req.method() === "PATCH") {
+          Object.assign(certificates[0], body);
+          return send([{ id: certificates[0].id }]);
+        }
+        if (req.method() === "DELETE") {
+          const c = certificates.shift();
+          return send([{ id: c.id }]);
+        }
+        return send(certificates);
+      }
+      if (table === "logout") return send({});
+      throw new Error(`Unmocked backend request: ${req.method()} ${url.pathname}`);
+    });
+    if (role !== "public")
+      await context.addInitScript(
+        ({ backend, profile }) => {
+          const storageKey = `sb-${new URL(backend).hostname.split(".")[0]}-auth-token`;
+          localStorage.setItem(
+            storageKey,
+            JSON.stringify({
+              access_token: `e30.${btoa(JSON.stringify({ sub: profile.id, role: "authenticated", exp: Math.floor(Date.now() / 1000) + 3600 }))}.test`,
+              refresh_token: "fixture",
+              expires_at: Math.floor(Date.now() / 1000) + 3600,
+              expires_in: 3600,
+              token_type: "bearer",
+              user: {
+                id: profile.id,
+                email: profile.email,
+                aud: "authenticated",
+                app_metadata: { role: profile.role },
+                user_metadata: {},
+                created_at: new Date().toISOString(),
+              },
+            }),
+          );
+        },
+        { backend, profile },
+      );
+    await page.goto(`${origin}/certificates`);
+    await page.getByRole("heading", { name: "Certificate portal", exact: true }).waitFor();
+    if (role === "teacher" || role === "admin") {
+      await page.getByRole("button", { name: /Paper requests/ }).click();
+      await page.getByRole("button", { name: "Review request" }).click();
+      assert.equal(
+        await page.getByRole("link", { name: "Open Final exam record" }).getAttribute("href"),
+        "https://example.invalid/final",
+      );
+      await page.getByRole("dialog").getByRole("combobox").selectOption("reviewing");
+      await page
+        .getByLabel("Internal review / delivery notes")
+        .fill("Verifying requester authorization.");
+      await page.getByRole("button", { name: "Save request status" }).click();
+      await page.getByRole("dialog").waitFor({ state: "hidden" });
+      assert.equal(requests[0].status, "reviewing");
+      await page.getByRole("button", { name: "Course progress", exact: true }).click();
+    }
+    if (role === "public") {
+      await page.getByRole("heading", { name: "Every step of your study." }).waitFor();
+      await page.getByLabel("Certificate serial number").fill("AB-ENG-12345");
+      await page.getByRole("button", { name: "Verify certificate" }).click();
+      await page.getByRole("heading", { name: "Certificate of Completion", exact: true }).waitFor();
+      assert.equal(
+        (await page
+          .locator("svg")
+          .filter({ has: page.locator("path") })
+          .count()) > 0,
+        true,
+      );
+      await page.screenshot({ path: `${output}/verification-desktop.png`, fullPage: true });
+      await page.setViewportSize({ width: 390, height: 844 });
+      assert.equal(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+        true,
+      );
+      await page.screenshot({ path: `${output}/verification-mobile.png`, fullPage: true });
+      await page.setViewportSize({ width: 1440, height: 1050 });
+      assert.equal(
+        await page.locator(".certificate-document a").getAttribute("href"),
+        `${origin}/verify/${initialCertificate.verification_token}`,
+      );
+      await page.getByLabel("Your name", { exact: true }).fill("Hiring Manager");
+      await page.getByLabel("Organization / institution").fill("Example Institution");
+      await page.getByLabel("Work email").fill("hr@example.invalid");
+      await page.getByLabel("Purpose of request").fill("Verify qualification for employment");
+      await page.getByLabel("I confirm I am authorized").check();
+      await page.getByRole("button", { name: "Submit request" }).click();
+      await page.getByText("Request received", { exact: true }).waitFor();
+      assert.equal(requests.length, 1);
+      await page.goto(`${origin}/verify/UNKNOWN`);
+      await page.getByRole("heading", { name: "Certificate not found" }).waitFor();
+    } else {
+      await page
+        .getByRole("heading", { name: "English B2 · Academic communication", exact: true })
+        .waitFor();
+      assert.match(await page.locator("main").innerText(), /92/);
+      if (role === "student")
+        assert.equal(
+          await page.getByRole("button", { name: "Issue certificate", exact: true }).count(),
+          0,
+        );
+      await page.screenshot({ path: `${output}/${role}-desktop.png`, fullPage: true });
+      await page.setViewportSize({ width: 390, height: 844 });
+      assert.equal(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+        true,
+      );
+      await page.screenshot({ path: `${output}/${role}-mobile.png`, fullPage: true });
+      await page.setViewportSize({ width: 1440, height: 1050 });
+      if (role === "teacher") {
+        await page.getByRole("button", { name: "Grading weights", exact: true }).click();
+        await page.getByLabel("Midterm exam (%)").fill("10");
+        await page.getByLabel("Final exam (%)").fill("80");
+        await page.getByLabel("Performance (%)").fill("10");
+        await page.getByRole("button", { name: "Save course weights" }).click();
+        await page.getByRole("dialog").waitFor({ state: "hidden" });
+        assert.equal(grading.final_weight, 80);
+        await page.getByRole("button", { name: "Record assessments" }).click();
+        await page
+          .getByRole("group", { name: "Final exam · 80%" })
+          .getByLabel("Score", { exact: true })
+          .fill("95");
+        await page.getByRole("button", { name: "Save assessment", exact: true }).click();
+        await page.getByRole("dialog").waitFor({ state: "hidden" });
+        assert.equal(assessment.final_score, 95);
+        await page.getByRole("button", { name: "Issue certificate", exact: true }).click();
+        await page
+          .getByLabel("Institution address", { exact: true })
+          .fill("Dubai, United Arab Emirates");
+        await page.getByLabel("Total study hours").fill("120");
+        await page.getByLabel("Place of issue").fill("Dubai");
+        await page.getByLabel("I have checked the details").check();
+        await page.getByRole("button", { name: "Issue English certificate" }).click();
+        await page.getByRole("dialog").waitFor({ state: "hidden" });
+        assert.equal(certificates.length, 2);
+        await page.getByRole("button", { name: "Templates", exact: true }).click();
+        await page.getByRole("button", { name: "Add template", exact: true }).click();
+        await page.getByLabel("Template name", { exact: true }).fill("Diploma");
+        await page.getByLabel("Document title").fill("Diploma in Language Studies");
+        await page.getByLabel("Award statement").fill("Has completed the programme of study.");
+        await page.getByLabel("Additional required fields").fill("Accreditation body");
+        await page.getByLabel("All template text is in English.").check();
+        await page.getByRole("button", { name: "Create template" }).click();
+        await page.getByRole("dialog").waitFor({ state: "hidden" });
+        assert.equal(templates.length, 2);
+      }
+      await page
+        .getByRole("button", {
+          name: role === "student" ? "My certificates" : "All certificates",
+          exact: true,
+        })
+        .click();
+      await page.getByText("AB-ENG-12345", { exact: true }).waitFor();
+      if (role === "admin") {
+        await page.getByRole("button", { name: "Manage", exact: true }).click();
+        await page.getByLabel("Revocation reason").fill("Issued in error");
+        await page.getByRole("button", { name: "Revoke certificate", exact: true }).click();
+        await page.getByRole("dialog").waitFor({ state: "hidden" });
+        assert.equal(certificates[0].revocation_reason, "Issued in error");
+      } else
+        assert.equal(await page.getByRole("button", { name: "Manage", exact: true }).count(), 0);
+    }
+    console.log(`${role}: browser workflow passed`);
+    await context.close();
+  }
+  assert.deepEqual(errors, []);
+  console.log(`Screenshots: ${output}`);
+} catch (error) {
+  for (const context of browser.contexts())
+    for (const page of context.pages()) {
+      console.error(
+        "Failed page:",
+        page.url(),
+        (await page.locator("body").innerText()).slice(0, 4000),
+      );
+      await page.screenshot({ path: `${output}/failure.png`, fullPage: true });
+    }
+  console.error("Page errors:", errors);
+  throw error;
+} finally {
+  await browser.close();
+}

@@ -10,14 +10,15 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "test": "node --experimental-strip-types --test src/lib/billing.test.ts src/lib/notification-schema.test.ts src/lib/schedule.test.ts src/lib/student-performance.test.ts src/lib/course-platform/*.test.ts",
+    "test": "node --experimental-strip-types --test src/lib/billing.test.ts src/lib/notification-schema.test.ts src/lib/schedule.test.ts src/lib/student-performance.test.ts src/lib/course-platform/*.test.ts src/lib/certificates/*.test.ts",
     "test:db": "node scripts/test-database.mjs",
     "test:course": "node --experimental-strip-types --test src/lib/course-platform/*.test.ts",
     "test:portal:browser": "node --experimental-strip-types scripts/test-learning-portals.mjs",
     "test:course:db": "node --experimental-strip-types scripts/test-course-platform-database.mjs",
     "test:course:benchmark": "node --experimental-strip-types scripts/benchmark-course-platform.mjs",
     "test:course:stress": "node --experimental-strip-types scripts/stress-course-implementation.mjs",
-    "test:all": "npm test && npm run test:db && npm run test:course:db && npm run test:course:stress"
+    "test:all": "npm test && npm run test:db && npm run test:course:db && npm run test:course:stress",
+    "test:certificates:browser": "node scripts/test-certificate-portal.mjs"
   },
   "dependencies": {
     "@cloudflare/vite-plugin": "^1.25.5",
@@ -61,6 +62,7 @@
     "embla-carousel-react": "^8.6.0",
     "input-otp": "^1.4.2",
     "lucide-react": "^0.575.0",
+    "qrcode.react": "4.2.0",
     "react": "^19.2.0",
     "react-day-picker": "^9.14.0",
     "react-dom": "^19.2.0",

@@ -10,6 +10,9 @@ import mascotLeanGreet from "@/assets/mascot-lean-greet.png";
 import auraUniversityLogo from "@/assets/aura-university-logo.png";
 
 export const Route = createFileRoute("/login")({
+  validateSearch: (search: Record<string, unknown>): { returnTo?: "/certificates" } => ({
+    returnTo: search.returnTo === "/certificates" ? "/certificates" : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Sign in — Aura Academy" },
@@ -43,6 +46,8 @@ const roleCopy: Record<UserRole, { label: string; eyebrow: string; title: string
 
 function LoginPage() {
   const navigate = useNavigate();
+  const { returnTo } = Route.useSearch();
+  const destination = returnTo ?? "/portal";
   const { user, signIn, signInPreview, supabaseConfigured, loading } = useAuth();
   const [role, setRole] = useState<UserRole>("student");
   const [email, setEmail] = useState("");
@@ -52,8 +57,8 @@ function LoginPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!loading && user) void navigate({ to: "/portal" });
-  }, [loading, navigate, user]);
+    if (!loading && user) void navigate({ to: destination });
+  }, [loading, navigate, user, destination]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -61,7 +66,7 @@ function LoginPage() {
     setSubmitting(true);
     try {
       await signIn(email.trim(), password);
-      await navigate({ to: "/portal" });
+      await navigate({ to: destination });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to sign in.");
     } finally {
@@ -211,7 +216,7 @@ function LoginPage() {
                         onClick={async () => {
                           setRole(key);
                           await signInPreview(key);
-                          await navigate({ to: "/portal" });
+                          await navigate({ to: destination });
                         }}
                       >
                         {key === "admin" ? "Admin" : roleCopy[key].label}

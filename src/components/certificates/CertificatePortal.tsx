@@ -1,0 +1,765 @@
+import { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import {
+  Award,
+  ArrowLeft,
+  ArrowUpRight,
+  BookOpen,
+  FileCheck2,
+  Plus,
+  Search,
+  Settings2,
+  ShieldCheck,
+} from "lucide-react";
+import { useAuth } from "@/context/AuthProvider";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import {
+  components,
+  labels,
+  defaultWeights,
+  finalScore,
+  safeUrl,
+  type Workspace,
+  type Certificate,
+  type PaperRequest,
+} from "@/lib/certificates/domain";
+import {
+  loadWorkspace,
+  revokeCertificate,
+  eraseCertificate,
+  updateRequest,
+} from "@/lib/certificates/api";
+import { previewWorkspace } from "@/lib/certificates/demo";
+import {
+  AssessmentForm,
+  IssueForm,
+  WeightsForm,
+  TemplateForm,
+  MutationForm,
+  selectClass,
+} from "./CertificateForms";
+import { VerificationSearch } from "./PublicVerification";
+import logo from "@/assets/aura-university-logo.png";
+
+type Tab = "progress" | "certificates" | "requests" | "templates";
+type Editor = "assessment" | "weights" | "issue" | "template" | null;
+export function CertificatePortal() {
+  const { user, loading, demoMode, signOut } = useAuth();
+  const staff = Boolean(user && user.role !== "student");
+  const [data, setData] = useState<Workspace | null>(null),
+    [error, setError] = useState(""),
+    [fetching, setFetching] = useState(false),
+    [revision, setRevision] = useState(0);
+  const [tab, setTab] = useState<Tab>("progress"),
+    [editor, setEditor] = useState<Editor>(null),
+    [query, setQuery] = useState("");
+  const [manage, setManage] = useState<Certificate | null>(null),
+    [request, setRequest] = useState<PaperRequest | null>(null);
+  useEffect(() => {
+    let active = true;
+    setData(null);
+    setError("");
+    if (!user) return;
+    if (demoMode) {
+      setData(previewWorkspace(user.id));
+      return;
+    }
+    setFetching(true);
+    loadWorkspace(staff)
+      .then((d) => {
+        if (active) setData(d);
+      })
+      .catch((e) => {
+        if (active) setError(e.message);
+      })
+      .finally(() => {
+        if (active) setFetching(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user, demoMode, revision, staff]);
+  function done() {
+    if (editor === "issue") {
+      setTab("certificates");
+      setQuery("");
+    }
+    setEditor(null);
+    setManage(null);
+    setRequest(null);
+    setRevision((v) => v + 1);
+  }
+  const certificates =
+    data?.certificates.filter((c) =>
+      `${c.credential_code} ${c.title} ${c.details?.student_name ?? ""}`
+        .toLowerCase()
+        .includes(query.toLowerCase()),
+    ) ?? [];
+  const enrollments =
+    data?.enrollments.filter(
+      (e) =>
+        (staff || e.student_id === user?.id) &&
+        `${data.courses.find((c) => c.id === e.class_id)?.name} ${data.people.find((p) => p.id === e.student_id)?.full_name}`
+          .toLowerCase()
+          .includes(query.toLowerCase()),
+    ) ?? [];
+  const completed =
+    data?.assessments.filter(
+      (a) =>
+        finalScore(a, data.grading.find((g) => g.class_id === a.class_id) ?? defaultWeights) !==
+          null &&
+        data.enrollments.some((e) => e.class_id === a.class_id && e.student_id === a.student_id),
+    ).length ?? 0;
+  return (
+    <div className="min-h-screen bg-[#f4f6f8] text-slate-800">
+      <header className="border-b border-slate-200 bg-white px-5 sm:px-8">
+        <div className="mx-auto flex min-h-20 max-w-7xl flex-wrap items-center justify-between gap-4 py-4">
+          <Link to="/">
+            <img src={logo} alt="Aura Academy" className="w-28" />
+          </Link>
+          <div className="flex items-center gap-5 text-sm">
+            {user ? (
+              <>
+                <Link to="/portal" className="inline-flex items-center gap-2 text-slate-500">
+                  <ArrowLeft size={15} />
+                  <span>Learning center</span>
+                </Link>
+                <span className="hidden text-slate-500 sm:block">
+                  {user.name} · {user.role}
+                </span>
+                <button className="text-slate-600 hover:underline" onClick={() => void signOut()}>
+                  Sign out
+                </button>
+              </>
+            ) : (
+              <Link
+                to="/login"
+                search={{ returnTo: "/certificates" }}
+                className="rounded-lg bg-[#17324b] px-4 py-2 text-white"
+              >
+                Student & staff sign in
+              </Link>
+            )}
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-12">
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-6">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-sky-700">
+              Aura Academy · Academic records
+            </p>
+            <h1 className="mt-3 font-serif text-4xl tracking-tight sm:text-5xl">
+              Certificate portal
+            </h1>
+            <p className="mt-3 max-w-xl text-sm leading-6 text-slate-500">
+              {user
+                ? "Your progress, achievements and verified credentials in one place."
+                : "Verify an achievement. Request the records behind it."}
+            </p>
+          </div>
+          {staff && (
+            <Button
+              disabled={!data || demoMode}
+              onClick={() => setEditor("issue")}
+              className="bg-[#17324b]"
+            >
+              <Plus size={16} /> Issue certificate
+            </Button>
+          )}
+        </div>
+        {demoMode && (
+          <p className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+            Preview data · Explore the portal. Sign in with an academy account to save records or
+            issue certificates.
+          </p>
+        )}
+        <section className="mb-8 grid items-center gap-5 rounded-2xl border border-slate-200 bg-white p-5 md:grid-cols-2">
+          <div className="flex items-center gap-3">
+            <ShieldCheck className="text-emerald-700" size={24} />
+            <div>
+              <h2 className="text-sm font-semibold">Verify a certificate</h2>
+              <p className="mt-1 text-xs text-slate-500">
+                Search by its unique serial number. No account needed.
+              </p>
+            </div>
+          </div>
+          <VerificationSearch />
+        </section>
+        {loading ? (
+          <p role="status">Loading your account…</p>
+        ) : !user ? (
+          <div className="grid gap-6 md:grid-cols-2">
+            <section className="rounded-2xl bg-[#17324b] p-8 text-white">
+              <BookOpen size={28} className="text-sky-200" />
+              <h2 className="mt-5 font-serif text-3xl">Every step of your study.</h2>
+              <p className="mt-3 max-w-md text-sm leading-7 text-slate-300">
+                Sign in with your existing student portal account to follow your course scores,
+                explore your assessment records and view your certificates.
+              </p>
+              <Button asChild className="mt-6 bg-white text-slate-900 hover:bg-slate-100">
+                <Link to="/login" search={{ returnTo: "/certificates" }}>
+                  Open my records <ArrowUpRight size={16} />
+                </Link>
+              </Button>
+            </section>
+            <section className="rounded-2xl border border-slate-200 bg-white p-8">
+              <FileCheck2 size={28} className="text-sky-700" />
+              <h2 className="mt-5 font-serif text-3xl">For employers & institutions</h2>
+              <p className="mt-3 text-sm leading-7 text-slate-500">
+                Enter a certificate serial number above or scan its QR code to see the original
+                online record and issuer contacts. Request midterm, final examination or performance
+                records from the verified certificate page.
+              </p>
+            </section>
+          </div>
+        ) : (
+          <>
+            <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+              {[
+                [
+                  BookOpen,
+                  staff ? "Course enrollments" : "My courses",
+                  data?.enrollments.length ?? "—",
+                ],
+                [Award, "Completed assessments", data ? completed : "—"],
+                [
+                  FileCheck2,
+                  "Active certificates",
+                  data ? data.certificates.filter((c) => !c.revoked_at).length : "—",
+                ],
+              ].map(([Icon, title, value]) => {
+                const I = Icon as typeof Award;
+                return (
+                  <div
+                    key={String(title)}
+                    className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5"
+                  >
+                    <div>
+                      <p className="text-xs text-slate-500">{String(title)}</p>
+                      <p className="mt-2 text-3xl font-semibold">{String(value)}</p>
+                    </div>
+                    <I size={25} className="text-sky-700" strokeWidth={1.5} />
+                  </div>
+                );
+              })}
+            </div>
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200">
+              <nav
+                className="flex max-w-full gap-5 overflow-x-auto"
+                aria-label="Certificate workspace"
+              >
+                {(
+                  ["progress", "certificates", ...(staff ? ["requests", "templates"] : [])] as Tab[]
+                ).map((t) => (
+                  <button
+                    key={t}
+                    onClick={() => {
+                      setTab(t);
+                      setQuery("");
+                    }}
+                    aria-current={tab === t ? "page" : undefined}
+                    className={`whitespace-nowrap border-b-2 py-4 text-sm ${tab === t ? "border-sky-800 font-semibold text-sky-900" : "border-transparent text-slate-500"}`}
+                  >
+                    {
+                      {
+                        progress: "Course progress",
+                        certificates: staff ? "All certificates" : "My certificates",
+                        requests: "Paper requests",
+                        templates: "Templates",
+                      }[t]
+                    }
+                    {t === "requests" && data?.requests.some((r) => r.status === "pending") && (
+                      <span className="ml-2 rounded-full bg-amber-100 px-2 text-xs text-amber-800">
+                        {data.requests.filter((r) => r.status === "pending").length}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </nav>
+            </div>
+            {error && (
+              <div role="alert" className="mb-6 rounded-xl bg-red-50 p-5 text-sm text-red-800">
+                Could not load certificate records: {error}
+                <Button
+                  variant="outline"
+                  className="ml-4"
+                  onClick={() => setRevision((v) => v + 1)}
+                >
+                  Retry
+                </Button>
+              </div>
+            )}
+            {fetching && (
+              <p role="status" className="mb-6 text-sm text-slate-500">
+                Loading academic records…
+              </p>
+            )}
+            {data && (
+              <>
+                {(tab === "progress" || tab === "certificates") && (
+                  <div className="mb-5 flex flex-wrap justify-between gap-3">
+                    <div className="relative w-full sm:max-w-sm">
+                      <Search className="absolute left-3 top-3 text-slate-400" size={16} />
+                      <Input
+                        aria-label={
+                          tab === "certificates"
+                            ? "Search certificates"
+                            : "Search courses or students"
+                        }
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                        className="bg-white pl-9"
+                        placeholder={
+                          tab === "certificates"
+                            ? "Search serial, student or certificate…"
+                            : "Search courses or students…"
+                        }
+                      />
+                    </div>
+                    {staff && tab === "progress" && (
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          variant="outline"
+                          disabled={demoMode}
+                          onClick={() => setEditor("weights")}
+                        >
+                          <Settings2 size={15} /> Grading weights
+                        </Button>
+                        <Button disabled={demoMode} onClick={() => setEditor("assessment")}>
+                          <Plus size={15} /> Record assessments
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                )}
+                {tab === "progress" && (
+                  <div className="grid gap-5 lg:grid-cols-2">
+                    {enrollments.map((e) => {
+                      const c = data.courses.find((c) => c.id === e.class_id),
+                        a = data.assessments.find(
+                          (a) => a.class_id === e.class_id && a.student_id === e.student_id,
+                        ),
+                        w = data.grading.find((w) => w.class_id === e.class_id) ?? defaultWeights,
+                        score = finalScore(a, w),
+                        count = components.filter((k) => a?.[`${k}_score`] != null).length;
+                      return (
+                        <article
+                          key={`${e.class_id}:${e.student_id}`}
+                          className="rounded-2xl border border-slate-200 bg-white p-6"
+                        >
+                          <div className="flex items-start justify-between gap-4">
+                            <div>
+                              <p className="text-xs uppercase tracking-wider text-sky-700">
+                                {c?.level} · {c?.language}
+                              </p>
+                              <h2 className="mt-2 text-lg font-semibold">{c?.name ?? "Course"}</h2>
+                              {staff && (
+                                <p className="mt-1 text-sm text-slate-500">
+                                  {data.people.find((p) => p.id === e.student_id)?.full_name ??
+                                    "Student"}
+                                </p>
+                              )}
+                            </div>
+                            <span
+                              className={`whitespace-nowrap rounded-full px-3 py-1 text-xs ${score === null ? "bg-sky-50 text-sky-700" : "bg-emerald-50 text-emerald-700"}`}
+                            >
+                              {score === null ? "In progress" : "Graded"}
+                            </span>
+                          </div>
+                          <div className="my-6 flex items-end justify-between">
+                            <div>
+                              <p className="text-xs text-slate-500">Final score</p>
+                              <p className="mt-1 font-serif text-4xl">
+                                {score ?? "—"}
+                                <span className="text-lg text-slate-400"> / 100</span>
+                              </p>
+                            </div>
+                            <p className="text-xs text-slate-500">{count} of 3 components graded</p>
+                          </div>
+                          <div className="mb-5 h-1.5 rounded-full bg-slate-100">
+                            <div
+                              className="h-full rounded-full bg-sky-700"
+                              style={{ width: `${(count / 3) * 100}%` }}
+                            />
+                          </div>
+                          <div className="space-y-3">
+                            {components.map((k) => {
+                              const url = safeUrl(a?.[`${k}_url`]);
+                              return (
+                                <div
+                                  key={k}
+                                  className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-3 text-sm"
+                                >
+                                  <div>
+                                    {url ? (
+                                      <a
+                                        href={url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1 text-sky-800 underline underline-offset-4"
+                                      >
+                                        {labels[k]}
+                                        <ArrowUpRight size={13} />
+                                      </a>
+                                    ) : (
+                                      <span>
+                                        {labels[k]}
+                                        <span className="ml-2 text-xs text-slate-400">
+                                          No record link
+                                        </span>
+                                      </span>
+                                    )}
+                                    <span className="ml-2 text-xs text-slate-500">
+                                      {w[`${k}_weight`]}%
+                                    </span>
+                                  </div>
+                                  <strong>{a?.[`${k}_score`] ?? "—"}</strong>
+                                </div>
+                              );
+                            })}
+                          </div>
+                          {a?.feedback && (
+                            <p className="mt-5 text-sm leading-6 text-slate-500">{a.feedback}</p>
+                          )}
+                        </article>
+                      );
+                    })}
+                    {!enrollments.length && <Empty text="No matching course enrollments." />}
+                  </div>
+                )}
+                {tab === "certificates" && (
+                  <div className="space-y-3">
+                    {certificates.map((c) => (
+                      <article
+                        key={c.id}
+                        className="flex flex-wrap items-center justify-between gap-5 rounded-2xl border border-slate-200 bg-white p-5"
+                      >
+                        <div className="flex items-center gap-4">
+                          <div
+                            className={`rounded-xl p-3 ${c.revoked_at ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-700"}`}
+                          >
+                            <Award size={24} />
+                          </div>
+                          <div>
+                            <p className="font-mono text-xs tracking-wider text-slate-500">
+                              {c.credential_code}
+                            </p>
+                            <h2 className="mt-1 font-semibold">{c.title}</h2>
+                            <p className="mt-1 text-sm text-slate-500">
+                              {c.details?.student_name} · Issued{" "}
+                              {new Date(c.issued_at).toLocaleDateString("en-GB")}
+                              {c.revoked_at && " · Revoked"}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex gap-2">
+                          {c.details ? (
+                            <Button variant="outline" asChild>
+                              <Link to="/verify/$token" params={{ token: c.verification_token }}>
+                                View certificate <ArrowUpRight size={15} />
+                              </Link>
+                            </Button>
+                          ) : safeUrl(c.file_url) ? (
+                            <Button variant="outline" asChild>
+                              <a
+                                href={safeUrl(c.file_url)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                View legacy file
+                              </a>
+                            </Button>
+                          ) : (
+                            <span className="text-xs text-slate-500">Historical record</span>
+                          )}
+                          {user.role === "admin" && (
+                            <Button
+                              variant="outline"
+                              disabled={demoMode}
+                              onClick={() => setManage(c)}
+                            >
+                              Manage
+                            </Button>
+                          )}
+                        </div>
+                      </article>
+                    ))}
+                    {!certificates.length && (
+                      <Empty text="No certificates found. Issued certificates will appear here." />
+                    )}
+                  </div>
+                )}
+                {tab === "templates" && (
+                  <>
+                    <div className="mb-5 flex justify-end">
+                      <Button disabled={demoMode} onClick={() => setEditor("template")}>
+                        <Plus size={16} /> Add template
+                      </Button>
+                    </div>
+                    <div className="grid gap-5 md:grid-cols-2">
+                      {data.templates.map((t) => (
+                        <article
+                          key={t.id}
+                          className="rounded-2xl border border-slate-200 bg-white p-6"
+                        >
+                          <p className="text-xs uppercase tracking-wider text-sky-700">
+                            English · {t.name}
+                          </p>
+                          <h2 className="mt-3 font-serif text-2xl">{t.title}</h2>
+                          <p className="mt-3 text-sm leading-6 text-slate-500">{t.statement}</p>
+                          <p className="mt-5 text-xs text-slate-500">
+                            {t.required_fields.length
+                              ? `Additional fields: ${t.required_fields.join(", ")}`
+                              : "Standard certificate fields"}
+                          </p>
+                        </article>
+                      ))}
+                    </div>
+                  </>
+                )}
+                {tab === "requests" && (
+                  <div className="space-y-3">
+                    {[...data.requests]
+                      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+                      .map((r) => (
+                        <article
+                          key={r.id}
+                          className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5"
+                        >
+                          <div>
+                            <p className="text-xs uppercase tracking-wide text-sky-700">
+                              {r.status}
+                            </p>
+                            <h2 className="mt-2 font-semibold">{r.organization}</h2>
+                            <p className="mt-1 text-sm text-slate-500">
+                              {r.requester_name} ·{" "}
+                              {
+                                data.certificates.find((c) => c.id === r.certificate_id)
+                                  ?.credential_code
+                              }{" "}
+                              · {new Date(r.created_at).toLocaleDateString("en-GB")}
+                            </p>
+                          </div>
+                          <Button variant="outline" onClick={() => setRequest(r)}>
+                            Review request
+                          </Button>
+                        </article>
+                      ))}
+                    {!data.requests.length && <Empty text="No examination-paper requests yet." />}
+                  </div>
+                )}
+              </>
+            )}
+          </>
+        )}
+        <p className="mt-12 text-center text-xs text-slate-400">
+          Aura Academy · All certificates are issued in English.
+        </p>
+      </main>
+      <Dialog
+        open={Boolean(editor)}
+        onOpenChange={(v) => {
+          if (!v) setEditor(null);
+        }}
+      >
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>
+              {
+                {
+                  assessment: "Record course assessments",
+                  weights: "Course grading weights",
+                  issue: "Issue a certificate",
+                  template: "Add certificate template",
+                }[editor ?? "issue"]
+              }
+            </DialogTitle>
+            <DialogDescription>
+              {editor === "weights"
+                ? "Set the contribution of each assessment to the final course score."
+                : "Academic records · Aura Academy"}
+            </DialogDescription>
+          </DialogHeader>
+          {data && editor === "assessment" && <AssessmentForm data={data} onDone={done} />}{" "}
+          {data && editor === "weights" && <WeightsForm data={data} onDone={done} />}{" "}
+          {data && editor === "issue" && <IssueForm data={data} onDone={done} />}{" "}
+          {editor === "template" && <TemplateForm onDone={done} />}
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={Boolean(manage)}
+        onOpenChange={(v) => {
+          if (!v) setManage(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Manage {manage?.credential_code}</DialogTitle>
+            <DialogDescription>
+              Only administrators can revoke or permanently erase certificates.
+            </DialogDescription>
+          </DialogHeader>
+          {manage && <ManageCertificate certificate={manage} onDone={done} />}
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={Boolean(request)}
+        onOpenChange={(v) => {
+          if (!v) setRequest(null);
+        }}
+      >
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>Examination-paper request</DialogTitle>
+            <DialogDescription>
+              Verify the requester’s authority before sharing original records.
+            </DialogDescription>
+          </DialogHeader>
+          {request && data && <RequestReview request={request} data={data} onDone={done} />}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+function Empty({ text }: { text: string }) {
+  return (
+    <div className="col-span-full rounded-2xl border border-dashed border-slate-300 bg-white/50 px-6 py-16 text-center">
+      <Award className="mx-auto mb-4 text-slate-300" size={32} />
+      <p className="text-sm text-slate-500">{text}</p>
+    </div>
+  );
+}
+function ManageCertificate({
+  certificate: c,
+  onDone,
+}: {
+  certificate: Certificate;
+  onDone: () => void;
+}) {
+  const [erase, setErase] = useState(false);
+  return (
+    <MutationForm
+      label={erase ? "Permanently erase certificate" : "Revoke certificate"}
+      onDone={onDone}
+      submit={async (f) => {
+        if (erase) {
+          if (f.get("confirmation") !== c.credential_code)
+            throw new Error("Enter the exact serial number to confirm.");
+          await eraseCertificate(c.id!);
+        } else await revokeCertificate(c.id!, String(f.get("reason")).trim());
+      }}
+    >
+      <label className="flex gap-3 text-sm">
+        <input type="checkbox" checked={erase} onChange={(e) => setErase(e.target.checked)} />
+        Permanently erase this certificate
+      </label>
+      {erase ? (
+        <>
+          <p className="rounded-xl bg-red-50 p-4 text-sm text-red-800">
+            This permanently removes the certificate and its paper requests. Its QR link will no
+            longer resolve.
+          </p>
+          <label className="block text-sm">
+            Type {c.credential_code} to confirm
+            <Input name="confirmation" required className="mt-2" />
+          </label>
+        </>
+      ) : c.revoked_at ? (
+        <p className="text-sm text-red-800">Already revoked: {c.revocation_reason}</p>
+      ) : (
+        <label className="block text-sm">
+          Revocation reason (shown publicly)
+          <Input name="reason" required maxLength={1000} className="mt-2" />
+        </label>
+      )}
+    </MutationForm>
+  );
+}
+function RequestReview({
+  request: r,
+  data,
+  onDone,
+}: {
+  request: PaperRequest;
+  data: Workspace;
+  onDone: () => void;
+}) {
+  const c = data.certificates.find((c) => c.id === r.certificate_id),
+    a = data.evidence.find((e) => e.id === c?.id);
+  return (
+    <MutationForm
+      onDone={onDone}
+      label="Save request status"
+      submit={async (f) => {
+        await updateRequest(r.id, String(f.get("status")), String(f.get("note")));
+      }}
+    >
+      <div className="space-y-2 text-sm">
+        <p className="font-semibold">
+          {r.organization} · {r.requester_name}
+        </p>
+        <a className="text-sky-800 underline" href={`mailto:${r.email}`}>
+          {r.email}
+        </a>
+        <p>Certificate: {c?.credential_code}</p>
+        <p className="whitespace-pre-wrap rounded-xl bg-slate-50 p-4 leading-6">{r.purpose}</p>
+        <p>Requested: {r.papers.map((p) => labels[p as keyof typeof labels]).join(", ")}</p>
+      </div>
+      <div className="space-y-3">
+        {r.papers.map((p) => {
+          const url = safeUrl(a?.[`${p}_url` as "midterm_url"]);
+          return (
+            <div key={p} className="text-sm">
+              {url ? (
+                <a
+                  className="text-sky-800 underline"
+                  href={url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Open {labels[p as keyof typeof labels]} record
+                </a>
+              ) : (
+                <span className="text-slate-500">
+                  {labels[p as keyof typeof labels]} record link unavailable.
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <p className="text-xs leading-5 text-slate-500">
+        Contact the requester and share authorized papers through your approved delivery channel.
+        Changing status does not send an email or grant access to files.
+      </p>
+      <label className="block text-sm">
+        Status
+        <select name="status" defaultValue={r.status} className={selectClass}>
+          {["pending", "reviewing", "fulfilled", "declined"].map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="block text-sm">
+        Internal review / delivery notes
+        <textarea
+          name="note"
+          defaultValue={r.staff_note}
+          maxLength={4000}
+          className="mt-2 min-h-24 w-full rounded-lg border p-3"
+        />
+      </label>
+    </MutationForm>
+  );
+}

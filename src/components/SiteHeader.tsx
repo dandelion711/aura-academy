@@ -16,6 +16,7 @@ export function SiteHeader() {
     { to: "/courses", label: t.nav.courses },
     { to: "/how-it-works", label: t.nav.howItWorks },
     { to: "/about", label: t.nav.about },
+    { to: "/certificates", label: "Certificates" },
   ] as const;
 
   return (

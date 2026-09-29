@@ -308,3 +308,66 @@ The matching frontend remains local; no website deployment or GitHub push was pe
 Live student and teacher screens use the original portal layout with the new scheduling and
 financial engine. See [the integration notes](docs/student-teacher-portal-integration.md) for
 behavior, validation, and the paired database/API/frontend release requirements.
+
+## Certificate portal
+
+`/certificates` uses the existing Supabase account and includes a public serial lookup.
+Students see all their course enrollments (including historical courses), their assessment
+scores and links, and their certificates. Teachers and administrators can browse all
+certificates and review examination-paper requests. Assigned teachers and administrators
+record assessments, set course grading weights, and issue certificates for enrolled students.
+Only administrators can revoke or erase a certificate. Database grants, RLS and triggers enforce
+these rules independently of the UI.
+
+Each course defaults to midterm 20%, final exam 40%, and performance 40%. Weights must total
+100%; scores are out of 100. A missing score is ungraded, never an implicit zero. Issuance
+requires all three scores and HTTPS record links. Existing exam/monthly performance data are
+not automatically treated as final course assessments; staff explicitly enter the appropriate
+scores and record links. Store original papers in an access-controlled document system and
+use stable HTTPS URLs, rather than expiring links.
+
+Staff can add English templates with an award title, statement and additional required fields.
+The issue form collects the student's legal name, institution and address, qualification,
+study dates and hours, place of issue, issuer position and public contacts. Staff confirm that
+all text is in English. Course-language codes such as ENG or CHN identify the course language;
+the document language is always English. The database generates a random `AA-XXX-00000` serial,
+a unique verification token, current issue date and authenticated issuer identity. The document
+snapshots its template, all grades and weights, and issuer contacts. Separate private-access
+evidence rows preserve the original assessment URLs. Editing course grades or templates cannot
+rewrite an issued certificate. Corrections require admin revocation and a new certificate.
+
+`/verify/<token>` (also accepts an exact serial) shows the certificate, QR code, issuer contacts,
+and any revocation. Public endpoints allow only exact lookups, never bulk certificate listing;
+they omit account IDs and original paper links. Legacy certificates remain available in the
+signed-in list without fabricating missing metadata or publishing them automatically.
+
+Employers and institutions can submit their contact details, requested components and purpose
+from a verified certificate page. Requests are rate limited to three per email per hour and
+appear under **Paper requests** for staff review. Staff verify authority and deliver papers
+through their approved channel, then update status and internal notes. The portal does not
+send email or automatically grant access to files. The rate limit is basic abuse protection,
+not verified requester identity. Certificate erasure removes associated requests and evidence.
+
+### Rollout and validation
+
+The certificate and access optimization migrations were applied to the Aura University
+Supabase project on 2026-09-29. Deploy the matching frontend when ready. No additional
+Supabase account or Edge Function is required. The migrations add tables and certificate
+columns and tighten the old certificate write permissions. They do not change existing
+certificate content or backfill invented grades. The frontend remains local; the website
+has not been deployed or pushed.
+
+The remote migration history has several older version differences and does not yet include
+`20260916120000_require_completed_month_evaluations.sql`. Reconcile that history before
+using a broad `supabase db push`; these certificate migrations were applied individually.
+
+- `npm test` includes weighted grading and link validation tests.
+- `npm run test:db` includes certificate access-control, snapshot, serial, template,
+  public verification, request, revocation and erasure assertions in embedded PostgreSQL.
+- With Vite running on port 8080, `npm run test:certificates:browser` exercises student,
+  teacher, admin and public flows with intercepted Supabase requests and saves screenshots
+  to `/tmp/aura-certificate-browser`. Set `AURA_PLAYWRIGHT_PATH` when using a shared Playwright
+  installation; Chrome is the default browser channel. No production data is written.
+- Run `npx tsc --noEmit` and `npm run build` before rollout. Hosted Supabase transport and
+  truly concurrent issuance should be verified during rollout; the embedded SQL runner
+  uses minimal Supabase Auth shims.
