@@ -43,6 +43,7 @@ import {
   IssueForm,
   WeightsForm,
   TemplateForm,
+  CourseLanguageManager,
   MutationForm,
   selectClass,
 } from "./CertificateForms";
@@ -524,6 +525,7 @@ export function CertificatePortal() {
                         </article>
                       ))}
                     </div>
+                    {user.role === "admin" && !demoMode && <CourseLanguageManager />}
                   </>
                 )}
                 {tab === "requests" && (

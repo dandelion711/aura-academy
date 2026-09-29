@@ -8,6 +8,27 @@ export async function searchCertificateLanguages(query: string): Promise<Languag
   if (error) throw new Error(error.message);
   return data ?? [];
 }
+export async function listCertificateTaughtLanguages(): Promise<LanguageSuggestion[]> {
+  const { data, error } = await client().rpc("list_certificate_taught_languages");
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+export async function searchOfficialCertificateLanguages(
+  query: string,
+): Promise<LanguageSuggestion[]> {
+  const { data, error } = await client().rpc("search_official_certificate_languages", {
+    p_query: query.trim(),
+  });
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+export async function setCertificateTaughtLanguage(code: string, enabled: boolean): Promise<void> {
+  const { error } = await client().rpc("set_certificate_taught_language", {
+    p_code: code,
+    p_enabled: enabled,
+  });
+  if (error) throw new Error(error.message);
+}
 function client() {
   if (!supabase || !canUseSupabase())
     throw new Error("Live records are unavailable in preview mode.");
