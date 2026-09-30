@@ -16,12 +16,9 @@ import {
 import {
   createTemplate,
   issueCertificate,
-  listCertificateTaughtLanguages,
   saveAssessment,
   saveWeights,
   searchCertificateLanguages,
-  searchOfficialCertificateLanguages,
-  setCertificateTaughtLanguage,
   type LanguageSuggestion,
 } from "@/lib/certificates/api";
 import { useAuth } from "@/context/AuthProvider";
@@ -449,15 +446,7 @@ export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => voi
     </MutationForm>
   );
 }
-function LanguageCodeField({
-  search = searchCertificateLanguages,
-  label = "Course language · ISO 639 Set 3",
-  hint = "Choose an academy-offered language. Chinese is ZHO.",
-}: {
-  search?: (query: string) => Promise<LanguageSuggestion[]>;
-  label?: string;
-  hint?: string;
-}) {
+function LanguageCodeField() {
   const listId = useId();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<LanguageSuggestion | null>(null);
@@ -470,7 +459,7 @@ function LanguageCodeField({
     if (selected || query.trim().length < 2) return;
     let current = true;
     const timer = window.setTimeout(() => {
-      search(query)
+      searchCertificateLanguages(query)
         .then((matches) => {
           if (!current) return;
           setSuggestions(matches);
@@ -487,7 +476,7 @@ function LanguageCodeField({
       current = false;
       window.clearTimeout(timer);
     };
-  }, [query, selected, search]);
+  }, [query, selected]);
 
   const choose = (item: LanguageSuggestion) => {
     setSelected(item);
@@ -499,7 +488,7 @@ function LanguageCodeField({
   return (
     <div className="relative text-sm sm:col-span-2">
       <label htmlFor={`${listId}-input`} className="block">
-        {label}
+        Course language · ISO 639-1 list
       </label>
       <Input
         id={`${listId}-input`}
@@ -566,106 +555,15 @@ function LanguageCodeField({
           ))}
         </div>
       )}
-      <p className="mt-2 text-xs text-slate-500">{hint}</p>
+      <p className="mt-2 text-xs text-slate-500">
+        Choose a language. The three-letter code appears in the serial; Chinese is ZHO.
+      </p>
       {error && (
         <p role="alert" className="mt-2 text-xs text-red-700">
           {error}
         </p>
       )}
     </div>
-  );
-}
-export function CourseLanguageManager() {
-  const [languages, setLanguages] = useState<LanguageSuggestion[]>([]);
-  const [revision, setRevision] = useState(0);
-  const [busy, setBusy] = useState("");
-  const [error, setError] = useState("");
-  useEffect(() => {
-    let current = true;
-    listCertificateTaughtLanguages()
-      .then((rows) => {
-        if (current) setLanguages(rows);
-      })
-      .catch((caught) => {
-        if (current)
-          setError(caught instanceof Error ? caught.message : "Could not load course languages.");
-      });
-    return () => {
-      current = false;
-    };
-  }, [revision]);
-  async function update(code: string, enabled: boolean) {
-    setBusy(code);
-    setError("");
-    try {
-      await setCertificateTaughtLanguage(code, enabled);
-      setRevision((value) => value + 1);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not update course language.");
-    } finally {
-      setBusy("");
-    }
-  }
-  return (
-    <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-6">
-      <h2 className="font-serif text-2xl">Course languages</h2>
-      <p className="mt-2 text-sm leading-6 text-slate-500">
-        Only these languages can be selected for new certificates. Add a language when the academy
-        offers a course in it; the code is checked against ISO 639-3. Existing certificates keep
-        their original code.
-      </p>
-      <div className="mt-4 flex flex-wrap gap-2">
-        {languages.map((language) => (
-          <div
-            key={language.code}
-            className="flex items-center gap-2 rounded-full bg-sky-50 px-3 py-1 text-sm text-sky-900"
-          >
-            <span>
-              {language.name} · {language.code}
-            </span>
-            <button
-              type="button"
-              className="rounded-full px-1 font-bold hover:bg-sky-100"
-              disabled={Boolean(busy)}
-              aria-label={`Remove ${language.name}`}
-              onClick={() => update(language.code, false)}
-            >
-              ×
-            </button>
-          </div>
-        ))}
-        {!languages.length && (
-          <span className="text-sm text-slate-500">No languages are enabled for issuance.</span>
-        )}
-      </div>
-      <form
-        className="mt-5 flex flex-col gap-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const code = String(new FormData(event.currentTarget).get("language_code") ?? "");
-          if (!code) {
-            setError("Choose an official language suggestion first.");
-            return;
-          }
-          void update(code, true);
-        }}
-      >
-        <LanguageCodeField
-          key={revision}
-          search={searchOfficialCertificateLanguages}
-          label="Add an offered language"
-          hint="Search the official code list, then add only a language the academy teaches."
-        />
-        <Button type="submit" disabled={Boolean(busy)}>
-          Add course language
-        </Button>
-      </form>
-      {error && (
-        <p role="alert" className="mt-3 text-sm text-red-700">
-          {error}
-        </p>
-      )}
-    </section>
   );
 }
 export function TemplateForm({ onDone }: { onDone: () => void }) {

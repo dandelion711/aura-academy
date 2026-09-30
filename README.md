@@ -331,14 +331,12 @@ Staff can add English templates with an award title, statement and additional re
 The issue form collects the student's legal name, awarding organization, course level or award,
 study dates and hours, issue date, issuer position and public contacts. Staff confirm that
 all text is in English. The organization name should be its approved public name; the certificate
-does not claim government accreditation. The certificate language picker uses a short academy
-course-language registry, initially English (ENG) and Chinese (ZHO), rather than listing every
-ISO language. Administrators manage this registry under **Templates → Course languages** as
-new languages are taught. The database validates every added code against
-[SIL's ISO 639-3 table](https://iso639-3.sil.org/code_tables/download_tables) and rejects
-new certificates for languages outside the academy registry. Existing certificates retain their
-codes when a language is removed. The current class language label is not used for issuance,
-because projected Chinese classes can carry an English default. The document language is always English.
+does not claim government accreditation. Course-language autocomplete and server validation
+use the 183 current entries in [ISO 639 Set 1](https://www.iso.org/iso-639-language-code)
+(formerly ISO 639-1), rather than the roughly 7,900-entry Set 3 list. The serial retains
+its three-letter format using each Set 1 language's corresponding Set 3 code: ENG for English
+and ZHO for Chinese. The code is not inferred from the current class language label, because
+projected Chinese classes can carry an English default. The document language is always English.
 The database generates a random `AA-XXX-00000` serial,
 a unique verification token, staff-selected issue date and authenticated issuer identity. The document
 snapshots its template, all grades and weights, and issuer contacts. Separate private-access
@@ -359,9 +357,9 @@ not verified requester identity. Certificate erasure removes associated requests
 
 ### Rollout and validation
 
-The certificate, access optimization, issuance refinement, and taught-language registry migrations (through
-`20260929155246_restrict_certificate_languages_to_taught.sql`) were applied to the Aura University
-Supabase project on 2026-09-29. Deploy the matching frontend when ready. No additional
+The certificate, access optimization, issuance refinement, and language-list migrations (through
+`20260930074510_use_iso_639_1_certificate_languages.sql`) were applied to the Aura University
+Supabase project. Deploy the matching frontend when ready. No additional
 Supabase account or Edge Function is required. The migrations add tables and certificate
 columns and tighten the old certificate write permissions. They do not change existing
 certificate content or backfill invented grades. The frontend remains local; the website

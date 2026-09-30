@@ -103,15 +103,6 @@ try {
       final_weight: 40,
       performance_weight: 40,
     };
-    const taughtLanguages = [
-      { code: "ENG", name: "English" },
-      { code: "ZHO", name: "Chinese" },
-    ];
-    const officialLanguages = [
-      ...taughtLanguages,
-      { code: "RUS", name: "Russian" },
-      { code: "CHN", name: "Chinook jargon" },
-    ];
     const profile = {
       id: role === "student" ? student : teacher,
       role,
@@ -169,25 +160,14 @@ try {
         );
       if (table === "search_certificate_languages")
         return send(
-          taughtLanguages.filter((item) =>
+          [
+            { code: "ENG", name: "English" },
+            { code: "ZHO", name: "Chinese" },
+            { code: "RUS", name: "Russian" },
+          ].filter((item) =>
             `${item.code} ${item.name}`.toLowerCase().includes(String(body.p_query).toLowerCase()),
           ),
         );
-      if (table === "list_certificate_taught_languages") return send(taughtLanguages);
-      if (table === "search_official_certificate_languages")
-        return send(
-          officialLanguages.filter((item) =>
-            `${item.code} ${item.name}`.toLowerCase().includes(String(body.p_query).toLowerCase()),
-          ),
-        );
-      if (table === "set_certificate_taught_language") {
-        const item = officialLanguages.find((language) => language.code === body.p_code);
-        assert.ok(item);
-        const index = taughtLanguages.findIndex((language) => language.code === body.p_code);
-        if (body.p_enabled && index < 0) taughtLanguages.push(item);
-        if (!body.p_enabled && index >= 0) taughtLanguages.splice(index, 1);
-        return send(null);
-      }
       if (table === "request_examination_papers") {
         assert.deepEqual(body.papers, ["midterm", "final"]);
         requests.push(body);
@@ -341,24 +321,6 @@ try {
       );
       await page.screenshot({ path: `${output}/${role}-mobile.png`, fullPage: true });
       await page.setViewportSize({ width: 1440, height: 1050 });
-      if (role === "admin") {
-        await page.getByRole("button", { name: "Templates", exact: true }).click();
-        await page.getByRole("heading", { name: "Course languages" }).waitFor();
-        assert.deepEqual(
-          taughtLanguages.map((language) => language.code),
-          ["ENG", "ZHO"],
-        );
-        await page.getByRole("combobox", { name: "Add an offered language" }).fill("Russian");
-        await page.getByRole("option", { name: /Russian RUS/ }).click();
-        await page.getByRole("button", { name: "Add course language" }).click();
-        await page.getByRole("button", { name: "Remove Russian" }).waitFor();
-        await page.getByRole("button", { name: "Remove Russian" }).click();
-        await page.getByRole("button", { name: "Remove Russian" }).waitFor({ state: "hidden" });
-        assert.deepEqual(
-          taughtLanguages.map((language) => language.code),
-          ["ENG", "ZHO"],
-        );
-      }
       if (role === "teacher") {
         await page.getByRole("button", { name: "Grading weights", exact: true }).click();
         assert.equal(await page.getByRole("option", { name: "Draft course" }).count(), 0);
@@ -389,7 +351,7 @@ try {
         assert.equal(await page.getByLabel("Place of issue").count(), 0);
         assert.equal(await page.getByLabel("Issue date").count(), 1);
         await page
-          .getByRole("combobox", { name: "Course language · ISO 639 Set 3" })
+          .getByRole("combobox", { name: "Course language · ISO 639-1 list" })
           .fill("English");
         await page.getByRole("option", { name: /English ENG/ }).click();
         await page.getByLabel("Total study hours").fill("120");

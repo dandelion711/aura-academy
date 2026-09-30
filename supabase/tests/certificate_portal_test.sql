@@ -21,12 +21,12 @@ select is((select count(*) from public.course_assessments),1::bigint,'Assigned t
 reset role;
 select is((select name from private.certificate_languages where code='ENG'),'English','ENG is official English');
 select is((select name from private.certificate_languages where code='ZHO'),'Chinese','ZHO is official Chinese');
-select is((select name from private.certificate_languages where code='CHN'),'Chinook jargon','CHN does not mean Chinese');
-select is((select count(*) from private.certificate_taught_languages),2::bigint,'Only academy course languages are enabled');
+select is((select count(*) from private.certificate_languages),183::bigint,'Current ISO 639-1 list has 183 entries');
+select is((select name from private.certificate_languages where code='CHN'),null::text,'Chinook Jargon is outside ISO 639-1');
+select is((select name from private.certificate_languages where code='RUS'),'Russian','Other ISO 639-1 languages remain selectable');
 set local role authenticated;
 select is((select count(*) from public.search_certificate_languages('Chinese') where code='ZHO'),1::bigint,'Language autocomplete finds Chinese');
-select is((select count(*) from public.search_certificate_languages('Chinook')),0::bigint,'Issuance search excludes languages not offered');
-select throws_ok($$select public.set_certificate_taught_language('CHN',true)$$,'P0001','Administrator access required','Teacher cannot add a course language');
+select is((select count(*) from public.search_certificate_languages('Chinook')),0::bigint,'Language autocomplete excludes non-ISO-639-1 codes');
 select is(jsonb_array_length(public.certificate_directory()->'courses'),1,'Draft course is excluded from grade directory');
 select throws_ok($$insert into public.course_assessments(class_id,student_id,midterm_score,final_score,performance_score) values('c2000000-0000-4000-8000-000000000002','c1000000-0000-4000-8000-000000000002',80,80,80)$$,'42501','new row violates row-level security policy for table "course_assessments"','Draft course cannot receive grades directly');
 update public.course_assessments set midterm_url='',final_url='',performance_url='';
@@ -54,8 +54,8 @@ select is((select issuer->>'name' from public.certificates),'Certificate Teacher
 select is((select details->>'final_score' from public.certificates),'92.00','Final grade is calculated by database');
 select is((select document_language from public.certificates),'English','Documents are English even for Chinese course');
 select is((select details->>'issue_date' from public.certificates),'2026-09-29','Staff-selected issue date is preserved');
-select throws_ok($$insert into public.certificates(student_id,class_id,title,credential_code,template_id,language_code,details) values('c1000000-0000-4000-8000-000000000002','c2000000-0000-4000-8000-000000000001','','','00000000-0000-4000-8000-000000000001','QQQ','{"course_name":"Certificate course","student_name":"Student","awarding_organization":"Aura Academy","qualification":"B2","starts_on":"2026-01-01","ends_on":"2026-06-01","hours":"120","issue_date":"2026-09-29","issuer_position":"Teacher","issuer_email":"teacher@example.invalid"}')$$,'P0001','Choose an official ISO 639 Set 3 language code','Invented three-letter code is rejected');
-select throws_ok($$insert into public.certificates(student_id,class_id,title,credential_code,template_id,language_code,details) values('c1000000-0000-4000-8000-000000000002','c2000000-0000-4000-8000-000000000001','','','00000000-0000-4000-8000-000000000001','CHN','{"course_name":"Certificate course","student_name":"Student","awarding_organization":"Aura Academy","qualification":"B2","starts_on":"2026-01-01","ends_on":"2026-06-01","hours":"120","issue_date":"2026-09-29","issuer_position":"Teacher","issuer_email":"teacher@example.invalid"}')$$,'P0001','Choose a language currently offered by the academy','Unlisted official language is rejected');
+select throws_ok($$insert into public.certificates(student_id,class_id,title,credential_code,template_id,language_code,details) values('c1000000-0000-4000-8000-000000000002','c2000000-0000-4000-8000-000000000001','','','00000000-0000-4000-8000-000000000001','QQQ','{"course_name":"Certificate course","student_name":"Student","awarding_organization":"Aura Academy","qualification":"B2","starts_on":"2026-01-01","ends_on":"2026-06-01","hours":"120","issue_date":"2026-09-29","issuer_position":"Teacher","issuer_email":"teacher@example.invalid"}')$$,'P0001','Choose a language from the ISO 639-1 list','Invented three-letter code is rejected');
+select throws_ok($$insert into public.certificates(student_id,class_id,title,credential_code,template_id,language_code,details) values('c1000000-0000-4000-8000-000000000002','c2000000-0000-4000-8000-000000000001','','','00000000-0000-4000-8000-000000000001','CHN','{"course_name":"Certificate course","student_name":"Student","awarding_organization":"Aura Academy","qualification":"B2","starts_on":"2026-01-01","ends_on":"2026-06-01","hours":"120","issue_date":"2026-09-29","issuer_position":"Teacher","issuer_email":"teacher@example.invalid"}')$$,'P0001','Choose a language from the ISO 639-1 list','Non-Set-1 three-letter code is rejected');
 select set_config('test.cert_serial',(select credential_code from public.certificates),true);
 select set_config('test.cert_token',(select verification_token::text from public.certificates),true);
 select throws_ok($$update public.certificates set title='Changed'$$,'42501','permission denied for table certificates','Issued document cannot be edited');
@@ -118,10 +118,6 @@ insert into public.certificate_templates(id,name,title,statement,required_fields
 select is((select count(*) from public.certificate_templates),2::bigint,'Staff can extend templates');
 select throws_ok($$insert into public.certificates(student_id,class_id,title,credential_code,template_id,language_code,details) values('c1000000-0000-4000-8000-000000000002','c2000000-0000-4000-8000-000000000001','','','c4000000-0000-4000-8000-000000000001','ENG','{"course_name":"Certificate course","student_name":"Student","awarding_organization":"Aura","qualification":"B2","starts_on":"2026-01-01","ends_on":"2026-06-01","hours":"120","issue_date":"2026-09-29","issuer_position":"Teacher","issuer_email":"teacher@example.invalid"}')$$,'P0001','Missing or invalid certificate field: Accreditation body','Template-specific fields required server-side');
 select set_config('request.jwt.claim.sub','c1000000-0000-4000-8000-000000000001',true);
-select public.set_certificate_taught_language('RUS',true);
-select is((select count(*) from public.list_certificate_taught_languages() where code='RUS'),1::bigint,'Administrator can add an offered official language');
-select public.set_certificate_taught_language('RUS',false);
-select is((select count(*) from public.list_certificate_taught_languages() where code='RUS'),0::bigint,'Administrator can remove a language without changing certificates');
 select throws_ok($$update public.certificates set revoked_at=now(),revocation_reason=''$$,'P0001','A revocation reason is required','Revocation needs a reason');
 update public.certificates set revoked_at=now(),revocation_reason='Issued in error';
 select ok((select revoked_at is not null from public.certificates),'Administrator revokes certificate');
