@@ -290,9 +290,49 @@ try {
       await page.screenshot({ path: `${output}/verification-mobile.png`, fullPage: true });
       await page.setViewportSize({ width: 1440, height: 1050 });
       assert.equal(
-        await page.locator(".certificate-document a").getAttribute("href"),
-        `${origin}/verify/${initialCertificate.verification_token}`,
+        await page.locator("[data-verification-link]").getAttribute("href"),
+        `https://aura-academy.yaroslav-dolzhenkov.workers.dev/verify/${initialCertificate.verification_token}`,
       );
+      assert.match(await page.locator(".certificate-document").innerText(), /Emma Wilson/);
+      assert.match(await page.locator(".certificate-document").innerText(), /emma@example.invalid/);
+      await page.evaluate(() => {
+        window.print = () => {
+          throw new Error("Print dialog must not be used");
+        };
+      });
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 1050 });
+        const downloaded = page.waitForEvent("download");
+        await page.getByRole("button", { name: "Download PDF", exact: true }).click();
+        const file = await downloaded;
+        assert.equal(file.suggestedFilename(), "AB-ENG-12345.pdf");
+        const path = `${output}/certificate-${width}.pdf`;
+        await file.saveAs(path);
+        const bytes = readFileSync(path);
+        assert.equal(bytes.subarray(0, 5).toString(), "%PDF-");
+        assert.match(bytes.toString("latin1"), /\/Count 1\b/);
+        assert.match(
+          bytes.toString("latin1"),
+          /https:\/\/aura-academy.yaroslav-dolzhenkov.workers.dev\/verify\//,
+        );
+      }
+      // Exercise Chinese artwork through the same public verification workflow.
+      certificates[0].language_code = "zh";
+      certificates[0].details.course_name = "Chinese · Intermediate communication";
+      certificates[0].details.qualification = "HSK 4";
+      await page.reload();
+      await page.getByRole("heading", { name: "Certificate of Completion", exact: true }).waitFor();
+      assert.match(
+        await page.locator(".certificate-art").getAttribute("src"),
+        /chinese-background/,
+      );
+      await page.setViewportSize({ width: 1440, height: 1050 });
+      await page
+        .locator(".certificate-document")
+        .screenshot({ path: `${output}/chinese-certificate.png` });
+      const chineseDownload = page.waitForEvent("download");
+      await page.getByRole("button", { name: "Download PDF", exact: true }).click();
+      await (await chineseDownload).saveAs(`${output}/chinese-certificate.pdf`);
       await page.getByLabel("Your name", { exact: true }).fill("Hiring Manager");
       await page.getByLabel("Organization").fill("Example Institution");
       await page.getByLabel("Work email").fill("hr@example.invalid");
@@ -301,6 +341,12 @@ try {
       await page.getByRole("button", { name: "Submit request" }).click();
       await page.getByText("Request received", { exact: true }).waitFor();
       assert.equal(requests.length, 1);
+      certificates[0].revoked_at = "2026-09-30T00:00:00Z";
+      certificates[0].revocation_reason = "Issued in error";
+      await page.goto(`${origin}/verify/${initialCertificate.verification_token}`);
+      await page.locator(".certificate-document").getByRole("alert").waitFor();
+      assert.match(await page.locator(".certificate-document").innerText(), /Revoked on/);
+      assert.match(await page.locator(".certificate-document").innerText(), /Issued in error/);
       await page.goto(`${origin}/verify/UNKNOWN`);
       await page.getByRole("heading", { name: "Certificate not found" }).waitFor();
     } else {

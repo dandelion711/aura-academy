@@ -214,3 +214,62 @@
     background: white;
   }
 }
+
+.certificate-document {
+  width: 100%;
+  max-width: 794px;
+  min-height: 1123px;
+  margin-inline: auto;
+  padding: 70px 68px 100px;
+  background: #fffefb;
+  color: #17324b;
+  overflow-wrap: anywhere;
+}
+.certificate-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+}
+.certificate-content {
+  display: flex;
+  min-height: 953px;
+  flex-direction: column;
+  align-items: stretch;
+}
+.certificate-footer {
+  margin-top: auto;
+  padding-top: 30px;
+  background: rgba(255, 254, 251, 0.9);
+  border-radius: 8px;
+  padding-inline: 12px;
+  padding-bottom: 12px;
+}
+.certificate-export {
+  width: 794px !important;
+  max-width: none !important;
+  padding: 70px 68px 100px !important;
+  box-shadow: none !important;
+}
+.certificate-export .certificate-title {
+  font-size: 48px;
+}
+.certificate-export .certificate-student {
+  font-size: 36px;
+}
+@media (max-width: 639px) {
+  .certificate-document:not(.certificate-export) {
+    min-height: 0;
+    padding: 48px 28px 70px;
+  }
+  .certificate-document:not(.certificate-export) .certificate-content {
+    min-height: 0;
+  }
+  .certificate-document:not(.certificate-export) .certificate-footer {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+}

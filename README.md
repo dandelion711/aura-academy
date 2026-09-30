@@ -379,3 +379,26 @@ using a broad `supabase db push`; these certificate migrations were applied indi
 - Run `npx tsc --noEmit` and `npm run build` before rollout. Hosted Supabase transport and
   truly concurrent issuance should be verified during rollout; the embedded SQL runner
   uses minimal Supabase Auth shims.
+
+### Certificate PDF presentation
+
+The verification page downloads a single A4 PDF directly, using a fixed desktop-size
+capture even on phones. The PDF contains the language artwork, grades, issuer name,
+position, email and phone, serial number, and QR code. Revocation details are part of
+the document when applicable. PDFs preserve the visual layout as a high-resolution
+image; the QR area also has a clickable verification link.
+
+English (`en` / historical `ENG`) and Chinese (`zh` / historical `ZHO`) backgrounds
+are stored in `public/certificates`. Add a dedicated asset and mapping in
+`src/lib/certificates/presentation.ts` when offering another language. Other languages
+currently use the literary background as a fallback.
+
+Verification URLs use the canonical public deployment in that same module:
+`https://aura-academy.yaroslav-dolzhenkov.workers.dev`. They never inherit a development
+server's address. Update the canonical origin if the academy moves to a new domain.
+Previously downloaded PDFs must be downloaded again to receive the corrected QR.
+
+`npm run test:certificates:browser` intercepts backend traffic and checks direct PDF
+downloads on desktop and mobile, one-page output, public verification links, both
+artwork variants, issuer contact details, and revocation visibility. No live records
+are written by this test.

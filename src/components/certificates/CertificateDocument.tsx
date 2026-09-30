@@ -1,8 +1,11 @@
 import { QRCodeSVG } from "qrcode.react";
-import { useEffect, useState } from "react";
-import { Award, ShieldCheck, Printer } from "lucide-react";
+import { useRef, useState } from "react";
+import { Award, ShieldCheck, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Certificate } from "@/lib/certificates/domain";
+
+import { certificateBackground, certificateVerificationUrl } from "@/lib/certificates/presentation";
+import { downloadCertificatePdf } from "@/lib/certificates/download";
 
 const builtIn = new Set([
   "student_name",
@@ -30,14 +33,27 @@ const builtIn = new Set([
   "performance_weight",
 ]);
 export function CertificateDocument({ certificate: c }: { certificate: Certificate }) {
-  const [origin, setOrigin] = useState("");
-  useEffect(() => setOrigin(window.location.origin), []);
+  const documentRef = useRef<HTMLElement>(null);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
   const d = c.details;
   if (!d)
     return (
       <p>This historical certificate has no online document. Contact the academy for assistance.</p>
     );
-  const url = `${origin}/verify/${c.verification_token}`;
+  const url = certificateVerificationUrl(c.verification_token);
+  async function download() {
+    if (!documentRef.current || downloading) return;
+    setDownloading(true);
+    setDownloadError("");
+    try {
+      await downloadCertificatePdf(documentRef.current, c.credential_code, c.verification_token);
+    } catch {
+      setDownloadError("Could not download the certificate. Please try again.");
+    } finally {
+      setDownloading(false);
+    }
+  }
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
@@ -47,29 +63,47 @@ export function CertificateDocument({ certificate: c }: { certificate: Certifica
           <ShieldCheck size={16} />
           {c.revoked_at ? "Revoked certificate" : "Verified academy record"}
         </span>
-        <Button variant="outline" onClick={() => window.print()}>
-          <Printer size={16} /> Print / Save PDF
+        <Button variant="outline" onClick={download} disabled={downloading}>
+          <Download size={16} /> {downloading ? "Preparing PDF…" : "Download PDF"}
         </Button>
       </div>
-      {c.revoked_at && (
-        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-900">
-          <strong>Revoked on {new Date(c.revoked_at).toLocaleDateString("en-GB")}</strong>
-          <p>{c.revocation_reason}</p>
-        </div>
+      {downloadError && (
+        <p role="alert" className="text-sm text-red-800">
+          {downloadError}
+        </p>
       )}
       <article
-        className="certificate-document relative overflow-hidden border border-[#d4c9ab] bg-[#fffefb] p-6 text-center shadow-sm sm:p-12"
+        ref={documentRef}
+        className="certificate-document relative overflow-hidden text-center shadow-sm"
         lang="en"
       >
-        <div className="pointer-events-none absolute inset-3 border border-[#e6dfcf]" />
-        <div className="relative">
+        <img
+          src={certificateBackground(c.language_code)}
+          alt=""
+          className="certificate-art"
+          aria-hidden="true"
+        />
+        <div className="certificate-content relative">
+          {c.revoked_at && (
+            <div
+              role="alert"
+              className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-900"
+            >
+              <strong>Revoked on {new Date(c.revoked_at).toLocaleDateString("en-GB")}</strong>
+              <p>{c.revocation_reason}</p>
+            </div>
+          )}
           <p className="text-xs font-semibold uppercase tracking-[0.3em] text-[#82704d]">
             {d.awarding_organization ?? d.institution}
           </p>
           <Award className="mx-auto my-7 text-[#ad9160]" size={44} strokeWidth={1.2} />
-          <h1 className="font-serif text-3xl text-[#17324b] sm:text-5xl">{c.title}</h1>
+          <h1 className="certificate-title font-serif text-3xl text-[#17324b] sm:text-5xl">
+            {c.title}
+          </h1>
           <p className="mx-auto mt-7 max-w-xl text-sm leading-7 text-slate-500">{d.statement}</p>
-          <p className="my-7 font-serif text-3xl text-[#17324b] sm:text-4xl">{d.student_name}</p>
+          <p className="certificate-student my-7 font-serif text-3xl text-[#17324b] sm:text-4xl">
+            {d.student_name}
+          </p>
           <p className="text-lg font-medium text-slate-800">{d.course_name}</p>
           <p className="mt-2 text-sm text-slate-500">
             {d.qualification} · {d.hours} study hours
@@ -105,11 +139,14 @@ export function CertificateDocument({ certificate: c }: { certificate: Certifica
                 <span className="text-slate-500">{key.replaceAll("_", " ")}:</span> {String(value)}
               </p>
             ))}
-          <div className="mt-8 flex flex-wrap items-end justify-between gap-6 text-left text-xs text-slate-500">
-            <div className="space-y-2">
+          <div className="certificate-footer mt-8 flex items-end justify-between gap-6 text-left text-xs text-slate-500">
+            <div className="min-w-0 space-y-2">
+              <p className="text-[10px] uppercase tracking-widest">Issued by</p>
               <p className="font-medium text-slate-800">
-                {c.issuer?.name} · {c.issuer?.position}
+                {c.issuer?.name} · {c.issuer?.position || d.issuer_position}
               </p>
+              <p className="break-words">{c.issuer?.email || d.issuer_email}</p>
+              {(c.issuer?.phone || d.issuer_phone) && <p>{c.issuer?.phone || d.issuer_phone}</p>}
               <p>
                 Issued {d.issue_date ?? new Date(c.issued_at).toLocaleDateString("en-GB")}
                 {d.issue_place ? ` · ${d.issue_place}` : ""}
@@ -118,26 +155,13 @@ export function CertificateDocument({ certificate: c }: { certificate: Certifica
               <p className="font-mono tracking-wider">{c.credential_code}</p>
               <p>Course language: {c.language_code} · Document: English</p>
             </div>
-            {origin && (
-              <a href={url} className="text-center text-[10px]">
-                <QRCodeSVG value={url} size={100} marginSize={4} level="M" />
-                <span>Scan to verify</span>
-              </a>
-            )}
+            <a href={url} data-verification-link className="shrink-0 text-center text-[10px]">
+              <QRCodeSVG value={url} size={100} marginSize={4} level="M" />
+              <span>Scan to verify</span>
+            </a>
           </div>
         </div>
       </article>
-      <section className="rounded-2xl border border-slate-200 bg-white p-6">
-        <p className="text-xs uppercase tracking-wider text-slate-500">Issued by</p>
-        <h2 className="mt-2 text-lg font-semibold">{c.issuer?.name}</h2>
-        <p className="text-sm text-slate-500">{c.issuer?.position}</p>
-        <div className="mt-3 flex flex-wrap gap-4 text-sm">
-          <a className="text-sky-800 underline" href={`mailto:${c.issuer?.email}`}>
-            {c.issuer?.email}
-          </a>
-          {c.issuer?.phone && <span>{c.issuer.phone}</span>}
-        </div>
-      </section>
     </div>
   );
 }
