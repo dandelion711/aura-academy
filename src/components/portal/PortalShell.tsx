@@ -59,13 +59,6 @@ function PortalNavigation({
 
   return (
     <nav className="space-y-1">
-      <Link
-        to="/certificates"
-        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-500 hover:bg-white/50 hover:text-slate-900"
-      >
-        <CheckCircle2 className="h-[18px] w-[18px]" strokeWidth={1.8} />
-        {tr("Certificate portal")}
-      </Link>
       {nav.map((item) => {
         const Icon = item.icon;
         return (
@@ -385,6 +378,14 @@ export function PortalShell({ active, onNavigate, nav, children }: PortalShellPr
           <PortalNavigation nav={nav} active={active} onNavigate={onNavigate} />
         </div>
 
+        <Link
+          to="/certificates"
+          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-500 hover:bg-white/50 hover:text-slate-900"
+        >
+          <CheckCircle2 className="h-[18px] w-[18px]" strokeWidth={1.8} />
+          {tr("Certificate portal")}
+        </Link>
+
         <button
           type="button"
           onClick={() => setAccountSettingsOpen(true)}
@@ -433,6 +434,13 @@ export function PortalShell({ active, onNavigate, nav, children }: PortalShellPr
                     <img src={auraUniversityLogo} alt="Aura" className="h-auto w-36" />
                   </Link>
                   <PortalNavigation nav={nav} active={active} onNavigate={onNavigate} />
+                  <Link
+                    to="/certificates"
+                    className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-500 hover:bg-white/50 hover:text-slate-900"
+                  >
+                    <CheckCircle2 className="h-[18px] w-[18px]" strokeWidth={1.8} />
+                    {tr("Certificate portal")}
+                  </Link>
                 </SheetContent>
               </Sheet>
               <img src={auraUniversityLogo} alt="Aura" className="h-auto w-20" />
