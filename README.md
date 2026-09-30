@@ -48,7 +48,7 @@ deploying, set these **build variables** for the production environment in Cloud
 | `VITE_SUPABASE_URL` | Your Supabase project URL, for example `https://PROJECT_REF.supabase.co` |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | The project's Supabase publishable key |
 
-In the Cloudflare dashboard, open **Workers & Pages → aura-university → Settings → Build →
+In the Cloudflare dashboard, open **Workers & Pages → aura-academy → Settings → Build →
 Build variables and secrets**, add both values, then trigger a new deployment. Add the same
 variables to Preview too if preview deployments should use the live sign-in flow.
 
