@@ -38,6 +38,33 @@ export type Operation = {
   help: string;
   fields: Field[];
 };
+
+export function validateChangeFields(
+  operation: Operation,
+  values: Record<string, unknown>,
+  reason: string,
+) {
+  const missing = (value: unknown): boolean =>
+    value == null ||
+    (typeof value === "string" && !value.trim()) ||
+    (Array.isArray(value) && (value.length === 0 || value.some(missing)));
+
+  if (!reason.trim()) throw new Error("Enter a reason for this change");
+  for (const field of operation.fields) {
+    const value = values[field.key];
+    if (field.type !== "check" && !field.optional && missing(value))
+      throw new Error(`Complete ${field.label.toLowerCase()}`);
+    if (field.type === "allocations" && Array.isArray(value)) {
+      for (const allocation of value) {
+        if (!allocation || typeof allocation !== "object")
+          throw new Error("Complete allocation student, cohort, and amount");
+        const leg = allocation as Record<string, unknown>;
+        if ([leg.studentId, leg.courseId, leg.amount].some(missing))
+          throw new Error("Complete allocation student, cohort, and amount");
+      }
+    }
+  }
+}
 const date: Field = { key: "from", label: "Effective from", type: "date" };
 const until: Field = { key: "until", label: "Last included date", type: "date", optional: true };
 const amount: Field = { key: "amount", label: "Amount", type: "number" };

@@ -38,7 +38,7 @@ import {
   type Command,
   type AccountSummary,
 } from "@/lib/course-platform/domain";
-import { operations, type Field } from "@/lib/course-platform/forms";
+import { operations, validateChangeFields, type Field } from "@/lib/course-platform/forms";
 import {
   browserTimezone,
   lessonInputs,
@@ -332,7 +332,7 @@ export function CoursePlatform({
   };
   const stage = () => {
     if (!op) return;
-    if (!reason.trim()) throw new Error("Enter a reason for this change");
+    validateChangeFields(op, values, reason);
     const data: Record<string, any> = {};
     for (const f of op.fields) {
       const v = values[f.key];
@@ -716,6 +716,7 @@ export function CoursePlatform({
                                 <div key={i} className="grid grid-cols-3 gap-2">
                                   <select
                                     aria-label="Allocation student"
+                                    required
                                     className={input}
                                     value={leg.studentId}
                                     onChange={(e) =>
@@ -740,6 +741,7 @@ export function CoursePlatform({
                                   </select>
                                   <select
                                     aria-label="Allocation cohort"
+                                    required
                                     className={input}
                                     value={leg.courseId}
                                     onChange={(e) =>
@@ -760,6 +762,7 @@ export function CoursePlatform({
                                   </select>
                                   <input
                                     aria-label="Allocation amount"
+                                    required
                                     type="number"
                                     step="any"
                                     className={input}
@@ -820,6 +823,7 @@ export function CoursePlatform({
                             <select
                               className={`${input} mt-1`}
                               multiple={multi}
+                              required={!f.optional}
                               value={values[f.key] || (multi ? [] : "")}
                               onChange={(e) =>
                                 update(
@@ -844,6 +848,7 @@ export function CoursePlatform({
                           ) : f.key === "subjectNames" ? (
                             <textarea
                               className={`${input} mt-1`}
+                              required={!f.optional}
                               value={values[f.key] ?? ""}
                               onChange={(e) => update(f, e.target.value)}
                             />
@@ -851,6 +856,7 @@ export function CoursePlatform({
                             <input
                               className={`${input} mt-1`}
                               type={f.type ?? "text"}
+                              required={!f.optional}
                               step={f.type === "number" ? "any" : undefined}
                               value={values[f.key] ?? ""}
                               onChange={(e) => update(f, e.target.value)}
