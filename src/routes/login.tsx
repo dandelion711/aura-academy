@@ -1,3 +1,5 @@
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { usePortalI18n } from "@/i18n/PortalI18n";
 import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, Sparkles } from "lucide-react";
@@ -45,6 +47,8 @@ const roleCopy: Record<UserRole, { label: string; eyebrow: string; title: string
   };
 
 function LoginPage() {
+  const { tr } = usePortalI18n();
+
   const navigate = useNavigate();
   const { returnTo } = Route.useSearch();
   const destination = returnTo ?? "/portal";
@@ -68,7 +72,7 @@ function LoginPage() {
       await signIn(email.trim(), password);
       await navigate({ to: destination });
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to sign in.");
+      setError(caught instanceof Error ? caught.message : tr("Unable to sign in."));
     } finally {
       setSubmitting(false);
     }
@@ -95,55 +99,58 @@ function LoginPage() {
 
             <div className="relative max-w-lg pb-10">
               <p className="mb-5 text-xs font-semibold uppercase tracking-[0.22em] text-sky-200">
-                {roleCopy[role].eyebrow}
+                {tr(roleCopy[role].eyebrow)}
               </p>
               <h1 className="font-serif text-6xl font-light leading-[1.03] tracking-[-0.035em]">
-                {roleCopy[role].title}
+                {tr(roleCopy[role].title)}
               </h1>
               <p className="mt-7 max-w-md text-base leading-7 text-slate-200/85">
-                {roleCopy[role].body}
+                {tr(roleCopy[role].body)}
               </p>
               <div className="mt-10 flex gap-6 text-sm text-slate-200">
                 <span className="flex items-center gap-2">
-                  <Check className="h-4 w-4 text-emerald-300" /> Secure access
+                  <Check className="h-4 w-4 text-emerald-300" /> {tr("Secure access")}
                 </span>
                 <span className="flex items-center gap-2">
-                  <Check className="h-4 w-4 text-emerald-300" /> Everything in one place
+                  <Check className="h-4 w-4 text-emerald-300" /> {tr("Everything in one place")}
                 </span>
               </div>
             </div>
 
             <p className="relative text-xs text-slate-400">
-              © {new Date().getFullYear()} Aura Academy
+              © {new Date().getFullYear()} {tr("Aura Academy")}
             </p>
           </section>
 
           <section className="relative flex items-center justify-center p-6 sm:p-12 lg:p-16">
             <div className="relative z-10 w-full max-w-md lg:translate-y-12">
+              <div className="mb-5 flex justify-end">
+                <LanguageSwitcher />
+              </div>
               <Link
                 to="/"
                 className="mb-12 inline-flex items-center gap-2 text-sm text-slate-500 transition-colors hover:text-slate-900 lg:hidden"
               >
-                <ArrowLeft className="h-4 w-4" /> Back to Aura Academy
+                <ArrowLeft className="h-4 w-4" /> {tr("Back to Aura Academy")}
               </Link>
               <div className="mb-9 lg:hidden">
                 <img src={auraUniversityLogo} alt="Aura" className="h-auto w-36" />
               </div>
 
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-sky-700">
-                Learning center
+                {tr("Learning center")}
               </p>
               <h2 className="mt-3 font-serif text-4xl font-light tracking-tight text-slate-900">
-                Sign in
+                {tr("Sign in")}
               </h2>
               <p className="mt-3 text-sm leading-6 text-slate-500">
-                Enter the account details provided by Aura Academy.
+                {tr("Enter the account details provided by Aura Academy.")}
               </p>
 
               <form className="mt-9 space-y-5" onSubmit={submit}>
                 <div className="space-y-2">
                   <Label htmlFor="email" className="text-sm text-slate-700">
-                    Email address
+                    {tr("Email address")}
                   </Label>
                   <Input
                     id="email"
@@ -158,7 +165,7 @@ function LoginPage() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="password" className="text-sm text-slate-700">
-                    Password
+                    {tr("Password")}
                   </Label>
                   <div className="relative">
                     <Input
@@ -173,7 +180,7 @@ function LoginPage() {
                     <button
                       type="button"
                       onClick={() => setShowPassword((value) => !value)}
-                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      aria-label={showPassword ? tr("Hide password") : tr("Show password")}
                       className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
                     >
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -183,7 +190,7 @@ function LoginPage() {
 
                 {error && (
                   <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
-                    {error}
+                    {tr(error)}
                   </p>
                 )}
 
@@ -192,19 +199,19 @@ function LoginPage() {
                   type="submit"
                   className="h-12 w-full rounded-xl bg-[#17324b] text-white hover:bg-[#244a69]"
                 >
-                  {submitting ? "Signing in…" : "Sign in securely"}
+                  {submitting ? tr("Signing in…") : tr("Sign in securely")}
                   {!submitting && <ArrowRight className="ml-2 h-4 w-4" />}
                 </Button>
               </form>
 
               <details className="group mt-5 text-center">
                 <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-[11px] text-slate-400 opacity-60 transition hover:text-slate-600 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2">
-                  <Sparkles className="h-3 w-3" /> Preview portal
-                  <span className="sr-only group-open:hidden"> options</span>
+                  <Sparkles className="h-3 w-3" /> {tr("Preview portal")}
+                  <span className="sr-only group-open:hidden"> {tr("options")}</span>
                 </summary>
                 <div className="mt-3 rounded-xl border border-slate-100 bg-white/60 p-3 text-left">
                   <p className="text-xs leading-5 text-slate-500">
-                    Explore sample data without changing the live academy records.
+                    {tr("Explore sample data without changing the live academy records.")}
                   </p>
                   <div className="mt-3 grid grid-cols-3 gap-2">
                     {(Object.keys(roleCopy) as UserRole[]).map((key) => (
@@ -219,7 +226,7 @@ function LoginPage() {
                           await navigate({ to: destination });
                         }}
                       >
-                        {key === "admin" ? "Admin" : roleCopy[key].label}
+                        {key === "admin" ? tr("Admin") : tr(roleCopy[key].label)}
                       </Button>
                     ))}
                   </div>
@@ -228,17 +235,17 @@ function LoginPage() {
 
               {!supabaseConfigured && (
                 <p className="mt-4 text-center text-[11px] text-amber-700">
-                  Live sign-in will be available after a Supabase project is connected.
+                  {tr("Live sign-in will be available after a Supabase project is connected.")}
                 </p>
               )}
 
               <p className="mt-8 text-center text-xs text-slate-400">
-                Need help?{" "}
+                {tr("Need help?")}{" "}
                 <a
                   href="mailto:hello@globalonline.university"
                   className="text-slate-600 hover:text-sky-700"
                 >
-                  Contact student support
+                  {tr("Contact student support")}
                 </a>
               </p>
             </div>

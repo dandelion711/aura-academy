@@ -6,15 +6,15 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useI18n } from "@/i18n/I18nProvider";
-import type { Locale } from "@/i18n/translations";
+import { locales, type Locale } from "@/i18n/locales";
 
 export function LanguageSwitcher() {
   const { locale, setLocale, t } = useI18n();
 
-  const options: { value: Locale; label: string }[] = [
-    { value: "en", label: t.language.english },
-    { value: "ru", label: t.language.russian },
-  ];
+  const options = Object.entries(locales).map(([value, metadata]) => ({
+    value: value as Locale,
+    label: metadata.label,
+  }));
 
   return (
     <DropdownMenu>
@@ -23,7 +23,7 @@ export function LanguageSwitcher() {
         aria-label={t.language.label}
       >
         <Globe className="h-3.5 w-3.5" />
-        {locale === "en" ? "EN" : "RU"}
+        {locale.toUpperCase()}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-[140px]">
         {options.map((o) => (

@@ -1,3 +1,4 @@
+import { usePortalI18n } from "@/i18n/PortalI18n";
 import { useEffect, useRef, useState } from "react";
 import { applyCourses, reviewCourses, type Review } from "@/lib/course-platform/api";
 import type { Command } from "@/lib/course-platform/domain";
@@ -12,6 +13,8 @@ import { Button } from "@/components/ui/button";
 import { isHistoricalCorrectionError } from "@/lib/course-platform/drafts";
 
 export function useCourseActionReview(onSaved: () => void) {
+  const { tr, intlLocale } = usePortalI18n();
+
   const pending = useRef<{ resolve: () => void; reject: (error: Error) => void } | null>(null);
   const [commands, setCommands] = useState<Command[]>([]);
   const [review, setReview] = useState<Review | null>(null);
@@ -20,7 +23,7 @@ export function useCourseActionReview(onSaved: () => void) {
   const [error, setError] = useState("");
   const [acknowledged, setAcknowledged] = useState(false);
   const close = () => {
-    pending.current?.reject(new Error("Changes were not saved"));
+    pending.current?.reject(new Error(tr("Changes were not saved")));
     pending.current = null;
     setCommands([]);
     setReview(null);
@@ -41,13 +44,13 @@ export function useCourseActionReview(onSaved: () => void) {
       setHistorical(false);
     } catch (e) {
       if (isHistoricalCorrectionError(e)) setHistorical(true);
-      else setError(e instanceof Error ? e.message : "Could not review changes");
+      else setError(e instanceof Error ? e.message : tr("Could not review changes"));
     } finally {
       setBusy(false);
     }
   };
   const run = (next: Command[]) => {
-    if (pending.current) return Promise.reject(new Error("Finish the current review first"));
+    if (pending.current) return Promise.reject(new Error(tr("Finish the current review first")));
     setCommands(next);
     setHistorical(false);
     void prepare(next);
@@ -62,24 +65,30 @@ export function useCourseActionReview(onSaved: () => void) {
         if (!open && !busy) close();
       }}
     >
-      <DialogContent className="max-h-[85vh] overflow-y-auto rounded-3xl sm:max-w-xl">
+      <DialogContent
+        closeLabel={tr("Close")}
+        className="max-h-[85vh] overflow-y-auto rounded-3xl sm:max-w-xl"
+      >
         <DialogHeader>
-          <DialogTitle>Review lesson changes</DialogTitle>
+          <DialogTitle>{tr("Review lesson changes")}</DialogTitle>
           <DialogDescription>
-            Check the lesson and attendance changes before saving.
+            {tr("Check the lesson and attendance changes before saving.")}
           </DialogDescription>
         </DialogHeader>
-        {busy && !review && <p className="text-sm text-slate-500">Preparing your review…</p>}
+        {busy && !review && (
+          <p className="text-sm text-slate-500">{tr("Preparing your review…")}</p>
+        )}
         {error && (
           <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
-            {error}
+            {tr(error)}
           </p>
         )}
         {historical && !review && (
           <div className="space-y-3">
             <p className="text-sm">
-              This lesson has already started. Reviewing this correction can change attendance and
-              tuition charges. Closed financial periods remain protected.
+              {tr(
+                "This lesson has already started. Reviewing this correction can change attendance and tuition charges. Closed financial periods remain protected.",
+              )}
             </p>
             <Button
               disabled={busy}
@@ -89,7 +98,7 @@ export function useCourseActionReview(onSaved: () => void) {
                 void prepare(next);
               }}
             >
-              Review historical correction
+              {tr("Review historical correction")}
             </Button>
           </div>
         )}
@@ -97,9 +106,10 @@ export function useCourseActionReview(onSaved: () => void) {
           <div className="space-y-4">
             {commands.filter((c) => c.type === "session.attendance").length > 0 && (
               <p className="text-sm">
-                Update {commands.filter((c) => c.type === "session.attendance").length} attendance
-                marks. Excusal releases eligibility for this lesson’s charge; package and
-                subscription rules still apply.
+                {tr("Update")} {commands.filter((c) => c.type === "session.attendance").length}{" "}
+                {tr(
+                  "attendance marks. Excusal releases eligibility for this lesson’s charge; package and subscription rules still apply.",
+                )}
               </p>
             )}
             <ul className="space-y-1 text-sm">
@@ -110,26 +120,27 @@ export function useCourseActionReview(onSaved: () => void) {
                 ))}
             </ul>
             <p className="text-xs text-slate-500">
-              Times shown in {Intl.DateTimeFormat().resolvedOptions().timeZone}.
+              {tr("Times shown in")} {Intl.DateTimeFormat().resolvedOptions().timeZone}.
             </p>
             {review.lessons.map((l) => (
               <div key={l.id} className="rounded-xl bg-sky-50 p-3 text-sm">
                 <p>
-                  {new Date(l.after.startsAt).toLocaleString("en-GB", {
+                  {new Date(l.after.startsAt).toLocaleString(intlLocale, {
                     dateStyle: "medium",
                     timeStyle: "short",
                   })}{" "}
-                  · {l.after.minutes} min
+                  · {l.after.minutes} {tr("min")}
                 </p>
                 <p className="mt-1 capitalize">
-                  {l.before?.status ?? "New lesson"} → {l.after.status}
+                  {tr(l.before?.status ?? "New lesson")} → {tr(l.after.status)}
                 </p>
               </div>
             ))}
             {commands.some((c) => c.type === "session.cancel_replace") && (
               <p className="text-sm text-slate-500">
-                The cancelled lesson stays in your history. Its purchase carries to the replacement;
-                other scheduled lessons keep their dates.
+                {tr(
+                  "The cancelled lesson stays in your history. Its purchase carries to the replacement; other scheduled lessons keep their dates.",
+                )}
               </p>
             )}
             {review.issues.length > 0 && (
@@ -143,7 +154,7 @@ export function useCourseActionReview(onSaved: () => void) {
                     checked={acknowledged}
                     onChange={(e) => setAcknowledged(e.target.checked)}
                   />
-                  I have reviewed these warnings.
+                  {tr("I have reviewed these warnings.")}
                 </span>
               </label>
             )}
@@ -167,15 +178,15 @@ export function useCourseActionReview(onSaved: () => void) {
                 }
               }}
             >
-              {busy ? "Saving…" : "Confirm changes"}
+              {busy ? tr("Saving…") : tr("Confirm changes")}
             </Button>
           </div>
         )}
         {!review && !historical && !busy && (
-          <Button onClick={() => void prepare(commands)}>Review again</Button>
+          <Button onClick={() => void prepare(commands)}>{tr("Review again")}</Button>
         )}
         <Button variant="outline" disabled={busy} onClick={close}>
-          Cancel
+          {tr("Cancel")}
         </Button>
       </DialogContent>
     </Dialog>

@@ -1,3 +1,4 @@
+import { PortalLanguageScope } from "@/i18n/PortalI18n";
 import { NotificationProvider } from "@/context/NotificationProvider";
 import type { PortalLocation } from "@/lib/notifications";
 import { useEffect } from "react";
@@ -47,8 +48,10 @@ function PortalPage() {
   }
 
   return (
-    <NotificationProvider key={`${user.id}:${user.role}`}>
-      {user.role === "student" ? <StudentPortal /> : <StaffPortal />}
-    </NotificationProvider>
+    <PortalLanguageScope enabled={user.role === "student" || user.role === "teacher"}>
+      <NotificationProvider key={`${user.id}:${user.role}`}>
+        {user.role === "student" ? <StudentPortal /> : <StaffPortal />}
+      </NotificationProvider>
+    </PortalLanguageScope>
   );
 }

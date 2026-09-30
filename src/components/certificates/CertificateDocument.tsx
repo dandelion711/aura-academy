@@ -1,3 +1,4 @@
+import { usePortalI18n } from "@/i18n/PortalI18n";
 import { QRCodeSVG } from "qrcode.react";
 import { useRef, useState } from "react";
 import { Award, ShieldCheck, Download } from "lucide-react";
@@ -33,13 +34,18 @@ const builtIn = new Set([
   "performance_weight",
 ]);
 export function CertificateDocument({ certificate: c }: { certificate: Certificate }) {
+  const { tr } = usePortalI18n();
   const documentRef = useRef<HTMLElement>(null);
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState("");
   const d = c.details;
   if (!d)
     return (
-      <p>This historical certificate has no online document. Contact the academy for assistance.</p>
+      <p>
+        {tr(
+          "This historical certificate has no online document. Contact the academy for assistance.",
+        )}
+      </p>
     );
   const url = certificateVerificationUrl(c.verification_token);
   async function download() {
@@ -61,15 +67,15 @@ export function CertificateDocument({ certificate: c }: { certificate: Certifica
           className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm ${c.revoked_at ? "bg-red-50 text-red-800" : "bg-emerald-50 text-emerald-800"}`}
         >
           <ShieldCheck size={16} />
-          {c.revoked_at ? "Revoked certificate" : "Verified academy record"}
+          {c.revoked_at ? tr("Revoked certificate") : tr("Verified academy record")}
         </span>
         <Button variant="outline" onClick={download} disabled={downloading}>
-          <Download size={16} /> {downloading ? "Preparing PDF…" : "Download PDF"}
+          <Download size={16} /> {downloading ? tr("Preparing PDF…") : tr("Download PDF")}
         </Button>
       </div>
       {downloadError && (
         <p role="alert" className="text-sm text-red-800">
-          {downloadError}
+          {tr(downloadError)}
         </p>
       )}
       <article

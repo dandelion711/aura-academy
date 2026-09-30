@@ -1,3 +1,4 @@
+import { usePortalI18n } from "@/i18n/PortalI18n";
 import { useState, type FormEvent } from "react";
 import { Bell, Megaphone, Plus, Send } from "lucide-react";
 import { toast } from "sonner";
@@ -26,13 +27,14 @@ import {
 
 const fieldClass = "h-11 rounded-xl border-slate-200 bg-white shadow-none";
 
-function relativeDate(value: string) {
+function relativeDate(intlLocale: string, value: string) {
   const date = new Date(value);
   const now = new Date();
   const hours = Math.max(0, Math.round((now.getTime() - date.getTime()) / 3_600_000));
   if (hours < 1) return "Just now";
-  if (hours < 24) return `${hours}h ago`;
-  return date.toLocaleDateString("en-GB", { month: "short", day: "numeric" });
+  if (hours < 24)
+    return new Intl.RelativeTimeFormat(intlLocale, { numeric: "auto" }).format(-hours, "hour");
+  return date.toLocaleDateString(intlLocale, { month: "short", day: "numeric" });
 }
 
 export function AnnouncementsWorkspace({
@@ -48,6 +50,8 @@ export function AnnouncementsWorkspace({
   announcements: Announcement[];
   onPublish: (announcement: Announcement) => Promise<void>;
 }) {
+  const { tr, intlLocale } = usePortalI18n();
+
   const [audience, setAudience] = useState<AnnouncementAudience>("students");
   const [filter, setFilter] = useState<"all" | AnnouncementAudience>("all");
   const [composerOpen, setComposerOpen] = useState(false);
@@ -60,10 +64,10 @@ export function AnnouncementsWorkspace({
     const title = String(form.get("title") ?? "").trim();
     const body = String(form.get("body") ?? "").trim();
     const classId = audience === "students" ? String(form.get("classId") ?? "all") : undefined;
-    if (!title || !body) return toast.error("Add a title and message");
+    if (!title || !body) return toast.error(tr("Add a title and message"));
     const classRecord = classes.find((item) => item.id === classId);
     if (role === "teacher" && !classRecord)
-      return toast.error("Choose one of your assigned cohorts");
+      return toast.error(tr("Choose one of your assigned cohorts"));
     try {
       await onPublish({
         id: crypto.randomUUID(),
@@ -77,14 +81,16 @@ export function AnnouncementsWorkspace({
       });
       formElement.reset();
       setComposerOpen(false);
-      toast.success("Announcement published", {
+      toast.success(tr("Announcement published"), {
         description:
           audience === "students"
-            ? "Students can see it in their announcement feed."
-            : "Teachers and administrators can see it in the staff feed.",
+            ? tr("Students can see it in their announcement feed.")
+            : tr("Teachers and administrators can see it in the staff feed."),
       });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not publish announcement");
+      toast.error(
+        tr(error instanceof Error ? error.message : tr("Could not publish announcement")),
+      );
     }
   };
 
@@ -93,36 +99,37 @@ export function AnnouncementsWorkspace({
       <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.19em] text-sky-700">
-            Communication
+            {tr("Communication")}
           </p>
           <h1 className="mt-2 font-serif text-3xl font-light tracking-tight text-slate-900 sm:text-4xl">
-            Announcements
+            {tr("Announcements")}
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-            Student updates and internal staff notices stay in separate channels, so each audience
-            sees only what is relevant.
+            {tr(
+              "Student updates and internal staff notices stay in separate channels, so each audience sees only what is relevant.",
+            )}
           </p>
         </div>
         <Dialog open={composerOpen} onOpenChange={setComposerOpen}>
           <DialogTrigger asChild>
             <Button className="h-11 rounded-full bg-[#173c5a] px-5">
-              <Plus className="mr-2 h-4 w-4" /> New announcement
+              <Plus className="mr-2 h-4 w-4" /> {tr("New announcement")}
             </Button>
           </DialogTrigger>
-          <DialogContent className="rounded-[24px] sm:max-w-lg">
+          <DialogContent closeLabel={tr("Close")} className="rounded-[24px] sm:max-w-lg">
             <DialogHeader>
               <DialogTitle className="font-serif text-2xl font-normal">
-                Create announcement
+                {tr("Create announcement")}
               </DialogTitle>
               <DialogDescription>
                 {role === "teacher"
-                  ? "Publish an update for your students."
-                  : "Publish to students or the staff team."}
+                  ? tr("Publish an update for your students.")
+                  : tr("Publish to students or the staff team.")}
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={submit} className="mt-3 space-y-4">
               <div className="space-y-2">
-                <Label>Channel</Label>
+                <Label>{tr("Channel")}</Label>
                 <Select
                   value={audience}
                   onValueChange={(value) => setAudience(value as AnnouncementAudience)}
@@ -132,22 +139,24 @@ export function AnnouncementsWorkspace({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="students">Students</SelectItem>
+                    <SelectItem value="students">{tr("Students")}</SelectItem>
                     {role === "admin" && (
-                      <SelectItem value="staff">Staff · teachers & admins</SelectItem>
+                      <SelectItem value="staff">{tr("Staff · teachers & admins")}</SelectItem>
                     )}
                   </SelectContent>
                 </Select>
               </div>
               {audience === "students" && (
                 <div className="space-y-2">
-                  <Label>Audience</Label>
+                  <Label>{tr("Audience")}</Label>
                   <Select name="classId" defaultValue={role === "teacher" ? classes[0]?.id : "all"}>
                     <SelectTrigger className={fieldClass}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {role === "admin" && <SelectItem value="all">All students</SelectItem>}
+                      {role === "admin" && (
+                        <SelectItem value="all">{tr("All students")}</SelectItem>
+                      )}
                       {classes.map((item) => (
                         <SelectItem key={item.id} value={item.id}>
                           {item.name}
@@ -158,27 +167,28 @@ export function AnnouncementsWorkspace({
                 </div>
               )}
               <div className="space-y-2">
-                <Label htmlFor="announcement-title">Title</Label>
+                <Label htmlFor="announcement-title">{tr("Title")}</Label>
                 <Input
                   id="announcement-title"
                   name="title"
                   required
-                  placeholder="What’s new?"
+                  placeholder={tr("What’s new?")}
                   className={fieldClass}
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="announcement-body">Message</Label>
+                <Label htmlFor="announcement-body">{tr("Message")}</Label>
                 <Textarea
                   id="announcement-body"
                   name="body"
                   required
-                  placeholder="Write a clear, friendly update…"
+                  placeholder={tr("Write a clear, friendly update…")}
                   className="min-h-32 rounded-xl border-slate-200 bg-white shadow-none"
                 />
               </div>
               <Button type="submit" className="h-11 w-full rounded-xl bg-[#173c5a]">
-                <Send className="mr-2 h-4 w-4" /> Publish to {audience}
+                <Send className="mr-2 h-4 w-4" />{" "}
+                {audience === "students" ? tr("Publish to students") : tr("Publish to staff")}
               </Button>
             </form>
           </DialogContent>
@@ -186,8 +196,8 @@ export function AnnouncementsWorkspace({
       </div>
 
       <PaginatedDataSection
-        title="Announcement feed"
-        description="Student and staff channels"
+        title={tr("Announcement feed")}
+        description={tr("Student and staff channels")}
         total={visible.length}
         initialCount={4}
         emptyLabel="No announcements in this channel yet"
@@ -234,9 +244,9 @@ export function AnnouncementsWorkspace({
                   <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
                     <span className="font-medium text-sky-700">{post.author}</span>
                     <span>·</span>
-                    <span>{post.className ?? "All staff"}</span>
+                    <span>{post.className ?? tr("All staff")}</span>
                     <span>·</span>
-                    <span>{relativeDate(post.createdAt)}</span>
+                    <span>{tr(relativeDate(intlLocale, post.createdAt))}</span>
                   </div>
                 </div>
               </article>

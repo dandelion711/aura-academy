@@ -1,3 +1,4 @@
+import { usePortalI18n } from "@/i18n/PortalI18n";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,6 +40,8 @@ export function MutationForm({
   label?: string;
   onDone: () => void;
 }) {
+  const { tr } = usePortalI18n();
+
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   async function run(e: FormEvent<HTMLFormElement>) {
@@ -49,7 +52,7 @@ export function MutationForm({
       await submit(new FormData(e.currentTarget));
       onDone();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unable to save.");
+      setError(e instanceof Error ? e.message : tr("Unable to save."));
     } finally {
       setBusy(false);
     }
@@ -59,16 +62,18 @@ export function MutationForm({
       {children}
       {error && (
         <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">
-          {error}
+          {tr(error)}
         </p>
       )}
       <Button type="submit" disabled={busy}>
-        {busy ? "Saving…" : label}
+        {busy ? tr("Saving…") : tr(label)}
       </Button>
     </form>
   );
 }
 export function AssessmentForm({ data, onDone }: { data: Workspace; onDone: () => void }) {
+  const { tr } = usePortalI18n();
+
   const courses = gradeableCourses(data);
   const [course, setCourse] = useState(courses[0]?.id ?? "");
   const [student, setStudent] = useState("");
@@ -80,7 +85,7 @@ export function AssessmentForm({ data, onDone }: { data: Workspace; onDone: () =
   return (
     <div className="space-y-5">
       <label className="block text-sm">
-        Course
+        {tr("Course")}
         <select
           className={selectClass}
           value={course}
@@ -97,7 +102,7 @@ export function AssessmentForm({ data, onDone }: { data: Workspace; onDone: () =
         </select>
       </label>
       <label className="block text-sm">
-        Student
+        {tr("Student")}
         <select
           className={selectClass}
           value={selected}
@@ -119,7 +124,7 @@ export function AssessmentForm({ data, onDone }: { data: Workspace; onDone: () =
         />
       ) : (
         <p className="text-sm text-slate-500">
-          No published course with enrolled students is available.
+          {tr("No published course with enrolled students is available.")}
         </p>
       )}
     </div>
@@ -134,6 +139,8 @@ function AssessmentFields({
   weights: Weights;
   onDone: () => void;
 }) {
+  const { tr } = usePortalI18n();
+
   const [draft, setDraft] = useState(assessment);
   return (
     <MutationForm
@@ -144,20 +151,21 @@ function AssessmentFields({
             throw new Error("Assessment links must use HTTPS without embedded credentials.");
         await saveAssessment(draft);
       }}
-      label="Save assessment"
+      label={tr("Save assessment")}
     >
       <p className="text-sm leading-6 text-slate-500">
-        Scores are out of 100. Leave ungraded components blank. Link each component to its original
-        record with an access-controlled HTTPS link when it is available. Links are optional.
+        {tr(
+          "Scores are out of 100. Leave ungraded components blank. Link each component to its original record with an access-controlled HTTPS link when it is available. Links are optional.",
+        )}
       </p>
       {components.map((k) => (
         <fieldset key={k} className="rounded-xl border border-slate-200 p-4">
           <legend className="px-2 text-sm font-medium">
-            {labels[k]} · {weights[`${k}_weight`]}%
+            {tr(labels[k])} · {weights[`${k}_weight`]}%
           </legend>
           <div className="grid gap-3 sm:grid-cols-[100px_1fr]">
             <label className={fieldClass}>
-              Score
+              {tr("Score")}
               <Input
                 type="number"
                 min={0}
@@ -173,7 +181,7 @@ function AssessmentFields({
               />
             </label>
             <label className={fieldClass}>
-              Original record link (optional)
+              {tr("Original record link (optional)")}
               <Input
                 type="url"
                 placeholder="https://…"
@@ -185,7 +193,7 @@ function AssessmentFields({
         </fieldset>
       ))}
       <label className="block text-sm">
-        Teacher feedback
+        {tr("Teacher feedback")}
         <textarea
           className="mt-2 min-h-24 w-full rounded-lg border p-3"
           value={draft.feedback}
@@ -194,19 +202,21 @@ function AssessmentFields({
         />
       </label>
       <p className="rounded-xl bg-sky-50 p-4 text-sm text-sky-900">
-        Weighted final score:{" "}
-        <strong>{finalScore(draft, weights) ?? "Awaiting all three scores"}</strong>
+        {tr("Weighted final score:")}{" "}
+        <strong>{finalScore(draft, weights) ?? tr("Awaiting all three scores")}</strong>
       </p>
     </MutationForm>
   );
 }
 export function WeightsForm({ data, onDone }: { data: Workspace; onDone: () => void }) {
+  const { tr } = usePortalI18n();
+
   const courses = gradeableCourses(data);
   const [course, setCourse] = useState(courses[0]?.id ?? "");
   return (
     <div className="space-y-5">
       <label className="block text-sm">
-        Course
+        {tr("Course")}
         <select value={course} onChange={(e) => setCourse(e.target.value)} className={selectClass}>
           {courses.map((c) => (
             <option key={c.id} value={c.id}>
@@ -223,7 +233,7 @@ export function WeightsForm({ data, onDone }: { data: Workspace; onDone: () => v
           onDone={onDone}
         />
       ) : (
-        <p className="text-sm text-slate-500">No published course is available.</p>
+        <p className="text-sm text-slate-500">{tr("No published course is available.")}</p>
       )}
     </div>
   );
@@ -237,6 +247,8 @@ function WeightFields({
   weights: Weights;
   onDone: () => void;
 }) {
+  const { tr } = usePortalI18n();
+
   const [draft, setDraft] = useState(weights);
   return (
     <MutationForm
@@ -250,15 +262,16 @@ function WeightFields({
           performance_weight: Number(draft.performance_weight),
         });
       }}
-      label="Save course weights"
+      label={tr("Save course weights")}
     >
       <p className="text-sm leading-6 text-slate-500">
-        Applies to every student in this course. Issued certificates retain their original scores
-        and weights.
+        {tr(
+          "Applies to every student in this course. Issued certificates retain their original scores and weights.",
+        )}
       </p>
       {components.map((k) => (
         <label key={k} className="block text-sm">
-          {labels[k]} (%)
+          {tr(labels[k])} (%)
           <Input
             className="mt-2"
             type="number"
@@ -272,7 +285,7 @@ function WeightFields({
         </label>
       ))}
       <p className={`text-sm ${validWeights(draft) ? "text-emerald-700" : "text-red-700"}`}>
-        Total: {components.reduce((s, k) => s + Number(draft[`${k}_weight`]), 0)} / 100%
+        {tr("Total:")} {components.reduce((s, k) => s + Number(draft[`${k}_weight`]), 0)} / 100%
       </p>
     </MutationForm>
   );
@@ -291,6 +304,8 @@ const certificateFields = [
   ["issuer_phone", "Your public contact phone (optional)"],
 ] as const;
 export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => void }) {
+  const { tr } = usePortalI18n();
+
   const { user } = useAuth();
   const courses = gradeableCourses(data);
   const [course, setCourse] = useState(courses[0]?.id ?? "");
@@ -317,7 +332,7 @@ export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => voi
   };
   return (
     <MutationForm
-      label="Issue English certificate"
+      label={tr("Issue English certificate")}
       onDone={onDone}
       submit={async (f) => {
         if (!ready) throw new Error("Save all three scores before issuing.");
@@ -339,12 +354,12 @@ export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => voi
       }}
     >
       <div className="rounded-xl bg-sky-50 p-4 text-sm leading-6 text-sky-900">
-        Enter certificate text in English and use the academy's approved public name. Your name,
-        grades, serial number and verification QR code are added automatically. This course
-        certificate does not claim government accreditation. Issued documents cannot be edited.
+        {tr(
+          "Enter certificate text in English and use the academy's approved public name. Your name, grades, serial number and verification QR code are added automatically. This course certificate does not claim government accreditation. Issued documents cannot be edited.",
+        )}
       </div>
       <label className="block text-sm">
-        Template
+        {tr("Template")}
         <select
           value={templateId}
           onChange={(e) => setTemplateId(e.target.value)}
@@ -365,7 +380,7 @@ export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => voi
       )}
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="text-sm">
-          Course
+          {tr("Course")}
           <select
             value={course}
             onChange={(e) => {
@@ -382,7 +397,7 @@ export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => voi
           </select>
         </label>
         <label className="text-sm">
-          Student
+          {tr("Student")}
           <select
             value={selected}
             onChange={(e) => setStudent(e.target.value)}
@@ -400,13 +415,23 @@ export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => voi
         className={`rounded-lg p-3 text-sm ${ready ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}
       >
         {ready
-          ? `Final score: ${finalScore(a, weights)} / 100 · Midterm ${weights.midterm_weight}% / Final ${weights.final_weight}% / Performance ${weights.performance_weight}%`
-          : "Complete all three scores in Assessments first. Original record links are optional."}
+          ? tr(
+              "Final score: {value0} / 100 · Midterm {value1}% / Final {value2}% / Performance {value3}%",
+              {
+                value0: finalScore(a, weights),
+                value1: weights.midterm_weight,
+                value2: weights.final_weight,
+                value3: weights.performance_weight,
+              },
+            )
+          : tr(
+              "Complete all three scores in Assessments first. Original record links are optional.",
+            )}
       </p>
       <div key={`${course}:${selected}`} className="grid gap-4 sm:grid-cols-2">
         {certificateFields.map(([key, label]) => (
           <label key={key} className={fieldClass}>
-            {label}
+            {tr(label)}
             <Input
               name={key}
               type={
@@ -436,17 +461,23 @@ export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => voi
         </label>
       ))}
       <p className="text-sm text-slate-500">
-        Issuer: <strong>{user?.name}</strong>. The document and the issuer contacts above will be
-        visible to anyone with its serial number or QR link.
+        {tr("Issuer:")} <strong>{user?.name}</strong>
+        {tr(
+          ". The document and the issuer contacts above will be visible to anyone with its serial number or QR link.",
+        )}
       </p>
       <label className="flex items-start gap-3 text-sm">
-        <input type="checkbox" required className="mt-1" />I have checked the details, confirm the
-        student earned this award, and confirm all certificate text is in English.
+        <input type="checkbox" required className="mt-1" />
+        {tr(
+          "I have checked the details, confirm the student earned this award, and confirm all certificate text is in English.",
+        )}
       </label>
     </MutationForm>
   );
 }
 function LanguageCodeField() {
+  const { tr } = usePortalI18n();
+
   const listId = useId();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<LanguageSuggestion | null>(null);
@@ -488,7 +519,7 @@ function LanguageCodeField() {
   return (
     <div className="relative text-sm sm:col-span-2">
       <label htmlFor={`${listId}-input`} className="block">
-        Course language · ISO 639-1 list
+        {tr("Course language · ISO 639-1 list")}
       </label>
       <Input
         id={`${listId}-input`}
@@ -501,7 +532,7 @@ function LanguageCodeField() {
         }
         className="mt-2"
         value={query}
-        placeholder="Search English, Chinese, ENG, ZHO…"
+        placeholder={tr("Search English, Chinese, ENG, ZHO…")}
         autoComplete="off"
         onChange={(event) => {
           setQuery(event.target.value);
@@ -556,20 +587,22 @@ function LanguageCodeField() {
         </div>
       )}
       <p className="mt-2 text-xs text-slate-500">
-        Choose a language. The three-letter code appears in the serial; Chinese is ZHO.
+        {tr("Choose a language. The three-letter code appears in the serial; Chinese is ZHO.")}
       </p>
       {error && (
         <p role="alert" className="mt-2 text-xs text-red-700">
-          {error}
+          {tr(error)}
         </p>
       )}
     </div>
   );
 }
 export function TemplateForm({ onDone }: { onDone: () => void }) {
+  const { tr } = usePortalI18n();
+
   return (
     <MutationForm
-      label="Create template"
+      label={tr("Create template")}
       onDone={onDone}
       submit={async (f) => {
         const fields = String(f.get("fields"))
@@ -609,32 +642,32 @@ export function TemplateForm({ onDone }: { onDone: () => void }) {
       }}
     >
       <p className="text-sm leading-6 text-slate-500">
-        Create English templates for diplomas, proficiency awards and other credentials. All
-        templates include the student, course, dates, hours, grade breakdown, issuer and
-        verification QR code.
+        {tr(
+          "Create English templates for diplomas, proficiency awards and other credentials. All templates include the student, course, dates, hours, grade breakdown, issuer and verification QR code.",
+        )}
       </p>
       <label className="block text-sm">
-        Template name
+        {tr("Template name")}
         <Input
           name="name"
           required
           maxLength={120}
           className="mt-2"
-          placeholder="Language proficiency"
+          placeholder={tr("Language proficiency")}
         />
       </label>
       <label className="block text-sm">
-        Document title
+        {tr("Document title")}
         <Input
           name="title"
           required
           maxLength={160}
           className="mt-2"
-          placeholder="Certificate of Proficiency"
+          placeholder={tr("Certificate of Proficiency")}
         />
       </label>
       <label className="block text-sm">
-        Award statement
+        {tr("Award statement")}
         <textarea
           name="statement"
           required
@@ -643,17 +676,17 @@ export function TemplateForm({ onDone }: { onDone: () => void }) {
         />
       </label>
       <label className="block text-sm">
-        Additional required fields (one per line)
+        {tr("Additional required fields (one per line)")}
         <textarea
           name="fields"
           maxLength={2000}
           className="mt-2 min-h-24 w-full rounded-lg border p-3"
-          placeholder={"Accreditation body\nQualification framework"}
+          placeholder={tr("Accreditation body\nQualification framework")}
         />
       </label>
       <label className="flex gap-3 text-sm">
         <input type="checkbox" required />
-        All template text is in English.
+        {tr("All template text is in English.")}
       </label>
     </MutationForm>
   );

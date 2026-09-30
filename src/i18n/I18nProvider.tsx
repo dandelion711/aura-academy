@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { translations, type Locale, type Translation } from "./translations";
+import { translations, type Translation } from "./translations";
+import { defaultLocale, isLocale, type Locale } from "./locales";
 
 type I18nContextValue = {
   locale: Locale;
@@ -12,24 +13,16 @@ const I18nContext = createContext<I18nContextValue | null>(null);
 const STORAGE_KEY = "gou-locale";
 
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>("en");
+  const [locale, setLocaleState] = useState<Locale>(defaultLocale);
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY) as Locale | null;
-      if (saved === "en" || saved === "ru") setLocaleState(saved);
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (isLocale(saved)) setLocaleState(saved);
     } catch {
       /* ignore */
     }
   }, []);
-
-  useEffect(() => {
-    if (typeof document !== "undefined") {
-      // Use a day-first English locale so native date fields follow the
-      // international DD/MM/YYYY convention.
-      document.documentElement.lang = locale === "en" ? "en-GB" : locale;
-    }
-  }, [locale]);
 
   const setLocale = (l: Locale) => {
     setLocaleState(l);
@@ -41,7 +34,13 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <I18nContext.Provider value={{ locale, setLocale, t: translations[locale] }}>
+    <I18nContext.Provider
+      value={{
+        locale,
+        setLocale,
+        t: translations[locale as keyof typeof translations] ?? translations.en,
+      }}
+    >
       {children}
     </I18nContext.Provider>
   );

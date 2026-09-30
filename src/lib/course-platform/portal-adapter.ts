@@ -163,8 +163,8 @@ export function majorAmount(amount: number, currency: string) {
         .maximumFractionDigits!
   );
 }
-export function formatCourseMoney(amount: number, currency: string) {
-  return new Intl.NumberFormat("en-GB", { style: "currency", currency }).format(
+export function formatCourseMoney(amount: number, currency: string, locale = "en-GB") {
+  return new Intl.NumberFormat(locale, { style: "currency", currency }).format(
     majorAmount(amount, currency),
   );
 }

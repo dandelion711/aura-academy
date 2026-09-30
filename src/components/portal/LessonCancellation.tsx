@@ -1,3 +1,4 @@
+import { usePortalI18n } from "@/i18n/PortalI18n";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthProvider";
@@ -28,23 +29,27 @@ export function ReplacementSummary({
   cohort: ClassRecord;
   teachers: TeacherRecord[];
 }) {
+  const { tr } = usePortalI18n();
+
   const assignment = cohort.subjects
     .flatMap((subject) => subject.assignments)
     .find((item) => item.id === preview.replacement.teaching_assignment_id);
   const teacher = teachers.find((item) => item.id === assignment?.teacherId);
   return (
     <div className="space-y-2 rounded-xl bg-sky-50 p-4 text-sm text-sky-900">
-      <p className="font-semibold">One replacement lesson</p>
+      <p className="font-semibold">{tr("One replacement lesson")}</p>
       <p>
         {scheduleTime(preview.replacement.starts_at, preview.replacement.timezone)} ·{" "}
-        {preview.replacement.duration_minutes} min{teacher ? ` · ${teacher.name}` : ""}
+        {preview.replacement.duration_minutes} {tr("min")}
+        {teacher ? ` · ${teacher.name}` : ""}
       </p>
       <p>
-        Cohort end: {preview.old_ends_on} → {preview.new_ends_on}
+        {tr("Cohort end:")} {preview.old_ends_on} → {preview.new_ends_on}
       </p>
       <p className="text-xs">
-        Other subjects keep their existing lessons. The cancelled lesson stays in the records, and
-        its payment credit is recalculated.
+        {tr(
+          "Other subjects keep their existing lessons. The cancelled lesson stays in the records, and its payment credit is recalculated.",
+        )}
       </p>
     </div>
   );
@@ -63,6 +68,8 @@ export function LessonCancellation({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { tr } = usePortalI18n();
+
   const { user } = useAuth();
   const [lessons, setLessons] = useState<Awaited<ReturnType<typeof loadCancellableLessons>>>([]);
   const [lessonId, setLessonId] = useState("");
@@ -98,7 +105,7 @@ export function LessonCancellation({
     try {
       setReview(await previewLessonCancellation(lessonId, reason.trim()));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not prepare replacement");
+      setError(e instanceof Error ? e.message : tr("Could not prepare replacement"));
     } finally {
       setBusy(false);
     }
@@ -109,11 +116,13 @@ export function LessonCancellation({
     setError("");
     try {
       await cancelLessonWithMakeup(lessonId, reason.trim(), requestId, review.token);
-      toast.success(`Lesson replaced; cohort now ends ${review.new_ends_on}`);
+      toast.success(
+        tr("Lesson replaced; cohort now ends {value0}", { value0: review.new_ends_on }),
+      );
       onSaved();
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not cancel lesson");
+      setError(e instanceof Error ? e.message : tr("Could not cancel lesson"));
     } finally {
       setBusy(false);
     }
@@ -125,17 +134,17 @@ export function LessonCancellation({
         if (!open && !busy) onClose();
       }}
     >
-      <DialogContent className="rounded-3xl sm:max-w-xl">
+      <DialogContent closeLabel={tr("Close")} className="rounded-3xl sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Cancel and replace a lesson</DialogTitle>
+          <DialogTitle>{tr("Cancel and replace a lesson")}</DialogTitle>
           <DialogDescription>
-            Review the next available lesson for this subject after the cohort end date.
+            {tr("Review the next available lesson for this subject after the cohort end date.")}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={preview} className="space-y-4">
           <fieldset disabled={busy || loading || Boolean(review)} className="space-y-4">
             <label className="block space-y-1 text-sm">
-              Lesson
+              {tr("Lesson")}
               <select
                 required
                 value={lessonId}
@@ -144,35 +153,35 @@ export function LessonCancellation({
               >
                 {!lessons.length && (
                   <option value="">
-                    {loading ? "Loading lessons…" : "No upcoming assigned lessons"}
+                    {loading ? tr("Loading lessons…") : tr("No upcoming assigned lessons")}
                   </option>
                 )}
                 {lessons.map((lesson) => (
                   <option key={lesson.id} value={lesson.id}>
                     {lesson.title} · {scheduleTime(lesson.starts_at, "Asia/Dubai")}
-                    {lesson.makeup_for_lesson_id ? " · Replacement" : ""}
+                    {lesson.makeup_for_lesson_id ? tr(" · Replacement") : ""}
                   </option>
                 ))}
               </select>
             </label>
             <label className="block space-y-1 text-sm">
-              Cancellation reason
+              {tr("Cancellation reason")}
               <Input
                 required
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                placeholder="Why does this lesson need to be replaced?"
+                placeholder={tr("Why does this lesson need to be replaced?")}
               />
             </label>
           </fieldset>
           {error && (
             <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
-              {error}
+              {tr(error)}
             </p>
           )}
           {!review && (
             <Button disabled={busy || loading || !lessonId} type="submit">
-              {busy ? "Finding replacement…" : "Review replacement"}
+              {busy ? tr("Finding replacement…") : tr("Review replacement")}
             </Button>
           )}
         </form>
@@ -181,10 +190,10 @@ export function LessonCancellation({
             <ReplacementSummary preview={review} cohort={cohort} teachers={teachers} />
             <div className="flex gap-2">
               <Button disabled={busy} onClick={save}>
-                {busy ? "Saving…" : "Cancel lesson and add replacement"}
+                {busy ? tr("Saving…") : tr("Cancel lesson and add replacement")}
               </Button>
               <Button variant="outline" disabled={busy} onClick={() => setReview(null)}>
-                Back
+                {tr("Back")}
               </Button>
             </div>
           </>

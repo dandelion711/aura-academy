@@ -1,3 +1,4 @@
+import { usePortalI18n } from "@/i18n/PortalI18n";
 import { localDateKey } from "@/lib/course-platform/portal-adapter";
 import { useMemo, useState } from "react";
 import {
@@ -54,8 +55,8 @@ const statusMeta: Record<
   },
 };
 
-function formatLessonDate(value: string) {
-  return new Intl.DateTimeFormat("en-GB", {
+function formatLessonDate(intlLocale: string, value: string) {
+  return new Intl.DateTimeFormat(intlLocale, {
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -79,6 +80,8 @@ export function HomeworkTracker({
   onChange: (recordIds: string[], status: HomeworkStatus) => Promise<void>;
   embedded?: boolean;
 }) {
+  const { tr, intlLocale, count } = usePortalI18n();
+
   const lessonGroups = useMemo(() => {
     const groups = new Map<string, HomeworkRecord[]>();
     records
@@ -110,16 +113,16 @@ export function HomeworkTracker({
       await onChange(recordIds, status);
       if (successMessage) toast.success(successMessage);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not update homework");
+      toast.error(tr(error instanceof Error ? error.message : tr("Could not update homework")));
     }
   };
 
   if (!lessonGroups.length) {
     return (
       <Panel>
-        <p className="text-sm font-semibold">No scheduled lessons yet</p>
+        <p className="text-sm font-semibold">{tr("No scheduled lessons yet")}</p>
         <p className="mt-2 text-sm text-slate-500">
-          Homework registers are created automatically as lessons appear on the schedule.
+          {tr("Homework registers are created automatically as lessons appear on the schedule.")}
         </p>
       </Panel>
     );
@@ -130,14 +133,15 @@ export function HomeworkTracker({
       {!embedded && (
         <div className="mb-7">
           <p className="text-[11px] font-semibold uppercase tracking-[0.19em] text-sky-700">
-            Lesson follow-through
+            {tr("Lesson follow-through")}
           </p>
           <h1 className="mt-2 font-serif text-3xl font-light tracking-tight text-slate-900 sm:text-4xl">
-            Homework tracker
+            {tr("Homework tracker")}
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-            A register is created from every scheduled lesson. Upcoming lessons are shown as
-            scheduled. Record completion exceptions after class.
+            {tr(
+              "A register is created from every scheduled lesson. Upcoming lessons are shown as scheduled. Record completion exceptions after class.",
+            )}
           </p>
         </div>
       )}
@@ -147,7 +151,7 @@ export function HomeworkTracker({
           {!embedded && (
             <div className="mb-5 border-b border-slate-100 pb-5">
               <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Class
+                {tr("Class")}
               </p>
               <Popover open={classPickerOpen} onOpenChange={setClassPickerOpen}>
                 <PopoverTrigger asChild>
@@ -158,7 +162,7 @@ export function HomeworkTracker({
                     aria-expanded={classPickerOpen}
                     className="h-11 w-full justify-between rounded-xl bg-white px-4 font-normal"
                   >
-                    <span className="truncate">{activeClass?.name ?? "Choose a class"}</span>
+                    <span className="truncate">{activeClass?.name ?? tr("Choose a class")}</span>
                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 text-slate-400" />
                   </Button>
                 </PopoverTrigger>
@@ -167,9 +171,9 @@ export function HomeworkTracker({
                   className="w-[var(--radix-popover-trigger-width)] p-0"
                 >
                   <Command>
-                    <CommandInput placeholder="Search every class…" />
+                    <CommandInput placeholder={tr("Search every class…")} />
                     <CommandList>
-                      <CommandEmpty>No class found.</CommandEmpty>
+                      <CommandEmpty>{tr("No class found.")}</CommandEmpty>
                       <CommandGroup>
                         {classes.map((classRecord) => (
                           <CommandItem
@@ -197,9 +201,9 @@ export function HomeworkTracker({
             </div>
           )}
           <div className="mb-5">
-            <p className="text-sm font-semibold">Homework calendar</p>
+            <p className="text-sm font-semibold">{tr("Homework calendar")}</p>
             <p className="mt-1 text-xs text-slate-400">
-              Select a lesson day to review completion and record exceptions.
+              {tr("Select a lesson day to review completion and record exceptions.")}
             </p>
           </div>
           <AttendanceCalendar
@@ -215,7 +219,10 @@ export function HomeworkTracker({
                     : group.some((item) => item.status === "incomplete" || item.status === "poor")
                       ? "incomplete"
                       : "complete",
-              label: `${group[0].subjectName} · ${group.filter((item) => item.status !== "completed").length} exceptions`,
+              label: tr("{value0} · Exceptions: {value1}", {
+                value0: group[0].subjectName,
+                value1: group.filter((item) => item.status !== "completed").length,
+              }),
             }))}
             onDateSelect={(date) => {
               const dayGroups = visibleLessonGroups.filter(
@@ -238,7 +245,7 @@ export function HomeworkTracker({
                     className={`rounded-full px-3 py-2 text-[10px] font-semibold transition ${selectedLessonId === group[0].lessonId ? "bg-[#173c5a] text-white" : "bg-slate-100 text-slate-500"}`}
                   >
                     {group[0].subjectName} ·{" "}
-                    {new Date(group[0].startsAt).toLocaleTimeString("en-GB", {
+                    {new Date(group[0].startsAt).toLocaleTimeString(intlLocale, {
                       hour: "2-digit",
                       minute: "2-digit",
                     })}
@@ -250,8 +257,8 @@ export function HomeworkTracker({
               <div>
                 <p className="text-sm font-semibold">{selected[0].subjectName}</p>
                 <p className="mt-1 text-xs text-slate-400">
-                  {selected[0].className} · {formatLessonDate(selected[0].startsAt)} ·{" "}
-                  {selected.length} students
+                  {selected[0].className} · {tr(formatLessonDate(intlLocale, selected[0].startsAt))}{" "}
+                  · {count("students", selected.length)}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -267,7 +274,7 @@ export function HomeworkTracker({
                   }}
                   className="rounded-full"
                 >
-                  <Check className="mr-1 h-4 w-4" /> All completed
+                  <Check className="mr-1 h-4 w-4" /> {tr("All completed")}
                 </Button>
                 <Button
                   type="button"
@@ -281,7 +288,7 @@ export function HomeworkTracker({
                   }}
                   className="rounded-full"
                 >
-                  <MinusCircle className="mr-1 h-4 w-4" /> No homework
+                  <MinusCircle className="mr-1 h-4 w-4" /> {tr("No homework")}
                 </Button>
               </div>
             </div>
@@ -303,7 +310,7 @@ export function HomeworkTracker({
                       <p className="truncate text-sm font-medium">{record.studentName}</p>
                       <p className="mt-0.5 text-[11px] text-slate-400">
                         {Date.parse(record.startsAt) > Date.now()
-                          ? "Scheduled"
+                          ? tr("Scheduled")
                           : statusMeta[record.status].label}
                       </p>
                     </div>
@@ -319,7 +326,7 @@ export function HomeworkTracker({
                           onClick={() => void updateStatus([record.id], status)}
                           className={`rounded-lg px-2.5 py-2 text-[10px] font-semibold transition-colors ${record.status === status ? option.style : "text-slate-500 hover:bg-white/70"}`}
                         >
-                          {option.shortLabel}
+                          {tr(option.shortLabel)}
                         </button>
                       );
                     })}
@@ -331,9 +338,9 @@ export function HomeworkTracker({
         ) : (
           <Panel className="flex min-h-64 items-center justify-center text-center">
             <div>
-              <p className="text-sm font-semibold">Choose a lesson</p>
+              <p className="text-sm font-semibold">{tr("Choose a lesson")}</p>
               <p className="mt-2 text-xs text-slate-400">
-                Select a date on the calendar to update homework exceptions.
+                {tr("Select a date on the calendar to update homework exceptions.")}
               </p>
             </div>
           </Panel>
@@ -344,6 +351,8 @@ export function HomeworkTracker({
 }
 
 export function StudentHomeworkHistory({ records }: { records: HomeworkRecord[] }) {
+  const { tr, intlLocale } = usePortalI18n();
+
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const visible = [...records].sort(
     (a, b) => new Date(b.startsAt).getTime() - new Date(a.startsAt).getTime(),
@@ -364,20 +373,20 @@ export function StudentHomeworkHistory({ records }: { records: HomeworkRecord[] 
     <>
       <div className="mb-7">
         <p className="text-[11px] font-semibold uppercase tracking-[0.19em] text-sky-700">
-          Learning habits
+          {tr("Learning habits")}
         </p>
         <h1 className="mt-2 font-serif text-3xl font-light tracking-tight text-slate-900 sm:text-4xl">
-          Homework history
+          {tr("Homework history")}
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-          Nothing to upload or hunt for. This is your lesson-by-lesson completion record.
+          {tr("Nothing to upload or hunt for. This is your lesson-by-lesson completion record.")}
         </p>
       </div>
       <div className="mb-5 grid gap-5 lg:grid-cols-[1.2fr_.8fr]">
         <Panel>
-          <p className="mb-1 text-sm font-semibold">Homework calendar</p>
+          <p className="mb-1 text-sm font-semibold">{tr("Homework calendar")}</p>
           <p className="mb-5 text-xs text-slate-400">
-            Select a lesson day to review homework across every subject.
+            {tr("Select a lesson day to review homework across every subject.")}
           </p>
           <AttendanceCalendar
             mode="homework"
@@ -395,8 +404,8 @@ export function StudentHomeworkHistory({ records }: { records: HomeworkRecord[] 
                       : "complete",
               label: `${record.subjectName} · ${
                 Date.parse(record.startsAt) > Date.now()
-                  ? "Scheduled"
-                  : statusMeta[record.status].label
+                  ? tr("Scheduled")
+                  : tr(statusMeta[record.status].label)
               }`,
             }))}
           />
@@ -408,22 +417,23 @@ export function StudentHomeworkHistory({ records }: { records: HomeworkRecord[] 
                 <button
                   type="button"
                   onClick={() => setSelectedDate(null)}
-                  aria-label="Back to homework summary"
-                  title="Back to homework summary"
+                  aria-label={tr("Back to homework summary")}
+                  title={tr("Back to homework summary")}
                   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/70 text-slate-600 transition hover:bg-white hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 </button>
                 <div>
                   <p className="font-serif text-xl text-slate-900">
-                    {new Date(`${selectedDate}T12:00:00`).toLocaleDateString("en-GB", {
+                    {new Date(`${selectedDate}T12:00:00`).toLocaleDateString(intlLocale, {
                       weekday: "long",
                       day: "numeric",
                       month: "long",
                     })}
                   </p>
                   <p className="mt-0.5 text-xs text-slate-400">
-                    {selectedRecords.length} subject{selectedRecords.length === 1 ? "" : "s"}
+                    {selectedRecords.length} {tr("subject")}
+                    {selectedRecords.length === 1 ? "" : "s"}
                   </p>
                 </div>
               </div>
@@ -432,7 +442,7 @@ export function StudentHomeworkHistory({ records }: { records: HomeworkRecord[] 
                   const meta =
                     Date.parse(record.startsAt) > Date.now()
                       ? {
-                          label: "Scheduled",
+                          label: tr("Scheduled"),
                           icon: BookOpenCheck,
                           style: "bg-sky-50 text-sky-700",
                         }
@@ -445,7 +455,7 @@ export function StudentHomeworkHistory({ records }: { records: HomeworkRecord[] 
                       <div>
                         <p className="text-sm font-semibold text-slate-800">{record.subjectName}</p>
                         <p className="mt-1 text-xs text-slate-400">
-                          {new Date(record.startsAt).toLocaleTimeString("en-GB", {
+                          {new Date(record.startsAt).toLocaleTimeString(intlLocale, {
                             hour: "2-digit",
                             minute: "2-digit",
                           })}
@@ -456,7 +466,7 @@ export function StudentHomeworkHistory({ records }: { records: HomeworkRecord[] 
                       <span
                         className={`shrink-0 rounded-full px-3 py-1 text-[10px] font-semibold ${meta.style}`}
                       >
-                        {meta.label}
+                        {tr(meta.label)}
                       </span>
                     </div>
                   );
@@ -466,18 +476,21 @@ export function StudentHomeworkHistory({ records }: { records: HomeworkRecord[] 
           ) : (
             <div className="flex h-full min-h-64 flex-col justify-center">
               <BookOpenCheck className="h-5 w-5 text-sky-200" />
-              <p className="mt-5 text-xs uppercase tracking-wider text-sky-200">Completion rate</p>
+              <p className="mt-5 text-xs uppercase tracking-wider text-sky-200">
+                {tr("Completion rate")}
+              </p>
               <p className="mt-3 font-serif text-4xl text-white">{completionRate}%</p>
               <p className="mt-2 text-xs text-slate-300">
-                Across {assigned} lesson{assigned === 1 ? "" : "s"} with homework
+                {tr("Across")} {assigned} {tr("lesson")}
+                {assigned === 1 ? "" : "s"} {tr("with homework")}
               </p>
             </div>
           )}
         </Panel>
       </div>
       <ExpandableDataSection
-        title="Recent lessons"
-        description="Homework completion history"
+        title={tr("Recent lessons")}
+        description={tr("Homework completion history")}
         total={visible.length}
         initialCount={5}
         renderContent={(visibleCount) => (
@@ -485,7 +498,7 @@ export function StudentHomeworkHistory({ records }: { records: HomeworkRecord[] 
             {visible.slice(0, visibleCount).map((record) => {
               const meta =
                 Date.parse(record.startsAt) > Date.now()
-                  ? { label: "Scheduled", icon: BookOpenCheck, style: "bg-sky-50 text-sky-700" }
+                  ? { label: tr("Scheduled"), icon: BookOpenCheck, style: "bg-sky-50 text-sky-700" }
                   : statusMeta[record.status];
               const Icon = meta.icon;
               return (
@@ -501,13 +514,13 @@ export function StudentHomeworkHistory({ records }: { records: HomeworkRecord[] 
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{record.className}</p>
                     <p className="mt-0.5 text-xs text-slate-400">
-                      {formatLessonDate(record.startsAt)}
+                      {tr(formatLessonDate(intlLocale, record.startsAt))}
                     </p>
                   </div>
                   <span
                     className={`rounded-full px-3 py-1 text-[10px] font-semibold ${meta.style}`}
                   >
-                    {meta.label}
+                    {tr(meta.label)}
                   </span>
                 </div>
               );

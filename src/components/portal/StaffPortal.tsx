@@ -1,3 +1,4 @@
+import { usePortalI18n } from "@/i18n/PortalI18n";
 import {
   applyCourses,
   loadCourses,
@@ -55,7 +56,6 @@ import {
   demoMonthlyClasswork,
   demoStudents,
   demoTeachers,
-  classScheduleLabel,
   classScheduleSlots,
   classTeachingAssignments,
   type AttendanceStatus,
@@ -232,6 +232,8 @@ function Metric({
   tone: string;
   onClick?: () => void;
 }) {
+  const { tr } = usePortalI18n();
+
   const content = (
     <Panel
       className={onClick ? "h-full transition hover:-translate-y-0.5 hover:shadow-lg" : "h-full"}
@@ -243,7 +245,7 @@ function Metric({
         <BarChart3 className="h-4 w-4 text-slate-300" />
       </div>
       <p className="mt-6 text-3xl font-light text-slate-900">{value}</p>
-      <p className="mt-1 text-sm text-slate-500">{label}</p>
+      <p className="mt-1 text-sm text-slate-500">{tr(label)}</p>
       <p className="mt-3 text-[11px] text-emerald-600">{note}</p>
     </Panel>
   );
@@ -281,6 +283,8 @@ function Overview({
   navigate: (id: string) => void;
   openClass: (item: ClassRecord, tab?: string) => void;
 }) {
+  const { tr, intlLocale, count, scheduleLabel } = usePortalI18n();
+
   const { user } = useAuth();
   const [openAttention, setOpenAttention] = useState("");
   const [attentionVisible, setAttentionVisible] = useState<Record<string, number>>({});
@@ -299,7 +303,7 @@ function Overview({
             id: l.id,
             subjectId: portalId(courseSnapshot, `${l.courseId}/${l.subjectId}`),
             dayOfWeek: today.getDay(),
-            startTime: new Date(l.startsAt).toLocaleTimeString("en-GB", {
+            startTime: new Date(l.startsAt).toLocaleTimeString(intlLocale, {
               hour: "2-digit",
               minute: "2-digit",
             }),
@@ -328,7 +332,13 @@ function Overview({
         Date.parse(record.startsAt) + record.durationMinutes * 60_000 <= Date.now(),
     );
     return classRecords.length
-      ? [{ classRecord, count: classRecords.length, meta: `${classRecords.length} unmarked` }]
+      ? [
+          {
+            classRecord,
+            count: classRecords.length,
+            meta: tr("{value0} unmarked", { value0: classRecords.length }),
+          },
+        ]
       : [];
   });
   const performanceAttention = classes.flatMap((classRecord) => {
@@ -356,12 +366,14 @@ function Overview({
             ),
         ),
       ).length;
-    return missing ? [{ classRecord, count: missing, meta: `${missing} missing` }] : [];
+    return missing
+      ? [{ classRecord, count: missing, meta: tr("{value0} missing", { value0: missing }) }]
+      : [];
   });
   const attentionItems = [
     {
       id: "attendance",
-      label: "Attendance",
+      label: tr("Attendance"),
       count: attendanceAttention.reduce((sum, item) => sum + item.count, 0),
       tone: "bg-amber-400",
       rows: attendanceAttention,
@@ -369,7 +381,7 @@ function Overview({
     },
     {
       id: "performance",
-      label: "Performance",
+      label: tr("Performance"),
       count: performanceAttention.reduce((sum, item) => sum + item.count, 0),
       tone: "bg-violet-400",
       rows: performanceAttention,
@@ -379,19 +391,19 @@ function Overview({
   return (
     <>
       <PageHeader
-        eyebrow={`${role === "admin" ? "School" : "Teaching"} workspace`}
-        title={`Good afternoon, ${user?.name.split(" ")[0]}.`}
+        eyebrow={tr("{value0} workspace", { value0: role === "admin" ? "School" : "Teaching" })}
+        title={tr("Good afternoon, {value0}.", { value0: user?.name.split(" ")[0] })}
         body={
           role === "admin"
-            ? "A clear view of Aura’s people, classes, and daily operations."
-            : "Your classes are in good shape. Here’s what needs your attention today."
+            ? tr("A clear view of Aura’s people, classes, and daily operations.")
+            : tr("Your classes are in good shape. Here’s what needs your attention today.")
         }
       />
       <Panel className="mb-5">
         <div className="mb-4 flex items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-semibold text-slate-800">Your classes</p>
-            <p className="mt-1 text-xs text-slate-400">Nearest scheduled lessons first</p>
+            <p className="text-sm font-semibold text-slate-800">{tr("Your classes")}</p>
+            <p className="mt-1 text-xs text-slate-400">{tr("Nearest scheduled lessons first")}</p>
           </div>
           <Button
             variant="outline"
@@ -400,11 +412,13 @@ function Overview({
           >
             {role === "admin" ? (
               <>
-                <Plus className="mr-1 h-4 w-4" /> Manage classes
+                <Plus className="mr-1 h-4 w-4" />
+                {tr("Manage classes")}
               </>
             ) : (
               <>
-                <CalendarDays className="mr-1 h-4 w-4" /> Full schedule
+                <CalendarDays className="mr-1 h-4 w-4" />
+                {tr("Full schedule")}
               </>
             )}
           </Button>
@@ -423,7 +437,7 @@ function Overview({
                   {item.name}
                 </span>
                 <span className="mt-1 block truncate text-xs text-slate-400">
-                  {classScheduleLabel(item)}
+                  {scheduleLabel(item)}
                 </span>
               </span>
               <ChevronRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-sky-600" />
@@ -438,7 +452,7 @@ function Overview({
               onClick={() => setVisibleClassCount((count) => Math.min(count + 4, classes.length))}
               className="rounded-full bg-white/70"
             >
-              Load more · {relevantClasses.length - visibleClassCount} remaining
+              {tr("Load more ·")} {relevantClasses.length - visibleClassCount} {tr("remaining")}
             </Button>
           </div>
         )}
@@ -447,12 +461,15 @@ function Overview({
         <Panel className="!bg-[#173c5a] text-white">
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-xs uppercase tracking-wider text-sky-200">Today’s teaching plan</p>
+              <p className="text-xs uppercase tracking-wider text-sky-200">
+                {tr("Today’s teaching plan")}
+              </p>
               <h2 className="mt-3 font-serif text-3xl font-light">
-                {todaysClasses.length} {todaysClasses.length === 1 ? "class" : "classes"} today
+                {todaysClasses.length} {todaysClasses.length === 1 ? "class" : "classes"}{" "}
+                {tr("today")}
               </h2>
               <p className="mt-2 text-sm text-slate-300">
-                {today.toLocaleDateString("en-GB", {
+                {today.toLocaleDateString(intlLocale, {
                   weekday: "long",
                   month: "long",
                   day: "numeric",
@@ -478,7 +495,8 @@ function Overview({
                       {classRecord.name}
                     </span>
                     <span className="mt-0.5 block text-xs text-sky-200">
-                      {classRecord.studentIds.length} students · {slot.durationMinutes} min
+                      {count("students", classRecord.studentIds.length)} · {slot.durationMinutes}{" "}
+                      {tr("min")}
                     </span>
                   </span>
                   <ChevronRight className="h-4 w-4 text-sky-200 transition group-hover:translate-x-0.5" />
@@ -486,7 +504,7 @@ function Overview({
               ))
             ) : (
               <div className="rounded-2xl bg-white/10 p-4 text-sm text-slate-300">
-                No classes are scheduled today. Use the time for planning or grading.
+                {tr("No classes are scheduled today. Use the time for planning or grading.")}
               </div>
             )}
           </div>
@@ -495,7 +513,7 @@ function Overview({
           <Panel>
             <div className="flex items-center justify-between">
               <p className="font-sans text-sm font-semibold leading-5 text-slate-800">
-                Needs attention
+                {tr("Needs attention")}
               </p>
               {attentionItems.length > 0 && (
                 <span className="rounded-full bg-red-100 px-2.5 py-1 text-[10px] font-semibold text-red-700">
@@ -520,7 +538,7 @@ function Overview({
                     <AccordionTrigger className="gap-3 py-3 font-sans text-sm font-medium leading-5 text-slate-700 hover:no-underline">
                       <span className="flex min-w-0 items-center gap-3">
                         <span className={`h-2 w-2 shrink-0 rounded-full ${item.tone}`} />
-                        <span>{item.label}</span>
+                        <span>{tr(item.label)}</span>
                         <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
                           {item.count}
                         </span>
@@ -544,7 +562,9 @@ function Overview({
                                   {row.meta}
                                 </span>
                               </span>
-                              <span className="text-[10px] font-semibold text-sky-700">Open →</span>
+                              <span className="text-[10px] font-semibold text-sky-700">
+                                {tr("Open →")}
+                              </span>
                             </button>
                           ))}
                           {(attentionVisible[item.id] ?? 3) < item.rows.length && (
@@ -561,7 +581,8 @@ function Overview({
                               }
                               className="w-full rounded-xl px-3 py-2 text-center text-[10px] font-semibold text-sky-700 transition hover:bg-white/60"
                             >
-                              Load more · {item.rows.length - (attentionVisible[item.id] ?? 3)}
+                              {tr("Load more ·")}{" "}
+                              {item.rows.length - (attentionVisible[item.id] ?? 3)}
                             </button>
                           )}
                         </div>
@@ -573,7 +594,7 @@ function Overview({
             ) : (
               <div className="mt-4 flex items-center gap-3 rounded-2xl bg-emerald-50/80 p-4 text-emerald-700">
                 <CheckCircle2 className="h-5 w-5" />
-                <span className="font-sans text-sm font-medium">Everything is done</span>
+                <span className="font-sans text-sm font-medium">{tr("Everything is done")}</span>
               </div>
             )}
           </Panel>
@@ -583,14 +604,14 @@ function Overview({
                 <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-orange-100 text-orange-700">
                   <Megaphone className="h-4 w-4" />
                 </span>
-                <p className="text-sm font-semibold text-slate-800">Announcements</p>
+                <p className="text-sm font-semibold text-slate-800">{tr("Announcements")}</p>
               </div>
               <button
                 type="button"
                 onClick={() => navigate("announcements")}
                 className="text-[11px] font-semibold text-sky-700"
               >
-                View all →
+                {tr("View all →")}
               </button>
             </div>
             <div className="mt-4 space-y-2">
@@ -610,8 +631,8 @@ function Overview({
                         {announcement.title}
                       </span>
                       <span className="mt-0.5 block text-[10px] text-slate-400">
-                        {announcement.audience === "students" ? "Students" : "Staff"} ·{" "}
-                        {new Date(announcement.createdAt).toLocaleDateString("en-GB", {
+                        {announcement.audience === "students" ? tr("Students") : tr("Staff")} ·{" "}
+                        {new Date(announcement.createdAt).toLocaleDateString(intlLocale, {
                           month: "short",
                           day: "numeric",
                         })}
@@ -621,7 +642,7 @@ function Overview({
                 ))
               ) : (
                 <p className="rounded-2xl bg-white/60 p-4 text-xs text-slate-400">
-                  No announcements yet.
+                  {tr("No announcements yet.")}
                 </p>
               )}
             </div>
@@ -639,14 +660,14 @@ function Overview({
                 <ChevronRight className="h-4 w-4 text-slate-300" />
               </div>
               <p className="mt-5 text-sm font-semibold">
-                {role === "admin" ? "Payments & billing" : "Your lesson earnings"}
+                {role === "admin" ? tr("Payments & billing") : tr("Your lesson earnings")}
               </p>
               <p className="mt-1 text-xs text-slate-400">
                 {role === "admin"
-                  ? "Teacher payroll and student billing controls"
+                  ? tr("Teacher payroll and student billing controls")
                   : courseSnapshot
-                    ? "View earnings, adjustments, and recorded payouts"
-                    : `${pendingPayment || "—"} awaiting payout`}
+                    ? tr("View earnings, adjustments, and recorded payouts")
+                    : tr("{value0} awaiting payout", { value0: pendingPayment || "—" })}
               </p>
             </Panel>
           </button>
@@ -665,6 +686,8 @@ function AccountDialog({
   initial?: StudentRecord | TeacherRecord;
   onSave: (value: { name: string; email: string; password: string }) => Promise<void>;
 }) {
+  const { tr } = usePortalI18n();
+
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -679,11 +702,17 @@ function AccountDialog({
       });
       setOpen(false);
       toast.success(
-        initial ? `${role === "student" ? "Student" : "Teacher"} updated` : "Account created",
-        { description: initial ? "Changes are now live." : "Login details are ready to share." },
+        initial
+          ? tr("{value0} updated", { value0: role === "student" ? "Student" : "Teacher" })
+          : tr("Account created"),
+        {
+          description: initial
+            ? tr("Changes are now live.")
+            : tr("Login details are ready to share."),
+        },
       );
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not save account");
+      toast.error(tr(error instanceof Error ? error.message : tr("Could not save account")));
     } finally {
       setSaving(false);
     }
@@ -697,28 +726,33 @@ function AccountDialog({
           </Button>
         ) : (
           <Button className="rounded-full bg-[#173c5a]">
-            <UserPlus className="mr-1 h-4 w-4" /> Add {role}
+            <UserPlus className="mr-1 h-4 w-4" /> {tr("Add")} {role}
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="rounded-[24px] sm:max-w-lg">
+      <DialogContent closeLabel={tr("Close")} className="rounded-[24px] sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="font-serif text-2xl font-normal">
-            {initial ? `Edit ${role}` : `Create ${role} account`}
+            {initial
+              ? tr("Edit {value0}", { value0: role })
+              : tr("Create {value0} account", { value0: role })}
           </DialogTitle>
           <DialogDescription>
             {initial
-              ? "Update account and profile information."
-              : `Create a secure login to share directly with the new ${role}. Cohort membership is managed inside each cohort.`}
+              ? tr("Update account and profile information.")
+              : tr(
+                  "Create a secure login to share directly with the new {value0}. Cohort membership is managed inside each cohort.",
+                  { value0: role },
+                )}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="mt-3 grid gap-4">
           <div className="space-y-2">
-            <Label>Full name</Label>
+            <Label>{tr("Full name")}</Label>
             <Input name="name" required defaultValue={initial?.name} className={fieldClass} />
           </div>
           <div className="space-y-2">
-            <Label>Email address</Label>
+            <Label>{tr("Email address")}</Label>
             <Input
               name="email"
               type="email"
@@ -728,7 +762,7 @@ function AccountDialog({
             />
           </div>
           <div className="space-y-2">
-            <Label>{initial ? "New password (optional)" : "Temporary password"}</Label>
+            <Label>{initial ? tr("New password (optional)") : tr("Temporary password")}</Label>
             <Input
               name="password"
               type="password"
@@ -736,18 +770,18 @@ function AccountDialog({
               required={!initial}
               minLength={8}
               placeholder={
-                initial ? "Leave blank to keep current password" : "At least 8 characters"
+                initial ? tr("Leave blank to keep current password") : tr("At least 8 characters")
               }
               className={fieldClass}
             />
             <p className="text-[11px] text-slate-400">
               {initial
-                ? "Only enter a password when you want to replace the current one."
-                : `The ${role} should change this after signing in.`}
+                ? tr("Only enter a password when you want to replace the current one.")
+                : tr("The {value0} should change this after signing in.", { value0: role })}
             </p>
           </div>
           <Button disabled={saving} className="mt-2 h-11 rounded-xl bg-[#173c5a]">
-            {saving ? "Saving…" : initial ? "Save changes" : "Create account"}
+            {saving ? tr("Saving…") : initial ? tr("Save changes") : tr("Create account")}
           </Button>
         </form>
       </DialogContent>
@@ -764,8 +798,10 @@ function AccountStatusButton({
   name: string;
   onToggle: () => Promise<void>;
 }) {
+  const { tr } = usePortalI18n();
+
   const [saving, setSaving] = useState(false);
-  const action = active ? "Deactivate" : "Activate";
+  const action = active ? tr("Deactivate") : tr("Activate");
 
   const toggle = async () => {
     setSaving(true);
@@ -774,7 +810,11 @@ function AccountStatusButton({
       toast.success(`${name} ${active ? "deactivated" : "activated"}`);
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : `Could not ${action.toLowerCase()} account`,
+        tr(
+          error instanceof Error
+            ? error.message
+            : tr("Could not {value0} account", { value0: action.toLowerCase() }),
+        ),
       );
     } finally {
       setSaving(false);
@@ -792,7 +832,7 @@ function AccountStatusButton({
       className={`rounded-xl ${active ? "text-slate-500 hover:bg-red-50 hover:text-red-700" : "text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800"}`}
     >
       {active ? <PowerOff className="mr-1.5 h-4 w-4" /> : <Power className="mr-1.5 h-4 w-4" />}
-      {saving ? "Saving…" : action}
+      {saving ? tr("Saving…") : action}
     </Button>
   );
 }
@@ -806,6 +846,8 @@ function DeleteAccountButton({
   name: string;
   onDelete: () => Promise<void>;
 }) {
+  const { tr } = usePortalI18n();
+
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -815,11 +857,16 @@ function DeleteAccountButton({
     try {
       await onDelete();
       setOpen(false);
-      toast.success(`${accountRole === "student" ? "Student" : "Teacher"} deleted`, {
-        description: `${name}'s login and account-owned records were permanently removed.`,
-      });
+      toast.success(
+        tr("{value0} deleted", { value0: accountRole === "student" ? "Student" : "Teacher" }),
+        {
+          description: tr("{value0}'s login and account-owned records were permanently removed.", {
+            value0: name,
+          }),
+        },
+      );
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not delete account");
+      toast.error(tr(error instanceof Error ? error.message : tr("Could not delete account")));
     } finally {
       setDeleting(false);
     }
@@ -832,7 +879,7 @@ function DeleteAccountButton({
           type="button"
           variant="ghost"
           size="icon"
-          aria-label={`Delete ${name}`}
+          aria-label={tr("Delete {value0}", { value0: name })}
           className="rounded-xl text-slate-400 hover:bg-red-50 hover:text-red-700"
         >
           <Trash2 className="h-4 w-4" />
@@ -841,23 +888,27 @@ function DeleteAccountButton({
       <AlertDialogContent className="rounded-[24px] sm:max-w-lg">
         <AlertDialogHeader>
           <AlertDialogTitle className="font-serif text-2xl font-normal">
-            Permanently delete {name}?
+            {tr("Permanently delete")} {name}?
           </AlertDialogTitle>
           <AlertDialogDescription className="leading-6">
             {accountRole === "student"
-              ? "This removes the student's login, cohort memberships, billing, attendance, homework, and performance records."
-              : "This removes the teacher's login, cohort memberships, and payment records. Shared lessons and announcements remain without an active author."}{" "}
-            This action cannot be undone.
+              ? tr(
+                  "This removes the student's login, cohort memberships, billing, attendance, homework, and performance records.",
+                )
+              : tr(
+                  "This removes the teacher's login, cohort memberships, and payment records. Shared lessons and announcements remain without an active author.",
+                )}{" "}
+            {tr("This action cannot be undone.")}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={deleting}>Keep account</AlertDialogCancel>
+          <AlertDialogCancel disabled={deleting}>{tr("Keep account")}</AlertDialogCancel>
           <AlertDialogAction
             disabled={deleting}
             onClick={remove}
             className="bg-red-600 text-white hover:bg-red-700"
           >
-            {deleting ? "Deleting…" : "Delete permanently"}
+            {deleting ? tr("Deleting…") : tr("Delete permanently")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -888,6 +939,8 @@ function StudentsView({
   ) => Promise<void>;
   onDelete: (item: StudentRecord) => Promise<void>;
 }) {
+  const { tr } = usePortalI18n();
+
   const [query, setQuery] = useState("");
   const filtered = students.filter((item) => {
     const cohortNames = item.cohortIds
@@ -898,18 +951,22 @@ function StudentsView({
   return (
     <>
       <PageHeader
-        eyebrow="People"
-        title="Students"
+        eyebrow={tr("People")}
+        title={tr("Students")}
         body={
           role === "admin"
-            ? "Create login accounts and edit student information. Cohort membership is managed inside each cohort."
-            : "Update learning profiles for students in your assigned classes. Login and enrollment are managed by administrators."
+            ? tr(
+                "Create login accounts and edit student information. Cohort membership is managed inside each cohort.",
+              )
+            : tr(
+                "Update learning profiles for students in your assigned classes. Login and enrollment are managed by administrators.",
+              )
         }
         action={role === "admin" ? <AccountDialog role="student" onSave={onCreate} /> : undefined}
       />
       <PaginatedDataSection
-        title="Student records"
-        description="Credentials, enrollment, billing coverage, and status"
+        title={tr("Student records")}
+        description={tr("Credentials, enrollment, billing coverage, and status")}
         total={filtered.length}
         initialCount={5}
         emptyLabel="No students match this search"
@@ -919,7 +976,7 @@ function StudentsView({
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search every student"
+              placeholder={tr("Search every student")}
               className="h-11 w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
             />
           </div>
@@ -930,11 +987,11 @@ function StudentsView({
               <table className="w-full min-w-[720px] text-left">
                 <thead>
                   <tr className="border-b border-slate-100 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                    <th className="pb-3">Student</th>
-                    <th className="pb-3">Cohorts</th>
-                    <th className="pb-3">Paid through</th>
-                    <th className="pb-3">Status</th>
-                    <th className="pb-3 text-right">Actions</th>
+                    <th className="pb-3">{tr("Student")}</th>
+                    <th className="pb-3">{tr("Cohorts")}</th>
+                    <th className="pb-3">{tr("Paid through")}</th>
+                    <th className="pb-3">{tr("Status")}</th>
+                    <th className="pb-3 text-right">{tr("Actions")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -960,14 +1017,14 @@ function StudentsView({
                               .map((id) => classes.find((item) => item.id === id)?.name)
                               .filter(Boolean)
                               .join(", ")
-                          : "Unassigned"}
+                          : tr("Unassigned")}
                       </td>
                       <td className="py-4 text-sm text-slate-600">{student.paidThrough}</td>
                       <td className="py-4">
                         <span
                           className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase ${student.status === "active" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}
                         >
-                          {student.status === "active" ? "Active" : "Inactive"}
+                          {student.status === "active" ? tr("Active") : tr("Inactive")}
                         </span>
                       </td>
                       <td className="py-4 text-right">
@@ -1032,6 +1089,8 @@ function TeachersView({
   ) => Promise<void>;
   onDelete: (item: TeacherRecord) => Promise<void>;
 }) {
+  const { tr, count } = usePortalI18n();
+
   const [query, setQuery] = useState("");
   const assignmentsForTeacher = (teacherId: string) =>
     classes.flatMap((classRecord) =>
@@ -1054,14 +1113,16 @@ function TeachersView({
   return (
     <>
       <PageHeader
-        eyebrow="Administration"
-        title="Teachers"
-        body="Create teacher logins and manage accounts. Cohort and subject assignments are managed inside each cohort."
+        eyebrow={tr("Administration")}
+        title={tr("Teachers")}
+        body={tr(
+          "Create teacher logins and manage accounts. Cohort and subject assignments are managed inside each cohort.",
+        )}
         action={<AccountDialog role="teacher" onSave={onCreate} />}
       />
       <PaginatedDataSection
-        title="Teacher records"
-        description="Accounts, expertise, and active class assignments"
+        title={tr("Teacher records")}
+        description={tr("Accounts, expertise, and active class assignments")}
         total={filtered.length}
         initialCount={5}
         emptyLabel="No teachers match this search"
@@ -1071,7 +1132,7 @@ function TeachersView({
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search every teacher"
+              placeholder={tr("Search every teacher")}
               className="h-11 w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
             />
           </div>
@@ -1127,23 +1188,23 @@ function TeachersView({
                       ))
                   ) : (
                     <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-400">
-                      No subject assignments yet
+                      {tr("No subject assignments yet")}
                     </p>
                   )}
                 </div>
                 <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4">
                   <span className="text-xs text-slate-500">
-                    {teacher.cohortIds.length} cohorts · {assignmentsForTeacher(teacher.id).length}{" "}
-                    subjects
+                    {count("classes", teacher.cohortIds.length)} ·{" "}
+                    {count("subjects", assignmentsForTeacher(teacher.id).length)}
                   </span>
                   <span
                     className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase ${teacher.status === "active" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}
                   >
                     {teacher.status === "active"
-                      ? "Active"
+                      ? tr("Active")
                       : teacher.status === "invited"
-                        ? "Invited"
-                        : "Inactive"}
+                        ? tr("Invited")
+                        : tr("Inactive")}
                   </span>
                 </div>
               </div>
@@ -1155,8 +1216,8 @@ function TeachersView({
   );
 }
 
-function lessonDate(value: string) {
-  return new Intl.DateTimeFormat("en-GB", {
+function lessonDate(intlLocale: string, value: string) {
+  return new Intl.DateTimeFormat(intlLocale, {
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -1173,6 +1234,8 @@ function StatusButtons({
   onChange: (status: AttendanceStatus) => void;
   saving: boolean;
 }) {
+  const { tr } = usePortalI18n();
+
   const options: AttendanceStatus[] = ["present", "late", "absent", "excused"];
   return (
     <div className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1">
@@ -1184,7 +1247,7 @@ function StatusButtons({
           onClick={() => onChange(option)}
           className={`rounded-lg px-2 py-2 text-[10px] font-semibold capitalize transition-colors disabled:cursor-wait disabled:opacity-60 ${status === option ? (option === "present" ? "bg-emerald-500 text-white" : option === "late" ? "bg-amber-400 text-white" : option === "absent" ? "bg-red-500 text-white" : "bg-sky-500 text-white") : "text-slate-500"}`}
         >
-          {option}
+          {tr(option)}
         </button>
       ))}
     </div>
@@ -1198,6 +1261,8 @@ function LessonRegister({
   records: LessonAttendanceRecord[];
   onSave: (lessonId: string, studentId: string, status: AttendanceStatus) => Promise<void>;
 }) {
+  const { tr, intlLocale, count } = usePortalI18n();
+
   const [statuses, setStatuses] = useState<Record<string, AttendanceStatus>>(
     () =>
       Object.fromEntries(
@@ -1212,7 +1277,9 @@ function LessonRegister({
     setSavingStudents((value) => new Set(value).add(record.studentId));
     try {
       await onSave(record.lessonId, record.studentId, status);
-      toast.success(`${record.studentName} marked ${status}`);
+      toast.success(
+        tr("{value0} marked {value1}", { value0: record.studentName, value1: tr(status) }),
+      );
     } catch (error) {
       setStatuses((value) => {
         if (value[record.studentId] !== status) return value;
@@ -1221,7 +1288,7 @@ function LessonRegister({
         else delete next[record.studentId];
         return next;
       });
-      toast.error(error instanceof Error ? error.message : "Could not save attendance");
+      toast.error(tr(error instanceof Error ? error.message : tr("Could not save attendance")));
     } finally {
       setSavingStudents((value) => {
         const next = new Set(value);
@@ -1236,12 +1303,13 @@ function LessonRegister({
         <div>
           <p className="text-sm font-semibold">{records[0].lessonTitle}</p>
           <p className="mt-1 text-xs text-slate-400">
-            {Date.parse(records[0].startsAt) > Date.now() ? "Scheduled · " : ""}
-            {lessonDate(records[0].startsAt)} · {records[0].level} · {records.length} students
+            {Date.parse(records[0].startsAt) > Date.now() ? tr("Scheduled · ") : ""}
+            {tr(lessonDate(intlLocale, records[0].startsAt))} · {records[0].level} ·{" "}
+            {count("students", records.length)}
           </p>
         </div>
         <p aria-live="polite" className="text-xs font-medium text-slate-400">
-          {savingStudents.size ? "Saving…" : "Status changes save automatically"}
+          {savingStudents.size ? tr("Saving…") : tr("Status changes save automatically")}
         </p>
       </div>
       {records.map((record) => (
@@ -1259,7 +1327,7 @@ function LessonRegister({
             <div>
               <p className="text-sm font-medium">{record.studentName}</p>
               <p className="text-xs text-slate-400">
-                {record.level} · {lessonDate(record.startsAt)}
+                {record.level} · {tr(lessonDate(intlLocale, record.startsAt))}
               </p>
             </div>
           </div>
@@ -1283,6 +1351,8 @@ function AttendanceManager({
   onSave: (lessonId: string, studentId: string, status: AttendanceStatus) => Promise<void>;
   embedded?: boolean;
 }) {
+  const { tr, intlLocale } = usePortalI18n();
+
   const lessonGroups = useMemo(() => {
     const groups = new Map<string, LessonAttendanceRecord[]>();
     records.forEach((record) =>
@@ -1302,18 +1372,18 @@ function AttendanceManager({
     <>
       {!embedded && (
         <PageHeader
-          eyebrow="Lesson history"
-          title="Attendance"
-          body="Select any lesson day to review its register and update every student."
+          eyebrow={tr("Lesson history")}
+          title={tr("Attendance")}
+          body={tr("Select any lesson day to review its register and update every student.")}
         />
       )}
       {lessonGroups.length ? (
         <div className="grid gap-5 xl:grid-cols-[.9fr_1.1fr]">
           <Panel className="h-fit">
             <div className="mb-5">
-              <p className="text-sm font-semibold">Register calendar</p>
+              <p className="text-sm font-semibold">{tr("Register calendar")}</p>
               <p className="mt-1 text-xs text-slate-400">
-                Blue dates are scheduled lessons. Amber dates still need marking.
+                {tr("Blue dates are scheduled lessons. Amber dates still need marking.")}
               </p>
             </div>
             <AttendanceCalendar
@@ -1351,7 +1421,7 @@ function AttendanceManager({
                         className={`rounded-full px-3 py-2 text-[10px] font-semibold transition ${selectedLesson === group[0].lessonId ? "bg-[#173c5a] text-white" : "bg-slate-100 text-slate-500"}`}
                       >
                         {group[0].className} ·{" "}
-                        {new Date(group[0].startsAt).toLocaleTimeString("en-GB", {
+                        {new Date(group[0].startsAt).toLocaleTimeString(intlLocale, {
                           hour: "2-digit",
                           minute: "2-digit",
                           timeZoneName: "short",
@@ -1366,9 +1436,9 @@ function AttendanceManager({
           ) : (
             <Panel className="flex min-h-64 items-center justify-center text-center">
               <div>
-                <p className="text-sm font-semibold">Choose a lesson</p>
+                <p className="text-sm font-semibold">{tr("Choose a lesson")}</p>
                 <p className="mt-2 text-xs text-slate-400">
-                  Select a date on the calendar to update attendance.
+                  {tr("Select a date on the calendar to update attendance.")}
                 </p>
               </div>
             </Panel>
@@ -1376,9 +1446,9 @@ function AttendanceManager({
         </div>
       ) : (
         <Panel>
-          <p className="text-sm font-semibold">No scheduled lessons yet</p>
+          <p className="text-sm font-semibold">{tr("No scheduled lessons yet")}</p>
           <p className="mt-2 text-sm text-slate-500">
-            Registers will appear automatically when a scheduled lesson has finished.
+            {tr("Registers will appear automatically when a scheduled lesson has finished.")}
           </p>
         </Panel>
       )}
@@ -1405,6 +1475,8 @@ function PerformanceWorkspace({
     submit: boolean,
   ) => Promise<void>;
 }) {
+  const { tr } = usePortalI18n();
+
   const [selectedClassId, setSelectedClassId] = useState(classes[0]?.id ?? "");
   const selectedClass =
     classes.find((classRecord) => classRecord.id === selectedClassId) ?? classes[0];
@@ -1415,9 +1487,9 @@ function PerformanceWorkspace({
   if (!selectedClass) {
     return (
       <Panel>
-        <p className="text-sm font-semibold">No classes available</p>
+        <p className="text-sm font-semibold">{tr("No classes available")}</p>
         <p className="mt-2 text-sm text-slate-500">
-          Performance records will appear after a class is assigned.
+          {tr("Performance records will appear after a class is assigned.")}
         </p>
       </Panel>
     );
@@ -1426,16 +1498,18 @@ function PerformanceWorkspace({
   return (
     <>
       <PageHeader
-        eyebrow="Academic progress"
-        title="Performance"
-        body="Move between classes, review every student, and update monthly classwork scores from one place."
+        eyebrow={tr("Academic progress")}
+        title={tr("Performance")}
+        body={tr(
+          "Move between classes, review every student, and update monthly classwork scores from one place.",
+        )}
       />
       <Panel className="mb-5">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
-            <p className="text-sm font-semibold">Choose a class</p>
+            <p className="text-sm font-semibold">{tr("Choose a class")}</p>
             <p className="mt-1 text-xs text-slate-400">
-              {classStudents.length} students in the selected class
+              {classStudents.length} {tr("students in the selected class")}
             </p>
           </div>
           <Select value={selectedClass.id} onValueChange={setSelectedClassId}>
@@ -1466,6 +1540,8 @@ function PerformanceWorkspace({
 }
 
 export function StaffPortal() {
+  const { tr, intlLocale } = usePortalI18n();
+
   const { user, demoMode } = useAuth();
   const role = user?.role === "admin" ? "admin" : "teacher";
   const { active, setActive } = usePortalLocation();
@@ -1587,13 +1663,13 @@ export function StaffPortal() {
       role === "admin"
         ? [
             baseNav[0],
-            { id: "classes", label: "Cohorts", icon: GraduationCap },
-            { id: "students", label: "Students", icon: Users },
-            { id: "teachers", label: "Teachers", icon: ShieldCheck },
+            { id: "classes", label: tr("Cohorts"), icon: GraduationCap },
+            { id: "students", label: tr("Students"), icon: Users },
+            { id: "teachers", label: tr("Teachers"), icon: ShieldCheck },
             ...baseNav.slice(2),
           ]
         : baseNav,
-    [role],
+    [role, tr],
   );
   const visibleClasses = useMemo(() => {
     if (role === "admin") return classes;
@@ -1747,7 +1823,7 @@ export function StaffPortal() {
           : item,
       ),
     );
-    toast.success("Subject removed from the active cohort plan");
+    toast.success(tr("Subject removed from the active cohort plan"));
   };
   const addCohortAssignment = async (
     classId: string,
@@ -1795,7 +1871,7 @@ export function StaffPortal() {
           : item,
       ),
     );
-    toast.success("Teaching assignment ended; its history is preserved");
+    toast.success(tr("Teaching assignment ended; its history is preserved"));
   };
   attendanceBatchSaveRef.current = async (marks) => {
     const { lessonId } = marks[0];
@@ -1805,12 +1881,12 @@ export function StaffPortal() {
       // Preview/apply already load authoritative state on the server. The local
       // snapshot is only needed to resolve stable lesson/course identities.
       const snapshot = courseSnapshotRef.current;
-      if (!snapshot) throw new Error("Refresh the portal to reload this lesson");
+      if (!snapshot) throw new Error(tr("Refresh the portal to reload this lesson"));
       const lesson = snapshot.state.sessions.find(
         (item) =>
           item.courseId === classRecord.engineId && snapshot.identities[item.id] === lessonId,
       );
-      if (!lesson) throw new Error("Refresh the portal to reload this lesson");
+      if (!lesson) throw new Error(tr("Refresh the portal to reload this lesson"));
       let commands = marks.map(({ studentId, status }) => ({
         id: crypto.randomUUID(),
         type: "session.attendance",
@@ -1942,7 +2018,7 @@ export function StaffPortal() {
         email: value.email,
         cohortIds: [],
         level: "—",
-        paidThrough: "Not set",
+        paidThrough: tr("Not set"),
         status: "active",
       },
     ]);
@@ -2152,7 +2228,7 @@ export function StaffPortal() {
         item.id === nextBilling.studentId
           ? {
               ...item,
-              paidThrough: item.cohortIds.length > 1 ? "By cohort" : nextBilling.paidThrough,
+              paidThrough: item.cohortIds.length > 1 ? tr("By cohort") : nextBilling.paidThrough,
             }
           : item,
       ),
@@ -2184,6 +2260,7 @@ export function StaffPortal() {
                     return earning.teacherId === teacher?.id;
                   })
                   .map((earning) => ({ amount: earning.amount, currency: earning.currency })),
+                intlLocale,
               )
         }
         attendanceRecords={visibleAttendanceRecords}
@@ -2326,9 +2403,9 @@ export function StaffPortal() {
             />
           ) : (
             <Panel>
-              <p className="text-sm font-semibold">No scheduled lessons yet</p>
+              <p className="text-sm font-semibold">{tr("No scheduled lessons yet")}</p>
               <p className="mt-2 text-sm text-slate-500">
-                Add weekly lessons and cohort dates to populate the attendance schedule.
+                {tr("Add weekly lessons and cohort dates to populate the attendance schedule.")}
               </p>
             </Panel>
           )
@@ -2368,14 +2445,14 @@ export function StaffPortal() {
       {loadError ? (
         <Panel>
           <p role="alert" className="text-sm text-red-700">
-            {loadError}
+            {tr(loadError)}
           </p>
           <Button className="mt-4" onClick={() => setRefreshVersion((v) => v + 1)}>
-            Retry
+            {tr("Retry")}
           </Button>
         </Panel>
       ) : portalLoading ? (
-        <p className="py-12 text-center text-sm text-slate-500">Loading your workspace…</p>
+        <p className="py-12 text-center text-sm text-slate-500">{tr("Loading your workspace…")}</p>
       ) : (
         content
       )}

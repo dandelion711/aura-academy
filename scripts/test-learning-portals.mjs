@@ -308,7 +308,7 @@ try {
       }
       if (view === "billing") {
         await page.getByRole("heading", { name: "Billing & payments" }).waitFor();
-        await page.getByRole("button", { name: /Tuition coverage/ }).click();
+        await page.getByRole("heading", { name: "Tuition coverage", exact: true }).waitFor();
         await page.getByRole("button", { name: /Payment history/ }).click();
         assert.ok((await page.locator("body").innerText()).includes("150.00"));
       }
@@ -316,11 +316,42 @@ try {
         await page.getByRole("heading", { name: "Payments & earnings" }).waitFor();
       await page.screenshot({ path: `${output}/${role}-${view}.png`, fullPage: true });
     }
+    // The same synthetic workflows must remain usable in Russian.
+    await page.getByRole("button", { name: "Language", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Русский" }).click();
+    await page.getByRole("button", { name: "Настройки аккаунта", exact: true }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("heading", { name: "Настройки аккаунта", exact: true })
+      .waitFor();
+    await page.getByRole("dialog").getByRole("button", { name: "Закрыть", exact: true }).click();
+    for (const view of ["overview", ...views, "notifications"]) {
+      await page.goto(`${origin}/portal?view=${view}`);
+      await page
+        .locator("main h1")
+        .first()
+        .filter({ hasText: /[А-Яа-я]/ })
+        .waitFor();
+      assert.equal(await page.locator("html").getAttribute("lang"), "ru-RU");
+      assert.equal(await page.evaluate(() => localStorage.getItem("gou-locale")), "ru");
+      assert.equal(await page.getByRole("button", { name: "Attendance", exact: true }).count(), 0);
+      await page.setViewportSize({ width: 390, height: 844 });
+      const dimensions = await page.evaluate(() => [
+        document.documentElement.scrollWidth,
+        innerWidth,
+      ]);
+      assert.ok(dimensions[0] <= dimensions[1] + 1, `${role}/${view} Russian mobile overflow`);
+      await page.screenshot({ path: `${output}/${role}-${view}-ru-mobile.png`, fullPage: true });
+      await page.setViewportSize({ width: 1440, height: 1050 });
+    }
+    await page.reload();
+    await page.getByRole("button", { name: "Язык", exact: true }).click();
+    await page.getByRole("menuitem", { name: "English", exact: true }).click();
+    assert.equal(await page.evaluate(() => localStorage.getItem("gou-locale")), "en");
     if (role === "teacher") {
       await page.goto(`${origin}/portal?view=attendance`);
       await page.getByRole("heading", { name: "Attendance", exact: true }).waitFor();
       const upcoming = state.sessions.find((l) => l.date === tomorrow);
-      const button = page.locator("button").filter({ has: page.locator("span") });
       // Calendar day buttons expose the localized day through their title.
       const days = await page
         .locator("button[title]")
@@ -328,8 +359,8 @@ try {
       const match = days.find((d) => d.title.includes("Speaking"));
       assert.ok(match, "Calendar contains actual engine lessons");
       await page
-        .locator("button[title]")
-        .filter({ hasText: String(new Date(`${tomorrow}T12:00Z`).getUTCDate()) })
+        .locator("button[title]:enabled")
+        .filter({ hasText: new RegExp(`^${new Date(`${tomorrow}T12:00Z`).getUTCDate()}$`) })
         .first()
         .click();
       await page.getByRole("button", { name: /^late$/i }).click();

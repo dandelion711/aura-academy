@@ -1,4 +1,4 @@
-export type Locale = "en" | "ru";
+export type { Locale } from "./locales";
 
 export const translations = {
   en: {

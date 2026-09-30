@@ -1,3 +1,5 @@
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { usePortalI18n } from "@/i18n/PortalI18n";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { Search, ArrowLeft, FileCheck2 } from "lucide-react";
@@ -8,6 +10,8 @@ import { labels, components, type Certificate } from "@/lib/certificates/domain"
 import { CertificateDocument } from "./CertificateDocument";
 
 export function VerificationSearch() {
+  const { tr } = usePortalI18n();
+
   const [serial, setSerial] = useState("");
   return (
     <form
@@ -20,11 +24,11 @@ export function VerificationSearch() {
       }}
     >
       <label className="sr-only" htmlFor="certificate-search">
-        Certificate serial number
+        {tr("Certificate serial number")}
       </label>
       <Input
         id="certificate-search"
-        placeholder="AB-ZHO-12345"
+        placeholder={tr("AB-ZHO-12345")}
         value={serial}
         onChange={(e) => setSerial(e.target.value)}
         maxLength={36}
@@ -32,12 +36,14 @@ export function VerificationSearch() {
         className="min-w-44 flex-1 bg-white font-mono"
       />
       <Button type="submit">
-        <Search size={16} /> Verify certificate
+        <Search size={16} /> {tr("Verify certificate")}
       </Button>
     </form>
   );
 }
 export function PublicVerification({ token }: { token: string }) {
+  const { tr } = usePortalI18n();
+
   const [certificate, setCertificate] = useState<Certificate | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -81,7 +87,7 @@ export function PublicVerification({ token }: { token: string }) {
         }),
       );
     } catch (e) {
-      setRequestError(e instanceof Error ? e.message : "Could not send request.");
+      setRequestError(e instanceof Error ? e.message : tr("Could not send request."));
     } finally {
       setSending(false);
     }
@@ -94,22 +100,26 @@ export function PublicVerification({ token }: { token: string }) {
             to="/certificates"
             className="mb-7 inline-flex items-center gap-2 text-sm text-slate-600"
           >
-            <ArrowLeft size={16} /> Certificate portal
+            <ArrowLeft size={16} /> {tr("Certificate portal")}
           </Link>
+          <div className="mb-4 flex justify-end">
+            <LanguageSwitcher />
+          </div>
           <VerificationSearch />
         </div>
         {loading ? (
-          <p role="status">Checking the academy register…</p>
+          <p role="status">{tr("Checking the academy register…")}</p>
         ) : error ? (
           <p role="alert" className="rounded-xl bg-red-50 p-5 text-red-800">
-            Verification is unavailable: {error}
+            {tr("Verification is unavailable:")} {tr(error)}
           </p>
         ) : !certificate ? (
           <section className="rounded-2xl bg-white p-8">
-            <h1 className="font-serif text-3xl">Certificate not found</h1>
+            <h1 className="font-serif text-3xl">{tr("Certificate not found")}</h1>
             <p className="mt-3 text-slate-500">
-              Check the serial number or contact the academy. This link does not identify a
-              published certificate.
+              {tr(
+                "Check the serial number or contact the academy. This link does not identify a published certificate.",
+              )}
             </p>
           </section>
         ) : (
@@ -119,23 +129,27 @@ export function PublicVerification({ token }: { token: string }) {
               <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 print:hidden">
                 <div className="flex items-center gap-3">
                   <FileCheck2 className="text-sky-700" />
-                  <h2 className="font-serif text-2xl">Request original examination papers</h2>
+                  <h2 className="font-serif text-2xl">
+                    {tr("Request original examination papers")}
+                  </h2>
                 </div>
                 <p className="mt-3 text-sm leading-6 text-slate-500">
-                  For employers and organizations. The academy reviews each request and contacts you
-                  at the email provided before sharing any papers.
+                  {tr(
+                    "For employers and organizations. The academy reviews each request and contacts you at the email provided before sharing any papers.",
+                  )}
                 </p>
                 {receipt ? (
                   <div role="status" className="mt-5 rounded-xl bg-emerald-50 p-5 text-emerald-900">
-                    <strong>Request received</strong>
+                    <strong>{tr("Request received")}</strong>
                     <p className="mt-2 text-sm">
-                      Keep this reference: {receipt}. The academy will review your request.
+                      {tr("Keep this reference:")} {receipt}
+                      {tr(". The academy will review your request.")}
                     </p>
                   </div>
                 ) : (
                   <form onSubmit={submit} className="mt-6 grid gap-4 sm:grid-cols-2">
                     <label className="text-sm">
-                      Your name
+                      {tr("Your name")}
                       <Input
                         name="name"
                         required
@@ -146,7 +160,7 @@ export function PublicVerification({ token }: { token: string }) {
                       />
                     </label>
                     <label className="text-sm">
-                      Organization
+                      {tr("Organization")}
                       <Input
                         name="organization"
                         required
@@ -157,7 +171,7 @@ export function PublicVerification({ token }: { token: string }) {
                       />
                     </label>
                     <label className="text-sm sm:col-span-2">
-                      Work email
+                      {tr("Work email")}
                       <Input
                         name="email"
                         type="email"
@@ -168,7 +182,7 @@ export function PublicVerification({ token }: { token: string }) {
                       />
                     </label>
                     <fieldset className="sm:col-span-2">
-                      <legend className="mb-3 text-sm">Requested records</legend>
+                      <legend className="mb-3 text-sm">{tr("Requested records")}</legend>
                       <div className="flex flex-wrap gap-5">
                         {components.map((k) => (
                           <label key={k} className="flex items-center gap-2 text-sm">
@@ -178,34 +192,37 @@ export function PublicVerification({ token }: { token: string }) {
                               value={k}
                               defaultChecked={k !== "performance"}
                             />
-                            {labels[k]}
+                            {tr(labels[k])}
                           </label>
                         ))}
                       </div>
                     </fieldset>
                     <label className="text-sm sm:col-span-2">
-                      Purpose of request
+                      {tr("Purpose of request")}
                       <textarea
                         name="purpose"
                         required
                         minLength={10}
                         maxLength={2000}
                         className="mt-2 block min-h-24 w-full rounded-lg border border-slate-200 p-3"
-                        placeholder="Explain the verification you need and your relationship to the certificate holder."
+                        placeholder={tr(
+                          "Explain the verification you need and your relationship to the certificate holder.",
+                        )}
                       />
                     </label>
                     <label className="flex items-start gap-2 text-xs text-slate-500 sm:col-span-2">
-                      <input type="checkbox" required className="mt-0.5" />I confirm I am authorized
-                      to request these records and agree that the academy may contact me about this
-                      request.
+                      <input type="checkbox" required className="mt-0.5" />
+                      {tr(
+                        "I confirm I am authorized to request these records and agree that the academy may contact me about this request.",
+                      )}
                     </label>
                     {requestError && (
                       <p role="alert" className="text-sm text-red-700 sm:col-span-2">
-                        {requestError}
+                        {tr(requestError)}
                       </p>
                     )}
                     <Button type="submit" disabled={sending} className="w-fit">
-                      {sending ? "Submitting…" : "Submit request"}
+                      {sending ? tr("Submitting…") : tr("Submit request")}
                     </Button>
                   </form>
                 )}

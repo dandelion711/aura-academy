@@ -76,8 +76,8 @@ export type ManualPrice = {
   currency: string;
 };
 
-export function formatManualPrice(price: ManualPrice) {
-  const amount = new Intl.NumberFormat("en-US", {
+export function formatManualPrice(price: ManualPrice, locale = "en-US") {
+  const amount = new Intl.NumberFormat(locale, {
     maximumFractionDigits: 2,
   }).format(price.amount);
   return [price.currency.trim(), amount].filter(Boolean).join(" ");
@@ -96,7 +96,7 @@ export function parseManualPrice(value: string): ManualPrice | null {
   return { amount, currency };
 }
 
-export function formatPriceTotals(prices: ManualPrice[]) {
+export function formatPriceTotals(prices: ManualPrice[], locale = "en-US") {
   const totals = new Map<string, { amount: number; currency: string }>();
   prices.forEach(({ amount, currency }) => {
     const label = currency.trim();
@@ -107,7 +107,7 @@ export function formatPriceTotals(prices: ManualPrice[]) {
       currency: current?.currency ?? label,
     });
   });
-  return [...totals.values()].map(formatManualPrice).join(" · ");
+  return [...totals.values()].map((price) => formatManualPrice(price, locale)).join(" · ");
 }
 
 const pad = (value: number) => String(value).padStart(2, "0");

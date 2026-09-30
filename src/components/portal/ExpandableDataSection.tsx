@@ -1,3 +1,4 @@
+import { usePortalI18n } from "@/i18n/PortalI18n";
 import { useEffect, useState, type ReactNode } from "react";
 import { ChevronDown, Database, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,8 @@ export function ExpandableDataSection({
   renderContent: (visibleCount: number) => ReactNode;
   className?: string;
 }) {
+  const { tr } = usePortalI18n();
+
   const [open, setOpen] = useState(false);
   const [visibleCount, setVisibleCount] = useState(initialCount);
   const shown = Math.min(visibleCount, total);
@@ -68,14 +71,14 @@ export function ExpandableDataSection({
                       onClick={() => setVisibleCount((count) => Math.min(count + pageSize, total))}
                       className="rounded-full bg-white/70"
                     >
-                      <LoaderCircle className="mr-2 h-4 w-4" /> Load more · {total - shown}{" "}
-                      remaining
+                      <LoaderCircle className="mr-2 h-4 w-4" /> {tr("Load more ·")} {total - shown}{" "}
+                      {tr("remaining")}
                     </Button>
                   </div>
                 )}
               </>
             ) : (
-              <p className="py-8 text-center text-sm text-slate-400">{emptyLabel}</p>
+              <p className="py-8 text-center text-sm text-slate-400">{tr(emptyLabel)}</p>
             )}
           </div>
         )}
@@ -105,6 +108,8 @@ export function PaginatedDataSection({
   renderContent: (visibleCount: number) => ReactNode;
   className?: string;
 }) {
+  const { tr } = usePortalI18n();
+
   const [visibleCount, setVisibleCount] = useState(initialCount);
   const shown = Math.min(visibleCount, total);
 
@@ -137,13 +142,14 @@ export function PaginatedDataSection({
                   onClick={() => setVisibleCount((count) => Math.min(count + pageSize, total))}
                   className="rounded-full bg-white/70"
                 >
-                  <LoaderCircle className="mr-2 h-4 w-4" /> Load more · {total - shown} remaining
+                  <LoaderCircle className="mr-2 h-4 w-4" /> {tr("Load more ·")} {total - shown}{" "}
+                  {tr("remaining")}
                 </Button>
               </div>
             )}
           </>
         ) : (
-          <p className="py-8 text-center text-sm text-slate-400">{emptyLabel}</p>
+          <p className="py-8 text-center text-sm text-slate-400">{tr(emptyLabel)}</p>
         )}
       </div>
     </section>

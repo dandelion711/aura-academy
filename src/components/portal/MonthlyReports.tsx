@@ -1,3 +1,4 @@
+import { usePortalI18n } from "@/i18n/PortalI18n";
 import { notificationErrorMessage } from "@/lib/notification-schema";
 import { useEffect, useState } from "react";
 import { ArrowLeft, FileCheck2 } from "lucide-react";
@@ -8,6 +9,8 @@ import { usePortalLocation } from "@/hooks/use-portal-location";
 import type { MonthlyReportVersion } from "@/lib/notifications";
 
 export function MonthlyReports() {
+  const { tr, intlLocale } = usePortalI18n();
+
   const [reports, setReports] = useState<MonthlyReportVersion[]>([]);
   const [error, setError] = useState("");
   const [limit, setLimit] = useState(10);
@@ -36,14 +39,14 @@ export function MonthlyReports() {
   }, [refreshVersion, limit]);
   return (
     <section className="portal-card mb-5 rounded-[26px] p-5 sm:p-6">
-      <h2 className="font-serif text-2xl">Monthly reports</h2>
+      <h2 className="font-serif text-2xl">{tr("Monthly reports")}</h2>
       <p className="mt-2 text-sm text-slate-500">
-        A combined report appears when all your subject evaluations have been submitted.
+        {tr("A combined report appears when all your subject evaluations have been submitted.")}
       </p>
       {error ? (
-        <p className="mt-4 text-red-700">{error}</p>
+        <p className="mt-4 text-red-700">{tr(error)}</p>
       ) : !reports.length ? (
-        <p className="mt-5 text-sm text-slate-500">No published reports yet.</p>
+        <p className="mt-5 text-sm text-slate-500">{tr("No published reports yet.")}</p>
       ) : (
         <div className="mt-4 divide-y">
           {reports.map((report) => (
@@ -55,11 +58,11 @@ export function MonthlyReports() {
               <FileCheck2 className="h-5 w-5 text-sky-700" />
               <span className="flex-1">
                 <span className="block text-sm font-semibold">
-                  {report.snapshot.month} performance report
+                  {report.snapshot.month} {tr("performance report")}
                 </span>
                 <span className="mt-1 block text-xs text-slate-500">
-                  {report.snapshot.subjects.length} subjects · Version {report.revision} · Published{" "}
-                  {new Date(report.published_at).toLocaleDateString("en-GB")}
+                  {report.snapshot.subjects.length} {tr("subjects · Version")} {report.revision}{" "}
+                  {tr("· Published")} {new Date(report.published_at).toLocaleDateString(intlLocale)}
                 </span>
               </span>
               <span aria-hidden>→</span>
@@ -69,7 +72,7 @@ export function MonthlyReports() {
       )}
       {reports.length < total && (
         <Button variant="outline" onClick={() => setLimit((value) => value + 10)}>
-          Load more reports
+          {tr("Load more reports")}
         </Button>
       )}
     </section>
@@ -77,13 +80,20 @@ export function MonthlyReports() {
 }
 
 export function ReportContent({ report }: { report: MonthlyReportVersion }) {
+  const { tr, intlLocale } = usePortalI18n();
+
   return (
     <>
-      <p className="text-xs uppercase tracking-widest text-sky-700">Published monthly evaluation</p>
-      <h1 className="mt-2 font-serif text-3xl">{report.snapshot.month} performance report</h1>
+      <p className="text-xs uppercase tracking-widest text-sky-700">
+        {tr("Published monthly evaluation")}
+      </p>
+      <h1 className="mt-2 font-serif text-3xl">
+        {report.snapshot.month} {tr("performance report")}
+      </h1>
       <p className="mt-3 text-sm text-slate-500">
-        All {report.snapshot.subjects.length} subject evaluations submitted · Version{" "}
-        {report.revision} · {new Date(report.published_at).toLocaleString("en-GB")}
+        {tr("All")} {report.snapshot.subjects.length}{" "}
+        {tr("subject evaluations submitted · Version")} {report.revision} ·{" "}
+        {new Date(report.published_at).toLocaleString(intlLocale)}
       </p>
       <div className="mt-6 space-y-4">
         {report.snapshot.subjects.map((subject) => (
@@ -106,7 +116,9 @@ export function ReportContent({ report }: { report: MonthlyReportVersion }) {
         ))}
       </div>
       <p className="mt-5 text-xs text-slate-400">
-        This is a saved copy of the report as published. Later corrections appear as a new version.
+        {tr(
+          "This is a saved copy of the report as published. Later corrections appear as a new version.",
+        )}
       </p>
     </>
   );
@@ -114,6 +126,8 @@ export function ReportContent({ report }: { report: MonthlyReportVersion }) {
 
 type Detail = { title: string; meta: string; body: string } | { report: MonthlyReportVersion };
 export function PortalRecordDetail() {
+  const { tr, intlLocale } = usePortalI18n();
+
   const { location, setActive } = usePortalLocation();
   const { refreshVersion } = useNotifications();
   const [data, setData] = useState<Detail | null>(null);
@@ -147,7 +161,7 @@ export function PortalRecordDetail() {
           ? {
               title: data.title,
               body: data.body,
-              meta: `${data.author_name} · ${new Date(data.published_at).toLocaleString("en-GB")}`,
+              meta: `${data.author_name} · ${new Date(data.published_at).toLocaleString(intlLocale)}`,
             }
           : null;
       }
@@ -158,16 +172,16 @@ export function PortalRecordDetail() {
         .maybeSingle();
       if (error) throw error;
       const labels: Record<string, string> = {
-        completed: "Completed",
-        incomplete: "Not completed",
-        poor: "Completed poorly",
-        not_assigned: "No homework assigned",
+        completed: tr("Completed"),
+        incomplete: tr("Not completed"),
+        poor: tr("Completed poorly"),
+        not_assigned: tr("No homework assigned"),
       };
       return data
         ? {
-            title: `${data.subject_name} homework`,
+            title: tr("{value0} homework", { value0: data.subject_name }),
             body: `${labels[data.status] ?? data.status}${data.note ? `\n\n${data.note}` : ""}`,
-            meta: `${data.class_name} · ${new Date(data.starts_at).toLocaleString("en-GB")}`,
+            meta: `${data.class_name} · ${new Date(data.starts_at).toLocaleString(intlLocale)}`,
           }
         : null;
     };
@@ -184,7 +198,7 @@ export function PortalRecordDetail() {
     return () => {
       cancelled = true;
     };
-  }, [report, lesson, announcement, refreshVersion]);
+  }, [report, lesson, announcement, refreshVersion, tr, intlLocale]);
   return (
     <section className="portal-card rounded-[26px] p-5 sm:p-7">
       <Button
@@ -193,15 +207,15 @@ export function PortalRecordDetail() {
         className="mb-5"
       >
         <ArrowLeft className="mr-2 h-4 w-4" />
-        Back
+        {tr("Back")}
       </Button>
       {loading ? (
-        <p className="py-8 text-slate-500">Loading…</p>
+        <p className="py-8 text-slate-500">{tr("Loading…")}</p>
       ) : error ? (
-        <p className="text-red-700">{error}</p>
+        <p className="text-red-700">{tr(error)}</p>
       ) : !data ? (
         <p className="py-8 text-slate-500">
-          This record is no longer available or you no longer have access to it.
+          {tr("This record is no longer available or you no longer have access to it.")}
         </p>
       ) : "report" in data ? (
         <ReportContent report={data.report} />

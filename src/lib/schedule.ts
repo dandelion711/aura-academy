@@ -150,8 +150,8 @@ export function localToInstant(local: string, timeZone: string) {
   return new Date(candidate).toISOString();
 }
 
-export function scheduleTime(instant: string, timeZone = "Asia/Dubai") {
-  return new Intl.DateTimeFormat("en", {
+export function scheduleTime(instant: string, timeZone = "Asia/Dubai", locale = "en-GB") {
+  return new Intl.DateTimeFormat(locale, {
     timeZone,
     month: "short",
     day: "numeric",

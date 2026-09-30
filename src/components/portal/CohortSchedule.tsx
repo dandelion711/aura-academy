@@ -1,3 +1,4 @@
+import { usePortalI18n } from "@/i18n/PortalI18n";
 import { LessonCancellation, ReplacementSummary } from "./LessonCancellation";
 import { useEffect, useState, type FormEvent } from "react";
 import { CalendarDays, Pencil, Plus } from "lucide-react";
@@ -55,6 +56,8 @@ function ScheduleEditor({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { tr, intlLocale } = usePortalI18n();
+
   const [slotId] = useState(() => series?.id ?? crypto.randomUUID());
   const [requestId] = useState(() => crypto.randomUUID());
   const today = dateInZone();
@@ -133,9 +136,9 @@ function ScheduleEditor({
     setBusy(true);
     try {
       if (scope === "range" && until < from)
-        throw new Error("The ending date must be on or after the beginning date");
+        throw new Error(tr("The ending date must be on or after the beginning date"));
       if (scope === "one" && !lesson)
-        throw new Error("Choose an original lesson date with a generated occurrence");
+        throw new Error(tr("Choose an original lesson date with a generated occurrence"));
       const change: ScheduleChange = {
         kind: !series ? "create" : scope === "one" ? "exception" : "change",
         class_id: cohort.id,
@@ -163,7 +166,7 @@ function ScheduleEditor({
       const result = await previewScheduleChange(slotId, change);
       setReview({ change, preview: result });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not preview schedule");
+      setError(e instanceof Error ? e.message : tr("Could not preview schedule"));
     } finally {
       setBusy(false);
     }
@@ -175,20 +178,20 @@ function ScheduleEditor({
     setError("");
     try {
       await saveScheduleChange(slotId, review.change, requestId, review.preview.token);
-      toast.success("Schedule updated; lesson records preserved");
+      toast.success(tr("Schedule updated; lesson records preserved"));
       onSaved();
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not save schedule");
+      setError(e instanceof Error ? e.message : tr("Could not save schedule"));
     } finally {
       setBusy(false);
     }
   }
 
   function teacherLabel(assignmentId: string | null) {
-    if (!assignmentId) return "Unassigned";
+    if (!assignmentId) return tr("Unassigned");
     const assignment = subject.assignments.find((item) => item.id === assignmentId);
-    return teachers.find((item) => item.id === assignment?.teacherId)?.name ?? "Former teacher";
+    return teachers.find((item) => item.id === assignment?.teacherId)?.name ?? tr("Former teacher");
   }
 
   return (
@@ -198,28 +201,31 @@ function ScheduleEditor({
         if (!open && !busy) onClose();
       }}
     >
-      <DialogContent className="max-h-[90vh] overflow-y-auto rounded-3xl sm:max-w-2xl">
+      <DialogContent
+        closeLabel={tr("Close")}
+        className="max-h-[90vh] overflow-y-auto rounded-3xl sm:max-w-2xl"
+      >
         <DialogHeader>
           <DialogTitle>
-            {series ? "Change weekly lesson" : "Add weekly lesson"} · {subject.name}
+            {series ? tr("Change weekly lesson") : tr("Add weekly lesson")} · {subject.name}
           </DialogTitle>
           <DialogDescription>
-            Choose when this plan applies, then review the affected lessons.
+            {tr("Choose when this plan applies, then review the affected lessons.")}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={preview} className="space-y-4">
           <fieldset disabled={busy || Boolean(review)} className="space-y-4 disabled:opacity-70">
             <div className="grid gap-3 sm:grid-cols-3">
               <label className="space-y-1 text-sm">
-                Applies to
+                {tr("Applies to")}
                 <select className={field} value={scope} onChange={(e) => setScope(e.target.value)}>
-                  <option value="from">From this date onward</option>
-                  <option value="range">For a date range</option>
-                  {series && <option value="one">This lesson only</option>}
+                  <option value="from">{tr("From this date onward")}</option>
+                  <option value="range">{tr("For a date range")}</option>
+                  {series && <option value="one">{tr("This lesson only")}</option>}
                 </select>
               </label>
               <label className="space-y-1 text-sm">
-                {scope === "one" ? "Original lesson date" : "Beginning date"}
+                {scope === "one" ? tr("Original lesson date") : tr("Beginning date")}
                 <Input
                   type="date"
                   required
@@ -229,7 +235,7 @@ function ScheduleEditor({
               </label>
               {scope === "range" && (
                 <label className="space-y-1 text-sm">
-                  Ending date (included)
+                  {tr("Ending date (included)")}
                   <Input
                     type="date"
                     required
@@ -243,17 +249,22 @@ function ScheduleEditor({
             {scope === "one" && (
               <p className="text-xs text-slate-500">
                 {loadingLesson
-                  ? "Loading lesson…"
+                  ? tr("Loading lesson…")
                   : lesson
-                    ? `Selected: ${scheduleTime(lesson.starts_at, zone)} · ${lesson.status}`
-                    : "No generated lesson on that original date. Choose another date."}
+                    ? tr("Selected: {value0} · {value1}", {
+                        value0: scheduleTime(lesson.starts_at, zone, intlLocale),
+                        value1: tr(lesson.status),
+                      })
+                    : tr("No generated lesson on that original date. Choose another date.")}
               </p>
             )}
             {series && scope !== "one" && (
               <p className="text-xs text-slate-500">
-                Dates refer to this series’ original {WEEKDAYS[series.day_of_week]} occurrences.
-                Moving the weekday keeps each occurrence in the same Monday–Sunday week.
-                {scope === "range" && " The previous plan resumes after the ending date."}
+                {tr("Dates refer to this series’ original")} {tr(WEEKDAYS[series.day_of_week])}{" "}
+                {tr(
+                  "occurrences. Moving the weekday keeps each occurrence in the same Monday–Sunday week.",
+                )}
+                {scope === "range" && tr(" The previous plan resumes after the ending date.")}
               </p>
             )}
             {series && (
@@ -264,16 +275,16 @@ function ScheduleEditor({
                   onChange={(e) => setPaused(e.target.checked)}
                 />
                 {scope === "one"
-                  ? "Cancel this lesson"
+                  ? tr("Cancel this lesson")
                   : scope === "range"
-                    ? "Pause lessons during this range"
-                    : "End lessons from this date"}
+                    ? tr("Pause lessons during this range")
+                    : tr("End lessons from this date")}
               </label>
             )}
             <div className="grid gap-3 sm:grid-cols-3">
               {scope === "one" ? (
                 <label className="space-y-1 text-sm">
-                  Lesson date
+                  {tr("Lesson date")}
                   <Input
                     type="date"
                     required
@@ -284,7 +295,7 @@ function ScheduleEditor({
                 </label>
               ) : (
                 <label className="space-y-1 text-sm">
-                  Weekday
+                  {tr("Weekday")}
                   <select
                     className={field}
                     value={day}
@@ -293,14 +304,14 @@ function ScheduleEditor({
                   >
                     {WEEKDAY_ORDER.map((d) => (
                       <option key={d} value={d}>
-                        {WEEKDAYS[d]}
+                        {tr(WEEKDAYS[d])}
                       </option>
                     ))}
                   </select>
                 </label>
               )}
               <label className="space-y-1 text-sm">
-                Time
+                {tr("Time")}
                 <Input
                   type="time"
                   required
@@ -310,7 +321,7 @@ function ScheduleEditor({
                 />
               </label>
               <label className="space-y-1 text-sm">
-                Duration (minutes)
+                {tr("Duration (minutes)")}
                 <Input
                   type="number"
                   min={15}
@@ -324,24 +335,24 @@ function ScheduleEditor({
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="space-y-1 text-sm">
-                Teacher
+                {tr("Teacher")}
                 <select
                   className={field}
                   disabled={paused}
                   value={teacher}
                   onChange={(e) => setTeacher(e.target.value)}
                 >
-                  <option value="">Unassigned</option>
+                  <option value="">{tr("Unassigned")}</option>
                   {subject.assignments.map((a) => (
                     <option key={a.id} value={a.id}>
-                      {teachers.find((t) => t.id === a.teacherId)?.name ?? "Teacher"}
-                      {a.status !== "active" ? " (ended)" : ""}
+                      {teachers.find((t) => t.id === a.teacherId)?.name ?? tr("Teacher")}
+                      {a.status !== "active" ? tr(" (ended)") : ""}
                     </option>
                   ))}
                 </select>
               </label>
               <label className="space-y-1 text-sm">
-                Timezone
+                {tr("Timezone")}
                 <Input
                   list="schedule-timezones"
                   value={zone}
@@ -365,7 +376,7 @@ function ScheduleEditor({
             </div>
             {scope !== "one" && (
               <label className="block space-y-1 text-sm">
-                Repeat
+                {tr("Repeat")}
                 <select
                   className={field}
                   value={repeat}
@@ -374,23 +385,23 @@ function ScheduleEditor({
                 >
                   {Array.from({ length: 8 }, (_, index) => index + 1).map((n) => (
                     <option key={n} value={n}>
-                      {n === 1 ? "Every week" : `Every ${n} weeks`}
+                      {n === 1 ? tr("Every week") : tr("Every {value0} weeks", { value0: n })}
                     </option>
                   ))}
                 </select>
                 <span className="block text-xs text-slate-500">
-                  Alternating weeks are anchored to the series beginning date
+                  {tr("Alternating weeks are anchored to the series beginning date")}
                   {series ? ` (${series.effective_from})` : ""}.
                 </span>
               </label>
             )}
             <label className="block space-y-1 text-sm">
-              Reason
+              {tr("Reason")}
               <Input
                 required
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                placeholder="For example: two lessons per week from September"
+                placeholder={tr("For example: two lessons per week from September")}
               />
             </label>
             <label className="flex items-start gap-2 text-sm">
@@ -401,17 +412,18 @@ function ScheduleEditor({
                 onChange={(e) => setHistorical(e.target.checked)}
               />
               <span>
-                Allow a historical correction within these dates.
+                {tr("Allow a historical correction within these dates.")}
                 <span className="block text-xs text-slate-500">
-                  Past attendance and payment records stay attached. Charges and teacher earnings
-                  may change.
+                  {tr(
+                    "Past attendance and payment records stay attached. Charges and teacher earnings may change.",
+                  )}
                 </span>
               </span>
             </label>
           </fieldset>
           {error && (
             <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
-              {error}
+              {tr(error)}
             </p>
           )}
           {!review && (
@@ -420,7 +432,7 @@ function ScheduleEditor({
               disabled={busy || loadingLesson}
               className="rounded-xl bg-[#173c5a]"
             >
-              {busy ? "Preparing preview…" : "Review changes"}
+              {busy ? tr("Preparing preview…") : tr("Review changes")}
             </Button>
           )}
         </form>
@@ -433,20 +445,24 @@ function ScheduleEditor({
                 teachers={teachers}
               />
             )}
-            <p className="font-semibold">{review.preview.rows.length} affected lessons</p>
+            <p className="font-semibold">
+              {review.preview.rows.length} {tr("affected lessons")}
+            </p>
             <div className="max-h-52 space-y-2 overflow-y-auto">
               {review.preview.rows.map((row) => (
                 <p key={row.occurrence_on} className="text-sm">
                   <strong className="capitalize">{row.action}</strong> ·{" "}
                   {row.old_starts_at && (
                     <span className="block text-xs text-slate-500">
-                      Before: {scheduleTime(row.old_starts_at, zone)} · {row.old_duration_minutes}{" "}
-                      min · {teacherLabel(row.old_teaching_assignment_id)}
+                      {tr("Before:")} {scheduleTime(row.old_starts_at, zone, intlLocale)} ·{" "}
+                      {row.old_duration_minutes} {tr("min ·")}{" "}
+                      {teacherLabel(row.old_teaching_assignment_id)}
                     </span>
                   )}
                   {row.starts_at && (
                     <span className="block text-xs">
-                      After: {scheduleTime(row.starts_at, zone)} · {row.duration_minutes} min ·{" "}
+                      {tr("After:")} {scheduleTime(row.starts_at, zone, intlLocale)} ·{" "}
+                      {row.duration_minutes} {tr("min ·")}{" "}
                       {teacherLabel(row.teaching_assignment_id)}
                     </span>
                   )}
@@ -454,41 +470,46 @@ function ScheduleEditor({
               ))}
               {!review.preview.rows.length && (
                 <p className="text-sm text-slate-500">
-                  No generated lessons change now. The dated plan is saved for future generation.
+                  {tr(
+                    "No generated lessons change now. The dated plan is saved for future generation.",
+                  )}
                 </p>
               )}
             </div>
             <p className="text-xs text-slate-600">
-              {review.preview.attendance_records} attendance records remain attached. Individual
-              cancellations and moves are preserved during recurring changes.
+              {review.preview.attendance_records}{" "}
+              {tr(
+                "attendance records remain attached. Individual cancellations and moves are preserved during recurring changes.",
+              )}
             </p>
             {review.preview.billing.map((bill) => (
               <p key={bill.currency} className="text-xs text-slate-600">
-                Affected lessons currently carry {bill.current_charges ?? "unpriced"}{" "}
-                {bill.currency} in charges and {bill.allocated_payments} {bill.currency} in
-                allocated payments. Allocations are recalculated on save; this is not a forecast of
-                the new balance.
+                {tr("Affected lessons currently carry")} {bill.current_charges ?? "unpriced"}{" "}
+                {bill.currency} {tr("in charges and")} {bill.allocated_payments} {bill.currency}{" "}
+                {tr(
+                  "in allocated payments. Allocations are recalculated on save; this is not a forecast of the new balance.",
+                )}
               </p>
             ))}
             {!!review.preview.unassigned_lessons && (
               <p className="text-sm text-amber-700">
-                {review.preview.unassigned_lessons} affected lessons have no eligible teacher on
-                that date.
+                {review.preview.unassigned_lessons}{" "}
+                {tr("affected lessons have no eligible teacher on that date.")}
               </p>
             )}
             {!!review.preview.conflicts.length && (
               <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
-                <p className="font-semibold">Overlapping cohort or teacher lessons</p>
+                <p className="font-semibold">{tr("Overlapping cohort or teacher lessons")}</p>
                 {review.preview.conflicts.map((conflict) => (
                   <p key={conflict.lesson_id}>
-                    {conflict.title} · {scheduleTime(conflict.starts_at, zone)}
+                    {conflict.title} · {scheduleTime(conflict.starts_at, zone, intlLocale)}
                   </p>
                 ))}
               </div>
             )}
             <div className="flex gap-2">
               <Button disabled={busy} onClick={save} className="rounded-xl bg-[#173c5a]">
-                {busy ? "Saving…" : "Save reviewed change"}
+                {busy ? tr("Saving…") : tr("Save reviewed change")}
               </Button>
               <Button
                 disabled={busy}
@@ -496,7 +517,7 @@ function ScheduleEditor({
                 onClick={() => setReview(null)}
                 className="rounded-xl"
               >
-                Edit details
+                {tr("Edit details")}
               </Button>
             </div>
           </section>
@@ -517,6 +538,8 @@ export function CohortSchedule({
   canManage: boolean;
   onChanged: () => void;
 }) {
+  const { tr, count } = usePortalI18n();
+
   const [cancelling, setCancelling] = useState(false);
   const [series, setSeries] = useState<ScheduleSeries[]>([]);
   const [error, setError] = useState("");
@@ -573,13 +596,13 @@ export function CohortSchedule({
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-sm font-semibold">Weekly teaching plan</p>
+          <p className="text-sm font-semibold">{tr("Weekly teaching plan")}</p>
           <p className="mt-1 text-xs text-slate-500">
-            View the plan on any date, including previous and planned changes.
+            {tr("View the plan on any date, including previous and planned changes.")}
           </p>
         </div>
         <label className="space-y-1 text-xs text-slate-500">
-          Plan effective on
+          {tr("Plan effective on")}
           <Input
             type="date"
             required
@@ -592,7 +615,7 @@ export function CohortSchedule({
       </div>
       {connected && (
         <Button variant="outline" onClick={() => setCancelling(true)}>
-          Cancel and replace a lesson
+          {tr("Cancel and replace a lesson")}
         </Button>
       )}
       {cancelling && (
@@ -609,18 +632,20 @@ export function CohortSchedule({
       )}
       {!connected && (
         <p className="rounded-xl bg-sky-50 p-3 text-sm text-sky-800">
-          Schedule history and lesson cancellations are available with a connected staff account.
+          {tr(
+            "Schedule history and lesson cancellations are available with a connected staff account.",
+          )}
         </p>
       )}
       {error && (
         <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
-          Could not load schedule history: {error}
+          {tr("Could not load schedule history:")} {tr(error)}
           <Button variant="ghost" onClick={() => setRevision((v) => v + 1)}>
-            Retry
+            {tr("Retry")}
           </Button>
         </p>
       )}
-      {loading && <p className="text-sm text-slate-500">Loading schedule…</p>}
+      {loading && <p className="text-sm text-slate-500">{tr("Loading schedule…")}</p>}
       {cohort.subjects.map((subject) => (
         <article key={subject.id} className="rounded-2xl bg-white/60 p-4">
           <div className="flex items-center justify-between gap-3">
@@ -634,7 +659,7 @@ export function CohortSchedule({
                 onClick={() => setEditor({ subject })}
               >
                 <Plus className="mr-1 h-3.5 w-3.5" />
-                Add weekly lesson
+                {tr("Add weekly lesson")}
               </Button>
             )}
           </div>
@@ -657,29 +682,32 @@ export function CohortSchedule({
                       <CalendarDays className="h-4 w-4 shrink-0 text-sky-600" />
                       <div className="flex-1">
                         <p className="text-sm font-medium">
-                          {WEEKDAYS[settings.day_of_week]} · {settings.starts_at.slice(0, 5)}{" "}
+                          {tr(WEEKDAYS[settings.day_of_week])} · {settings.starts_at.slice(0, 5)}{" "}
                           <span className="text-xs text-slate-500">{settings.timezone}</span>
                         </p>
                         <p className="text-xs text-slate-500">
                           {settings.paused || outsideCohort
-                            ? "Inactive on this date"
+                            ? tr("Inactive on this date")
                             : settings.repeat_weeks > 1
-                              ? `Every ${settings.repeat_weeks} weeks`
-                              : "Every week"}{" "}
-                          · {settings.duration_minutes} min
+                              ? tr("Every {value0} weeks", { value0: settings.repeat_weeks })
+                              : tr("Every week")}{" "}
+                          · {settings.duration_minutes} {tr("min")}
                         </p>
                         <p className="text-xs text-slate-500">
                           {assignment
                             ? (teachers.find((t) => t.id === assignment.teacherId)?.name ??
-                              "Teacher")
-                            : "Unassigned"}
+                              tr("Teacher"))
+                            : tr("Unassigned")}
                         </p>
                       </div>
                       {canManage && (
                         <Button
                           size="icon"
                           variant="ghost"
-                          aria-label={`Change ${subject.name} ${WEEKDAYS[s.day_of_week]} lesson`}
+                          aria-label={tr("Change {value0} {value1} lesson", {
+                            value0: subject.name,
+                            value1: tr(WEEKDAYS[s.day_of_week]),
+                          })}
                           onClick={() => setEditor({ subject, series: s })}
                         >
                           <Pencil className="h-3.5 w-3.5" />
@@ -688,14 +716,16 @@ export function CohortSchedule({
                     </div>
                     <details className="mt-3 text-xs text-slate-500">
                       <summary className="cursor-pointer">
-                        Schedule history · {s.schedule_changes.length} changes
+                        {tr("Schedule history ·")} {count("changes", s.schedule_changes.length)}
                       </summary>
                       <p className="mt-2">
-                        Initial plan from {s.effective_from}
+                        {tr("Initial plan from")} {s.effective_from}
                         {s.effective_until
-                          ? ` through ${addCalendarDays(s.effective_until, -1)}`
+                          ? tr(" through {value0}", {
+                              value0: addCalendarDays(s.effective_until, -1),
+                            })
                           : ""}
-                        : {WEEKDAYS[s.day_of_week]} {s.starts_at.slice(0, 5)} {s.timezone}
+                        : {tr(WEEKDAYS[s.day_of_week])} {s.starts_at.slice(0, 5)} {s.timezone}
                       </p>
                       {[...s.schedule_changes]
                         .sort((a, b) => b.revision - a.revision)
@@ -703,14 +733,16 @@ export function CohortSchedule({
                           <p key={change.id} className="mt-2 border-t border-slate-100 pt-2">
                             {change.effective_from}
                             {change.effective_until
-                              ? ` through ${addCalendarDays(change.effective_until, -1)}`
-                              : " onward"}{" "}
+                              ? tr(" through {value0}", {
+                                  value0: addCalendarDays(change.effective_until, -1),
+                                })
+                              : tr(" onward")}{" "}
                             ·{" "}
                             {change.settings.kind === "exception"
-                              ? "Single lesson"
+                              ? tr("Single lesson")
                               : change.settings.paused
-                                ? "Paused / ended"
-                                : `${WEEKDAYS[change.settings.day_of_week]} ${change.settings.starts_at.slice(0, 5)} ${change.settings.timezone}`}
+                                ? tr("Paused / ended")
+                                : `${tr(WEEKDAYS[change.settings.day_of_week])} ${change.settings.starts_at.slice(0, 5)} ${change.settings.timezone}`}
                             <br />
                             {change.reason}
                           </p>
@@ -721,12 +753,12 @@ export function CohortSchedule({
               })}
           </div>
           {!loading && !series.some((s) => s.class_subject_id === subject.id) && (
-            <p className="mt-3 text-xs text-slate-500">No dated weekly lessons yet.</p>
+            <p className="mt-3 text-xs text-slate-500">{tr("No dated weekly lessons yet.")}</p>
           )}
         </article>
       ))}
       {!cohort.subjects.length && (
-        <p className="text-sm text-slate-500">Add a subject before scheduling lessons.</p>
+        <p className="text-sm text-slate-500">{tr("Add a subject before scheduling lessons.")}</p>
       )}
       {editor && (
         <ScheduleEditor

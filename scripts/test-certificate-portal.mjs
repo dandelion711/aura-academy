@@ -435,6 +435,57 @@ try {
         assert.equal(await page.getByRole("button", { name: "Manage", exact: true }).count(), 0);
     }
     console.log(`${role}: browser workflow passed`);
+    // Portal chrome and requests localize; the issued document remains English.
+    await page.goto(`${origin}/certificates`);
+    await page.getByRole("heading", { name: "Certificate portal", exact: true }).waitFor();
+    await page.getByText("Loading your account…", { exact: true }).waitFor({ state: "hidden" });
+    if (role !== "public")
+      await page.getByRole("button", { name: "Sign out", exact: true }).waitFor();
+    await page.getByRole("button", { name: "Language", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Русский" }).click();
+    await page.getByRole("heading", { name: "Портал сертификатов", exact: true }).waitFor();
+    await page.reload();
+    await page.getByRole("heading", { name: "Портал сертификатов", exact: true }).waitFor();
+    assert.equal(await page.locator("html").getAttribute("lang"), "ru-RU");
+    if (role === "public") {
+      // Restore an active fixture so the Russian paper-request form is available.
+      certificates[0].revoked_at = null;
+      certificates[0].revocation_reason = null;
+      await page.goto(`${origin}/verify/${initialCertificate.verification_token}`);
+      await page.getByRole("button", { name: "Скачать PDF", exact: true }).waitFor();
+      assert.equal(await page.locator(".certificate-document").getAttribute("lang"), "en");
+      assert.match(
+        await page.locator(".certificate-document").innerText(),
+        /Certificate of Completion/,
+      );
+      await page
+        .getByRole("heading", { name: "Запросить оригиналы экзаменационных работ", exact: true })
+        .waitFor();
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    const dimensions = await page.evaluate(() => [
+      document.documentElement.scrollWidth,
+      innerWidth,
+    ]);
+    assert.ok(dimensions[0] <= dimensions[1] + 1, `${role}: Russian certificate portal overflow`);
+    await page.screenshot({ path: `${output}/${role}-ru-mobile.png`, fullPage: true });
+    if (role === "admin") {
+      // Scope-only check: no learning backend is used by certificate fixtures.
+      await page.route(`${backend}/**`, (route) =>
+        /\/auth\/|\/profiles$/.test(new URL(route.request().url()).pathname)
+          ? route.fallback()
+          : route.fulfill({
+              status: 503,
+              contentType: "application/json",
+              body: JSON.stringify({ error: "Synthetic scope check" }),
+            }),
+      );
+      await page.setViewportSize({ width: 1440, height: 1050 });
+      await page.goto(`${origin}/portal`);
+      await page.getByText("Workspace", { exact: true }).waitFor();
+      assert.equal(await page.locator("html").getAttribute("lang"), "en-GB");
+      assert.equal(await page.getByRole("button", { name: "Язык", exact: true }).count(), 0);
+    }
     await context.close();
   }
   assert.deepEqual(errors, []);

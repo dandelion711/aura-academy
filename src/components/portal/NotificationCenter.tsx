@@ -1,3 +1,4 @@
+import { usePortalI18n } from "@/i18n/PortalI18n";
 import { NotificationOperations } from "./MonthlyEvaluations";
 import { useEffect, useState } from "react";
 import { Bell, CheckCheck, ChevronLeft, ChevronRight } from "lucide-react";
@@ -20,6 +21,8 @@ import {
 } from "@/lib/notifications";
 
 function NotificationSummary({ item }: { item: PortalNotification }) {
+  const { tr, intlLocale } = usePortalI18n();
+
   return (
     <>
       <span
@@ -29,8 +32,9 @@ function NotificationSummary({ item }: { item: PortalNotification }) {
         <span className="block text-sm font-semibold">{item.title}</span>
         <span className="mt-1 block text-xs leading-5 text-slate-500">{item.body}</span>
         <span className="mt-2 block text-[11px] text-slate-400">
-          {new Date(item.created_at).toLocaleString("en-GB")} · {notificationLabels[item.kind]}
-          {item.resolved_at ? " · Resolved" : item.read_at ? " · Read" : " · Unread"}
+          {new Date(item.created_at).toLocaleString(intlLocale)} ·{" "}
+          {tr(notificationLabels[item.kind])}
+          {item.resolved_at ? tr(" · Resolved") : item.read_at ? tr(" · Read") : tr(" · Unread")}
         </span>
       </span>
     </>
@@ -49,13 +53,17 @@ function NotificationItem({ item, onOpen }: { item: PortalNotification; onOpen: 
 }
 
 export function NotificationBell() {
+  const { tr } = usePortalI18n();
+
   const { recent, unread, error, loading, refresh, markRead } = useNotifications();
   const { open, setActive } = usePortalLocation();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
-          aria-label={`Open notifications${unread ? `, ${unread} unread` : ""}`}
+          aria-label={tr("Open notifications{value0}", {
+            value0: unread ? `, ${unread} unread` : "",
+          })}
           variant="ghost"
           size="icon"
           className="relative rounded-xl bg-white/40"
@@ -70,23 +78,23 @@ export function NotificationBell() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-[min(380px,calc(100vw-24px))] rounded-2xl p-2">
         <DropdownMenuLabel className="flex justify-between">
-          Notifications{" "}
+          {tr("Notifications")}{" "}
           <span className="text-xs text-sky-700" aria-live="polite">
-            {unread} unread
+            {unread} {tr("unread")}
           </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         {error ? (
           <div className="p-3 text-xs text-red-700">
-            {error}
+            {tr(error)}
             <Button variant="ghost" onClick={() => void refresh()}>
-              Retry
+              {tr("Retry")}
             </Button>
           </div>
         ) : loading ? (
-          <p className="p-4 text-sm">Loading…</p>
+          <p className="p-4 text-sm">{tr("Loading…")}</p>
         ) : !recent.length ? (
-          <p className="p-4 text-sm text-slate-500">No notifications yet.</p>
+          <p className="p-4 text-sm text-slate-500">{tr("No notifications yet.")}</p>
         ) : (
           recent.map((item) => (
             <DropdownMenuItem
@@ -104,11 +112,11 @@ export function NotificationBell() {
         <DropdownMenuSeparator />
         {unread > 0 && (
           <DropdownMenuItem onSelect={() => void markRead()}>
-            <CheckCheck className="h-4 w-4" /> Mark all read
+            <CheckCheck className="h-4 w-4" /> {tr("Mark all read")}
           </DropdownMenuItem>
         )}
         <DropdownMenuItem onSelect={() => setActive("notifications")}>
-          View all notifications
+          {tr("View all notifications")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -116,6 +124,8 @@ export function NotificationBell() {
 }
 
 export function NotificationInbox() {
+  const { tr, count } = usePortalI18n();
+
   const { refreshVersion, markRead, unread } = useNotifications();
   const { open } = usePortalLocation();
   const [kind, setKind] = useState<NotificationKind | "all">("all");
@@ -159,25 +169,24 @@ export function NotificationInbox() {
       <section className="portal-card rounded-[26px] p-5 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-xs uppercase tracking-widest text-sky-700">Your inbox</p>
-            <h1 className="mt-2 font-serif text-3xl">Notifications</h1>
+            <p className="text-xs uppercase tracking-widest text-sky-700">{tr("Your inbox")}</p>
+            <h1 className="mt-2 font-serif text-3xl">{tr("Notifications")}</h1>
           </div>
           <Button variant="outline" disabled={!unread} onClick={() => void markRead()}>
-            <CheckCheck className="mr-2 h-4 w-4" />
-            Mark all read
+            <CheckCheck className="mr-2 h-4 w-4" /> {tr("Mark all read")}
           </Button>
         </div>
         <div className="my-5 flex flex-wrap gap-3">
           <select
-            aria-label="Notification type"
+            aria-label={tr("Notification type")}
             value={kind}
             onChange={(e) => setKind(e.target.value as NotificationKind | "all")}
             className="rounded-xl border bg-white p-2 text-sm"
           >
-            <option value="all">All types</option>
+            <option value="all">{tr("All types")}</option>
             {Object.entries(notificationLabels).map(([value, label]) => (
               <option key={value} value={value}>
-                {label}
+                {tr(label)}
               </option>
             ))}
           </select>
@@ -187,18 +196,18 @@ export function NotificationInbox() {
               checked={unreadOnly}
               onChange={(e) => setUnreadOnly(e.target.checked)}
             />
-            Unread only
+            {tr("Unread only")}
           </label>
         </div>
         {error ? (
           <p className="text-red-700">
-            {error}
+            {tr(error)}
             <Button variant="ghost" onClick={() => setRetry((v) => v + 1)}>
-              Retry
+              {tr("Retry")}
             </Button>
           </p>
         ) : loading ? (
-          <p className="py-8 text-slate-500">Loading notifications…</p>
+          <p className="py-8 text-slate-500">{tr("Loading notifications…")}</p>
         ) : data.items.length ? (
           <div className="divide-y">
             {data.items.map((item) => (
@@ -214,14 +223,14 @@ export function NotificationInbox() {
           </div>
         ) : (
           <p className="py-10 text-center text-slate-500">
-            {unreadOnly ? "You’re all caught up." : "No notifications in this view."}
+            {unreadOnly ? tr("You’re all caught up.") : tr("No notifications in this view.")}
           </p>
         )}
         <div className="mt-5 flex items-center justify-between border-t pt-4 text-xs text-slate-500">
-          <span>{data.total} notifications</span>
+          <span>{count("notifications", data.total)}</span>
           <div className="flex gap-2">
             <Button
-              aria-label="Previous page"
+              aria-label={tr("Previous page")}
               variant="outline"
               size="icon"
               disabled={page === 0 || loading}
@@ -230,7 +239,7 @@ export function NotificationInbox() {
               <ChevronLeft className="h-4 w-4" />
             </Button>
             <Button
-              aria-label="Next page"
+              aria-label={tr("Next page")}
               variant="outline"
               size="icon"
               disabled={(page + 1) * 20 >= data.total || loading}

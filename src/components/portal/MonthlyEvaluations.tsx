@@ -1,3 +1,4 @@
+import { usePortalI18n } from "@/i18n/PortalI18n";
 import { notificationErrorMessage } from "@/lib/notification-schema";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -37,6 +38,8 @@ function EvaluationRow({
   progress?: ReportProgress;
   onSave: (score: number, note: string, submit: boolean) => Promise<void>;
 }) {
+  const { tr } = usePortalI18n();
+
   const [saving, setSaving] = useState(false);
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -49,9 +52,9 @@ function EvaluationRow({
     setSaving(true);
     try {
       await onSave(Number(raw), String(form.get("note") ?? ""), submit);
-      toast.success(submit ? "Evaluation submitted" : "Draft saved");
+      toast.success(submit ? tr("Evaluation submitted") : tr("Draft saved"));
     } catch (caught) {
-      toast.error(caught instanceof Error ? caught.message : "Could not save evaluation");
+      toast.error(tr(caught instanceof Error ? caught.message : tr("Could not save evaluation")));
     } finally {
       setSaving(false);
     }
@@ -63,27 +66,34 @@ function EvaluationRow({
         <div>
           <p className="font-semibold">{student.name}</p>
           <p className="mt-1 text-xs text-slate-500">
-            {record?.submittedAt ? "Submitted" : record ? "Draft — not submitted" : "Not started"}
+            {record?.submittedAt
+              ? tr("Submitted")
+              : record
+                ? tr("Draft — not submitted")
+                : tr("Not started")}
             {progress
               ? ` · ${progress.subjects.length - missing.length}/${progress.subjects.length} subjects submitted`
               : ""}
           </p>
         </div>
         {progress && progress.revision > 0 && (
-          <span className="text-xs text-sky-700">Report version {progress.revision} published</span>
+          <span className="text-xs text-sky-700">
+            {tr("Report version")} {progress.revision} {tr("published")}
+          </span>
         )}
       </div>
       {missing.length > 0 && (
         <p className="text-xs leading-5 text-amber-800">
-          Waiting for: {missing.map((s) => `${s.subject_name} (${s.class_name})`).join(", ")}
+          {tr("Waiting for:")}{" "}
+          {missing.map((s) => `${s.subject_name} (${s.class_name})`).join(", ")}
         </p>
       )}
       <div className="grid gap-3 sm:grid-cols-[110px_1fr]">
         <label className="text-xs font-medium">
-          Score (%)
+          {tr("Score (%)")}
           <Input
             name="score"
-            aria-label={`${student.name} evaluation score`}
+            aria-label={tr("{value0} evaluation score", { value0: student.name })}
             type="number"
             min="0"
             max="100"
@@ -94,27 +104,27 @@ function EvaluationRow({
           />
         </label>
         <label className="text-xs font-medium">
-          Teacher feedback
+          {tr("Teacher feedback")}
           <Textarea
             name="note"
-            aria-label={`${student.name} teacher feedback`}
+            aria-label={tr("{value0} teacher feedback", { value0: student.name })}
             defaultValue={record?.note ?? ""}
             maxLength={5000}
-            placeholder="Feedback to include in the monthly report"
+            placeholder={tr("Feedback to include in the monthly report")}
             className="mt-2 bg-white"
           />
         </label>
       </div>
       <div className="flex flex-wrap justify-end gap-2">
         <Button type="submit" value="draft" variant="outline" disabled={saving}>
-          Save draft
+          {tr("Save draft")}
         </Button>
         <Button type="submit" value="submit" disabled={saving} className="bg-[#173c5a]">
           {saving
-            ? "Saving…"
+            ? tr("Saving…")
             : progress && progress.revision > 0
-              ? "Submit revision"
-              : "Submit evaluation"}
+              ? tr("Submit revision")
+              : tr("Submit evaluation")}
         </Button>
       </div>
     </form>
@@ -132,6 +142,8 @@ export function PerformanceEditor({
   records: MonthlyClassworkRecord[];
   onSave: SaveEvaluation;
 }) {
+  const { tr } = usePortalI18n();
+
   const { user, demoMode } = useAuth();
   const editableSubjects = classRecord.subjects.filter(
     (subject) =>
@@ -169,16 +181,17 @@ export function PerformanceEditor({
   }, [month, demoMode, reload, refreshVersion]);
   return (
     <section className="portal-card rounded-[26px] p-5 sm:p-6">
-      <h2 className="font-serif text-2xl">Monthly evaluations</h2>
+      <h2 className="font-serif text-2xl">{tr("Monthly evaluations")}</h2>
       <p className="mt-2 text-sm leading-6 text-slate-500">
-        Save your work as a draft, then submit when ready. Students receive one combined report
-        after every required subject is submitted.
+        {tr(
+          "Save your work as a draft, then submit when ready. Students receive one combined report after every required subject is submitted.",
+        )}
       </p>
       <div className="my-5 flex flex-wrap gap-4">
         <label className="text-xs font-medium">
-          Subject
+          {tr("Subject")}
           <select
-            aria-label="Evaluation subject"
+            aria-label={tr("Evaluation subject")}
             value={subjectId}
             onChange={(event) => setSubjectId(event.target.value)}
             className="mt-2 block rounded-xl border bg-white p-3 text-sm"
@@ -191,9 +204,9 @@ export function PerformanceEditor({
           </select>
         </label>
         <label className="text-xs font-medium">
-          Month
+          {tr("Month")}
           <Input
-            aria-label="Evaluation month"
+            aria-label={tr("Evaluation month")}
             type="month"
             value={month}
             max={latestCompletedSchoolMonth()}
@@ -204,15 +217,15 @@ export function PerformanceEditor({
       </div>
       {error && (
         <p className="mb-4 text-sm text-red-700">
-          Report progress could not be loaded: {error}
+          {tr("Report progress could not be loaded:")} {tr(error)}
           <Button variant="ghost" onClick={() => setReload((v) => v + 1)}>
-            Retry
+            {tr("Retry")}
           </Button>
         </p>
       )}
       {!subjectId ? (
         <p className="text-slate-500">
-          No subjects are assigned to you for evaluation in this cohort.
+          {tr("No subjects are assigned to you for evaluation in this cohort.")}
         </p>
       ) : (
         <div className="space-y-4">
@@ -240,7 +253,7 @@ export function PerformanceEditor({
       )}
       {students.length > limit && (
         <Button variant="outline" className="mt-4" onClick={() => setLimit((v) => v + 10)}>
-          Load more students
+          {tr("Load more students")}
         </Button>
       )}
     </section>
@@ -248,6 +261,8 @@ export function PerformanceEditor({
 }
 
 export function NotificationOperations() {
+  const { tr, intlLocale } = usePortalI18n();
+
   const { user, demoMode } = useAuth();
   const { refreshVersion } = useNotifications();
   const [month, setMonth] = useState(latestCompletedSchoolMonth);
@@ -299,18 +314,18 @@ export function NotificationOperations() {
     : [];
   return (
     <section className="portal-card mb-5 rounded-[26px] p-5 sm:p-6">
-      <h2 className="font-serif text-2xl">Delivery oversight</h2>
+      <h2 className="font-serif text-2xl">{tr("Delivery oversight")}</h2>
       {demoMode ? (
         <p className="mt-3 text-sm text-slate-500">
-          Delivery monitoring is available for connected accounts.
+          {tr("Delivery monitoring is available for connected accounts.")}
         </p>
       ) : (
         <>
           {error && (
             <p className="mt-3 text-sm text-red-700">
-              {error}
+              {tr(error)}
               <Button variant="ghost" onClick={() => setReload((v) => v + 1)}>
-                Retry
+                {tr("Retry")}
               </Button>
             </p>
           )}
@@ -319,24 +334,25 @@ export function NotificationOperations() {
               <p
                 className={`rounded-xl bg-white/70 p-3 text-sm ${stale ? "text-amber-800" : "text-slate-600"}`}
               >
-                Reminder scheduler: {stale ? "Needs attention" : "Running"}
+                {tr("Reminder scheduler:")} {stale ? tr("Needs attention") : tr("Running")}
                 <span className="mt-1 block text-xs">
-                  Last success:{" "}
+                  {tr("Last success:")}{" "}
                   {health.last_run
-                    ? new Date(health.last_run).toLocaleString("en-GB")
-                    : "Not yet run"}
+                    ? new Date(health.last_run).toLocaleString(intlLocale)
+                    : tr("Not yet run")}
                 </span>
               </p>
               <p className="rounded-xl bg-white/70 p-3 text-sm">
-                {health.failed_runs} failed runs in 24 hours
+                {health.failed_runs} {tr("failed runs in 24 hours")}
               </p>
               <p className="rounded-xl bg-white/70 p-3 text-sm">
-                {health.missing_billing_dates} active cohort accounts have no calculated coverage
+                {health.missing_billing_dates}{" "}
+                {tr("active cohort accounts have no calculated coverage")}
               </p>
             </div>
           )}
           <label className="text-xs font-medium">
-            Report month
+            {tr("Report month")}
             <Input
               type="month"
               value={month}
@@ -358,12 +374,15 @@ export function NotificationOperations() {
                     <p className="mt-1 text-xs text-slate-500">
                       {report.subjects.length
                         ? `${report.subjects.length - missing.length}/${report.subjects.length} subjects submitted`
-                        : "No required subjects"}{" "}
-                      · {report.revision ? `Published version ${report.revision}` : "Not published"}
+                        : tr("No required subjects")}{" "}
+                      ·{" "}
+                      {report.revision
+                        ? tr("Published version {value0}", { value0: report.revision })
+                        : tr("Not published")}
                     </p>
                     {missing.length > 0 && (
                       <p className="mt-1 text-xs text-amber-800">
-                        Missing:{" "}
+                        {tr("Missing:")}{" "}
                         {missing.map((s) => `${s.subject_name} (${s.class_name})`).join(", ")}
                       </p>
                     )}
@@ -377,7 +396,7 @@ export function NotificationOperations() {
                         setReason("");
                       }}
                     >
-                      Reconcile subjects
+                      {tr("Reconcile subjects")}
                     </Button>
                   )}
                 </div>
@@ -392,12 +411,14 @@ export function NotificationOperations() {
           if (!open && !saving) setEditing(null);
         }}
       >
-        <DialogContent className="rounded-2xl">
+        <DialogContent closeLabel={tr("Close")} className="rounded-2xl">
           <DialogHeader>
-            <DialogTitle>Reconcile required subjects</DialogTitle>
+            <DialogTitle>{tr("Reconcile required subjects")}</DialogTitle>
             <DialogDescription>
-              Review enrollment changes for {editing?.student_name}. If all selected subjects are
-              submitted, this publishes the report or its revision.
+              {tr("Review enrollment changes for")} {editing?.student_name}
+              {tr(
+                ". If all selected subjects are submitted, this publishes the report or its revision.",
+              )}
             </DialogDescription>
           </DialogHeader>
           <div className="max-h-64 space-y-3 overflow-auto">
@@ -419,8 +440,8 @@ export function NotificationOperations() {
             ))}
           </div>
           <Textarea
-            aria-label="Reason for changing report subjects"
-            placeholder="Reason for changing required subjects"
+            aria-label={tr("Reason for changing report subjects")}
+            placeholder={tr("Reason for changing required subjects")}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             required
@@ -437,14 +458,14 @@ export function NotificationOperations() {
                 toast.success("Report checklist reconciled");
               } catch (caught) {
                 toast.error(
-                  caught instanceof Error ? caught.message : "Could not reconcile report",
+                  tr(caught instanceof Error ? caught.message : "Could not reconcile report"),
                 );
               } finally {
                 setSaving(false);
               }
             }}
           >
-            Save checklist and check publication
+            {tr("Save checklist and check publication")}
           </Button>
         </DialogContent>
       </Dialog>

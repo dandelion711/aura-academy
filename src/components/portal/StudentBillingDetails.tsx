@@ -1,3 +1,4 @@
+import { usePortalI18n } from "@/i18n/PortalI18n";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { coverageSummary, schoolDate, type LessonCoverage } from "@/lib/billing";
@@ -22,9 +23,9 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 
-function billingDate(value: string) {
+function billingDate(intlLocale: string, value: string) {
   if (!value) return "No lessons covered";
-  return new Intl.DateTimeFormat("en-GB", {
+  return new Intl.DateTimeFormat(intlLocale, {
     timeZone: "Asia/Dubai",
     year: "numeric",
     month: "short",
@@ -33,11 +34,15 @@ function billingDate(value: string) {
 }
 
 export function LessonCoverageList({ lessons }: { lessons: LessonCoverage[] }) {
+  const { tr, intlLocale } = usePortalI18n();
+
   const [limit, setLimit] = useState(12);
   if (!lessons.length)
     return (
       <p className="py-4 text-sm text-slate-500">
-        No enrolled lessons scheduled yet. Payments remain as credit until lessons are added.
+        {tr(
+          "No enrolled lessons scheduled yet. Payments remain as credit until lessons are added.",
+        )}
       </p>
     );
   return (
@@ -46,10 +51,10 @@ export function LessonCoverageList({ lessons }: { lessons: LessonCoverage[] }) {
         <table className="w-full min-w-[540px] text-left text-sm">
           <thead>
             <tr className="border-b text-slate-500">
-              <th className="py-3">Lesson (Dubai)</th>
-              <th>Price</th>
-              <th>Applied</th>
-              <th>Coverage</th>
+              <th className="py-3">{tr("Lesson (Dubai)")}</th>
+              <th>{tr("Price")}</th>
+              <th>{tr("Applied")}</th>
+              <th>{tr("Coverage")}</th>
             </tr>
           </thead>
           <tbody>
@@ -57,8 +62,8 @@ export function LessonCoverageList({ lessons }: { lessons: LessonCoverage[] }) {
               <tr key={lesson.lessonId} className="border-b border-slate-100">
                 <td className="py-3 pr-3">
                   <p className="font-medium">
-                    {billingDate(lesson.startsAt)} ·{" "}
-                    {new Intl.DateTimeFormat("en-GB", {
+                    {tr(billingDate(intlLocale, lesson.startsAt))} ·{" "}
+                    {new Intl.DateTimeFormat(intlLocale, {
                       timeZone: "Asia/Dubai",
                       hour: "2-digit",
                       minute: "2-digit",
@@ -70,20 +75,26 @@ export function LessonCoverageList({ lessons }: { lessons: LessonCoverage[] }) {
                 </td>
                 <td className="pr-3">
                   {lesson.lessonPrice === null
-                    ? "Not set"
-                    : formatManualPrice({ amount: lesson.lessonPrice, currency: lesson.currency })}
+                    ? tr("Not set")
+                    : formatManualPrice(
+                        { amount: lesson.lessonPrice, currency: lesson.currency },
+                        intlLocale,
+                      )}
                 </td>
                 <td className="pr-3">
                   {lesson.status === "opening_coverage"
-                    ? "Previously covered"
-                    : formatManualPrice({ amount: lesson.amountPaid, currency: lesson.currency })}
+                    ? tr("Previously covered")
+                    : formatManualPrice(
+                        { amount: lesson.amountPaid, currency: lesson.currency },
+                        intlLocale,
+                      )}
                 </td>
                 <td>
                   <span
                     className={`inline-block rounded-lg px-2 py-1 ${lesson.status === "paid" || lesson.status === "opening_coverage" ? "bg-emerald-50 text-emerald-700" : lesson.status === "partial" ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-600"}`}
                   >
                     {lesson.status === "opening_coverage"
-                      ? "Previously covered"
+                      ? tr("Previously covered")
                       : lesson.status.replaceAll("_", " ")}
                   </span>
                 </td>
@@ -98,7 +109,8 @@ export function LessonCoverageList({ lessons }: { lessons: LessonCoverage[] }) {
           className="mt-4 rounded-xl"
           onClick={() => setLimit((value) => value + 24)}
         >
-          Show more lessons ({lessons.length - limit} remaining)
+          {tr("Show more lessons (")}
+          {lessons.length - limit} {tr("remaining)")}
         </Button>
       )}
     </div>
@@ -106,6 +118,8 @@ export function LessonCoverageList({ lessons }: { lessons: LessonCoverage[] }) {
 }
 
 export function BillingTotals({ details }: { details: BillingDetails }) {
+  const { tr, intlLocale } = usePortalI18n();
+
   const currencyLabels = new Map<string, string>();
   [
     details.billing.currency,
@@ -140,17 +154,17 @@ export function BillingTotals({ details }: { details: BillingDetails }) {
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
-          ["Payments received", totalLabel("totalPaid")],
-          ["Unallocated credit", totalLabel("credit")],
-          ["Due for started lessons", totalLabel("outstanding")],
+          [tr("Payments received"), totalLabel("totalPaid")],
+          [tr("Unallocated credit"), totalLabel("credit")],
+          [tr("Due for started lessons"), totalLabel("outstanding")],
         ].map(([label, value]) => (
           <div key={label} className="rounded-xl bg-slate-50 p-3">
-            <p className="text-sm text-slate-500">{label}</p>
+            <p className="text-sm text-slate-500">{tr(label)}</p>
             <p className="mt-2 font-semibold">{value}</p>
           </div>
         ))}
         <div className="rounded-xl bg-slate-50 p-3">
-          <p className="text-sm text-slate-500">Covered lessons</p>
+          <p className="text-sm text-slate-500">{tr("Covered lessons")}</p>
           <p className="mt-2 font-semibold">
             {summaries.reduce((total, item) => total + item.summary.coveredLessons, 0)}
           </p>
@@ -158,9 +172,10 @@ export function BillingTotals({ details }: { details: BillingDetails }) {
       </div>
       {unusedCredit.map(({ currency, summary }) => (
         <p key={currency} className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
-          {formatManualPrice({ amount: summary.credit, currency })} remains as credit because there
-          are no unpaid {currency} lessons. It will apply automatically when an eligible {currency}
-          lesson is added.
+          {formatManualPrice({ amount: summary.credit, currency }, intlLocale)}{" "}
+          {tr("remains as credit because there are no unpaid")} {currency}{" "}
+          {tr("lessons. It will apply automatically when an eligible")} {currency}
+          {tr("lesson is added.")}
         </p>
       ))}
     </div>
@@ -176,6 +191,8 @@ export function StudentBillingDetailsDialog({
   billing: StudentBilling;
   onRefresh: (billing: StudentBilling) => void;
 }) {
+  const { tr, intlLocale } = usePortalI18n();
+
   const [open, setOpen] = useState(false);
   const [details, setDetails] = useState<BillingDetails | null>(null);
   const [loading, setLoading] = useState(false);
@@ -230,11 +247,11 @@ export function StudentBillingDetailsDialog({
       !pendingPayment.current &&
       (!Number.isFinite(value) || value <= 0 || !/^\d+(\.\d{1,2})?$/.test(amount))
     ) {
-      toast.error("Enter a positive amount with at most two decimal places");
+      toast.error(tr("Enter a positive amount with at most two decimal places"));
       return;
     }
     if (!paidOn || paidOn > schoolDate()) {
-      toast.error("Choose today or an earlier payment date");
+      toast.error(tr("Choose today or an earlier payment date"));
       return;
     }
     setSaving(true);
@@ -244,7 +261,7 @@ export function StudentBillingDetailsDialog({
       classId: billing.classId,
       amount: value,
       currency: details.billing.currency,
-      description: description.trim() || "Tuition payment",
+      description: description.trim() || tr("Tuition payment"),
       paidAt: `${paidOn}T00:00:00+04:00`,
     };
     pendingPayment.current = payment;
@@ -254,10 +271,12 @@ export function StudentBillingDetailsDialog({
       // A retry submits the same receipt even if the server saved it before the connection failed.
       if (typeof (reason as { code?: string }).code === "string") {
         pendingPayment.current = null;
-        setError((reason as Error).message || "Could not record payment");
+        setError((reason as Error).message || tr("Could not record payment"));
       } else {
         setError(
-          `${(reason as Error).message || "Could not record payment"}. Retry to confirm this same payment.`,
+          tr("{value0}. Retry to confirm this same payment.", {
+            value0: (reason as Error).message || "Could not record payment",
+          }),
         );
       }
       setSaving(false);
@@ -266,7 +285,7 @@ export function StudentBillingDetailsDialog({
     pendingPayment.current = null;
     setAmount("");
     setDescription("");
-    toast.success("Payment recorded");
+    toast.success(tr("Payment recorded"));
     try {
       const next = canUseSupabase()
         ? await loadStudentBillingDetails(billing.studentId, billing.classId)
@@ -274,7 +293,7 @@ export function StudentBillingDetailsDialog({
       setDetails(next);
       onRefresh(next.billing);
     } catch {
-      setError("Payment was saved. Reload billing to see the updated coverage.");
+      setError(tr("Payment was saved. Reload billing to see the updated coverage."));
     } finally {
       setSaving(false);
     }
@@ -289,27 +308,31 @@ export function StudentBillingDetailsDialog({
     >
       <DialogTrigger asChild>
         <Button variant="outline" size="sm" className="rounded-xl">
-          Payments
+          {tr("Payments")}
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto rounded-3xl sm:max-w-4xl">
+      <DialogContent
+        closeLabel={tr("Close")}
+        className="max-h-[90vh] overflow-y-auto rounded-3xl sm:max-w-4xl"
+      >
         <DialogHeader>
           <DialogTitle className="font-serif text-2xl font-normal">
-            {name} · {billing.className ?? "Cohort billing"}
+            {name} · {billing.className ?? tr("Cohort billing")}
           </DialogTitle>
           <DialogDescription>
-            Payments cover enrolled lessons in this cohort in date order. Credit stays within this
-            cohort. Cancelled lessons and excused absences are not charged.
+            {tr(
+              "Payments cover enrolled lessons in this cohort in date order. Credit stays within this cohort. Cancelled lessons and excused absences are not charged.",
+            )}
           </DialogDescription>
         </DialogHeader>
         {loading && (
           <p className="py-6 text-sm" role="status">
-            Loading billing…
+            {tr("Loading billing…")}
           </p>
         )}
         {error && (
           <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
-            {error}
+            {tr(error)}
             <Button
               variant="outline"
               size="sm"
@@ -317,29 +340,36 @@ export function StudentBillingDetailsDialog({
               disabled={saving}
               onClick={() => setRevision((value) => value + 1)}
             >
-              Reload billing
+              {tr("Reload billing")}
             </Button>
           </div>
         )}
         {details && !loading && (
           <div className="space-y-6">
             <div className="rounded-2xl bg-[#173c5a] p-4 text-white">
-              <p className="text-sm text-sky-100">Paid through · calculated automatically</p>
-              <p className="mt-1 text-2xl">{billingDate(details.billing.paidThrough)}</p>
+              <p className="text-sm text-sky-100">
+                {tr("Paid through · calculated automatically")}
+              </p>
+              <p className="mt-1 text-2xl">
+                {tr(billingDate(intlLocale, details.billing.paidThrough))}
+              </p>
               {details.billing.openingPaidThrough && (
                 <p className="mt-2 text-sm text-sky-100">
-                  Opening coverage through {billingDate(details.billing.openingPaidThrough)} was
-                  carried over from the previous billing system.
+                  {tr("Opening coverage through")}{" "}
+                  {tr(billingDate(intlLocale, details.billing.openingPaidThrough))}{" "}
+                  {tr("was carried over from the previous billing system.")}
                 </p>
               )}
             </div>
             <BillingTotals details={details} />
             {!!details.unassignedPayments?.length && (
               <div className="rounded-xl bg-amber-50 p-4 text-sm">
-                <p className="font-semibold">Payments awaiting a cohort</p>
+                <p className="font-semibold">{tr("Payments awaiting a cohort")}</p>
                 <p>
-                  These receipts have not been allocated. Assigning one here applies its credit only
-                  to {billing.className ?? "this cohort"}.
+                  {tr(
+                    "These receipts have not been allocated. Assigning one here applies its credit only to",
+                  )}{" "}
+                  {billing.className ?? tr("this cohort")}.
                 </p>
                 {details.unassignedPayments.map((payment) => (
                   <div
@@ -347,8 +377,8 @@ export function StudentBillingDetailsDialog({
                     className="mt-3 flex flex-wrap items-center justify-between gap-2"
                   >
                     <span>
-                      {billingDate(payment.paidAt)} · {formatManualPrice(payment)} ·{" "}
-                      {payment.description}
+                      {tr(billingDate(intlLocale, payment.paidAt))} ·{" "}
+                      {formatManualPrice(payment, intlLocale)} · {payment.description}
                     </span>
                     <Button
                       type="button"
@@ -373,22 +403,22 @@ export function StudentBillingDetailsDialog({
                         }
                       }}
                     >
-                      Assign to this cohort
+                      {tr("Assign to this cohort")}
                     </Button>
                   </div>
                 ))}
               </div>
             )}
             <form onSubmit={submit} className="space-y-3 rounded-2xl border border-slate-200 p-4">
-              <h3 className="font-semibold">Add payment</h3>
+              <h3 className="font-semibold">{tr("Add payment")}</h3>
               {details.billing.defaultLessonPrice <= 0 && (
                 <p className="text-sm text-amber-700">
-                  Set the lesson price before recording a payment.
+                  {tr("Set the lesson price before recording a payment.")}
                 </p>
               )}
               {!canUseSupabase() && (
                 <p className="text-sm text-slate-500">
-                  Preview payments are kept for this session.
+                  {tr("Preview payments are kept for this session.")}
                 </p>
               )}
               <fieldset
@@ -398,7 +428,10 @@ export function StudentBillingDetailsDialog({
                 className="grid gap-3 sm:grid-cols-3"
               >
                 <div className="space-y-2">
-                  <Label htmlFor="payment-amount">Amount ({details.billing.currency})</Label>
+                  <Label htmlFor="payment-amount">
+                    {tr("Amount (")}
+                    {details.billing.currency})
+                  </Label>
                   <Input
                     id="payment-amount"
                     type="number"
@@ -411,7 +444,7 @@ export function StudentBillingDetailsDialog({
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="payment-date">Payment date (Dubai)</Label>
+                  <Label htmlFor="payment-date">{tr("Payment date (Dubai)")}</Label>
                   <Input
                     id="payment-date"
                     type="date"
@@ -422,11 +455,11 @@ export function StudentBillingDetailsDialog({
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="payment-description">Note / reference</Label>
+                  <Label htmlFor="payment-description">{tr("Note / reference")}</Label>
                   <Input
                     id="payment-description"
                     maxLength={500}
-                    placeholder="Tuition payment"
+                    placeholder={tr("Tuition payment")}
                     value={description}
                     onChange={(event) => setDescription(event.target.value)}
                   />
@@ -438,24 +471,25 @@ export function StudentBillingDetailsDialog({
                 className="rounded-xl bg-[#173c5a]"
               >
                 {saving
-                  ? "Recording…"
+                  ? tr("Recording…")
                   : pendingPayment.current
-                    ? "Retry same payment"
-                    : "Record payment"}
+                    ? tr("Retry same payment")
+                    : tr("Record payment")}
               </Button>
             </form>
             <section>
-              <h3 className="font-semibold">Lesson coverage</h3>
+              <h3 className="font-semibold">{tr("Lesson coverage")}</h3>
               <p className="mt-1 text-sm text-slate-500">
-                Coverage extends only through scheduled lessons. Credit carries forward when more
-                lessons are added.
+                {tr(
+                  "Coverage extends only through scheduled lessons. Credit carries forward when more lessons are added.",
+                )}
               </p>
               <LessonCoverageList lessons={details.lessons} />
             </section>
             <section>
-              <h3 className="font-semibold">Payment history</h3>
+              <h3 className="font-semibold">{tr("Payment history")}</h3>
               {!details.payments.length ? (
-                <p className="mt-3 text-sm text-slate-500">No payments recorded yet.</p>
+                <p className="mt-3 text-sm text-slate-500">{tr("No payments recorded yet.")}</p>
               ) : (
                 <div className="mt-2 max-h-64 overflow-y-auto">
                   {details.payments.map((payment) => (
@@ -464,10 +498,10 @@ export function StudentBillingDetailsDialog({
                       className="flex justify-between gap-4 border-b border-slate-100 py-3 text-sm"
                     >
                       <div>
-                        <p>{billingDate(payment.paidAt)}</p>
+                        <p>{tr(billingDate(intlLocale, payment.paidAt))}</p>
                         <p className="mt-1 text-slate-500">{payment.description}</p>
                       </div>
-                      <p className="font-semibold">{formatManualPrice(payment)}</p>
+                      <p className="font-semibold">{formatManualPrice(payment, intlLocale)}</p>
                     </div>
                   ))}
                 </div>

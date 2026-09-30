@@ -1,0 +1,10 @@
+/** Add a locale here and register its portal catalog in portal-messages.ts. */
+export const locales = {
+  en: { label: "English", intl: "en-GB" },
+  ru: { label: "Русский", intl: "ru-RU" },
+} as const;
+export type Locale = keyof typeof locales;
+export const defaultLocale: Locale = "en";
+export function isLocale(value: unknown): value is Locale {
+  return typeof value === "string" && Object.hasOwn(locales, value);
+}

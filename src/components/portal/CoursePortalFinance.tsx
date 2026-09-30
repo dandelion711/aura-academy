@@ -1,3 +1,4 @@
+import { usePortalI18n } from "@/i18n/PortalI18n";
 import { usePortalLocation } from "@/hooks/use-portal-location";
 import { useState } from "react";
 import { CalendarDays, WalletCards } from "lucide-react";
@@ -19,14 +20,14 @@ type CoverageRecord = {
   basis: string;
   coverage: BillingAccount["coverage"][number];
 };
-const date = (value: string) =>
-  new Date(`${value.slice(0, 10)}T12:00:00`).toLocaleDateString("en-GB", {
+const date = (intlLocale: string, value: string) =>
+  new Date(`${value.slice(0, 10)}T12:00:00`).toLocaleDateString(intlLocale, {
     day: "numeric",
     month: "short",
     year: "numeric",
   });
-const time = (value: string, timezone: string) =>
-  new Date(value).toLocaleTimeString("en-GB", {
+const time = (intlLocale: string, value: string, timezone: string) =>
+  new Date(value).toLocaleTimeString(intlLocale, {
     hour: "2-digit",
     minute: "2-digit",
     timeZone: timezone,
@@ -94,6 +95,8 @@ function TuitionCoverageCalendar({
   account: BillingAccount;
   records: CoverageRecord[];
 }) {
+  const { tr, intlLocale } = usePortalI18n();
+
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const selectedRecords = selectedDate
     ? records.filter((record) => localDateKey(record.date) === selectedDate)
@@ -106,9 +109,9 @@ function TuitionCoverageCalendar({
           <CalendarDays className="h-5 w-5" />
         </span>
         <div>
-          <h2 className="text-sm font-semibold text-slate-800">Tuition coverage</h2>
+          <h2 className="text-sm font-semibold text-slate-800">{tr("Tuition coverage")}</h2>
           <p className="mt-1 text-xs text-slate-400">
-            Select a lesson date to see how its tuition is covered.
+            {tr("Select a lesson date to see how its tuition is covered.")}
           </p>
         </div>
       </div>
@@ -120,7 +123,7 @@ function TuitionCoverageCalendar({
             entries={records.map((record) => ({
               date: record.date,
               status: record.status,
-              label: `${record.subject} · ${record.status}`,
+              label: `${record.subject} · ${tr(record.status)}`,
             }))}
             onDateSelect={setSelectedDate}
           />
@@ -128,7 +131,7 @@ function TuitionCoverageCalendar({
             {selectedRecords.length ? (
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  {date(selectedDate!)}
+                  {date(intlLocale, selectedDate!)}
                 </p>
                 <div className="mt-2 divide-y divide-slate-100">
                   {selectedRecords.map((record) => (
@@ -138,8 +141,11 @@ function TuitionCoverageCalendar({
                           <p className="text-sm font-medium text-slate-800">{record.subject}</p>
                           <p className="mt-1 text-xs capitalize text-slate-400">
                             {record.startsAt && record.timezone
-                              ? `${time(record.startsAt, record.timezone)} · ${record.basis} tuition`
-                              : `${record.basis} tuition`}
+                              ? tr("{value0} · {value1} tuition", {
+                                  value0: time(intlLocale, record.startsAt, record.timezone),
+                                  value1: tr(record.basis),
+                                })
+                              : tr("{value0} tuition", { value0: tr(record.basis) })}
                           </p>
                         </div>
                         <span
@@ -151,12 +157,12 @@ function TuitionCoverageCalendar({
                                 : "bg-slate-100 text-slate-600"
                           }`}
                         >
-                          {record.status}
+                          {tr(record.status)}
                         </span>
                       </div>
                       <p className="mt-3 text-xs text-slate-500">
-                        {money(record.coverage.paid, account.currency)} of{" "}
-                        {money(record.coverage.amount, account.currency)} funded
+                        {money(record.coverage.paid, account.currency, intlLocale)} {tr("of")}{" "}
+                        {money(record.coverage.amount, account.currency, intlLocale)} {tr("funded")}
                       </p>
                     </div>
                   ))}
@@ -166,9 +172,11 @@ function TuitionCoverageCalendar({
               <div className="flex min-h-40 items-center justify-center text-center">
                 <div>
                   <CalendarDays className="mx-auto h-6 w-6 text-slate-300" />
-                  <p className="mt-3 text-sm font-medium text-slate-600">Choose a lesson date</p>
+                  <p className="mt-3 text-sm font-medium text-slate-600">
+                    {tr("Choose a lesson date")}
+                  </p>
                   <p className="mt-1 text-xs text-slate-400">
-                    Its tuition status will appear here.
+                    {tr("Its tuition status will appear here.")}
                   </p>
                 </div>
               </div>
@@ -176,13 +184,15 @@ function TuitionCoverageCalendar({
           </div>
         </div>
       ) : (
-        <p className="py-6 text-center text-sm text-slate-400">No tuition purchases yet.</p>
+        <p className="py-6 text-center text-sm text-slate-400">{tr("No tuition purchases yet.")}</p>
       )}
     </section>
   );
 }
 
 export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) {
+  const { tr, intlLocale } = usePortalI18n();
+
   const { location } = usePortalLocation();
   const [selected, setSelected] = useState(
     () =>
@@ -200,21 +210,21 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
     <>
       <div className="mb-7">
         <p className="text-[11px] font-semibold uppercase tracking-[0.19em] text-sky-700">
-          Your account
+          {tr("Your account")}
         </p>
-        <h1 className="mt-2 font-serif text-3xl sm:text-4xl">Billing & payments</h1>
+        <h1 className="mt-2 font-serif text-3xl sm:text-4xl">{tr("Billing & payments")}</h1>
         <p className="mt-2 text-sm text-slate-500">
-          Your tuition, covered purchases, and payment history by class.
+          {tr("Your tuition, covered purchases, and payment history by class.")}
         </p>
       </div>
       <label className="mb-5 block max-w-sm text-sm">
-        Class
+        {tr("Class")}
         <select
           className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3"
           value={courseId ?? ""}
           onChange={(e) => setSelected(e.target.value)}
         >
-          {!state.courses.length && <option value="">No class accounts</option>}
+          {!state.courses.length && <option value="">{tr("No class accounts")}</option>}
           {state.courses.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
@@ -223,7 +233,7 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
         </select>
       </label>
       {!accounts.length && (
-        <div className={card}>Billing terms have not been configured for this class.</div>
+        <div className={card}>{tr("Billing terms have not been configured for this class.")}</div>
       )}
       {accounts.map((account) => {
         const records = tuitionCoverageRecords(snapshot, account);
@@ -244,31 +254,35 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
               <div className={`${card} !bg-[#183d5b] text-white md:col-span-2`}>
                 <WalletCards className="h-5 w-5 text-sky-200" />
                 <p className="mt-5 text-xs uppercase tracking-wider text-sky-200">
-                  Covered through
+                  {tr("Covered through")}
                 </p>
                 <p className="mt-3 font-serif text-4xl">
-                  {coveredThrough ? date(coveredThrough) : "Not covered yet"}
+                  {coveredThrough ? date(intlLocale, coveredThrough) : tr("Not covered yet")}
                 </p>
                 <p className="mt-3 text-sm text-slate-300">
                   {snapshot.unpricedCourseIds?.includes(courseId ?? "") ||
                   account.status === "not_set"
-                    ? "Some tuition is not priced yet."
+                    ? tr("Some tuition is not priced yet.")
                     : lastCoveredLesson
-                      ? `${lastCoveredLesson.subject}${
-                          lastCoveredLesson.startsAt && lastCoveredLesson.timezone
-                            ? ` · ${time(lastCoveredLesson.startsAt, lastCoveredLesson.timezone)}`
-                            : ""
-                        } is the last fully funded lesson.`
+                      ? tr("{value0}{value1} is the last fully funded lesson.", {
+                          value0: lastCoveredLesson.subject,
+                          value1:
+                            lastCoveredLesson.startsAt && lastCoveredLesson.timezone
+                              ? ` · ${time(intlLocale, lastCoveredLesson.startsAt, lastCoveredLesson.timezone)}`
+                              : "",
+                        })
                       : coveredThrough
-                        ? "Tuition is fully funded through this date."
-                        : "No lessons have been fully funded yet."}
+                        ? tr("Tuition is fully funded through this date.")
+                        : tr("No lessons have been fully funded yet.")}
                 </p>
               </div>
               <div className={card}>
-                <p className="text-xs text-slate-500">Account Funds</p>
-                <p className="mt-3 font-serif text-3xl">{money(funds, account.currency)}</p>
+                <p className="text-xs text-slate-500">{tr("Account Funds")}</p>
+                <p className="mt-3 font-serif text-3xl">
+                  {money(funds, account.currency, intlLocale)}
+                </p>
                 <p className="mt-5 text-xs text-slate-500">
-                  Prepaid tuition for lessons that have not been delivered yet.
+                  {tr("Prepaid tuition for lessons that have not been delivered yet.")}
                 </p>
               </div>
             </div>
@@ -277,8 +291,8 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
         );
       })}
       <ExpandableDataSection
-        title="Payment history"
-        description="Payments, refunds, reversals, and transfers for this class."
+        title={tr("Payment history")}
+        description={tr("Payments, refunds, reversals, and transfers for this class.")}
         total={events.length}
         initialCount={6}
         renderContent={(count) => (
@@ -294,16 +308,16 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
                 >
                   <div>
                     <p className="text-sm capitalize">
-                      {event.kind} · {event.status}
+                      {event.kind} · {tr(event.status)}
                     </p>
-                    <p className="mt-1 text-xs text-slate-500">{date(event.date)}</p>
+                    <p className="mt-1 text-xs text-slate-500">{date(intlLocale, event.date)}</p>
                   </div>
-                  <p className="text-sm font-medium">{money(amount, event.currency)}</p>
+                  <p className="text-sm font-medium">{money(amount, event.currency, intlLocale)}</p>
                 </div>
               );
             })}
             {!events.length && (
-              <p className="py-4 text-sm text-slate-500">No payment activity yet.</p>
+              <p className="py-4 text-sm text-slate-500">{tr("No payment activity yet.")}</p>
             )}
           </div>
         )}
@@ -312,6 +326,8 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
   );
 }
 export function CourseEarnings({ snapshot }: { snapshot: CoursePortalSnapshot }) {
+  const { tr, intlLocale } = usePortalI18n();
+
   const { location } = usePortalLocation();
   const [selected, setSelected] = useState(
     () =>
@@ -332,21 +348,21 @@ export function CourseEarnings({ snapshot }: { snapshot: CoursePortalSnapshot })
     <>
       <div className="mb-7">
         <p className="text-[11px] font-semibold uppercase tracking-[0.19em] text-sky-700">
-          Your teaching
+          {tr("Your teaching")}
         </p>
-        <h1 className="mt-2 font-serif text-3xl sm:text-4xl">Payments & earnings</h1>
+        <h1 className="mt-2 font-serif text-3xl sm:text-4xl">{tr("Payments & earnings")}</h1>
         <p className="mt-2 text-sm text-slate-500">
-          Lesson earnings, adjustments, and recorded payouts.
+          {tr("Lesson earnings, adjustments, and recorded payouts.")}
         </p>
       </div>
       <label className="mb-5 block max-w-sm text-sm">
-        Cohort
+        {tr("Cohort")}
         <select
           value={selected}
           onChange={(e) => setSelected(e.target.value)}
           className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3"
         >
-          <option value="">All cohorts</option>
+          <option value="">{tr("All cohorts")}</option>
           {state.courses.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
@@ -372,16 +388,22 @@ export function CourseEarnings({ snapshot }: { snapshot: CoursePortalSnapshot })
           const paid = rows.reduce((n, e) => n + e.paid - (e.recovered ?? 0), 0);
           return (
             <div key={currency} className={card}>
-              <p className="text-xs text-slate-500">Awaiting payment · {currency}</p>
-              <p className="mt-3 font-serif text-3xl">{money(outstanding, currency)}</p>
-              <p className="mt-4 text-sm text-slate-500">Paid: {money(paid, currency)}</p>
+              <p className="text-xs text-slate-500">
+                {tr("Awaiting payment ·")} {currency}
+              </p>
+              <p className="mt-3 font-serif text-3xl">{money(outstanding, currency, intlLocale)}</p>
+              <p className="mt-4 text-sm text-slate-500">
+                {tr("Paid:")} {money(paid, currency, intlLocale)}
+              </p>
             </div>
           );
         })}
       </div>
       <ExpandableDataSection
-        title="Lesson earnings"
-        description="Amounts include adjustments. Scheduled amounts are estimates until committed."
+        title={tr("Lesson earnings")}
+        description={tr(
+          "Amounts include adjustments. Scheduled amounts are estimates until committed.",
+        )}
         total={earnings.length}
         initialCount={10}
         renderContent={(count) => (
@@ -397,11 +419,12 @@ export function CourseEarnings({ snapshot }: { snapshot: CoursePortalSnapshot })
                   <div>
                     <p className="text-sm font-medium">
                       {cohort?.name} ·{" "}
-                      {cohort?.subjects.find((s) => s.id === lesson?.subjectId)?.name ?? "Lesson"}
+                      {cohort?.subjects.find((s) => s.id === lesson?.subjectId)?.name ??
+                        tr("Lesson")}
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
                       {lesson
-                        ? new Date(lesson.startsAt).toLocaleString("en-GB", {
+                        ? new Date(lesson.startsAt).toLocaleString(intlLocale, {
                             day: "numeric",
                             month: "short",
                             hour: "2-digit",
@@ -409,23 +432,24 @@ export function CourseEarnings({ snapshot }: { snapshot: CoursePortalSnapshot })
                             timeZoneName: "short",
                           })
                         : ""}{" "}
-                      · {lesson?.actualMinutes ?? lesson?.minutes} min · {lesson?.status}
+                      · {lesson?.actualMinutes ?? lesson?.minutes} {tr("min ·")}{" "}
+                      {tr(lesson?.status)}
                     </p>
                   </div>
                   <div className="text-right">
                     <p className="text-sm font-medium">
-                      {money(e.amount + e.adjustment, e.currency)}
+                      {money(e.amount + e.adjustment, e.currency, intlLocale)}
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
-                      Paid {money(e.paid - (e.recovered ?? 0), e.currency)}
-                      {e.approved ? " · Approved" : ""}
+                      {tr("Paid")} {money(e.paid - (e.recovered ?? 0), e.currency, intlLocale)}
+                      {e.approved ? tr(" · Approved") : ""}
                     </p>
                   </div>
                 </div>
               );
             })}
             {!earnings.length && (
-              <p className="py-4 text-sm text-slate-500">No earnings recorded yet.</p>
+              <p className="py-4 text-sm text-slate-500">{tr("No earnings recorded yet.")}</p>
             )}
           </div>
         )}

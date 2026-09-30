@@ -1,3 +1,4 @@
+import { usePortalI18n } from "@/i18n/PortalI18n";
 import { localDateKey } from "@/lib/course-platform/portal-adapter";
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -77,6 +78,8 @@ export function AttendanceCalendar({
   onDateSelect?: (date: string) => void;
   selectedDate?: string | null;
 }) {
+  const { tr, intlLocale } = usePortalI18n();
+
   const now = new Date();
   const currentMonthKey = dateKey(now).slice(0, 7);
   const nextEntry = [...entries]
@@ -129,18 +132,18 @@ export function AttendanceCalendar({
       <div className="mb-5 flex items-center justify-between">
         <button
           type="button"
-          aria-label="Previous month"
+          aria-label={tr("Previous month")}
           onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
           className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/60 text-slate-500 transition hover:bg-white"
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
         <p className="font-serif text-xl text-slate-900">
-          {month.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}
+          {month.toLocaleDateString(intlLocale, { month: "long", year: "numeric" })}
         </p>
         <button
           type="button"
-          aria-label="Next month"
+          aria-label={tr("Next month")}
           onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
           className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/60 text-slate-500 transition hover:bg-white"
         >
@@ -148,11 +151,13 @@ export function AttendanceCalendar({
         </button>
       </div>
       <div className="grid grid-cols-7 gap-1.5 text-center">
-        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
-          <span key={day} className="pb-2 text-[10px] font-semibold uppercase text-slate-400">
-            {day}
-          </span>
-        ))}
+        {[tr("Mon"), tr("Tue"), tr("Wed"), tr("Thu"), tr("Fri"), tr("Sat"), tr("Sun")].map(
+          (day) => (
+            <span key={day} className="pb-2 text-[10px] font-semibold uppercase text-slate-400">
+              {tr(day)}
+            </span>
+          ),
+        )}
         {days.map((day) => {
           const key = dateKey(day);
           const dayEntries = entriesByDate.get(key) ?? [];
@@ -168,8 +173,8 @@ export function AttendanceCalendar({
               key={key}
               disabled={!dayEntries.length}
               onClick={() => onDateSelect?.(key)}
-              aria-label={`${day.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}${dayEntries.length ? ` · ${dayEntries.map((entry) => entry.label ?? entry.status).join(" · ")}` : ""}`}
-              title={dayEntries.map((entry) => entry.label ?? entry.status).join(" · ")}
+              aria-label={`${day.toLocaleDateString(intlLocale, { day: "numeric", month: "long", year: "numeric" })}${dayEntries.length ? ` · ${dayEntries.map((entry) => entry.label ?? tr(entry.status)).join(" · ")}` : ""}`}
+              title={dayEntries.map((entry) => entry.label ?? tr(entry.status)).join(" · ")}
               className={`relative mx-auto flex h-9 w-9 items-center justify-center rounded-xl text-xs transition ${
                 primary
                   ? `${statusTone[primary.status]} shadow-sm hover:-translate-y-0.5 ${selectedDate === key ? "ring-2 ring-[#173c5a] ring-offset-2" : ""}`
@@ -197,11 +202,11 @@ export function AttendanceCalendar({
             <span className={`h-2 w-2 rounded-full ${statusDot[status]}`} />
             {status === "incomplete"
               ? mode === "homework"
-                ? "Exceptions"
-                : "Needs marking"
+                ? tr("Exceptions")
+                : tr("Needs marking")
               : status === "neutral"
-                ? "No homework"
-                : status}
+                ? tr("No homework")
+                : tr(status)}
           </span>
         ))}
       </div>

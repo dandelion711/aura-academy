@@ -1,3 +1,4 @@
+import { usePortalI18n } from "@/i18n/PortalI18n";
 import { StudentBillingDetailsDialog } from "./StudentBillingDetails";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Pencil } from "lucide-react";
@@ -38,10 +39,10 @@ function Panel({ children, className = "" }: { children: React.ReactNode; classN
   return <div className={`portal-card rounded-[26px] p-5 sm:p-6 ${className}`}>{children}</div>;
 }
 
-function dateLabel(value: string) {
+function dateLabel(intlLocale: string, value: string) {
   const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00` : value);
   if (Number.isNaN(date.getTime())) return "Not set";
-  return new Intl.DateTimeFormat("en-GB", {
+  return new Intl.DateTimeFormat(intlLocale, {
     month: "short",
     day: "numeric",
     year: "numeric",
@@ -74,6 +75,8 @@ function TeacherTermsDialog({
   terms: TeacherPaymentTerms;
   onSave: (terms: TeacherPaymentTerms) => Promise<void>;
 }) {
+  const { tr } = usePortalI18n();
+
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const teacherCohorts = classes
@@ -97,7 +100,9 @@ function TeacherTermsDialog({
         const parsed = parseManualPrice(String(form.get(`rate-${classRecord.id}`)));
         if (!parsed) {
           throw new Error(
-            `Enter ${classRecord.name} as one amount with its currency, such as AED 50`,
+            tr("Enter {value0} as one amount with its currency, such as AED 50", {
+              value0: classRecord.name,
+            }),
           );
         }
         return [classRecord.id, parsed] as const;
@@ -112,9 +117,11 @@ function TeacherTermsDialog({
         status: String(form.get("status")) as TeacherPaymentTerms["status"],
       });
       setOpen(false);
-      toast.success(`${teacher.name}’s payment terms updated`);
+      toast.success(tr("{value0}’s payment terms updated", { value0: teacher.name }));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not update payment terms");
+      toast.error(
+        tr(error instanceof Error ? error.message : tr("Could not update payment terms")),
+      );
     } finally {
       setSaving(false);
     }
@@ -123,20 +130,22 @@ function TeacherTermsDialog({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm" className="rounded-full">
-          <Pencil className="mr-1 h-3.5 w-3.5" /> Edit terms
+          <Pencil className="mr-1 h-3.5 w-3.5" /> {tr("Edit terms")}
         </Button>
       </DialogTrigger>
-      <DialogContent className="rounded-[24px] sm:max-w-md">
+      <DialogContent closeLabel={tr("Close")} className="rounded-[24px] sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="font-serif text-2xl font-normal">Teacher payment</DialogTitle>
+          <DialogTitle className="font-serif text-2xl font-normal">
+            {tr("Teacher payment")}
+          </DialogTitle>
           <DialogDescription>
-            Set {teacher.name}’s hourly rate independently for every cohort and manage the next pay
-            cycle.
+            {tr("Set")} {teacher.name}
+            {tr("’s hourly rate independently for every cohort and manage the next pay cycle.")}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="mt-3 space-y-4">
           <div className="space-y-3">
-            <Label>Cohort rates per 60 minutes</Label>
+            <Label>{tr("Cohort rates per 60 minutes")}</Label>
             {teacherCohorts.length ? (
               <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
                 {teacherCohorts.map(({ classRecord, subjectNames }) => (
@@ -147,15 +156,17 @@ function TeacherTermsDialog({
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{classRecord.name}</p>
                       <p className="mt-0.5 text-[10px] text-slate-400">
-                        {subjectNames.length ? subjectNames.join(" · ") : "No subject assigned yet"}
+                        {subjectNames.length
+                          ? subjectNames.join(" · ")
+                          : tr("No subject assigned yet")}
                       </p>
                     </div>
                     <Input
                       name={`rate-${classRecord.id}`}
-                      aria-label={`${classRecord.name} hourly rate`}
+                      aria-label={tr("{value0} hourly rate", { value0: classRecord.name })}
                       type="text"
                       required
-                      placeholder="AED 50"
+                      placeholder={tr("AED 50")}
                       defaultValue={formatManualPrice(
                         terms.cohortRates[classRecord.id] ?? { amount: 0, currency: "USD" },
                       )}
@@ -166,12 +177,12 @@ function TeacherTermsDialog({
               </div>
             ) : (
               <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-500">
-                Add this teacher to a cohort before setting a rate.
+                {tr("Add this teacher to a cohort before setting a rate.")}
               </p>
             )}
           </div>
           <div className="space-y-2">
-            <Label>Next pay date</Label>
+            <Label>{tr("Next pay date")}</Label>
             <Input
               name="nextPayDate"
               type="date"
@@ -181,19 +192,19 @@ function TeacherTermsDialog({
             />
           </div>
           <div className="space-y-2">
-            <Label>Payment status</Label>
+            <Label>{tr("Payment status")}</Label>
             <Select name="status" defaultValue={terms.status}>
               <SelectTrigger className={fieldClass}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="active">Active</SelectItem>
-                <SelectItem value="on_hold">On hold</SelectItem>
+                <SelectItem value="active">{tr("Active")}</SelectItem>
+                <SelectItem value="on_hold">{tr("On hold")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
           <Button disabled={saving} type="submit" className="h-11 w-full rounded-xl bg-[#173c5a]">
-            {saving ? "Saving…" : "Save payment terms"}
+            {saving ? tr("Saving…") : tr("Save payment terms")}
           </Button>
         </form>
       </DialogContent>
@@ -210,6 +221,8 @@ function StudentBillingDialog({
   billing: StudentBilling;
   onSave: (billing: StudentBilling, options?: StudentBillingSaveOptions) => Promise<void>;
 }) {
+  const { tr } = usePortalI18n();
+
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [pendingBilling, setPendingBilling] = useState<StudentBilling | null>(null);
@@ -247,9 +260,9 @@ function StudentBillingDialog({
     try {
       await onSave(nextBilling, options);
       setOpen(false);
-      toast.success(`${student.name}’s billing updated`);
+      toast.success(tr("{value0}’s billing updated", { value0: student.name }));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not update billing");
+      toast.error(tr(error instanceof Error ? error.message : tr("Could not update billing")));
     } finally {
       setSaving(false);
     }
@@ -258,21 +271,21 @@ function StudentBillingDialog({
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!parsedDefaultPrice || !parsedDiscountedPrice) {
-      toast.error("Enter each price as one amount with its currency, such as AED 33");
+      toast.error(tr("Enter each price as one amount with its currency, such as AED 33"));
       return;
     }
     if (
       parsedDefaultPrice.currency.toLowerCase() !== parsedDiscountedPrice.currency.toLowerCase()
     ) {
-      toast.error("Default and discounted prices must use the same currency label");
+      toast.error(tr("Default and discounted prices must use the same currency label"));
       return;
     }
     if (parsedDefaultPrice.amount <= 0) {
-      toast.error("Default lesson price must be greater than zero");
+      toast.error(tr("Default lesson price must be greater than zero"));
       return;
     }
     if (parsedDiscountedPrice.amount > parsedDefaultPrice.amount) {
-      toast.error("The discounted price cannot exceed the default price");
+      toast.error(tr("The discounted price cannot exceed the default price"));
       return;
     }
     const nextBilling = {
@@ -293,7 +306,7 @@ function StudentBillingDialog({
     if (!pendingBilling) return;
     const count = Number(lessonCount);
     if (currencyScope === "next_lessons" && (!Number.isInteger(count) || count <= 0)) {
-      toast.error("Enter a positive whole number of lessons");
+      toast.error(tr("Enter a positive whole number of lessons"));
       return;
     }
     await persist(pendingBilling, {
@@ -314,40 +327,48 @@ function StudentBillingDialog({
           variant="ghost"
           size="icon"
           className="rounded-xl"
-          aria-label={`Edit ${student.name} billing`}
+          aria-label={tr("Edit {value0} billing", { value0: student.name })}
         >
           <Pencil className="h-4 w-4" />
         </Button>
       </DialogTrigger>
-      <DialogContent className="rounded-[24px] sm:max-w-md">
+      <DialogContent closeLabel={tr("Close")} className="rounded-[24px] sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="font-serif text-2xl font-normal">Student billing</DialogTitle>
+          <DialogTitle className="font-serif text-2xl font-normal">
+            {tr("Student billing")}
+          </DialogTitle>
           <DialogDescription>
-            Edit lesson pricing for {student.name} in {billing.className ?? "this cohort"}. Other
-            cohorts keep their own rates.
+            {tr("Edit lesson pricing for")} {student.name} {tr("in")}{" "}
+            {billing.className ?? tr("this cohort")}
+            {tr(". Other cohorts keep their own rates.")}
           </DialogDescription>
         </DialogHeader>
         {pendingBilling ? (
           <form onSubmit={confirmCurrencyChange} className="mt-3 space-y-4">
             <div className="rounded-2xl bg-amber-50 p-4">
               <p className="font-semibold text-amber-950">
-                Change {billing.currency} to {pendingBilling.currency} where?
+                {tr("Change")} {billing.currency} {tr("to")} {pendingBilling.currency}{" "}
+                {tr("where?")}
               </p>
               <p className="mt-1 text-xs text-amber-800">
-                Amounts are not exchange-rate converted. This only changes their currency label.
+                {tr(
+                  "Amounts are not exchange-rate converted. This only changes their currency label.",
+                )}
               </p>
             </div>
             <div className="space-y-2">
               {[
                 {
                   value: "future" as const,
-                  title: "All future unpaid lessons",
-                  body: "Keep funded lessons and existing payments in their original currencies.",
+                  title: tr("All future unpaid lessons"),
+                  body: tr(
+                    "Keep funded lessons and existing payments in their original currencies.",
+                  ),
                 },
                 {
                   value: "next_lessons" as const,
-                  title: "A certain number of lessons",
-                  body: "Apply the new price and currency only to the next upcoming lessons.",
+                  title: tr("A certain number of lessons"),
+                  body: tr("Apply the new price and currency only to the next upcoming lessons."),
                 },
               ].map((option) => (
                 <label
@@ -377,7 +398,7 @@ function StudentBillingDialog({
             </div>
             {currencyScope === "next_lessons" && (
               <div className="space-y-2">
-                <Label htmlFor="currency-lesson-count">Number of upcoming lessons</Label>
+                <Label htmlFor="currency-lesson-count">{tr("Number of upcoming lessons")}</Label>
                 <Input
                   id="currency-lesson-count"
                   type="number"
@@ -398,10 +419,10 @@ function StudentBillingDialog({
                 className="h-11 rounded-xl"
                 onClick={() => setPendingBilling(null)}
               >
-                Back
+                {tr("Back")}
               </Button>
               <Button disabled={saving} type="submit" className="h-11 rounded-xl bg-[#173c5a]">
-                {saving ? "Saving…" : "Apply currency change"}
+                {saving ? tr("Saving…") : tr("Apply currency change")}
               </Button>
             </div>
           </form>
@@ -409,24 +430,24 @@ function StudentBillingDialog({
           <form onSubmit={submit} className="mt-3 space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>Default price</Label>
+                <Label>{tr("Default price")}</Label>
                 <Input
                   name="defaultLessonPrice"
                   type="text"
                   required
-                  placeholder="AED 33"
+                  placeholder={tr("AED 33")}
                   value={defaultPrice}
                   onChange={(event) => setDefaultPrice(event.target.value)}
                   className={fieldClass}
                 />
               </div>
               <div className="space-y-2">
-                <Label>Discounted price</Label>
+                <Label>{tr("Discounted price")}</Label>
                 <Input
                   name="discountedLessonPrice"
                   type="text"
                   required
-                  placeholder="AED 28"
+                  placeholder={tr("AED 28")}
                   value={discountedPrice}
                   onChange={(event) => setDiscountedPrice(event.target.value)}
                   className={fieldClass}
@@ -434,17 +455,18 @@ function StudentBillingDialog({
               </div>
             </div>
             <div className="flex items-center justify-between rounded-2xl bg-slate-50 p-3">
-              <span className="text-xs text-slate-500">Calculated discount</span>
+              <span className="text-xs text-slate-500">{tr("Calculated discount")}</span>
               <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
                 {discountPercent}%
               </span>
             </div>
             <p className="text-sm text-slate-500">
-              Payments calculate coverage automatically. Price changes apply to future unpaid
-              lessons; started and already funded lessons retain their agreed price.
+              {tr(
+                "Payments calculate coverage automatically. Price changes apply to future unpaid lessons; started and already funded lessons retain their agreed price.",
+              )}
             </p>
             <Button disabled={saving} type="submit" className="h-11 w-full rounded-xl bg-[#173c5a]">
-              {saving ? "Saving…" : "Save billing"}
+              {saving ? tr("Saving…") : tr("Save billing")}
             </Button>
           </form>
         )}
@@ -482,6 +504,8 @@ function PaymentCalendar({
   selectedDate: string | null;
   onDateSelect: (date: string) => void;
 }) {
+  const { tr, intlLocale } = usePortalI18n();
+
   const recordsByDate = useMemo(() => {
     const map = new Map<string, LessonEarning[]>();
     records.forEach((record) => {
@@ -506,7 +530,7 @@ function PaymentCalendar({
           type="button"
           variant="ghost"
           size="icon"
-          aria-label="Previous month"
+          aria-label={tr("Previous month")}
           onClick={() => onMonthChange(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
           className="rounded-xl bg-white/60"
         >
@@ -514,15 +538,15 @@ function PaymentCalendar({
         </Button>
         <div className="text-center">
           <p className="text-sm font-semibold text-slate-800">
-            {month.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}
+            {month.toLocaleDateString(intlLocale, { month: "long", year: "numeric" })}
           </p>
-          <p className="mt-1 text-[11px] text-slate-400">Select a teaching day</p>
+          <p className="mt-1 text-[11px] text-slate-400">{tr("Select a teaching day")}</p>
         </div>
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          aria-label="Next month"
+          aria-label={tr("Next month")}
           onClick={() => onMonthChange(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
           className="rounded-xl bg-white/60"
         >
@@ -530,11 +554,13 @@ function PaymentCalendar({
         </Button>
       </div>
       <div className="grid grid-cols-7 gap-1.5 text-center">
-        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
-          <span key={day} className="pb-2 text-[10px] font-semibold uppercase text-slate-400">
-            {day}
-          </span>
-        ))}
+        {[tr("Mon"), tr("Tue"), tr("Wed"), tr("Thu"), tr("Fri"), tr("Sat"), tr("Sun")].map(
+          (day) => (
+            <span key={day} className="pb-2 text-[10px] font-semibold uppercase text-slate-400">
+              {tr(day)}
+            </span>
+          ),
+        )}
         {days.map((day) => {
           const key = dateKey(day);
           const dayRecords = recordsByDate.get(key) ?? [];
@@ -548,7 +574,7 @@ function PaymentCalendar({
               onClick={() => onDateSelect(key)}
               aria-label={
                 tone
-                  ? `${day.toLocaleDateString("en-GB", { month: "long", day: "numeric" })}, ${tone}`
+                  ? `${day.toLocaleDateString(intlLocale, { month: "long", day: "numeric" })}, ${tr(tone)}`
                   : undefined
               }
               className={`relative mx-auto flex h-10 w-10 items-center justify-center rounded-xl text-xs transition ${
@@ -571,13 +597,13 @@ function PaymentCalendar({
       </div>
       <div className="mt-5 flex flex-wrap gap-x-4 gap-y-2 border-t border-slate-100 pt-4">
         {[
-          ["bg-emerald-500", "Completed"],
-          ["bg-amber-400", "Some cancelled"],
-          ["bg-red-500", "All cancelled"],
-          ["bg-sky-100", "Scheduled"],
+          ["bg-emerald-500", tr("Completed")],
+          ["bg-amber-400", tr("Some cancelled")],
+          ["bg-red-500", tr("All cancelled")],
+          ["bg-sky-100", tr("Scheduled")],
         ].map(([tone, label]) => (
           <span key={label} className="flex items-center gap-2 text-[11px] text-slate-500">
-            <span className={`h-2 w-2 rounded-full ${tone}`} /> {label}
+            <span className={`h-2 w-2 rounded-full ${tr(tone)}`} /> {tr(label)}
           </span>
         ))}
       </div>
@@ -613,6 +639,8 @@ export function PaymentsWorkspace({
   ) => Promise<void>;
   onBillingRefresh: (billing: StudentBilling) => void;
 }) {
+  const { tr, intlLocale } = usePortalI18n();
+
   const [cohortId, setCohortId] = useState("");
   const cohortBilling = billing.filter((account) => !cohortId || account.classId === cohortId);
   const [section, setSection] = useState<"teacher" | "student">("teacher");
@@ -705,15 +733,17 @@ export function PaymentsWorkspace({
       <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.19em] text-sky-700">
-            {role === "admin" ? "Finance operations" : "Your compensation"}
+            {role === "admin" ? tr("Finance operations") : tr("Your compensation")}
           </p>
           <h1 className="mt-2 font-serif text-3xl font-light tracking-tight text-slate-900 sm:text-4xl">
-            {role === "admin" ? "Payments & billing" : "Pay calendar"}
+            {role === "admin" ? tr("Payments & billing") : tr("Pay calendar")}
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
             {section === "student"
-              ? "Record tuition payments and review which lessons are covered."
-              : "Review completed and cancelled teaching days, then compare earnings by class for the selected month."}
+              ? tr("Record tuition payments and review which lessons are covered.")
+              : tr(
+                  "Review completed and cancelled teaching days, then compare earnings by class for the selected month.",
+                )}
           </p>
         </div>
         {role === "admin" && (
@@ -723,27 +753,27 @@ export function PaymentsWorkspace({
               onClick={() => setSection("teacher")}
               className={`rounded-lg px-4 py-2 text-xs font-semibold ${section === "teacher" ? "bg-[#173c5a] text-white" : "text-slate-500"}`}
             >
-              Teacher payments
+              {tr("Teacher payments")}
             </button>
             <button
               type="button"
               onClick={() => setSection("student")}
               className={`rounded-lg px-4 py-2 text-xs font-semibold ${section === "student" ? "bg-[#173c5a] text-white" : "text-slate-500"}`}
             >
-              Student billing
+              {tr("Student billing")}
             </button>
           </div>
         )}
       </div>
 
       <label className="mb-5 block max-w-sm space-y-2 text-sm">
-        Cohort
+        {tr("Cohort")}
         <select
           value={cohortId}
           onChange={(event) => setCohortId(event.target.value)}
           className={`${fieldClass} w-full`}
         >
-          <option value="">All cohorts</option>
+          <option value="">{tr("All cohorts")}</option>
           {classes.map((cohort) => (
             <option key={cohort.id} value={cohort.id}>
               {cohort.name}
@@ -782,19 +812,21 @@ export function PaymentsWorkspace({
                   <p className="mt-1 text-xs text-slate-400">
                     {activeSpecialties.length
                       ? activeSpecialties.join(" · ")
-                      : "No class specialties assigned"}
+                      : tr("No class specialties assigned")}
                   </p>
                 </div>
               )}
               <div className="grid grid-cols-2 gap-x-8 gap-y-3">
                 <div>
                   <p className="text-[10px] uppercase tracking-wider text-slate-400">
-                    Month earned
+                    {tr("Month earned")}
                   </p>
                   <p className="mt-1 text-lg font-semibold text-slate-800">{monthEarned || "—"}</p>
                 </div>
                 <div>
-                  <p className="text-[10px] uppercase tracking-wider text-slate-400">Cancelled</p>
+                  <p className="text-[10px] uppercase tracking-wider text-slate-400">
+                    {tr("Cancelled")}
+                  </p>
                   <p className="mt-1 text-lg font-semibold text-slate-800">{cancelledCount}</p>
                 </div>
               </div>
@@ -812,8 +844,8 @@ export function PaymentsWorkspace({
             <Panel>
               {selectedDate ? (
                 <>
-                  <p className="text-sm font-semibold">{dateLabel(selectedDate)}</p>
-                  <p className="mt-1 text-xs text-slate-400">Day details</p>
+                  <p className="text-sm font-semibold">{tr(dateLabel(intlLocale, selectedDate))}</p>
+                  <p className="mt-1 text-xs text-slate-400">{tr("Day details")}</p>
                   <div className="mt-5 space-y-3">
                     {selectedRecords.map((record) => (
                       <div key={record.id} className="rounded-2xl bg-white/65 p-4">
@@ -824,11 +856,11 @@ export function PaymentsWorkspace({
                               {record.subjectName}
                             </p>
                             <p className="mt-1 text-xs text-slate-400">
-                              {new Date(record.startsAt).toLocaleTimeString("en-GB", {
+                              {new Date(record.startsAt).toLocaleTimeString(intlLocale, {
                                 hour: "2-digit",
                                 minute: "2-digit",
                               })}{" "}
-                              · {record.durationMinutes} min
+                              · {record.durationMinutes} {tr("min")}
                             </p>
                           </div>
                           <span
@@ -840,16 +872,21 @@ export function PaymentsWorkspace({
                                   : "bg-emerald-100 text-emerald-700"
                             }`}
                           >
-                            {record.status === "earned" || record.status === "paid"
-                              ? "completed"
-                              : record.status}
+                            {tr(
+                              record.status === "earned" || record.status === "paid"
+                                ? "completed"
+                                : record.status,
+                            )}
                           </span>
                         </div>
                         <p className="mt-4 text-sm font-semibold text-slate-800">
-                          {formatManualPrice({
-                            amount: record.status === "cancelled" ? 0 : record.amount,
-                            currency: record.currency,
-                          })}
+                          {formatManualPrice(
+                            {
+                              amount: record.status === "cancelled" ? 0 : record.amount,
+                              currency: record.currency,
+                            },
+                            intlLocale,
+                          )}
                         </p>
                       </div>
                     ))}
@@ -860,9 +897,11 @@ export function PaymentsWorkspace({
                   <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-100 text-sky-700">
                     <CalendarDays className="h-5 w-5" />
                   </span>
-                  <p className="mt-4 text-sm font-semibold">Choose a calendar day</p>
+                  <p className="mt-4 text-sm font-semibold">{tr("Choose a calendar day")}</p>
                   <p className="mt-2 max-w-56 text-xs leading-5 text-slate-400">
-                    Classes, times, cancellation state, and earnings for that day will appear here.
+                    {tr(
+                      "Classes, times, cancellation state, and earnings for that day will appear here.",
+                    )}
                   </p>
                 </div>
               )}
@@ -870,8 +909,10 @@ export function PaymentsWorkspace({
           </div>
 
           <ExpandableDataSection
-            title="Earnings by class"
-            description={`${month.toLocaleDateString("en-GB", { month: "long", year: "numeric" })} summary`}
+            title={tr("Earnings by class")}
+            description={tr("{value0} summary", {
+              value0: month.toLocaleDateString(intlLocale, { month: "long", year: "numeric" }),
+            })}
             total={classSummaries.length}
             initialCount={4}
             renderContent={(visibleCount) => (
@@ -884,8 +925,8 @@ export function PaymentsWorkspace({
                     <div>
                       <p className="text-sm font-medium text-slate-800">{summary.className}</p>
                       <p className="mt-1 text-xs text-slate-400">
-                        {[...summary.subjectNames].join(" · ")} · {summary.completed} completed ·{" "}
-                        {summary.cancelled} cancelled
+                        {[...summary.subjectNames].join(" · ")} · {summary.completed}{" "}
+                        {tr("completed ·")} {summary.cancelled} {tr("cancelled")}
                       </p>
                     </div>
                     <p className="text-base font-semibold text-slate-900">
@@ -894,6 +935,7 @@ export function PaymentsWorkspace({
                           amount: record.amount,
                           currency: record.currency,
                         })),
+                        intlLocale,
                       ) || "—"}
                     </p>
                   </div>
@@ -906,8 +948,10 @@ export function PaymentsWorkspace({
 
       {role === "admin" && section === "student" && (
         <PaginatedDataSection
-          title="Student billing accounts"
-          description="Separate prices, payment credit, and schedule coverage for each student and cohort"
+          title={tr("Student billing accounts")}
+          description={tr(
+            "Separate prices, payment credit, and schedule coverage for each student and cohort",
+          )}
           total={cohortBilling.length}
           initialCount={5}
           renderContent={(visibleCount) => (
@@ -915,13 +959,13 @@ export function PaymentsWorkspace({
               <table className="w-full min-w-[860px] text-left">
                 <thead>
                   <tr className="border-b border-slate-100 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                    <th className="pb-3">Student</th>
-                    <th className="pb-3">Default price</th>
-                    <th className="pb-3">Discounted price</th>
-                    <th className="pb-3">Discount</th>
-                    <th className="pb-3">Paid through</th>
-                    <th className="pb-3">Status</th>
-                    <th className="pb-3 text-right">Manage</th>
+                    <th className="pb-3">{tr("Student")}</th>
+                    <th className="pb-3">{tr("Default price")}</th>
+                    <th className="pb-3">{tr("Discounted price")}</th>
+                    <th className="pb-3">{tr("Discount")}</th>
+                    <th className="pb-3">{tr("Paid through")}</th>
+                    <th className="pb-3">{tr("Status")}</th>
+                    <th className="pb-3 text-right">{tr("Manage")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -938,24 +982,30 @@ export function PaymentsWorkspace({
                           <p className="mt-0.5 text-xs text-slate-500">
                             {account.className ??
                               classes.find((cohort) => cohort.id === account.classId)?.name ??
-                              "Cohort"}
+                              tr("Cohort")}
                           </p>
                         </td>
                         <td className="py-4 text-sm">
-                          {formatManualPrice({
-                            amount: account.defaultLessonPrice,
-                            currency: account.currency,
-                          })}
+                          {formatManualPrice(
+                            {
+                              amount: account.defaultLessonPrice,
+                              currency: account.currency,
+                            },
+                            intlLocale,
+                          )}
                         </td>
                         <td className="py-4 text-sm font-medium text-slate-800">
-                          {formatManualPrice({
-                            amount: account.discountedLessonPrice,
-                            currency: account.currency,
-                          })}
+                          {formatManualPrice(
+                            {
+                              amount: account.discountedLessonPrice,
+                              currency: account.currency,
+                            },
+                            intlLocale,
+                          )}
                         </td>
                         <td className="py-4 text-sm text-slate-500">{account.discountPercent}%</td>
                         <td className="py-4 text-sm text-slate-500">
-                          {dateLabel(account.paidThrough)}
+                          {tr(dateLabel(intlLocale, account.paidThrough))}
                         </td>
                         <td className="py-4">
                           <span
@@ -969,7 +1019,7 @@ export function PaymentsWorkspace({
                                     : "bg-red-100 text-red-700"
                             }`}
                           >
-                            {account.status.replace("_", " ")}
+                            {tr(account.status.replace("_", " "))}
                           </span>
                         </td>
                         <td className="py-4 text-right">

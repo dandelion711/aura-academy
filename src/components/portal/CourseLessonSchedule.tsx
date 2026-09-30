@@ -1,3 +1,4 @@
+import { usePortalI18n } from "@/i18n/PortalI18n";
 import { useState } from "react";
 import { CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,8 @@ export function CourseLessonSchedule({
   courseId: string;
   onReview: (commands: Command[]) => Promise<void>;
 }) {
+  const { tr, intlLocale } = usePortalI18n();
+
   const [reason, setReason] = useState("");
   const [selected, setSelected] = useState("");
   const [busy, setBusy] = useState(false);
@@ -31,15 +34,15 @@ export function CourseLessonSchedule({
       <div className="flex items-center gap-3">
         <CalendarDays className="h-5 w-5 text-sky-700" />
         <div>
-          <h2 className="font-semibold">Class schedule</h2>
+          <h2 className="font-semibold">{tr("Class schedule")}</h2>
           <p className="mt-1 text-xs text-slate-500">
-            Times shown in {Intl.DateTimeFormat().resolvedOptions().timeZone}. Replacements are
-            listed individually.
+            {tr("Times shown in")} {Intl.DateTimeFormat().resolvedOptions().timeZone}
+            {tr(". Replacements are listed individually.")}
           </p>
         </div>
       </div>
       <ExpandableDataSection
-        title="Lessons"
+        title={tr("Lessons")}
         total={rows.length}
         initialCount={10}
         renderContent={(count) => (
@@ -53,10 +56,10 @@ export function CourseLessonSchedule({
                   <p className="text-sm font-medium">
                     {snapshot.state.courses
                       .find((c) => c.id === courseId)
-                      ?.subjects.find((s) => s.id === l.subjectId)?.name ?? "Lesson"}
+                      ?.subjects.find((s) => s.id === l.subjectId)?.name ?? tr("Lesson")}
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
-                    {new Date(l.startsAt).toLocaleString("en-GB", {
+                    {new Date(l.startsAt).toLocaleString(intlLocale, {
                       day: "numeric",
                       month: "short",
                       year: "numeric",
@@ -64,26 +67,26 @@ export function CourseLessonSchedule({
                       minute: "2-digit",
                       timeZoneName: "short",
                     })}{" "}
-                    · {l.minutes} min
+                    · {l.minutes} {tr("min")}
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
                     {l.teachers
-                      .map((id) => snapshot.people?.find((p) => p.id === id)?.name ?? "Teacher")
+                      .map((id) => snapshot.people?.find((p) => p.id === id)?.name ?? tr("Teacher"))
                       .join(", ")}
                   </p>
                 </div>
                 <span className="h-fit rounded-full bg-slate-100 px-3 py-1 text-xs capitalize">
                   {l.status === "planned"
-                    ? "Scheduled"
+                    ? tr("Scheduled")
                     : l.status === "delivered"
-                      ? "Completed"
-                      : "Cancelled"}
-                  {l.predecessors.length > 0 ? " · Replacement" : ""}
+                      ? tr("Completed")
+                      : tr("Cancelled")}
+                  {l.predecessors.length > 0 ? tr(" · Replacement") : ""}
                 </span>
               </div>
             ))}
             {!rows.length && (
-              <p className="py-4 text-sm text-slate-500">No lessons scheduled yet.</p>
+              <p className="py-4 text-sm text-slate-500">{tr("No lessons scheduled yet.")}</p>
             )}
           </div>
         )}
@@ -108,18 +111,18 @@ export function CourseLessonSchedule({
               setSelected("");
               toast.success("Lesson cancelled and replacement scheduled");
             } catch (e) {
-              toast.error(e instanceof Error ? e.message : "Could not cancel lesson");
+              toast.error(tr(e instanceof Error ? e.message : "Could not cancel lesson"));
             } finally {
               setBusy(false);
             }
           }}
         >
-          <h3 className="font-semibold">Cancel and replace a lesson</h3>
+          <h3 className="font-semibold">{tr("Cancel and replace a lesson")}</h3>
           <p className="text-sm text-slate-500">
-            Review the next available teaching slot after this subject’s scheduled lessons.
+            {tr("Review the next available teaching slot after this subject’s scheduled lessons.")}
           </p>
           <label className="block text-sm">
-            Lesson
+            {tr("Lesson")}
             <select
               required
               disabled={busy}
@@ -129,7 +132,7 @@ export function CourseLessonSchedule({
             >
               {upcoming.map((l) => (
                 <option key={l.id} value={l.id}>
-                  {new Date(l.startsAt).toLocaleString("en-GB")} ·{" "}
+                  {new Date(l.startsAt).toLocaleString(intlLocale)} ·{" "}
                   {
                     snapshot.state.courses
                       .find((c) => c.id === courseId)
@@ -140,7 +143,7 @@ export function CourseLessonSchedule({
             </select>
           </label>
           <label className="block text-sm">
-            Reason
+            {tr("Reason")}
             <input
               required
               maxLength={1000}
@@ -151,7 +154,7 @@ export function CourseLessonSchedule({
             />
           </label>
           <Button disabled={busy} className="rounded-full bg-[#173c5a]">
-            {busy ? "Review in progress…" : "Review replacement"}
+            {busy ? tr("Review in progress…") : tr("Review replacement")}
           </Button>
         </form>
       )}

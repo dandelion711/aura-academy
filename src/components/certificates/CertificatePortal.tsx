@@ -1,3 +1,5 @@
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { usePortalI18n } from "@/i18n/PortalI18n";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
@@ -52,6 +54,8 @@ import logo from "@/assets/aura-university-logo.png";
 type Tab = "progress" | "certificates" | "requests" | "templates";
 type Editor = "assessment" | "weights" | "issue" | "template" | null;
 export function CertificatePortal() {
+  const { tr, intlLocale } = usePortalI18n();
+
   const { user, loading, demoMode, signOut } = useAuth();
   const staff = Boolean(user && user.role !== "student");
   const [data, setData] = useState<Workspace | null>(null),
@@ -126,17 +130,18 @@ export function CertificatePortal() {
             <img src={logo} alt="Aura Academy" className="w-28" />
           </Link>
           <div className="flex items-center gap-5 text-sm">
+            <LanguageSwitcher />
             {user ? (
               <>
                 <Link to="/portal" className="inline-flex items-center gap-2 text-slate-500">
                   <ArrowLeft size={15} />
-                  <span>Learning center</span>
+                  <span>{tr("Learning center")}</span>
                 </Link>
                 <span className="hidden text-slate-500 sm:block">
-                  {user.name} · {user.role}
+                  {user.name} · {tr(user.role)}
                 </span>
                 <button className="text-slate-600 hover:underline" onClick={() => void signOut()}>
-                  Sign out
+                  {tr("Sign out")}
                 </button>
               </>
             ) : (
@@ -145,7 +150,7 @@ export function CertificatePortal() {
                 search={{ returnTo: "/certificates" }}
                 className="rounded-lg bg-[#17324b] px-4 py-2 text-white"
               >
-                Student & staff sign in
+                {tr("Student & staff sign in")}
               </Link>
             )}
           </div>
@@ -155,15 +160,15 @@ export function CertificatePortal() {
         <div className="mb-8 flex flex-wrap items-end justify-between gap-6">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-sky-700">
-              Aura Academy · Academic records
+              {tr("Aura Academy · Academic records")}
             </p>
             <h1 className="mt-3 font-serif text-4xl tracking-tight sm:text-5xl">
-              Certificate portal
+              {tr("Certificate portal")}
             </h1>
             <p className="mt-3 max-w-xl text-sm leading-6 text-slate-500">
               {user
-                ? "Your progress, achievements and verified credentials in one place."
-                : "Verify an achievement. Request the records behind it."}
+                ? tr("Your progress, achievements and verified credentials in one place.")
+                : tr("Verify an achievement. Request the records behind it.")}
             </p>
           </div>
           {staff && (
@@ -172,52 +177,54 @@ export function CertificatePortal() {
               onClick={() => setEditor("issue")}
               className="bg-[#17324b]"
             >
-              <Plus size={16} /> Issue certificate
+              <Plus size={16} /> {tr("Issue certificate")}
             </Button>
           )}
         </div>
         {demoMode && (
           <p className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-            Preview data · Explore the portal. Sign in with an academy account to save records or
-            issue certificates.
+            {tr(
+              "Preview data · Explore the portal. Sign in with an academy account to save records or issue certificates.",
+            )}
           </p>
         )}
         <section className="mb-8 grid items-center gap-5 rounded-2xl border border-slate-200 bg-white p-5 md:grid-cols-2">
           <div className="flex items-center gap-3">
             <ShieldCheck className="text-emerald-700" size={24} />
             <div>
-              <h2 className="text-sm font-semibold">Verify a certificate</h2>
+              <h2 className="text-sm font-semibold">{tr("Verify a certificate")}</h2>
               <p className="mt-1 text-xs text-slate-500">
-                Search by its unique serial number. No account needed.
+                {tr("Search by its unique serial number. No account needed.")}
               </p>
             </div>
           </div>
           <VerificationSearch />
         </section>
         {loading ? (
-          <p role="status">Loading your account…</p>
+          <p role="status">{tr("Loading your account…")}</p>
         ) : !user ? (
           <div className="grid gap-6 md:grid-cols-2">
             <section className="rounded-2xl bg-[#17324b] p-8 text-white">
               <BookOpen size={28} className="text-sky-200" />
-              <h2 className="mt-5 font-serif text-3xl">Every step of your study.</h2>
+              <h2 className="mt-5 font-serif text-3xl">{tr("Every step of your study.")}</h2>
               <p className="mt-3 max-w-md text-sm leading-7 text-slate-300">
-                Sign in with your existing student portal account to follow your course scores,
-                explore your assessment records and view your certificates.
+                {tr(
+                  "Sign in with your existing student portal account to follow your course scores, explore your assessment records and view your certificates.",
+                )}
               </p>
               <Button asChild className="mt-6 bg-white text-slate-900 hover:bg-slate-100">
                 <Link to="/login" search={{ returnTo: "/certificates" }}>
-                  Open my records <ArrowUpRight size={16} />
+                  {tr("Open my records")} <ArrowUpRight size={16} />
                 </Link>
               </Button>
             </section>
             <section className="rounded-2xl border border-slate-200 bg-white p-8">
               <FileCheck2 size={28} className="text-sky-700" />
-              <h2 className="mt-5 font-serif text-3xl">For employers & organizations</h2>
+              <h2 className="mt-5 font-serif text-3xl">{tr("For employers & organizations")}</h2>
               <p className="mt-3 text-sm leading-7 text-slate-500">
-                Enter a certificate serial number above or scan its QR code to see the original
-                online record and issuer contacts. Request midterm, final examination or performance
-                records from the verified certificate page.
+                {tr(
+                  "Enter a certificate serial number above or scan its QR code to see the original online record and issuer contacts. Request midterm, final examination or performance records from the verified certificate page.",
+                )}
               </p>
             </section>
           </div>
@@ -227,13 +234,13 @@ export function CertificatePortal() {
               {[
                 [
                   BookOpen,
-                  staff ? "Course enrollments" : "My courses",
+                  staff ? tr("Course enrollments") : tr("My courses"),
                   data?.enrollments.length ?? "—",
                 ],
-                [Award, "Completed assessments", data ? completed : "—"],
+                [Award, tr("Completed assessments"), data ? completed : "—"],
                 [
                   FileCheck2,
-                  "Active certificates",
+                  tr("Active certificates"),
                   data ? data.certificates.filter((c) => !c.revoked_at).length : "—",
                 ],
               ].map(([Icon, title, value]) => {
@@ -255,7 +262,7 @@ export function CertificatePortal() {
             <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200">
               <nav
                 className="flex max-w-full gap-5 overflow-x-auto"
-                aria-label="Certificate workspace"
+                aria-label={tr("Certificate workspace")}
               >
                 {(
                   ["progress", "certificates", ...(staff ? ["requests", "templates"] : [])] as Tab[]
@@ -271,10 +278,10 @@ export function CertificatePortal() {
                   >
                     {
                       {
-                        progress: "Course progress",
-                        certificates: staff ? "All certificates" : "My certificates",
-                        requests: "Paper requests",
-                        templates: "Templates",
+                        progress: tr("Course progress"),
+                        certificates: staff ? tr("All certificates") : tr("My certificates"),
+                        requests: tr("Paper requests"),
+                        templates: tr("Templates"),
                       }[t]
                     }
                     {t === "requests" && data?.requests.some((r) => r.status === "pending") && (
@@ -288,19 +295,19 @@ export function CertificatePortal() {
             </div>
             {error && (
               <div role="alert" className="mb-6 rounded-xl bg-red-50 p-5 text-sm text-red-800">
-                Could not load certificate records: {error}
+                {tr("Could not load certificate records:")} {tr(error)}
                 <Button
                   variant="outline"
                   className="ml-4"
                   onClick={() => setRevision((v) => v + 1)}
                 >
-                  Retry
+                  {tr("Retry")}
                 </Button>
               </div>
             )}
             {fetching && (
               <p role="status" className="mb-6 text-sm text-slate-500">
-                Loading academic records…
+                {tr("Loading academic records…")}
               </p>
             )}
             {data && (
@@ -312,16 +319,16 @@ export function CertificatePortal() {
                       <Input
                         aria-label={
                           tab === "certificates"
-                            ? "Search certificates"
-                            : "Search courses or students"
+                            ? tr("Search certificates")
+                            : tr("Search courses or students")
                         }
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                         className="bg-white pl-9"
                         placeholder={
                           tab === "certificates"
-                            ? "Search serial, student or certificate…"
-                            : "Search courses or students…"
+                            ? tr("Search serial, student or certificate…")
+                            : tr("Search courses or students…")
                         }
                       />
                     </div>
@@ -332,10 +339,10 @@ export function CertificatePortal() {
                           disabled={demoMode}
                           onClick={() => setEditor("weights")}
                         >
-                          <Settings2 size={15} /> Grading weights
+                          <Settings2 size={15} /> {tr("Grading weights")}
                         </Button>
                         <Button disabled={demoMode} onClick={() => setEditor("assessment")}>
-                          <Plus size={15} /> Record assessments
+                          <Plus size={15} /> {tr("Record assessments")}
                         </Button>
                       </div>
                     )}
@@ -361,29 +368,33 @@ export function CertificatePortal() {
                               <p className="text-xs uppercase tracking-wider text-sky-700">
                                 {c?.level} · {c?.language}
                               </p>
-                              <h2 className="mt-2 text-lg font-semibold">{c?.name ?? "Course"}</h2>
+                              <h2 className="mt-2 text-lg font-semibold">
+                                {c?.name ?? tr("Course")}
+                              </h2>
                               {staff && (
                                 <p className="mt-1 text-sm text-slate-500">
                                   {data.people.find((p) => p.id === e.student_id)?.full_name ??
-                                    "Student"}
+                                    tr("Student")}
                                 </p>
                               )}
                             </div>
                             <span
                               className={`whitespace-nowrap rounded-full px-3 py-1 text-xs ${score === null ? "bg-sky-50 text-sky-700" : "bg-emerald-50 text-emerald-700"}`}
                             >
-                              {score === null ? "In progress" : "Graded"}
+                              {score === null ? tr("In progress") : tr("Graded")}
                             </span>
                           </div>
                           <div className="my-6 flex items-end justify-between">
                             <div>
-                              <p className="text-xs text-slate-500">Final score</p>
+                              <p className="text-xs text-slate-500">{tr("Final score")}</p>
                               <p className="mt-1 font-serif text-4xl">
                                 {score ?? "—"}
                                 <span className="text-lg text-slate-400"> / 100</span>
                               </p>
                             </div>
-                            <p className="text-xs text-slate-500">{count} of 3 components graded</p>
+                            <p className="text-xs text-slate-500">
+                              {count} {tr("of 3 components graded")}
+                            </p>
                           </div>
                           <div className="mb-5 h-1.5 rounded-full bg-slate-100">
                             <div
@@ -407,14 +418,14 @@ export function CertificatePortal() {
                                         rel="noopener noreferrer"
                                         className="inline-flex items-center gap-1 text-sky-800 underline underline-offset-4"
                                       >
-                                        {labels[k]}
+                                        {tr(labels[k])}
                                         <ArrowUpRight size={13} />
                                       </a>
                                     ) : (
                                       <span>
-                                        {labels[k]}
+                                        {tr(labels[k])}
                                         <span className="ml-2 text-xs text-slate-400">
-                                          No record link
+                                          {tr("No record link")}
                                         </span>
                                       </span>
                                     )}
@@ -433,7 +444,7 @@ export function CertificatePortal() {
                         </article>
                       );
                     })}
-                    {!enrollments.length && <Empty text="No matching course enrollments." />}
+                    {!enrollments.length && <Empty text={tr("No matching course enrollments.")} />}
                   </div>
                 )}
                 {tab === "certificates" && (
@@ -455,9 +466,9 @@ export function CertificatePortal() {
                             </p>
                             <h2 className="mt-1 font-semibold">{c.title}</h2>
                             <p className="mt-1 text-sm text-slate-500">
-                              {c.details?.student_name} · Issued{" "}
-                              {new Date(c.issued_at).toLocaleDateString("en-GB")}
-                              {c.revoked_at && " · Revoked"}
+                              {c.details?.student_name} {tr("· Issued")}{" "}
+                              {new Date(c.issued_at).toLocaleDateString(intlLocale)}
+                              {c.revoked_at && tr(" · Revoked")}
                             </p>
                           </div>
                         </div>
@@ -465,7 +476,7 @@ export function CertificatePortal() {
                           {c.details ? (
                             <Button variant="outline" asChild>
                               <Link to="/verify/$token" params={{ token: c.verification_token }}>
-                                View certificate <ArrowUpRight size={15} />
+                                {tr("View certificate")} <ArrowUpRight size={15} />
                               </Link>
                             </Button>
                           ) : safeUrl(c.file_url) ? (
@@ -475,11 +486,13 @@ export function CertificatePortal() {
                                 target="_blank"
                                 rel="noopener noreferrer"
                               >
-                                View legacy file
+                                {tr("View legacy file")}
                               </a>
                             </Button>
                           ) : (
-                            <span className="text-xs text-slate-500">Historical record</span>
+                            <span className="text-xs text-slate-500">
+                              {tr("Historical record")}
+                            </span>
                           )}
                           {user.role === "admin" && (
                             <Button
@@ -487,14 +500,16 @@ export function CertificatePortal() {
                               disabled={demoMode}
                               onClick={() => setManage(c)}
                             >
-                              Manage
+                              {tr("Manage")}{" "}
                             </Button>
                           )}
                         </div>
                       </article>
                     ))}
                     {!certificates.length && (
-                      <Empty text="No certificates found. Issued certificates will appear here." />
+                      <Empty
+                        text={tr("No certificates found. Issued certificates will appear here.")}
+                      />
                     )}
                   </div>
                 )}
@@ -502,7 +517,7 @@ export function CertificatePortal() {
                   <>
                     <div className="mb-5 flex justify-end">
                       <Button disabled={demoMode} onClick={() => setEditor("template")}>
-                        <Plus size={16} /> Add template
+                        <Plus size={16} /> {tr("Add template")}
                       </Button>
                     </div>
                     <div className="grid gap-5 md:grid-cols-2">
@@ -512,14 +527,16 @@ export function CertificatePortal() {
                           className="rounded-2xl border border-slate-200 bg-white p-6"
                         >
                           <p className="text-xs uppercase tracking-wider text-sky-700">
-                            English · {t.name}
+                            {tr("English ·")} {t.name}
                           </p>
                           <h2 className="mt-3 font-serif text-2xl">{t.title}</h2>
                           <p className="mt-3 text-sm leading-6 text-slate-500">{t.statement}</p>
                           <p className="mt-5 text-xs text-slate-500">
                             {t.required_fields.length
-                              ? `Additional fields: ${t.required_fields.join(", ")}`
-                              : "Standard certificate fields"}
+                              ? tr("Additional fields: {value0}", {
+                                  value0: t.required_fields.join(", "),
+                                })
+                              : tr("Standard certificate fields")}
                           </p>
                         </article>
                       ))}
@@ -537,7 +554,7 @@ export function CertificatePortal() {
                         >
                           <div>
                             <p className="text-xs uppercase tracking-wide text-sky-700">
-                              {r.status}
+                              {tr(r.status)}
                             </p>
                             <h2 className="mt-2 font-semibold">{r.organization}</h2>
                             <p className="mt-1 text-sm text-slate-500">
@@ -546,15 +563,17 @@ export function CertificatePortal() {
                                 data.certificates.find((c) => c.id === r.certificate_id)
                                   ?.credential_code
                               }{" "}
-                              · {new Date(r.created_at).toLocaleDateString("en-GB")}
+                              · {new Date(r.created_at).toLocaleDateString(intlLocale)}
                             </p>
                           </div>
                           <Button variant="outline" onClick={() => setRequest(r)}>
-                            Review request
+                            {tr("Review request")}
                           </Button>
                         </article>
                       ))}
-                    {!data.requests.length && <Empty text="No examination-paper requests yet." />}
+                    {!data.requests.length && (
+                      <Empty text={tr("No examination-paper requests yet.")} />
+                    )}
                   </div>
                 )}
               </>
@@ -562,7 +581,7 @@ export function CertificatePortal() {
           </>
         )}
         <p className="mt-12 text-center text-xs text-slate-400">
-          Aura Academy · All certificates are issued in English.
+          {tr("Aura Academy · All certificates are issued in English.")}
         </p>
       </main>
       <Dialog
@@ -571,22 +590,25 @@ export function CertificatePortal() {
           if (!v) setEditor(null);
         }}
       >
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent
+          closeLabel={tr("Close")}
+          className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
+        >
           <DialogHeader>
             <DialogTitle>
               {
                 {
-                  assessment: "Record course assessments",
-                  weights: "Course grading weights",
-                  issue: "Issue a certificate",
-                  template: "Add certificate template",
+                  assessment: tr("Record course assessments"),
+                  weights: tr("Course grading weights"),
+                  issue: tr("Issue a certificate"),
+                  template: tr("Add certificate template"),
                 }[editor ?? "issue"]
               }
             </DialogTitle>
             <DialogDescription>
               {editor === "weights"
-                ? "Set the contribution of each assessment to the final course score."
-                : "Academic records · Aura Academy"}
+                ? tr("Set the contribution of each assessment to the final course score.")
+                : tr("Academic records · Aura Academy")}
             </DialogDescription>
           </DialogHeader>
           {data && editor === "assessment" && <AssessmentForm data={data} onDone={done} />}{" "}
@@ -601,11 +623,13 @@ export function CertificatePortal() {
           if (!v) setManage(null);
         }}
       >
-        <DialogContent>
+        <DialogContent closeLabel={tr("Close")}>
           <DialogHeader>
-            <DialogTitle>Manage {manage?.credential_code}</DialogTitle>
+            <DialogTitle>
+              {tr("Manage")} {manage?.credential_code}
+            </DialogTitle>
             <DialogDescription>
-              Only administrators can revoke or permanently erase certificates.
+              {tr("Only administrators can revoke or permanently erase certificates.")}
             </DialogDescription>
           </DialogHeader>
           {manage && <ManageCertificate certificate={manage} onDone={done} />}
@@ -617,11 +641,14 @@ export function CertificatePortal() {
           if (!v) setRequest(null);
         }}
       >
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+        <DialogContent
+          closeLabel={tr("Close")}
+          className="max-h-[90vh] overflow-y-auto sm:max-w-xl"
+        >
           <DialogHeader>
-            <DialogTitle>Examination-paper request</DialogTitle>
+            <DialogTitle>{tr("Examination-paper request")}</DialogTitle>
             <DialogDescription>
-              Verify the requester’s authority before sharing original records.
+              {tr("Verify the requester’s authority before sharing original records.")}
             </DialogDescription>
           </DialogHeader>
           {request && data && <RequestReview request={request} data={data} onDone={done} />}
@@ -645,10 +672,12 @@ function ManageCertificate({
   certificate: Certificate;
   onDone: () => void;
 }) {
+  const { tr } = usePortalI18n();
+
   const [erase, setErase] = useState(false);
   return (
     <MutationForm
-      label={erase ? "Permanently erase certificate" : "Revoke certificate"}
+      label={erase ? tr("Permanently erase certificate") : tr("Revoke certificate")}
       onDone={onDone}
       submit={async (f) => {
         if (erase) {
@@ -660,24 +689,27 @@ function ManageCertificate({
     >
       <label className="flex gap-3 text-sm">
         <input type="checkbox" checked={erase} onChange={(e) => setErase(e.target.checked)} />
-        Permanently erase this certificate
+        {tr("Permanently erase this certificate")}
       </label>
       {erase ? (
         <>
           <p className="rounded-xl bg-red-50 p-4 text-sm text-red-800">
-            This permanently removes the certificate and its paper requests. Its QR link will no
-            longer resolve.
+            {tr(
+              "This permanently removes the certificate and its paper requests. Its QR link will no longer resolve.",
+            )}
           </p>
           <label className="block text-sm">
-            Type {c.credential_code} to confirm
+            {tr("Type")} {c.credential_code} {tr("to confirm")}
             <Input name="confirmation" required className="mt-2" />
           </label>
         </>
       ) : c.revoked_at ? (
-        <p className="text-sm text-red-800">Already revoked: {c.revocation_reason}</p>
+        <p className="text-sm text-red-800">
+          {tr("Already revoked:")} {c.revocation_reason}
+        </p>
       ) : (
         <label className="block text-sm">
-          Revocation reason (shown publicly)
+          {tr("Revocation reason (shown publicly)")}
           <Input name="reason" required maxLength={1000} className="mt-2" />
         </label>
       )}
@@ -693,12 +725,14 @@ function RequestReview({
   data: Workspace;
   onDone: () => void;
 }) {
+  const { tr } = usePortalI18n();
+
   const c = data.certificates.find((c) => c.id === r.certificate_id),
     a = data.evidence.find((e) => e.id === c?.id);
   return (
     <MutationForm
       onDone={onDone}
-      label="Save request status"
+      label={tr("Save request status")}
       submit={async (f) => {
         await updateRequest(r.id, String(f.get("status")), String(f.get("note")));
       }}
@@ -710,9 +744,13 @@ function RequestReview({
         <a className="text-sky-800 underline" href={`mailto:${r.email}`}>
           {r.email}
         </a>
-        <p>Certificate: {c?.credential_code}</p>
+        <p>
+          {tr("Certificate:")} {c?.credential_code}
+        </p>
         <p className="whitespace-pre-wrap rounded-xl bg-slate-50 p-4 leading-6">{r.purpose}</p>
-        <p>Requested: {r.papers.map((p) => labels[p as keyof typeof labels]).join(", ")}</p>
+        <p>
+          {tr("Requested:")} {r.papers.map((p) => labels[p as keyof typeof labels]).join(", ")}
+        </p>
       </div>
       <div className="space-y-3">
         {r.papers.map((p) => {
@@ -726,11 +764,11 @@ function RequestReview({
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  Open {labels[p as keyof typeof labels]} record
+                  {tr("Open")} {tr(labels[p as keyof typeof labels])} {tr("record")}
                 </a>
               ) : (
                 <span className="text-slate-500">
-                  {labels[p as keyof typeof labels]} record link unavailable.
+                  {tr(labels[p as keyof typeof labels])} {tr("record link unavailable.")}
                 </span>
               )}
             </div>
@@ -738,11 +776,12 @@ function RequestReview({
         })}
       </div>
       <p className="text-xs leading-5 text-slate-500">
-        Contact the requester and share authorized papers through your approved delivery channel.
-        Changing status does not send an email or grant access to files.
+        {tr(
+          "Contact the requester and share authorized papers through your approved delivery channel. Changing status does not send an email or grant access to files.",
+        )}
       </p>
       <label className="block text-sm">
-        Status
+        {tr("Status")}
         <select name="status" defaultValue={r.status} className={selectClass}>
           {["pending", "reviewing", "fulfilled", "declined"].map((s) => (
             <option key={s} value={s}>
@@ -752,7 +791,7 @@ function RequestReview({
         </select>
       </label>
       <label className="block text-sm">
-        Internal review / delivery notes
+        {tr("Internal review / delivery notes")}
         <textarea
           name="note"
           defaultValue={r.staff_note}

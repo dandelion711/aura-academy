@@ -1,5 +1,6 @@
 import { Outlet, Link, createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
 import { Toaster } from "@/components/ui/sonner";
+import { LocaleDocument } from "@/i18n/LocaleDocument";
 import { I18nProvider } from "@/i18n/I18nProvider";
 import { AuthProvider } from "@/context/AuthProvider";
 import auraUniversityIcon from "@/assets/aura-university-icon.png";
@@ -106,6 +107,7 @@ function RootComponent() {
   return (
     <I18nProvider>
       <AuthProvider>
+        <LocaleDocument />
         <Outlet />
         <Toaster />
       </AuthProvider>
