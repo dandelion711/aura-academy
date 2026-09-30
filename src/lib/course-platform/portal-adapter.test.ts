@@ -83,6 +83,21 @@ test("Portal lessons and attendance respect each learner's join, pause and leave
   assert.equal(portalClasses(snapshot)[0].subjects[0].id, snapshot.identities["course/s"]);
   assert.equal(portalClasses(snapshot)[0].subjects[0].scheduleSlots.length, 0);
 });
+test("Staff attendance retains ended enrollments and saved marks within participation dates", () => {
+  const snapshot = fixture();
+  snapshot.now = "2026-11-01T00:00:00.000Z";
+  const lesson = snapshot.state.sessions.find((l) => l.date === "2026-10-12")!;
+  lesson.attendance = { student: { status: "present", charge: true } };
+
+  const records = portalAttendance(snapshot);
+  assert.deepEqual(
+    records.map((r) => r.startsAt.slice(0, 10)).sort(),
+    ["2026-10-12", "2026-10-26"],
+  );
+  assert.equal(records.find((r) => r.lessonId === snapshot.identities[lesson.id])?.status, "present");
+  assert.ok(records.every((r) => r.studentId === "student" && r.studentName === "Maya"));
+  assert.equal(records[0].classId, portalClasses(snapshot)[0].id);
+});
 test("Cancelled lessons stay in student schedule and attendance history but disappear from homework", () => {
   const snapshot = fixture();
   const lesson = snapshot.state.sessions.find((l) => l.date === "2026-10-12")!;

@@ -1510,7 +1510,7 @@ export function StaffPortal() {
     setLoadError("");
     Promise.all([
       loadStaffData(role === "teacher"),
-      role === "teacher" ? loadCourses() : Promise.resolve(null),
+      loadCourses(),
     ])
       .then(([data, snapshot]) => {
         if (!alive) return;
