@@ -14,6 +14,10 @@ import { CourseEarnings } from "./CoursePortalFinance";
 import { CourseLessonSchedule } from "./CourseLessonSchedule";
 import { useCourseActionReview } from "./CourseActionReview";
 import { isHistoricalCorrectionError } from "@/lib/course-platform/drafts";
+import {
+  createAttendanceSaveQueue,
+  type AttendanceMark,
+} from "@/lib/course-platform/attendance-save-queue";
 import { CoursePlatform } from "./CoursePlatform";
 import { PerformanceEditor } from "./MonthlyEvaluations";
 import { usePortalLocation } from "@/hooks/use-portal-location";
@@ -1468,6 +1472,8 @@ export function StaffPortal() {
   const { refreshVersion } = useNotifications();
   const [dataRevision, setRefreshVersion] = useState(0);
   const [courseSnapshot, setCourseSnapshot] = useState<CoursePortalSnapshot | null>(null);
+  const courseSnapshotRef = useRef<CoursePortalSnapshot | null>(null);
+  const attendanceRevisionRef = useRef(0);
   const [loadError, setLoadError] = useState("");
   const [portalLoading, setPortalLoading] = useState(!demoMode);
   const courseReview = useCourseActionReview(() => setRefreshVersion((value) => value + 1));
@@ -1503,18 +1509,33 @@ export function StaffPortal() {
   );
   const [selectedClassId, setSelectedClassId] = useState(() => (demoMode ? demoClasses[0].id : ""));
   const [classTab, setClassTab] = useState("overview");
-  const attendanceSaveQueue = useRef<Promise<void>>(Promise.resolve());
+  const attendanceBatchSaveRef = useRef<(marks: AttendanceMark[]) => Promise<void>>(async () => {});
+  const [enqueueAttendance] = useState(() =>
+    createAttendanceSaveQueue((marks) => attendanceBatchSaveRef.current(marks)),
+  );
   useEffect(() => {
     if (demoMode) return;
     let alive = true;
     setLoadError("");
-    Promise.all([
-      loadStaffData(role === "teacher"),
-      loadCourses(),
-    ])
+    Promise.all([loadStaffData(role === "teacher"), loadCourses()])
       .then(([data, snapshot]) => {
         if (!alive) return;
         if (snapshot && data) {
+          if (
+            snapshot.state.revision < attendanceRevisionRef.current &&
+            (!courseSnapshotRef.current ||
+              courseSnapshotRef.current.state.revision < attendanceRevisionRef.current)
+          ) {
+            setRefreshVersion((value) => value + 1);
+            return;
+          }
+          // A reload started before an attendance commit must not undo that save.
+          if (
+            courseSnapshotRef.current &&
+            courseSnapshotRef.current.state.revision > snapshot.state.revision
+          )
+            snapshot = courseSnapshotRef.current;
+          courseSnapshotRef.current = snapshot;
           setCourseSnapshot(snapshot);
           data.classes = portalClasses(snapshot);
           data.attendanceRecords = portalAttendance(snapshot);
@@ -1776,24 +1797,21 @@ export function StaffPortal() {
     );
     toast.success("Teaching assignment ended; its history is preserved");
   };
-  const saveLessonAttendanceNow = async (
-    lessonId: string,
-    studentId: string,
-    status: AttendanceStatus,
-  ) => {
-    const record = attendanceRecords.find(
-      (item) => item.lessonId === lessonId && item.studentId === studentId,
-    );
+  attendanceBatchSaveRef.current = async (marks) => {
+    const { lessonId } = marks[0];
+    const record = attendanceRecords.find((item) => item.lessonId === lessonId);
     const classRecord = classes.find((item) => item.id === record?.classId);
     if (classRecord?.engineId) {
-      const snapshot = role === "admin" ? await loadCourses() : courseSnapshot;
+      // Preview/apply already load authoritative state on the server. The local
+      // snapshot is only needed to resolve stable lesson/course identities.
+      const snapshot = courseSnapshotRef.current;
       if (!snapshot) throw new Error("Refresh the portal to reload this lesson");
       const lesson = snapshot.state.sessions.find(
         (item) =>
           item.courseId === classRecord.engineId && snapshot.identities[item.id] === lessonId,
       );
       if (!lesson) throw new Error("Refresh the portal to reload this lesson");
-      let command = {
+      let commands = marks.map(({ studentId, status }) => ({
         id: crypto.randomUUID(),
         type: "session.attendance",
         courseId: lesson.courseId,
@@ -1802,35 +1820,82 @@ export function StaffPortal() {
           id: lesson.id,
           studentId,
           status,
-          ...(lesson.startsAt <= snapshot.now ? { historical: true } : {}),
+          ...(lesson.startsAt <= new Date().toISOString() ? { historical: true } : {}),
         },
-      };
+      }));
       let review;
       try {
-        review = await reviewCourses([command]);
+        review = await reviewCourses(commands);
       } catch (error) {
-        if (command.data.historical || !isHistoricalCorrectionError(error)) throw error;
-        command = { ...command, data: { ...command.data, historical: true } };
-        review = await reviewCourses([command]);
+        if (
+          commands.every((command) => command.data.historical) ||
+          !isHistoricalCorrectionError(error)
+        )
+          throw error;
+        commands = commands.map((command) => ({
+          ...command,
+          data: { ...command.data, historical: true },
+        }));
+        review = await reviewCourses(commands);
       }
-      const result = await applyCourses([command], review.token, false);
-      setCourseSnapshot({ ...snapshot, state: result.state, balances: result.balances });
-    } else await saveAttendance(lessonId, { [studentId]: status }, user!.id);
-    setRefreshVersion((value) => value + 1);
+      const result = await applyCourses(commands, review.token, false);
+      attendanceRevisionRef.current = Math.max(
+        attendanceRevisionRef.current,
+        result.state.revision,
+      );
+      const nextSnapshot = { ...snapshot, state: result.state, balances: result.balances };
+      // Concurrent course changes can introduce identities absent from the
+      // cached snapshot. Reload those mappings only when they are needed.
+      if (
+        result.state.courses.some(
+          (course) =>
+            !snapshot.identities[course.id] ||
+            course.subjects.some((subject) => !snapshot.identities[`${course.id}/${subject.id}`]),
+        ) ||
+        result.state.sessions.some((session) => !snapshot.identities[session.id])
+      ) {
+        // The save succeeded. Refresh new mappings in the background so a
+        // failed refresh cannot incorrectly roll back the saved mark in the UI.
+        setRefreshVersion((value) => value + 1);
+        const savedLesson = result.state.sessions.find((session) => session.id === lesson.id)!;
+        setAttendanceRecords((records) =>
+          records.map((record) =>
+            record.lessonId === lessonId
+              ? {
+                  ...record,
+                  status: savedLesson.attendance?.[record.studentId]?.status ?? null,
+                  lessonStatus: savedLesson.status === "delivered" ? "completed" : "scheduled",
+                }
+              : record,
+          ),
+        );
+        return;
+      }
+      if (
+        !courseSnapshotRef.current ||
+        nextSnapshot.state.revision >= courseSnapshotRef.current.state.revision
+      )
+        courseSnapshotRef.current = nextSnapshot;
+      const latestSnapshot = courseSnapshotRef.current;
+      setCourseSnapshot(latestSnapshot);
+      setClasses(portalClasses(latestSnapshot));
+      setAttendanceRecords(portalAttendance(latestSnapshot));
+      return;
+    }
+    const statuses = Object.fromEntries(marks.map((mark) => [mark.studentId, mark.status]));
+    await saveAttendance(lessonId, statuses, user!.id);
+    // Legacy cohorts do not return financial state with their attendance write.
+    if (!demoMode) setRefreshVersion((value) => value + 1);
     setAttendanceRecords((records) =>
       records.map((record) =>
-        record.lessonId === lessonId && record.studentId === studentId
-          ? { ...record, status }
+        record.lessonId === lessonId && statuses[record.studentId]
+          ? { ...record, status: statuses[record.studentId] }
           : record,
       ),
     );
   };
-  const saveLessonAttendance = (lessonId: string, studentId: string, status: AttendanceStatus) => {
-    const save = () => saveLessonAttendanceNow(lessonId, studentId, status);
-    const result = attendanceSaveQueue.current.then(save, save);
-    attendanceSaveQueue.current = result.catch(() => undefined);
-    return result;
-  };
+  const saveLessonAttendance = (lessonId: string, studentId: string, status: AttendanceStatus) =>
+    enqueueAttendance({ lessonId, studentId, status });
   const saveClassworkScore = async (
     classId: string,
     subjectId: string,
