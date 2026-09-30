@@ -51,7 +51,30 @@ select ok((select credential_code ~ '^[A-Z]{2}-ZHO-[0-9]{5}$' from public.certif
 select is((select title from public.certificates),'Certificate of Completion','Template title replaces client title');
 select is((select issued_by from public.certificates),'c1000000-0000-4000-8000-000000000004'::uuid,'Issuer cannot be impersonated');
 select is((select issuer->>'name' from public.certificates),'Certificate Teacher','Issuer name is from account');
-select is((select details->>'final_score' from public.certificates),'92.00','Final grade is calculated by database');
+select is((select details->>'final_score' from public.certificates),'92','Final grade is calculated by database');
+savepoint rounded_certificate_scores;
+do $$
+declare score numeric; expected numeric; actual numeric;
+begin
+ for score, expected in select * from (values (66.5,67), (66.01,66), (66.49,66), (66.51,67), (66,66), (0,0), (99.99,100), (100,100), (66.004,66)) cases(score,expected) loop
+  begin
+   if score=66.004 then
+    update public.course_assessments set midterm_score=66,final_score=66,performance_score=66.01;
+   else
+    update public.course_assessments set midterm_score=score,final_score=score,performance_score=score;
+   end if;
+   insert into public.certificates(student_id,class_id,title,credential_code,template_id,language_code,details)
+   select student_id,class_id,'','','00000000-0000-4000-8000-000000000001','ENG',details
+   from public.certificates where id='c3000000-0000-4000-8000-000000000001'
+   returning (details->>'final_score')::numeric into actual;
+   perform public.is(actual,expected,'Certificate score rounds to nearest whole number: '||score);
+   raise exception using errcode='ZX001',message='Rollback rounding case';
+  exception when sqlstate 'ZX001' then null;
+  end;
+ end loop;
+end $$;
+select ok(true,'Certificate issuance rounds to nearest whole number with half ties up and preserves score boundaries');
+rollback to savepoint rounded_certificate_scores;
 select is((select document_language from public.certificates),'English','Documents are English even for Chinese course');
 select is((select details->>'issue_date' from public.certificates),'2026-09-29','Staff-selected issue date is preserved');
 select throws_ok($$insert into public.certificates(student_id,class_id,title,credential_code,template_id,language_code,details) values('c1000000-0000-4000-8000-000000000002','c2000000-0000-4000-8000-000000000001','','','00000000-0000-4000-8000-000000000001','QQQ','{"course_name":"Certificate course","student_name":"Student","awarding_organization":"Aura Academy","qualification":"B2","starts_on":"2026-01-01","ends_on":"2026-06-01","hours":"120","issue_date":"2026-09-29","issuer_position":"Teacher","issuer_email":"teacher@example.invalid"}')$$,'P0001','Choose a language from the ISO 639-1 list','Invented three-letter code is rejected');
@@ -67,7 +90,7 @@ update public.course_grading set midterm_weight=10, final_weight=80, performance
 update public.course_assessments set final_score=50,final_url='https://example.invalid/revised';
 select is((select final_url from public.certificate_evidence),'https://example.invalid/final','Original examination links are preserved at issuance');
 select throws_ok($$update public.certificate_evidence set final_url='https://example.invalid/forged'$$,'42501','permission denied for table certificate_evidence','Staff cannot rewrite issued evidence');
-select is((select details->>'final_score' from public.certificates),'92.00','Issued grades preserved after grading changes');
+select is((select details->>'final_score' from public.certificates),'92','Issued grades preserved after grading changes');
 select is((select details->>'final_weight' from public.certificates),'40','Issued weights preserved');
 select set_config('request.jwt.claim.sub','c1000000-0000-4000-8000-000000000005',true);
 select is((select count(*) from public.certificates),1::bigint,'Unassigned teacher can see all certificates');

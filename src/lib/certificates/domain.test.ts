@@ -29,11 +29,32 @@ test("weights must be finite, nonnegative and total 100", () => {
   assert.equal(validWeights({ ...defaultWeights, final_weight: NaN }), false);
   assert.equal(finalScore(a, { ...defaultWeights, final_weight: 50 }), null);
 });
-test("weighted score rounds to two decimals", () =>
+test("weighted score rounds to the nearest whole number", () =>
   assert.equal(
     finalScore({ ...a, midterm_score: 81.23, final_score: 89.78, performance_score: 97.11 }),
     91,
   ));
+test("final scores round to the nearest whole number with half ties in the student's favor", () => {
+  for (const [score, expected] of [
+    [66.5, 67],
+    [66.01, 66],
+    [66.49, 66],
+    [66.51, 67],
+    [66, 66],
+    [0, 0],
+    [99.99, 100],
+    [100, 100],
+  ]) {
+    assert.equal(
+      finalScore({ ...a, midterm_score: score, final_score: score, performance_score: score }),
+      expected,
+    );
+  }
+  assert.equal(
+    finalScore({ ...a, midterm_score: 66, final_score: 66, performance_score: 66.01 }),
+    66,
+  );
+});
 test("record links reject executable schemes and embedded credentials", () => {
   for (const url of [
     "javascript:alert(1)",

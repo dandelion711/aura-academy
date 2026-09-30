@@ -36,10 +36,9 @@ export function finalScore(a: Assessment | undefined, w: Weights = defaultWeight
     components.some((k) => a[`${k}_score`] === null || !Number.isFinite(Number(a[`${k}_score`])))
   )
     return null;
-  return (
-    Math.round(
-      components.reduce((sum, k) => sum + Number(a[`${k}_score`]) * Number(w[`${k}_weight`]), 0),
-    ) / 100
+  return Math.round(
+    components.reduce((sum, k) => sum + Number(a[`${k}_score`]) * Number(w[`${k}_weight`]), 0) /
+      100,
   );
 }
 export function safeUrl(value: string | null | undefined) {

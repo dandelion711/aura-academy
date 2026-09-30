@@ -80,7 +80,7 @@ export function CertificateDocument({ certificate: c }: { certificate: Certifica
           <div className="mx-auto my-8 max-w-lg border-y border-[#e6dfcf] py-5">
             <p className="text-xs uppercase tracking-widest text-slate-500">Final score</p>
             <p className="mt-1 font-serif text-4xl text-[#17324b]">
-              {d.final_score}
+              {Math.round(Number(d.final_score))}
               <span className="text-xl"> / 100</span>
             </p>
             <div className="mt-4 grid grid-cols-3 gap-2 text-xs text-slate-600">
