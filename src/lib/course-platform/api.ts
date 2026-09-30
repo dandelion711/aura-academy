@@ -4,7 +4,14 @@ export type Review = Omit<ReturnType<typeof preview>, "next"> & { token: string 
 async function call(body: Record<string, unknown>) {
   if (!supabase || !canUseSupabase())
     throw new Error("Sign in to manage courses. Demo mode does not change billing.");
-  const { data, error } = await supabase.functions.invoke("course-platform", { body });
+  // This project's database is in Frankfurt. Keep the function's multiple
+  // database round trips in that region rather than crossing continents.
+  // Use the routing query parameter: the SDK's region option also adds an
+  // x-region header, which the existing function's CORS policy does not allow.
+  const { data, error } = await supabase.functions.invoke(
+    "course-platform?forceFunctionRegion=eu-central-1",
+    { body },
+  );
   if (error) {
     let message = error.message;
     try {
