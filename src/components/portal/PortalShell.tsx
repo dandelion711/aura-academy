@@ -1,9 +1,11 @@
+import { usePageEntrance } from "@/hooks/use-page-entrance";
+import { useNavigationIndicator } from "@/hooks/use-navigation-indicator";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { NotificationBell, NotificationInbox } from "./NotificationCenter";
 import { PortalRecordDetail } from "./MonthlyReports";
 import { usePortalLocation } from "@/hooks/use-portal-location";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
@@ -48,27 +50,43 @@ type PortalShellProps = {
   onNavigate: (id: string) => void;
   nav: PortalNavItem[];
   children: ReactNode;
+  motionKey?: string;
 };
 
 function PortalNavigation({
   nav,
   active,
   onNavigate,
-}: Pick<PortalShellProps, "nav" | "active" | "onNavigate">) {
+  motionEnabled = false,
+}: Pick<PortalShellProps, "nav" | "active" | "onNavigate"> & { motionEnabled?: boolean }) {
   const { tr } = usePortalI18n();
 
+  const navigation = useRef<HTMLElement>(null);
+  useNavigationIndicator(navigation, motionEnabled);
+
   return (
-    <nav className="space-y-1">
+    <nav
+      ref={navigation}
+      className={
+        motionEnabled ? "portal-navigation relative isolate flex flex-col gap-1" : "space-y-1"
+      }
+    >
+      {motionEnabled && (
+        <span data-nav-indicator aria-hidden="true" className="portal-nav-indicator" />
+      )}
       {nav.map((item) => {
         const Icon = item.icon;
         return (
           <button
             key={item.id}
             type="button"
+            aria-current={active === item.id ? "page" : undefined}
             onClick={() => onNavigate(item.id)}
-            className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${
+            className={`portal-nav-item relative z-10 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${
               active === item.id
-                ? "bg-white text-slate-900 shadow-sm"
+                ? motionEnabled
+                  ? "font-medium text-slate-900"
+                  : "bg-white text-slate-900 shadow-sm"
                 : "text-slate-500 hover:bg-white/50 hover:text-slate-900"
             }`}
           >
@@ -357,16 +375,29 @@ function AccountSettingsDialog({
   );
 }
 
-export function PortalShell({ active, onNavigate, nav, children }: PortalShellProps) {
+export function PortalShell({ active, onNavigate, nav, children, motionKey }: PortalShellProps) {
   const { tr } = usePortalI18n();
 
   const { user, demoMode, signOut } = useAuth();
   const [accountSettingsOpen, setAccountSettingsOpen] = useState(false);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const { location } = usePortalLocation();
+  const content = useRef<HTMLDivElement>(null);
+  const student = user?.role === "student";
+  const viewKey = [
+    active,
+    location.report,
+    location.lesson,
+    location.announcement,
+    location.cohort,
+    motionKey,
+  ].join(":");
+  usePageEntrance(content, viewKey, student);
 
   return (
-    <div className="portal-surface min-h-screen text-slate-800">
+    <div
+      className={`portal-surface min-h-screen text-slate-800 ${student ? "student-workspace" : ""}`}
+    >
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] border-r border-white/60 bg-white/35 px-5 py-6 backdrop-blur-2xl lg:flex lg:flex-col">
         <Link to="/" className="flex items-center px-2 py-1">
           <img src={auraUniversityLogo} alt="Aura" className="h-auto w-36" />
@@ -376,7 +407,12 @@ export function PortalShell({ active, onNavigate, nav, children }: PortalShellPr
           <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">
             {tr("Workspace")}
           </p>
-          <PortalNavigation nav={nav} active={active} onNavigate={onNavigate} />
+          <PortalNavigation
+            nav={nav}
+            active={active}
+            onNavigate={onNavigate}
+            motionEnabled={student}
+          />
         </div>
 
         <Link
@@ -436,6 +472,7 @@ export function PortalShell({ active, onNavigate, nav, children }: PortalShellPr
                   </Link>
                   <PortalNavigation
                     nav={nav}
+                    motionEnabled={student}
                     active={active}
                     onNavigate={(id) => {
                       setMobileNavigationOpen(false);
@@ -502,13 +539,17 @@ export function PortalShell({ active, onNavigate, nav, children }: PortalShellPr
               <ArrowLeft className="h-3.5 w-3.5" /> {tr("Back to overview")}
             </button>
           )}
-          {active === "notifications" ? (
-            <NotificationInbox />
-          ) : location.report || location.lesson || location.announcement ? (
-            <PortalRecordDetail />
-          ) : (
-            children
-          )}
+          <div ref={content}>
+            <div data-motion-content>
+              {active === "notifications" ? (
+                <NotificationInbox />
+              ) : location.report || location.lesson || location.announcement ? (
+                <PortalRecordDetail />
+              ) : (
+                children
+              )}
+            </div>
+          </div>
         </main>
       </div>
       <AccountSettingsDialog open={accountSettingsOpen} onOpenChange={setAccountSettingsOpen} />

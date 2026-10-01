@@ -204,6 +204,172 @@
   box-shadow: 0 22px 65px rgba(39, 62, 82, 0.12);
 }
 
+.portal-nav-indicator {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 40px;
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 2px 12px rgba(23, 60, 90, 0.06);
+  transform-origin: top center;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.student-workspace .portal-nav-item {
+  min-height: 44px;
+}
+
+.student-workspace .portal-nav-item[aria-current="page"] svg {
+  color: #2575a0;
+}
+
+.portal-navigation:not([data-motion-ready]) .portal-nav-item[aria-current="page"],
+.certificate-portal .certificate-tabs:not([data-motion-ready]) button[aria-current="page"] {
+  background: white;
+  box-shadow: 0 2px 8px rgba(23, 60, 90, 0.06);
+}
+
+.student-workspace .portal-card-hover:focus-visible {
+  outline: 2px solid #327ca5;
+  outline-offset: 4px;
+}
+
+.certificate-portal {
+  background:
+    radial-gradient(ellipse at 8% 0%, #deedf7 0, transparent 45%),
+    radial-gradient(ellipse at 95% 80%, #e7ede3 0, transparent 38%), #f5f6f3;
+}
+
+.certificate-portal > header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  border-color: rgba(255, 255, 255, 0.7);
+  background: rgba(248, 250, 249, 0.85);
+  backdrop-filter: blur(20px);
+}
+
+.certificate-portal .certificate-summary,
+.certificate-portal .certificate-record,
+.certificate-portal .certificate-verification {
+  border-color: rgba(255, 255, 255, 0.8);
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 12px 36px rgba(39, 62, 82, 0.05);
+}
+
+.certificate-portal .certificate-summary {
+  padding: 24px;
+}
+
+.certificate-portal .certificate-summary > svg {
+  box-sizing: content-box;
+  padding: 14px;
+  border-radius: 18px;
+  background: #edf4f8;
+}
+
+.certificate-portal .certificate-tabs {
+  position: relative;
+  isolation: isolate;
+  gap: 6px;
+  padding: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 16px;
+  background: rgba(229, 236, 239, 0.7);
+}
+
+.certificate-portal .certificate-tabs button {
+  position: relative;
+  z-index: 1;
+  border: 0;
+  border-radius: 11px;
+  padding: 11px 18px;
+  transition: color 180ms ease;
+}
+
+.certificate-tab-indicator {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 0;
+  width: 1px;
+  border-radius: 11px;
+  background: white;
+  box-shadow: 0 2px 8px rgba(23, 60, 90, 0.07);
+  transform-origin: left center;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.certificate-portal .certificate-workspace-toolbar {
+  border: 0;
+}
+
+.certificate-portal input {
+  height: 44px;
+  border-radius: 12px;
+}
+
+.certificate-portal .certificate-record {
+  transition:
+    box-shadow 200ms ease,
+    border-color 200ms ease;
+}
+
+.certificate-portal .certificate-record:hover {
+  border-color: #d7e5ee;
+  box-shadow: 0 16px 44px rgba(39, 62, 82, 0.09);
+}
+
+.certificate-portal .certificate-empty {
+  border-color: #c9d9e3;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.45);
+}
+
+@media (max-width: 639px) {
+  .certificate-portal .certificate-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .certificate-portal .certificate-summary {
+    min-width: 0;
+    padding: 14px 12px;
+    border-radius: 18px;
+  }
+
+  .certificate-portal .certificate-summary > svg {
+    display: none;
+  }
+
+  .certificate-portal .certificate-summary p:first-child {
+    min-height: 30px;
+    font-size: 10px;
+    line-height: 15px;
+  }
+
+  .certificate-portal .certificate-summary p:last-child {
+    font-size: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .student-workspace .portal-card-hover {
+    transition: none;
+  }
+
+  .student-workspace .portal-card-hover:hover {
+    transform: none;
+  }
+}
+
 @media print {
   .certificate-document {
     break-inside: avoid;

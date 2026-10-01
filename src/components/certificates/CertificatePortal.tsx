@@ -1,6 +1,8 @@
+import { usePageEntrance } from "@/hooks/use-page-entrance";
+import { useNavigationIndicator } from "@/hooks/use-navigation-indicator";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { usePortalI18n } from "@/i18n/PortalI18n";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   Award,
@@ -67,6 +69,11 @@ export function CertificatePortal() {
     [query, setQuery] = useState("");
   const [manage, setManage] = useState<Certificate | null>(null),
     [request, setRequest] = useState<PaperRequest | null>(null);
+  const page = useRef<HTMLDivElement>(null);
+  const navigation = useRef<HTMLElement>(null);
+  const records = useRef<HTMLDivElement>(null);
+  usePageEntrance(page, user?.id ?? "public", !staff);
+  useNavigationIndicator(navigation, Boolean(user) && !staff, "x");
   useEffect(() => {
     let active = true;
     setData(null);
@@ -115,6 +122,15 @@ export function CertificatePortal() {
           .toLowerCase()
           .includes(query.toLowerCase()),
     ) ?? [];
+  // Rebuild when displayed DOM records change, without replaying for unchanged search results.
+  const recordMotionKey = JSON.stringify([
+    tab,
+    data ? "ready" : "loading",
+    tab === "progress"
+      ? enrollments.map((e) => [e.class_id, e.student_id])
+      : certificates.map((c) => c.id),
+  ]);
+  usePageEntrance(records, recordMotionKey, !staff);
   const completed =
     data?.assessments.filter(
       (a) =>
@@ -123,7 +139,11 @@ export function CertificatePortal() {
         data.enrollments.some((e) => e.class_id === a.class_id && e.student_id === a.student_id),
     ).length ?? 0;
   return (
-    <div className="min-h-screen bg-[#f4f6f8] text-slate-800">
+    <div
+      ref={page}
+      data-motion-scope
+      className={`min-h-screen bg-[#f4f6f8] text-slate-800 ${!staff ? "certificate-portal" : ""}`}
+    >
       <header className="border-b border-slate-200 bg-white px-5 sm:px-8">
         <div className="mx-auto flex min-h-20 max-w-7xl flex-wrap items-center justify-between gap-4 py-4">
           <Link to="/">
@@ -157,7 +177,7 @@ export function CertificatePortal() {
         </div>
       </header>
       <main className="mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-12">
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-6">
+        <div data-motion-enter className="mb-8 flex flex-wrap items-end justify-between gap-6">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-sky-700">
               {tr("Aura Academy · Academic records")}
@@ -188,7 +208,10 @@ export function CertificatePortal() {
             )}
           </p>
         )}
-        <section className="mb-8 grid items-center gap-5 rounded-2xl border border-slate-200 bg-white p-5 md:grid-cols-2">
+        <section
+          data-motion-enter
+          className="certificate-verification mb-8 grid items-center gap-5 rounded-2xl border border-slate-200 bg-white p-5 md:grid-cols-2"
+        >
           <div className="flex items-center gap-3">
             <ShieldCheck className="text-emerald-700" size={24} />
             <div>
@@ -230,7 +253,7 @@ export function CertificatePortal() {
           </div>
         ) : (
           <>
-            <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="certificate-stats mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
               {[
                 [
                   BookOpen,
@@ -248,7 +271,8 @@ export function CertificatePortal() {
                 return (
                   <div
                     key={String(title)}
-                    className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5"
+                    data-motion-enter
+                    className="certificate-summary flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5"
                   >
                     <div>
                       <p className="text-xs text-slate-500">{String(title)}</p>
@@ -259,11 +283,19 @@ export function CertificatePortal() {
                 );
               })}
             </div>
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200">
+            <div className="certificate-workspace-toolbar mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200">
               <nav
-                className="flex max-w-full gap-5 overflow-x-auto"
+                ref={navigation}
+                className="certificate-tabs flex max-w-full gap-5 overflow-x-auto"
                 aria-label={tr("Certificate workspace")}
               >
+                {!staff && (
+                  <span
+                    data-nav-indicator
+                    aria-hidden="true"
+                    className="certificate-tab-indicator"
+                  />
+                )}
                 {(
                   ["progress", "certificates", ...(staff ? ["requests", "templates"] : [])] as Tab[]
                 ).map((t) => (
@@ -311,7 +343,7 @@ export function CertificatePortal() {
               </p>
             )}
             {data && (
-              <>
+              <div ref={records} data-motion-scope>
                 {(tab === "progress" || tab === "certificates") && (
                   <div className="mb-5 flex flex-wrap justify-between gap-3">
                     <div className="relative w-full sm:max-w-sm">
@@ -361,7 +393,8 @@ export function CertificatePortal() {
                       return (
                         <article
                           key={`${e.class_id}:${e.student_id}`}
-                          className="rounded-2xl border border-slate-200 bg-white p-6"
+                          data-motion-enter
+                          className="certificate-record rounded-2xl border border-slate-200 bg-white p-6"
                         >
                           <div className="flex items-start justify-between gap-4">
                             <div>
@@ -398,6 +431,7 @@ export function CertificatePortal() {
                           </div>
                           <div className="mb-5 h-1.5 rounded-full bg-slate-100">
                             <div
+                              data-motion-progress
                               className="h-full rounded-full bg-sky-700"
                               style={{ width: `${(count / 3) * 100}%` }}
                             />
@@ -452,7 +486,8 @@ export function CertificatePortal() {
                     {certificates.map((c) => (
                       <article
                         key={c.id}
-                        className="flex flex-wrap items-center justify-between gap-5 rounded-2xl border border-slate-200 bg-white p-5"
+                        data-motion-enter
+                        className="certificate-record flex flex-wrap items-center justify-between gap-5 rounded-2xl border border-slate-200 bg-white p-5"
                       >
                         <div className="flex items-center gap-4">
                           <div
@@ -576,7 +611,7 @@ export function CertificatePortal() {
                     )}
                   </div>
                 )}
-              </>
+              </div>
             )}
           </>
         )}
@@ -659,7 +694,10 @@ export function CertificatePortal() {
 }
 function Empty({ text }: { text: string }) {
   return (
-    <div className="col-span-full rounded-2xl border border-dashed border-slate-300 bg-white/50 px-6 py-16 text-center">
+    <div
+      data-motion-enter
+      className="certificate-empty col-span-full rounded-2xl border border-dashed border-slate-300 bg-white/50 px-6 py-16 text-center"
+    >
       <Award className="mx-auto mb-4 text-slate-300" size={32} />
       <p className="text-sm text-slate-500">{text}</p>
     </div>

@@ -87,7 +87,7 @@ function attendanceTone(row: Pick<LessonAttendanceRecord, "lessonStatus" | "stat
 
 function Header({ eyebrow, title, body }: { eyebrow: string; title: string; body?: string }) {
   return (
-    <div className="mb-7">
+    <div data-motion-enter className="mb-7">
       <p className="text-[11px] font-semibold uppercase tracking-[0.19em] text-sky-700">
         {eyebrow}
       </p>
@@ -110,11 +110,13 @@ function Tile({
 }) {
   const classes = `portal-card rounded-[26px] p-5 text-left sm:p-6 ${onClick ? "portal-card-hover cursor-pointer" : ""} ${className}`;
   return onClick ? (
-    <button type="button" className={classes} onClick={onClick}>
+    <button data-motion-enter type="button" className={classes} onClick={onClick}>
       {children}
     </button>
   ) : (
-    <div className={classes}>{children}</div>
+    <div data-motion-enter className={classes}>
+      {children}
+    </div>
   );
 }
 
@@ -180,7 +182,11 @@ function StudentOverview({
   const nextLesson = nextScheduledLesson(data.lessons);
   const latestAnnouncement = data.announcements[0];
   const billing = data.billing;
-  const attendance = attendanceRate(data);
+  const attendance = data.attendanceRecords.some(
+    (record) => record.status && Date.parse(record.startsAt) <= Date.now(),
+  )
+    ? attendanceRate(data)
+    : null;
   const { open } = usePortalLocation();
   const performanceCohorts = performanceClasses(data, user?.id ?? "").filter((cohort) =>
     data.classes.some((activeCohort) => activeCohort.id === cohort.id),
@@ -210,10 +216,12 @@ function StudentOverview({
       <div className="grid auto-rows-[minmax(160px,auto)] grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         <Tile
           onClick={() => navigate("attendance")}
-          className="relative overflow-hidden !bg-[#173c5a] text-white md:col-span-2 xl:row-span-2"
+          className={`relative overflow-hidden !bg-[#173c5a] text-white md:col-span-2 ${nextLesson ? "xl:row-span-2" : ""}`}
         >
           <div className="absolute -right-14 -top-14 h-52 w-52 rounded-full bg-sky-300/10" />
-          <div className="relative flex h-full min-h-[340px] flex-col">
+          <div
+            className={`relative flex h-full flex-col ${nextLesson ? "min-h-[340px]" : "min-h-[210px]"}`}
+          >
             <div className="flex items-start justify-between">
               <div>
                 <span className="rounded-full bg-white/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-sky-100">
@@ -266,14 +274,21 @@ function StudentOverview({
 
         <Tile onClick={() => navigate("attendance")}>
           <CheckCircle2 className="h-5 w-5 text-emerald-700" />
-          <p className="mt-7 text-4xl font-light tracking-tight text-slate-900">{attendance}%</p>
+          <p className="mt-7 text-4xl font-light tracking-tight text-slate-900">
+            {attendance === null ? "—" : `${attendance}%`}
+          </p>
           <p className="mt-1 text-sm text-slate-500">{tr("Attendance rate")}</p>
-          <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-slate-100">
-            <div
-              className="h-full rounded-full bg-emerald-500"
-              style={{ width: `${attendance}%` }}
-            />
-          </div>
+          {attendance === null ? (
+            <p className="mt-5 text-xs text-slate-400">{tr("No attendance yet")}</p>
+          ) : (
+            <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-slate-100">
+              <div
+                className="h-full rounded-full bg-emerald-500"
+                data-motion-progress
+                style={{ width: `${attendance}%` }}
+              />
+            </div>
+          )}
         </Tile>
 
         <Tile className="md:col-span-2 xl:col-span-2">
@@ -1070,7 +1085,12 @@ export function StudentPortal() {
   }, [data, setActive, studentActive]);
 
   return (
-    <PortalShell active={studentActive} onNavigate={setActive} nav={nav}>
+    <PortalShell
+      active={studentActive}
+      onNavigate={setActive}
+      nav={nav}
+      motionKey={data ? "ready" : "loading"}
+    >
       {error ? (
         <Tile>
           <p className="text-sm font-semibold text-red-700">
