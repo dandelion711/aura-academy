@@ -21,7 +21,11 @@
     "test:all": "npm test && npm run test:db && npm run test:course:db && npm run test:course:stress",
     "test:certificates:browser": "node scripts/test-certificate-portal.mjs",
     "test:performance:browser": "node --experimental-strip-types scripts/test-performance-portals.mjs",
-    "test:performance:upgrade": "node scripts/test-database.mjs --performance-upgrade"
+    "test:performance:upgrade": "node scripts/test-database.mjs --performance-upgrade",
+    "build:cloudflare": "vite build",
+    "build:yandex": "vite build --config vite.yandex.config.ts",
+    "start:yandex": "node .output/server/index.mjs",
+    "deploy:yandex": "node scripts/deploy-yandex.mjs"
   },
   "dependencies": {
     "@cloudflare/vite-plugin": "^1.25.5",
@@ -96,6 +100,7 @@
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.4.20",
     "globals": "^15.15.0",
+    "nitro": "3.0.260311-beta",
     "prettier": "^3.7.3",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.56.1",

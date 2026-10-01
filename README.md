@@ -56,6 +56,23 @@ These are not Worker runtime bindings: a Vite `VITE_` value must exist while `np
 runs, and changing it requires a redeploy. The publishable key is designed for browser use;
 never set a Supabase `service_role` or secret key as a `VITE_` variable.
 
+## Deploy to Yandex Cloud alongside Cloudflare
+
+The project also supports Yandex Serverless Containers through a separate Nitro
+Node build and Docker image. Cloudflare remains the default build target.
+
+```bash
+npm run build:yandex
+PORT=8080 npm run start:yandex
+```
+
+See [Yandex hosting setup](docs/yandex-hosting.md) for resource creation, image
+deployment with `npm run deploy:yandex`, API Gateway routing, and custom HTTPS domains.
+Both hosts connect to the same Supabase backend.
+
+The active Yandex deployment and verification results are recorded in
+[Yandex deployment](docs/yandex-deployment.md).
+
 ## Security model
 
 - Students can read their own attendance, billing, performance, submissions, exams, and certificates.
