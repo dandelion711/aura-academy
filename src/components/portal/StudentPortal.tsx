@@ -53,6 +53,7 @@ import {
 } from "@/components/ui/chart";
 import { cohortPerformance, performanceClasses } from "@/lib/performance";
 import { weightedAttendanceRate } from "@/lib/student-performance";
+import { studentOverviewData } from "@/lib/student-overview";
 
 const nav: PortalNavItem[] = [
   { id: "overview", label: "Overview", icon: TrendingUp },
@@ -172,7 +173,7 @@ function nextScheduledLesson(lessons: StudentLesson[]) {
 }
 
 function StudentOverview({
-  data,
+  data: portalData,
   navigate,
 }: {
   data: StudentPortalData;
@@ -181,12 +182,15 @@ function StudentOverview({
   const { tr, intlLocale, count } = usePortalI18n();
 
   const { user } = useAuth();
+  const data = studentOverviewData(portalData, user?.id ?? "");
   const nextLesson = nextScheduledLesson(data.lessons);
   const latestAnnouncement = data.announcements[0];
   const billing = data.billing;
   const attendance = attendanceRate(data);
   const { open } = usePortalLocation();
-  const performanceCohorts = performanceClasses(data, user?.id ?? "");
+  const performanceCohorts = performanceClasses(data, user?.id ?? "").filter((cohort) =>
+    data.classes.some((activeCohort) => activeCohort.id === cohort.id),
+  );
   const subjectCount = new Set(
     data.classes.flatMap((cohort) => cohort.subjects.map((subject) => subject.id)),
   ).size;
@@ -358,6 +362,10 @@ function StudentOverview({
 
 function AttendanceView({ data }: { data: StudentPortalData }) {
   const { tr, intlLocale, count } = usePortalI18n();
+  const { user } = useAuth();
+  const activeClassIds = new Set(
+    studentOverviewData(data, user?.id ?? "").classes.map((cohort) => cohort.id),
+  );
 
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const lessonsById = new Map(data.lessons.map((lesson) => [lesson.id, lesson]));
@@ -387,7 +395,10 @@ function AttendanceView({ data }: { data: StudentPortalData }) {
   ];
   const marked = rows.filter(
     (row) =>
-      row.lessonStatus !== "cancelled" && row.status && Date.parse(row.startsAt) <= Date.now(),
+      activeClassIds.has(row.classId) &&
+      row.lessonStatus !== "cancelled" &&
+      row.status &&
+      Date.parse(row.startsAt) <= Date.now(),
   );
   const counts = marked.reduce<Record<AttendanceStatus, number>>(
     (acc, row) => ({ ...acc, [row.status!]: acc[row.status!] + 1 }),
