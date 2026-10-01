@@ -14,6 +14,7 @@ import type { ClassRecord } from "@/lib/portal-data";
 import type { HomeworkRecord, HomeworkStatus } from "@/lib/portal-workflows";
 import { ExpandableDataSection } from "./ExpandableDataSection";
 import { AttendanceCalendar } from "./AttendanceCalendar";
+import { StatusMixChart, type StatusMixItem } from "./StatusMixChart";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -357,13 +358,17 @@ export function StudentHomeworkHistory({ records }: { records: HomeworkRecord[] 
   const visible = [...records].sort(
     (a, b) => new Date(b.startsAt).getTime() - new Date(a.startsAt).getTime(),
   );
-  const completed = visible.filter(
-    (item) => item.status === "completed" && Date.parse(item.startsAt) <= Date.now(),
-  ).length;
-  const assigned = visible.filter(
-    (item) => item.status !== "not_assigned" && Date.parse(item.startsAt) <= Date.now(),
-  ).length;
-  const completionRate = assigned ? Math.round((completed / assigned) * 100) : 100;
+  const now = Date.now();
+  const mix: StatusMixItem[] = [
+    { status: "completed", label: tr("Completed"), color: "#52a982", count: 0 },
+    { status: "incomplete", label: tr("Not completed"), color: "#ef4444", count: 0 },
+    { status: "poor", label: tr("Completed poorly"), color: "#f59e0b", count: 0 },
+  ];
+  for (const record of visible) {
+    if (Date.parse(record.startsAt) > now || record.status === "not_assigned") continue;
+    const item = mix.find((item) => item.status === record.status);
+    if (item) item.count += 1;
+  }
   const selectedRecords = selectedDate
     ? visible
         .filter((record) => localDateKey(record.startsAt) === selectedDate)
@@ -410,7 +415,7 @@ export function StudentHomeworkHistory({ records }: { records: HomeworkRecord[] 
             }))}
           />
         </Panel>
-        <Panel className={selectedDate ? "" : "!bg-[#173c5a] text-white"}>
+        <Panel>
           {selectedDate ? (
             <>
               <div className="flex items-center gap-3">
@@ -474,17 +479,20 @@ export function StudentHomeworkHistory({ records }: { records: HomeworkRecord[] 
               </div>
             </>
           ) : (
-            <div className="flex h-full min-h-64 flex-col justify-center">
-              <BookOpenCheck className="h-5 w-5 text-sky-200" />
-              <p className="mt-5 text-xs uppercase tracking-wider text-sky-200">
-                {tr("Completion rate")}
+            <>
+              <p className="text-sm font-semibold">{tr("Homework mix")}</p>
+              <p className="mt-1 text-xs text-slate-400">
+                {tr("Homework states across past lessons with homework.")}
               </p>
-              <p className="mt-3 font-serif text-4xl text-white">{completionRate}%</p>
-              <p className="mt-2 text-xs text-slate-300">
-                {tr("Across")} {assigned} {tr("lesson")}
-                {assigned === 1 ? "" : "s"} {tr("with homework")}
-              </p>
-            </div>
+              <StatusMixChart
+                items={mix}
+                totalLabel={tr("Lessons")}
+                ariaLabel={tr("Homework mix: {value0}", {
+                  value0: mix.map((item) => `${item.count} ${item.label}`).join(", "),
+                })}
+                emptyMessage={tr("No past lessons with homework yet")}
+              />
+            </>
           )}
         </Panel>
       </div>

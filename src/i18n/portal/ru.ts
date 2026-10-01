@@ -218,6 +218,11 @@ const messages = {
   "Attendance calendar": "Календарь посещаемости",
   "attendance marks. Excusal releases eligibility for this lesson’s charge; package and subscription rules still apply.":
     "отметок посещаемости. Уважительная причина освобождает от оплаты этого занятия; правила пакетов и абонементов сохраняются.",
+  "Homework mix": "Статистика домашних заданий",
+  "Homework mix: {value0}": "Статистика домашних заданий: {value0}",
+  "Homework states across past lessons with homework.":
+    "Статусы домашних заданий по прошедшим занятиям с домашней работой.",
+  "No past lessons with homework yet": "Прошедших занятий с домашней работой пока нет",
   "Attendance mix": "Статистика посещаемости",
   "Attendance mix: {value0}": "Статистика посещаемости: {value0}",
   "Attendance rate": "Доля посещённых занятий",

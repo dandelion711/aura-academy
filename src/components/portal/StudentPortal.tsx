@@ -25,7 +25,6 @@ import {
   WalletCards,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthProvider";
-import { Cell, Pie, PieChart } from "recharts";
 import {
   demoAttendanceRecords,
   demoClasses,
@@ -45,12 +44,7 @@ import { PortalShell, type PortalNavItem } from "./PortalShell";
 import { AttendanceCalendar } from "./AttendanceCalendar";
 import { StudentHomeworkHistory } from "./HomeworkTracker";
 import { ExpandableDataSection } from "./ExpandableDataSection";
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-  type ChartConfig,
-} from "@/components/ui/chart";
+import { StatusMixChart } from "./StatusMixChart";
 import { cohortPerformance, performanceClasses } from "@/lib/performance";
 import { weightedAttendanceRate } from "@/lib/student-performance";
 import { studentOverviewData } from "@/lib/student-overview";
@@ -77,7 +71,7 @@ const attendanceMixConfig = {
   late: { label: "Late", color: "#f59e0b" },
   absent: { label: "Absent", color: "#ef4444" },
   excused: { label: "Excused", color: "#38bdf8" },
-} satisfies ChartConfig;
+};
 
 function attendanceLabel(
   row: Pick<LessonAttendanceRecord, "lessonStatus" | "startsAt" | "status">,
@@ -503,80 +497,17 @@ function AttendanceView({ data }: { data: StudentPortalData }) {
               </p>
               {chartData.length ? (
                 <>
-                  <div className="relative isolate mx-auto mt-4 max-w-52">
-                    <ChartContainer
-                      config={Object.fromEntries(
-                        Object.entries(attendanceMixConfig).map(([key, value]) => [
-                          key,
-                          { ...value, label: tr(value.label) },
-                        ]),
-                      )}
-                      className="relative z-10 mx-auto aspect-square h-52 w-full"
-                      role="img"
-                      aria-label={tr("Attendance mix: {value0}", {
-                        value0: mix.map((item) => `${item.count} ${tr(item.status)}`).join(", "),
-                      })}
-                    >
-                      <PieChart>
-                        <ChartTooltip
-                          cursor={false}
-                          wrapperStyle={{ zIndex: 30 }}
-                          content={
-                            <ChartTooltipContent
-                              hideLabel
-                              nameKey="status"
-                              className="!bg-white shadow-xl"
-                            />
-                          }
-                        />
-                        <Pie
-                          data={chartData}
-                          dataKey="count"
-                          nameKey="status"
-                          innerRadius={52}
-                          outerRadius={78}
-                          paddingAngle={3}
-                          strokeWidth={0}
-                        >
-                          {chartData.map((item) => (
-                            <Cell
-                              key={item.status}
-                              fill={attendanceMixConfig[item.status].color}
-                              className="outline-none"
-                            />
-                          ))}
-                        </Pie>
-                      </PieChart>
-                    </ChartContainer>
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 z-0 flex flex-col items-center justify-center"
-                    >
-                      <span className="font-serif text-3xl text-slate-900">{marked.length}</span>
-                      <span className="text-[10px] uppercase tracking-wider text-slate-400">
-                        {tr("Marked")}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2">
-                    {mix.map((item) => (
-                      <div
-                        key={item.status}
-                        className="flex items-center justify-between gap-3 text-xs"
-                      >
-                        <span className="flex items-center gap-2 capitalize text-slate-500">
-                          <span
-                            className="h-2.5 w-2.5 rounded-full"
-                            style={{ backgroundColor: attendanceMixConfig[item.status].color }}
-                          />
-                          {tr(item.status)}
-                        </span>
-                        <span className="font-semibold tabular-nums text-slate-800">
-                          {item.count}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+                  <StatusMixChart
+                    items={mix.map((item) => ({
+                      ...item,
+                      label: tr(attendanceMixConfig[item.status].label),
+                      color: attendanceMixConfig[item.status].color,
+                    }))}
+                    totalLabel={tr("Marked")}
+                    ariaLabel={tr("Attendance mix: {value0}", {
+                      value0: mix.map((item) => `${item.count} ${tr(item.status)}`).join(", "),
+                    })}
+                  />
                 </>
               ) : (
                 <div className="mt-6 flex min-h-52 items-center justify-center rounded-2xl bg-white/50 px-6 text-center">

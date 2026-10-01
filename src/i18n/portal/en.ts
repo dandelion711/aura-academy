@@ -216,6 +216,11 @@ const messages = {
   "Attendance calendar": "Attendance calendar",
   "attendance marks. Excusal releases eligibility for this lesson’s charge; package and subscription rules still apply.":
     "attendance marks. Excusal releases eligibility for this lesson’s charge; package and subscription rules still apply.",
+  "Homework mix": "Homework mix",
+  "Homework mix: {value0}": "Homework mix: {value0}",
+  "Homework states across past lessons with homework.":
+    "Homework states across past lessons with homework.",
+  "No past lessons with homework yet": "No past lessons with homework yet",
   "Attendance mix": "Attendance mix",
   "Attendance mix: {value0}": "Attendance mix: {value0}",
   "Attendance rate": "Attendance rate",
