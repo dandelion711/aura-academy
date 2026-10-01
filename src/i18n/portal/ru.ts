@@ -957,6 +957,7 @@ const messages = {
   "Requested records": "Запрошенные документы",
   "Requested:": "Запрошено:",
   Retry: "Повторить",
+  "Retry loading your account": "Повторить загрузку аккаунта",
   "Retry same payment": "Повторить тот же платёж",
   "Return to draft": "Вернуться к черновику",
   reversal: "отмена",

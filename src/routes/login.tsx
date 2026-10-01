@@ -52,7 +52,16 @@ function LoginPage() {
   const navigate = useNavigate();
   const { returnTo } = Route.useSearch();
   const destination = returnTo ?? "/portal";
-  const { user, signIn, signInPreview, supabaseConfigured, loading } = useAuth();
+  const {
+    user,
+    signIn,
+    signInPreview,
+    supabaseConfigured,
+    loading,
+    authError,
+    canRetryProfile,
+    retryProfile,
+  } = useAuth();
   const [role, setRole] = useState<UserRole>("student");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -70,7 +79,6 @@ function LoginPage() {
     setSubmitting(true);
     try {
       await signIn(email.trim(), password);
-      await navigate({ to: destination });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : tr("Unable to sign in."));
     } finally {
@@ -188,14 +196,29 @@ function LoginPage() {
                   </div>
                 </div>
 
-                {error && (
+                {(authError || error) && (
                   <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
-                    {tr(error)}
+                    {tr(authError || error)}
                   </p>
                 )}
 
+                {canRetryProfile && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={loading}
+                    onClick={async () => {
+                      setError("");
+                      await retryProfile();
+                    }}
+                    className="w-full"
+                  >
+                    {tr("Retry loading your account")}
+                  </Button>
+                )}
+
                 <Button
-                  disabled={submitting}
+                  disabled={submitting || loading}
                   type="submit"
                   className="h-12 w-full rounded-xl bg-[#17324b] text-white hover:bg-[#244a69]"
                 >
@@ -223,7 +246,6 @@ function LoginPage() {
                         onClick={async () => {
                           setRole(key);
                           await signInPreview(key);
-                          await navigate({ to: destination });
                         }}
                       >
                         {key === "admin" ? tr("Admin") : tr(roleCopy[key].label)}

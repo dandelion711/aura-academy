@@ -955,6 +955,7 @@ const messages = {
   "Requested records": "Requested records",
   "Requested:": "Requested:",
   Retry: "Retry",
+  "Retry loading your account": "Retry loading your account",
   "Retry same payment": "Retry same payment",
   "Return to draft": "Return to draft",
   reversal: "reversal",

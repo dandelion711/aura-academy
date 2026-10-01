@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
+import { createAuthSession, initialAuthState, ProfileLoadError } from "@/lib/auth-session";
 import { demoUsers, type PortalUser, type UserRole } from "@/lib/portal-data";
 import { isSupabaseConfigured, PREVIEW_SESSION_KEY, supabase } from "@/lib/supabase";
 
@@ -7,6 +8,9 @@ type AuthContextValue = {
   user: PortalUser | null;
   loading: boolean;
   demoMode: boolean;
+  authError: string | null;
+  canRetryProfile: boolean;
+  retryProfile: () => Promise<void>;
   supabaseConfigured: boolean;
   signIn: (email: string, password: string) => Promise<PortalUser>;
   signInPreview: (role: UserRole) => Promise<PortalUser>;
@@ -30,15 +34,22 @@ function initials(name: string) {
 }
 
 async function profileFromSession(session: Session): Promise<PortalUser> {
-  const { data, error } = await supabase!
+  const { data, error, status } = await supabase!
     .from("profiles")
     .select("id, role, full_name, email, status")
     .eq("id", session.user.id)
     .single();
 
-  if (error || !data) throw new Error("Your account profile could not be loaded.");
+  if (error || !data)
+    throw new ProfileLoadError(
+      "Your account profile could not be loaded.",
+      status === 0 || status === 408 || status === 429 || status >= 500,
+    );
   if (data.status !== "active")
-    throw new Error("Your account is inactive. Contact an administrator for access.");
+    throw new ProfileLoadError(
+      "Your account is inactive. Contact an administrator for access.",
+      false,
+    );
   return {
     id: data.id,
     role: data.role as UserRole,
@@ -49,96 +60,55 @@ async function profileFromSession(session: Session): Promise<PortalUser> {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<PortalUser | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [authState, setAuthState] = useState(initialAuthState);
+  const { user, loading } = authState;
   const [demoMode, setDemoMode] = useState(false);
+  const [authSession] = useState(() =>
+    createAuthSession({
+      loadProfile: profileFromSession,
+      publish: setAuthState,
+      authenticate: async (email, password) => {
+        if (!supabase)
+          throw new Error("Live login is not configured yet. Use the preview options below.");
+        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error || !data.session) throw new Error(error?.message ?? "Unable to sign in.");
+        return data.session;
+      },
+    }),
+  );
 
   useEffect(() => {
-    let active = true;
-    const supabaseClient = supabase;
-
     const previewRole = localStorage.getItem(PREVIEW_SESSION_KEY) as UserRole | null;
-    if (previewRole && demoUsers[previewRole]) {
-      setUser(demoUsers[previewRole]);
-      setDemoMode(true);
-      setLoading(false);
-      return () => {
-        active = false;
-      };
+    const previewUser = previewRole ? (demoUsers[previewRole] ?? null) : null;
+    setDemoMode(Boolean(previewUser));
+    authSession.activate(previewUser);
+    if (!supabase) {
+      if (!previewUser) authSession.clear();
+      return () => authSession.dispose();
     }
 
-    if (!isSupabaseConfigured || !supabaseClient) {
-      try {
-        if (active) setUser(null);
-      } finally {
-        if (active) setLoading(false);
-      }
-      return () => {
-        active = false;
-      };
-    }
-
-    supabaseClient.auth.getSession().then(async ({ data }) => {
-      if (!active) return;
-      if (data.session) {
-        try {
-          setUser(await profileFromSession(data.session));
-        } catch {
-          await supabaseClient.auth.signOut();
-        }
-      }
-      setLoading(false);
+    // INITIAL_SESSION is the sole restoration path. Keep this subscription even
+    // when starting in preview, so switching to a live account works correctly.
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      authSession.handleEvent(event, session);
     });
-
-    const { data: subscription } = supabaseClient.auth.onAuthStateChange((_event, session) => {
-      if (!active) return;
-      if (localStorage.getItem(PREVIEW_SESSION_KEY)) return;
-      if (!session) {
-        setUser(null);
-        setLoading(false);
-        return;
-      }
-      window.setTimeout(() => {
-        profileFromSession(session)
-          .then((profile) => active && setUser(profile))
-          .catch(async () => {
-            if (active) setUser(null);
-            await supabaseClient.auth.signOut();
-          })
-          .finally(() => active && setLoading(false));
-      }, 0);
-    });
-
     return () => {
-      active = false;
-      subscription.subscription.unsubscribe();
+      authSession.dispose();
+      data.subscription.unsubscribe();
     };
-  }, []);
+  }, [authSession]);
 
   const signIn = async (email: string, password: string) => {
     localStorage.removeItem(PREVIEW_SESSION_KEY);
     setDemoMode(false);
-    if (isSupabaseConfigured && supabase) {
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error || !data.session) throw new Error(error?.message ?? "Unable to sign in.");
-      try {
-        const profile = await profileFromSession(data.session);
-        setUser(profile);
-        return profile;
-      } catch (profileError) {
-        await supabase.auth.signOut();
-        throw profileError;
-      }
-    }
-
-    throw new Error("Live login is not configured yet. Use the preview options below.");
+    return authSession.signIn(email, password);
   };
 
   const signInPreview = async (role: UserRole) => {
-    if (isSupabaseConfigured && supabase) await supabase.auth.signOut();
     localStorage.setItem(PREVIEW_SESSION_KEY, role);
     setDemoMode(true);
-    setUser(demoUsers[role]);
+    authSession.clear(demoUsers[role]);
+    if (supabase) await supabase.auth.signOut();
     return demoUsers[role];
   };
 
@@ -178,17 +148,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const confirmedEmail = data.user.email?.trim().toLowerCase();
     const emailConfirmationRequired = nextEmail !== currentEmail && confirmedEmail !== nextEmail;
     if (confirmedEmail && confirmedEmail !== currentEmail) {
-      setUser((current) => (current ? { ...current, email: confirmedEmail } : current));
+      authSession.updateEmail(confirmedEmail);
     }
 
     return { emailConfirmationRequired, passwordChanged: Boolean(nextPassword) };
   };
 
   const signOut = async () => {
-    if (isSupabaseConfigured && supabase && !demoMode) await supabase.auth.signOut();
+    authSession.clear();
     localStorage.removeItem(PREVIEW_SESSION_KEY);
     setDemoMode(false);
-    setUser(null);
+    if (supabase && !demoMode) await supabase.auth.signOut();
   };
 
   return (
@@ -197,6 +167,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         loading,
         demoMode,
+        authError: authState.error,
+        canRetryProfile: authState.canRetry,
+        retryProfile: authSession.retry,
         supabaseConfigured: isSupabaseConfigured,
         signIn,
         signInPreview,
