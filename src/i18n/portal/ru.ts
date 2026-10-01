@@ -1,5 +1,36 @@
 import type { PortalCatalog } from "../portal-messages.ts";
 const messages = {
+  "Certificates without a class": "Сертификаты без группы",
+  "These certificates are kept separately because they have no class assignment.":
+    "Эти сертификаты хранятся отдельно, поскольку они не привязаны к группе.",
+  "Evaluation withdrawn": "Оценка отозвана",
+  Version: "Версия",
+  "Published subject scores: {value0}": "Опубликовано оценок по предметам: {value0}",
+  "Monthly evaluations for the selected class": "Ежемесячные оценки в выбранной группе",
+  "Choose a completed month.": "Выберите завершённый месяц.",
+  "No subjects selected. A published report will receive a new version withdrawing its scores; its history will be kept.":
+    "Предметы не выбраны. Для опубликованного отчёта будет создана новая версия с отозванными оценками; история отчёта сохранится.",
+  "No evaluation is required for this class and month. Previous versions remain in your report history.":
+    "В этой группе за выбранный месяц оценка не требуется. Предыдущие версии сохранены в истории отчётов.",
+  "Scores and reports belong to the selected class.":
+    "Оценки и отчёты относятся к выбранной группе.",
+  "Performance class": "Группа для просмотра успеваемости",
+  "Attendance, homework, and published classwork have equal weight within this class.":
+    "Посещаемость, домашние задания и опубликованные оценки за работу на занятиях имеют одинаковый вес в этой группе.",
+  "Overall performance appears when attendance, homework, and a published classwork score are available.":
+    "Общая успеваемость появится, когда будут данные о посещаемости, домашних заданиях и опубликованная оценка за работу на занятиях.",
+  "Includes this class's learning history.": "Включает историю обучения в этой группе.",
+  "A report appears when all required subjects in this class have been submitted.":
+    "Отчёт появится, когда будут отправлены оценки по всем обязательным предметам этой группы.",
+  "Show previous versions": "Показать предыдущие версии",
+  "Save a draft, then submit when ready. Each class publishes its own report after all required subjects are submitted.":
+    "Сохраните черновик, затем отправьте готовые оценки. Отчёт по каждой группе публикуется отдельно после отправки оценок по всем обязательным предметам.",
+  "No eligible lessons or assigned subjects for this class and month.":
+    "В этой группе за выбранный месяц нет подходящих занятий или назначенных вам предметов.",
+  Current: "Текущая",
+  Upcoming: "Предстоящая",
+  Paused: "Приостановлена",
+  Archived: "В архиве",
   " — your device": " — ваше устройство",
   " · Approved": " · Подтверждено",
   " · paid {value0}": " · выплачено {value0}",

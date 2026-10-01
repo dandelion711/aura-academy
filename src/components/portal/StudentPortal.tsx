@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { CourseBilling } from "./CoursePortalFinance";
 import { loadCourses } from "@/lib/course-platform/api";
@@ -50,6 +51,7 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart";
+import { cohortPerformance, performanceClasses } from "@/lib/performance";
 import { weightedAttendanceRate } from "@/lib/student-performance";
 
 const nav: PortalNavItem[] = [
@@ -121,7 +123,15 @@ function Tile({
   );
 }
 
-function CircularScore({ value, label, color }: { value: number; label: string; color: string }) {
+function CircularScore({
+  value,
+  label,
+  color,
+}: {
+  value: number | null;
+  label: string;
+  color: string;
+}) {
   const { tr } = usePortalI18n();
 
   return (
@@ -129,11 +139,11 @@ function CircularScore({ value, label, color }: { value: number; label: string; 
       <div
         className="relative flex h-[74px] w-[74px] items-center justify-center rounded-full"
         style={{
-          background: `conic-gradient(${color} ${value * 3.6}deg, rgba(148,163,184,.16) 0deg)`,
+          background: `conic-gradient(${color} ${(value ?? 0) * 3.6}deg, rgba(148,163,184,.16) 0deg)`,
         }}
       >
         <div className="flex h-[60px] w-[60px] items-center justify-center rounded-full bg-white/90 text-sm font-semibold text-slate-800">
-          {value}%
+          {value === null ? "—" : `${value}%`}
         </div>
       </div>
       <span className="text-[11px] text-slate-500">{tr(label)}</span>
@@ -152,24 +162,6 @@ function formatDate(intlLocale: string, value: string, options?: Intl.DateTimeFo
 
 function attendanceRate(data: StudentPortalData) {
   return weightedAttendanceRate(data.attendanceRecords);
-}
-
-function homeworkRate(data: StudentPortalData) {
-  const assigned = data.homeworkRecords.filter(
-    (record) => record.status !== "not_assigned" && Date.parse(record.startsAt) <= Date.now(),
-  );
-  if (!assigned.length) return 100;
-  return Math.round(
-    (assigned.filter((record) => record.status === "completed").length / assigned.length) * 100,
-  );
-}
-
-function classworkRate(data: StudentPortalData) {
-  if (!data.performanceRecords.length) return 0;
-  return Math.round(
-    data.performanceRecords.reduce((sum, record) => sum + record.score, 0) /
-      data.performanceRecords.length,
-  );
 }
 
 function nextScheduledLesson(lessons: StudentLesson[]) {
@@ -193,8 +185,8 @@ function StudentOverview({
   const latestAnnouncement = data.announcements[0];
   const billing = data.billing;
   const attendance = attendanceRate(data);
-  const homework = homeworkRate(data);
-  const classwork = classworkRate(data);
+  const { open } = usePortalLocation();
+  const performanceCohorts = performanceClasses(data, user?.id ?? "");
   const subjectCount = new Set(
     data.classes.flatMap((cohort) => cohort.subjects.map((subject) => subject.id)),
   ).size;
@@ -286,12 +278,31 @@ function StudentOverview({
           </div>
         </Tile>
 
-        <Tile onClick={() => navigate("performance")} className="md:col-span-2 xl:col-span-2">
+        <Tile className="md:col-span-2 xl:col-span-2">
           <p className="text-sm font-semibold text-slate-800">{tr("Your performance")}</p>
-          <div className="mt-7 flex justify-around gap-3">
-            <CircularScore value={attendance} label={tr("Attendance")} color="#52a982" />
-            <CircularScore value={homework} label={tr("Homework")} color="#69a3ce" />
-            <CircularScore value={classwork} label={tr("Classwork")} color="#a67bb8" />
+          <div className="mt-4 divide-y divide-slate-100">
+            {performanceCohorts.map((cohort) => {
+              const score = cohortPerformance(data, cohort.id);
+              return (
+                <button
+                  key={cohort.id}
+                  type="button"
+                  onClick={() => open({ view: "performance", cohort: cohort.id })}
+                  className="flex w-full items-center justify-between gap-4 py-3 text-left hover:text-sky-700"
+                >
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium">{cohort.name}</span>
+                    <span className="text-xs text-slate-500">{tr(cohort.status)}</span>
+                  </span>
+                  <span className="shrink-0 text-lg font-semibold">
+                    {score.overall === null ? "—" : `${score.overall}%`}
+                  </span>
+                </button>
+              );
+            })}
+            {!performanceCohorts.length && (
+              <p className="py-4 text-sm text-slate-500">{tr("No classes available")}</p>
+            )}
           </div>
         </Tile>
 
@@ -756,10 +767,16 @@ function BillingView({ data }: { data: StudentPortalData }) {
 function PerformanceView({ data }: { data: StudentPortalData }) {
   const { tr, intlLocale } = usePortalI18n();
 
-  const attendance = attendanceRate(data);
-  const homework = homeworkRate(data);
-  const classwork = classworkRate(data);
-  const overall = Math.round((attendance + homework + classwork) / 3);
+  const { user } = useAuth();
+  const { location, open } = usePortalLocation();
+  const cohorts = performanceClasses(data, user?.id ?? "");
+  const selected = cohorts.find((c) => c.id === location.cohort) ?? cohorts[0];
+  const score = cohortPerformance(data, selected?.id ?? "");
+  const exams = data.exams.filter((exam) => exam.classId === selected?.id);
+  const unassignedCertificates = data.certificates.filter((certificate) => !certificate.classId);
+  const certificates = data.certificates.filter(
+    (certificate) => certificate.classId === selected?.id,
+  );
   return (
     <>
       <Header
@@ -767,87 +784,176 @@ function PerformanceView({ data }: { data: StudentPortalData }) {
         title={tr("Performance & certificates")}
         body={tr("Your progress combines attendance, homework, and work completed in class.")}
       />
-      <MonthlyReports />
-      <div className="grid gap-5 lg:grid-cols-[1fr_.75fr]">
+      {!selected ? (
         <Tile>
-          <div className="flex items-center justify-between">
-            <p className="text-sm font-semibold">{tr("Overall performance")}</p>
-            <p className="font-serif text-4xl text-slate-900">{overall}%</p>
-          </div>
-          <div className="mt-9 grid grid-cols-3 gap-3">
-            <CircularScore value={attendance} label={tr("Attendance")} color="#52a982" />
-            <CircularScore value={homework} label={tr("Homework")} color="#69a3ce" />
-            <CircularScore value={classwork} label={tr("Classwork")} color="#a67bb8" />
-          </div>
+          <p className="text-sm text-slate-500">{tr("No classes available")}</p>
         </Tile>
-        <Tile className="bg-violet-100/60">
-          <Award className="h-7 w-7 text-violet-700" />
-          <p className="mt-8 text-xs uppercase tracking-wider text-violet-700">
-            {tr("Current classes")}
-          </p>
-          <p className="mt-2 font-serif text-3xl text-slate-900">
-            {data.classes.map((cohort) => cohort.level).join(" · ") || tr("Not assigned")}
-          </p>
-          <p className="mt-3 text-sm leading-6 text-slate-600">
-            {data.performanceRecords.length} {tr("monthly subject scores recorded.")}
-          </p>
-        </Tile>
-      </div>
-      <div className="mt-5 grid gap-5 lg:grid-cols-2">
-        <Tile>
-          <p className="text-sm font-semibold">{tr("Exam results")}</p>
-          {data.exams.length ? (
-            data.exams.map((exam) => (
-              <div
-                key={exam.id}
-                className="mt-4 flex items-center gap-4 rounded-2xl bg-white/60 p-4"
-              >
-                <FileCheck2 className="h-5 w-5 text-sky-700" />
-                <div className="flex-1">
-                  <p className="text-sm font-medium">{exam.title}</p>
-                  <p className="mt-0.5 text-xs text-slate-400">
-                    {exam.className} · {exam.score}%
-                  </p>
-                </div>
-                <span className="text-lg font-semibold text-slate-800">{exam.grade}</span>
+      ) : (
+        <>
+          <Tile className="mb-5">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+              <div>
+                <p className="text-sm font-semibold">{tr("Choose a class")}</p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {tr("Scores and reports belong to the selected class.")}
+                </p>
               </div>
-            ))
-          ) : (
-            <p className="mt-5 text-sm text-slate-500">{tr("No exam results recorded yet.")}</p>
-          )}
-        </Tile>
-        <Tile>
-          <p className="text-sm font-semibold">{tr("Certificates")}</p>
-          {data.certificates.length ? (
-            data.certificates.map((certificate) => (
+              <select
+                aria-label={tr("Performance class")}
+                value={selected.id}
+                onChange={(event) => open({ view: "performance", cohort: event.target.value })}
+                className="w-full min-w-0 rounded-xl border bg-white p-3 text-sm sm:max-w-sm"
+              >
+                {cohorts.map((cohort) => (
+                  <option key={cohort.id} value={cohort.id}>
+                    {cohort.name} · {tr(cohort.status)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </Tile>
+          <div className="grid gap-5 lg:grid-cols-[1fr_.75fr]">
+            <Tile>
+              <div className="flex items-center justify-between gap-4">
+                <p className="text-sm font-semibold">{tr("Overall performance")}</p>
+                <p className="font-serif text-4xl text-slate-900">
+                  {score.overall === null ? "—" : `${score.overall}%`}
+                </p>
+              </div>
+              <p className="mt-2 text-xs leading-5 text-slate-500">
+                {tr(
+                  "Attendance, homework, and published classwork have equal weight within this class.",
+                )}
+              </p>
+              <div className="mt-7 grid grid-cols-3 gap-3">
+                <CircularScore value={score.attendance} label={tr("Attendance")} color="#52a982" />
+                <CircularScore value={score.homework} label={tr("Homework")} color="#69a3ce" />
+                <CircularScore value={score.classwork} label={tr("Classwork")} color="#a67bb8" />
+              </div>
+              {score.overall === null && (
+                <p className="mt-5 text-xs leading-5 text-slate-500">
+                  {tr(
+                    "Overall performance appears when attendance, homework, and a published classwork score are available.",
+                  )}
+                </p>
+              )}
+            </Tile>
+            <Tile className="bg-violet-100/60">
+              <Award className="h-7 w-7 text-violet-700" />
+              <p className="mt-5 text-xs uppercase tracking-wider text-violet-700">
+                {tr(selected.status)}
+              </p>
+              <p className="mt-2 break-words font-serif text-2xl text-slate-900">{selected.name}</p>
+              {selected.level && <p className="mt-2 text-sm text-slate-600">{selected.level}</p>}
+              <p className="mt-3 text-sm leading-6 text-slate-600">
+                {tr("Published subject scores: {value0}", { value0: score.classworkCount })}
+              </p>
+              <p className="mt-2 text-xs text-slate-500">
+                {tr("Includes this class's learning history.")}
+              </p>
+            </Tile>
+          </div>
+          <div className="mt-5">
+            <MonthlyReports
+              key={selected.id}
+              classId={selected.id}
+              reports={data.publishedReports ?? []}
+            />
+          </div>
+          <div className="mt-5 grid gap-5 lg:grid-cols-2">
+            <Tile>
+              <p className="text-sm font-semibold">{tr("Exam results")}</p>
+              {exams.length ? (
+                exams.map((exam) => (
+                  <div
+                    key={exam.id}
+                    className="mt-4 flex items-center gap-4 rounded-2xl bg-white/60 p-4"
+                  >
+                    <FileCheck2 className="h-5 w-5 text-sky-700" />
+                    <div className="flex-1">
+                      <p className="text-sm font-medium">{tr(exam.title)}</p>
+                      <p className="mt-0.5 text-xs text-slate-400">{exam.className}</p>
+                    </div>
+                    <span className="text-lg font-semibold text-slate-800">{exam.score}%</span>
+                    {exam.fileUrl && (
+                      <a
+                        href={exam.fileUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={tr("Download {value0}", { value0: tr(exam.title) })}
+                      >
+                        <Download className="h-4 w-4 text-slate-500" />
+                      </a>
+                    )}
+                  </div>
+                ))
+              ) : (
+                <p className="mt-5 text-sm text-slate-500">{tr("No exam results recorded yet.")}</p>
+              )}
+            </Tile>
+            <Link
+              to="/certificates"
+              aria-label={tr("Certificate portal")}
+              className="block rounded-[26px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-700"
+            >
+              <Tile className="h-full portal-card-hover">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm font-semibold">{tr("Certificates")}</p>
+                  <ChevronRight className="h-4 w-4 text-slate-500" />
+                </div>
+                {certificates.length ? (
+                  certificates.map((certificate) => (
+                    <div
+                      key={certificate.id}
+                      className="mt-4 flex items-center gap-4 rounded-2xl bg-amber-50/80 p-4"
+                    >
+                      <Award className="h-5 w-5 text-amber-700" />
+                      <div className="flex-1">
+                        <p className="text-sm font-medium">{certificate.title}</p>
+                        <p className="mt-0.5 text-xs text-slate-400">
+                          {tr("Issued")} {tr(formatDate(intlLocale, certificate.issuedAt))}
+                        </p>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <p className="mt-5 text-sm text-slate-500">{tr("No certificates issued yet.")}</p>
+                )}
+              </Tile>
+            </Link>
+          </div>
+        </>
+      )}
+      {unassignedCertificates.length > 0 && (
+        <Link
+          to="/certificates"
+          aria-label={tr("Certificates without a class")}
+          className="mt-5 block rounded-[26px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-700"
+        >
+          <Tile className="portal-card-hover">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm font-semibold">{tr("Certificates without a class")}</p>
+              <ChevronRight className="h-4 w-4 text-slate-500" />
+            </div>
+            <p className="mt-2 text-xs text-slate-500">
+              {tr("These certificates are kept separately because they have no class assignment.")}
+            </p>
+            {unassignedCertificates.map((certificate) => (
               <div
                 key={certificate.id}
-                className="mt-4 flex items-center gap-4 rounded-2xl bg-amber-50/80 p-4"
+                className="mt-4 flex items-center justify-between gap-4 rounded-2xl bg-amber-50/80 p-4"
               >
-                <Award className="h-5 w-5 text-amber-700" />
-                <div className="flex-1">
+                <div>
                   <p className="text-sm font-medium">{certificate.title}</p>
-                  <p className="mt-0.5 text-xs text-slate-400">
-                    {tr("Issued")} {tr(formatDate(intlLocale, certificate.issuedAt))}
+                  <p className="mt-1 text-xs text-slate-500">
+                    {tr("Issued")} {formatDate(intlLocale, certificate.issuedAt)}
                   </p>
                 </div>
-                {certificate.fileUrl && (
-                  <a
-                    href={certificate.fileUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label={tr("Download {value0}", { value0: certificate.title })}
-                  >
-                    <Download className="h-4 w-4 text-slate-500" />
-                  </a>
-                )}
               </div>
-            ))
-          ) : (
-            <p className="mt-5 text-sm text-slate-500">{tr("No certificates issued yet.")}</p>
-          )}
-        </Tile>
-      </div>
+            ))}
+          </Tile>
+        </Link>
+      )}
     </>
   );
 }
@@ -957,16 +1063,16 @@ function previewData(studentId: string): StudentPortalData {
     exams: [
       {
         id: "preview-exam-1",
-        title: "B2 Mid-course exam",
+        classId: classes[0]?.id,
+        title: "Midterm exam",
         score: 88,
-        grade: "A",
-        takenOn: "2026-08-20",
         className: classes[0]?.name ?? "English",
       },
     ],
     certificates: [
       {
         id: "preview-certificate-1",
+        classId: classes[0]?.id,
         title: "English B1 Certificate",
         issuedAt: "2026-04-12T10:00:00Z",
         className: "English B1",

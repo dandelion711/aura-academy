@@ -1,6 +1,9 @@
+import { labels, safeUrl, type Assessment } from "./certificates/domain";
+import { allRows } from "./pagination";
 import { dateInZone, settingsOn, type ScheduleSeries } from "./schedule";
 import { mapBillingAccount, type BillingAccountRow, type LessonCoverage } from "./billing";
 import { isMissingSchema, notificationErrorMessage } from "./notification-schema";
+import { latestPerformanceReports } from "./performance";
 import type { MonthlyReportVersion } from "./notifications";
 import { canUseSupabase, supabase } from "./supabase";
 import {
@@ -174,8 +177,8 @@ export type StudentExamResult = {
   id: string;
   title: string;
   score: number;
-  grade: string;
-  takenOn: string;
+  fileUrl?: string;
+  classId?: string;
   className: string;
 };
 
@@ -183,11 +186,13 @@ export type StudentCertificate = {
   id: string;
   title: string;
   issuedAt: string;
+  classId?: string | null;
   fileUrl?: string;
   className?: string;
 };
 
 export type StudentPortalData = {
+  publishedReports?: MonthlyReportVersion[];
   courses?: import("./course-platform/api").CoursePortalSnapshot;
   classes: ClassRecord[];
   lessons: StudentLesson[];
@@ -651,18 +656,6 @@ export async function publishAnnouncement(announcement: Announcement, authorId: 
   if (error) throw error;
 }
 
-async function allRows<T>(query: {
-  range: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>;
-}) {
-  const data: T[] = [];
-  for (let offset = 0; ; offset += 500) {
-    const page = await query.range(offset, offset + 499);
-    if (page.error) return { data: null, error: page.error };
-    data.push(...(page.data ?? []));
-    if (!page.data || page.data.length < 500) return { data, error: null };
-  }
-}
-
 export async function loadStaffData(teachingOnly = false) {
   if (!canUseSupabase() || !supabase) return null;
   const [
@@ -709,7 +702,14 @@ export async function loadStaffData(teachingOnly = false) {
             .order("student_id"),
         ),
     // Submission metadata is optional until the notification migration is applied.
-    supabase.from("subject_performance").select("*,class_subjects(class_id)"),
+    allRows(
+      supabase
+        .from("subject_performance")
+        .select("*,class_subjects(class_id)")
+        .order("class_subject_id")
+        .order("student_id")
+        .order("period_start"),
+    ),
     teachingOnly
       ? Promise.resolve({ data: [], error: null })
       : supabase.from("teacher_payment_profiles").select("teacher_id,next_pay_date,status"),
@@ -965,16 +965,15 @@ export async function loadStudentData(
         .order("lesson_id")
         .order("student_id"),
     ),
-    supabase
-      .from("monthly_report_versions")
-      .select("id,report_id,revision,snapshot,published_at")
-      .order("revision", { ascending: false })
-      .then((response) =>
-        // Keep the portal usable before rollout without exposing raw evaluation drafts.
-        isMissingSchema(response.error, "monthly_report_versions")
-          ? { ...response, data: [], error: null }
-          : response,
-      ),
+    allRows(
+      supabase
+        .from("cohort_report_versions")
+        .select("id,report_id,revision,snapshot,published_at,class_id,class_name")
+        .eq("student_id", studentId)
+        .order("report_id")
+        .order("revision")
+        .order("id"),
+    ),
     supabase
       .from("announcements")
       .select("id,audience,title,body,author_name,published_at,class_id,classes(name)")
@@ -989,14 +988,19 @@ export async function loadStudentData(
           )
           .eq("student_id", studentId),
     teachingOnly ? Promise.resolve([]) : loadStudentPayments(studentId),
-    supabase
-      .from("exam_results")
-      .select("id,title,score,grade,taken_on,classes(name)")
-      .eq("student_id", studentId)
-      .order("taken_on", { ascending: false }),
+    allRows(
+      supabase
+        .from("course_assessments")
+        .select(
+          "class_id,student_id,midterm_score,final_score,midterm_url,final_url,class_enrollments(classes(name))",
+        )
+        .eq("student_id", studentId)
+        .order("class_id")
+        .order("student_id"),
+    ),
     supabase
       .from("certificates")
-      .select("id,title,issued_at,file_url,classes(name)")
+      .select("id,class_id,title,issued_at,file_url,classes(name)")
       .eq("student_id", studentId)
       .order("issued_at", { ascending: false }),
   ]);
@@ -1067,9 +1071,7 @@ export async function loadStudentData(
     studentName: row.student_name,
     status: row.status,
   }));
-  const latestReports = [
-    ...new Map([...performanceRows].reverse().map((row) => [row.report_id, row])).values(),
-  ];
+  const latestReports = latestPerformanceReports(performanceRows);
   const performanceRecords: MonthlyClassworkRecord[] = latestReports.flatMap((report) =>
     report.snapshot.subjects.map((subject) => ({
       classId: subject.class_id,
@@ -1097,28 +1099,33 @@ export async function loadStudentData(
   const billing = billings.length === 1 ? billings[0] : null;
   const lessonCoverage = teachingOnly ? [] : await loadLessonCoverage(studentId);
   const payments = paymentResponse;
-  const exams: StudentExamResult[] = (examResponse.data ?? []).map((raw) => {
-    const row = raw as unknown as {
-      id: string;
-      title: string;
-      score: number;
-      grade: string | null;
-      taken_on: string;
-      classes: { name: string } | null;
+  const exams: StudentExamResult[] = (examResponse.data ?? []).flatMap((raw) => {
+    const row = raw as unknown as Pick<
+      Assessment,
+      "class_id" | "midterm_score" | "final_score" | "midterm_url" | "final_url"
+    > & {
+      class_enrollments: { classes: { name: string } | null } | null;
     };
-    return {
-      id: row.id,
-      title: row.title,
-      score: Number(row.score),
-      grade: row.grade ?? "—",
-      takenOn: row.taken_on,
-      className: row.classes?.name ?? "Class",
-    };
+    return (["midterm", "final"] as const).flatMap((component) => {
+      const value = row[`${component}_score`];
+      if (value === null || value === undefined || !Number.isFinite(Number(value))) return [];
+      return [
+        {
+          id: `${row.class_id}:${component}`,
+          title: labels[component],
+          score: Number(value),
+          classId: row.class_id,
+          className: row.class_enrollments?.classes?.name ?? "Class",
+          fileUrl: safeUrl(row[`${component}_url`]),
+        },
+      ];
+    });
   });
   const certificates: StudentCertificate[] = (certificateResponse.data ?? []).map((raw) => {
     const row = raw as unknown as {
       id: string;
       title: string;
+      class_id: string | null;
       issued_at: string;
       file_url: string | null;
       classes: { name: string } | null;
@@ -1127,6 +1134,7 @@ export async function loadStudentData(
       id: row.id,
       title: row.title,
       issuedAt: row.issued_at,
+      classId: row.class_id,
       fileUrl: row.file_url ?? undefined,
       className: row.classes?.name ?? undefined,
     };
@@ -1137,6 +1145,7 @@ export async function loadStudentData(
     attendanceRecords,
     homeworkRecords,
     performanceRecords,
+    publishedReports: performanceRows,
     announcements,
     billings,
     billing,

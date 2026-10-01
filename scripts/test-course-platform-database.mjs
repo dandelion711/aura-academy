@@ -76,7 +76,8 @@ const attendanceState = execute(
 );
 const replacedState = execute(
   attendanceState,
-  [command("session.cancel_replace", { id: state.sessions[0].id })],
+  // Attendance completes the first lesson; replacement needs a still-planned lesson.
+  [command("session.cancel_replace", { id: state.sessions[1].id })],
   { id: teacher, role: "teacher", active: true },
   "2026-09-01T00:00:00.000Z",
   attendanceState.revision,
@@ -136,7 +137,7 @@ select is((select count(*)::integer from private.course_platform_records where k
 select is(public.course_platform_commit('${teacher}',2,${sqlString(JSON.stringify(attendanceState))}::jsonb),3::bigint,'Teacher can commit engine attendance');
 select is((select status::text from public.attendance where lesson_id=private.course_platform_uuid('${state.sessions[0].id}') and student_id='${student}'),'late','Late status projects into existing teaching tools');
 select is(public.course_platform_commit('${teacher}',3,${sqlString(JSON.stringify(replacedState))}::jsonb),4::bigint,'Teacher can commit a constrained automatic replacement');
-select is((select status::text from public.lessons where id=private.course_platform_uuid('${state.sessions[0].id}')),'cancelled','Cancellation is projected in the same transaction');
+select is((select status::text from public.lessons where id=private.course_platform_uuid('${state.sessions[1].id}')),'cancelled','Cancellation is projected in the same transaction');
 select is((select count(*)::integer from public.student_lesson_charges where student_id='${student}'),0,'Teacher writes do not revive the legacy ledger');
 select is((select data->'billingPeriod'->>'until' from private.course_platform_records where kind='obligations' and data->>'basis'='month' limit 1),'2026-11-01','Monthly period survives database reload');
 rollback;

@@ -13,6 +13,7 @@ export function notificationErrorMessage(error: ApiError): string {
   const resources = [
     "notifications",
     "monthly_report_versions",
+    "cohort_report_versions",
     "monthly_report_progress",
     "save_subject_evaluation",
     "reconcile_monthly_report",

@@ -1,6 +1,6 @@
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { notificationErrorMessage } from "@/lib/notification-schema";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthProvider";
 import { useNotifications } from "@/context/NotificationProvider";
@@ -33,7 +33,7 @@ function EvaluationRow({
   progress,
   onSave,
 }: {
-  student: StudentRecord;
+  student: Pick<StudentRecord, "id" | "name">;
   record?: MonthlyClassworkRecord;
   progress?: ReportProgress;
   onSave: (score: number, note: string, submit: boolean) => Promise<void>;
@@ -145,7 +145,7 @@ export function PerformanceEditor({
   const { tr } = usePortalI18n();
 
   const { user, demoMode } = useAuth();
-  const editableSubjects = classRecord.subjects.filter(
+  const demoSubjects = classRecord.subjects.filter(
     (subject) =>
       user?.role === "admin" ||
       subject.assignments.some(
@@ -154,21 +154,21 @@ export function PerformanceEditor({
   );
   const { refreshVersion } = useNotifications();
   const [month, setMonth] = useState(latestCompletedSchoolMonth);
+  const validMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && month <= latestCompletedSchoolMonth();
   const [selectedSubjectId, setSubjectId] = useState("");
-  const subjectId = editableSubjects.some((subject) => subject.id === selectedSubjectId)
-    ? selectedSubjectId
-    : (editableSubjects[0]?.id ?? "");
   const [progress, setProgress] = useState<ReportProgress[]>([]);
+  const [loadedMonth, setLoadedMonth] = useState("");
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
   const [limit, setLimit] = useState(10);
   useEffect(() => {
     let cancelled = false;
-    if (demoMode || !/^\d{4}-\d{2}$/.test(month)) return;
+    if (demoMode || !validMonth) return;
     void loadReportProgress(month)
       .then((data) => {
         if (!cancelled) {
           setProgress(data);
+          setLoadedMonth(month);
           setError("");
         }
       })
@@ -178,13 +178,43 @@ export function PerformanceEditor({
     return () => {
       cancelled = true;
     };
-  }, [month, demoMode, reload, refreshVersion]);
+  }, [month, validMonth, demoMode, reload, refreshVersion]);
+  const cohortProgress =
+    loadedMonth === month ? progress.filter((item) => item.class_id === classRecord.id) : [];
+  const editableSubjects = demoMode
+    ? demoSubjects
+    : [
+        ...new Map(
+          cohortProgress.flatMap((item) =>
+            item.subjects
+              .filter((subject) => subject.can_edit)
+              .map(
+                (subject) =>
+                  [
+                    subject.subject_id,
+                    { id: subject.subject_id, name: subject.subject_name },
+                  ] as const,
+              ),
+          ),
+        ).values(),
+      ];
+  const subjectId = editableSubjects.some((subject) => subject.id === selectedSubjectId)
+    ? selectedSubjectId
+    : (editableSubjects[0]?.id ?? "");
+  const eligibleStudents = demoMode
+    ? students
+    : cohortProgress
+        .filter((item) =>
+          item.subjects.some((subject) => subject.subject_id === subjectId && subject.can_edit),
+        )
+        .map((item) => ({ id: item.student_id, name: item.student_name }));
+  const loading = !demoMode && validMonth && loadedMonth !== month && !error;
   return (
     <section className="portal-card rounded-[26px] p-5 sm:p-6">
       <h2 className="font-serif text-2xl">{tr("Monthly evaluations")}</h2>
       <p className="mt-2 text-sm leading-6 text-slate-500">
         {tr(
-          "Save your work as a draft, then submit when ready. Students receive one combined report after every required subject is submitted.",
+          "Save a draft, then submit when ready. Each class publishes its own report after all required subjects are submitted.",
         )}
       </p>
       <div className="my-5 flex flex-wrap gap-4">
@@ -210,7 +240,11 @@ export function PerformanceEditor({
             type="month"
             value={month}
             max={latestCompletedSchoolMonth()}
-            onChange={(event) => setMonth(event.target.value)}
+            onChange={(event) => {
+              setMonth(event.target.value);
+              setError("");
+              setLimit(10);
+            }}
             className="mt-2 bg-white"
           />
         </label>
@@ -223,13 +257,17 @@ export function PerformanceEditor({
           </Button>
         </p>
       )}
-      {!subjectId ? (
+      {!validMonth ? (
+        <p className="text-sm text-slate-500">{tr("Choose a completed month.")}</p>
+      ) : loading ? (
+        <p className="text-sm text-slate-500">{tr("Loading…")}</p>
+      ) : error ? null : !subjectId ? (
         <p className="text-slate-500">
-          {tr("No subjects are assigned to you for evaluation in this cohort.")}
+          {tr("No eligible lessons or assigned subjects for this class and month.")}
         </p>
       ) : (
         <div className="space-y-4">
-          {students.slice(0, limit).map((student) => {
+          {eligibleStudents.slice(0, limit).map((student) => {
             const record = records.find(
               (item) =>
                 item.studentId === student.id &&
@@ -241,7 +279,7 @@ export function PerformanceEditor({
                 key={`${student.id}:${subjectId}:${month}:${record?.score}:${record?.submittedAt}:${record?.note}`}
                 student={student}
                 record={record}
-                progress={progress.find((item) => item.student_id === student.id)}
+                progress={cohortProgress.find((item) => item.student_id === student.id)}
                 onSave={async (score, note, submit) => {
                   await onSave(subjectId, student.id, month, score, note, submit);
                   setReload((v) => v + 1);
@@ -251,7 +289,7 @@ export function PerformanceEditor({
           })}
         </div>
       )}
-      {students.length > limit && (
+      {eligibleStudents.length > limit && (
         <Button variant="outline" className="mt-4" onClick={() => setLimit((v) => v + 10)}>
           {tr("Load more students")}
         </Button>
@@ -366,11 +404,12 @@ export function NotificationOperations() {
               const missing = report.subjects.filter((s) => !s.submitted);
               return (
                 <div
-                  key={report.student_id}
+                  key={`${report.class_id}:${report.student_id}`}
                   className="flex flex-wrap items-center justify-between gap-3 py-4"
                 >
                   <div>
                     <p className="text-sm font-semibold">{report.student_name}</p>
+                    <p className="mt-1 text-xs text-sky-700">{report.class_name}</p>
                     <p className="mt-1 text-xs text-slate-500">
                       {report.subjects.length
                         ? `${report.subjects.length - missing.length}/${report.subjects.length} subjects submitted`
@@ -415,7 +454,7 @@ export function NotificationOperations() {
           <DialogHeader>
             <DialogTitle>{tr("Reconcile required subjects")}</DialogTitle>
             <DialogDescription>
-              {tr("Review enrollment changes for")} {editing?.student_name}
+              {tr("Review enrollment changes for")} {editing?.student_name} · {editing?.class_name}
               {tr(
                 ". If all selected subjects are submitted, this publishes the report or its revision.",
               )}
@@ -439,6 +478,13 @@ export function NotificationOperations() {
               </label>
             ))}
           </div>
+          {!selected.length && (
+            <p className="text-sm text-amber-800">
+              {tr(
+                "No subjects selected. A published report will receive a new version withdrawing its scores; its history will be kept.",
+              )}
+            </p>
+          )}
           <Textarea
             aria-label={tr("Reason for changing report subjects")}
             placeholder={tr("Reason for changing required subjects")}
@@ -447,7 +493,7 @@ export function NotificationOperations() {
             required
           />
           <Button
-            disabled={saving || !selected.length || !reason.trim()}
+            disabled={saving || !reason.trim()}
             onClick={async () => {
               if (!editing?.report_id) return;
               setSaving(true);

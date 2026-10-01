@@ -27,6 +27,10 @@ insert into public.lessons(id,class_id,class_subject_id,title,starts_at) values
 ('f5000000-0000-4000-8000-000000000001','f2000000-0000-4000-8000-000000000001','f4000000-0000-4000-8000-000000000001','Notification test lesson',now());
 select is((select count(*) from public.notifications where recipient_id::text like 'f100%'),0::bigint,'Generated completed homework is silent');
 
+insert into public.lessons(class_id,class_subject_id,title,starts_at,status)
+select class_id,id,'Evaluation month lesson',date_trunc('month',now() at time zone 'Asia/Dubai') - interval '15 days','completed'
+from public.class_subjects where id::text like 'f400%';
+
 select set_config('request.jwt.claim.sub','f1000000-0000-4000-8000-000000000002',true);
 select throws_ok($$select public.save_subject_evaluation('f4000000-0000-4000-8000-000000000001','f1000000-0000-4000-8000-000000000004',date_trunc('month',now() at time zone 'Asia/Dubai')::date,80,'Too early',false)$$,'P0001','A completed month and a score from 0 to 100 are required','The active month cannot be evaluated');
 select public.save_subject_evaluation('f4000000-0000-4000-8000-000000000001','f1000000-0000-4000-8000-000000000004',(date_trunc('month',now() at time zone 'Asia/Dubai') - interval '1 month')::date,80,'Draft feedback',false);
@@ -105,6 +109,7 @@ select ok((public.notification_health()->>'missing_billing_dates')::integer >= 1
 -- Subject changes are deliberate, audited, and cannot silently alter published snapshots.
 insert into public.subjects(id,name) values('f3000000-0000-4000-8000-000000000003','Notification subject three');
 insert into public.class_subjects(id,class_id,subject_id,created_at) values('f4000000-0000-4000-8000-000000000003','f2000000-0000-4000-8000-000000000001','f3000000-0000-4000-8000-000000000003',now() - interval '2 months');
+insert into public.lessons(class_id,class_subject_id,title,starts_at,status) values('f2000000-0000-4000-8000-000000000001','f4000000-0000-4000-8000-000000000003','New subject lesson',date_trunc('month',now() at time zone 'Asia/Dubai') - interval '15 days','completed');
 select is((select jsonb_array_length(required_subjects) from public.monthly_reports where student_id='f1000000-0000-4000-8000-000000000004'),2,'New subjects do not silently change the frozen checklist');
 select public.reconcile_monthly_report((select id from public.monthly_reports where student_id='f1000000-0000-4000-8000-000000000004'),array['f4000000-0000-4000-8000-000000000001','f4000000-0000-4000-8000-000000000002','f4000000-0000-4000-8000-000000000003']::uuid[],'New subject added to this month');
 select is((select revision from public.monthly_reports where student_id='f1000000-0000-4000-8000-000000000004'),2,'Adding an unsubmitted subject does not publish a partial revision');

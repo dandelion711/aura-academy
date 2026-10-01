@@ -1,3 +1,4 @@
+import { loadReportProgress, type ReportProgress } from "@/lib/notifications";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import {
   applyCourses,
@@ -285,7 +286,10 @@ function Overview({
 }) {
   const { tr, intlLocale, count, scheduleLabel } = usePortalI18n();
 
-  const { user } = useAuth();
+  const { user, demoMode } = useAuth();
+  const { refreshVersion: reportRefresh } = useNotifications();
+  const [reportProgress, setReportProgress] = useState<ReportProgress[]>([]);
+  const [reportError, setReportError] = useState("");
   const [openAttention, setOpenAttention] = useState("");
   const [attentionVisible, setAttentionVisible] = useState<Record<string, number>>({});
   const [visibleClassCount, setVisibleClassCount] = useState(4);
@@ -320,6 +324,23 @@ function Overview({
         )
         .sort((a, b) => a.slot.startTime.localeCompare(b.slot.startTime));
   const evaluationMonth = latestCompletedSchoolMonth(today);
+  useEffect(() => {
+    if (demoMode) return;
+    let alive = true;
+    void loadReportProgress(evaluationMonth)
+      .then((rows) => {
+        if (alive) {
+          setReportProgress(rows);
+          setReportError("");
+        }
+      })
+      .catch((error) => {
+        if (alive) setReportError(error.message ?? "Could not load report progress");
+      });
+    return () => {
+      alive = false;
+    };
+  }, [demoMode, evaluationMonth, reportRefresh]);
   const relevantClasses = classesByNextLesson(classes, today);
   const recentAnnouncements = [...announcements]
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
@@ -342,6 +363,19 @@ function Overview({
       : [];
   });
   const performanceAttention = classes.flatMap((classRecord) => {
+    if (!demoMode) {
+      const missing = reportProgress
+        .filter((report) => report.class_id === classRecord.id)
+        .reduce(
+          (sum, report) =>
+            sum +
+            report.subjects.filter((subject) => subject.can_edit && !subject.submitted).length,
+          0,
+        );
+      return missing
+        ? [{ classRecord, count: missing, meta: tr("{value0} missing", { value0: missing }) }]
+        : [];
+    }
     const classStudents = students.filter(
       (student) => student.cohortIds.includes(classRecord.id) && student.status === "active",
     );
@@ -390,6 +424,11 @@ function Overview({
   ].filter((item) => item.count > 0);
   return (
     <>
+      {reportError && (
+        <p className="mb-4 text-sm text-red-700">
+          {tr("Report progress could not be loaded:")} {reportError}
+        </p>
+      )}
       <PageHeader
         eyebrow={tr("{value0} workspace", { value0: role === "admin" ? "School" : "Teaching" })}
         title={tr("Good afternoon, {value0}.", { value0: user?.name.split(" ")[0] })}
@@ -1509,7 +1548,7 @@ function PerformanceWorkspace({
           <div>
             <p className="text-sm font-semibold">{tr("Choose a class")}</p>
             <p className="mt-1 text-xs text-slate-400">
-              {classStudents.length} {tr("students in the selected class")}
+              {tr("Monthly evaluations for the selected class")}
             </p>
           </div>
           <Select value={selectedClass.id} onValueChange={setSelectedClassId}>

@@ -11,6 +11,7 @@ grant usage on schema auth to anon,authenticated;`);
   const lateCleanup = process.argv.includes("--late-assignment-cleanup");
   const legacy = process.argv.includes("--with-legacy-assignments") || lateCleanup;
   const upgrade = process.argv.includes("--upgrade");
+  const performanceUpgrade = process.argv.includes("--performance-upgrade");
   const billingUpgrade = process.argv.includes("--billing-upgrade");
   for (const file of readdirSync("supabase/migrations")
     .filter(
@@ -24,6 +25,9 @@ grant usage on schema auth to anon,authenticated;`);
     }
     if (billingUpgrade && file.endsWith("_cohort_student_billing.sql")) {
       await db.exec(readFileSync("supabase/fixtures/cohort_billing_upgrade_before.sql", "utf8"));
+    }
+    if (performanceUpgrade && file.endsWith("_cohort_performance_reports.sql")) {
+      await db.exec(readFileSync("supabase/fixtures/performance_upgrade_before.sql", "utf8"));
     }
     let sql = readFileSync("supabase/migrations/" + file, "utf8")
       .replace(/create extension if not exists pgcrypto[^;]*;/gi, "")
@@ -59,15 +63,17 @@ create function public.has_function(s text,f text,args text[],d text) returns te
 create function public.has_trigger(s text,t text,tr text,d text) returns text language sql as $$select public.ok(exists(select 1 from pg_trigger where tgrelid=to_regclass(format('%I.%I',s,t)) and tgname=tr),d)$$;
 `);
   const args = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
-  const files = billingUpgrade
-    ? ["supabase/fixtures/cohort_billing_upgrade_after.sql"]
-    : upgrade
-      ? ["supabase/fixtures/schedule_upgrade_after.sql"]
-      : args.length
-        ? args
-        : readdirSync("supabase/tests")
-            .filter((f) => f.endsWith(".sql"))
-            .map((f) => "supabase/tests/" + f);
+  const files = performanceUpgrade
+    ? ["supabase/fixtures/performance_upgrade_after.sql"]
+    : billingUpgrade
+      ? ["supabase/fixtures/cohort_billing_upgrade_after.sql"]
+      : upgrade
+        ? ["supabase/fixtures/schedule_upgrade_after.sql"]
+        : args.length
+          ? args
+          : readdirSync("supabase/tests")
+              .filter((f) => f.endsWith(".sql"))
+              .map((f) => "supabase/tests/" + f);
   for (const file of files) {
     const results = await db.exec(readFileSync(file, "utf8"));
     const assertions = results

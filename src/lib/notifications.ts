@@ -74,14 +74,21 @@ export type ReportSubject = {
 export type MonthlyReportVersion = {
   id: string;
   report_id: string;
+  class_id?: string;
+  class_name?: string;
   revision: number;
   published_at: string;
   snapshot: {
+    withdrawn?: boolean;
+    class_id?: string;
+    class_name?: string;
     month: string;
     subjects: Array<ReportSubject & { score: number; note: string; teacher_name: string }>;
   };
 };
 export type ReportProgress = {
+  class_id: string;
+  class_name: string;
   student_id: string;
   student_name: string;
   report_id: string | null;

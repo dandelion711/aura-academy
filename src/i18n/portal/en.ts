@@ -1,4 +1,35 @@
 const messages = {
+  "Certificates without a class": "Certificates without a class",
+  "These certificates are kept separately because they have no class assignment.":
+    "These certificates are kept separately because they have no class assignment.",
+  "Evaluation withdrawn": "Evaluation withdrawn",
+  Version: "Version",
+  "Published subject scores: {value0}": "Published subject scores: {value0}",
+  "Monthly evaluations for the selected class": "Monthly evaluations for the selected class",
+  "Choose a completed month.": "Choose a completed month.",
+  "No subjects selected. A published report will receive a new version withdrawing its scores; its history will be kept.":
+    "No subjects selected. A published report will receive a new version withdrawing its scores; its history will be kept.",
+  "No evaluation is required for this class and month. Previous versions remain in your report history.":
+    "No evaluation is required for this class and month. Previous versions remain in your report history.",
+  "Scores and reports belong to the selected class.":
+    "Scores and reports belong to the selected class.",
+  "Performance class": "Performance class",
+  "Attendance, homework, and published classwork have equal weight within this class.":
+    "Attendance, homework, and published classwork have equal weight within this class.",
+  "Overall performance appears when attendance, homework, and a published classwork score are available.":
+    "Overall performance appears when attendance, homework, and a published classwork score are available.",
+  "Includes this class's learning history.": "Includes this class's learning history.",
+  "A report appears when all required subjects in this class have been submitted.":
+    "A report appears when all required subjects in this class have been submitted.",
+  "Show previous versions": "Show previous versions",
+  "Save a draft, then submit when ready. Each class publishes its own report after all required subjects are submitted.":
+    "Save a draft, then submit when ready. Each class publishes its own report after all required subjects are submitted.",
+  "No eligible lessons or assigned subjects for this class and month.":
+    "No eligible lessons or assigned subjects for this class and month.",
+  Current: "Current",
+  Upcoming: "Upcoming",
+  Paused: "Paused",
+  Archived: "Archived",
   " — your device": " — your device",
   " · Approved": " · Approved",
   " · paid {value0}": " · paid {value0}",

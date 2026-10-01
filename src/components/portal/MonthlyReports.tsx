@@ -6,53 +6,58 @@ import { Button } from "@/components/ui/button";
 import { supabase, canUseSupabase } from "@/lib/supabase";
 import { useNotifications } from "@/context/NotificationProvider";
 import { usePortalLocation } from "@/hooks/use-portal-location";
+import { latestPerformanceReports } from "@/lib/performance";
 import type { MonthlyReportVersion } from "@/lib/notifications";
 
-export function MonthlyReports() {
-  const { tr, intlLocale } = usePortalI18n();
-
-  const [reports, setReports] = useState<MonthlyReportVersion[]>([]);
-  const [error, setError] = useState("");
+export function MonthlyReports({
+  classId,
+  reports,
+}: {
+  classId: string;
+  reports: MonthlyReportVersion[];
+}) {
+  const { tr, intlLocale, count } = usePortalI18n();
   const [limit, setLimit] = useState(10);
-  const [total, setTotal] = useState(0);
-  const { refreshVersion } = useNotifications();
+  const [history, setHistory] = useState(false);
   const { open } = usePortalLocation();
-  useEffect(() => {
-    let cancelled = false;
-    if (!canUseSupabase() || !supabase) return;
-    void supabase
-      .from("monthly_report_versions")
-      .select("*", { count: "exact" })
-      .order("published_at", { ascending: false })
-      .limit(limit)
-      .then(({ data, error: caught, count }) => {
-        if (cancelled) return;
-        setError(caught ? notificationErrorMessage(caught) : "");
-        if (!caught) {
-          setReports(data as MonthlyReportVersion[]);
-          setTotal(count ?? 0);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [refreshVersion, limit]);
+  const scoped = reports.filter(
+    (report) =>
+      report.class_id === classId ||
+      report.snapshot.subjects.some((subject) => subject.class_id === classId),
+  );
+  const visible = (history ? scoped : latestPerformanceReports(scoped)).sort(
+    (a, b) =>
+      b.snapshot.month.localeCompare(a.snapshot.month) ||
+      b.revision - a.revision ||
+      a.id.localeCompare(b.id),
+  );
   return (
     <section className="portal-card mb-5 rounded-[26px] p-5 sm:p-6">
       <h2 className="font-serif text-2xl">{tr("Monthly reports")}</h2>
       <p className="mt-2 text-sm text-slate-500">
-        {tr("A combined report appears when all your subject evaluations have been submitted.")}
+        {tr("A report appears when all required subjects in this class have been submitted.")}
       </p>
-      {error ? (
-        <p className="mt-4 text-red-700">{tr(error)}</p>
-      ) : !reports.length ? (
+      {scoped.length > latestPerformanceReports(scoped).length && (
+        <label className="mt-4 flex items-center gap-2 text-xs text-slate-500">
+          <input
+            type="checkbox"
+            checked={history}
+            onChange={(event) => {
+              setHistory(event.target.checked);
+              setLimit(10);
+            }}
+          />
+          {tr("Show previous versions")}
+        </label>
+      )}
+      {!visible.length ? (
         <p className="mt-5 text-sm text-slate-500">{tr("No published reports yet.")}</p>
       ) : (
         <div className="mt-4 divide-y">
-          {reports.map((report) => (
+          {visible.slice(0, limit).map((report) => (
             <button
               key={report.id}
-              onClick={() => open({ view: "performance", report: report.id })}
+              onClick={() => open({ view: "performance", cohort: classId, report: report.id })}
               className="flex w-full items-center gap-4 py-4 text-left hover:text-sky-700"
             >
               <FileCheck2 className="h-5 w-5 text-sky-700" />
@@ -61,8 +66,15 @@ export function MonthlyReports() {
                   {report.snapshot.month} {tr("performance report")}
                 </span>
                 <span className="mt-1 block text-xs text-slate-500">
-                  {report.snapshot.subjects.length} {tr("subjects · Version")} {report.revision}{" "}
-                  {tr("· Published")} {new Date(report.published_at).toLocaleDateString(intlLocale)}
+                  {report.class_name ??
+                    report.snapshot.class_name ??
+                    report.snapshot.subjects[0]?.class_name}{" "}
+                  ·{" "}
+                  {report.snapshot.withdrawn
+                    ? tr("Evaluation withdrawn")
+                    : count("subjects", report.snapshot.subjects.length)}{" "}
+                  · {tr("Version")} {report.revision} {tr("· Published")}{" "}
+                  {new Date(report.published_at).toLocaleDateString(intlLocale)}
                 </span>
               </span>
               <span aria-hidden>→</span>
@@ -70,7 +82,7 @@ export function MonthlyReports() {
           ))}
         </div>
       )}
-      {reports.length < total && (
+      {visible.length > limit && (
         <Button variant="outline" onClick={() => setLimit((value) => value + 10)}>
           {tr("Load more reports")}
         </Button>
@@ -80,7 +92,7 @@ export function MonthlyReports() {
 }
 
 export function ReportContent({ report }: { report: MonthlyReportVersion }) {
-  const { tr, intlLocale } = usePortalI18n();
+  const { tr, intlLocale, count } = usePortalI18n();
 
   return (
     <>
@@ -91,29 +103,57 @@ export function ReportContent({ report }: { report: MonthlyReportVersion }) {
         {report.snapshot.month} {tr("performance report")}
       </h1>
       <p className="mt-3 text-sm text-slate-500">
-        {tr("All")} {report.snapshot.subjects.length}{" "}
-        {tr("subject evaluations submitted · Version")} {report.revision} ·{" "}
+        {report.snapshot.withdrawn
+          ? tr("Evaluation withdrawn")
+          : count("subjects", report.snapshot.subjects.length)}{" "}
+        · {tr("Version")} {report.revision} ·{" "}
         {new Date(report.published_at).toLocaleString(intlLocale)}
       </p>
-      <div className="mt-6 space-y-4">
-        {report.snapshot.subjects.map((subject) => (
-          <article key={subject.subject_id} className="rounded-2xl border bg-white/60 p-5">
-            <div className="flex justify-between gap-4">
-              <div>
-                <h2 className="font-semibold">{subject.subject_name}</h2>
-                <p className="mt-1 text-xs text-slate-500">
-                  {subject.class_name} · {subject.teacher_name}
-                </p>
+      {report.snapshot.withdrawn && (
+        <p className="mt-5 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
+          {tr(
+            "No evaluation is required for this class and month. Previous versions remain in your report history.",
+          )}
+        </p>
+      )}
+      <div className="mt-6 space-y-6">
+        {[...new Set(report.snapshot.subjects.map((subject) => subject.class_id))].map(
+          (classId) => (
+            <section key={classId}>
+              <h2 className="mb-3 font-serif text-xl">
+                {
+                  report.snapshot.subjects.find((subject) => subject.class_id === classId)
+                    ?.class_name
+                }
+              </h2>
+              <div className="space-y-4">
+                {report.snapshot.subjects
+                  .filter((subject) => subject.class_id === classId)
+                  .map((subject) => (
+                    <article
+                      key={subject.subject_id}
+                      className="rounded-2xl border bg-white/60 p-5"
+                    >
+                      <div className="flex justify-between gap-4">
+                        <div>
+                          <h2 className="font-semibold">{subject.subject_name}</h2>
+                          <p className="mt-1 text-xs text-slate-500">
+                            {subject.class_name} · {subject.teacher_name}
+                          </p>
+                        </div>
+                        <span className="font-serif text-3xl text-sky-800">{subject.score}%</span>
+                      </div>
+                      {subject.note && (
+                        <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-slate-600">
+                          {subject.note}
+                        </p>
+                      )}
+                    </article>
+                  ))}
               </div>
-              <span className="font-serif text-3xl text-sky-800">{subject.score}%</span>
-            </div>
-            {subject.note && (
-              <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-slate-600">
-                {subject.note}
-              </p>
-            )}
-          </article>
-        ))}
+            </section>
+          ),
+        )}
       </div>
       <p className="mt-5 text-xs text-slate-400">
         {tr(
@@ -128,7 +168,7 @@ type Detail = { title: string; meta: string; body: string } | { report: MonthlyR
 export function PortalRecordDetail() {
   const { tr, intlLocale } = usePortalI18n();
 
-  const { location, setActive } = usePortalLocation();
+  const { location, open } = usePortalLocation();
   const { refreshVersion } = useNotifications();
   const [data, setData] = useState<Detail | null>(null);
   const [error, setError] = useState("");
@@ -203,7 +243,14 @@ export function PortalRecordDetail() {
     <section className="portal-card rounded-[26px] p-5 sm:p-7">
       <Button
         variant="ghost"
-        onClick={() => setActive(location.view ?? "notifications")}
+        onClick={() =>
+          open({
+            view: location.view ?? "notifications",
+            cohort:
+              location.cohort ??
+              (data && "report" in data ? data.report.snapshot.class_id : undefined),
+          })
+        }
         className="mb-5"
       >
         <ArrowLeft className="mr-2 h-4 w-4" />

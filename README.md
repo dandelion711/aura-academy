@@ -82,19 +82,34 @@ source change. The portal refreshes the inbox through Supabase Realtime, on reco
 and once a minute while visible. Unread state is shared across devices. Preview sessions
 have an empty inbox and never write to the live database.
 
-Teachers save evaluation drafts and explicitly submit each subject. The first draft freezes
-all required cohort-subjects for that student/month using enrollment dates. The final required
-submission publishes one combined, immutable report version and one notification. Existing
-scores are retained as drafts during migration; teachers must submit them before publication.
-Students read published report versions rather than the mutable subject evaluation table.
-Corrections remain drafts until resubmitted. Identical resubmissions are silent. The report
-transaction locks its student/month header before any score write to serialize final submissions.
+Teachers save evaluation drafts and explicitly submit each subject for a **completed month**.
+The first draft freezes the required subjects for that **student, cohort, and month**.
+Eligibility requires a non-cancelled lesson during actual participation: managed courses use
+all authoritative enrollment periods and pauses; legacy courses use lesson/enrollment dates.
+The final required submission publishes that cohort's immutable report and notification
+independently of other cohorts. Corrections remain drafts until resubmitted; identical
+resubmissions are silent. The transaction locks the student/cohort/month header before writing.
 
-Administrators can review missing evaluations and reconcile a report's subject checklist in
-**Notifications → Delivery oversight**. Reconciliation requires a reason, retains its previous
-checklist in the audit table, and publishes only if all remaining required subjects are submitted.
-Reports contain subject scores and teacher feedback; the separate overall dashboard metrics
-retain their existing cumulative scope.
+Students choose a named class in Performance, including paused, completed, and archived history.
+Attendance, homework, and latest published classwork scores are calculated only for that class,
+with equal weight. Missing components show an ungraded state, rather than an artificial 0/100.
+The overview links to each class's score. Report history offers previous versions, and report
+links preserve the selected class. Performance reads are paginated so large histories are complete.
+
+Administrators review missing evaluations and reconcile each cohort's checklist in
+**Notifications → Delivery oversight**. A reason is required, and the previous checklist is
+retained in the audit table. Clearing a published checklist creates an explicit withdrawn
+version and removes its scores from current calculations while preserving the older versions.
+
+The `cohort_performance_reports` migration retains original combined reports and notification
+links, copying their cohort portions into independent histories without sending duplicate notices.
+Apply that migration before releasing the updated frontend. It also enforces the completed-month
+rule even when a client bypasses the picker. The separate certificate performance assessment
+remains a manually reviewed score per student/cohort.
+
+Validation: `npm test`, `npm run test:db`, `npm run test:performance:upgrade`, and
+`npm run test:performance:browser` (start Vite on port 8081; set `AURA_PLAYWRIGHT_PATH` when needed).
+See [implementation notes](docs/cohort-performance-implementation.md) for migration and verification details.
 
 Homework statuses `incomplete`, `poor`, and `not_assigned` notify the affected student. Repeated
 saves are silent; later status changes resolve earlier notices. Automatically generated completed
@@ -326,6 +341,11 @@ excluded from the grading and issuance menus and rejected by the database. Exist
 not automatically treated as final course assessments; staff explicitly enter the appropriate
 scores. When available, store original papers in an access-controlled document system and
 use stable HTTPS URLs, rather than expiring links.
+
+`course_assessments` is the source of truth for course grades and original-record links.
+Certificate issuance and evidence snapshots read it, and the student's exam widget shows its
+midterm/final scores for the selected cohort. The unused legacy `exam_results` table is removed
+by a guarded migration that refuses to run if legacy rows or unexpected dependencies remain.
 
 Staff can add English templates with an award title, statement and additional required fields.
 The issue form collects the student's legal name, awarding organization, course level or award,

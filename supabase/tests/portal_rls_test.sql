@@ -36,7 +36,7 @@ select ok((select relrowsecurity from pg_class where oid = 'public.payments'::re
 select ok((select relrowsecurity from pg_class where oid = 'public.performance'::regclass), 'performance has RLS enabled');
 select ok((select relrowsecurity from pg_class where oid = 'public.assignments'::regclass), 'assignments has RLS enabled');
 select ok((select relrowsecurity from pg_class where oid = 'public.assignment_submissions'::regclass), 'assignment_submissions has RLS enabled');
-select ok((select relrowsecurity from pg_class where oid = 'public.exam_results'::regclass), 'exam_results has RLS enabled');
+select ok(to_regclass('public.exam_results') is null, 'Unused legacy exam_results table has been removed');
 select ok((select relrowsecurity from pg_class where oid = 'public.certificates'::regclass), 'certificates has RLS enabled');
 select ok((select relrowsecurity from pg_class where oid = 'public.announcements'::regclass), 'announcements has RLS enabled');
 select ok((select relrowsecurity from pg_class where oid = 'public.subjects'::regclass), 'subjects has RLS enabled');
