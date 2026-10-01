@@ -362,6 +362,7 @@ export function PortalShell({ active, onNavigate, nav, children }: PortalShellPr
 
   const { user, demoMode, signOut } = useAuth();
   const [accountSettingsOpen, setAccountSettingsOpen] = useState(false);
+  const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const { location } = usePortalLocation();
 
   return (
@@ -411,7 +412,7 @@ export function PortalShell({ active, onNavigate, nav, children }: PortalShellPr
         <header className="sticky top-0 z-20 border-b border-white/50 bg-[#f4f8f8]/70 px-4 py-3 backdrop-blur-2xl sm:px-7 lg:px-10">
           <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4">
             <div className="flex items-center gap-3 lg:hidden">
-              <Sheet>
+              <Sheet open={mobileNavigationOpen} onOpenChange={setMobileNavigationOpen}>
                 <SheetTrigger asChild>
                   <Button
                     aria-label={tr("Portal navigation")}
@@ -433,9 +434,17 @@ export function PortalShell({ active, onNavigate, nav, children }: PortalShellPr
                   <Link to="/" className="mb-9 flex items-center py-1">
                     <img src={auraUniversityLogo} alt="Aura" className="h-auto w-36" />
                   </Link>
-                  <PortalNavigation nav={nav} active={active} onNavigate={onNavigate} />
+                  <PortalNavigation
+                    nav={nav}
+                    active={active}
+                    onNavigate={(id) => {
+                      setMobileNavigationOpen(false);
+                      onNavigate(id);
+                    }}
+                  />
                   <Link
                     to="/certificates"
+                    onClick={() => setMobileNavigationOpen(false)}
                     className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-500 hover:bg-white/50 hover:text-slate-900"
                   >
                     <CheckCircle2 className="h-[18px] w-[18px]" strokeWidth={1.8} />
