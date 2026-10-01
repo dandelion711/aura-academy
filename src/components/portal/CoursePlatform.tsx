@@ -1415,9 +1415,7 @@ export function CoursePlatform({
           )}
           {admin && (
             <details className={box}>
-              <summary className="cursor-pointer font-semibold">
-                Change history and delivery status
-              </summary>
+              <summary className="cursor-pointer font-semibold">Change history</summary>
               {state.audit
                 .slice()
                 .reverse()
@@ -1427,10 +1425,6 @@ export function CoursePlatform({
                     {a.at} · {name(a.actor)} · {a.command.type} · {a.command.reason}
                   </p>
                 ))}
-              <p className="mt-4 text-xs text-slate-500">
-                {state.outbox.filter((x) => x.status === "pending").length} updates pending
-                delivery.
-              </p>
             </details>
           )}
         </>

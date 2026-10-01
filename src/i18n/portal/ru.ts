@@ -282,7 +282,7 @@ const messages = {
   "Change added to your draft. Review the combined impact before saving.":
     "Изменение добавлено в черновик. Проверьте общий результат перед сохранением.",
   "Change email": "Изменить почту",
-  "Change history and delivery status": "История изменений и статус доставки",
+  "Change history": "История изменений",
   "Change password": "Изменить пароль",
   "Change weekly lesson": "Изменить еженедельное занятие",
   changes: "изменений",
@@ -1228,7 +1228,6 @@ const messages = {
     "Обновите данные группы, не меняя её состав и учебный план.",
   Updates: "Новости",
   "Updates from your teachers and the Aura team.": "Новости от преподавателей и команды Aura.",
-  "updates pending delivery.": "обновлений ожидают доставки.",
   "Updating lessons…": "Обновление занятий…",
   "Use my device timezone": "Использовать часовой пояс устройства",
   "Verification is unavailable:": "Проверка недоступна:",

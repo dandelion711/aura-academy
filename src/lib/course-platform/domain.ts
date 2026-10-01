@@ -2458,67 +2458,10 @@ export function execute(
     }
   }
   s.revision++;
-  const affectedBy = (command: Command) => {
-    const d = command.data;
-    const referenced = s.events.find((e) => e.id === d.id);
-    return new Set(
-      [
-        command.courseId,
-        d.toCourseId,
-        d.id,
-        command.type === "course.create" ? command.id : undefined,
-        ...(d.sourceIds ?? []),
-        ...(d.targets ?? []).map((t: any) => t.id),
-        ...(d.legs ?? referenced?.legs ?? []).map((l: Leg) => l.courseId),
-      ].filter((id): id is string => !!id && s.courses.some((c) => c.id === id)),
-    );
-  };
-  const changedCommands = commands.filter((c) => c.type !== "renew");
-  for (const courseId of new Set(changedCommands.flatMap((c) => [...affectedBy(c)]))) {
-    const relevant = changedCommands.filter((c) => affectedBy(c).has(courseId));
-    const broad = relevant.some(
-      (c) =>
-        /^(course\.|plan\.|session\.(?!attendance)|resource\.)/.test(c.type) ||
-        (c.type.startsWith("tuition.") && !c.data.studentId),
-    );
-    const students = new Set<string>(),
-      teachers = new Set<string>();
-    if (broad) {
-      for (const e of [...state.enrollments, ...s.enrollments].filter(
-        (e) =>
-          e.courseId === courseId &&
-          (!e.until || e.until >= localTime(now, course(s, courseId).timezone).slice(0, 10)),
-      ))
-        students.add(e.studentId);
-      for (const l of [...state.sessions, ...s.sessions].filter((l) => l.courseId === courseId))
-        for (const id of l.teachers) teachers.add(id);
-    }
-    for (const command of relevant) {
-      const d = command.data;
-      if (d.studentId) students.add(d.studentId);
-      if (d.teacherId) teachers.add(d.teacherId);
-      for (const e of s.enrollments.filter((e) => e.id === d.id)) students.add(e.studentId);
-      for (const o of s.obligations.filter((o) => o.id === d.id || d.ids?.includes(o.id)))
-        students.add(o.studentId);
-      for (const e of s.earnings.filter((e) => e.id === d.id)) teachers.add(e.teacherId);
-      const event = s.events.find((e) => e.id === d.id || e.id === command.id);
-      for (const leg of d.legs ?? event?.legs ?? [])
-        if (leg.courseId === courseId) students.add(leg.studentId);
-    }
-    for (const entry of s.outbox.filter((x) => x.courseId === courseId && x.status === "pending")) {
-      for (const id of entry.studentIds ?? []) students.add(id);
-      for (const id of entry.teacherIds ?? []) teachers.add(id);
-      entry.status = "superseded";
-    }
-    s.outbox.push({
-      id: `${commands[0].id}/${courseId}`,
-      courseId,
-      revision: s.revision,
-      status: "pending",
-      attempts: 0,
-      studentIds: [...students],
-      teacherIds: [...teachers],
-    });
+  // Course changes no longer notify. Retain old outbox history for compatibility,
+  // while retiring pending notices from states loaded before this change.
+  for (const entry of s.outbox) {
+    if (entry.status === "pending") entry.status = "superseded";
   }
   return s;
 }

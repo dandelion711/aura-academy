@@ -124,6 +124,11 @@ synthetic deadline. Coverage remains valid through the end of its Dubai calendar
 Administrators see missing dates, the last successful run, and failed Cron runs in Delivery oversight.
 No email or browser push is configured.
 
+Course edits no longer create "Course updated" notifications. Apply
+`20261001070454_remove_course_update_notifications.sql` to remove existing generated
+notices and retire legacy pending deliveries. The full inbox notification catalog
+and triggers are documented in [Notification reference](docs/notifications.md).
+
 ### Deploying this change
 
 Deploy the notification migration and matching frontend together. The migration revokes direct

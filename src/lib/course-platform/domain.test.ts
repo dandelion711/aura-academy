@@ -1313,11 +1313,22 @@ const cases: [string, string, (s: State) => void][] = [
   ],
   [
     "J08",
-    "Outbox supersedes obsolete notices",
+    "Course edits stay silent and retire legacy pending notices",
     (s) => {
+      s.outbox.push({
+        id: "legacy-course-update",
+        courseId: "c",
+        revision: s.revision,
+        status: "pending",
+        attempts: 0,
+        studentIds: ["student"],
+        teacherIds: ["teacher"],
+      });
+      const count = s.outbox.length;
       s = run(s, "course.edit", { name: "Latest" });
-      assert.equal(s.outbox.filter((x) => x.status === "pending" && x.courseId === "c").length, 1);
-      assert.ok(s.outbox.some((x) => x.status === "superseded"));
+      assert.equal(s.outbox.length, count);
+      assert.ok(s.outbox.every((x) => x.status !== "pending"));
+      assert.equal(s.outbox.find((x) => x.id === "legacy-course-update")?.status, "superseded");
     },
   ],
   [

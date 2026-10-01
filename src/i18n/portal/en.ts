@@ -280,7 +280,7 @@ const messages = {
   "Change added to your draft. Review the combined impact before saving.":
     "Change added to your draft. Review the combined impact before saving.",
   "Change email": "Change email",
-  "Change history and delivery status": "Change history and delivery status",
+  "Change history": "Change history",
   "Change password": "Change password",
   "Change weekly lesson": "Change weekly lesson",
   changes: "changes",
@@ -1228,7 +1228,6 @@ const messages = {
     "Update the cohort identity without changing its people or teaching plan.",
   Updates: "Updates",
   "Updates from your teachers and the Aura team.": "Updates from your teachers and the Aura team.",
-  "updates pending delivery.": "updates pending delivery.",
   "Updating lessons…": "Updating lessons…",
   "Use my device timezone": "Use my device timezone",
   "Verification is unavailable:": "Verification is unavailable:",
