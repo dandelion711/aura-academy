@@ -1,6 +1,8 @@
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { usePortalLocation } from "@/hooks/use-portal-location";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { browserTimezone } from "@/lib/course-platform/timezones";
+import { dateInZone } from "@/lib/schedule";
 import { CalendarDays, WalletCards } from "lucide-react";
 import type { CoursePortalSnapshot } from "@/lib/course-platform/api";
 import { formatCourseMoney as money, localDateKey } from "@/lib/course-platform/portal-adapter";
@@ -14,7 +16,6 @@ type CoverageRecord = {
   obligationId: string;
   date: string;
   startsAt: string | null;
-  timezone: string | null;
   status: "covered" | "partial" | "uncovered";
   subject: string;
   basis: string;
@@ -31,11 +32,13 @@ const time = (intlLocale: string, value: string, timezone: string) =>
     hour: "2-digit",
     minute: "2-digit",
     timeZone: timezone,
+    timeZoneName: "short",
   });
 
 function tuitionCoverageRecords(
   snapshot: CoursePortalSnapshot,
   account: BillingAccount,
+  displayZone: string,
 ): CoverageRecord[] {
   const course = snapshot.state.courses.find((item) => item.id === account.courseId);
   return account.coverage.flatMap((coverage) => {
@@ -56,9 +59,10 @@ function tuitionCoverageRecords(
       return {
         key: `${coverage.id}/${occurrence.session?.id ?? occurrence.date}`,
         obligationId: coverage.id,
-        date: occurrence.date,
+        date: occurrence.session
+          ? dateInZone(new Date(occurrence.session.startsAt), displayZone)
+          : occurrence.date,
         startsAt: occurrence.session?.startsAt ?? null,
-        timezone: occurrence.session?.timezone ?? null,
         status,
         subject: subject ?? `${obligation.basis ?? "Lesson"} tuition`,
         basis: obligation.basis ?? "lesson",
@@ -91,9 +95,11 @@ function unspentAccountFunds(snapshot: CoursePortalSnapshot, account: BillingAcc
 function TuitionCoverageCalendar({
   account,
   records,
+  displayZone,
 }: {
   account: BillingAccount;
   records: CoverageRecord[];
+  displayZone: string;
 }) {
   const { tr, intlLocale } = usePortalI18n();
 
@@ -140,9 +146,9 @@ function TuitionCoverageCalendar({
                         <div>
                           <p className="text-sm font-medium text-slate-800">{record.subject}</p>
                           <p className="mt-1 text-xs capitalize text-slate-400">
-                            {record.startsAt && record.timezone
+                            {record.startsAt
                               ? tr("{value0} · {value1} tuition", {
-                                  value0: time(intlLocale, record.startsAt, record.timezone),
+                                  value0: time(intlLocale, record.startsAt, displayZone),
                                   value1: tr(record.basis),
                                 })
                               : tr("{value0} tuition", { value0: tr(record.basis) })}
@@ -192,6 +198,10 @@ function TuitionCoverageCalendar({
 
 export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) {
   const { tr, intlLocale } = usePortalI18n();
+  const [displayZone, setDisplayZone] = useState("UTC");
+  useEffect(() => {
+    setDisplayZone(browserTimezone());
+  }, []);
 
   const { location } = usePortalLocation();
   const [selected, setSelected] = useState(
@@ -236,7 +246,7 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
         <div className={card}>{tr("Billing terms have not been configured for this class.")}</div>
       )}
       {accounts.map((account) => {
-        const records = tuitionCoverageRecords(snapshot, account);
+        const records = tuitionCoverageRecords(snapshot, account, displayZone);
         const continuouslyCovered = new Set<string>();
         for (const coverage of account.coverage) {
           if (coverage.remaining > 0) break;
@@ -266,10 +276,9 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
                     : lastCoveredLesson
                       ? tr("{value0}{value1} is the last fully funded lesson.", {
                           value0: lastCoveredLesson.subject,
-                          value1:
-                            lastCoveredLesson.startsAt && lastCoveredLesson.timezone
-                              ? ` · ${time(intlLocale, lastCoveredLesson.startsAt, lastCoveredLesson.timezone)}`
-                              : "",
+                          value1: lastCoveredLesson.startsAt
+                            ? ` · ${time(intlLocale, lastCoveredLesson.startsAt, displayZone)}`
+                            : "",
                         })
                       : coveredThrough
                         ? tr("Tuition is fully funded through this date.")
@@ -286,7 +295,11 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
                 </p>
               </div>
             </div>
-            <TuitionCoverageCalendar account={account} records={records} />
+            <TuitionCoverageCalendar
+              account={account}
+              records={records}
+              displayZone={displayZone}
+            />
           </section>
         );
       })}

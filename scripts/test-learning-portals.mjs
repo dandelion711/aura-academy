@@ -46,7 +46,7 @@ const initial = execute(
       level: "B2",
       start: addDays(today, -7),
       end,
-      timezone: "UTC",
+      timezone: "Asia/Dubai",
       subjects: [{ id: "speaking", name: "Speaking & pronunciation" }],
     }),
     command("plan.set", {
@@ -54,7 +54,7 @@ const initial = execute(
       subjectId: "speaking",
       from: addDays(today, -7),
       days: [new Date(`${tomorrow}T12:00Z`).getUTCDay()],
-      time: "12:00",
+      time: "16:00",
       minutes: 60,
       teachers: [teacher],
     }),
@@ -115,7 +115,7 @@ try {
     const profile = profiles.find((p) => p.role === role);
     const context = await browser.newContext({
       viewport: { width: 1440, height: 1050 },
-      timezoneId: "Asia/Dubai",
+      timezoneId: role === "student" ? "Asia/Vladivostok" : "Asia/Dubai",
     });
     await context.routeWebSocket("**", (socket) => socket.close());
     const page = await context.newPage();
@@ -309,6 +309,26 @@ try {
       if (view === "billing") {
         await page.getByRole("heading", { name: "Billing & payments" }).waitFor();
         await page.getByRole("heading", { name: "Tuition coverage", exact: true }).waitFor();
+        const lesson = state.sessions.find((lesson) => lesson.date === tomorrow);
+        const localLessonDate = new Intl.DateTimeFormat("en-GB", {
+          timeZone: "Asia/Vladivostok",
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+        }).format(new Date(lesson.startsAt));
+        await page.getByRole("button", { name: new RegExp(`^${localLessonDate} ·`) }).click();
+        const localLessonTime = new Intl.DateTimeFormat("en-GB", {
+          timeZone: "Asia/Vladivostok",
+          hour: "2-digit",
+          minute: "2-digit",
+          timeZoneName: "short",
+        }).format(new Date(lesson.startsAt));
+        await page.getByText(`${localLessonTime} · lesson tuition`, { exact: true }).waitFor();
+        assert.match(localLessonTime, /22:00/);
+        assert.match(
+          await page.getByText(/is the last fully funded lesson\./).innerText(),
+          /22:00/,
+        );
         await page.getByRole("button", { name: /Payment history/ }).click();
         assert.ok((await page.locator("body").innerText()).includes("150.00"));
       }

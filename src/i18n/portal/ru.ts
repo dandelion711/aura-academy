@@ -645,6 +645,7 @@ const messages = {
   lesson: "занятие",
   Lesson: "Занятие",
   "Lesson (Dubai)": "Занятие (Дубай)",
+  "Lesson ({value0})": "Занятие ({value0})",
   "lesson changes. Financial amounts stay separated by student, cohort, and currency.":
     "изменений занятий. Суммы учитываются отдельно по студенту, группе и валюте.",
   "Lesson coverage": "Оплата занятий",

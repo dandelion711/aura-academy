@@ -646,6 +646,7 @@ const messages = {
   lesson: "lesson",
   Lesson: "Lesson",
   "Lesson (Dubai)": "Lesson (Dubai)",
+  "Lesson ({value0})": "Lesson ({value0})",
   "lesson changes. Financial amounts stay separated by student, cohort, and currency.":
     "lesson changes. Financial amounts stay separated by student, cohort, and currency.",
   "Lesson coverage": "Lesson coverage",

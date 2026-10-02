@@ -5,8 +5,21 @@ import {
   localToInstant,
   dateInZone,
   settingsOn,
+  scheduleTime,
   type ScheduleSeries,
 } from "./schedule.ts";
+
+test("lesson display converts a six-hour difference from Dubai to the viewer's zone", () => {
+  const instant = "2026-10-02T12:00:00Z";
+  assert.match(scheduleTime(instant, "Asia/Dubai"), /16:00/);
+  assert.match(scheduleTime(instant, "Asia/Vladivostok"), /22:00/);
+});
+
+test("lesson display converts the date across midnight and applies lesson-date DST", () => {
+  assert.match(scheduleTime("2026-10-02T22:30:00Z", "Asia/Vladivostok"), /3 Oct 2026, 08:30/);
+  assert.match(scheduleTime("2026-01-09T12:00:00Z", "Europe/Berlin"), /13:00/);
+  assert.match(scheduleTime("2026-07-10T12:00:00Z", "Europe/Berlin"), /14:00/);
+});
 
 test("lesson wall time uses its named timezone regardless of the browser timezone", () => {
   assert.equal(localToInstant("2026-09-08T19:00", "Asia/Dubai"), "2026-09-08T15:00:00.000Z");

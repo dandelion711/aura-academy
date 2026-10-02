@@ -2,6 +2,8 @@ import { usePortalI18n } from "@/i18n/PortalI18n";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { coverageSummary, schoolDate, type LessonCoverage } from "@/lib/billing";
+import { browserTimezone } from "@/lib/course-platform/timezones";
+import { scheduleTime } from "@/lib/schedule";
 import { canUseSupabase } from "@/lib/supabase";
 import {
   assignPaymentToCohort,
@@ -35,6 +37,10 @@ function billingDate(intlLocale: string, value: string) {
 
 export function LessonCoverageList({ lessons }: { lessons: LessonCoverage[] }) {
   const { tr, intlLocale } = usePortalI18n();
+  const [displayZone, setDisplayZone] = useState("UTC");
+  useEffect(() => {
+    setDisplayZone(browserTimezone());
+  }, []);
 
   const [limit, setLimit] = useState(12);
   if (!lessons.length)
@@ -51,7 +57,7 @@ export function LessonCoverageList({ lessons }: { lessons: LessonCoverage[] }) {
         <table className="w-full min-w-[540px] text-left text-sm">
           <thead>
             <tr className="border-b text-slate-500">
-              <th className="py-3">{tr("Lesson (Dubai)")}</th>
+              <th className="py-3">{tr("Lesson ({value0})", { value0: displayZone })}</th>
               <th>{tr("Price")}</th>
               <th>{tr("Applied")}</th>
               <th>{tr("Coverage")}</th>
@@ -62,12 +68,7 @@ export function LessonCoverageList({ lessons }: { lessons: LessonCoverage[] }) {
               <tr key={lesson.lessonId} className="border-b border-slate-100">
                 <td className="py-3 pr-3">
                   <p className="font-medium">
-                    {tr(billingDate(intlLocale, lesson.startsAt))} ·{" "}
-                    {new Intl.DateTimeFormat(intlLocale, {
-                      timeZone: "Asia/Dubai",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    }).format(new Date(lesson.startsAt))}
+                    {scheduleTime(lesson.startsAt, displayZone, intlLocale)}
                   </p>
                   <p className="mt-1 text-slate-500">
                     {lesson.className} · {lesson.title}
