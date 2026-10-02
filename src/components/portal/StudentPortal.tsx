@@ -87,7 +87,7 @@ function attendanceTone(row: Pick<LessonAttendanceRecord, "lessonStatus" | "stat
 
 function Header({ eyebrow, title, body }: { eyebrow: string; title: string; body?: string }) {
   return (
-    <div data-motion-enter className="mb-7">
+    <div data-motion-enter className="portal-page-heading mb-7">
       <p className="text-[11px] font-semibold uppercase tracking-[0.19em] text-sky-700">
         {eyebrow}
       </p>
@@ -108,10 +108,11 @@ function Tile({
   onClick?: () => void;
   children: React.ReactNode;
 }) {
-  const classes = `portal-card rounded-[26px] p-5 text-left sm:p-6 ${onClick ? "portal-card-hover cursor-pointer" : ""} ${className}`;
+  const classes = `portal-card rounded-[22px] p-5 text-left sm:p-6 ${onClick ? "portal-card-hover cursor-pointer" : ""} ${className}`;
   return onClick ? (
     <button data-motion-enter type="button" className={classes} onClick={onClick}>
       {children}
+      <ChevronRight aria-hidden="true" className="portal-card-arrow h-4 w-4" />
     </button>
   ) : (
     <div data-motion-enter className={classes}>
@@ -197,7 +198,7 @@ function StudentOverview({
   const latestHomework = data.homeworkRecords[0];
   return (
     <>
-      <div className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+      <div className="student-overview-heading mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <Header
           eyebrow={new Date().toLocaleDateString(intlLocale, {
             weekday: "long",
@@ -207,20 +208,19 @@ function StudentOverview({
           title={tr("Good afternoon, {value0}.", { value0: user?.name.split(" ")[0] ?? "Student" })}
           body={tr("Here’s everything you need for a confident week.")}
         />
-        <div className="mb-7 flex items-center gap-2 rounded-full border border-white/70 bg-white/55 px-4 py-2 text-xs text-slate-600">
+        <div className="flex w-fit shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs text-slate-600">
           <span className="h-2 w-2 rounded-full bg-emerald-500" />{" "}
           {count("classes", data.classes.length)} · {count("subjects", subjectCount)}
         </div>
       </div>
 
-      <div className="grid auto-rows-[minmax(160px,auto)] grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="student-overview-grid grid auto-rows-[minmax(160px,auto)] grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         <Tile
           onClick={() => navigate("attendance")}
-          className={`relative overflow-hidden !bg-[#173c5a] text-white md:col-span-2 ${nextLesson ? "xl:row-span-2" : ""}`}
+          className={`portal-next-lesson relative overflow-hidden !bg-[#173c5a] text-white md:col-span-2 ${nextLesson ? "xl:row-span-2" : ""}`}
         >
-          <div className="absolute -right-14 -top-14 h-52 w-52 rounded-full bg-sky-300/10" />
           <div
-            className={`relative flex h-full flex-col ${nextLesson ? "min-h-[240px] xl:min-h-[340px]" : "min-h-[210px]"}`}
+            className={`relative flex h-full flex-col ${nextLesson ? "min-h-[300px] xl:min-h-[340px]" : "min-h-[210px]"}`}
           >
             <div className="flex items-start justify-between">
               <div>
@@ -234,8 +234,37 @@ function StudentOverview({
                   {nextLesson?.className ?? tr("Your next class will appear here")}
                 </p>
               </div>
-              <CalendarDays className="h-6 w-6 text-sky-200" strokeWidth={1.5} />
+              <CalendarDays aria-hidden="true" className="h-6 w-6 text-sky-200" strokeWidth={1.5} />
             </div>
+            {nextLesson && (
+              <div className="portal-lesson-date my-6 flex items-center gap-4">
+                <span className="portal-date-page flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-2xl bg-white text-[#173c5a]">
+                  <span className="text-[10px] font-semibold uppercase tracking-widest">
+                    {new Date(nextLesson.startsAt).toLocaleDateString(intlLocale, {
+                      month: "short",
+                    })}
+                  </span>
+                  <span className="text-3xl font-semibold tracking-tight">
+                    {new Date(nextLesson.startsAt).toLocaleDateString(intlLocale, {
+                      day: "numeric",
+                    })}
+                  </span>
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium text-white">
+                    {new Date(nextLesson.startsAt).toLocaleDateString(intlLocale, {
+                      weekday: "long",
+                    })}
+                  </span>
+                  <span className="mt-1 block text-xs text-sky-100">
+                    {new Date(nextLesson.startsAt).toLocaleDateString(intlLocale, {
+                      month: "long",
+                      year: "numeric",
+                    })}
+                  </span>
+                </span>
+              </div>
+            )}
             <div className="mt-auto">
               {nextLesson && (
                 <div className="mb-5 flex flex-wrap gap-4 text-sm text-slate-200">

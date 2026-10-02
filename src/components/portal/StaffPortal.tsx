@@ -199,7 +199,10 @@ function PageHeader({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+    <div
+      data-motion-enter
+      className="portal-page-heading mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"
+    >
       <div>
         <p className="text-[11px] font-semibold uppercase tracking-[0.19em] text-sky-700">
           {eyebrow}
@@ -215,7 +218,11 @@ function PageHeader({
 }
 
 function Panel({ className = "", children }: { className?: string; children: React.ReactNode }) {
-  return <div className={`portal-card rounded-[26px] p-5 sm:p-6 ${className}`}>{children}</div>;
+  return (
+    <div data-motion-enter className={`portal-card rounded-[22px] p-5 sm:p-6 ${className}`}>
+      {children}
+    </div>
+  );
 }
 
 function Metric({
@@ -251,7 +258,11 @@ function Metric({
     </Panel>
   );
   return onClick ? (
-    <button type="button" onClick={onClick} className="text-left">
+    <button
+      type="button"
+      onClick={onClick}
+      className="portal-metric-action rounded-[22px] text-left"
+    >
       {content}
     </button>
   ) : (

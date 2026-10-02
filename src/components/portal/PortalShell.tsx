@@ -9,7 +9,6 @@ import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
-  Bell,
   CheckCircle2,
   ChevronLeft,
   ChevronDown,
@@ -67,6 +66,7 @@ function PortalNavigation({
   return (
     <nav
       ref={navigation}
+      aria-label={tr("Portal navigation")}
       className={
         motionEnabled ? "portal-navigation relative isolate flex flex-col gap-1" : "space-y-1"
       }
@@ -90,8 +90,9 @@ function PortalNavigation({
                 : "text-slate-500 hover:bg-white/50 hover:text-slate-900"
             }`}
           >
-            <Icon className="h-[18px] w-[18px]" strokeWidth={1.8} />
-            {tr(item.label)}
+            <Icon aria-hidden="true" className="h-[18px] w-[18px] shrink-0" strokeWidth={1.8} />
+            <span className="min-w-0 flex-1 text-left">{tr(item.label)}</span>
+            {active === item.id && <span aria-hidden="true" className="portal-nav-dot" />}
           </button>
         );
       })}
@@ -392,51 +393,49 @@ export function PortalShell({ active, onNavigate, nav, children, motionKey }: Po
     location.cohort,
     motionKey,
   ].join(":");
-  usePageEntrance(content, viewKey, student);
+  usePageEntrance(content, viewKey);
+  const activeLabel = tr(nav.find((item) => item.id === active)?.label ?? "Overview");
 
   return (
     <div
-      className={`portal-surface min-h-screen text-slate-800 ${student ? "student-workspace" : ""}`}
+      className={`portal-surface learning-workspace min-h-screen text-slate-800 ${student ? "student-workspace" : "staff-workspace"}`}
     >
-      {student && (
-        <a href="#student-content" className="portal-skip-link">
-          {tr("Skip to content")}
-        </a>
-      )}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] border-r border-white/60 bg-white/35 px-5 py-6 backdrop-blur-2xl lg:flex lg:flex-col">
-        <Link to="/" className="flex items-center px-2 py-1">
+      <a href="#portal-content" className="portal-skip-link">
+        {tr("Skip to content")}
+      </a>
+      <aside className="portal-sidebar fixed inset-y-0 left-0 z-30 hidden w-[248px] px-5 py-6 lg:flex lg:flex-col">
+        <Link to="/" className="portal-brand flex items-center px-2 py-1">
           <img src={auraUniversityLogo} alt="Aura" className="h-auto w-36" />
         </Link>
 
-        <div className="mt-10 flex-1">
+        <p className="mt-4 px-3 text-xs font-medium text-slate-500">{tr("Learning center")}</p>
+
+        <div className="mt-8 min-h-0 flex-1 overflow-y-auto pb-6">
           <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-600">
             {tr("Workspace")}
           </p>
-          <PortalNavigation
-            nav={nav}
-            active={active}
-            onNavigate={onNavigate}
-            motionEnabled={student}
-          />
+          <PortalNavigation nav={nav} active={active} onNavigate={onNavigate} motionEnabled />
         </div>
 
-        <Link
-          to="/certificates"
-          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-500 hover:bg-white/50 hover:text-slate-900"
-        >
-          <CheckCircle2 className="h-[18px] w-[18px]" strokeWidth={1.8} />
-          {tr("Certificate portal")}
-        </Link>
+        <div className="portal-sidebar-tools">
+          <Link
+            to="/certificates"
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-500 hover:bg-white/50 hover:text-slate-900"
+          >
+            <CheckCircle2 className="h-[18px] w-[18px]" strokeWidth={1.8} />
+            {tr("Certificate portal")}
+          </Link>
 
-        <button
-          type="button"
-          onClick={() => setAccountSettingsOpen(true)}
-          className="mb-3 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-500 transition-colors hover:bg-white/60 hover:text-slate-900"
-        >
-          <Settings2 className="h-[18px] w-[18px]" strokeWidth={1.8} /> {tr("Account settings")}
-        </button>
+          <button
+            type="button"
+            onClick={() => setAccountSettingsOpen(true)}
+            className="mb-3 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-500 transition-colors hover:bg-white/60 hover:text-slate-900"
+          >
+            <Settings2 className="h-[18px] w-[18px]" strokeWidth={1.8} /> {tr("Account settings")}
+          </button>
+        </div>
 
-        <div className="rounded-2xl border border-white/70 bg-white/50 p-3">
+        <div className="portal-profile rounded-2xl p-3">
           <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#d7e9f4] text-xs font-semibold text-[#315e7d]">
               {user?.initials}
@@ -450,16 +449,16 @@ export function PortalShell({ active, onNavigate, nav, children, motionKey }: Po
       </aside>
 
       <div className="lg:pl-[248px]">
-        <header className="sticky top-0 z-20 border-b border-white/50 bg-[#f4f8f8]/70 px-4 py-3 backdrop-blur-2xl sm:px-7 lg:px-10">
-          <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4">
-            <div className="flex items-center gap-3 lg:hidden">
+        <header className="portal-toolbar sticky top-0 z-20 px-4 py-3 sm:px-7 lg:px-10">
+          <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 sm:gap-4">
+            <div className="flex min-w-0 items-center gap-2 lg:hidden">
               <Sheet open={mobileNavigationOpen} onOpenChange={setMobileNavigationOpen}>
                 <SheetTrigger asChild>
                   <Button
                     aria-label={tr("Portal navigation")}
                     variant="ghost"
                     size="icon"
-                    className="rounded-xl"
+                    className="h-11 w-11 shrink-0 rounded-xl"
                   >
                     <Menu className="h-5 w-5" />
                   </Button>
@@ -477,7 +476,7 @@ export function PortalShell({ active, onNavigate, nav, children, motionKey }: Po
                   </Link>
                   <PortalNavigation
                     nav={nav}
-                    motionEnabled={student}
+                    motionEnabled
                     active={active}
                     onNavigate={(id) => {
                       setMobileNavigationOpen(false);
@@ -494,10 +493,16 @@ export function PortalShell({ active, onNavigate, nav, children, motionKey }: Po
                   </Link>
                 </SheetContent>
               </Sheet>
-              <img src={auraUniversityLogo} alt="Aura" className="h-auto w-20" />
+              <span className="truncate text-sm font-semibold text-slate-800">{activeLabel}</span>
             </div>
 
-            <div className="ml-auto flex items-center gap-2">
+            <div className="hidden min-w-0 items-center gap-3 text-sm lg:flex">
+              <span className="text-slate-500">{tr("Learning center")}</span>
+              <ChevronDown aria-hidden="true" className="h-3 w-3 -rotate-90 text-slate-400" />
+              <span className="truncate font-medium text-slate-800">{activeLabel}</span>
+            </div>
+
+            <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
               {demoMode && (
                 <span className="hidden rounded-full bg-amber-100/80 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-amber-700 sm:inline">
                   {tr("Preview data")}
@@ -509,7 +514,7 @@ export function PortalShell({ active, onNavigate, nav, children, motionKey }: Po
                 <DropdownMenuTrigger asChild>
                   <button
                     aria-label={tr("Your account")}
-                    className="flex items-center gap-2 rounded-xl bg-white/45 p-1.5 pr-2 text-left hover:bg-white/70"
+                    className="portal-account flex min-h-11 items-center gap-2 rounded-xl p-1.5 pr-2 text-left"
                   >
                     <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#17324b] text-[11px] font-semibold text-white">
                       {user?.initials}
@@ -538,9 +543,9 @@ export function PortalShell({ active, onNavigate, nav, children, motionKey }: Po
         </header>
 
         <main
-          id="student-content"
+          id="portal-content"
           tabIndex={-1}
-          className="mx-auto max-w-[1440px] px-4 pb-14 pt-7 sm:px-7 lg:px-10 lg:pt-10"
+          className="portal-main mx-auto max-w-[1440px] px-4 pb-14 pt-7 sm:px-7 lg:px-10 lg:pt-9"
         >
           {active !== "overview" && (
             <button
