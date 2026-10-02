@@ -1,4 +1,23 @@
 const messages = {
+  "Skip to content": "Skip to content",
+  "Search courses": "Search courses",
+  "Search courses…": "Search courses…",
+  "Search serial or certificate…": "Search serial or certificate…",
+  "Final course score": "Final course score",
+  "{value0} of 3 components graded": "{value0} of 3 components graded",
+  "Record not shared": "Record not shared",
+  "Assessments complete. Your certificate will appear here when the academy issues it.":
+    "Assessments complete. Your certificate will appear here when the academy issues it.",
+  "Selected class": "Selected class",
+  "Show all courses": "Show all courses",
+  "No course records yet. The academy will add your enrolled courses here.":
+    "No course records yet. The academy will add your enrolled courses here.",
+  "No certificates match your search.": "No certificates match your search.",
+  "No certificates issued yet. The academy issues certificates after reviewing your completed assessments.":
+    "No certificates issued yet. The academy issues certificates after reviewing your completed assessments.",
+  "Clear search": "Clear search",
+  "View course progress": "View course progress",
+
   "Certificates without a class": "Certificates without a class",
   "These certificates are kept separately because they have no class assignment.":
     "These certificates are kept separately because they have no class assignment.",

@@ -3,7 +3,7 @@ import { useNavigationIndicator } from "@/hooks/use-navigation-indicator";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { useEffect, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import {
   Award,
   ArrowLeft,
@@ -59,13 +59,21 @@ export function CertificatePortal() {
   const { tr, intlLocale } = usePortalI18n();
 
   const { user, loading, demoMode, signOut } = useAuth();
+  const { tab: selectedTab, cohort } = useSearch({ from: "/certificates" });
+  const navigate = useNavigate();
   const staff = Boolean(user && user.role !== "student");
   const [data, setData] = useState<Workspace | null>(null),
     [error, setError] = useState(""),
     [fetching, setFetching] = useState(false),
     [revision, setRevision] = useState(0);
-  const [tab, setTab] = useState<Tab>("progress"),
-    [editor, setEditor] = useState<Editor>(null),
+  const tab: Tab =
+    !staff && (selectedTab === "requests" || selectedTab === "templates")
+      ? "progress"
+      : (selectedTab ?? "progress");
+  function setTab(value: Tab) {
+    void navigate({ to: "/certificates", search: { tab: value, cohort } });
+  }
+  const [editor, setEditor] = useState<Editor>(null),
     [query, setQuery] = useState("");
   const [manage, setManage] = useState<Certificate | null>(null),
     [request, setRequest] = useState<PaperRequest | null>(null);
@@ -109,15 +117,18 @@ export function CertificatePortal() {
     setRevision((v) => v + 1);
   }
   const certificates =
-    data?.certificates.filter((c) =>
-      `${c.credential_code} ${c.title} ${c.details?.student_name ?? ""}`
-        .toLowerCase()
-        .includes(query.toLowerCase()),
+    data?.certificates.filter(
+      (c) =>
+        (!cohort || c.class_id === cohort) &&
+        `${c.credential_code} ${c.title} ${c.details?.student_name ?? ""}`
+          .toLowerCase()
+          .includes(query.toLowerCase()),
     ) ?? [];
   const enrollments =
     data?.enrollments.filter(
       (e) =>
         (staff || e.student_id === user?.id) &&
+        (!cohort || e.class_id === cohort) &&
         `${data.courses.find((c) => c.id === e.class_id)?.name} ${data.people.find((p) => p.id === e.student_id)?.full_name}`
           .toLowerCase()
           .includes(query.toLowerCase()),
@@ -138,12 +149,32 @@ export function CertificatePortal() {
           null &&
         data.enrollments.some((e) => e.class_id === a.class_id && e.student_id === a.student_id),
     ).length ?? 0;
+  const verification = (
+    <section
+      data-motion-enter
+      className="certificate-verification mb-8 grid items-center gap-5 rounded-2xl border border-slate-200 bg-white p-5 md:grid-cols-2"
+    >
+      <div className="flex items-center gap-3">
+        <ShieldCheck className="text-emerald-700" size={24} />
+        <div>
+          <h2 className="text-sm font-semibold">{tr("Verify a certificate")}</h2>
+          <p className="mt-1 text-xs text-slate-500">
+            {tr("Search by its unique serial number. No account needed.")}
+          </p>
+        </div>
+      </div>
+      <VerificationSearch />
+    </section>
+  );
   return (
     <div
       ref={page}
       data-motion-scope
       className={`min-h-screen bg-[#f4f6f8] text-slate-800 ${!staff ? "certificate-portal" : ""}`}
     >
+      <a href="#certificate-content" className="portal-skip-link">
+        {tr("Skip to content")}
+      </a>
       <header className="border-b border-slate-200 bg-white px-5 sm:px-8">
         <div className="mx-auto flex min-h-20 max-w-7xl flex-wrap items-center justify-between gap-4 py-4">
           <Link to="/">
@@ -153,7 +184,11 @@ export function CertificatePortal() {
             <LanguageSwitcher />
             {user ? (
               <>
-                <Link to="/portal" className="inline-flex items-center gap-2 text-slate-500">
+                <Link
+                  to="/portal"
+                  search={cohort ? { view: "performance", cohort } : {}}
+                  className="inline-flex items-center gap-2 text-slate-500"
+                >
                   <ArrowLeft size={15} />
                   <span>{tr("Learning center")}</span>
                 </Link>
@@ -176,7 +211,11 @@ export function CertificatePortal() {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-12">
+      <main
+        id="certificate-content"
+        tabIndex={-1}
+        className="mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-12"
+      >
         <div data-motion-enter className="mb-8 flex flex-wrap items-end justify-between gap-6">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-sky-700">
@@ -208,21 +247,7 @@ export function CertificatePortal() {
             )}
           </p>
         )}
-        <section
-          data-motion-enter
-          className="certificate-verification mb-8 grid items-center gap-5 rounded-2xl border border-slate-200 bg-white p-5 md:grid-cols-2"
-        >
-          <div className="flex items-center gap-3">
-            <ShieldCheck className="text-emerald-700" size={24} />
-            <div>
-              <h2 className="text-sm font-semibold">{tr("Verify a certificate")}</h2>
-              <p className="mt-1 text-xs text-slate-500">
-                {tr("Search by its unique serial number. No account needed.")}
-              </p>
-            </div>
-          </div>
-          <VerificationSearch />
-        </section>
+        {!user && verification}
         {loading ? (
           <p role="status">{tr("Loading your account…")}</p>
         ) : !user ? (
@@ -352,15 +377,21 @@ export function CertificatePortal() {
                         aria-label={
                           tab === "certificates"
                             ? tr("Search certificates")
-                            : tr("Search courses or students")
+                            : staff
+                              ? tr("Search courses or students")
+                              : tr("Search courses")
                         }
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                         className="bg-white pl-9"
                         placeholder={
                           tab === "certificates"
-                            ? tr("Search serial, student or certificate…")
-                            : tr("Search courses or students…")
+                            ? staff
+                              ? tr("Search serial, student or certificate…")
+                              : tr("Search serial or certificate…")
+                            : staff
+                              ? tr("Search courses or students…")
+                              : tr("Search courses…")
                         }
                       />
                     </div>
@@ -378,6 +409,23 @@ export function CertificatePortal() {
                         </Button>
                       </div>
                     )}
+                  </div>
+                )}
+                {cohort && (
+                  <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl bg-white p-4 text-sm">
+                    <span className="min-w-0 flex-1 text-slate-600">
+                      {data.courses.find((course) => course.id === cohort)?.name ??
+                        tr("Selected class")}
+                    </span>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setQuery("");
+                        void navigate({ to: "/certificates", search: { tab } });
+                      }}
+                    >
+                      {tr("Show all courses")}
+                    </Button>
                   </div>
                 )}
                 {tab === "progress" && (
@@ -417,16 +465,16 @@ export function CertificatePortal() {
                               {score === null ? tr("In progress") : tr("Graded")}
                             </span>
                           </div>
-                          <div className="my-6 flex items-end justify-between">
+                          <div className="my-6 flex flex-wrap items-end justify-between gap-3">
                             <div>
-                              <p className="text-xs text-slate-500">{tr("Final score")}</p>
-                              <p className="mt-1 font-serif text-4xl">
+                              <p className="text-xs text-slate-500">{tr("Final course score")}</p>
+                              <p className="mt-1 whitespace-nowrap font-serif text-4xl">
                                 {score ?? "—"}
                                 <span className="text-lg text-slate-400"> / 100</span>
                               </p>
                             </div>
                             <p className="text-xs text-slate-500">
-                              {count} {tr("of 3 components graded")}
+                              {tr("{value0} of 3 components graded", { value0: count })}
                             </p>
                           </div>
                           <div className="mb-5 h-1.5 rounded-full bg-slate-100">
@@ -459,7 +507,7 @@ export function CertificatePortal() {
                                       <span>
                                         {tr(labels[k])}
                                         <span className="ml-2 text-xs text-slate-400">
-                                          {tr("No record link")}
+                                          {tr("Record not shared")}
                                         </span>
                                       </span>
                                     )}
@@ -472,13 +520,47 @@ export function CertificatePortal() {
                               );
                             })}
                           </div>
+                          {!staff &&
+                            score !== null &&
+                            !data.certificates.some(
+                              (certificate) =>
+                                certificate.class_id === e.class_id && !certificate.revoked_at,
+                            ) && (
+                              <p className="mt-5 border-t border-slate-200 pt-4 text-sm leading-6 text-slate-600">
+                                {tr(
+                                  "Assessments complete. Your certificate will appear here when the academy issues it.",
+                                )}
+                              </p>
+                            )}
                           {a?.feedback && (
                             <p className="mt-5 text-sm leading-6 text-slate-500">{a.feedback}</p>
                           )}
                         </article>
                       );
                     })}
-                    {!enrollments.length && <Empty text={tr("No matching course enrollments.")} />}
+                    {!enrollments.length && (
+                      <Empty
+                        text={
+                          query.trim() || cohort
+                            ? tr("No matching course enrollments.")
+                            : tr(
+                                "No course records yet. The academy will add your enrolled courses here.",
+                              )
+                        }
+                      >
+                        {(query.trim() || cohort) && (
+                          <Button
+                            variant="outline"
+                            onClick={() => {
+                              setQuery("");
+                              void navigate({ to: "/certificates", search: { tab } });
+                            }}
+                          >
+                            {tr("Show all courses")}
+                          </Button>
+                        )}
+                      </Empty>
+                    )}
                   </div>
                 )}
                 {tab === "certificates" && (
@@ -500,6 +582,9 @@ export function CertificatePortal() {
                               {c.credential_code}
                             </p>
                             <h2 className="mt-1 font-semibold">{c.title}</h2>
+                            {c.details?.course_name && (
+                              <p className="mt-1 text-sm text-slate-600">{c.details.course_name}</p>
+                            )}
                             <p className="mt-1 text-sm text-slate-500">
                               {c.details?.student_name} {tr("· Issued")}{" "}
                               {new Date(c.issued_at).toLocaleDateString(intlLocale)}
@@ -543,8 +628,35 @@ export function CertificatePortal() {
                     ))}
                     {!certificates.length && (
                       <Empty
-                        text={tr("No certificates found. Issued certificates will appear here.")}
-                      />
+                        text={
+                          query.trim()
+                            ? tr("No certificates match your search.")
+                            : tr(
+                                "No certificates issued yet. The academy issues certificates after reviewing your completed assessments.",
+                              )
+                        }
+                      >
+                        {query.trim() ? (
+                          <Button variant="outline" onClick={() => setQuery("")}>
+                            {tr("Clear search")}
+                          </Button>
+                        ) : (
+                          <Button variant="outline" onClick={() => setTab("progress")}>
+                            {tr("View course progress")}
+                          </Button>
+                        )}
+                        {cohort && (
+                          <Button
+                            variant="outline"
+                            onClick={() => {
+                              setQuery("");
+                              void navigate({ to: "/certificates", search: { tab } });
+                            }}
+                          >
+                            {tr("Show all courses")}
+                          </Button>
+                        )}
+                      </Empty>
                     )}
                   </div>
                 )}
@@ -615,6 +727,7 @@ export function CertificatePortal() {
             )}
           </>
         )}
+        {user && <div className="mt-10">{verification}</div>}
         <p className="mt-12 text-center text-xs text-slate-400">
           {tr("Aura Academy · All certificates are issued in English.")}
         </p>
@@ -692,14 +805,15 @@ export function CertificatePortal() {
     </div>
   );
 }
-function Empty({ text }: { text: string }) {
+function Empty({ text, children }: { text: string; children?: React.ReactNode }) {
   return (
     <div
       data-motion-enter
       className="certificate-empty col-span-full rounded-2xl border border-dashed border-slate-300 bg-white/50 px-6 py-16 text-center"
     >
       <Award className="mx-auto mb-4 text-slate-300" size={32} />
-      <p className="text-sm text-slate-500">{text}</p>
+      <p className="mx-auto max-w-lg text-sm leading-6 text-slate-600">{text}</p>
+      {children && <div className="mt-5 flex flex-wrap justify-center gap-3">{children}</div>}
     </div>
   );
 }

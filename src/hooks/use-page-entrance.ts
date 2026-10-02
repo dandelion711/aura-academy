@@ -1,4 +1,3 @@
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import type { RefObject } from "react";
 import { gsap, useGSAP } from "@/lib/motion";
 
@@ -11,7 +10,6 @@ export function usePageEntrance(
   useGSAP(
     () => {
       if (!enabled) return;
-      gsap.registerPlugin(ScrollTrigger);
       const media = gsap.matchMedia();
       media.add("(prefers-reduced-motion: no-preference)", () => {
         const root = scope.current;
@@ -28,33 +26,15 @@ export function usePageEntrance(
           const bounds = item.getBoundingClientRect();
           return bounds.top < window.innerHeight && bounds.bottom > 0;
         });
-        Array.from(marked)
-          .filter((item) => item.getBoundingClientRect().top >= window.innerHeight)
-          .forEach((item) => {
-            // Independent translate leaves CSS hover transforms and transitions untouched.
-            gsap.fromTo(
-              item,
-              { translate: "0px 18px", opacity: 0.55 },
-              {
-                translate: "0px 0px",
-                opacity: 1,
-                duration: 0.6,
-                ease: "power3.out",
-                clearProps: "translate,opacity",
-                scrollTrigger: { trigger: item, start: "top 92%", once: true },
-              },
-            );
-          });
-
         if (items.length)
-          gsap.timeline({ defaults: { ease: "power3.out", duration: 0.65 } }).fromTo(
+          gsap.timeline({ defaults: { ease: "power2.out", duration: 0.24 } }).fromTo(
             items,
-            { translate: "0px 18px", opacity: 0 },
+            // Keep records readable throughout frequent navigation and search updates.
+            { translate: "0px 6px" },
             {
               translate: "0px 0px",
-              opacity: 1,
-              stagger: { amount: 0.26 },
-              clearProps: "translate,opacity",
+              stagger: { amount: 0.06 },
+              clearProps: "translate",
             },
           );
 
@@ -68,19 +48,11 @@ export function usePageEntrance(
           gsap.from(progress, {
             scaleX: 0,
             transformOrigin: "left center",
-            duration: 0.9,
+            duration: 0.35,
             ease: "power3.out",
             clearProps: "transform,transformOrigin",
           });
         }
-
-        let mounted = true;
-        document.fonts.ready.then(() => {
-          if (mounted) ScrollTrigger.refresh();
-        });
-        return () => {
-          mounted = false;
-        };
       });
       return () => media.revert();
     },

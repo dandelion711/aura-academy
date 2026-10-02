@@ -220,7 +220,7 @@ function StudentOverview({
         >
           <div className="absolute -right-14 -top-14 h-52 w-52 rounded-full bg-sky-300/10" />
           <div
-            className={`relative flex h-full flex-col ${nextLesson ? "min-h-[340px]" : "min-h-[210px]"}`}
+            className={`relative flex h-full flex-col ${nextLesson ? "min-h-[240px] xl:min-h-[340px]" : "min-h-[210px]"}`}
           >
             <div className="flex items-start justify-between">
               <div>
@@ -850,6 +850,7 @@ function PerformanceView({ data }: { data: StudentPortalData }) {
             </Tile>
             <Link
               to="/certificates"
+              search={{ tab: "certificates", cohort: selected.id }}
               aria-label={tr("Certificate portal")}
               className="block rounded-[26px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-700"
             >
@@ -931,6 +932,7 @@ function AnnouncementsView({
       />
       <ExpandableDataSection
         title={tr("Updates")}
+        defaultOpen
         description={tr("Messages from your teachers and Aura team")}
         total={announcements.length}
         initialCount={4}
@@ -1048,6 +1050,7 @@ export function StudentPortal() {
     demoMode && user ? previewData(user.id) : null,
   );
   const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
   const studentActive = active === "schedule" ? "attendance" : active;
 
   useEffect(() => {
@@ -1070,7 +1073,7 @@ export function StudentPortal() {
     return () => {
       alive = false;
     };
-  }, [demoMode, user, refreshVersion, active]);
+  }, [demoMode, user, refreshVersion, active, retry]);
 
   const content = useMemo(() => {
     if (!data) return null;
@@ -1093,16 +1096,30 @@ export function StudentPortal() {
     >
       {error ? (
         <Tile>
-          <p className="text-sm font-semibold text-red-700">
+          <p role="alert" className="text-sm font-semibold text-red-700">
             {tr("Portal data could not be loaded")}
           </p>
           <p className="mt-2 text-sm text-slate-500">{tr(error)}</p>
+          <button
+            type="button"
+            className="mt-4 rounded-xl bg-[#173c5a] px-5 py-3 text-sm text-white"
+            onClick={() => setRetry((value) => value + 1)}
+          >
+            {tr("Retry")}
+          </button>
         </Tile>
       ) : content ? (
         content
       ) : (
-        <div className="flex min-h-64 items-center justify-center">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-sky-700" />
+        <div
+          role="status"
+          className="flex min-h-64 items-center justify-center gap-3 text-sm text-slate-600"
+        >
+          <div
+            aria-hidden="true"
+            className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-sky-700"
+          />
+          {tr("Loading…")}
         </div>
       )}
     </PortalShell>

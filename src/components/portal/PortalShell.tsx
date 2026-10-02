@@ -206,7 +206,7 @@ function AccountSettingsDialog({
                   <span className="block text-sm font-semibold text-slate-800">
                     {tr("Change email")}
                   </span>
-                  <span className="mt-1 block truncate text-xs text-slate-400">
+                  <span className="mt-1 block truncate text-xs text-slate-600">
                     {tr("Current login:")} {user?.email}
                   </span>
                 </span>
@@ -224,7 +224,7 @@ function AccountSettingsDialog({
                   <span className="block text-sm font-semibold text-slate-800">
                     {tr("Change password")}
                   </span>
-                  <span className="mt-1 block text-xs text-slate-400">
+                  <span className="mt-1 block text-xs text-slate-600">
                     {tr("Replace your current sign-in password")}
                   </span>
                 </span>
@@ -278,7 +278,7 @@ function AccountSettingsDialog({
                   className="h-11 rounded-xl border-slate-200 bg-white shadow-none"
                 />
               </div>
-              <p className="text-[11px] leading-relaxed text-slate-400">
+              <p className="text-[11px] leading-relaxed text-slate-600">
                 {tr(
                   "Supabase may email you a confirmation link. Your original login remains saved in your protected account record.",
                 )}
@@ -354,7 +354,7 @@ function AccountSettingsDialog({
                   />
                 </div>
               </div>
-              <p className="text-[11px] leading-relaxed text-slate-400">
+              <p className="text-[11px] leading-relaxed text-slate-600">
                 {tr(
                   "Passwords are handled only by Supabase Auth and are never saved in portal profile data.",
                 )}
@@ -398,13 +398,18 @@ export function PortalShell({ active, onNavigate, nav, children, motionKey }: Po
     <div
       className={`portal-surface min-h-screen text-slate-800 ${student ? "student-workspace" : ""}`}
     >
+      {student && (
+        <a href="#student-content" className="portal-skip-link">
+          {tr("Skip to content")}
+        </a>
+      )}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] border-r border-white/60 bg-white/35 px-5 py-6 backdrop-blur-2xl lg:flex lg:flex-col">
         <Link to="/" className="flex items-center px-2 py-1">
           <img src={auraUniversityLogo} alt="Aura" className="h-auto w-36" />
         </Link>
 
         <div className="mt-10 flex-1">
-          <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+          <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-600">
             {tr("Workspace")}
           </p>
           <PortalNavigation
@@ -438,7 +443,7 @@ export function PortalShell({ active, onNavigate, nav, children, motionKey }: Po
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-semibold text-slate-800">{user?.name}</p>
-              <p className="truncate text-[11px] capitalize text-slate-400">{tr(user?.role)}</p>
+              <p className="truncate text-[11px] capitalize text-slate-600">{tr(user?.role)}</p>
             </div>
           </div>
         </div>
@@ -502,11 +507,14 @@ export function PortalShell({ active, onNavigate, nav, children, motionKey }: Po
               <NotificationBell />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button className="flex items-center gap-2 rounded-xl bg-white/45 p-1.5 pr-2 text-left hover:bg-white/70">
+                  <button
+                    aria-label={tr("Your account")}
+                    className="flex items-center gap-2 rounded-xl bg-white/45 p-1.5 pr-2 text-left hover:bg-white/70"
+                  >
                     <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#17324b] text-[11px] font-semibold text-white">
                       {user?.initials}
                     </span>
-                    <ChevronDown className="hidden h-3.5 w-3.5 text-slate-400 sm:block" />
+                    <ChevronDown className="hidden h-3.5 w-3.5 text-slate-600 sm:block" />
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56 rounded-xl">
@@ -529,7 +537,11 @@ export function PortalShell({ active, onNavigate, nav, children, motionKey }: Po
           </div>
         </header>
 
-        <main className="mx-auto max-w-[1440px] px-4 pb-14 pt-7 sm:px-7 lg:px-10 lg:pt-10">
+        <main
+          id="student-content"
+          tabIndex={-1}
+          className="mx-auto max-w-[1440px] px-4 pb-14 pt-7 sm:px-7 lg:px-10 lg:pt-10"
+        >
           {active !== "overview" && (
             <button
               type="button"

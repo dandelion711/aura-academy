@@ -47,6 +47,7 @@ export function PublicVerification({ token }: { token: string }) {
   const [certificate, setCertificate] = useState<Certificate | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
   const [receipt, setReceipt] = useState("");
   const [sending, setSending] = useState(false);
   const [requestError, setRequestError] = useState("");
@@ -69,7 +70,7 @@ export function PublicVerification({ token }: { token: string }) {
     return () => {
       active = false;
     };
-  }, [token]);
+  }, [token, retry]);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSending(true);
@@ -93,7 +94,7 @@ export function PublicVerification({ token }: { token: string }) {
     }
   }
   return (
-    <main className="min-h-screen bg-[#f4f6f8] px-4 py-8 text-slate-800 sm:px-8">
+    <main className="certificate-public min-h-screen bg-[#f4f6f8] px-4 py-8 text-slate-800 sm:px-8">
       <div className="mx-auto max-w-4xl space-y-8">
         <div className="print:hidden">
           <Link
@@ -110,9 +111,18 @@ export function PublicVerification({ token }: { token: string }) {
         {loading ? (
           <p role="status">{tr("Checking the academy register…")}</p>
         ) : error ? (
-          <p role="alert" className="rounded-xl bg-red-50 p-5 text-red-800">
-            {tr("Verification is unavailable:")} {tr(error)}
-          </p>
+          <div role="alert" className="rounded-xl bg-red-50 p-5 text-red-800">
+            <p>
+              {tr("Verification is unavailable:")} {tr(error)}
+            </p>
+            <Button
+              className="mt-4"
+              variant="outline"
+              onClick={() => setRetry((value) => value + 1)}
+            >
+              {tr("Retry")}
+            </Button>
+          </div>
         ) : !certificate ? (
           <section className="rounded-2xl bg-white p-8">
             <h1 className="font-serif text-3xl">{tr("Certificate not found")}</h1>

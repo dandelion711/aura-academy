@@ -1,6 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { CertificatePortal } from "@/components/certificates/CertificatePortal";
 export const Route = createFileRoute("/certificates")({
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { tab?: "progress" | "certificates" | "requests" | "templates"; cohort?: string } => ({
+    tab: ["progress", "certificates", "requests", "templates"].includes(String(search.tab))
+      ? (search.tab as "progress" | "certificates" | "requests" | "templates")
+      : undefined,
+    cohort:
+      typeof search.cohort === "string" && search.cohort.length <= 80 ? search.cohort : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Certificate portal — Aura Academy" },

@@ -13,6 +13,7 @@ export function ExpandableDataSection({
   emptyLabel = "No records yet",
   renderContent,
   className = "",
+  defaultOpen = false,
 }: {
   title: string;
   description?: string;
@@ -22,10 +23,11 @@ export function ExpandableDataSection({
   emptyLabel?: string;
   renderContent: (visibleCount: number) => ReactNode;
   className?: string;
+  defaultOpen?: boolean;
 }) {
   const { tr } = usePortalI18n();
 
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [visibleCount, setVisibleCount] = useState(initialCount);
   const shown = Math.min(visibleCount, total);
 

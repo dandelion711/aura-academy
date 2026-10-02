@@ -23,7 +23,7 @@ export function useNavigationIndicator(
         (context) => {
           let initialized = false;
           const reduced = Boolean(context.conditions?.reduced);
-          const duration = 0.38;
+          const duration = 0.22;
           // Record transforms before direct setters so context cleanup restores the CSS.
           if (reduced) gsap.set(indicator, { [axis]: 0, ...(axis === "y" ? { scaleY: 1 } : {}) });
           const setPosition = gsap.quickSetter(indicator, axis, "px");

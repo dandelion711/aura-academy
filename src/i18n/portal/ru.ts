@@ -1,5 +1,24 @@
 import type { PortalCatalog } from "../portal-messages.ts";
 const messages = {
+  "Skip to content": "Перейти к содержимому",
+  "Search courses": "Поиск курсов",
+  "Search courses…": "Поиск курсов…",
+  "Search serial or certificate…": "Поиск по номеру или названию сертификата…",
+  "Final course score": "Итоговая оценка за курс",
+  "{value0} of 3 components graded": "Оценено компонентов: {value0} из 3",
+  "Record not shared": "Материалы не опубликованы",
+  "Assessments complete. Your certificate will appear here when the academy issues it.":
+    "Оценивание завершено. Сертификат появится здесь, когда академия его выдаст.",
+  "Selected class": "Выбранная группа",
+  "Show all courses": "Показать все курсы",
+  "No course records yet. The academy will add your enrolled courses here.":
+    "Записей о курсах пока нет. Академия добавит сюда курсы, на которые вы записаны.",
+  "No certificates match your search.": "По вашему запросу сертификатов не найдено.",
+  "No certificates issued yet. The academy issues certificates after reviewing your completed assessments.":
+    "Сертификаты пока не выданы. Академия выдаёт их после проверки завершённых оцениваний.",
+  "Clear search": "Очистить поиск",
+  "View course progress": "Посмотреть прогресс по курсу",
+
   "Certificates without a class": "Сертификаты без группы",
   "These certificates are kept separately because they have no class assignment.":
     "Эти сертификаты хранятся отдельно, поскольку они не привязаны к группе.",

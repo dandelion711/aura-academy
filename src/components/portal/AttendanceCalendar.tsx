@@ -24,31 +24,31 @@ export type CalendarAttendanceEntry = {
 const statusTone: Record<CalendarAttendanceStatus, string> = {
   scheduled: "border border-sky-200 bg-sky-50 text-sky-700",
   cancelled: "bg-slate-500 text-white",
-  present: "bg-emerald-500 text-white",
-  late: "bg-amber-400 text-white",
-  absent: "bg-red-500 text-white",
-  excused: "bg-sky-500 text-white",
-  complete: "bg-emerald-500 text-white",
-  incomplete: "bg-amber-400 text-white",
-  neutral: "bg-slate-400 text-white",
-  covered: "bg-emerald-500 text-white",
-  partial: "bg-amber-400 text-white",
-  uncovered: "bg-slate-400 text-white",
+  present: "bg-emerald-100 text-emerald-900",
+  late: "bg-amber-100 text-amber-900",
+  absent: "bg-red-100 text-red-900",
+  excused: "bg-sky-100 text-sky-900",
+  complete: "bg-emerald-100 text-emerald-900",
+  incomplete: "bg-amber-100 text-amber-900",
+  neutral: "bg-slate-100 text-slate-700",
+  covered: "bg-emerald-100 text-emerald-900",
+  partial: "bg-amber-100 text-amber-900",
+  uncovered: "bg-slate-100 text-slate-700",
 };
 
-const statusDot: Record<CalendarAttendanceStatus, string> = {
-  scheduled: "bg-sky-200",
-  cancelled: "bg-slate-500",
-  present: "bg-emerald-500",
-  late: "bg-amber-400",
-  absent: "bg-red-500",
-  excused: "bg-sky-500",
-  complete: "bg-emerald-500",
-  incomplete: "bg-amber-400",
-  neutral: "bg-slate-400",
-  covered: "bg-emerald-500",
-  partial: "bg-amber-400",
-  uncovered: "bg-slate-400",
+const statusMark: Record<CalendarAttendanceStatus, string> = {
+  present: "✓",
+  complete: "✓",
+  covered: "✓",
+  late: "!",
+  incomplete: "!",
+  partial: "!",
+  absent: "×",
+  cancelled: "×",
+  excused: "–",
+  neutral: "–",
+  uncovered: "–",
+  scheduled: "○",
 };
 
 function dateKey(date: Date) {
@@ -128,7 +128,7 @@ export function AttendanceCalendar({
           : (["complete", "incomplete", "scheduled"] as CalendarAttendanceStatus[]);
 
   return (
-    <div>
+    <div className="portal-calendar">
       <div className="mb-5 flex items-center justify-between">
         <button
           type="button"
@@ -150,7 +150,7 @@ export function AttendanceCalendar({
           <ChevronRight className="h-4 w-4" />
         </button>
       </div>
-      <div className="grid grid-cols-7 gap-1.5 text-center">
+      <div className="-mx-2 grid grid-cols-7 gap-x-1 gap-y-2 text-center">
         {[tr("Mon"), tr("Tue"), tr("Wed"), tr("Thu"), tr("Fri"), tr("Sat"), tr("Sun")].map(
           (day) => (
             <span key={day} className="pb-2 text-[10px] font-semibold uppercase text-slate-400">
@@ -175,20 +175,23 @@ export function AttendanceCalendar({
               onClick={() => onDateSelect?.(key)}
               aria-label={`${day.toLocaleDateString(intlLocale, { day: "numeric", month: "long", year: "numeric" })}${dayEntries.length ? ` · ${dayEntries.map((entry) => entry.label ?? tr(entry.status)).join(" · ")}` : ""}`}
               title={dayEntries.map((entry) => entry.label ?? tr(entry.status)).join(" · ")}
-              className={`relative mx-auto flex h-9 w-9 items-center justify-center rounded-xl text-xs transition ${
-                primary
-                  ? `${statusTone[primary.status]} shadow-sm hover:-translate-y-0.5 ${selectedDate === key ? "ring-2 ring-[#173c5a] ring-offset-2" : ""}`
-                  : inMonth
-                    ? "text-slate-600"
-                    : "text-slate-300"
-              }`}
+              aria-pressed={dayEntries.length ? selectedDate === key : undefined}
+              className="portal-calendar-day mx-auto flex h-11 w-full max-w-11 min-w-0 items-center justify-center rounded-xl text-xs"
             >
-              {day.getDate()}
-              {dayEntries.length > 1 && (
-                <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full border border-white bg-[#173c5a] px-0.5 text-[8px] text-white">
-                  {dayEntries.length}
+              <span
+                className={`flex h-10 w-full max-w-10 flex-col items-center justify-center gap-0.5 rounded-xl transition-colors ${
+                  primary
+                    ? `${statusTone[primary.status]} shadow-sm ${selectedDate === key ? "ring-2 ring-inset ring-[#173c5a]" : ""}`
+                    : inMonth
+                      ? "text-slate-600"
+                      : "text-slate-300"
+                }`}
+              >
+                <span className="leading-4">{day.getDate()}</span>
+                <span aria-hidden="true" className="h-3 text-[11px] font-semibold leading-3">
+                  {primary ? statusMark[primary.status] : null}
                 </span>
-              )}
+              </span>
             </button>
           );
         })}
@@ -199,7 +202,12 @@ export function AttendanceCalendar({
             key={status}
             className="flex items-center gap-2 text-[11px] capitalize text-slate-500"
           >
-            <span className={`h-2 w-2 rounded-full ${statusDot[status]}`} />
+            <span
+              aria-hidden="true"
+              className={`flex h-4 w-4 items-center justify-center rounded text-[11px] font-semibold ${statusTone[status]}`}
+            >
+              {statusMark[status]}
+            </span>
             {status === "incomplete"
               ? mode === "homework"
                 ? tr("Exceptions")
