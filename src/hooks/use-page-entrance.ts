@@ -17,7 +17,10 @@ export function usePageEntrance(
         const marked = Array.from(root.querySelectorAll<HTMLElement>("[data-motion-enter]")).filter(
           (item) => {
             const owner = item.closest("[data-motion-scope]");
-            return !owner || owner === root;
+            const animatedParent = item.parentElement?.closest("[data-motion-enter]");
+            return (
+              (!owner || owner === root) && (!animatedParent || !root.contains(animatedParent))
+            );
           },
         );
         const items = Array.from(

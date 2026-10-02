@@ -237,7 +237,7 @@
 
 /* Learning workspace: quiet content surfaces, blue navigation, one lesson focal point. */
 .learning-workspace {
-  --portal-muted: #526176;
+  --portal-muted: #45556c;
   --portal-focus: #075985;
   --portal-line: #dde5ed;
   --portal-accent: #173c5a;
@@ -554,14 +554,6 @@
 :is(.student-workspace, .certificate-portal, .certificate-public)
   :is(.text-slate-400, .text-slate-500) {
   color: var(--portal-muted);
-}
-
-.student-workspace .portal-card {
-  background: #fff;
-  border-color: #e2e8f0;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  box-shadow: 0 8px 28px rgba(39, 62, 82, 0.05);
 }
 
 .certificate-portal :is(.certificate-summary, .certificate-record, .certificate-verification) {
