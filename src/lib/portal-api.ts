@@ -1,5 +1,6 @@
 import { labels, safeUrl, type Assessment } from "./certificates/domain";
 import { allRows } from "./pagination";
+import { portalRequestError } from "./request-error";
 import { dateInZone, settingsOn, type ScheduleSeries } from "./schedule";
 import { mapBillingAccount, type BillingAccountRow, type LessonCoverage } from "./billing";
 import { isMissingSchema, notificationErrorMessage } from "./notification-schema";
@@ -745,18 +746,19 @@ export async function loadStaffData(teachingOnly = false) {
             .order("teacher_id"),
         ),
   ]);
-  const error =
-    classResponse.error ??
-    studentResponse.error ??
-    teacherResponse.error ??
-    attendanceResponse.error ??
-    classworkResponse.error ??
-    teacherPaymentResponse.error ??
-    teacherRateResponse.error ??
-    homeworkResponse.error ??
-    announcementResponse.error ??
-    earningResponse.error;
-  if (error) throw error;
+  const failure = [
+    ["Cohorts", classResponse.error],
+    ["Students", studentResponse.error],
+    ["Teachers", teacherResponse.error],
+    ["Attendance", attendanceResponse.error],
+    ["Classwork", classworkResponse.error],
+    ["Teacher payments", teacherPaymentResponse.error],
+    ["Teacher rates", teacherRateResponse.error],
+    ["Homework", homeworkResponse.error],
+    ["Announcements", announcementResponse.error],
+    ["Teacher earnings", earningResponse.error],
+  ].find(([, error]) => error);
+  if (failure) throw portalRequestError(failure[1], failure[0] as string);
 
   const classRows = (classResponse.data ?? []) as unknown as ClassRow[];
   const studentRows = (studentResponse.data ?? []) as unknown as StudentRow[];
@@ -1004,17 +1006,18 @@ export async function loadStudentData(
       .eq("student_id", studentId)
       .order("issued_at", { ascending: false }),
   ]);
-  const error =
-    classResponse.error ??
-    lessonResponse.error ??
-    attendanceResponse.error ??
-    homeworkResponse.error ??
-    performanceResponse.error ??
-    announcementResponse.error ??
-    billingResponse.error ??
-    examResponse.error ??
-    certificateResponse.error;
-  if (error) throw error;
+  const failure = [
+    ["Cohorts", classResponse.error],
+    ["Lessons", lessonResponse.error],
+    ["Attendance", attendanceResponse.error],
+    ["Homework", homeworkResponse.error],
+    ["Monthly reports", performanceResponse.error],
+    ["Announcements", announcementResponse.error],
+    ["Billing", billingResponse.error],
+    ["Assessments", examResponse.error],
+    ["Certificates", certificateResponse.error],
+  ].find(([, error]) => error);
+  if (failure) throw portalRequestError(failure[1], failure[0] as string);
 
   const classes = mapClassRows((classResponse.data ?? []) as unknown as ClassRow[]);
   const attendanceRows = (attendanceResponse.data ?? []) as unknown as AttendanceRegisterRow[];

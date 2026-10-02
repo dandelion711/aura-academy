@@ -1,4 +1,6 @@
 const messages = {
+  "Could not refresh. Previously loaded information is still available.":
+    "Could not refresh. Previously loaded information is still available.",
   "Skip to content": "Skip to content",
   "Search courses": "Search courses",
   "Search courses…": "Search courses…",

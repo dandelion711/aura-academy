@@ -298,14 +298,6 @@
   box-shadow: 0 3px 10px rgba(23, 60, 90, 0.04);
 }
 
-.portal-nav-dot {
-  width: 5px;
-  height: 5px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: #2575a0;
-}
-
 .learning-workspace .portal-card {
   position: relative;
   min-width: 0;
@@ -346,9 +338,10 @@
   display: none;
 }
 
-.learning-workspace .portal-next-lesson {
+.learning-workspace .portal-next-lesson,
+.learning-workspace .portal-next-lesson:hover {
   border-color: #173c5a;
-  background: #173c5a;
+  background: radial-gradient(ellipse at 100% 0%, #2c5b7b 0, transparent 65%), #173c5a;
   box-shadow: 0 10px 26px rgba(23, 60, 90, 0.12);
 }
 
@@ -363,6 +356,117 @@
 
 .student-overview-heading .portal-page-heading {
   margin-bottom: 0;
+}
+
+/* The workspace width, rather than the viewport, determines the dashboard density. */
+.student-workspace .portal-main {
+  container-type: inline-size;
+}
+
+.student-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: stretch;
+}
+
+.student-overview-grid :is(.portal-next-lesson, .portal-performance-tile, .portal-support-tile) {
+  grid-column: span 2;
+}
+
+.student-overview-grid > .portal-card {
+  padding: 24px;
+}
+
+.portal-tile-icon {
+  display: inline-flex;
+  width: 38px;
+  height: 38px;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 12px;
+}
+
+.portal-performance-row {
+  border-radius: 10px;
+  transition:
+    color 160ms ease,
+    background-color 160ms ease;
+}
+
+.portal-performance-row:hover {
+  background: #f3f7fb;
+}
+
+.portal-support-tile {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.portal-support-copy {
+  min-width: 0;
+  padding-right: 12px;
+}
+
+.portal-support-copy > p:first-child {
+  margin-top: 0;
+}
+
+.portal-support-copy > p:last-child {
+  margin-top: 8px;
+  line-height: 1.6;
+}
+
+@container (min-width: 520px) {
+  .student-overview-grid .portal-support-tile {
+    grid-column: span 1;
+  }
+}
+
+@container (min-width: 520px) and (max-width: 779px) {
+  .portal-next-lesson.has-lesson > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    row-gap: 24px;
+    min-height: 220px;
+  }
+
+  .portal-next-lesson.has-lesson .portal-lesson-date {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    justify-content: center;
+    margin: 0;
+  }
+}
+
+@container (max-width: 519px) {
+  .student-overview-grid {
+    gap: 12px;
+  }
+
+  .student-overview-grid > .portal-card {
+    padding: 20px;
+  }
+
+  .portal-next-lesson > div {
+    min-height: 260px;
+  }
+}
+
+@container (min-width: 780px) {
+  .student-overview-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .student-overview-grid .portal-next-lesson.has-lesson {
+    grid-row: span 2;
+  }
+
+  .student-overview-grid .portal-support-tile {
+    grid-column: span 2;
+  }
 }
 
 .learning-workspace :is(.text-slate-400, .text-slate-500) {
@@ -625,6 +729,30 @@
   transform: translateY(0);
 }
 
+/* Radix portals live outside .learning-workspace; selection colors must travel
+   with the popup rather than depending on the page's ancestor styles. */
+.ui-popup-surface {
+  --accent: #eaf2f8;
+  --accent-foreground: #173c5a;
+  --muted-foreground: #45556c;
+}
+
+.dark .ui-popup-surface {
+  --accent: #293f53;
+  --accent-foreground: #f0f6fc;
+  --muted-foreground: #bccbda;
+}
+
+.notification-menu {
+  display: flex;
+  flex-direction: column;
+  max-height: min(640px, var(--radix-dropdown-menu-content-available-height));
+}
+
+.notification-menu > :not(.overflow-y-auto) {
+  flex-shrink: 0;
+}
+
 @media (max-width: 359px) {
   .student-workspace header img {
     width: 48px;
@@ -661,7 +789,8 @@
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .learning-workspace .portal-next-lesson {
+  .learning-workspace .portal-next-lesson,
+  .learning-workspace .portal-next-lesson:hover {
     background: #173c5a;
     border-color: #173c5a;
   }
@@ -674,15 +803,51 @@
 
   .learning-workspace
     :is(.portal-card-hover, .portal-card-arrow, .portal-metric-action .portal-card) {
-    transition: none;
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease,
+      box-shadow 140ms ease;
   }
 
   .learning-workspace :is(.portal-card-hover:hover, .portal-metric-action:hover .portal-card) {
     transform: none;
+    translate: none;
   }
 
   .learning-workspace .portal-card-hover:hover .portal-card-arrow {
     translate: none;
+  }
+
+  .learning-workspace .group:hover > .lucide-chevron-right {
+    translate: none;
+  }
+
+  /* Sheets are portalled outside the workspace. Keep their enter/exit lifecycle,
+     replacing the full-screen slide with a short fade in both directions. */
+  :is(.ui-sheet-motion, .ui-popup-motion)[data-state="open"] {
+    animation: portal-sheet-in 140ms ease-out;
+  }
+
+  :is(.ui-sheet-motion, .ui-popup-motion)[data-state="closed"] {
+    animation: portal-sheet-out 140ms ease-in;
+  }
+}
+
+@keyframes portal-sheet-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes portal-sheet-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
   }
 }
 

@@ -92,7 +92,6 @@ function PortalNavigation({
           >
             <Icon aria-hidden="true" className="h-[18px] w-[18px] shrink-0" strokeWidth={1.8} />
             <span className="min-w-0 flex-1 text-left">{tr(item.label)}</span>
-            {active === item.id && <span aria-hidden="true" className="portal-nav-dot" />}
           </button>
         );
       })}

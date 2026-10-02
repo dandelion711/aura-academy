@@ -45,6 +45,8 @@ import { AttendanceCalendar } from "./AttendanceCalendar";
 import { StudentHomeworkHistory } from "./HomeworkTracker";
 import { ExpandableDataSection } from "./ExpandableDataSection";
 import { StatusMixChart } from "./StatusMixChart";
+import { BackgroundRefreshNotice } from "./BackgroundRefreshNotice";
+import { portalRequestError } from "@/lib/request-error";
 import { cohortPerformance, performanceClasses } from "@/lib/performance";
 import { weightedAttendanceRate } from "@/lib/student-performance";
 import { studentOverviewData } from "@/lib/student-overview";
@@ -214,13 +216,13 @@ function StudentOverview({
         </div>
       </div>
 
-      <div className="student-overview-grid grid auto-rows-[minmax(160px,auto)] grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="student-overview-grid">
         <Tile
           onClick={() => navigate("attendance")}
-          className={`portal-next-lesson relative overflow-hidden !bg-[#173c5a] text-white md:col-span-2 ${nextLesson ? "xl:row-span-2" : ""}`}
+          className={`portal-next-lesson relative overflow-hidden text-white ${nextLesson ? "has-lesson" : ""}`}
         >
           <div
-            className={`relative flex h-full flex-col ${nextLesson ? "min-h-[300px] xl:min-h-[340px]" : "min-h-[210px]"}`}
+            className={`relative flex h-full flex-col ${nextLesson ? "min-h-[300px]" : "min-h-[210px]"}`}
           >
             <div className="flex items-start justify-between">
               <div>
@@ -289,7 +291,9 @@ function StudentOverview({
         </Tile>
 
         <Tile onClick={() => navigate("assignments")}>
-          <BookOpenCheck className="h-5 w-5 text-violet-700" />
+          <span className="portal-tile-icon bg-violet-50 text-violet-700">
+            <BookOpenCheck className="h-5 w-5" />
+          </span>
           <p className="mt-7 text-sm font-semibold text-slate-800">{tr("Homework")}</p>
           <p className="mt-1 text-xs text-slate-400">
             {count("records", data.homeworkRecords.length)}
@@ -302,7 +306,9 @@ function StudentOverview({
         </Tile>
 
         <Tile onClick={() => navigate("attendance")}>
-          <CheckCircle2 className="h-5 w-5 text-emerald-700" />
+          <span className="portal-tile-icon bg-emerald-50 text-emerald-700">
+            <CheckCircle2 className="h-5 w-5" />
+          </span>
           <p className="mt-7 text-4xl font-light tracking-tight text-slate-900">
             {attendance === null ? "—" : `${attendance}%`}
           </p>
@@ -320,7 +326,7 @@ function StudentOverview({
           )}
         </Tile>
 
-        <Tile className="md:col-span-2 xl:col-span-2">
+        <Tile className="portal-performance-tile">
           <p className="text-sm font-semibold text-slate-800">{tr("Your performance")}</p>
           <div className="mt-4 divide-y divide-slate-100">
             {performanceCohorts.map((cohort) => {
@@ -330,14 +336,15 @@ function StudentOverview({
                   key={cohort.id}
                   type="button"
                   onClick={() => open({ view: "performance", cohort: cohort.id })}
-                  className="flex w-full items-center justify-between gap-4 py-3 text-left hover:text-sky-700"
+                  className="portal-performance-row flex w-full items-center justify-between gap-4 py-3 text-left hover:text-sky-700"
                 >
                   <span className="min-w-0">
                     <span className="block text-sm font-medium">{cohort.name}</span>
                     <span className="text-xs text-slate-500">{tr(cohort.status)}</span>
                   </span>
-                  <span className="shrink-0 text-lg font-semibold">
+                  <span className="flex shrink-0 items-center gap-3 text-lg font-semibold tabular-nums">
                     {score.overall === null ? "—" : `${score.overall}%`}
+                    <ChevronRight aria-hidden="true" className="h-4 w-4 text-slate-400" />
                   </span>
                 </button>
               );
@@ -348,50 +355,58 @@ function StudentOverview({
           </div>
         </Tile>
 
-        <Tile onClick={() => navigate("announcements")} className="md:col-span-1 xl:col-span-2">
-          <Megaphone className="h-5 w-5 text-orange-700" />
-          <p className="mt-5 text-sm font-semibold text-slate-800">
-            {latestAnnouncement?.title ?? tr("No announcements yet")}
-          </p>
-          <p className="mt-2 line-clamp-2 text-xs leading-5 text-slate-500">
-            {latestAnnouncement?.body ?? tr("New academy updates will appear here.")}
-          </p>
-          {latestAnnouncement && (
-            <p className="mt-4 text-[11px] font-medium text-sky-700">
-              {tr("From")} {latestAnnouncement.author}
+        <Tile onClick={() => navigate("announcements")} className="portal-support-tile">
+          <span className="portal-tile-icon bg-orange-50 text-orange-700">
+            <Megaphone className="h-5 w-5" />
+          </span>
+          <div className="portal-support-copy">
+            <p className="mt-5 text-sm font-semibold text-slate-800">
+              {latestAnnouncement?.title ?? tr("No announcements yet")}
             </p>
-          )}
+            <p className="mt-2 line-clamp-2 text-xs leading-5 text-slate-500">
+              {latestAnnouncement?.body ?? tr("New academy updates will appear here.")}
+            </p>
+            {latestAnnouncement && (
+              <p className="mt-4 text-[11px] font-medium text-sky-700">
+                {tr("From")} {latestAnnouncement.author}
+              </p>
+            )}
+          </div>
         </Tile>
 
-        <Tile onClick={() => navigate("billing")} className="md:col-span-1 xl:col-span-2">
-          <WalletCards className="h-5 w-5 text-sky-700" />
-          <p className="mt-7 text-sm text-slate-500">
-            {data.courses ? tr("Your tuition accounts") : tr("Lessons covered through")}
-          </p>
-          <p className="mt-1 font-serif text-2xl text-slate-900">
-            {data.courses
-              ? count("accounts", data.courses.balances.length)
-              : data.billings.length > 1
-                ? count("accounts", data.billings.length)
-                : billing?.paidThrough
-                  ? formatDate(intlLocale, billing.paidThrough, { month: "long", day: "numeric" })
-                  : tr("Not set")}
-          </p>
-          <p className="mt-4 text-xs text-slate-400">
-            {data.courses
-              ? tr("View balances, covered tuition, and payment history")
-              : billing
-                ? tr("{value0} / lesson · {value1}% discount", {
-                    value0: formatManualPrice(
-                      { amount: billing.discountedLessonPrice, currency: billing.currency },
-                      intlLocale,
-                    ),
-                    value1: billing.discountPercent,
-                  })
+        <Tile onClick={() => navigate("billing")} className="portal-support-tile">
+          <span className="portal-tile-icon bg-sky-50 text-sky-700">
+            <WalletCards className="h-5 w-5" />
+          </span>
+          <div className="portal-support-copy">
+            <p className="mt-7 text-sm text-slate-500">
+              {data.courses ? tr("Your tuition accounts") : tr("Lessons covered through")}
+            </p>
+            <p className="mt-1 font-serif text-2xl text-slate-900">
+              {data.courses
+                ? count("accounts", data.courses.balances.length)
                 : data.billings.length > 1
-                  ? tr("View prices and covered lessons by class")
-                  : tr("Billing terms are not configured")}
-          </p>
+                  ? count("accounts", data.billings.length)
+                  : billing?.paidThrough
+                    ? formatDate(intlLocale, billing.paidThrough, { month: "long", day: "numeric" })
+                    : tr("Not set")}
+            </p>
+            <p className="mt-4 text-xs text-slate-400">
+              {data.courses
+                ? tr("View balances, covered tuition, and payment history")
+                : billing
+                  ? tr("{value0} / lesson · {value1}% discount", {
+                      value0: formatManualPrice(
+                        { amount: billing.discountedLessonPrice, currency: billing.currency },
+                        intlLocale,
+                      ),
+                      value1: billing.discountPercent,
+                    })
+                  : data.billings.length > 1
+                    ? tr("View prices and covered lessons by class")
+                    : tr("Billing terms are not configured")}
+            </p>
+          </div>
         </Tile>
       </div>
     </>
@@ -1073,8 +1088,9 @@ export function StudentPortal() {
   const { tr } = usePortalI18n();
 
   const { user, demoMode } = useAuth();
+  const userId = user?.id;
   const { active, setActive } = usePortalLocation();
-  const { refreshVersion } = useNotifications();
+  const { dataVersion } = useNotifications();
   const [data, setData] = useState<StudentPortalData | null>(() =>
     demoMode && user ? previewData(user.id) : null,
   );
@@ -1087,22 +1103,23 @@ export function StudentPortal() {
   }, [active, setActive]);
 
   useEffect(() => {
-    if (!user || demoMode) return;
+    if (!userId || demoMode) return;
     let alive = true;
     setError("");
-    Promise.all([loadStudentData(user.id, true), loadCourses()])
+    Promise.all([loadStudentData(userId, true), loadCourses()])
       .then(([result, snapshot]) => {
-        if (alive && result) setData(integrateStudent(result, snapshot, user.id));
+        if (alive && result) setData(integrateStudent(result, snapshot, userId));
       })
-      .catch(
-        (caught) =>
-          alive &&
-          setError(caught instanceof Error ? caught.message : "Could not load portal data"),
-      );
+      .catch((caught) => {
+        if (!alive) return;
+        const failure = portalRequestError(caught, "Student portal");
+        console.error("Portal data refresh failed", failure);
+        setError(failure.message);
+      });
     return () => {
       alive = false;
     };
-  }, [demoMode, user, refreshVersion, active, retry]);
+  }, [demoMode, userId, dataVersion, active, retry]);
 
   const content = useMemo(() => {
     if (!data) return null;
@@ -1123,7 +1140,10 @@ export function StudentPortal() {
       nav={nav}
       motionKey={data ? "ready" : "loading"}
     >
-      {error ? (
+      {error && data && (
+        <BackgroundRefreshNotice error={error} onRetry={() => setRetry((value) => value + 1)} />
+      )}
+      {error && !data ? (
         <Tile>
           <p role="alert" className="text-sm font-semibold text-red-700">
             {tr("Portal data could not be loaded")}

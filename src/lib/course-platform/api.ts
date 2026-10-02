@@ -1,4 +1,6 @@
 import { supabase, canUseSupabase } from "../supabase";
+import { portalRequestError } from "../request-error";
+import { authenticatedRead } from "../authenticated-read";
 import type { State, Command, AccountSummary, preview } from "./domain";
 export type Review = Omit<ReturnType<typeof preview>, "next"> & { token: string };
 async function call(body: Record<string, unknown>) {
@@ -20,9 +22,12 @@ async function call(body: Record<string, unknown>) {
     } catch {
       /* Preserve transport error. */
     }
-    throw new Error(message);
+    throw portalRequestError(
+      { message, code: error.context?.status ? `HTTP ${error.context.status}` : undefined },
+      "Courses",
+    );
   }
-  if (data?.error) throw new Error(data.error);
+  if (data?.error) throw portalRequestError(data.error, "Courses");
   return data;
 }
 export type CoursePortalSnapshot = {
@@ -34,8 +39,44 @@ export type CoursePortalSnapshot = {
   identities: Record<string, string>;
   meetingUrls?: Record<string, string>;
 };
+let sessionRecovery: Promise<void> | null = null;
 export async function loadCourses(): Promise<CoursePortalSnapshot> {
-  return call({ action: "load" });
+  return authenticatedRead(
+    () => call({ action: "load" }),
+    () => {
+      // Concurrent readers share recovery; only an explicitly rejected session
+      // is cleared. Transient failures retain the loaded workspace.
+      sessionRecovery ??= supabase!.auth
+        .getSession()
+        .then(async ({ data: previous }) => {
+          const { error, data } = await supabase!.auth.refreshSession();
+          if (error) {
+            if (
+              [
+                "refresh_token_not_found",
+                "refresh_token_already_used",
+                "session_not_found",
+                "session_expired",
+              ].includes(error.code ?? "")
+            ) {
+              const { data: current } = await supabase!.auth.getSession();
+              // A failed recovery for an old account must not sign out a new one.
+              if (
+                previous.session &&
+                current.session?.access_token === previous.session.access_token
+              )
+                await supabase!.auth.signOut({ scope: "local" });
+            }
+            throw portalRequestError(error, "Session");
+          }
+          if (!data.session) throw portalRequestError("Sign in to continue", "Session");
+        })
+        .finally(() => {
+          sessionRecovery = null;
+        });
+      return sessionRecovery;
+    },
+  );
 }
 export async function reviewCourses(commands: Command[]): Promise<Review> {
   return call({ action: "preview", commands });

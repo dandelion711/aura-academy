@@ -1,5 +1,7 @@
 import { loadReportProgress, type ReportProgress } from "@/lib/notifications";
 import { usePortalI18n } from "@/i18n/PortalI18n";
+import { BackgroundRefreshNotice } from "./BackgroundRefreshNotice";
+import { portalRequestError } from "@/lib/request-error";
 import {
   applyCourses,
   loadCourses,
@@ -254,7 +256,7 @@ function Metric({
       </div>
       <p className="mt-6 text-3xl font-light text-slate-900">{value}</p>
       <p className="mt-1 text-sm text-slate-500">{tr(label)}</p>
-      <p className="mt-3 text-[11px] text-emerald-600">{note}</p>
+      <p className="mt-3 text-[11px] text-emerald-700">{note}</p>
     </Panel>
   );
   return onClick ? (
@@ -298,7 +300,7 @@ function Overview({
   const { tr, intlLocale, count, scheduleLabel } = usePortalI18n();
 
   const { user, demoMode } = useAuth();
-  const { refreshVersion: reportRefresh } = useNotifications();
+  const { dataVersion: reportRefresh } = useNotifications();
   const [reportProgress, setReportProgress] = useState<ReportProgress[]>([]);
   const [reportError, setReportError] = useState("");
   const [openAttention, setOpenAttention] = useState("");
@@ -450,7 +452,7 @@ function Overview({
         }
       />
       <Panel className="mb-5">
-        <div className="mb-4 flex items-center justify-between gap-3">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-sm font-semibold text-slate-800">{tr("Your classes")}</p>
             <p className="mt-1 text-xs text-slate-400">{tr("Nearest scheduled lessons first")}</p>
@@ -479,9 +481,12 @@ function Overview({
               type="button"
               key={item.id}
               onClick={() => openClass(item)}
-              className="group flex items-center gap-4 rounded-2xl bg-white/65 p-4 text-left transition hover:bg-white"
+              className="group flex min-w-0 items-center gap-4 rounded-2xl border border-slate-100 bg-slate-50/70 p-4 text-left transition-colors hover:border-sky-200 hover:bg-sky-50/60"
             >
-              <span className="h-12 w-2 rounded-full" style={{ backgroundColor: item.color }} />
+              <span
+                className="h-12 w-2 shrink-0 rounded-full"
+                style={{ backgroundColor: item.color }}
+              />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold text-slate-800">
                   {item.name}
@@ -507,7 +512,7 @@ function Overview({
           </div>
         )}
       </Panel>
-      <div className="grid gap-5 xl:grid-cols-[1.12fr_.88fr]">
+      <div className="grid items-start gap-5 xl:grid-cols-[1.12fr_.88fr]">
         <Panel className="!bg-[#173c5a] text-white">
           <div className="flex items-start justify-between">
             <div>
@@ -1595,13 +1600,14 @@ export function StaffPortal() {
   const { user, demoMode } = useAuth();
   const role = user?.role === "admin" ? "admin" : "teacher";
   const { active, setActive } = usePortalLocation();
-  const { refreshVersion } = useNotifications();
+  const { dataVersion } = useNotifications();
   const [dataRevision, setRefreshVersion] = useState(0);
   const [courseSnapshot, setCourseSnapshot] = useState<CoursePortalSnapshot | null>(null);
   const courseSnapshotRef = useRef<CoursePortalSnapshot | null>(null);
   const attendanceRevisionRef = useRef(0);
   const [loadError, setLoadError] = useState("");
   const [portalLoading, setPortalLoading] = useState(!demoMode);
+  const [hasLoaded, setHasLoaded] = useState(demoMode);
   const courseReview = useCourseActionReview(() => setRefreshVersion((value) => value + 1));
   const [classes, setClasses] = useState(() => (demoMode ? demoClasses : []));
   const [students, setStudents] = useState(() => (demoMode ? demoStudents : []));
@@ -1643,6 +1649,7 @@ export function StaffPortal() {
     if (demoMode) return;
     let alive = true;
     setLoadError("");
+    setPortalLoading(true);
     Promise.all([loadStaffData(role === "teacher"), loadCourses()])
       .then(([data, snapshot]) => {
         if (!alive) return;
@@ -1690,9 +1697,13 @@ export function StaffPortal() {
         setTeacherTerms(loadedTerms);
         setLessonEarnings(data.lessonEarnings);
         setAnnouncements(data.announcements);
+        setHasLoaded(true);
       })
       .catch((error) => {
-        if (alive) setLoadError(error.message);
+        if (!alive) return;
+        const failure = portalRequestError(error, "Staff portal");
+        console.error("Portal data refresh failed", failure);
+        setLoadError(failure.message);
       })
       .finally(() => {
         if (alive) setPortalLoading(false);
@@ -1700,7 +1711,7 @@ export function StaffPortal() {
     return () => {
       alive = false;
     };
-  }, [demoMode, role, user?.id, refreshVersion, dataRevision, active, selectedClassId, classTab]);
+  }, [demoMode, role, user?.id, dataVersion, dataRevision, active, selectedClassId, classTab]);
   useEffect(() => {
     if (!demoMode) return;
     const generated = createHomeworkRecords(classes, students);
@@ -2492,7 +2503,13 @@ export function StaffPortal() {
     );
   return (
     <PortalShell active={active} onNavigate={setActive} nav={nav}>
-      {loadError ? (
+      {loadError && hasLoaded && (
+        <BackgroundRefreshNotice
+          error={loadError}
+          onRetry={() => setRefreshVersion((v) => v + 1)}
+        />
+      )}
+      {loadError && !hasLoaded ? (
         <Panel>
           <p role="alert" className="text-sm text-red-700">
             {tr(loadError)}
@@ -2501,7 +2518,7 @@ export function StaffPortal() {
             {tr("Retry")}
           </Button>
         </Panel>
-      ) : portalLoading ? (
+      ) : portalLoading && !hasLoaded ? (
         <p className="py-12 text-center text-sm text-slate-500">{tr("Loading your workspace…")}</p>
       ) : (
         content

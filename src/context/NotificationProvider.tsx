@@ -10,6 +10,7 @@ import {
 import { toast } from "sonner";
 import { useAuth } from "./AuthProvider";
 import { supabase } from "@/lib/supabase";
+import { createRefreshQueue } from "@/lib/refresh-queue";
 import {
   loadNotifications,
   unreadNotificationCount,
@@ -23,6 +24,7 @@ type NotificationContext = {
   error: string;
   loading: boolean;
   refreshVersion: number;
+  dataVersion: number;
   refresh: () => Promise<void>;
   markRead: (id?: string) => Promise<void>;
 };
@@ -30,67 +32,128 @@ const Context = createContext<NotificationContext | null>(null);
 
 export function NotificationProvider({ children }: { children: ReactNode }) {
   const { user, demoMode } = useAuth();
+  return (
+    <NotificationSession
+      key={`${user?.id ?? "anonymous"}/${demoMode}`}
+      userId={user?.id}
+      demoMode={demoMode}
+    >
+      {children}
+    </NotificationSession>
+  );
+}
+
+function contentKey(items: PortalNotification[]) {
+  return JSON.stringify(
+    items.map(({ id, kind, title, body, target, created_at, resolved_at }) => [
+      id,
+      kind,
+      title,
+      body,
+      target,
+      created_at,
+      resolved_at,
+    ]),
+  );
+}
+
+function NotificationSession({
+  children,
+  userId,
+  demoMode,
+}: {
+  children: ReactNode;
+  userId?: string;
+  demoMode: boolean;
+}) {
   const [recent, setRecent] = useState<PortalNotification[]>([]);
   const [unread, setUnread] = useState(0);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [refreshVersion, setRefreshVersion] = useState(0);
-  const sequence = useRef(0);
-  const refresh = useCallback(async () => {
-    const request = ++sequence.current;
-    try {
-      const [list, count] = demoMode
-        ? [{ items: [] }, 0]
-        : await Promise.all([loadNotifications({ size: 6 }), unreadNotificationCount()]);
-      if (request !== sequence.current) return;
-      setRecent(list.items);
-      setUnread(count);
-      setError("");
-      setRefreshVersion((value) => value + 1);
-    } catch (caught) {
-      if (request === sequence.current)
-        setError(caught instanceof Error ? caught.message : "Notifications could not be loaded");
-    } finally {
-      if (request === sequence.current) setLoading(false);
-    }
-  }, [demoMode]);
+  const [dataVersion, setDataVersion] = useState(0);
+  const queueRef = useRef<ReturnType<typeof createRefreshQueue> | null>(null);
+  const refresh = useCallback(
+    () => queueRef.current?.request({ force: true }) ?? Promise.resolve(),
+    [],
+  );
   useEffect(() => {
-    const requests = sequence;
-    void refresh();
+    let previousKey: string | undefined;
+    let latest: PortalNotification[] = [];
+    const queue = createRefreshQueue(async (request) => {
+      let contentChanged = false;
+      try {
+        const [list, count] =
+          demoMode || !userId
+            ? [{ items: [] as PortalNotification[], total: 0 }, 0]
+            : await Promise.all([loadNotifications({ size: 6 }), unreadNotificationCount()]);
+        if (!request.isCurrent()) return;
+        const key = `${list.total}/${contentKey(list.items)}`;
+        contentChanged = previousKey !== undefined && key !== previousKey;
+        previousKey = key;
+        latest = list.items;
+        setRecent((current) =>
+          JSON.stringify(current) === JSON.stringify(list.items) ? current : list.items,
+        );
+        setUnread(count);
+        setError("");
+        // The full inbox can have changes outside the six-item bell preview.
+        setRefreshVersion((value) => value + 1);
+      } catch (caught) {
+        if (request.isCurrent())
+          setError(caught instanceof Error ? caught.message : "Notifications could not be loaded");
+      } finally {
+        if (request.isCurrent()) {
+          setLoading(false);
+          if (request.refreshPortal || contentChanged) setDataVersion((value) => value + 1);
+        }
+      }
+    });
+    queueRef.current = queue;
+    void queue.request();
     const onFocus = () => {
-      if (document.visibilityState === "visible") void refresh();
+      if (document.visibilityState === "visible") void queue.request({ refreshPortal: true });
     };
     window.addEventListener("focus", onFocus);
     window.addEventListener("online", onFocus);
     document.addEventListener("visibilitychange", onFocus);
     const timer = window.setInterval(onFocus, 60_000);
     const channel =
-      !demoMode && user && supabase
+      !demoMode && userId && supabase
         ? supabase
-            .channel(`inbox:${user.id}`)
+            .channel(`inbox:${userId}`)
             .on(
               "postgres_changes",
               {
                 event: "*",
                 schema: "public",
                 table: "notifications",
-                filter: `recipient_id=eq.${user.id}`,
+                filter: `recipient_id=eq.${userId}`,
               },
-              () => void refresh(),
+              (payload) => {
+                const updated = payload.new as PortalNotification;
+                const previous = latest.find((item) => item.id === updated.id);
+                const refreshPortal =
+                  payload.eventType !== "UPDATE" ||
+                  !previous ||
+                  contentKey([previous]) !== contentKey([updated]);
+                void queue.request({ refreshPortal, force: true });
+              },
             )
             .subscribe((status) => {
-              if (status === "SUBSCRIBED") void refresh();
+              if (status === "SUBSCRIBED") void queue.request();
             })
         : null;
     return () => {
-      requests.current++;
+      queue.dispose();
+      if (queueRef.current === queue) queueRef.current = null;
       window.clearInterval(timer);
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("online", onFocus);
       document.removeEventListener("visibilitychange", onFocus);
       if (channel) void supabase?.removeChannel(channel);
     };
-  }, [user, demoMode, refresh]);
+  }, [userId, demoMode]);
   const markRead = useCallback(
     async (id?: string) => {
       try {
@@ -103,7 +166,9 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     [refresh],
   );
   return (
-    <Context.Provider value={{ recent, unread, error, loading, refreshVersion, refresh, markRead }}>
+    <Context.Provider
+      value={{ recent, unread, error, loading, refreshVersion, dataVersion, refresh, markRead }}
+    >
       {children}
     </Context.Provider>
   );

@@ -8,3 +8,13 @@ export const defaultLocale: Locale = "en";
 export function isLocale(value: unknown): value is Locale {
   return typeof value === "string" && Object.hasOwn(locales, value);
 }
+
+/** Explicit choices take priority over the browser's ordered language preferences. */
+export function resolveLocalePreference(saved: unknown, languages: readonly string[]): Locale {
+  if (isLocale(saved)) return saved;
+  for (const language of languages) {
+    const base = language.toLowerCase().split("-")[0];
+    if (isLocale(base)) return base;
+  }
+  return defaultLocale;
+}

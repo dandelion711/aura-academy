@@ -1,5 +1,7 @@
 import type { PortalCatalog } from "../portal-messages.ts";
 const messages = {
+  "Could not refresh. Previously loaded information is still available.":
+    "Не удалось обновить данные. Ранее загруженная информация по-прежнему доступна.",
   "Skip to content": "Перейти к содержимому",
   "Search courses": "Поиск курсов",
   "Search courses…": "Поиск курсов…",

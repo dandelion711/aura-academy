@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { translations, type Translation } from "./translations";
-import { defaultLocale, isLocale, type Locale } from "./locales";
+import { defaultLocale, resolveLocalePreference, type Locale } from "./locales";
 
 type I18nContextValue = {
   locale: Locale;
@@ -16,12 +16,14 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(defaultLocale);
 
   useEffect(() => {
+    let saved: string | null = null;
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (isLocale(saved)) setLocaleState(saved);
+      saved = localStorage.getItem(STORAGE_KEY);
     } catch {
-      /* ignore */
+      /* Browser language detection still works when storage is unavailable. */
     }
+    const languages = navigator.languages?.length ? navigator.languages : [navigator.language];
+    setLocaleState(resolveLocalePreference(saved, languages));
   }, []);
 
   const setLocale = (l: Locale) => {

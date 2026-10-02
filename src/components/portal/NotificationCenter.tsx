@@ -1,5 +1,6 @@
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { NotificationOperations } from "./MonthlyEvaluations";
+import { BackgroundRefreshNotice } from "./BackgroundRefreshNotice";
 import { useEffect, useState } from "react";
 import { Bell, CheckCheck, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -30,8 +31,8 @@ function NotificationSummary({ item }: { item: PortalNotification }) {
       />
       <span className="min-w-0">
         <span className="block text-sm font-semibold">{item.title}</span>
-        <span className="mt-1 block text-xs leading-5 text-slate-500">{item.body}</span>
-        <span className="mt-2 block text-[11px] text-slate-400">
+        <span className="mt-1 block text-xs leading-5 text-muted-foreground">{item.body}</span>
+        <span className="mt-2 block text-[11px] leading-5 text-muted-foreground">
           {new Date(item.created_at).toLocaleString(intlLocale)} ·{" "}
           {tr(notificationLabels[item.kind])}
           {item.resolved_at ? tr(" · Resolved") : item.read_at ? tr(" · Read") : tr(" · Unread")}
@@ -76,7 +77,10 @@ export function NotificationBell() {
           )}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-[min(380px,calc(100vw-24px))] rounded-2xl p-2">
+      <DropdownMenuContent
+        align="end"
+        className="notification-menu w-[min(380px,calc(100vw-24px))] rounded-2xl p-2"
+      >
         <DropdownMenuLabel className="flex justify-between">
           {tr("Notifications")}{" "}
           <span className="text-xs text-sky-700" aria-live="polite">
@@ -84,31 +88,36 @@ export function NotificationBell() {
           </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        {error ? (
-          <div className="p-3 text-xs text-red-700">
-            {tr(error)}
-            <Button variant="ghost" onClick={() => void refresh()}>
-              {tr("Retry")}
-            </Button>
-          </div>
-        ) : loading ? (
-          <p className="p-4 text-sm">{tr("Loading…")}</p>
-        ) : !recent.length ? (
-          <p className="p-4 text-sm text-slate-500">{tr("No notifications yet.")}</p>
-        ) : (
-          recent.map((item) => (
-            <DropdownMenuItem
-              key={item.id}
-              className="items-start gap-3 rounded-xl p-3"
-              onSelect={() => {
-                open(item.target);
-                void markRead(item.id);
-              }}
-            >
-              <NotificationSummary item={item} />
-            </DropdownMenuItem>
-          ))
-        )}
+        <div className="min-h-0 overflow-y-auto overscroll-contain">
+          {error && recent.length > 0 && (
+            <BackgroundRefreshNotice error={error} onRetry={() => void refresh()} />
+          )}
+          {error && !recent.length ? (
+            <div className="p-3 text-xs text-red-700">
+              {tr(error)}
+              <Button variant="ghost" onClick={() => void refresh()}>
+                {tr("Retry")}
+              </Button>
+            </div>
+          ) : loading ? (
+            <p className="p-4 text-sm">{tr("Loading…")}</p>
+          ) : !recent.length ? (
+            <p className="p-4 text-sm text-slate-500">{tr("No notifications yet.")}</p>
+          ) : (
+            recent.map((item) => (
+              <DropdownMenuItem
+                key={item.id}
+                className="items-start gap-3 rounded-xl p-3"
+                onSelect={() => {
+                  open(item.target);
+                  void markRead(item.id);
+                }}
+              >
+                <NotificationSummary item={item} />
+              </DropdownMenuItem>
+            ))
+          )}
+        </div>
         <DropdownMenuSeparator />
         {unread > 0 && (
           <DropdownMenuItem onSelect={() => void markRead()}>
@@ -131,9 +140,15 @@ export function NotificationInbox() {
   const [kind, setKind] = useState<NotificationKind | "all">("all");
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [page, setPage] = useState(0);
-  const [data, setData] = useState<{ items: PortalNotification[]; total: number }>({
+  const queryKey = `${kind}/${unreadOnly}/${page}`;
+  const [data, setData] = useState<{
+    items: PortalNotification[];
+    total: number;
+    key: string | null;
+  }>({
     items: [],
     total: 0,
+    key: null,
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -144,10 +159,11 @@ export function NotificationInbox() {
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    setError("");
     loadNotifications({ kind: kind === "all" ? undefined : kind, unread: unreadOnly, page })
       .then((result) => {
         if (!cancelled) {
-          setData(result);
+          setData({ ...result, key: queryKey });
           if (page > 0 && page * 20 >= result.total)
             setPage(Math.max(0, Math.ceil(result.total / 20) - 1));
           setError("");
@@ -162,7 +178,7 @@ export function NotificationInbox() {
     return () => {
       cancelled = true;
     };
-  }, [kind, unreadOnly, page, refreshVersion, retry]);
+  }, [kind, unreadOnly, page, queryKey, refreshVersion, retry]);
   return (
     <>
       <NotificationOperations />
@@ -199,14 +215,17 @@ export function NotificationInbox() {
             {tr("Unread only")}
           </label>
         </div>
-        {error ? (
+        {error && data.key === queryKey && (
+          <BackgroundRefreshNotice error={error} onRetry={() => setRetry((v) => v + 1)} />
+        )}
+        {error && data.key !== queryKey ? (
           <p className="text-red-700">
             {tr(error)}
             <Button variant="ghost" onClick={() => setRetry((v) => v + 1)}>
               {tr("Retry")}
             </Button>
           </p>
-        ) : loading ? (
+        ) : data.key !== queryKey ? (
           <p className="py-8 text-slate-500">{tr("Loading notifications…")}</p>
         ) : data.items.length ? (
           <div className="divide-y">

@@ -96,6 +96,36 @@ test("a temporary first profile failure retries without authenticating twice", a
   assert.equal(h.state().user, student);
 });
 
+test("refocusing revalidates access without replacing an unchanged user object", async () => {
+  let calls = 0;
+  const h = setup({
+    loadProfile: async () => {
+      calls++;
+      return { ...student };
+    },
+  });
+  h.auth.handleEvent("INITIAL_SESSION", session());
+  await flush();
+  const original = h.state().user;
+  h.auth.handleEvent("SIGNED_IN", session());
+  await flush();
+  assert.equal(calls, 2, "profile access is still checked on refocus");
+  assert.equal(h.state().user, original, "unchanged profiles must not reload portal effects");
+});
+
+test("changed profile fields are published during session revalidation", async () => {
+  let profile = { ...student };
+  const h = setup({ loadProfile: async () => ({ ...profile }) });
+  h.auth.handleEvent("INITIAL_SESSION", session());
+  await flush();
+  const original = h.state().user;
+  profile = { ...student, name: "Updated Student", email: "updated@example.invalid" };
+  h.auth.handleEvent("TOKEN_REFRESHED", session(student.id, "new-token"));
+  await flush();
+  assert.notEqual(h.state().user, original);
+  assert.deepEqual(h.state().user, profile);
+});
+
 test("persistent temporary failure offers profile-only retry with the existing session", async () => {
   let failing = true;
   const h = setup({

@@ -33,7 +33,7 @@ export function LanguageSwitcher() {
             className="flex items-center justify-between"
           >
             <span>{o.label}</span>
-            {locale === o.value && <Check className="h-3.5 w-3.5 text-accent" />}
+            {locale === o.value && <Check className="h-3.5 w-3.5 text-current" />}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

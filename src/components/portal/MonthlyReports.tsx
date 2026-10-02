@@ -8,6 +8,7 @@ import { useNotifications } from "@/context/NotificationProvider";
 import { usePortalLocation } from "@/hooks/use-portal-location";
 import { latestPerformanceReports } from "@/lib/performance";
 import type { MonthlyReportVersion } from "@/lib/notifications";
+import { BackgroundRefreshNotice } from "./BackgroundRefreshNotice";
 
 export function MonthlyReports({
   classId,
@@ -166,19 +167,26 @@ export function ReportContent({ report }: { report: MonthlyReportVersion }) {
 
 type Detail = { title: string; meta: string; body: string } | { report: MonthlyReportVersion };
 export function PortalRecordDetail() {
+  const { location } = usePortalLocation();
+  return (
+    <RecordDetail key={JSON.stringify([location.report, location.lesson, location.announcement])} />
+  );
+}
+
+function RecordDetail() {
   const { tr, intlLocale } = usePortalI18n();
 
   const { location, open } = usePortalLocation();
-  const { refreshVersion } = useNotifications();
+  const { dataVersion } = useNotifications();
   const [data, setData] = useState<Detail | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [retry, setRetry] = useState(0);
   const { report, lesson, announcement } = location;
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setError("");
-    setData(null);
     const load = async (): Promise<Detail | null> => {
       if (!canUseSupabase() || !supabase) return null;
       if (report) {
@@ -238,7 +246,7 @@ export function PortalRecordDetail() {
     return () => {
       cancelled = true;
     };
-  }, [report, lesson, announcement, refreshVersion, tr, intlLocale]);
+  }, [report, lesson, announcement, dataVersion, retry, tr, intlLocale]);
   return (
     <section className="portal-card rounded-[26px] p-5 sm:p-7">
       <Button
@@ -256,10 +264,18 @@ export function PortalRecordDetail() {
         <ArrowLeft className="mr-2 h-4 w-4" />
         {tr("Back")}
       </Button>
-      {loading ? (
+      {error && data && (
+        <BackgroundRefreshNotice error={error} onRetry={() => setRetry((value) => value + 1)} />
+      )}
+      {loading && !data ? (
         <p className="py-8 text-slate-500">{tr("Loading…")}</p>
-      ) : error ? (
-        <p className="text-red-700">{tr(error)}</p>
+      ) : error && !data ? (
+        <div>
+          <p className="text-red-700">{tr(error)}</p>
+          <Button className="mt-3" onClick={() => setRetry((value) => value + 1)}>
+            {tr("Retry")}
+          </Button>
+        </div>
       ) : !data ? (
         <p className="py-8 text-slate-500">
           {tr("This record is no longer available or you no longer have access to it.")}

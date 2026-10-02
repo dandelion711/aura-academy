@@ -43,6 +43,20 @@ export function useNavigationIndicator(
           const setWidth = gsap.quickSetter(indicator, "width", "px");
 
           const reveal = gsap.to(indicator, { autoAlpha: 1, duration: 0, paused: true });
+          const selectionFade = reduced
+            ? gsap.fromTo(
+                indicator,
+                { opacity: 0.55 },
+                {
+                  opacity: 1,
+                  duration: 0.14,
+                  ease: "power1.out",
+                  paused: true,
+                  immediateRender: false,
+                },
+              )
+            : null;
+          let previousPosition = -1;
           const position = () => {
             const selected = nav.querySelector<HTMLElement>('[aria-current="page"]');
             if (!selected || !selected.offsetHeight) return;
@@ -60,7 +74,9 @@ export function useNavigationIndicator(
               move(position);
               if (resize) resize(scale);
               else setWidth(scale);
+              if (position !== previousPosition) selectionFade?.restart();
             }
+            previousPosition = position;
           };
 
           position();

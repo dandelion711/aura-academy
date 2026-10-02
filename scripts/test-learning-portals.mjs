@@ -372,16 +372,16 @@ try {
       await page.goto(`${origin}/portal?view=attendance`);
       await page.getByRole("heading", { name: "Attendance", exact: true }).waitFor();
       const upcoming = state.sessions.find((l) => l.date === tomorrow);
-      // Calendar day buttons expose the localized day through their title.
-      const days = await page
-        .locator("button[title]")
-        .evaluateAll((nodes) => nodes.map((n) => ({ title: n.title, text: n.textContent })));
-      const match = days.find((d) => d.title.includes("Speaking"));
-      assert.ok(match, "Calendar contains actual engine lessons");
+      // Select the full accessible date so decorative status marks don't affect the locator.
+      const calendarDate = (value) =>
+        new Date(value).toLocaleDateString("en-GB", {
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+          timeZone: "Asia/Dubai",
+        });
       await page
-        .locator("button[title]:enabled")
-        .filter({ hasText: new RegExp(`^${new Date(`${tomorrow}T12:00Z`).getUTCDate()}$`) })
-        .first()
+        .getByRole("button", { name: new RegExp(`^${calendarDate(`${tomorrow}T12:00Z`)} ·`) })
         .click();
       await page.getByRole("button", { name: /^late$/i }).click();
       await page.getByText("Maya Chen marked late", { exact: true }).waitFor();
@@ -394,11 +394,13 @@ try {
       await page.goto(`${origin}/portal?view=attendance`);
       await page.getByRole("heading", { name: "Attendance", exact: true }).waitFor();
       const past = state.sessions.find((l) => l.startsAt < now);
-      await page
-        .locator("button[title]")
-        .filter({ hasText: new RegExp(`^${new Date(past.startsAt).getDate()}$`) })
-        .first()
-        .click();
+      const pastDay = page.getByRole("button", {
+        name: new RegExp(`^${calendarDate(past.startsAt)} ·`),
+      });
+      // A previous-month lesson can be outside the calendar's six visible weeks.
+      if ((await pastDay.count()) === 0)
+        await page.getByRole("button", { name: "Previous month", exact: true }).click();
+      await pastDay.click();
       await page.getByRole("button", { name: /^excused$/i }).click();
       await page.getByText("Maya Chen marked excused", { exact: true }).waitFor();
       assert.equal(await page.getByRole("button", { name: "Save register" }).count(), 0);

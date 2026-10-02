@@ -72,8 +72,17 @@ export function createAuthSession(options: {
         try {
           const user = await options.loadProfile(next);
           if (!isCurrent()) return null;
-          publish({ user, loading: false, error: null, canRetry: false });
-          return user;
+          // Revalidate access, but don't invalidate the portal for identical profiles.
+          const unchanged =
+            previousUser &&
+            previousUser.id === user.id &&
+            previousUser.role === user.role &&
+            previousUser.name === user.name &&
+            previousUser.email === user.email &&
+            previousUser.initials === user.initials;
+          const currentUser = unchanged ? previousUser : user;
+          publish({ user: currentUser, loading: false, error: null, canRetry: false });
+          return currentUser;
         } catch (error) {
           if (!isCurrent()) return null;
           const retryable = !(error instanceof ProfileLoadError) || error.retryable;

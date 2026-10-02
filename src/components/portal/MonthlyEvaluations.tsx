@@ -152,7 +152,7 @@ export function PerformanceEditor({
         (assignment) => assignment.teacherId === user?.id && assignment.status === "active",
       ),
   );
-  const { refreshVersion } = useNotifications();
+  const { dataVersion: refreshVersion } = useNotifications();
   const [month, setMonth] = useState(latestCompletedSchoolMonth);
   const validMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && month <= latestCompletedSchoolMonth();
   const [selectedSubjectId, setSubjectId] = useState("");
@@ -302,7 +302,7 @@ export function NotificationOperations() {
   const { tr, intlLocale } = usePortalI18n();
 
   const { user, demoMode } = useAuth();
-  const { refreshVersion } = useNotifications();
+  const { dataVersion: refreshVersion } = useNotifications();
   const [month, setMonth] = useState(latestCompletedSchoolMonth);
   const [reports, setReports] = useState<ReportProgress[]>([]);
   const [health, setHealth] = useState<{
