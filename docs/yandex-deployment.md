@@ -4,6 +4,24 @@ Updated on 3 October 2026 using Safari and Yandex Cloud Shell.
 
 Website: <https://d5dkpu34o2hgdmqbnj79.3rspsmhh.apigw.yandexcloud.net>
 
+## Access diagnosis and restoration
+
+On 3 October, the first deployment's revision `bbal8lqrqps5svqd0fch`
+(`release-20261001-1`) was temporarily activated to compare access from China.
+The user confirmed that it opened on their phone using a VPN and identified a
+Mac proxy rule sending domains containing `yandex` directly. The October 3
+revision `bbadr73rvlg9nbk8b9gf` was then restored at the user's request and
+verified ACTIVE. Phone access to the restored release has not yet been retested.
+Database safeguards disabling course-update notifications remained applied
+throughout the comparison.
+
+Both revisions have the same runtime configuration: HTTP, 1 CPU at 100%, 1 GB
+memory, concurrency 8, 30-second timeout, and the same runtime service account.
+Both releases used a local standalone build uploaded to Cloud Shell; neither
+used `npm run deploy:yandex`. The deployment script, Dockerfile, Vite Yandex
+configuration, and gateway template have not changed since the initial hosting
+commit.
+
 ## Current release
 
 - Source commit: `b1d7b246c88659484829006d2ba8db957a350d8c`.
