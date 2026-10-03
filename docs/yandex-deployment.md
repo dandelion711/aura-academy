@@ -1,8 +1,38 @@
 # Active Yandex deployment
 
-Deployed on 1 October 2026 using Safari and Yandex Cloud Shell.
+Updated on 3 October 2026 using Safari and Yandex Cloud Shell.
 
 Website: <https://d5dkpu34o2hgdmqbnj79.3rspsmhh.apigw.yandexcloud.net>
+
+## Current release
+
+- Source commit: `b1d7b246c88659484829006d2ba8db957a350d8c`.
+- Image: `cr.yandex/crp6jngc80rc2u5j196c/aura-academy:release-20261003-b1d7b24`.
+- Active revision: `bbadr73rvlg9nbk8b9gf`.
+- Previous revision, available for rollback: `bbal8lqrqps5svqd0fch`.
+
+Built locally with `npm run build:yandex`, packaged the standalone `.output`
+with the Node 22 runtime Dockerfile, and uploaded
+`aura-yandex-b1d7b24.tar.gz` to the existing private build bucket. Its SHA-256 was
+verified in Cloud Shell before building and pushing the `linux/amd64` image.
+The deployment reused the existing container and runtime settings; the gateway
+automatically routed to the new active revision.
+
+All 258 application tests passed. Local Node, Cloud Shell Docker, and the live
+HTTPS gateway each returned 200 for `/`, `/login`, `/courses?lang=en`, `/portal`,
+and `/verify/example`. All 23 referenced JavaScript/CSS assets on the live gateway
+matched the packaged build byte for byte, and an unknown route returned 404.
+Authenticated portal operations were not exercised during this deployment.
+
+Cloud Shell's installed tools reset between sessions. This session installed
+`docker.io` and started Docker again. Extracting the release into `/tmp` with
+`tar --no-same-owner --no-same-permissions --touch` avoids timestamp errors on
+the persistent home filesystem. Registry authentication used a temporary Docker
+configuration whose token was cleared after the push.
+
+## Initial deployment
+
+The initial deployment was completed on 1 October 2026.
 
 | Resource                | Name / ID                                                        |
 | ----------------------- | ---------------------------------------------------------------- |
