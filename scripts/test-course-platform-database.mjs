@@ -83,6 +83,14 @@ const replacedState = execute(
   attendanceState.revision,
 );
 const sqlString = (x) => `'${String(x).replaceAll("'", "''")}'`;
+const changedBeginningState = execute(
+  state,
+  [command("course.edit", { start: "2026-08-31", historical: true })],
+  { id: admin, role: "admin", active: true },
+  "2026-09-01T00:00:00.000Z",
+  state.revision,
+);
+const newOpening = changedBeginningState.sessions.find((l) => l.date === "2026-08-31");
 const json = sqlString(JSON.stringify(state));
 const bad = structuredClone(state);
 bad.revision = 2;
@@ -112,6 +120,19 @@ select ok(has_function_privilege('service_role','public.course_portal_identities
 select is((select count(*)::integer from public.lesson_homework h join public.lessons l on l.id=h.lesson_id join public.classes c on c.id=l.class_id where c.course_platform_id='integration' and h.student_id='${student}'),4,'Homework links remain connected');
 select is((select count(*)::integer from public.student_lesson_charges where student_id='${student}'),0,'Projection does not create duplicate legacy billing');
 select is((select count(*)::integer from public.lesson_homework where student_id='${lateStudent}'),2,'Each learner homework follows their own enrollment dates');
+savepoint beginning_change;
+select is(public.course_platform_commit('${admin}',1,${sqlString(JSON.stringify(changedBeginningState))}::jsonb),2::bigint,'Beginning-date correction commits all rules atomically');
+select is((select starts_on::text from public.classes where course_platform_id='integration'),'2026-08-31','Relational cohort beginning follows the correction');
+select is((select enrolled_at::date::text from public.class_enrollments where class_id=private.course_platform_uuid('integration') and student_id='${student}'),'2026-08-31','Relational opening enrollment follows the correction');
+select is((select enrolled_at::date::text from public.class_enrollments where class_id=private.course_platform_uuid('integration') and student_id='${lateStudent}'),'2026-10-15','Explicit late join retains its date');
+select ok(not exists(select 1 from private.course_platform_records where course_id='integration' and kind in ('plans','terms','rates') and data->>'from'<>'2026-08-31'),'Opening timetable, tuition and teacher-rate dates survive reload');
+select is((select data->>'anchor' from private.course_platform_records where kind='plans' and course_id='integration'),'2026-08-31','Recurrence anchor follows the beginning');
+select is((select status::text from public.lessons where id=private.course_platform_uuid('${newOpening.id}')),'scheduled','New historical lesson projects as scheduled, without claiming delivery');
+select is((select count(*)::integer from public.lesson_homework where lesson_id=private.course_platform_uuid('${newOpening.id}') and student_id='${student}'),1,'New historical lesson receives its student homework record');
+select is((select count(*)::integer from private.course_platform_records where kind='obligations' and data->'sessionIds' ? '${newOpening.id}' and data->>'active'='true'),1,'New historical lesson receives tuition');
+select is((select count(*)::integer from private.course_platform_records where kind='earnings' and data->>'sessionId'='${newOpening.id}'),1,'New historical lesson receives teacher compensation');
+select is(public.course_platform_snapshot()->'events',${json}::jsonb->'events','Beginning changes retain settled receipts exactly');
+rollback to savepoint beginning_change;
 select private.refresh_student_billing('${student}');
 select is((select count(*)::integer from public.student_lesson_charges where student_id='${student}'),0,'Legacy cron cannot create a second ledger');
 select throws_ok(${sqlString(`select public.course_platform_commit('${admin}',0,${json}::jsonb)`)},'P0001','The course or financial data changed. Refresh the preview; your draft is retained','Stale commit fails under database lock');

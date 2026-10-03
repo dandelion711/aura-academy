@@ -111,15 +111,25 @@ const cases: [string, string, (s: State) => void][] = [
     (s) => {
       s = run(s, "course.edit", { start: "2026-09-14" });
       assert.equal(active(s).length, 3);
-      assert.equal(s.enrollments[0].from, "2026-09-07");
+      assert.equal(s.enrollments[0].from, "2026-09-14");
+      assert.equal(s.plans[0].from, "2026-09-14");
+      assert.equal(s.plans[0].anchor, "2026-09-14");
+      assert.equal(s.terms[0].from, "2026-09-14");
+      assert.equal(s.rates[0].from, "2026-09-14");
     },
   ],
   [
     "A02",
-    "Earlier start does not invent past delivery",
+    "Earlier start reviews and creates past scheduled lessons without inventing delivery",
     (s) => {
-      s = run(s, "course.edit", { start: "2026-08-01" });
-      assert.equal(s.sessions.filter((l) => l.startsAt < now).length, 0);
+      assert.throws(() => run(s, "course.edit", { start: "2026-08-01" }), /historical correction/i);
+      s = run(s, "course.edit", { start: "2026-08-01", historical: true });
+      const past = s.sessions.filter((l) => l.startsAt < now);
+      assert.ok(past.length > 0);
+      assert.ok(past.every((l) => l.status === "planned"));
+      assert.equal(s.enrollments[0].from, "2026-08-01");
+      assert.equal(s.terms[0].from, "2026-08-01");
+      assert.equal(s.rates[0].from, "2026-08-01");
     },
   ],
   [
@@ -1357,6 +1367,90 @@ const cases: [string, string, (s: State) => void][] = [
     },
   ],
 ];
+
+test("start-date edits align opening rules while preserving dated revisions, late joins and explicit anchors", () => {
+  let s = fixture();
+  s = plan(s, { from: "2026-09-21", time: "14:00", anchor: "2026-09-08", every: 2 });
+  s = tuition(s, { from: "2026-09-21", amount: 20000 });
+  s = run(s, "rate.set", {
+    teacherId: "teacher",
+    from: "2026-09-21",
+    amount: 7500,
+    currency: "AED",
+  });
+  s = run(s, "enrollment.set", { studentId: "late", from: "2026-09-21" });
+  const later = structuredClone({
+    plan: s.plans.find((p) => p.from === "2026-09-21"),
+    term: s.terms.find((t) => t.from === "2026-09-21"),
+    rate: s.rates.find((r) => r.from === "2026-09-21"),
+    enrollment: s.enrollments.find((e) => e.studentId === "late"),
+  });
+  const originalSessions = structuredClone(s.sessions);
+  s = run(s, "course.edit", { start: "2026-08-24", historical: true });
+  for (const rows of [s.plans, s.terms, s.rates, s.enrollments])
+    assert.ok(rows.some((r) => r.from === "2026-08-24"));
+  assert.deepEqual(
+    s.plans.find((p) => p.id === later.plan!.id),
+    { ...later.plan, followsCourseStart: false, anchorFollowsCourseStart: false },
+  );
+  assert.deepEqual(
+    s.terms.find((t) => t.id === later.term!.id),
+    { ...later.term, followsCourseStart: false },
+  );
+  assert.deepEqual(
+    s.rates.find((r) => r.id === later.rate!.id),
+    { ...later.rate, followsCourseStart: false },
+  );
+  assert.deepEqual(
+    s.enrollments.find((e) => e.id === later.enrollment!.id),
+    { ...later.enrollment, followsCourseStart: false },
+  );
+  for (const old of originalSessions) assert.ok(s.sessions.some((l) => l.id === old.id));
+  const added = s.sessions.find((l) => l.date === "2026-08-24")!;
+  assert.equal(added.status, "planned");
+  assert.ok(s.obligations.some((o) => o.sessionIds.includes(added.id) && o.amount === 10000));
+  assert.ok(s.earnings.some((e) => e.sessionId === added.id && e.amount === 5000));
+});
+
+test("start-date corrections protect closed periods, delivered records and settled receipts", () => {
+  let s = pay(fixture());
+  const id = s.sessions[0].id;
+  s = run(s, "session.outcome", { id, status: "delivered" });
+  const delivered = structuredClone(s.sessions.find((l) => l.id === id));
+  const events = structuredClone(s.events);
+  const at = "2026-09-10T00:00:00.000Z";
+  assert.throws(
+    () => run(s, "course.edit", { start: "2026-09-14" }, "c", at),
+    /historical correction/i,
+  );
+  const corrected = run(s, "course.edit", { start: "2026-09-14", historical: true }, "c", at);
+  assert.deepEqual(
+    corrected.sessions.find((l) => l.id === id),
+    delivered,
+  );
+  assert.deepEqual(corrected.events, events);
+  const closed = run(s, "period.close", { date: "2026-09-07" });
+  const original = structuredClone(closed);
+  assert.throws(
+    () => run(closed, "course.edit", { start: "2026-08-24", historical: true }),
+    /period is closed/i,
+  );
+  assert.deepEqual(closed, original);
+});
+test("moving the beginning across an ended version and back preserves rule history without overlap", () => {
+  let s = fixture();
+  s = plan(s, { from: "2026-09-21", time: "14:00" });
+  s = tuition(s, { from: "2026-09-21", amount: 20000 });
+  s = run(s, "enrollment.set", { studentId: "late", from: "2026-09-21" });
+  s = run(s, "course.edit", { start: "2026-09-22" });
+  assert.ok(s.plans.some((p) => p.from === "2026-09-07" && p.until === "2026-09-21"));
+  s = run(s, "course.edit", { start: "2026-08-24", historical: true });
+  assert.ok(s.plans.some((p) => p.from === "2026-08-24" && p.until === "2026-09-21"));
+  assert.ok(s.plans.some((p) => p.from === "2026-09-21" && p.until === null));
+  assert.ok(s.terms.some((t) => t.from === "2026-09-21" && t.amount === 20000));
+  assert.equal(s.enrollments.find((e) => e.studentId === "late")!.from, "2026-09-21");
+  assert.equal(s.sessions.filter((l) => l.date === "2026-08-24").length, 1);
+});
 assert.equal(cases.length, 100);
 for (const [id, name, check] of cases) test(`${id}: ${name}`, () => check(fixture()));
 

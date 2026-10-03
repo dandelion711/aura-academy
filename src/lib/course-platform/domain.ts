@@ -1,6 +1,6 @@
 /** Shared by the authenticated server and its acceptance tests. Money is in minor units. */
 export type Money = { amount: number; currency: string };
-export type Period = { from: string; until: string | null };
+export type Period = { from: string; until: string | null; followsCourseStart?: boolean };
 export type Course = {
   level?: string;
   color?: string;
@@ -28,6 +28,7 @@ export type Plan = Period & {
   timezone: string;
   every: number;
   anchor: string;
+  anchorFollowsCourseStart?: boolean;
   temporary: boolean;
   paused: boolean;
   teachers: string[];
@@ -321,9 +322,34 @@ function replacePeriod<T extends Period>(
         ...old,
         id: `${(old as any).id}/after/${incoming.until}`,
         from: incoming.until,
+        followsCourseStart: false,
       } as T);
   }
   rows.push(incoming);
+}
+
+/** Extend or trim opening rules with the cohort boundary; keep later dated revisions. */
+function alignCourseBeginning(s: State, c: Course, start: string) {
+  const previous = c.start;
+  const align = (row: Period) => {
+    // Remember inheritance even if the new beginning skips a completed rule period.
+    row.followsCourseStart ??= row.from === previous;
+    if (row.followsCourseStart && (!row.until || row.until > start)) row.from = start;
+  };
+  for (const rows of [s.plans, s.enrollments, s.terms, s.rates]) {
+    for (const row of rows.filter((r) => r.courseId === c.id)) {
+      if ("retired" in row && row.retired) continue;
+      if ("temporary" in row && row.temporary) row.followsCourseStart ??= false;
+      align(row);
+    }
+  }
+  for (const p of s.plans.filter((p) => p.courseId === c.id)) {
+    p.anchorFollowsCourseStart ??= p.anchor === previous;
+    if (p.anchorFollowsCourseStart && (!p.until || p.until > start)) p.anchor = start;
+  }
+  for (const e of s.enrollments.filter((e) => e.courseId === c.id && e.from === start)) {
+    for (const p of e.pauses) align(p);
+  }
 }
 
 /** Union participation across source cohorts, retaining pauses as the complement. */
@@ -519,7 +545,7 @@ export function regenerate(s: State, now: string, historicalCourses = new Set<st
     for (const wanted of desired)
       if (!s.sessions.some((l) => l.id === wanted.id) && (historical || wanted.startsAt > now))
         s.sessions.push(wanted);
-    if (c.endRule !== "date")
+    if (c.endRule !== "date" && c.status === "active")
       requireValue(
         deliveredUnits >= c.target,
         "The teaching target cannot be met within the available timetable. Extend its rules or dates",
@@ -1204,7 +1230,11 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
     }
     case "course.edit":
       requireValue(c, "Choose a cohort");
-      if (d.start && d.start < c.start && historical) checkPast(d.start);
+      if (d.start && d.start !== c.start) {
+        requireValue(validDate(d.start), "Choose a valid beginning date");
+        checkPast(d.start < c.start ? d.start : c.start);
+        alignCourseBeginning(s, c, d.start);
+      }
       Object.assign(
         c,
         Object.fromEntries(

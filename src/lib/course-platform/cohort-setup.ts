@@ -1,4 +1,11 @@
-import { addDays, localTime, type Command, type Tuition } from "./domain.ts";
+import {
+  addDays,
+  instantFor,
+  localTime,
+  type Command,
+  type Course,
+  type Tuition,
+} from "./domain.ts";
 
 export type SetupPerson = { id: string; name: string; email?: string; status?: string };
 export type SetupTimetable = {
@@ -28,6 +35,9 @@ export type CohortSetupDraft = {
   color: string;
   start: string;
   end: string;
+  endRule: Course["endRule"];
+  target: string;
+  payExcusedStudents: boolean;
   timezone: string;
   timetables: SetupTimetable[];
   students: SetupStudent[];
@@ -95,6 +105,9 @@ export function newCohortSetup(timezone: string, now = new Date().toISOString())
     color: "#74a9d8",
     start: localTime(now, timezone).slice(0, 10),
     end: "",
+    endRule: "date",
+    target: "0",
+    payExcusedStudents: false,
     timezone,
     timetables: [newSetupTimetable()],
     students: [],
@@ -118,6 +131,25 @@ export function setupStudent(person: SetupPerson, now = new Date().toISOString()
     paymentDate: now.slice(0, 10),
     reference: "",
   };
+}
+
+/** Blank dates inherit automatically; dates copied from the old beginning follow it too. */
+export function updateCohortSetup(
+  draft: CohortSetupDraft,
+  changes: Partial<CohortSetupDraft>,
+): CohortSetupDraft {
+  const next = { ...draft, ...changes };
+  if (changes.start && changes.start !== draft.start) {
+    next.timetables = next.timetables.map((t) => ({
+      ...t,
+      from: t.from === draft.start ? changes.start! : t.from,
+    }));
+    next.students = next.students.map((s) => ({
+      ...s,
+      from: s.from === draft.start ? changes.start! : s.from,
+    }));
+  }
+  return next;
 }
 
 function date(value: string, label: string) {
@@ -146,6 +178,11 @@ export function validateSetupStep(
     if (!draft.name.trim()) throw new Error("Enter a cohort name");
     new Intl.DateTimeFormat("en", { timeZone: draft.timezone });
     date(draft.start, "beginning date");
+    if (!["date", "sessions", "minutes"].includes(draft.endRule))
+      throw new Error("Choose how the course finishes");
+    if (draft.endRule !== "date") integer(draft.target, 1, 10000000, "Teaching target");
+    if (typeof draft.payExcusedStudents !== "boolean")
+      throw new Error("Choose a valid excused attendance pay policy");
     if (draft.end) {
       date(draft.end, "ending date");
       if (draft.end < draft.start)
@@ -226,13 +263,19 @@ export function buildCohortSetupCommands(
   const commands: Command[] = [];
   const today = localTime(now, draft.timezone).slice(0, 10);
   const command = (key: string, type: string, data: Command["data"], creation = false) => {
+    const startedToday =
+      type === "plan.set" &&
+      data.days.includes(new Date(`${data.from}T12:00Z`).getUTCDay()) &&
+      instantFor(`${data.from}T${data.time}`, data.timezone) <= now;
     commands.push({
       id: `${draft.id}/${key}`,
       type,
       ...(creation ? {} : { courseId: draft.id }),
       reason: `Set up ${draft.name.trim()}`.slice(0, 1000),
       data:
-        typeof data.from === "string" && data.from < today ? { ...data, historical: true } : data,
+        typeof data.from === "string" && (data.from < today || startedToday)
+          ? { ...data, historical: true }
+          : data,
     });
   };
   const subjects = new Map<string, { id: string; name: string }>();
@@ -248,6 +291,9 @@ export function buildCohortSetupCommands(
       name: draft.name.trim(),
       start: draft.start,
       end: draft.end || null,
+      endRule: draft.endRule,
+      target: draft.endRule === "date" ? 0 : Number(draft.target),
+      payExcusedStudents: draft.payExcusedStudents,
       timezone: draft.timezone,
       subjects: [...subjects.values()],
       dueDays: Number(draft.dueDays),

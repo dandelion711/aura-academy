@@ -33,6 +33,7 @@ import {
   setupPrice,
   setupStudent,
   validateSetupStep,
+  updateCohortSetup,
   type CohortSetupDraft,
   type SetupPerson,
   type SetupStudent,
@@ -179,7 +180,7 @@ export function CohortSetup({
     if (error) errorRef.current?.focus();
   }, [error]);
   const update = (values: Partial<CohortSetupDraft>) => {
-    setDraft((current) => ({ ...current, ...values }));
+    setDraft((current) => updateCohortSetup(current, values));
     setReview(null);
     setCommands([]);
     setAcknowledged(false);
@@ -354,7 +355,7 @@ export function CohortSetup({
                 </Field>
                 <Field
                   label="Regular teaching ends (optional)"
-                  hint="Leave blank for an ongoing cohort."
+                  hint="Leave blank for an ongoing cohort or a teaching target. A date limits the available timetable."
                 >
                   <input
                     className={input}
@@ -364,6 +365,44 @@ export function CohortSetup({
                     onChange={(e) => update({ end: e.target.value })}
                   />
                 </Field>
+                <Field label="Course finishes by">
+                  <select
+                    className={input}
+                    value={draft.endRule}
+                    onChange={(e) =>
+                      update({ endRule: e.target.value as CohortSetupDraft["endRule"] })
+                    }
+                  >
+                    <option value="date">Date or ongoing</option>
+                    <option value="sessions">Number of lessons</option>
+                    <option value="minutes">Teaching minutes</option>
+                  </select>
+                </Field>
+                {draft.endRule !== "date" && (
+                  <Field
+                    label={
+                      draft.endRule === "sessions" ? "Target lessons" : "Target teaching minutes"
+                    }
+                  >
+                    <input
+                      className={input}
+                      type="number"
+                      min={1}
+                      step={1}
+                      required
+                      value={draft.target}
+                      onChange={(e) => update({ target: e.target.value })}
+                    />
+                  </Field>
+                )}
+                <label className="flex items-center gap-3 text-sm font-medium sm:col-span-2">
+                  <input
+                    type="checkbox"
+                    checked={draft.payExcusedStudents}
+                    onChange={(e) => update({ payExcusedStudents: e.target.checked })}
+                  />
+                  Keep full teacher pay for excused students
+                </label>
                 <Field
                   label="Timezone"
                   hint="Lessons and teaching dates use this timezone by default."
@@ -1065,6 +1104,14 @@ export function CohortSetup({
                   <p className="text-sm text-slate-600">
                     {draft.start} → {draft.end || "Ongoing"} · {draft.timezone}
                     {draft.level ? ` · ${draft.level}` : ""}
+                  </p>
+                  <p className="text-sm text-slate-600">
+                    {draft.endRule === "date"
+                      ? "Date or ongoing"
+                      : `${draft.target} ${draft.endRule === "sessions" ? "lessons" : "teaching minutes"}`}
+                    {draft.payExcusedStudents
+                      ? " · Full teacher pay for excused students"
+                      : " · Teacher pay adjusts for excused students"}
                   </p>
                   <div className="space-y-3 border-t border-slate-100 pt-4">
                     {draft.timetables.map((t) => (

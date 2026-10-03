@@ -102,7 +102,7 @@ export const operations: Operation[] = [
     type: "course.edit",
     label: "Edit cohort dates and details",
     group: "Course",
-    help: "Review the affected lessons and finances before applying these dates.",
+    help: "Changing the beginning date updates opening timetable, recurrence, enrollment, tuition and teacher-rate rules together. Later dated changes keep their dates. Review affected lessons and finances before applying.",
     fields: [
       { key: "name", label: "Cohort name" },
       { key: "start", label: "Beginning date", type: "date" },
@@ -139,7 +139,7 @@ export const operations: Operation[] = [
     type: "plan.set",
     label: "Add or change weekly timetable",
     group: "Calendar",
-    help: "Changes follow actual lesson dates. A temporary plan automatically gives way to the baseline afterward.",
+    help: "Changes apply from Effective from, which defaults to today for an existing cohort. To correct the original timetable, use its beginning date and review the historical changes. A temporary plan automatically gives way to the baseline afterward.",
     fields: [
       {
         key: "series",

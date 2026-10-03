@@ -106,7 +106,7 @@ export const actionHelp: Record<string, ActionHelp> = {
         "Optional visual identifier written as a hex color, for example #0369A1. It does not affect scheduling or billing.",
     },
     notes: [
-      "Past delivered lessons and agreed purchases require careful review. Shortening the timetable is not a refund instruction.",
+      "Changing the beginning date extends or trims opening timetable, recurrence-anchor, enrollment, tuition and teacher-rate rules together. Later dated revisions and late joins keep their dates; the cohort beginning still limits lesson generation. Changes affecting past dates require historical review. Delivered lessons, settled receipts and closed financial periods remain protected. Shortening the timetable is not a refund instruction.",
     ],
   },
   "course.status": {
@@ -711,7 +711,7 @@ export const handbookArticles: GuideArticle[] = [
       {
         title: "Create and configure",
         steps: [
-          "Open Cohorts and choose New cohort. In Details, enter the name, beginning date, optional regular ending date, timezone, level and color. Past beginning dates are allowed: review the historical scheduled lessons and tuition charges before saving. Closed financial periods remain protected. Choose whether to activate the cohort after creation or keep it as a draft.",
+          "Open Cohorts and choose New cohort. In Details, enter the name, beginning date, optional regular ending date, timezone, level and color. Choose whether the course finishes by date, number of lessons or teaching minutes, and enter a positive target for either teaching target. An ending date limits the available timetable even with a target. Set the teacher-pay policy for excused students. Past beginning dates and lessons earlier today are included in historical review. Closed financial periods remain protected. Choose whether to activate the cohort after creation or keep it as a draft.",
           "In Timetables, add each distinct subject/time/teacher pattern. Choose weekdays, local time, duration, teachers and repeat interval. Add timetable creates another pattern. Dates and timezone inherit from the cohort unless you open Different dates or timezone to override them.",
           "In Students, search and add existing students. To create an account here, choose Create new student, enter the name, email and a password of at least 8 characters, then Create account & add. Share login details separately. New accounts are saved immediately and remain in the directory even if setup is cancelled. Leave joining dates blank to use the cohort beginning date, or set a late join explicitly.",
           "In Payments, enter shared tuition, its currency and purchase model. Leave each student price blank to use shared tuition; enter 0 explicitly for a free student. Set any student discounts and payments already received, including payment dates and receipt references. This records receipts for external payments and does not collect money. Set teacher rates per hour or per lesson in the same step.",

@@ -269,6 +269,9 @@ try {
   assert.equal(await page.getByLabel("Beginning date", { exact: true }).getAttribute("min"), null);
   await page.getByLabel("Cohort name", { exact: true }).fill("Backdated cohort");
   await page.getByLabel("Beginning date", { exact: true }).fill(pastStart);
+  await page.getByLabel("Course finishes by", { exact: true }).selectOption("sessions");
+  await page.getByLabel("Target lessons", { exact: true }).fill("3");
+  await page.getByLabel("Keep full teacher pay for excused students", { exact: true }).check();
   await page
     .getByLabel("Regular teaching ends (optional)", { exact: true })
     .fill(addDays(today, 14));
@@ -297,6 +300,15 @@ try {
   await page.getByRole("button", { name: "Create & activate", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Cohort created and activated" }).waitFor();
   const backdatedId = state.courses.find((course) => course.name === "Backdated cohort").id;
+  assert.equal(state.courses.find((course) => course.id === backdatedId).endRule, "sessions");
+  assert.equal(state.courses.find((course) => course.id === backdatedId).target, 3);
+  assert.equal(state.courses.find((course) => course.id === backdatedId).payExcusedStudents, true);
+  assert.equal(
+    state.sessions.filter(
+      (lesson) => lesson.courseId === backdatedId && lesson.status !== "cancelled",
+    ).length,
+    3,
+  );
   assert.ok(
     state.sessions.some((lesson) => lesson.courseId === backdatedId && lesson.date === pastStart),
   );
@@ -304,6 +316,48 @@ try {
     state.obligations.some(
       (charge) => charge.courseId === backdatedId && charge.date === pastStart,
     ),
+  );
+  await page.getByRole("combobox", { name: /^Cohort/ }).selectOption(backdatedId);
+  await page.getByRole("button", { name: "Edit timetable", exact: true }).click();
+  assert.equal(await page.getByLabel("Effective from", { exact: true }).inputValue(), today);
+  await page.getByText("Earlier dates keep their previous timetable.", { exact: false }).waitFor();
+  await page.screenshot({ path: `${output}/historical-timetable-correction.png`, fullPage: true });
+  assert.equal(
+    await page.getByRole("button", { name: /Correct from timetable beginning/ }).count(),
+    0,
+  );
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.getByRole("button", { name: "Edit details", exact: true }).click();
+  const earlierStart = addDays(pastStart, -7);
+  await page.getByLabel("Beginning date", { exact: true }).fill(earlierStart);
+  await page.getByRole("button", { name: "Add to draft", exact: true }).click();
+  await page.getByRole("button", { name: "Review combined impact", exact: true }).click();
+  await page
+    .getByRole("heading", { name: "This draft changes past records", exact: true })
+    .waitFor();
+  await page
+    .getByRole("button", { name: "I agree — review historical changes", exact: true })
+    .click();
+  await page.getByRole("heading", { name: "Review before applying", exact: true }).waitFor();
+  const historicalWarnings = page.getByRole("checkbox", {
+    name: "I have reviewed these warnings.",
+  });
+  if (await historicalWarnings.count()) await historicalWarnings.check();
+  await page
+    .getByRole("button", { name: "Apply reviewed historical changes", exact: true })
+    .click();
+  await page.getByRole("status").filter({ hasText: "Saved" }).waitFor();
+  for (const records of [state.plans, state.enrollments, state.terms, state.rates])
+    assert.ok(
+      records.filter((r) => r.courseId === backdatedId).every((r) => r.from === earlierStart),
+    );
+  assert.ok(
+    state.plans.filter((p) => p.courseId === backdatedId).every((p) => p.anchor === earlierStart),
+  );
+  assert.ok(state.sessions.some((l) => l.courseId === backdatedId && l.date === earlierStart));
+  assert.equal(
+    state.sessions.filter((l) => l.courseId === backdatedId && l.status !== "cancelled").length,
+    3,
   );
   // Exiting setup retains any accounts that were created inline.
   await page.getByRole("button", { name: "New cohort", exact: true }).click();

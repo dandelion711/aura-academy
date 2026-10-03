@@ -903,6 +903,18 @@ export function CoursePlatform({
                       );
                     })}
                   </div>
+                  {op.type === "plan.set" && (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+                      <p>
+                        This timetable change applies from {values.from || "the effective date"}.
+                        Earlier dates keep their previous timetable.
+                      </p>
+                      <p className="mt-2">
+                        To correct past lessons, include their dates in Effective from. Review will
+                        show the historical lessons and financial changes before saving.
+                      </p>
+                    </div>
+                  )}
                   <label className="block text-sm font-medium">
                     Reason
                     <textarea
