@@ -37,6 +37,10 @@ point silently retire any jobs queued by old clients. The course command engine 
 longer creates these jobs. Other announcements, even those titled "Course updated",
 are preserved.
 
+`20261003091740_retire_course_update_jobs.sql` immediately retires pending jobs
+submitted by older clients on insert or update and removes the course-update Cron
+job. Both migrations were applied to the live database on 3 October 2026.
+
 Validate the populated-database migration with:
 
 ```sh

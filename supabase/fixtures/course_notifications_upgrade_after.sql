@@ -7,10 +7,15 @@ select is((select (data->>'attempts')::integer from private.course_platform_reco
 select is((select data->>'status' from private.course_platform_records where kind='outbox' and id='legacy-delivered'),'delivered','Migration preserves delivered job history');
 insert into private.course_platform_records(kind,id,data) values
 ('outbox','stale-client-pending','{"id":"stale-client-pending","courseId":"notice-course","status":"pending","attempts":0,"studentIds":["f9000000-0000-4000-8000-000000000001"],"teacherIds":[]}');
+select is((select data->>'status' from private.course_platform_records where kind='outbox' and id='stale-client-pending'),'superseded','Old client inserts are retired immediately without a worker');
+update private.course_platform_records set data=jsonb_set(data,'{status}','"pending"'::jsonb) where kind='outbox' and id='legacy-delivered';
+select is((select data->>'status' from private.course_platform_records where kind='outbox' and id='legacy-delivered'),'superseded','Old client updates cannot reopen notification jobs');
+select is((select (data->>'attempts')::integer from private.course_platform_records where kind='outbox' and id='stale-client-pending'),0,'Write-time retirement preserves job metadata');
 select is(private.deliver_course_updates(),0,'Worker sends no notices for jobs queued by old clients');
 select is((select count(*) from private.course_platform_records where kind='outbox' and data->>'status'='pending'),0::bigint,'Worker retires new legacy jobs');
 select is(private.deliver_course_updates(),0,'Repeated worker runs are silent');
 select is((select count(*) from public.notifications where recipient_id='f9000000-0000-4000-8000-000000000001'),4::bigint,'Worker never creates course-update notifications');
 select ok(not has_function_privilege('authenticated','private.deliver_course_updates()','execute'),'Delivery entry point remains private');
+select ok(not has_function_privilege('authenticated','private.retire_course_update_job()','execute'),'Job retirement trigger is not directly callable by clients');
 select finish();
 rollback;
