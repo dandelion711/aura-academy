@@ -434,6 +434,8 @@ const messages = {
   "Create a blank cohort": "Create a blank cohort",
   "Create a blank cohort, then build its people, subjects, teaching team, and schedule in any order.":
     "Create a blank cohort, then build its people, subjects, teaching team, and schedule in any order.",
+  "Set up cohort details, timetables, students, and payments in one guided flow.":
+    "Set up cohort details, timetables, students, and payments in one guided flow.",
   "Create a secure login to share directly with the new {value0}. Cohort membership is managed inside each cohort.":
     "Create a secure login to share directly with the new {value0}. Cohort membership is managed inside each cohort.",
   "Create account": "Create account",

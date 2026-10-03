@@ -23,6 +23,9 @@ import {
   type AttendanceMark,
 } from "@/lib/course-platform/attendance-save-queue";
 import { CoursePlatform } from "./CoursePlatform";
+import { CohortSetup } from "./CohortSetup";
+import { emptyState, execute, preview } from "@/lib/course-platform/domain";
+import { browserTimezone } from "@/lib/course-platform/timezones";
 import { PerformanceEditor } from "./MonthlyEvaluations";
 import { usePortalLocation } from "@/hooks/use-portal-location";
 import { useNotifications } from "@/context/NotificationProvider";
@@ -1641,6 +1644,7 @@ export function StaffPortal() {
   );
   const [selectedClassId, setSelectedClassId] = useState(() => (demoMode ? demoClasses[0].id : ""));
   const [classTab, setClassTab] = useState("overview");
+  const [demoCohortSetup, setDemoCohortSetup] = useState(false);
   const attendanceBatchSaveRef = useRef<(marks: AttendanceMark[]) => Promise<void>>(async () => {});
   const [enqueueAttendance] = useState(() =>
     createAttendanceSaveQueue((marks) => attendanceBatchSaveRef.current(marks)),
@@ -2298,9 +2302,169 @@ export function StaffPortal() {
   const selectedClass =
     visibleClasses.find((item) => item.id === selectedClassId) ?? visibleClasses[0];
   const content =
-    !demoMode &&
-    role === "admin" &&
-    ["overview", "classes", "class", "payments"].includes(active) ? (
+    demoMode && demoCohortSetup && role === "admin" ? (
+      <CohortSetup
+        students={students}
+        teachers={teachers}
+        timezone={browserTimezone()}
+        onClose={() => setDemoCohortSetup(false)}
+        onAccountCreated={(person) =>
+          setStudents((items) => [
+            ...items,
+            {
+              id: person.id,
+              name: person.name,
+              email: person.email ?? "",
+              status: "active",
+              cohortIds: [],
+              level: "—",
+              paidThrough: "Not set",
+            },
+          ])
+        }
+        onReview={async (commands) => {
+          const { next: _next, ...review } = preview(
+            emptyState(),
+            commands,
+            { id: user!.id, role: "admin", active: true },
+            new Date().toISOString(),
+          );
+          return { ...review, token: "preview-only" };
+        }}
+        onSave={async (commands, review, _acknowledged, draft) => {
+          const state = execute(
+            emptyState(),
+            commands,
+            { id: user!.id, role: "admin", active: true },
+            review.at,
+            0,
+          );
+          const course = state.courses[0];
+          const created: ClassRecord = {
+            id: course.id,
+            name: course.name,
+            term: "",
+            startsOn: course.start,
+            endsOn: course.end ?? "",
+            status: course.status,
+            language: "",
+            level: course.level ?? "",
+            color: course.color ?? "#74a9d8",
+            studentIds: draft.students.map((student) => student.id),
+            teacherIds: [...new Set(draft.timetables.flatMap((t) => t.teachers))],
+            hasSchedulePlan: state.plans.length > 0,
+            subjects: course.subjects.map((subject) => ({
+              ...subject,
+              color: course.color ?? "#74a9d8",
+              assignments: [
+                ...new Set(
+                  state.plans.filter((p) => p.subjectId === subject.id).flatMap((p) => p.teachers),
+                ),
+              ].map((id) => ({
+                id: `${subject.id}/${id}`,
+                teacherId: id,
+                hourlyRate: Number(draft.rates[id]?.amount || 0),
+                status: "active" as const,
+              })),
+              scheduleSlots: state.plans
+                .filter((p) => p.subjectId === subject.id)
+                .flatMap((p) =>
+                  p.days.map((day) => ({
+                    id: `${p.id}/${day}`,
+                    subjectId: subject.id,
+                    dayOfWeek: day,
+                    startTime: p.time,
+                    durationMinutes: p.minutes,
+                    timezone: p.timezone,
+                    repeatWeeks: p.every,
+                  })),
+                ),
+            })),
+          };
+          setClasses((items) => [...items, created]);
+          setStudents((items) =>
+            items.map((item) =>
+              draft.students.some((s) => s.id === item.id)
+                ? {
+                    ...item,
+                    cohortIds: [...item.cohortIds, course.id],
+                    level: course.level || item.level,
+                  }
+                : item,
+            ),
+          );
+          setTeachers((items) =>
+            items.map((item) =>
+              created.teacherIds.includes(item.id)
+                ? {
+                    ...item,
+                    cohortIds: [...item.cohortIds, course.id],
+                    classCount: item.classCount + 1,
+                  }
+                : item,
+            ),
+          );
+          setStudentBilling((items) => [
+            ...items,
+            ...draft.students.map((student) => {
+              const price = Number(student.amount.trim() || draft.amount);
+              const balance = review.after.find(
+                (a) => a.studentId === student.id && a.courseId === course.id,
+              );
+              return {
+                classId: course.id,
+                className: course.name,
+                studentId: student.id,
+                defaultLessonPrice: price,
+                discountedLessonPrice: price * (1 - Number(student.discount) / 100),
+                discountPercent: Number(student.discount),
+                currency: draft.currency,
+                paidThrough: balance?.paidThrough ?? "",
+                status: balance?.status ?? "not_set",
+              };
+            }),
+          ]);
+          const identities = Object.fromEntries(
+            [
+              course.id,
+              ...course.subjects.map((s) => `${course.id}/${s.id}`),
+              ...state.sessions.map((s) => s.id),
+            ].map((id) => [id, id]),
+          );
+          setAttendanceRecords((items) => [
+            ...items,
+            ...portalAttendance({
+              state,
+              balances: review.after,
+              now: review.at,
+              identities,
+              people: draft.students.map((s) => ({ ...s, role: "student" })),
+            }),
+          ]);
+          setTeacherTerms((items) =>
+            items.map((terms) => {
+              const rate = draft.rates[terms.teacherId];
+              return rate?.amount.trim()
+                ? {
+                    ...terms,
+                    cohortRates: {
+                      ...terms.cohortRates,
+                      [course.id]: { amount: Number(rate.amount), currency: rate.currency },
+                    },
+                  }
+                : terms;
+            }),
+          );
+          setSelectedClassId(course.id);
+          setClassTab("overview");
+          setActive("class");
+          setDemoCohortSetup(false);
+          toast.success("Cohort created in preview mode");
+        }}
+      />
+    ) : !demoMode &&
+      role === "admin" &&
+      ["overview", "classes", "class", "payments"].includes(active) ? (
       <CoursePlatform view={active} students={students} teachers={teachers} />
     ) : active === "overview" ? (
       <Overview
@@ -2336,6 +2500,7 @@ export function StaffPortal() {
         classes={visibleClasses}
         teachers={teachers}
         onCreate={createClass}
+        onSetup={() => setDemoCohortSetup(true)}
         onOpen={openClass}
       />
     ) : active === "students" && role === "admin" ? (

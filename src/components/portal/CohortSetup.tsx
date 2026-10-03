@@ -1,0 +1,1338 @@
+import {
+  cloneElement,
+  isValidElement,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  CalendarDays,
+  Check,
+  CheckCircle2,
+  Plus,
+  Search,
+  Trash2,
+  UserPlus,
+  Users,
+  Wallet,
+} from "lucide-react";
+import { createManagedAccount } from "@/lib/portal-api";
+import { reviewCourses, type Review } from "@/lib/course-platform/api";
+import { localTime, type Command } from "@/lib/course-platform/domain";
+import {
+  buildCohortSetupCommands,
+  newCohortSetup,
+  newSetupTimetable,
+  setupMoney,
+  setupPrice,
+  setupStudent,
+  validateSetupStep,
+  type CohortSetupDraft,
+  type SetupPerson,
+  type SetupStudent,
+} from "@/lib/course-platform/cohort-setup";
+import { TimezoneSelect } from "./TimezoneSelect";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+
+const input =
+  "mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600";
+const primary =
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#173c5a] px-5 py-2 text-sm font-semibold text-white hover:bg-[#245577] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:opacity-50";
+const secondary =
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:opacity-50";
+const panel = "rounded-2xl border border-slate-200 bg-white p-5 sm:p-6";
+const steps = [
+  {
+    title: "Details",
+    icon: BookOpen,
+    description: "Give the cohort a name and set its teaching dates.",
+  },
+  {
+    title: "Timetables",
+    icon: CalendarDays,
+    description: "Set up all recurring lessons, subjects, and teachers here.",
+  },
+  {
+    title: "Students",
+    icon: Users,
+    description: "Choose existing students or create their accounts without leaving setup.",
+  },
+  {
+    title: "Payments",
+    icon: Wallet,
+    description: "Set shared tuition, student exceptions, payments received, and teacher rates.",
+  },
+  {
+    title: "Review",
+    icon: CheckCircle2,
+    description: "Check the complete teaching plan and financial impact, then save once.",
+  },
+];
+const weekdays = [1, 2, 3, 4, 5, 6, 0];
+const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const basisLabels = {
+  lesson: "Per lesson",
+  hour: "Per hour",
+  month: "Per month",
+  course: "Entire course",
+  package: "Lesson package",
+};
+const countLabel = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
+
+function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  const id = useId();
+  const directControl =
+    isValidElement(children) && (children.type === "input" || children.type === "select");
+  return (
+    <div>
+      <label
+        htmlFor={directControl ? id : undefined}
+        className="block text-sm font-medium text-slate-800"
+      >
+        {label}
+        {!directControl && children}
+      </label>
+      {directControl &&
+        cloneElement(children as ReactElement<{ id?: string; "aria-describedby"?: string }>, {
+          id,
+          "aria-describedby": hint ? `${id}-hint` : undefined,
+        })}
+      {hint && (
+        <span id={`${id}-hint`} className="mt-2 block text-xs font-normal leading-5 text-slate-600">
+          {hint}
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function CohortSetup({
+  students,
+  teachers,
+  timezone,
+  onClose,
+  onSave,
+  onAccountCreated,
+  onReview = reviewCourses,
+  createAccount = async (person) =>
+    createManagedAccount({
+      role: "student",
+      fullName: person.name,
+      email: person.email,
+      password: person.password,
+    }),
+}: {
+  students: SetupPerson[];
+  teachers: SetupPerson[];
+  timezone: string;
+  onClose: () => void;
+  onSave: (
+    commands: Command[],
+    review: Review,
+    acknowledged: boolean,
+    draft: CohortSetupDraft,
+  ) => Promise<void>;
+  onAccountCreated?: (person: SetupPerson) => void;
+  onReview?: (commands: Command[]) => Promise<Review>;
+  createAccount?: (person: {
+    name: string;
+    email: string;
+    password: string;
+  }) => Promise<{ id: string }>;
+}) {
+  const [draft, setDraft] = useState(() => newCohortSetup(timezone));
+  const [step, setStep] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [review, setReview] = useState<Review | null>(null);
+  const [commands, setCommands] = useState<Command[]>([]);
+  const [acknowledged, setAcknowledged] = useState(false);
+  const [search, setSearch] = useState("");
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [account, setAccount] = useState({ name: "", email: "", password: "" });
+  const [accountError, setAccountError] = useState("");
+  const [created, setCreated] = useState<SetupPerson[]>([]);
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
+  const accountForm = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [step]);
+  useEffect(() => {
+    if (error) errorRef.current?.focus();
+  }, [error]);
+  const update = (values: Partial<CohortSetupDraft>) => {
+    setDraft((current) => ({ ...current, ...values }));
+    setReview(null);
+    setCommands([]);
+    setAcknowledged(false);
+    setError("");
+  };
+  const updateStudent = (id: string, values: Partial<SetupStudent>) =>
+    update({ students: draft.students.map((s) => (s.id === id ? { ...s, ...values } : s)) });
+  const directory = [...new Map([...students, ...created].map((s) => [s.id, s])).values()];
+  const available = directory.filter(
+    (s) =>
+      s.status !== "paused" &&
+      !draft.students.some((selected) => selected.id === s.id) &&
+      `${s.name} ${s.email ?? ""}`.toLowerCase().includes(search.toLowerCase()),
+  );
+  const teacherIds = [...new Set(draft.timetables.flatMap((t) => t.teachers))];
+  const personName = (id: string) =>
+    [...draft.students, ...teachers].find((p) => p.id === id)?.name ?? id;
+  const reviewIssues = review
+    ? [
+        ...(commands.some((command) => command.data.historical === true)
+          ? [
+              "This cohort includes past dates. Review the historical scheduled lessons and tuition charges shown in this preview before saving.",
+            ]
+          : []),
+        ...review.issues,
+      ]
+    : [];
+  const prepare = async () => {
+    setBusy(true);
+    setError("");
+    setReview(null);
+    setAcknowledged(false);
+    try {
+      // Reuse the exact reviewed request for retries, including across midnight.
+      const next = commands.length ? commands : buildCohortSetupCommands(draft);
+      setCommands(next);
+      setStep(4);
+      setReview(await onReview(next));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not prepare the review");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const next = () => {
+    try {
+      validateSetupStep(draft, step);
+      if (step === 3) {
+        void prepare();
+        return;
+      }
+      setError("");
+      setStep(step + 1);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Check the highlighted step");
+    }
+  };
+  const edit = (index: number) => {
+    setStep(index);
+    setReview(null);
+    setError("");
+  };
+  const moneyStep = (currency: string) => {
+    try {
+      return String(
+        1 /
+          10 **
+            new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions()
+              .maximumFractionDigits!,
+      );
+    } catch {
+      return "0.01";
+    }
+  };
+  const activeTeachers = teachers.filter((t) => t.status !== "paused");
+
+  return (
+    <div className="space-y-6 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <button className={secondary} disabled={busy} onClick={() => setDiscardOpen(true)}>
+          <ArrowLeft size={16} /> Back to cohorts
+        </button>
+        <span className="text-sm text-slate-600">
+          New cohort · Step {step + 1} of {steps.length}
+        </span>
+      </div>
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-sky-700">
+          Cohort setup
+        </p>
+        <h1 className="mt-2 font-serif text-3xl font-light tracking-tight text-slate-900 sm:text-4xl">
+          Create a cohort
+        </h1>
+        <p className="mt-2 text-sm leading-6 text-slate-600">
+          Set up teaching, student accounts, and payments together.
+        </p>
+      </div>
+      <nav aria-label="Cohort setup progress" className="grid grid-cols-5 gap-1 sm:gap-3">
+        {steps.map(({ title, icon: Icon }, index) => (
+          <button
+            key={title}
+            disabled={busy || index > step}
+            onClick={() => edit(index)}
+            aria-current={index === step ? "step" : undefined}
+            className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border px-1 py-3 text-xs font-semibold focus-visible:ring-2 focus-visible:ring-sky-600 sm:flex-row sm:gap-2 sm:text-sm ${index === step ? "border-sky-200 bg-sky-50 text-sky-900" : "border-slate-200 bg-white text-slate-600 disabled:opacity-60"}`}
+          >
+            {index < step ? (
+              <Check size={17} aria-hidden="true" />
+            ) : (
+              <Icon size={17} aria-hidden="true" />
+            )}
+            <span>{title}</span>
+          </button>
+        ))}
+      </nav>
+      <p className="text-sm text-slate-600 xl:hidden" aria-label="Setup summary">
+        {countLabel(draft.timetables.length, "timetable")} ·{" "}
+        {countLabel(draft.students.length, "student")} · {countLabel(teacherIds.length, "teacher")}
+      </p>
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_280px]">
+        <div className="min-w-0 space-y-5">
+          <div>
+            <h2
+              ref={heading}
+              tabIndex={-1}
+              className="text-xl font-semibold text-slate-900 outline-none"
+            >
+              {steps[step].title === "Details" ? "Start with the cohort" : steps[step].title}
+            </h2>
+            <p className="mt-1 text-sm leading-6 text-slate-600">{steps[step].description}</p>
+          </div>
+          {error && (
+            <div
+              ref={errorRef}
+              tabIndex={-1}
+              role="alert"
+              className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 outline-none"
+            >
+              {error}
+            </div>
+          )}
+          <fieldset disabled={busy} className="min-w-0 space-y-5">
+            {step === 0 && (
+              <div className={`${panel} grid gap-5 sm:grid-cols-2`}>
+                <div className="sm:col-span-2">
+                  <Field label="Cohort name">
+                    <input
+                      autoComplete="off"
+                      className={input}
+                      value={draft.name}
+                      onChange={(e) => update({ name: e.target.value })}
+                      placeholder="English B1 · Autumn"
+                      required
+                    />
+                  </Field>
+                </div>
+                <Field
+                  label="Beginning date"
+                  hint={
+                    draft.start < localTime(new Date().toISOString(), draft.timezone).slice(0, 10)
+                      ? "Past dates are allowed. Historical lessons and tuition will be included in the review."
+                      : undefined
+                  }
+                >
+                  <input
+                    className={input}
+                    type="date"
+                    value={draft.start}
+                    onChange={(e) => update({ start: e.target.value })}
+                    required
+                  />
+                </Field>
+                <Field
+                  label="Regular teaching ends (optional)"
+                  hint="Leave blank for an ongoing cohort."
+                >
+                  <input
+                    className={input}
+                    type="date"
+                    min={draft.start}
+                    value={draft.end}
+                    onChange={(e) => update({ end: e.target.value })}
+                  />
+                </Field>
+                <Field
+                  label="Timezone"
+                  hint="Lessons and teaching dates use this timezone by default."
+                >
+                  <div className="mt-2">
+                    <TimezoneSelect
+                      value={draft.timezone}
+                      onChange={(value) => update({ timezone: value })}
+                      localZone={timezone}
+                      label="Cohort timezone"
+                    />
+                  </div>
+                </Field>
+                <Field label="Level (optional)">
+                  <input
+                    className={input}
+                    value={draft.level}
+                    onChange={(e) => update({ level: e.target.value })}
+                    placeholder="B1"
+                  />
+                </Field>
+                <Field label="Cohort color">
+                  <input
+                    className={`${input} max-w-36 p-1`}
+                    type="color"
+                    value={draft.color}
+                    onChange={(e) => update({ color: e.target.value })}
+                  />
+                </Field>
+                <Field label="After creation">
+                  <select
+                    className={input}
+                    value={draft.status}
+                    onChange={(e) => update({ status: e.target.value as "draft" | "active" })}
+                  >
+                    <option value="active">Activate cohort</option>
+                    <option value="draft">Keep as draft — finish later</option>
+                  </select>
+                </Field>
+              </div>
+            )}
+            {step === 1 && (
+              <>
+                {draft.timetables.map((timetable, index) => {
+                  const change = (values: Partial<typeof timetable>) =>
+                    update({
+                      timetables: draft.timetables.map((t) =>
+                        t.id === timetable.id ? { ...t, ...values } : t,
+                      ),
+                    });
+                  return (
+                    <section
+                      key={timetable.id}
+                      className={`${panel} space-y-5`}
+                      aria-label={`Timetable ${index + 1}`}
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <h3 className="font-semibold text-slate-900">Timetable {index + 1}</h3>
+                        <button
+                          className={secondary}
+                          aria-label={`Remove timetable ${index + 1}`}
+                          onClick={() =>
+                            update({
+                              timetables: draft.timetables.filter((t) => t.id !== timetable.id),
+                            })
+                          }
+                        >
+                          <Trash2 size={16} /> Remove
+                        </button>
+                      </div>
+                      <Field
+                        label="Subject"
+                        hint="Use the same subject name in several timetables to group its lessons."
+                      >
+                        <input
+                          className={input}
+                          value={timetable.subject}
+                          onChange={(e) => change({ subject: e.target.value })}
+                          placeholder="Speaking & pronunciation"
+                          list="cohort-setup-subjects"
+                          required
+                        />
+                      </Field>
+                      <fieldset>
+                        <legend className="text-sm font-medium text-slate-800">
+                          Teaching days
+                        </legend>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {weekdays.map((day) => (
+                            <button
+                              key={day}
+                              type="button"
+                              aria-label={dayNames[day]}
+                              aria-pressed={timetable.days.includes(day)}
+                              className={`min-h-11 min-w-11 rounded-xl border px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-sky-600 ${timetable.days.includes(day) ? "border-[#173c5a] bg-[#173c5a] text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}
+                              onClick={() =>
+                                change({
+                                  days: timetable.days.includes(day)
+                                    ? timetable.days.filter((d) => d !== day)
+                                    : [...timetable.days, day],
+                                })
+                              }
+                            >
+                              {dayNames[day].slice(0, 3)}
+                            </button>
+                          ))}
+                        </div>
+                      </fieldset>
+                      <div className="grid gap-4 sm:grid-cols-3">
+                        <Field label="Lesson time">
+                          <input
+                            type="time"
+                            className={input}
+                            value={timetable.time}
+                            onChange={(e) => change({ time: e.target.value })}
+                          />
+                        </Field>
+                        <Field label="Duration (minutes)">
+                          <input
+                            type="number"
+                            min={15}
+                            max={1440}
+                            className={input}
+                            value={timetable.minutes}
+                            onChange={(e) => change({ minutes: e.target.value })}
+                          />
+                        </Field>
+                        <Field label="Repeat every (weeks)">
+                          <input
+                            type="number"
+                            min={1}
+                            max={52}
+                            className={input}
+                            value={timetable.every}
+                            onChange={(e) => change({ every: e.target.value })}
+                          />
+                        </Field>
+                      </div>
+                      <fieldset>
+                        <legend className="text-sm font-medium text-slate-800">
+                          Teachers (optional)
+                        </legend>
+                        {activeTeachers.length ? (
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            {activeTeachers.map((teacher) => (
+                              <label
+                                key={teacher.id}
+                                className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm"
+                              >
+                                <input
+                                  className="h-4 w-4 accent-[#173c5a]"
+                                  type="checkbox"
+                                  checked={timetable.teachers.includes(teacher.id)}
+                                  onChange={(e) =>
+                                    change({
+                                      teachers: e.target.checked
+                                        ? [...timetable.teachers, teacher.id]
+                                        : timetable.teachers.filter((id) => id !== teacher.id),
+                                    })
+                                  }
+                                />
+                                {teacher.name}
+                              </label>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="mt-2 text-sm text-slate-600">
+                            No available teachers yet. You can assign them later.
+                          </p>
+                        )}
+                      </fieldset>
+                      <details className="rounded-xl bg-slate-50 p-4">
+                        <summary className="cursor-pointer text-sm font-medium text-slate-700">
+                          Different dates or timezone
+                        </summary>
+                        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                          <Field label="Timetable begins" hint={`Default: ${draft.start}`}>
+                            <input
+                              className={input}
+                              type="date"
+                              min={draft.start}
+                              max={draft.end || undefined}
+                              value={timetable.from}
+                              onChange={(e) => change({ from: e.target.value })}
+                            />
+                          </Field>
+                          <Field label="Timetable ends" hint={`Default: ${draft.end || "Ongoing"}`}>
+                            <input
+                              className={input}
+                              type="date"
+                              min={timetable.from || draft.start}
+                              max={draft.end || undefined}
+                              value={timetable.end}
+                              onChange={(e) => change({ end: e.target.value })}
+                            />
+                          </Field>
+                          <div className="sm:col-span-2">
+                            <Field label="Timetable timezone">
+                              <select
+                                className={input}
+                                value={timetable.timezone ? "custom" : "cohort"}
+                                onChange={(e) =>
+                                  change({
+                                    timezone: e.target.value === "cohort" ? "" : draft.timezone,
+                                  })
+                                }
+                              >
+                                <option value="cohort">
+                                  Use cohort timezone ({draft.timezone})
+                                </option>
+                                <option value="custom">Choose another timezone</option>
+                              </select>
+                            </Field>
+                            {timetable.timezone && (
+                              <div className="mt-3">
+                                <TimezoneSelect
+                                  value={timetable.timezone}
+                                  onChange={(value) => change({ timezone: value })}
+                                  localZone={timezone}
+                                  label={`Timetable ${index + 1} timezone`}
+                                />
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </details>
+                    </section>
+                  );
+                })}
+                <datalist id="cohort-setup-subjects">
+                  {[...new Set(draft.timetables.map((t) => t.subject.trim()).filter(Boolean))].map(
+                    (subject) => (
+                      <option key={subject} value={subject} />
+                    ),
+                  )}
+                </datalist>
+                {!draft.timetables.length && (
+                  <p className={`${panel} text-sm text-slate-600`}>
+                    Add a timetable, or continue and save the cohort as a draft to finish later.
+                  </p>
+                )}
+                <button
+                  className={secondary}
+                  onClick={() => update({ timetables: [...draft.timetables, newSetupTimetable()] })}
+                >
+                  <Plus size={16} /> Add timetable
+                </button>
+              </>
+            )}
+            {step === 2 && (
+              <>
+                <div className={`${panel} space-y-4`}>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h3 className="font-semibold">Add students</h3>
+                    <button
+                      className={secondary}
+                      onClick={() => {
+                        setAccountOpen(!accountOpen);
+                        setAccountError("");
+                        if (accountOpen) setAccount({ name: "", email: "", password: "" });
+                      }}
+                    >
+                      <UserPlus size={16} />{" "}
+                      {accountOpen ? "Cancel new account" : "Create new student"}
+                    </button>
+                  </div>
+                  {accountOpen && (
+                    <form
+                      ref={accountForm}
+                      className="space-y-4 rounded-xl border border-sky-200 bg-sky-50 p-4"
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        setAccountError("");
+                        const email = account.email.trim().toLowerCase();
+                        if (!account.name.trim()) {
+                          setAccountError("Enter the student’s full name");
+                          return;
+                        }
+                        if (directory.some((s) => s.email?.trim().toLowerCase() === email)) {
+                          setAccountError(
+                            "This email already belongs to a student. Add the existing student below.",
+                          );
+                          return;
+                        }
+                        setBusy(true);
+                        try {
+                          const result = await createAccount({
+                            ...account,
+                            name: account.name.trim(),
+                            email,
+                          });
+                          const person = {
+                            id: result.id,
+                            name: account.name.trim(),
+                            email,
+                            status: "active",
+                          };
+                          setCreated((current) => [...current, person]);
+                          setDraft((current) => ({
+                            ...current,
+                            students: [...current.students, setupStudent(person)],
+                          }));
+                          setAccount({ name: "", email: "", password: "" });
+                          setAccountOpen(false);
+                          setReview(null);
+                          setCommands([]);
+                          onAccountCreated?.(person);
+                        } catch (failure) {
+                          setAccountError(
+                            failure instanceof Error
+                              ? failure.message
+                              : "Could not create the student account",
+                          );
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                    >
+                      <h4 className="font-semibold text-sky-950">New student account</h4>
+                      <p className="text-sm leading-6 text-slate-600">
+                        The account is saved when you add it here. Enrollment and payments are saved
+                        with the cohort. Share the login details with the student separately.
+                      </p>
+                      {accountError && (
+                        <p role="alert" className="text-sm text-red-800">
+                          {accountError}
+                        </p>
+                      )}
+                      <Field label="Full name">
+                        <input
+                          className={input}
+                          autoComplete="name"
+                          required
+                          value={account.name}
+                          onChange={(e) => setAccount({ ...account, name: e.target.value })}
+                        />
+                      </Field>
+                      <Field label="Email">
+                        <input
+                          className={input}
+                          type="email"
+                          autoComplete="off"
+                          required
+                          value={account.email}
+                          onChange={(e) => setAccount({ ...account, email: e.target.value })}
+                        />
+                      </Field>
+                      <Field label="Password" hint="At least 8 characters.">
+                        <input
+                          className={input}
+                          type="password"
+                          autoComplete="new-password"
+                          minLength={8}
+                          required
+                          value={account.password}
+                          onChange={(e) => setAccount({ ...account, password: e.target.value })}
+                        />
+                      </Field>
+                      <button type="submit" className={primary}>
+                        {busy ? "Creating account…" : "Create account & add"}
+                      </button>
+                    </form>
+                  )}
+                  <Field label="Find an existing student">
+                    <div className="relative">
+                      <Search size={16} className="absolute left-3 top-5 text-slate-500" />
+                      <input
+                        className={`${input} pl-9`}
+                        type="search"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder="Search by name or email"
+                      />
+                    </div>
+                  </Field>
+                  {available.length > 1 && (
+                    <button
+                      className={secondary}
+                      onClick={() =>
+                        update({
+                          students: [
+                            ...draft.students,
+                            ...available.map((student) => setupStudent(student)),
+                          ],
+                        })
+                      }
+                    >
+                      <Plus size={16} /> Add all {available.length} matching students
+                    </button>
+                  )}
+                  <div className="max-h-72 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100">
+                    {available.map((student) => (
+                      <div key={student.id} className="flex items-center justify-between gap-3 p-3">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium">{student.name}</p>
+                          <p className="break-all text-xs text-slate-600">{student.email}</p>
+                        </div>
+                        <button
+                          className={secondary}
+                          aria-label={`Add ${student.name}`}
+                          onClick={() =>
+                            update({ students: [...draft.students, setupStudent(student)] })
+                          }
+                        >
+                          <Plus size={16} /> Add
+                        </button>
+                      </div>
+                    ))}
+                    {!available.length && (
+                      <p className="p-4 text-sm text-slate-600">
+                        {search
+                          ? "No matching students. Try another search or create an account."
+                          : "All available students are added. You can create another account above."}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <section className={`${panel} space-y-4`}>
+                  <h3 className="font-semibold">Selected students ({draft.students.length})</h3>
+                  {!draft.students.length && (
+                    <p className="text-sm text-slate-600">
+                      Choose students now, or add them after creating the cohort.
+                    </p>
+                  )}
+                  {draft.students.map((student) => (
+                    <div
+                      key={student.id}
+                      className="flex flex-wrap items-end gap-3 border-t border-slate-100 pt-4"
+                    >
+                      <div className="min-w-36 flex-1">
+                        <p className="text-sm font-semibold">{student.name}</p>
+                        <p className="mt-1 break-all text-xs text-slate-600">{student.email}</p>
+                        {created.some((s) => s.id === student.id) && (
+                          <p className="mt-1 flex items-center gap-1 text-xs text-emerald-800">
+                            <Check size={13} /> Account created
+                          </p>
+                        )}
+                      </div>
+                      <div className="w-full sm:w-44">
+                        <Field
+                          label={`Joining date for ${student.name}`}
+                          hint={`Default: ${draft.start}`}
+                        >
+                          <input
+                            className={input}
+                            type="date"
+                            min={draft.start}
+                            max={draft.end || undefined}
+                            value={student.from}
+                            onChange={(e) => updateStudent(student.id, { from: e.target.value })}
+                          />
+                        </Field>
+                      </div>
+                      <button
+                        className={secondary}
+                        aria-label={`Remove ${student.name} from cohort`}
+                        onClick={() =>
+                          update({ students: draft.students.filter((s) => s.id !== student.id) })
+                        }
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  ))}
+                </section>
+              </>
+            )}
+            {step === 3 && (
+              <>
+                <section className={`${panel} space-y-5`}>
+                  <h3 className="font-semibold">Shared tuition</h3>
+                  <p className="text-sm text-slate-600">
+                    Applies to every student unless you set an individual price below. Enter 0 for
+                    free tuition.
+                  </p>
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    <Field label="Tuition amount">
+                      <input
+                        className={input}
+                        type="number"
+                        min={0}
+                        step={moneyStep(draft.currency)}
+                        value={draft.amount}
+                        onChange={(e) => update({ amount: e.target.value })}
+                        placeholder="0.00"
+                      />
+                    </Field>
+                    <Field label="Currency">
+                      <input
+                        className={input}
+                        maxLength={3}
+                        value={draft.currency}
+                        onChange={(e) => update({ currency: e.target.value.toUpperCase() })}
+                        placeholder="AED"
+                      />
+                    </Field>
+                    <Field label="Price applies">
+                      <select
+                        className={input}
+                        value={draft.basis}
+                        onChange={(e) =>
+                          update({ basis: e.target.value as CohortSetupDraft["basis"] })
+                        }
+                      >
+                        {Object.entries(basisLabels).map(([value, label]) => (
+                          <option key={value} value={value}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    {draft.basis === "package" && (
+                      <Field label="Lessons per package">
+                        <input
+                          className={input}
+                          type="number"
+                          min={1}
+                          step={1}
+                          value={draft.units}
+                          onChange={(e) => update({ units: e.target.value })}
+                        />
+                      </Field>
+                    )}
+                    <Field
+                      label="Payment due (days in advance)"
+                      hint="0 means payment is due on the lesson or charge date."
+                    >
+                      <input
+                        className={input}
+                        type="number"
+                        min={0}
+                        max={365}
+                        value={draft.dueDays}
+                        onChange={(e) => update({ dueDays: e.target.value })}
+                      />
+                    </Field>
+                  </div>
+                  {draft.basis === "month" && (
+                    <p className="rounded-xl bg-sky-50 p-3 text-sm text-sky-950">
+                      Monthly tuition covers the whole cohort. Partial months follow the existing
+                      subscription rules.
+                    </p>
+                  )}
+                </section>
+                <section className={`${panel} space-y-5`}>
+                  <h3 className="font-semibold">Student prices & payments</h3>
+                  <p className="text-sm leading-6 text-slate-600">
+                    Leave a student price blank to use shared tuition. Record only payments already
+                    received; this records a receipt and does not collect money.
+                  </p>
+                  {!draft.students.length && (
+                    <p className="text-sm text-slate-600">
+                      Add students in the previous step to set their prices and payments.
+                    </p>
+                  )}
+                  {draft.students.map((student) => (
+                    <section
+                      key={student.id}
+                      aria-label={`${student.name} payment settings`}
+                      className="space-y-4 rounded-xl border border-slate-200 p-4"
+                    >
+                      <h4 className="text-sm font-semibold">{student.name}</h4>
+                      <div className="grid gap-4 sm:grid-cols-3">
+                        <Field label={`Price for ${student.name} (${draft.currency})`}>
+                          <input
+                            className={input}
+                            type="number"
+                            min={0}
+                            step={moneyStep(draft.currency)}
+                            placeholder={draft.amount || "Shared tuition"}
+                            value={student.amount}
+                            onChange={(e) => updateStudent(student.id, { amount: e.target.value })}
+                          />
+                        </Field>
+                        <Field label={`Discount for ${student.name} (%)`}>
+                          <input
+                            className={input}
+                            type="number"
+                            min={0}
+                            max={100}
+                            step="0.01"
+                            value={student.discount}
+                            onChange={(e) =>
+                              updateStudent(student.id, { discount: e.target.value })
+                            }
+                          />
+                        </Field>
+                        <Field label={`Already paid by ${student.name} (${draft.currency})`}>
+                          <input
+                            className={input}
+                            type="number"
+                            min={0}
+                            step={moneyStep(draft.currency)}
+                            value={student.paid}
+                            onChange={(e) => updateStudent(student.id, { paid: e.target.value })}
+                          />
+                        </Field>
+                        {Number(student.paid) > 0 && (
+                          <>
+                            <Field
+                              label={`Payment date for ${student.name}`}
+                              hint="Receipt dates use UTC."
+                            >
+                              <input
+                                className={input}
+                                type="date"
+                                max={new Date().toISOString().slice(0, 10)}
+                                value={student.paymentDate}
+                                onChange={(e) =>
+                                  updateStudent(student.id, { paymentDate: e.target.value })
+                                }
+                              />
+                            </Field>
+                            <div className="sm:col-span-2">
+                              <Field label={`Receipt reference for ${student.name}`}>
+                                <input
+                                  className={input}
+                                  value={student.reference}
+                                  onChange={(e) =>
+                                    updateStudent(student.id, { reference: e.target.value })
+                                  }
+                                  placeholder="Bank transfer or receipt number"
+                                />
+                              </Field>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </section>
+                  ))}
+                </section>
+                {teacherIds.length > 0 && (
+                  <section className={`${panel} space-y-5`}>
+                    <h3 className="font-semibold">Teacher compensation</h3>
+                    <p className="text-sm text-slate-600">
+                      One rate per teacher for this cohort. Leave blank to agree on compensation
+                      later; enter 0 for unpaid teaching.
+                    </p>
+                    {teacherIds.map((id) => {
+                      const rate = draft.rates[id] ?? {
+                        amount: "",
+                        currency: draft.currency,
+                        basis: "hour" as const,
+                      };
+                      const change = (values: Partial<typeof rate>) =>
+                        update({ rates: { ...draft.rates, [id]: { ...rate, ...values } } });
+                      return (
+                        <div key={id} className="space-y-3 border-t border-slate-100 pt-4">
+                          <h4 className="text-sm font-semibold">{personName(id)}</h4>
+                          <div className="grid gap-4 sm:grid-cols-3">
+                            <Field label={`Rate for ${personName(id)}`}>
+                              <input
+                                className={input}
+                                type="number"
+                                min={0}
+                                step={moneyStep(rate.currency)}
+                                value={rate.amount}
+                                onChange={(e) => change({ amount: e.target.value })}
+                                placeholder="Set later"
+                              />
+                            </Field>
+                            <Field label={`Currency for ${personName(id)}`}>
+                              <input
+                                className={input}
+                                maxLength={3}
+                                value={rate.currency}
+                                onChange={(e) => change({ currency: e.target.value.toUpperCase() })}
+                              />
+                            </Field>
+                            <Field label={`Rate basis for ${personName(id)}`}>
+                              <select
+                                className={input}
+                                value={rate.basis}
+                                onChange={(e) =>
+                                  change({ basis: e.target.value as "hour" | "lesson" })
+                                }
+                              >
+                                <option value="hour">Per hour</option>
+                                <option value="lesson">Per lesson</option>
+                              </select>
+                            </Field>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </section>
+                )}
+              </>
+            )}
+            {step === 4 && (
+              <>
+                <section className={`${panel} space-y-4`}>
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="text-lg font-semibold">{draft.name}</h3>
+                    <button className={secondary} onClick={() => edit(0)}>
+                      Edit details
+                    </button>
+                  </div>
+                  <p className="text-sm text-slate-600">
+                    {draft.start} → {draft.end || "Ongoing"} · {draft.timezone}
+                    {draft.level ? ` · ${draft.level}` : ""}
+                  </p>
+                  <div className="space-y-3 border-t border-slate-100 pt-4">
+                    {draft.timetables.map((t) => (
+                      <div key={t.id} className="rounded-xl bg-slate-50 p-3 text-sm">
+                        <p className="font-semibold">{t.subject}</p>
+                        <p className="mt-1 text-slate-600">
+                          {t.days.map((d) => dayNames[d].slice(0, 3)).join(", ")} · {t.time} ·{" "}
+                          {t.minutes} min · {t.timezone || draft.timezone} ·{" "}
+                          {t.every === "1" ? "Weekly" : `Every ${t.every} weeks`}
+                        </p>
+                        <p className="mt-1 text-slate-600">
+                          {t.from || draft.start} → {t.end || draft.end || "Ongoing"} ·{" "}
+                          {t.teachers.map(personName).join(", ") || "Teacher to be assigned"}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button className={secondary} onClick={() => edit(1)}>
+                      Edit timetables
+                    </button>
+                    <button className={secondary} onClick={() => edit(2)}>
+                      Edit students
+                    </button>
+                    <button className={secondary} onClick={() => edit(3)}>
+                      Edit payments
+                    </button>
+                  </div>
+                </section>
+                <section className={`${panel} space-y-4`}>
+                  <h3 className="font-semibold">Ready to create</h3>
+                  <p className="text-sm text-slate-600">
+                    {countLabel(draft.students.length, "student")} ·{" "}
+                    {setupPrice(setupMoney(draft.amount, draft.currency), draft.currency)} ·{" "}
+                    {basisLabels[draft.basis]}
+                    {draft.basis === "package" ? ` (${draft.units} lessons)` : ""}
+                  </p>
+                  <Field label="After creation">
+                    <select
+                      className={input}
+                      value={draft.status}
+                      onChange={(e) => {
+                        update({ status: e.target.value as "draft" | "active" });
+                      }}
+                    >
+                      <option value="active">Activate cohort — publish its teaching plan</option>
+                      <option value="draft">Keep as draft — finish setup later</option>
+                    </select>
+                  </Field>
+                  {!draft.students.length && (
+                    <p className="text-sm text-amber-900">
+                      No students selected. Enrollment and student charges will begin when you add
+                      students.
+                    </p>
+                  )}
+                  {teacherIds.some((id) => !draft.rates[id]?.amount.trim()) && (
+                    <p className="text-sm text-amber-900">
+                      Some teacher rates are still to be agreed. Set them before approving earnings.
+                    </p>
+                  )}
+                  {created.length > 0 && (
+                    <p className="text-sm text-slate-600">
+                      {countLabel(created.length, "new account")}{" "}
+                      {created.length === 1 ? "has" : "have"} already been saved in the student
+                      directory.
+                    </p>
+                  )}
+                </section>
+                {busy && !review && (
+                  <p role="status" className="text-sm text-slate-600">
+                    Checking lessons, conflicts, and payment balances…
+                  </p>
+                )}
+                {review && (
+                  <section className={`${panel} space-y-5`}>
+                    <h3 className="font-semibold">Lesson & payment preview</h3>
+                    <p className="text-sm text-slate-600">
+                      {review.lessons.filter((l) => l.after.courseId === draft.id).length} lessons
+                      in the current forecast.{" "}
+                      {draft.end
+                        ? "Lessons follow your teaching dates."
+                        : "Ongoing cohorts use a rolling forecast, so these totals cover the current forecast only."}
+                    </p>
+                    <details>
+                      <summary className="cursor-pointer text-sm font-semibold text-sky-900">
+                        View generated lessons
+                      </summary>
+                      <div className="mt-3 max-h-64 overflow-y-auto divide-y divide-slate-100">
+                        {review.lessons
+                          .filter((l) => l.after.courseId === draft.id)
+                          .map((l) => (
+                            <p key={l.id} className="py-3 text-sm">
+                              {draft.timetables.find((t) => t.id === l.after.subjectId)?.subject} ·{" "}
+                              {localTime(l.after.startsAt, draft.timezone)} {draft.timezone} ·{" "}
+                              {l.after.minutes} min
+                            </p>
+                          ))}
+                      </div>
+                    </details>
+                    {draft.students.map((student) => (
+                      <div key={student.id} className="rounded-xl bg-slate-50 p-4 text-sm">
+                        <p className="font-semibold">{student.name}</p>
+                        <p className="mt-1 text-slate-600">
+                          Joins {student.from || draft.start} ·{" "}
+                          {student.amount.trim() ? student.amount : draft.amount} {draft.currency} ·{" "}
+                          {basisLabels[draft.basis]} · {student.discount}% discount
+                        </p>
+                        {Number(student.paid) > 0 && (
+                          <p className="mt-1 text-slate-600">
+                            Payment received: {student.paid} {draft.currency} ·{" "}
+                            {student.paymentDate} · {student.reference}
+                          </p>
+                        )}
+                        {review.after
+                          .filter((a) => a.courseId === draft.id && a.studentId === student.id)
+                          .map((a) => (
+                            <p key={a.currency} className="mt-2">
+                              Outstanding: {setupPrice(a.outstanding, a.currency)} · Credit:{" "}
+                              {setupPrice(a.credit, a.currency)}
+                            </p>
+                          ))}
+                      </div>
+                    ))}
+                    {teacherIds.map((id) => {
+                      const rate = draft.rates[id];
+                      return (
+                        <p key={id} className="text-sm">
+                          <span className="font-semibold">{personName(id)}</span> ·{" "}
+                          {rate?.amount.trim()
+                            ? `${rate.amount} ${rate.currency} per ${rate.basis}`
+                            : "Rate to be agreed"}
+                        </p>
+                      );
+                    })}
+                    {reviewIssues.length > 0 && (
+                      <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+                        <h4 className="font-semibold">Review these warnings</h4>
+                        <ul className="list-disc space-y-2 pl-5">
+                          {reviewIssues.map((issue, i) => (
+                            <li key={i}>{issue}</li>
+                          ))}
+                        </ul>
+                        <label className="flex min-h-11 cursor-pointer items-center gap-3">
+                          <input
+                            className="h-4 w-4"
+                            type="checkbox"
+                            checked={acknowledged}
+                            onChange={(e) => setAcknowledged(e.target.checked)}
+                          />
+                          I have reviewed these warnings.
+                        </label>
+                      </div>
+                    )}
+                  </section>
+                )}
+                {!review && !busy && (
+                  <button className={primary} onClick={() => void prepare()}>
+                    Update preview <ArrowRight size={16} />
+                  </button>
+                )}
+              </>
+            )}
+          </fieldset>
+        </div>
+        <aside
+          className={`${panel} hidden space-y-5 xl:sticky xl:top-6 xl:block`}
+          aria-label="Setup summary"
+        >
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-600">
+            Your cohort at a glance
+          </p>
+          <h3 className="break-words font-serif text-xl text-slate-900">
+            {draft.name || "New cohort"}
+          </h3>
+          <p className="text-sm text-slate-600">
+            {draft.start} → {draft.end || "Ongoing"}
+            <br />
+            {draft.timezone}
+          </p>
+          <dl className="space-y-3 text-sm">
+            {[
+              ["Timetables", draft.timetables.length],
+              ["Students", draft.students.length],
+              ["Teachers", teacherIds.length],
+            ].map(([label, count]) => (
+              <div key={label} className="flex justify-between">
+                <dt className="text-slate-600">{label}</dt>
+                <dd className="font-semibold text-slate-900">{count}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="border-t border-slate-100 pt-4 text-xs leading-5 text-slate-600">
+            Cohort settings are saved together after review. New student accounts are saved as you
+            add them.
+          </p>
+        </aside>
+      </div>
+      <div className="sticky bottom-0 z-10 flex flex-wrap justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <button className={secondary} disabled={busy || step === 0} onClick={() => edit(step - 1)}>
+          <ArrowLeft size={16} /> Back
+        </button>
+        {step < 4 ? (
+          <button
+            className={primary}
+            disabled={busy}
+            onClick={() => {
+              if (step === 2 && Object.values(account).some(Boolean)) {
+                setAccountOpen(true);
+                setAccountError(
+                  "Create the account above or choose Cancel new account before continuing.",
+                );
+                accountForm.current?.scrollIntoView({ block: "center" });
+                return;
+              }
+              next();
+            }}
+          >
+            {busy
+              ? "Preparing review…"
+              : step === 3
+                ? "Review cohort"
+                : `Continue to ${steps[step + 1].title.toLowerCase()}`}
+            <ArrowRight size={16} />
+          </button>
+        ) : (
+          <button
+            className={primary}
+            disabled={busy || !review || (reviewIssues.length > 0 && !acknowledged)}
+            onClick={async () => {
+              if (!review) return;
+              setBusy(true);
+              setError("");
+              try {
+                await onSave(commands, review, acknowledged, draft);
+              } catch (failure) {
+                setError(failure instanceof Error ? failure.message : "Could not save the cohort");
+                setReview(null);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            <Check size={16} />
+            {busy
+              ? "Creating cohort…"
+              : draft.status === "active"
+                ? "Create & activate"
+                : "Create draft"}
+          </button>
+        )}
+      </div>
+      <AlertDialog open={discardOpen} onOpenChange={setDiscardOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Leave cohort setup?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Your unsaved cohort plan will be discarded.{" "}
+              {created.length > 0
+                ? "Student accounts you created will remain in the directory."
+                : "You can start again from New cohort."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Continue setup</AlertDialogCancel>
+            <AlertDialogAction onClick={onClose}>Leave setup</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

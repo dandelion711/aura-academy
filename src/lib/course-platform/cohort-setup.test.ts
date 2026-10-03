@@ -1,0 +1,213 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { emptyState, execute, preview } from "./domain.ts";
+import {
+  buildCohortSetupCommands,
+  newCohortSetup,
+  newSetupTimetable,
+  setupMoney,
+  setupStudent,
+  validateSetupStep,
+} from "./cohort-setup.ts";
+
+const now = "2026-10-03T08:00:00.000Z";
+const actor = { id: "admin", role: "admin", active: true };
+function fixture() {
+  const draft = newCohortSetup("Asia/Shanghai", now);
+  Object.assign(draft, {
+    name: "English B1",
+    start: "2026-10-05",
+    end: "2026-10-19",
+    level: "B1",
+    amount: "100.25",
+  });
+  Object.assign(draft.timetables[0], {
+    subject: "Speaking",
+    days: [1],
+    time: "17:00",
+    teachers: ["teacher"],
+  });
+  draft.timetables.push({
+    ...newSetupTimetable(),
+    subject: " speaking ",
+    days: [3],
+    time: "18:00",
+    teachers: ["teacher"],
+    from: "2026-10-07",
+    end: "2026-10-14",
+  });
+  draft.students = [
+    {
+      ...setupStudent({ id: "student", name: "Maya" }, now),
+      discount: "10.5",
+      paid: "150",
+      reference: "bank-123",
+    },
+    { ...setupStudent({ id: "late", name: "Leo" }, now), from: "2026-10-12", amount: "0" },
+  ];
+  draft.rates.teacher = { amount: "50", currency: "USD", basis: "hour" };
+  return draft;
+}
+
+test("complete setup saves multiple timetables, enrollment, tuition, receipts and teacher rates in one transaction", () => {
+  const draft = fixture();
+  const commands = buildCohortSetupCommands(draft, now);
+  const reviewed = preview(emptyState(), commands, actor, now);
+  const saved = execute(emptyState(), commands, actor, now, 0);
+  assert.equal(saved.revision, 1);
+  assert.deepEqual(saved, reviewed.next);
+  assert.equal(saved.courses[0].status, "active");
+  assert.equal(saved.courses[0].subjects.length, 1, "subjects are reused case-insensitively");
+  assert.equal(saved.courses[0].level, "B1");
+  assert.equal(saved.plans.length, 2);
+  assert.equal(saved.sessions.length, 5);
+  assert.ok(
+    saved.sessions.some((s) => s.date === "2026-10-19"),
+    "last cohort date is included",
+  );
+  assert.ok(!saved.sessions.some((s) => s.date === "2026-10-21"));
+  assert.equal(saved.enrollments.find((e) => e.studentId === "late")?.from, "2026-10-12");
+  assert.equal(saved.enrollments[0].until, "2026-10-20");
+  assert.equal(saved.terms.find((t) => t.studentId === "student")?.percentOff, 1050);
+  assert.equal(
+    saved.terms.find((t) => t.studentId === "late")?.amount,
+    0,
+    "zero overrides shared tuition",
+  );
+  assert.equal(saved.events.length, 1);
+  assert.equal(saved.events[0].amount, 15000);
+  assert.equal(saved.events[0].reference, "bank-123");
+  assert.equal(saved.rates[0].currency, "USD");
+  assert.equal(saved.rates[0].amount, 5000);
+  assert.ok(
+    saved.obligations
+      .filter((o) => o.studentId === "late")
+      .every((o) => o.date >= "2026-10-12" && o.amount === 0),
+  );
+});
+
+test("stable command IDs make retried saves idempotent without duplicate receipts or cohorts", () => {
+  const draft = fixture();
+  const commands = buildCohortSetupCommands(draft, now);
+  assert.deepEqual(buildCohortSetupCommands(draft, now), commands);
+  const saved = execute(emptyState(), commands, actor, now, 0);
+  assert.deepEqual(execute(saved, commands, actor, now, saved.revision), saved);
+});
+
+test("setup errors cannot partially mutate the original state", () => {
+  const commands = buildCohortSetupCommands(fixture(), now);
+  const state = emptyState();
+  const original = structuredClone(state);
+  commands.push({
+    id: "bad",
+    type: "tuition.set",
+    courseId: commands[0].data.id,
+    reason: "Invalid price",
+    data: { from: "2026-10-05", amount: -1, currency: "AED" },
+  });
+  assert.throws(() => execute(state, commands, actor, now, 0));
+  assert.deepEqual(state, original);
+});
+
+test("currencies use exact minor units and reject rounding, negatives and invalid currency codes", () => {
+  assert.equal(setupMoney("12.34", "usd"), 1234);
+  assert.equal(setupMoney("12", "JPY"), 12);
+  assert.equal(setupMoney("12.345", "KWD"), 12345);
+  for (const [amount, currency] of [
+    ["12.345", "USD"],
+    ["12.1", "JPY"],
+    ["-1", "USD"],
+    ["", "USD"],
+    ["Infinity", "USD"],
+    ["12", "ZZZ"],
+    ["9007199254740992", "USD"],
+  ])
+    assert.throws(() => setupMoney(amount, currency));
+});
+
+test("steps reject invalid dates, duplicate students, invalid timetables and incomplete receipts", () => {
+  const original = fixture();
+  const rejects = (step: number, changes: Partial<typeof original>) =>
+    assert.throws(() => validateSetupStep({ ...original, ...changes }, step, now));
+  rejects(0, { name: " " });
+  rejects(0, { end: "2026-10-04" });
+  rejects(0, { start: "2026-02-30" });
+  rejects(1, { timetables: [{ ...original.timetables[0], days: [] }] });
+  rejects(1, { timetables: [{ ...original.timetables[0], end: "2026-10-30" }] });
+  rejects(1, { timetables: [{ ...original.timetables[0], every: "1.5" }] });
+  rejects(2, { students: [original.students[0], original.students[0]] });
+  rejects(2, { students: [{ ...original.students[0], from: "2026-10-30" }] });
+  rejects(3, { amount: "" });
+  rejects(3, { students: [{ ...original.students[0], reference: " " }] });
+  rejects(3, { students: [{ ...original.students[0], discount: "100.01" }] });
+  rejects(3, { students: [{ ...original.students[0], paymentDate: "2026-10-04" }] });
+});
+
+test("backdated setup reviews and creates past lessons, enrollment, tuition and teacher rates", () => {
+  const draft = fixture();
+  draft.start = "2026-09-21";
+  assert.doesNotThrow(() => validateSetupStep(draft, 0, now));
+  const commands = buildCohortSetupCommands(draft, now);
+  const historical = commands.filter((c) => c.data.historical === true);
+  assert.deepEqual(
+    historical.map((c) => c.type).sort(),
+    ["enrollment.set", "plan.set", "rate.set", "tuition.set", "tuition.set"].sort(),
+  );
+  assert.ok(
+    commands
+      .filter((c) => c.data.from >= "2026-10-03")
+      .every((c) => c.data.historical === undefined),
+  );
+  const reviewed = preview(emptyState(), commands, actor, now);
+  assert.ok(reviewed.lessons.some((l) => l.after.date === "2026-09-21"));
+  assert.ok(
+    reviewed.next.obligations.some((o) => o.date === "2026-09-21" && o.studentId === "student"),
+  );
+  assert.ok(
+    reviewed.next.sessions
+      .filter((s) => s.date < "2026-10-03")
+      .every((s) => s.status === "planned"),
+  );
+  const saved = execute(emptyState(), commands, actor, now, 0);
+  assert.deepEqual(saved, reviewed.next);
+  assert.deepEqual(
+    execute(saved, commands, actor, "2026-10-04T08:00:00.000Z", saved.revision),
+    saved,
+  );
+});
+
+test("backdated setup continues to protect closed financial periods", () => {
+  const draft = fixture();
+  draft.start = "2026-09-21";
+  const state = emptyState();
+  state.closedThrough = "2026-09-30";
+  const original = structuredClone(state);
+  assert.throws(
+    () => preview(state, buildCohortSetupCommands(draft, now), actor, now),
+    /period is closed/i,
+  );
+  assert.deepEqual(state, original);
+});
+
+test("blank timetables can be saved as a draft and explicit free tuition is retained", () => {
+  const draft = fixture();
+  Object.assign(draft, { status: "draft", timetables: [], students: [], amount: "0" });
+  const commands = buildCohortSetupCommands(draft, now);
+  const saved = execute(emptyState(), commands, actor, now, 0);
+  assert.equal(saved.courses[0].status, "draft");
+  assert.equal(saved.terms[0].amount, 0);
+  assert.equal(saved.sessions.length, 0);
+  draft.status = "active";
+  assert.throws(() => buildCohortSetupCommands(draft, now), /timetable/);
+});
+
+test("package and monthly setup preserve the engine's purchase models", () => {
+  for (const basis of ["month", "package"] as const) {
+    const draft = fixture();
+    Object.assign(draft, { basis, units: "4" });
+    const saved = execute(emptyState(), buildCohortSetupCommands(draft, now), actor, now, 0);
+    assert.equal(saved.terms[0].basis, basis);
+    assert.equal(saved.terms[0].units, basis === "package" ? 4 : 1);
+    assert.ok(saved.obligations.length > 0);
+  }
+});

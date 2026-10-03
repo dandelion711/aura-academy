@@ -288,7 +288,16 @@ export async function createManagedAccount(input: ManagedAccountInput) {
   const { data, error } = await supabase.functions.invoke("manage-user", {
     body: { action: "create", ...input },
   });
-  if (error) throw error;
+  if (error) {
+    let message = error.message;
+    try {
+      const detail = await error.context?.json();
+      if (detail?.error) message = detail.error;
+    } catch {
+      // Keep the transport error when there is no JSON response.
+    }
+    throw new Error(message);
+  }
   if (data?.error) throw new Error(data.error);
   return data.user as { id: string };
 }

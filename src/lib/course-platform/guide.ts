@@ -81,10 +81,11 @@ export const actionHelp: Record<string, ActionHelp> = {
       "Start a new beginner Mandarin group without exposing an unfinished timetable to students.",
     fields: {
       subjectNames:
-        "Enter one subject name on each line, for example 精读 and Conversation. These become selectable subjects for this cohort.",
+        "In guided setup, enter a subject in each timetable, for example 精读 or Conversation. Reusing a subject name groups its lessons in the same cohort.",
     },
     notes: [
-      "Applying Create cohort creates a draft cohort. Select that new draft from the Cohort list before adding its timetable and people. Publishing the cohort is a separate action.",
+      "New cohort and the Create cohort action both open guided setup: Details → Timetables → Students → Payments → Review. Review the full plan and save it once, either active or as a draft.",
+      "New student accounts are saved when you choose Create account & add. They remain in the directory if you leave setup. Enrollment, tuition, receipts and teacher rates are saved together with the cohort after review.",
     ],
   },
   "course.edit": {
@@ -682,7 +683,7 @@ export const handbookArticles: GuideArticle[] = [
         title: "Who can do what",
         paragraphs: [
           "Admins manage cohorts, schedules, enrollment, tuition, receipts and teacher compensation, and review combined changes. Teachers see their assigned teaching and their own earnings; the change menu lets them record attendance for assigned lessons. Students see their own timetable, attendance and financial coverage, not edit actions or other people’s accounts.",
-          "This guide describes all 44 actions in the new Course workspace. It does not grant permissions or create accounts. Profile creation, homework, announcements and other existing portal tools remain separate from these cohort actions.",
+          "This guide describes the guided cohort setup and all 44 actions in the Course workspace. Admins can create student accounts within cohort setup or use the Students directory. Homework, announcements and other portal tools remain available in their existing sections.",
         ],
       },
       {
@@ -704,22 +705,23 @@ export const handbookArticles: GuideArticle[] = [
       {
         title: "Before you begin",
         paragraphs: [
-          "Have the existing student and teacher profiles available. Agree the beginning date, timezone, subject names, lesson length, weekly patterns, holidays, finish rule, student pricing/currency, teacher rates and cancellation policy. Confirm whether a lesson target excludes cancellations. Do not interpret missing tuition as free teaching.",
+          "Have the teacher profiles available. Existing student accounts can be selected, and new student accounts can be created during setup. Agree the teaching dates, timezone, subjects, lesson lengths, weekly patterns, student prices, teacher rates and any payments already received. Enter 0 explicitly for free tuition; a missing price does not mean free teaching.",
         ],
       },
       {
         title: "Create and configure",
         steps: [
-          "Open Cohorts and timetable. Select New cohort. Enter a distinct name, beginning date, timezone and subjects (one per line). Add a meaningful Reason, then Add to draft → Review combined impact → Apply reviewed changes. This saves a draft cohort, not an active cohort.",
-          "Select the newly created cohort marked draft in the Cohort selector. The form selectors use saved records, so apply the initial cohort before trying to select its subjects and enrollments.",
-          "Use Edit cohort dates and details to choose date, sessions or minutes as the finish rule. For 36 teaching lessons select sessions and enter 36. Leave the regular end blank unless there is a real cutoff; a short cutoff can make review fail because the target cannot be reached. Configure the target and a sufficient weekly plan in the same draft.",
-          "Use Enroll or edit participation dates for each student, from the intended first participation date. Use existing enrollment when editing later. Stage each student separately.",
-          "Use Set cohort tuition or an override with student and subject blank for the default. Choose the actual currency, purchase model and amount. Add any student-specific exceptions explicitly. For €5 per lesson: EUR, lesson, 5, discounts 0.",
-          "Use Set teacher compensation for each teacher with its effective dates. For €5 per lesson: EUR, lesson, 5, minimum 0, extra 0. Assignment to the timetable and compensation are separate steps.",
-          "Add resources if needed and apply them before selecting them in a timetable. Use Add or change weekly timetable for each distinct time/subject/teacher pattern. Select the weekdays, local time, minutes, teacher(s), repeat interval and anchor date. Blank existing series adds a series; selecting a series changes it.",
-          "Review and apply this configuration while the cohort remains draft. Then use the saved lesson selectors to record known cancellations, makeups or one-off edits. For a cancellation without charge or pay, uncheck both financial checkboxes. If dates are already in the past, read and accept the historical-correction warning when the combined review detects them.",
-          "Preview the resulting dates, total non-cancelled meetings or minutes, enrollment, student coverage and teacher costs. The Lessons count includes cancelled records: count the teaching meetings, not just all table rows. Apply any corrections.",
-          "Finally choose Publish, archive, or reopen → active. Review and apply. Verify that the active cohort shows the intended timetable and prices. Record actual deposits/payments separately; setting a price does not mean it has been paid.",
+          "Open Cohorts and choose New cohort. In Details, enter the name, beginning date, optional regular ending date, timezone, level and color. Past beginning dates are allowed: review the historical scheduled lessons and tuition charges before saving. Closed financial periods remain protected. Choose whether to activate the cohort after creation or keep it as a draft.",
+          "In Timetables, add each distinct subject/time/teacher pattern. Choose weekdays, local time, duration, teachers and repeat interval. Add timetable creates another pattern. Dates and timezone inherit from the cohort unless you open Different dates or timezone to override them.",
+          "In Students, search and add existing students. To create an account here, choose Create new student, enter the name, email and a password of at least 8 characters, then Create account & add. Share login details separately. New accounts are saved immediately and remain in the directory even if setup is cancelled. Leave joining dates blank to use the cohort beginning date, or set a late join explicitly.",
+          "In Payments, enter shared tuition, its currency and purchase model. Leave each student price blank to use shared tuition; enter 0 explicitly for a free student. Set any student discounts and payments already received, including payment dates and receipt references. This records receipts for external payments and does not collect money. Set teacher rates per hour or per lesson in the same step.",
+          "In Review, inspect the teaching plan, student joining dates, generated lessons, outstanding amounts, credit and teacher rates. Resolve errors and review any conflict or missing-rate warnings. Edit links return to the relevant step while retaining entered values. Create & activate saves the plan, enrollment, tuition, receipts and rates together. Create draft keeps the saved teaching plan unpublished for further setup.",
+        ],
+      },
+      {
+        title: "Further adjustments",
+        paragraphs: [
+          "After creation, use the existing change menu for holidays, cancellations, makeups, rooms, advanced pricing, or session/minute finish targets. For a 36-lesson target, select Edit cohort dates and details, choose sessions and enter 36; a finite ending date must leave enough time to reach the target. Review those adjustments before applying them.",
         ],
       },
       {

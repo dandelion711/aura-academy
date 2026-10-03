@@ -89,7 +89,7 @@ export const operations: Operation[] = [
     type: "course.create",
     label: "Create cohort",
     group: "Course",
-    help: "Create a draft, then add the timetable, people, and tuition before publishing.",
+    help: "Set up cohort details, multiple timetables, student accounts, and payments together, then review and save.",
     fields: [
       { key: "name", label: "Cohort name" },
       { key: "start", label: "Beginning date", type: "date" },

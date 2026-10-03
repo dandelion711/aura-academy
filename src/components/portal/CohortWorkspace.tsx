@@ -198,12 +198,14 @@ export function CohortsView({
   classes,
   teachers,
   onCreate,
+  onSetup,
   onOpen,
 }: {
   role: "teacher" | "admin";
   classes: ClassRecord[];
   teachers: TeacherRecord[];
   onCreate: (value: CohortDetailsInput) => Promise<void>;
+  onSetup?: () => void;
   onOpen: (item: ClassRecord) => void;
 }) {
   const { tr } = usePortalI18n();
@@ -225,15 +227,21 @@ export function CohortsView({
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
             {role === "admin"
-              ? tr(
-                  "Create a blank cohort, then build its people, subjects, teaching team, and schedule in any order.",
-                )
+              ? tr("Set up cohort details, timetables, students, and payments in one guided flow.")
               : tr(
                   "Each class can include several subjects and teachers. Open one for the complete teaching plan.",
                 )}
           </p>
         </div>
-        {role === "admin" && <CohortDetailsDialog onSave={onCreate} />}
+        {role === "admin" &&
+          (onSetup ? (
+            <Button className="rounded-full bg-[#173c5a]" onClick={onSetup}>
+              <Plus className="mr-1 h-4 w-4" />
+              {tr("New cohort")}
+            </Button>
+          ) : (
+            <CohortDetailsDialog onSave={onCreate} />
+          ))}
       </div>
       <CohortPanel>
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">

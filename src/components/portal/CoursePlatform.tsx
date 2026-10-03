@@ -46,6 +46,7 @@ import {
   timedActions,
 } from "@/lib/course-platform/timezones";
 import { TimezoneSelect } from "./TimezoneSelect";
+import { CohortSetup } from "./CohortSetup";
 import {
   isHistoricalCorrectionError,
   prepareDraftCommands,
@@ -101,6 +102,7 @@ export function CoursePlatform({
     [notice, setNotice] = useState("");
   const [directory, setDirectory] = useState<Person[]>([]);
   const [unpricedIds, setUnpricedIds] = useState<string[]>([]);
+  const [creatingCohort, setCreatingCohort] = useState(false);
   const refresh = async () => {
     const loaded = await loadCourses();
     setState(loaded.state);
@@ -163,6 +165,10 @@ export function CoursePlatform({
   const cohort = state?.courses.find((c) => c.id === courseId);
   const op = operations.find((o) => o.type === operation);
   const choose = (type: string, initial: Record<string, any> = {}) => {
+    if (type === "course.create") {
+      setCreatingCohort(true);
+      return;
+    }
     const next = operations.find((o) => o.type === type);
     const defaults = Object.fromEntries(
       (next?.fields ?? []).map((f) => [
@@ -171,12 +177,8 @@ export function CoursePlatform({
       ]),
     );
     if (type === "course.edit" && cohort) Object.assign(defaults, cohort);
-    if (type === "course.create") defaults.timezone = deviceZone;
     if (type === "course.timezone") defaults.timezone = cohort?.timezone ?? deviceZone;
-    const today = localTime(
-      new Date().toISOString(),
-      type === "course.create" ? deviceZone : (cohort?.timezone ?? deviceZone),
-    ).slice(0, 10);
+    const today = localTime(new Date().toISOString(), cohort?.timezone ?? deviceZone).slice(0, 10);
     for (const f of next?.fields ?? [])
       if (f.type === "date" && !f.optional && !defaults[f.key]) defaults[f.key] = today;
     if (type === "plan.set" && cohort) {
@@ -462,6 +464,41 @@ export function CoursePlatform({
       .sort((a, b) => a.startsAt.localeCompare(b.startsAt)) ?? [];
   const visibleAccounts = accounts.filter((a) => !courseId || a.courseId === courseId);
   const showMoney = ["payments", "billing", "overview"].includes(view);
+  if (creatingCohort && admin) {
+    return (
+      <CohortSetup
+        students={[
+          ...new Map(
+            [...directory.filter((p) => p.role === "student"), ...students].map((p) => [p.id, p]),
+          ).values(),
+        ]}
+        teachers={[
+          ...new Map(
+            [...directory.filter((p) => p.role === "teacher"), ...teachers].map((p) => [p.id, p]),
+          ).values(),
+        ]}
+        timezone={deviceZone}
+        onClose={() => setCreatingCohort(false)}
+        onAccountCreated={(person) =>
+          setDirectory((current) => [...current, { ...person, role: "student" }])
+        }
+        onSave={async (next, prepared, acknowledged, draft) => {
+          const saved = await applyCourses(next, prepared.token, acknowledged);
+          setState(saved.state);
+          setAccounts(saved.balances);
+          setCourseId(draft.id);
+          setCreatingCohort(false);
+          setOperation("");
+          setReview(null);
+          setNotice(
+            draft.status === "active"
+              ? "Cohort created and activated. Timetables, enrollment, tuition, and receipts are saved."
+              : "Draft cohort created. Its teaching plan and payment settings are saved.",
+          );
+        }}
+      />
+    );
+  }
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">

@@ -436,6 +436,8 @@ const messages = {
   "Create a blank cohort": "Создать новую группу",
   "Create a blank cohort, then build its people, subjects, teaching team, and schedule in any order.":
     "Создайте группу, затем добавьте студентов, предметы, преподавателей и расписание в любом порядке.",
+  "Set up cohort details, timetables, students, and payments in one guided flow.":
+    "Настройте данные группы, расписания, студентов и оплату в одном пошаговом процессе.",
   "Create a secure login to share directly with the new {value0}. Cohort membership is managed inside each cohort.":
     "Создайте защищённую учётную запись для нового пользователя. Состав каждой группы настраивается отдельно.",
   "Create account": "Создать учётную запись",
