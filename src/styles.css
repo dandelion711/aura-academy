@@ -131,6 +131,7 @@
 
   html {
     scroll-behavior: smooth;
+    background-color: var(--color-background);
   }
 
   body {
@@ -242,6 +243,53 @@
   --portal-line: #dde5ed;
   --portal-accent: #173c5a;
   background: #f3f6fa;
+}
+
+/* Safari fills browser-adjacent and overscroll areas from the document canvas. */
+html:has(.learning-workspace),
+body:has(.learning-workspace) {
+  background-color: #f3f6fa;
+}
+
+@media (max-width: 1023px) {
+  .learning-workspace {
+    --portal-mobile-gutter: 1rem;
+    min-height: 100dvh;
+  }
+
+  .learning-workspace .portal-toolbar {
+    padding-top: calc(0.75rem + env(safe-area-inset-top, 0px));
+    padding-left: max(var(--portal-mobile-gutter), env(safe-area-inset-left, 0px));
+    padding-right: max(var(--portal-mobile-gutter), env(safe-area-inset-right, 0px));
+  }
+
+  .learning-workspace .portal-main {
+    padding-left: max(var(--portal-mobile-gutter), env(safe-area-inset-left, 0px));
+    padding-right: max(var(--portal-mobile-gutter), env(safe-area-inset-right, 0px));
+    padding-bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .learning-workspace {
+    --portal-mobile-gutter: 1.75rem;
+  }
+}
+
+.portal-navigation-backdrop {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.portal-mobile-navigation {
+  overflow-y: auto;
+  padding-top: calc(1.5rem + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  padding-left: max(1.5rem, env(safe-area-inset-left, 0px));
+}
+
+.portal-mobile-navigation > button {
+  top: calc(0.5rem + env(safe-area-inset-top, 0px));
 }
 
 .learning-workspace .portal-sidebar {
@@ -767,6 +815,11 @@
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .portal-navigation-backdrop {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
   :is(.learning-workspace, .certificate-portal) {
     background: #f4f6f8;
   }

@@ -26,6 +26,11 @@ export const Route = createFileRoute("/portal")({
     meta: [
       { title: "Learning Center — Aura Academy" },
       { name: "robots", content: "noindex, nofollow" },
+      {
+        name: "viewport",
+        content: "width=device-width, initial-scale=1, viewport-fit=cover",
+      },
+      { name: "theme-color", content: "#f3f6fa" },
     ],
   }),
   component: PortalPage,

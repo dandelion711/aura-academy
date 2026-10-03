@@ -465,7 +465,8 @@ export function PortalShell({ active, onNavigate, nav, children, motionKey }: Po
                 <SheetContent
                   closeLabel={tr("Close")}
                   side="left"
-                  className="w-[280px] border-white/60 bg-[#eef4f5]/95 p-6"
+                  overlayClassName="portal-navigation-backdrop"
+                  className="portal-mobile-navigation w-[280px] border-white/60 bg-[#eef4f5]/95 p-6"
                 >
                   <SheetHeader className="sr-only">
                     <SheetTitle>{tr("Portal navigation")}</SheetTitle>
