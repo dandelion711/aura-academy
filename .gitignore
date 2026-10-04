@@ -36,3 +36,6 @@ supabase/.temp/
 *.njsproj
 *.sln
 *.sw?
+
+# Local HTTPS certificates and keys for PWA device testing
+.pwa-local/

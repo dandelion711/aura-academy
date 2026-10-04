@@ -1336,5 +1336,69 @@ const messages = {
   "Your tuition accounts": "Ваши счета за обучение",
   "Your tuition, covered purchases, and payment history by class.":
     "Оплата обучения, оплаченные занятия и история платежей по группам.",
+  "App status": "Состояние приложения",
+  "App settings": "Настройки приложения",
+  "Install Aura": "Установить Aura",
+  "Aura on your device": "Aura на вашем устройстве",
+  "Keep your learning center close, with quick access and optional notifications.":
+    "Быстрый доступ к учебному центру и уведомления по вашему выбору.",
+  "Home screen access": "Доступ с главного экрана",
+  "Aura is running as an installed app.": "Aura открыта как установленное приложение.",
+  "Open Aura in Safari, tap Share, then Add to Home Screen. Keep Open as Web App enabled if shown.":
+    "Откройте Aura в Safari, нажмите «Поделиться», затем «На экран Домой». Если доступен переключатель «Открывать как веб-приложение», оставьте его включённым.",
+  "Use your browser menu and choose Install app or Add to Home Screen. If unavailable, open Aura in Chrome or Safari.":
+    "В меню браузера выберите «Установить приложение» или «Добавить на главный экран». Если такого пункта нет, откройте Aura в Chrome или Safari.",
+  "Offline mode shows a recovery screen. Account data and saved changes require a connection.":
+    "Без интернета появится экран восстановления подключения. Данные аккаунта и сохранение изменений требуют соединения.",
+  "Device notifications": "Уведомления на устройстве",
+  "Receive alerts for your inbox. Private details stay inside the learning center.":
+    "Получайте уведомления о новых сообщениях. Личные данные доступны только в учебном центре.",
+  "Sign in with your school account to enable notifications.":
+    "Войдите в свой учебный аккаунт, чтобы включить уведомления.",
+  "On iPhone and iPad, add Aura to your Home Screen and open it there before enabling notifications.":
+    "На iPhone и iPad добавьте Aura на экран Домой и откройте оттуда, прежде чем включать уведомления.",
+  "Offline support could not start. Reconnect and reload to try again.":
+    "Не удалось включить офлайн-режим. Подключитесь к интернету и перезагрузите страницу.",
+  "Device notifications are unavailable in this browser. Try an updated browser or installed app.":
+    "Уведомления недоступны в этом браузере. Попробуйте обновлённый браузер или установленное приложение.",
+  "Device notifications are not configured by your school yet. Your in-app inbox remains available.":
+    "Школа пока не настроила уведомления на устройстве. Сообщения в учебном центре доступны.",
+  "Allow notifications in your browser or device settings.":
+    "Разрешите уведомления в настройках браузера или устройства.",
+  "Disable on this device": "Отключить на этом устройстве",
+  "Enable on this device": "Включить на этом устройстве",
+  "You’re offline. Changes need a connection.":
+    "Нет интернета. Для сохранения изменений нужно подключение.",
+  "An app update is ready.": "Доступно обновление приложения.",
+  "Review update": "Посмотреть обновление",
+  "Update Aura": "Обновить Aura",
+  "Save your work before updating. This tab will reload; unsaved changes will be lost.":
+    "Сохраните работу перед обновлением. Вкладка перезагрузится, несохранённые изменения будут потеряны.",
+  Later: "Позже",
+  "Update and reload": "Обновить и перезагрузить",
+  "Open notification": "Открыть уведомление",
+  "Save any unfinished work before opening this notification.":
+    "Сохраните незавершённую работу перед открытием уведомления.",
+  "Installation could not be started. Please try again.":
+    "Не удалось начать установку. Попробуйте снова.",
+  "Push is not configured correctly.": "Уведомления настроены некорректно.",
+  "Notifications could not be enabled. Please try again.":
+    "Не удалось включить уведомления. Попробуйте снова.",
+  "Notifications could not be disabled. Please try again.":
+    "Не удалось отключить уведомления. Попробуйте снова.",
+  "Sign in to enable notifications.": "Войдите, чтобы включить уведомления.",
+  Settings: "Настройки",
+  "Choose what you’d like to manage.": "Выберите, что вы хотите настроить.",
+  "Installation and notifications on this device": "Установка и уведомления на этом устройстве",
+  "Your email and password": "Ваш адрес электронной почты и пароль",
+  "Sign in to manage your account": "Войдите, чтобы управлять аккаунтом",
+  "Notifications need a secure HTTPS address. Open Aura over HTTPS; a local network HTTP address cannot receive push notifications.":
+    "Для уведомлений нужен защищённый адрес HTTPS. Откройте Aura через HTTPS: HTTP-адрес в локальной сети не поддерживает push-уведомления.",
+  "Preparing notifications on this device…": "Подготавливаем уведомления на этом устройстве…",
+  "Notification permission is allowed on this device.": "Уведомления разрешены на этом устройстве.",
+  "Notification invitation": "Предложение включить уведомления",
+  "Would you like to receive notifications from Aura on this device?":
+    "Хотите получать уведомления от Aura на этом устройстве?",
+  "Don’t ask again": "Больше не спрашивать",
 } satisfies PortalCatalog;
 export default messages;

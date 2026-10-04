@@ -8,3 +8,7 @@ verify_jwt = true
 # Authenticated by an unguessable private database maintenance credential.
 [functions.course-maintenance]
 verify_jwt = false
+
+# Authenticated by WEB_PUSH_JOB_TOKEN; never exposed to a browser.
+[functions.web-push]
+verify_jwt = false

@@ -62,6 +62,8 @@ try {
     `VITE_SUPABASE_URL=${supabaseUrl}`,
     "--build-arg",
     `VITE_SUPABASE_PUBLISHABLE_KEY=${supabaseKey}`,
+    "--build-arg",
+    `VITE_WEB_PUSH_PUBLIC_KEY=${env.VITE_WEB_PUSH_PUBLIC_KEY || ""}`,
     "--tag",
     image,
     ".",

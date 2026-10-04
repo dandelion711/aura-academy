@@ -73,6 +73,15 @@ Both hosts connect to the same Supabase backend.
 The active Yandex deployment and verification results are recorded in
 [Yandex deployment](docs/yandex-deployment.md).
 
+## Mobile web app (PWA)
+
+Aura supports home-screen installation on iOS and Android, offline recovery,
+user-approved app updates, and optional device push for existing inbox notices.
+See [PWA support and activation](docs/pwa-support.md) for offline limits, server
+setup, deployment requirements, and verification. Production push requires the
+new migration, Edge Function credentials, Vault scheduler configuration, and a
+matching `VITE_WEB_PUSH_PUBLIC_KEY` in the website build.
+
 ## Security model
 
 - Students can read their own attendance, billing, performance, submissions, exams, and certificates.

@@ -1,0 +1,332 @@
+// Run against Vite: all account traffic is intercepted; no real permission or push sends.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const { chromium, devices } = require(process.env.AURA_PLAYWRIGHT_PATH || "playwright");
+const origin = process.env.AURA_TEST_URL || "http://127.0.0.1:8080";
+const backend = readFileSync(".env.local", "utf8").match(
+  /^VITE_SUPABASE_URL=["']?([^"'\n]+)/m,
+)?.[1];
+if (!backend) throw new Error("VITE_SUPABASE_URL is required for intercepted account tests");
+const profile = {
+  id: "10000000-0000-4000-8000-000000000009",
+  role: "student",
+  full_name: "PWA Test Student",
+  email: "pwa@example.invalid",
+  status: "active",
+};
+const expiry = Math.floor(Date.now() / 1000) + 3600;
+const user = {
+  ...profile,
+  aud: "authenticated",
+  role: "authenticated",
+  app_metadata: {},
+  user_metadata: {},
+  created_at: new Date().toISOString(),
+};
+const token =
+  [
+    { alg: "HS256", typ: "JWT" },
+    { sub: user.id, aud: "authenticated", role: "authenticated", exp: expiry },
+  ]
+    .map((part) => Buffer.from(JSON.stringify(part)).toString("base64url"))
+    .join(".") + ".test";
+const session = {
+  access_token: token,
+  refresh_token: "synthetic-pwa-refresh",
+  token_type: "bearer",
+  expires_in: 3600,
+  expires_at: expiry,
+  user,
+};
+const state = {
+  revision: 0,
+  courses: [],
+  plans: [],
+  sessions: [],
+  enrollments: [],
+  terms: [],
+  obligations: [],
+  events: [],
+  rates: [],
+  earnings: [],
+  resources: [],
+  audit: [],
+  drafts: [],
+  outbox: [],
+  closedThrough: null,
+};
+async function fakeAccount(context) {
+  await context.routeWebSocket(`${backend.replace(/^http/, "ws")}/**`, (socket) => socket.close());
+  await context.route(`${backend}/**`, (route) => {
+    const url = new URL(route.request().url());
+    let data = [];
+    if (url.pathname === "/auth/v1/token") data = session;
+    if (url.pathname === "/auth/v1/user") data = user;
+    if (url.pathname === "/rest/v1/profiles" && url.searchParams.has("id")) data = profile;
+    if (url.pathname === "/functions/v1/course-platform")
+      data = { state, balances: [], identities: {}, now: new Date().toISOString() };
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "access-control-allow-origin": "*", "content-range": "0-0/0" },
+      body: JSON.stringify(data),
+    });
+  });
+}
+const browser = await chromium.launch({
+  executablePath:
+    process.env.AURA_CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  headless: true,
+});
+try {
+  for (const viewport of [
+    { width: 1722, height: 859 },
+    { width: 1280, height: 720 },
+    { width: 1440, height: 640 },
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+  ]) {
+    const context = await browser.newContext({ viewport });
+    const page = await context.newPage();
+    await page.goto(`${origin}/login`);
+    await page.waitForFunction(() =>
+      document.documentElement.style.getPropertyValue("--visual-viewport-height"),
+    );
+    assert.equal(await page.getByRole("button", { name: "Settings", exact: true }).count(), 0);
+    const bounds = await page.evaluate(() => {
+      const card = document.querySelector(".pwa-login-card").getBoundingClientRect();
+      const main = document.querySelector(".pwa-login-page");
+      const language = document.querySelector(".pwa-login-tools button").getBoundingClientRect();
+      const mascot = document.querySelector(".pwa-login-mascot").getBoundingClientRect();
+      return {
+        scrollWidth: document.documentElement.scrollWidth,
+        height: document.documentElement.scrollHeight,
+        width: innerWidth,
+        viewportHeight: innerHeight,
+        cardBottom: card.bottom,
+        gutter: parseFloat(getComputedStyle(main).paddingBottom),
+        overlap: !(
+          language.right <= mascot.left ||
+          language.left >= mascot.right ||
+          language.bottom <= mascot.top ||
+          language.top >= mascot.bottom
+        ),
+      };
+    });
+    assert.ok(bounds.scrollWidth <= bounds.width, JSON.stringify(bounds));
+    assert.ok(
+      bounds.height <= Math.max(bounds.viewportHeight, bounds.cardBottom + bounds.gutter) + 2,
+      JSON.stringify(bounds),
+    );
+    if (viewport.height >= 720 && viewport.width >= 1024)
+      assert.ok(bounds.height <= viewport.height + 1, JSON.stringify(bounds));
+    assert.equal(bounds.overlap, false, "Language control has its own space above the mascot");
+    await page.locator(".pwa-login-tools button").first().click();
+    await page.getByRole("menuitem", { name: "English", exact: true }).waitFor();
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator(".pwa-settings-entry").count(), 0);
+    if (viewport.width === 1722)
+      await page.screenshot({ path: "/tmp/aura-login-fixed-desktop.png" });
+    if (viewport.width === 390) await page.screenshot({ path: "/tmp/aura-login-fixed-iphone.png" });
+    await context.close();
+  }
+  const context = await browser.newContext({
+    ...devices["Pixel 7"],
+    reducedMotion: "reduce",
+    serviceWorkers: "allow",
+  });
+  await fakeAccount(context);
+  const vapid = readFileSync(".env.local", "utf8").match(/^VITE_WEB_PUSH_PUBLIC_KEY=(.+)$/m)?.[1];
+  assert.ok(vapid, "Test the configured device-notification path");
+  await context.addInitScript((key) => {
+    Object.defineProperty(navigator, "standalone", { value: true, configurable: true });
+    window.permissionCalls = 0;
+    window.badgeCalls = 0;
+    navigator.setAppBadge = async () => {
+      window.badgeCalls++;
+    };
+    navigator.clearAppBadge = async () => {
+      window.badgeCalls++;
+    };
+    let subscription = null;
+    PushManager.prototype.getSubscription = async () => subscription;
+    PushManager.prototype.subscribe = async (options) => {
+      window.subscribeCalls = (window.subscribeCalls || 0) + 1;
+      assertKey(options.applicationServerKey);
+      subscription = {
+        endpoint: "https://web.push.apple.com/synthetic-test",
+        options,
+        toJSON: () => ({ keys: { p256dh: key, auth: "A".repeat(22) } }),
+        unsubscribe: async () => {
+          subscription = null;
+          return true;
+        },
+      };
+      return subscription;
+    };
+    function assertKey(actual) {
+      if (
+        Array.from(actual)
+          .map((v) => String.fromCharCode(v))
+          .join("") !== atob(key.replace(/-/g, "+").replace(/_/g, "/") + "=")
+      )
+        throw new Error("Wrong public push key");
+    }
+    window.testPermission = "default";
+    Object.defineProperty(Notification, "permission", { get: () => window.testPermission });
+    Notification.requestPermission = async () => {
+      window.permissionCalls++;
+      window.testPermission = "granted";
+      return "granted";
+    };
+  }, vapid);
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (/Encountered two children with the same key/.test(message.text()))
+      errors.push(message.text());
+  });
+  await page.goto(`${origin}/login`);
+  await page.getByLabel("Email address", { exact: true }).fill(profile.email);
+  await page.getByLabel("Password", { exact: true }).fill("synthetic-password");
+  await page.getByRole("button", { name: "Sign in securely" }).click();
+  await page.getByRole("button", { name: "Your account" }).waitFor();
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  assert.match(
+    await (await context.request.get(`${origin}/sw.js`)).text(),
+    /const DEVELOPMENT = true/,
+  );
+  const invite = page.getByRole("complementary", { name: "Notification invitation" });
+  await invite.waitFor();
+  await context.setOffline(true);
+  await invite.waitFor({ state: "hidden" });
+  await context.setOffline(false);
+  await invite.waitFor();
+  assert.equal(await page.evaluate(() => window.permissionCalls), 0, "No launch-time OS prompt");
+  assert.equal(await page.evaluate(() => window.badgeCalls), 0, "No badge API before opt-in");
+  const mascot = invite.locator("img[data-mascot-slot]");
+  assert.equal(await mascot.count(), 1);
+  assert.ok(await mascot.evaluate((el) => el.complete && el.naturalWidth > 0));
+  assert.ok(
+    await invite.evaluate(
+      (el) =>
+        el.querySelector("img").getBoundingClientRect().right <=
+        el.querySelector("h2").getBoundingClientRect().left,
+    ),
+  );
+  assert.equal(await invite.locator("svg").count(), 0, "No bell in the invitation");
+  assert.ok(
+    await invite.evaluate((el) => {
+      const b = el.getBoundingClientRect();
+      return b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight && b.top >= 0;
+    }),
+  );
+  await page.screenshot({ path: "/tmp/aura-notification-invitation.png" });
+  await invite.getByRole("button", { name: "Yes", exact: true }).click();
+  assert.equal(
+    await page.evaluate(() => window.permissionCalls),
+    1,
+    "Yes requests permission from the click",
+  );
+  await invite.waitFor({ state: "hidden" });
+  assert.equal(await page.evaluate(() => window.subscribeCalls), 1);
+  assert.equal(await page.evaluate(() => localStorage.getItem("aura-push-owner")), user.id);
+  await page.getByRole("button", { name: "Your account" }).click();
+  assert.equal(await page.getByRole("menuitem", { name: "App settings", exact: true }).count(), 0);
+  await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /Account settings/ })
+    .click();
+  await page
+    .getByRole("dialog")
+    .getByRole("heading", { name: "Account settings", exact: true })
+    .waitFor();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /^Change password/ })
+    .click();
+  await page.getByRole("dialog").getByLabel("Current password", { exact: true }).waitFor();
+  await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("button", { name: "Your account" }).click();
+  await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /App settings/ })
+    .click();
+  await page.getByText("Notification permission is allowed on this device.").waitFor();
+  await page.getByRole("button", { name: "Disable on this device", exact: true }).click();
+  await page.getByRole("button", { name: "Enable on this device", exact: true }).waitFor();
+  assert.equal(
+    await page
+      .getByText(
+        "Device notifications are unavailable in this browser. Try an updated browser or installed app.",
+      )
+      .count(),
+    0,
+  );
+  await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
+  await page.evaluate(() => {
+    sessionStorage.clear();
+    window.testPermission = "default";
+  });
+  await page.reload();
+  await invite.waitFor();
+  await invite.getByRole("checkbox", { name: "Don’t ask again" }).check();
+  await invite.getByRole("button", { name: "No", exact: true }).click();
+  await invite.waitFor({ state: "hidden" });
+  assert.equal(
+    await page.evaluate(
+      (id) => localStorage.getItem(`aura-notification-invitation:${id}`),
+      user.id,
+    ),
+    "never",
+  );
+  await page.evaluate(() => sessionStorage.clear());
+  await page.reload();
+  await page.getByRole("button", { name: "Your account" }).waitFor();
+  await page.waitForTimeout(1800);
+  assert.equal(await invite.count(), 0, "Don't ask again survives relaunch");
+  await page.evaluate((id) => {
+    localStorage.removeItem(`aura-notification-invitation:${id}`);
+  }, user.id);
+  await page.goto(`${origin}/portal?view=assignments`);
+  await page.getByRole("button", { name: "Your account" }).waitFor();
+  await page.waitForTimeout(1800);
+  assert.equal(await invite.count(), 0, "Only Overview offers notifications");
+  assert.deepEqual(errors, []);
+  await context.close();
+
+  // Insecure LAN HTTP is diagnosed accurately rather than suggesting another browser.
+  const insecure = await browser.newContext({ ...devices["iPhone 13"] });
+  const lanOrigin = "http://192.168.1.7:8089";
+  await insecure.route(`${lanOrigin}/**`, async (route) => {
+    const url = route.request().url().replace(lanOrigin, origin);
+    await route.fulfill({
+      response: await insecure.request.get(url, {
+        headers: { Accept: route.request().headers().accept || "*/*" },
+      }),
+    });
+  });
+  const iphone = await insecure.newPage();
+  await iphone.goto(`${lanOrigin}/certificates`);
+  await iphone.waitForFunction(() =>
+    document.documentElement.style.getPropertyValue("--visual-viewport-height"),
+  );
+  assert.equal(await iphone.evaluate(() => window.isSecureContext), false);
+  await iphone.getByRole("button", { name: "Settings", exact: true }).click();
+  await iphone
+    .getByRole("dialog")
+    .getByRole("button", { name: /App settings/ })
+    .click();
+  await iphone.getByText(/Notifications need a secure HTTPS address/).waitFor();
+  await insecure.close();
+  console.log(
+    "PWA experience passed: bounded login layouts, visible language control, unified settings, development worker, gesture-only notification consent, persistent dismissal, Overview-only invitation and insecure LAN diagnosis.",
+  );
+} finally {
+  await browser.close();
+}

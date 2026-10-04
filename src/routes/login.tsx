@@ -87,12 +87,12 @@ function LoginPage() {
   };
 
   return (
-    <main className="portal-surface relative min-h-screen overflow-hidden px-5 py-5 sm:px-8 sm:py-8">
+    <main className="portal-surface pwa-login-page relative isolate overflow-clip px-5 py-5 sm:px-8 sm:py-8">
       <div className="portal-orb portal-orb-one" />
       <div className="portal-orb portal-orb-two" />
       <div className="relative mx-auto max-w-[1240px]">
-        <div className="relative grid min-h-[calc(100vh-2.5rem)] overflow-hidden rounded-[32px] border border-white/70 bg-white/70 shadow-[0_32px_100px_rgba(30,47,67,0.13)] backdrop-blur-2xl lg:grid-cols-[1.06fr_0.94fr]">
-          <section className="relative hidden min-h-[720px] overflow-hidden bg-[#17324b] p-14 text-white lg:flex lg:flex-col lg:justify-between">
+        <div className="pwa-login-card relative grid overflow-hidden rounded-[32px] border border-white/70 bg-white/70 shadow-[0_32px_100px_rgba(30,47,67,0.13)] backdrop-blur-2xl lg:grid-cols-[1.06fr_0.94fr]">
+          <section className="relative hidden min-w-0 overflow-hidden bg-[#17324b] gap-8 p-10 text-white xl:p-14 lg:flex lg:flex-col lg:justify-between">
             <div className="absolute inset-0 opacity-50 [background:radial-gradient(circle_at_80%_18%,#477ba0_0,transparent_32%),radial-gradient(circle_at_12%_86%,#365f65_0,transparent_35%)]" />
             <div className="absolute -right-28 top-36 h-96 w-96 rounded-full border border-white/10" />
             <div className="absolute -right-5 top-56 h-56 w-56 rounded-full border border-white/10" />
@@ -130,18 +130,18 @@ function LoginPage() {
             </p>
           </section>
 
-          <section className="relative flex items-center justify-center p-6 sm:p-12 lg:p-16">
-            <div className="relative z-10 w-full max-w-md lg:translate-y-12">
-              <div className="mb-5 flex justify-end">
-                <LanguageSwitcher />
-              </div>
+          <section className="pwa-login-form-panel relative flex min-w-0 items-center justify-center p-6 sm:p-12 lg:p-12">
+            <div className="pwa-login-tools absolute inset-x-6 top-5 z-30 flex items-center justify-between gap-3 sm:inset-x-10 sm:top-7">
+              <LanguageSwitcher />
+            </div>
+            <div className="relative z-10 w-full max-w-md pt-28 sm:pt-32 lg:pt-20">
               <Link
                 to="/"
-                className="mb-12 inline-flex items-center gap-2 text-sm text-slate-500 transition-colors hover:text-slate-900 lg:hidden"
+                className="mb-6 inline-flex items-center gap-2 text-sm text-slate-500 transition-colors hover:text-slate-900 lg:hidden"
               >
                 <ArrowLeft className="h-4 w-4" /> {tr("Back to Aura Academy")}
               </Link>
-              <div className="mb-9 lg:hidden">
+              <div className="mb-7 lg:hidden">
                 <img src={auraUniversityLogo} alt="Aura" className="h-auto w-36" />
               </div>
 
@@ -273,12 +273,11 @@ function LoginPage() {
             </div>
           </section>
         </div>
-
         <img
           src={mascotLeanGreet}
           alt=""
           aria-hidden="true"
-          className="pointer-events-none absolute -right-[31px] top-20 z-20 w-40 select-none sm:-right-[65px] sm:top-16 sm:w-85 lg:-right-[61px] lg:top-8 lg:w-80"
+          className="pwa-login-mascot pointer-events-none absolute -right-[31px] top-20 z-20 w-40 select-none sm:-right-[65px] sm:top-16 sm:w-85 lg:-right-[61px] lg:top-8 lg:w-80"
         />
       </div>
     </main>

@@ -9,8 +9,10 @@ import {
 } from "react";
 import { toast } from "sonner";
 import { useAuth } from "./AuthProvider";
+import { usePwa } from "./PwaProvider";
 import { supabase } from "@/lib/supabase";
 import { createRefreshQueue } from "@/lib/refresh-queue";
+import { updateAppBadge } from "@/lib/pwa";
 import {
   loadNotifications,
   unreadNotificationCount,
@@ -66,8 +68,13 @@ function NotificationSession({
   userId?: string;
   demoMode: boolean;
 }) {
+  const { pushEnabled } = usePwa();
   const [recent, setRecent] = useState<PortalNotification[]>([]);
   const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    if (pushEnabled) updateAppBadge(unread);
+  }, [pushEnabled, unread]);
+  useEffect(() => () => updateAppBadge(0), []);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [refreshVersion, setRefreshVersion] = useState(0);

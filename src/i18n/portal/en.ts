@@ -1337,5 +1337,69 @@ const messages = {
   "Your tuition accounts": "Your tuition accounts",
   "Your tuition, covered purchases, and payment history by class.":
     "Your tuition, covered purchases, and payment history by class.",
+  "App status": "App status",
+  "App settings": "App settings",
+  "Install Aura": "Install Aura",
+  "Aura on your device": "Aura on your device",
+  "Keep your learning center close, with quick access and optional notifications.":
+    "Keep your learning center close, with quick access and optional notifications.",
+  "Home screen access": "Home screen access",
+  "Aura is running as an installed app.": "Aura is running as an installed app.",
+  "Open Aura in Safari, tap Share, then Add to Home Screen. Keep Open as Web App enabled if shown.":
+    "Open Aura in Safari, tap Share, then Add to Home Screen. Keep Open as Web App enabled if shown.",
+  "Use your browser menu and choose Install app or Add to Home Screen. If unavailable, open Aura in Chrome or Safari.":
+    "Use your browser menu and choose Install app or Add to Home Screen. If unavailable, open Aura in Chrome or Safari.",
+  "Offline mode shows a recovery screen. Account data and saved changes require a connection.":
+    "Offline mode shows a recovery screen. Account data and saved changes require a connection.",
+  "Device notifications": "Device notifications",
+  "Receive alerts for your inbox. Private details stay inside the learning center.":
+    "Receive alerts for your inbox. Private details stay inside the learning center.",
+  "Sign in with your school account to enable notifications.":
+    "Sign in with your school account to enable notifications.",
+  "On iPhone and iPad, add Aura to your Home Screen and open it there before enabling notifications.":
+    "On iPhone and iPad, add Aura to your Home Screen and open it there before enabling notifications.",
+  "Offline support could not start. Reconnect and reload to try again.":
+    "Offline support could not start. Reconnect and reload to try again.",
+  "Device notifications are unavailable in this browser. Try an updated browser or installed app.":
+    "Device notifications are unavailable in this browser. Try an updated browser or installed app.",
+  "Device notifications are not configured by your school yet. Your in-app inbox remains available.":
+    "Device notifications are not configured by your school yet. Your in-app inbox remains available.",
+  "Allow notifications in your browser or device settings.":
+    "Allow notifications in your browser or device settings.",
+  "Disable on this device": "Disable on this device",
+  "Enable on this device": "Enable on this device",
+  "You’re offline. Changes need a connection.": "You’re offline. Changes need a connection.",
+  "An app update is ready.": "An app update is ready.",
+  "Review update": "Review update",
+  "Update Aura": "Update Aura",
+  "Save your work before updating. This tab will reload; unsaved changes will be lost.":
+    "Save your work before updating. This tab will reload; unsaved changes will be lost.",
+  Later: "Later",
+  "Update and reload": "Update and reload",
+  "Open notification": "Open notification",
+  "Save any unfinished work before opening this notification.":
+    "Save any unfinished work before opening this notification.",
+  "Installation could not be started. Please try again.":
+    "Installation could not be started. Please try again.",
+  "Push is not configured correctly.": "Push is not configured correctly.",
+  "Notifications could not be enabled. Please try again.":
+    "Notifications could not be enabled. Please try again.",
+  "Notifications could not be disabled. Please try again.":
+    "Notifications could not be disabled. Please try again.",
+  "Sign in to enable notifications.": "Sign in to enable notifications.",
+  Settings: "Settings",
+  "Choose what you’d like to manage.": "Choose what you’d like to manage.",
+  "Installation and notifications on this device": "Installation and notifications on this device",
+  "Your email and password": "Your email and password",
+  "Sign in to manage your account": "Sign in to manage your account",
+  "Notifications need a secure HTTPS address. Open Aura over HTTPS; a local network HTTP address cannot receive push notifications.":
+    "Notifications need a secure HTTPS address. Open Aura over HTTPS; a local network HTTP address cannot receive push notifications.",
+  "Preparing notifications on this device…": "Preparing notifications on this device…",
+  "Notification permission is allowed on this device.":
+    "Notification permission is allowed on this device.",
+  "Notification invitation": "Notification invitation",
+  "Would you like to receive notifications from Aura on this device?":
+    "Would you like to receive notifications from Aura on this device?",
+  "Don’t ask again": "Don’t ask again",
 };
 export default messages;

@@ -3,6 +3,7 @@ import type { Session } from "@supabase/supabase-js";
 import { createAuthSession, initialAuthState, ProfileLoadError } from "@/lib/auth-session";
 import { demoUsers, type PortalUser, type UserRole } from "@/lib/portal-data";
 import { isSupabaseConfigured, PREVIEW_SESSION_KEY, supabase } from "@/lib/supabase";
+import { disablePush } from "@/lib/web-push";
 
 type AuthContextValue = {
   user: PortalUser | null;
@@ -92,7 +93,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       authSession.handleEvent(event, session);
     });
+    let disposed = false;
+    let recovering = false;
+    const resume = () => {
+      if (disposed || recovering || !navigator.onLine || document.visibilityState !== "visible")
+        return;
+      recovering = true;
+      // getSession refreshes an expired token under Supabase's own lock. Never
+      // turn an offline/transient recovery failure into an application logout.
+      void supabase!.auth
+        .getSession()
+        .then(async ({ data: recovered, error }) => {
+          if (!disposed && !error && recovered.session) await authSession.retry();
+        })
+        .catch(() => {})
+        .finally(() => {
+          recovering = false;
+        });
+    };
+    window.addEventListener("online", resume);
+    window.addEventListener("pageshow", resume);
+    document.addEventListener("visibilitychange", resume);
     return () => {
+      disposed = true;
+      window.removeEventListener("online", resume);
+      window.removeEventListener("pageshow", resume);
+      document.removeEventListener("visibilitychange", resume);
       authSession.dispose();
       data.subscription.unsubscribe();
     };
@@ -105,10 +131,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signInPreview = async (role: UserRole) => {
+    await disablePush().catch(() => {});
     localStorage.setItem(PREVIEW_SESSION_KEY, role);
     setDemoMode(true);
     authSession.clear(demoUsers[role]);
-    if (supabase) await supabase.auth.signOut();
+    if (supabase) await supabase.auth.signOut({ scope: "local" });
     return demoUsers[role];
   };
 
@@ -155,10 +182,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signOut = async () => {
+    // Remove this device while the current session can still authorize deletion.
+    await disablePush().catch(() => {});
     authSession.clear();
     localStorage.removeItem(PREVIEW_SESSION_KEY);
     setDemoMode(false);
-    if (supabase && !demoMode) await supabase.auth.signOut();
+    if (supabase && !demoMode) await supabase.auth.signOut({ scope: "local" });
   };
 
   return (

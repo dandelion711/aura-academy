@@ -1,7 +1,9 @@
 # Portal inbox notifications
 
 The portal delivers the following in-app notifications through the bell and inbox.
-No email, browser push, or course-update notification is configured.
+Optional device push for these same inbox notices is implemented through the PWA.
+Production delivery requires the deployment and activation steps in
+[PWA support](pwa-support.md). No email or course-update notification is configured.
 
 | Notification                                | Recipient                                                        | Trigger                                                                                                                                                                                                                                                                                                                 |
 | ------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

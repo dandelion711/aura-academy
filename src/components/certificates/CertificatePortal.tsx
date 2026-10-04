@@ -1,3 +1,4 @@
+import { usePwa } from "@/context/PwaProvider";
 import { usePageEntrance } from "@/hooks/use-page-entrance";
 import { useNavigationIndicator } from "@/hooks/use-navigation-indicator";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
@@ -57,6 +58,7 @@ type Tab = "progress" | "certificates" | "requests" | "templates";
 type Editor = "assessment" | "weights" | "issue" | "template" | null;
 export function CertificatePortal() {
   const { tr, intlLocale } = usePortalI18n();
+  const { setSettingsOpen } = usePwa();
 
   const { user, loading, demoMode, signOut } = useAuth();
   const { tab: selectedTab, cohort } = useSearch({ from: "/certificates" });
@@ -175,13 +177,20 @@ export function CertificatePortal() {
       <a href="#certificate-content" className="portal-skip-link">
         {tr("Skip to content")}
       </a>
-      <header className="border-b border-slate-200 bg-white px-5 sm:px-8">
+      <header className="pwa-page-header border-b border-slate-200 bg-white px-5 sm:px-8">
         <div className="mx-auto flex min-h-20 max-w-7xl flex-wrap items-center justify-between gap-4 py-4">
           <Link to="/">
             <img src={logo} alt="Aura Academy" className="w-28" />
           </Link>
-          <div className="flex items-center gap-5 text-sm">
+          <div className="flex flex-wrap items-center gap-3 text-sm">
             <LanguageSwitcher />
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              className="inline-flex min-h-11 items-center gap-2 text-slate-600"
+            >
+              <Settings2 size={16} aria-hidden="true" /> {tr("Settings")}
+            </button>
             {user ? (
               <>
                 <Link

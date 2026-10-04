@@ -48,14 +48,17 @@ const browser = await chromium.launch({
 });
 try {
   for (const scenario of ["success", "temporary-failure", "inactive"]) {
-    const context = await browser.newContext();
-    await context.routeWebSocket("**", (socket) => socket.close());
+    let context = await browser.newContext();
+    await context.routeWebSocket(`${backend.replace(/^http/, "ws")}/**`, (socket) =>
+      socket.close(),
+    );
     let passwordCalls = 0,
+      refreshCalls = 0,
       profileCalls = 0,
       logoutCalls = 0,
       failProfiles = scenario === "temporary-failure";
     const errors = [];
-    await context.route(`${backend}/**`, async (route) => {
+    const intercept = async (route) => {
       const url = new URL(route.request().url());
       const send = (body, status = 200) =>
         route.fulfill({
@@ -66,10 +69,16 @@ try {
         });
       if (route.request().method() === "OPTIONS") return send({});
       if (url.pathname === "/auth/v1/token") {
-        passwordCalls++;
+        if (url.searchParams.get("grant_type") === "refresh_token") refreshCalls++;
+        else passwordCalls++;
         return send(session);
       }
       if (url.pathname === "/auth/v1/logout") {
+        assert.equal(
+          url.searchParams.get("scope"),
+          "local",
+          "Signing out here preserves other installed devices",
+        );
         logoutCalls++;
         return send({});
       }
@@ -83,8 +92,9 @@ try {
         return send({ courses: [], people: [profile], enrollments: [] });
       }
       return send([]);
-    });
-    const page = await context.newPage();
+    };
+    await context.route(`${backend}/**`, intercept);
+    let page = await context.newPage();
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(`${origin}/login?returnTo=%2Fcertificates`);
     await page.getByLabel("Email address", { exact: true }).fill(profile.email);
@@ -117,6 +127,49 @@ try {
       await page.reload();
       await page.getByRole("button", { name: "Sign out", exact: true }).waitFor();
       assert.equal(profileCalls, 2, "reload restores the saved session with one profile request");
+      // Simulate reopening the installed app after a month with an expired JWT.
+      const saved = await context.storageState();
+      const authEntry = saved.origins
+        .find((item) => item.origin === origin)
+        .localStorage.find(
+          (item) => item.name.startsWith("sb-") && item.name.endsWith("-auth-token"),
+        );
+      const oldSession = JSON.parse(authEntry.value);
+      oldSession.expires_at = Math.floor(Date.now() / 1000) - 30 * 86400;
+      const claims = JSON.parse(Buffer.from(oldSession.access_token.split(".")[1], "base64url"));
+      claims.exp = oldSession.expires_at;
+      oldSession.access_token = oldSession.access_token
+        .split(".")
+        .map((part, index) =>
+          index === 1 ? Buffer.from(JSON.stringify(claims)).toString("base64url") : part,
+        )
+        .join(".");
+      authEntry.value = JSON.stringify(oldSession);
+      await context.close();
+      context = await browser.newContext({ storageState: saved });
+      await context.routeWebSocket(`${backend.replace(/^http/, "ws")}/**`, (socket) =>
+        socket.close(),
+      );
+      await context.route(`${backend}/**`, intercept);
+      page = await context.newPage();
+      page.on("pageerror", (error) => errors.push(error.message));
+      await page.goto(`${origin}/certificates`);
+      await page.getByRole("button", { name: "Sign out", exact: true }).waitFor();
+      assert.equal(passwordCalls, 1, "reopening after expiry does not ask for a password");
+      assert.equal(refreshCalls, 1, "the saved refresh token renews the expired access token");
+      assert.equal(profileCalls, 3);
+      // A reconnect also recovers an expired session without clearing the account.
+      await page.evaluate((key) => {
+        const stored = JSON.parse(localStorage.getItem(key));
+        stored.expires_at = Math.floor(Date.now() / 1000) - 600;
+        localStorage.setItem(key, JSON.stringify(stored));
+        window.dispatchEvent(new Event("online"));
+      }, authEntry.name);
+      await page.waitForFunction(
+        (key) => JSON.parse(localStorage.getItem(key)).expires_at > Date.now() / 1000,
+        authEntry.name,
+      );
+      assert.equal(refreshCalls, 2);
       await page.getByRole("button", { name: "Sign out", exact: true }).click();
       await page.getByRole("link", { name: "Student & staff sign in" }).waitFor();
       assert.equal(logoutCalls, 1);
@@ -124,7 +177,7 @@ try {
     assert.equal(passwordCalls, 1);
     assert.deepEqual(errors, []);
     console.log(
-      `${scenario}: passed (${passwordCalls} password request, ${profileCalls} profile requests, ${logoutCalls} logouts)`,
+      `${scenario}: passed (${passwordCalls} password request, ${refreshCalls} token refreshes, ${profileCalls} profile requests, ${logoutCalls} logouts)`,
     );
     await context.close();
   }

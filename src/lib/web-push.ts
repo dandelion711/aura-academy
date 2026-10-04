@@ -1,0 +1,151 @@
+import { supabase } from "./supabase";
+import { applicationServerKey, sameApplicationServerKey } from "./pwa";
+import type { Locale } from "@/i18n/locales";
+
+const OWNER = "aura-push-owner";
+export const pushPublicKey = import.meta.env.VITE_WEB_PUSH_PUBLIC_KEY?.trim() ?? "";
+
+function owner() {
+  try {
+    return localStorage.getItem(OWNER);
+  } catch {
+    return null;
+  }
+}
+
+function setOwner(userId: string | null) {
+  try {
+    if (userId) localStorage.setItem(OWNER, userId);
+    else localStorage.removeItem(OWNER);
+  } catch {
+    // Without persistent ownership, the next launch safely removes the subscription.
+  }
+}
+
+async function syncSubscription(
+  registration: ServiceWorkerRegistration,
+  userId: string,
+  locale: Locale,
+) {
+  const subscription = await registration.pushManager.getSubscription();
+  if (!subscription) return false;
+  if (owner() !== userId) {
+    await removePush(registration);
+    return false;
+  }
+  if (
+    !pushPublicKey ||
+    !sameApplicationServerKey(
+      subscription.options.applicationServerKey,
+      applicationServerKey(pushPublicKey),
+    )
+  ) {
+    await removePush(registration);
+    return false;
+  }
+  if (navigator.onLine) await savePush(subscription, userId, locale);
+  return true;
+}
+
+async function savePush(subscription: PushSubscription, userId: string, locale: Locale) {
+  if (!supabase) throw new Error("Sign in to enable notifications.");
+  const json = subscription.toJSON();
+  const { error } = await supabase.rpc("register_web_push", {
+    p_user_id: userId,
+    p_endpoint: subscription.endpoint,
+    p_p256dh: json.keys?.p256dh,
+    p_auth: json.keys?.auth,
+    p_locale: locale,
+  });
+  if (error) throw new Error("Notifications could not be enabled. Please try again.");
+}
+
+async function subscribePush(
+  registration: ServiceWorkerRegistration,
+  userId: string,
+  locale: Locale,
+) {
+  const key = applicationServerKey(pushPublicKey);
+  let subscription = await registration.pushManager.getSubscription();
+  if (
+    subscription &&
+    (owner() !== userId ||
+      !sameApplicationServerKey(subscription.options.applicationServerKey, key))
+  ) {
+    await removePush(registration);
+    subscription = null;
+  }
+  subscription ??= await registration.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: key,
+  });
+  try {
+    await savePush(subscription, userId, locale);
+    setOwner(userId);
+  } catch (error) {
+    await subscription.unsubscribe();
+    setOwner(null);
+    throw error;
+  }
+}
+
+/** Browser unsubscribe also protects shared devices when the server is unreachable. */
+async function removePush(registration?: ServiceWorkerRegistration) {
+  if (!registration && "serviceWorker" in navigator)
+    registration = await navigator.serviceWorker.getRegistration("/");
+  const subscription = await registration?.pushManager?.getSubscription();
+  let removed = true;
+  let serverRemoved = true;
+  try {
+    if (subscription) {
+      // Revoke browser delivery first, even when the backend is unreachable.
+      try {
+        removed = await subscription.unsubscribe();
+      } catch {
+        removed = false;
+      }
+      if (supabase && navigator.onLine) {
+        try {
+          const { error } = await supabase.rpc("unregister_web_push", {
+            p_endpoint: subscription.endpoint,
+          });
+          serverRemoved = !error;
+        } catch {
+          serverRemoved = false;
+        }
+      }
+    }
+  } finally {
+    setOwner(null);
+    if (subscription) registration?.active?.postMessage({ type: "CLEAR_NOTIFICATIONS" });
+  }
+  if (!removed) throw new Error("Notifications could not be disabled. Please try again.");
+  // Invalid endpoints are pruned by the sender on the next delivery attempt.
+  return serverRemoved;
+}
+
+// Serialize reconciliation, account switching and user actions within this tab.
+// Cross-tab ownership is also checked by the authenticated registration RPC.
+let pending: Promise<unknown> = Promise.resolve();
+function serialize<T>(operation: () => Promise<T>): Promise<T> {
+  const result = pending.then(operation, operation);
+  pending = result.catch(() => {});
+  return result;
+}
+export function syncPushSubscription(
+  registration: ServiceWorkerRegistration,
+  userId: string,
+  locale: Locale,
+) {
+  return serialize(() => syncSubscription(registration, userId, locale));
+}
+export function enablePush(
+  registration: ServiceWorkerRegistration,
+  userId: string,
+  locale: Locale,
+) {
+  return serialize(() => subscribePush(registration, userId, locale));
+}
+export function disablePush(registration?: ServiceWorkerRegistration) {
+  return serialize(() => removePush(registration));
+}

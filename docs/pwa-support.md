@@ -1,0 +1,297 @@
+# Aura Academy PWA
+
+Aura can run as an installable web app on iOS/iPadOS and Android. The same
+React/TanStack app serves browser and installed users; there is no native app-store
+binary. Website changes are local until published. The Aura University Supabase
+push database, sender and encrypted Vault configuration were activated on October 4, 2026. The local public build key matches the sender; real-device delivery still
+requires installing the secure app and choosing **Yes**.
+
+## What ships
+
+- Stable manifest identity, standalone launch into `/portal`, home-screen icons,
+  maskable Android icon, Apple touch icon, and learning-center/certificate shortcuts.
+- Android/browser installation prompt when the browser supplies one. Safari
+  instructions when installation must be started from its menu. Installed-mode
+  detection follows display-mode changes and Apple's standalone flag.
+- A single **Settings** entry opens a choice of **App settings** and **Account settings**.
+  It is available in the portal sidebar, mobile navigation and account menu, plus the
+  certificate header. Login has only the language selector. There is no floating
+  bottom-right settings control.
+  English and Russian copy follow the existing language preference.
+- The service worker is shared by Cloudflare and Yandex builds. Production caches
+  the offline screen, icons, manifest, and visited build-generated JS/CSS/font files.
+  Secure local development uses the same push handlers without intercepting requests,
+  caching HMR modules or offering an offline replica of Vite.
+- A connection notice in the open app and a self-contained offline recovery screen
+  for failed navigations. Retry preserves the requested route. Reconnection does
+  not silently reload a form.
+- Release detection on registration, when returning to a visible app, and when
+  connectivity returns (checks are throttled to one per hour). A new release waits
+  for **Review update → Update and reload**. Other tabs are not forcibly reloaded.
+  Two previous public-asset caches are retained for existing tabs.
+- Safe-area padding, dynamic viewport sizing, virtual-keyboard-aware dialogs, and
+  16px mobile form controls to avoid Safari's automatic input zoom. User zoom stays
+  enabled. New actions have at least 44px touch targets and accessible labels.
+- Optional device push for **existing** announcement, homework, monthly-report, and
+  payment inbox notices. Retired course-update notifications stay retired.
+- Installed apps offer notifications in a bottom-right Overview invitation after
+  the page settles. **Yes** requests OS permission directly from the click; **No**
+  dismisses it for that browsing session. **Don’t ask again** persists per account
+  and origin, and does not prevent manually enabling notifications in App settings.
+  The supplied notification mascot appears on the left with the text on the right,
+  using GSAP with reduced-motion support.
+  There are no automatic permission requests on launch, login, install or navigation.
+- Permission, browser capability, service-worker preparation, HTTPS requirements and
+  school push configuration are reported separately. A granted permission is shown
+  even when school delivery credentials have not been deployed.
+- Generic notification text, an authenticated destination inside `/portal`, and
+  app-icon badging reconciled to the unread inbox count after explicit opt-in.
+  Permission alone does not trigger badge API calls; startup without a subscription
+  does not send a clear-notifications message to the worker.
+
+## Offline contract
+
+Offline support is recovery and safe public-asset caching. It is **not** a local
+replica of school records. Authenticated HTML, API responses, credentials, grades,
+financial records, and report snapshots are not placed in Cache Storage. Existing
+Supabase Auth session storage continues to work as before; it is separate from the
+PWA cache. Information already displayed can remain in React memory until the page
+is closed or reloaded.
+
+Attendance, grading, homework, payments, and schedule edits still need a successful
+server request. There is no deferred mutation queue or automatic replay. This avoids
+presenting offline work as saved and avoids conflicting academic/financial changes.
+Certificate files explicitly downloaded by the user remain normal device files.
+
+The first visit needs a connection to install the service worker. Private account
+screens cannot be launched offline; the recovery screen is shown instead. A genuine
+online HTTP error preserves its status instead of masquerading as offline mode.
+
+## Long-lived installed sessions
+
+Supabase Auth already persists its rotating refresh token in localStorage, with
+`persistSession` and `autoRefreshToken` enabled. It imposes no client-side lifetime
+limit. Returning to a visible app, restoring a page, or reconnecting checks the
+saved session under the SDK's lock and retries a temporarily unavailable profile.
+A transient network failure never causes an application-initiated logout. Explicit
+sign-out/preview switching uses `scope: "local"` to preserve sessions on other devices.
+An installed, signed-in app asks StorageManager for persistent storage when supported;
+this protects against routine eviction where the browser grants it. No token is
+copied into the service-worker cache and passwords are never saved by the app.
+
+[Supabase sessions](https://supabase.com/docs/guides/auth/sessions) last indefinitely
+by default. For this deployment, leave **Time-box user sessions** and **Inactivity
+timeout** unset and **Single session per user** disabled in Auth → Sessions. These
+hosted settings have not been changed or verified by this local implementation.
+Keep the normal short-lived JWT and refresh-token rotation enabled. Revocation,
+password/security changes, explicitly clearing app data or uninstalling can still
+require sign-in. Browser and installed-app storage may be separate; use one stable
+origin rather than alternating localhost, a LAN IP and a production domain.
+
+## Local Mac and iPhone testing
+
+`http://localhost:8080` is a trustworthy local origin: Vite now serves `/sw.js` and
+registers the development worker. An allowed notification permission is recognized
+independently of whether the school has configured delivery. The public VAPID key,
+backend migration, sender and scheduler described below are still required for actual
+school alerts. A permission prompt alone does not activate delivery.
+
+`http://192.168.1.7:8080` is **not** a secure context. Installing its icon does not
+unlock the service-worker/Push APIs. On iPhone, open an installed Home Screen web app
+from a **trusted HTTPS** origin, then click **Yes** on Overview (iOS/iPadOS 16.4+).
+The simplest device test is the deployed HTTPS site. For local development, Vite
+accepts certificate paths exported as `AURA_HTTPS_CERT` and `AURA_HTTPS_KEY`:
+
+```sh
+# With mkcert installed; update the address if the Mac's LAN address changes.
+mkdir -p .pwa-local
+mkcert -install
+mkcert -cert-file .pwa-local/aura.pem -key-file .pwa-local/aura-key.pem localhost 127.0.0.1 ::1 192.168.1.7
+AURA_HTTPS_CERT="$PWD/.pwa-local/aura.pem" AURA_HTTPS_KEY="$PWD/.pwa-local/aura-key.pem" npm run dev -- --host 0.0.0.0 --port 8080 --strictPort
+```
+
+Stop the existing server on that port before starting TLS. The local CA must also be
+installed and fully trusted on the iPhone: transfer only `rootCA.pem` from `mkcert
+-CAROOT` (never its private key), then follow [Apple's certificate trust instructions](https://support.apple.com/en-us/102390).
+Open `https://192.168.1.7:8080` without a certificate warning and add that HTTPS page
+to the Home Screen. The old HTTP installation has a different origin and must be
+replaced; the HTTPS app needs its own initial sign-in and permission. The certificate
+and key directory is ignored by Git. The app never suppresses TLS validation.
+
+## Push architecture and privacy
+
+`web_push_subscriptions` contains up to ten devices per active account. RLS permits
+users to read and remove only their own devices. Registration runs through an
+identity-checked RPC, validates push-provider endpoints and key sizes, and rejects
+cross-account endpoint takeover. Client operations are serialized. Unsubscribe runs
+before logout/preview switching, closes displayed notifications, and clears the
+badge. Browser-side removal still works when the backend is unreachable.
+
+A notification trigger creates recipient/device jobs in a private outbox in the
+same database transaction as an inbox notice. Enabling a new device does not replay
+historical notices. A minute-based Cron invocation claims bounded batches with
+`SKIP LOCKED`, distinct leases, five-minute crash recovery, and exponential retry.
+The sender rechecks account activity, device ownership, and notice read/resolved
+state immediately before sending. Delivery is at least once: a crash after a push
+service accepts a message but before its acknowledgement can cause a retry. A
+stable browser notification tag replaces an existing display of that notice.
+
+HTTP 404/410 prune expired endpoints. Transient failures retry up to five attempts;
+other permanent failures stop immediately. Pending work older than a day is skipped;
+completed jobs older than seven days are removed during delivery runs. Push-service
+acceptance does not prove that the device displayed or read a notification.
+
+Payloads contain a notification identity, device endpoint, locale, and allowed
+portal target fields, encrypted by the Web Push library. The operating-system
+notification displays only the school name and a generic message, never grades,
+payment details, titles, or student names. Notification destinations are restricted
+to the app's own `/portal` route. Opening an already-active tab asks the user before
+navigating away from work. Authorization remains in the existing portal and RLS.
+
+The sender accepts only a private scheduler token and makes external requests only
+to FCM, Apple Push, and Mozilla Push hosts. It has no browser-facing CORS endpoint.
+Other push providers require an explicit allowlist change in both SQL and the
+sender policy. Logs omit account IDs, endpoints, keys, and notification contents.
+
+## Activate on production
+
+Use one stable HTTPS origin per installed app. Cloudflare and Yandex installations
+are distinct browser applications and subscriptions, even when they share a backend.
+A PWA does not solve network reachability problems to the website or backend.
+
+1. Generate credentials **once**, using a real school contact:
+
+   ```sh
+   npm run pwa:keys -- mailto:hello@globalonline.university
+   ```
+
+   This creates ignored `.env.push.local` with mode 0600, refuses to overwrite it,
+   and prints only the public build variable. Back up the private file securely;
+   do not commit it. Keep VAPID keys stable; rotating them requires resubscription.
+
+2. Apply `20261004100943_pwa_web_push.sql` through the normal reviewed migration
+   process, followed by `20261004101504_web_push_vault_configuration.sql`.
+   They add tables, RPCs, the inbox trigger, a server-only configuration getter, and
+   an initially idle Cron job.
+   Verify existing migrations are synchronized before pushing; do not blindly apply
+   unrelated pending migrations to production.
+
+3. Configure the sender using either function environment secrets or encrypted
+   Vault. The active project uses Vault, with these five names:
+   - `aura_web_push_public_key` = `WEB_PUSH_PUBLIC_KEY`
+   - `aura_web_push_private_key` = `WEB_PUSH_PRIVATE_KEY`
+   - `aura_web_push_subject` = `WEB_PUSH_SUBJECT`
+   - `aura_web_push_job_token` = `WEB_PUSH_JOB_TOKEN`
+   - `aura_web_push_project_url` = the project's HTTPS API URL
+
+   Create/update them through a privileged setup process. Keep real secret values
+   out of documentation, source control and console output. The sender loads them
+   through `get_web_push_configuration()`, which denies `PUBLIC`, `anon` and
+   `authenticated` and grants execution only to `service_role`. It caches complete
+   Vault configuration for up to 60 seconds. Private jobs have no browser RLS policy;
+   registration is intentionally an identity-checking definer RPC. Security advisors
+   report those intentional server-only and registration boundaries.
+
+   Alternatively, upload function environment credentials (a complete environment
+   configuration takes precedence over Vault) and deploy the new function:
+
+   ```sh
+   npx supabase secrets set --env-file .env.push.local --project-ref YOUR_PROJECT_REF
+   npx supabase functions deploy web-push --project-ref YOUR_PROJECT_REF --use-api
+   ```
+
+   `supabase/config.toml` disables gateway JWT verification for this function because
+   its handler validates `WEB_PUSH_JOB_TOKEN` itself. The VAPID private key and job
+   token belong only on the server. Do not use `VITE_` prefixes for either.
+
+4. Through the Supabase SQL editor or a privileged setup process, put the project
+   URL and the **same** job token in Vault under these exact names:
+
+   ```sql
+   select vault.create_secret('https://YOUR_PROJECT_REF.supabase.co',
+     'aura_web_push_project_url');
+   select vault.create_secret('YOUR_WEB_PUSH_JOB_TOKEN',
+     'aura_web_push_job_token');
+   ```
+
+   Update existing named secrets instead of creating duplicates. The Cron function
+   stays idle until both exist. Never paste real tokens into source files or logs.
+
+5. Set `VITE_WEB_PUSH_PUBLIC_KEY` to the generated public key on each website's
+   production build environment, then build and deploy the website. It must match
+   `WEB_PUSH_PUBLIC_KEY` on the function. Yandex's Dockerfile and deploy script pass
+   it as an optional public build argument. An empty key keeps device push disabled
+   with an explanatory message; the in-app inbox continues to work.
+
+6. Verify `/manifest.webmanifest`, `/sw.js`, `/offline.html`, and `/pwa/*` are served
+   directly with the correct content types. Registration uses
+   `updateViaCache: "none"`. Cloudflare `_headers` and Nitro route rules set
+   `no-cache` on release files; `/sw.js` must not receive an overriding long CDN
+   cache TTL. The offline page is static HTML and must never be rewritten to an
+   authenticated app response.
+
+7. Install and opt into notifications using active test school accounts on a real
+   iPhone (iOS 16.4+) and Android device. Trigger a permitted inbox notice, verify
+   closed-app receipt and its destination, then verify logout, device opt-out, and
+   account switching. Run database security advisors after deploying the migration.
+
+Until steps 2–5 are completed, this implementation does not deliver production push.
+Physical-device delivery depends on browser permissions, installation on iOS,
+push-provider access, and operating-system delivery policies.
+
+## Validation
+
+```sh
+npm test
+npm run test:pwa:push
+npx tsc --noEmit
+npm run test:db -- supabase/tests/web_push_test.sql
+npm run build:yandex
+npm run test:pwa:browser
+npm run build:cloudflare
+```
+
+The browser test requires Playwright and Google Chrome, following existing repository
+conventions. Set `AURA_PLAYWRIGHT_PATH` or `AURA_CHROME_PATH` when necessary. It starts
+and stops its own local production server, tests Android installation, iOS guidance,
+Russian offline recovery, private-cache exclusion, push payload/navigation behavior,
+and release-update consent. OS installation dialogs and incoming push transport are
+controlled stand-ins; iOS behavior is emulated in Chromium, not device-certified.
+
+The SQL tests verify ownership, endpoint validation, queue isolation, lease recovery,
+retry backoff, cancellation, expired-device pruning, and function grants. The browser
+screenshots are written to `/tmp/aura-pwa-android.png` and `/tmp/aura-pwa-ios.png`.
+Repository-wide lint currently has pre-existing errors; lint changed files separately
+and track the baseline without rewriting unrelated components.
+
+## Operations and rollback
+
+Monitor the `aura-web-push-minute` job in Cron and `web-push` logs. Privileged queries:
+
+```sql
+select status,count(*) from private.web_push_jobs group by status;
+select last_error,count(*) from private.web_push_jobs
+where status='failed' group by last_error;
+select jobname,active from cron.job where jobname='aura-web-push-minute';
+```
+
+Disable delivery by removing its Cron job or its Vault job token. Existing in-app
+notifications remain intact. Disable new opt-ins by removing the public build key
+and redeploying. Keep existing tables during a rollback so a compatible release
+can resume; invalid subscriptions are pruned during subsequent delivery.
+
+A rollback to an earlier PWA release uses the same user-approved update mechanism.
+A rollback to a release without a worker requires a deliberate cleanup worker at
+`/sw.js` (unregister and remove only `aura-public-*` caches); removing the script alone
+will leave an installed worker controlling clients. Do not clear all origin storage,
+which would also clear user authentication and preferences.
+
+## Platform sources
+
+- [WebKit: iOS Home Screen Web Push](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)
+- [WebKit: Safari 26 Home Screen installation](https://webkit.org/blog/16993/news-from-wwdc25-web-technology-coming-this-fall-in-safari-26-beta/)
+- [Google: PWA installation](https://web.dev/learn/pwa/installation)
+- [Supabase: scheduling Edge Functions with Vault](https://supabase.com/docs/guides/functions/schedule-functions)
+- [Web Push library](https://github.com/web-push-libs/web-push)
+- [Apple: layout](https://developer.apple.com/design/human-interface-guidelines/layout)
+- [Apple: accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility)

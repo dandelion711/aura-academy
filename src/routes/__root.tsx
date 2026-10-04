@@ -3,8 +3,9 @@ import { Toaster } from "@/components/ui/sonner";
 import { LocaleDocument } from "@/i18n/LocaleDocument";
 import { I18nProvider } from "@/i18n/I18nProvider";
 import { AuthProvider } from "@/context/AuthProvider";
+import { PwaProvider } from "@/context/PwaProvider";
+import { PwaUi } from "@/components/pwa/PwaUi";
 import auraUniversityIcon from "@/assets/aura-university-icon.png";
-import auraMascotTouchIcon from "@/assets/aura-mascot-touch-icon.png";
 
 import appCss from "../styles.css?url";
 
@@ -34,7 +35,12 @@ export const Route = createRootRoute({
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+      { name: "theme-color", content: "#173c5a" },
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-title", content: "Aura Academy" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "default" },
       { title: "Aura Academy — A new kind of language school" },
       {
         name: "description",
@@ -76,8 +82,9 @@ export const Route = createRootRoute({
       },
       {
         rel: "apple-touch-icon",
-        href: auraMascotTouchIcon,
+        href: "/pwa/apple-touch-icon.png",
       },
+      { rel: "manifest", href: "/manifest.webmanifest" },
       {
         rel: "stylesheet",
         href: appCss,
@@ -107,9 +114,12 @@ function RootComponent() {
   return (
     <I18nProvider>
       <AuthProvider>
-        <LocaleDocument />
-        <Outlet />
-        <Toaster />
+        <PwaProvider>
+          <LocaleDocument />
+          <Outlet />
+          <PwaUi />
+          <Toaster />
+        </PwaProvider>
       </AuthProvider>
     </I18nProvider>
   );
