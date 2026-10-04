@@ -1241,13 +1241,13 @@ body {
   padding-top: calc(2rem + var(--safe-top));
 }
 
-/* Bound decorative overflow and rubber-banding while retaining real content scroll. */
+/* Clip decorative horizontal overflow while preserving native vertical edge elasticity. */
 html,
 body {
   min-width: 0;
   max-width: 100%;
   overflow-x: clip;
-  overscroll-behavior-y: none;
+  overscroll-behavior-y: auto;
 }
 html:has(.pwa-login-page),
 body:has(.pwa-login-page) {
