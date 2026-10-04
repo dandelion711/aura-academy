@@ -64,8 +64,8 @@ export type CancellationPreview = {
   token: string;
   lesson_id: string;
   old_starts_at: string;
-  old_ends_on: string;
-  new_ends_on: string;
+  old_ends_on: string | null;
+  new_ends_on: string | null;
   replacement: {
     starts_at: string;
     timezone: string;
@@ -79,8 +79,7 @@ export async function loadCancellableLessons(classId: string, teacherId?: string
     .from("lessons")
     .select("id,title,starts_at,makeup_for_lesson_id,lesson_teachers(teacher_id)")
     .eq("class_id", classId)
-    .eq("status", "scheduled")
-    .gt("starts_at", new Date().toISOString())
+    .in("status", ["scheduled", "completed"])
     .order("starts_at");
   if (error) throw new Error(error.message);
   return (data ?? []).filter(

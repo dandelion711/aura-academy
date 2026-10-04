@@ -1817,6 +1817,125 @@ test("Teacher cancellation creates one reviewed replacement and retains the fund
     /historical|upcoming/,
   );
 });
+test("Teachers can cancel past planned and delivered lessons while preserving their history", () => {
+  const teacher = { id: "teacher", role: "teacher", active: true };
+  const at = "2026-10-10T00:00:00.000Z";
+  for (const delivered of [false, true]) {
+    let state = pay(fixture());
+    const lessonId = active(state)[0].id;
+    if (delivered)
+      state = execute(
+        state,
+        [
+          cmd("session.attendance", {
+            id: lessonId,
+            studentId: "student",
+            status: "present",
+            historical: true,
+          }),
+        ],
+        teacher,
+        "2026-09-08T00:00:00.000Z",
+        state.revision,
+      );
+    const lesson = state.sessions.find((item) => item.id === lessonId)!;
+    const before = structuredClone(state);
+    const command = cmd("session.cancel_replace", { id: lesson.id, historical: true });
+    const review = preview(state, [command], teacher, at);
+    assert.deepEqual(state, before, "Review does not mutate saved history");
+    const next = execute(state, [command], teacher, at, state.revision);
+    const cancelled = next.sessions.find((item) => item.id === lesson.id)!;
+    const replacements = next.sessions.filter((item) => item.predecessors.includes(lesson.id));
+    assert.equal(cancelled.status, "cancelled");
+    assert.deepEqual(cancelled.attendance, lesson.attendance);
+    assert.equal(replacements.length, 1);
+    assert.equal(replacements[0].date, "2026-10-12");
+    assert.equal(replacements[0].status, "planned");
+    assert.equal(replacements[0].attendance, undefined);
+    assert.ok(replacements[0].startsAt > at);
+    assert.ok(
+      next.obligations
+        .find((item) => item.sessionIds.includes(lesson.id))
+        ?.sessionIds.includes(replacements[0].id),
+    );
+    assert.deepEqual(next.events, state.events, "Payment history is preserved");
+    if (delivered)
+      assert.deepEqual(
+        next.earnings.find((item) => item.sessionId === lesson.id),
+        state.earnings.find((item) => item.sessionId === lesson.id),
+        "Committed teacher compensation is preserved",
+      );
+    assert.ok(review.lessons.some((item) => item.after.id === replacements[0].id));
+    assert.deepEqual(execute(next, [command], teacher, at, next.revision), next);
+    assert.throws(
+      () =>
+        execute(next, [{ ...command, id: "duplicate-cancellation" }], teacher, at, next.revision),
+      /has not been cancelled/,
+    );
+    assert.throws(
+      () => execute(state, [command], { ...teacher, id: "stranger" }, at, state.revision),
+      /administrator/,
+    );
+    assert.throws(
+      () => execute(state, [command], { ...teacher, role: "student" }, at, state.revision),
+      /administrator/,
+    );
+    assert.throws(
+      () =>
+        execute({ ...state, closedThrough: lesson.date }, [command], teacher, at, state.revision),
+      /period is closed/,
+    );
+  }
+});
+test("Teachers can replace lessons in open-ended cohorts without closing or duplicating the timetable", () => {
+  let state = run(pay(fixture()), "course.edit", { end: null });
+  const teacher = { id: "teacher", role: "teacher", active: true };
+  const lesson = active(state)[0];
+  const last = active(state).reduce(
+    (date, item) => (item.date > date ? item.date : date),
+    lesson.date,
+  );
+  const command = cmd("session.cancel_replace", { id: lesson.id });
+  const before = structuredClone(state);
+  const review = preview(state, [command], teacher, now);
+  assert.deepEqual(state, before);
+  state = execute(state, [command], teacher, now, state.revision);
+  const replacement = state.sessions.find((item) => item.predecessors.includes(lesson.id))!;
+  assert.equal(state.courses[0].end, null);
+  assert.equal(state.sessions.find((item) => item.id === lesson.id)?.status, "cancelled");
+  assert.ok(replacement.date > last);
+  assert.equal(replacement.series, "weekly");
+  assert.ok(review.lessons.some((item) => item.after.id === replacement.id));
+  assert.ok(
+    state.obligations
+      .find((item) => item.sessionIds.includes(lesson.id))
+      ?.sessionIds.includes(replacement.id),
+  );
+  state = run(state, "renew", {}, "c", "2026-09-15T00:00:00.000Z");
+  assert.equal(state.courses[0].end, null);
+  assert.equal(
+    active(state).filter((item) => item.startsAt === replacement.startsAt).length,
+    1,
+    "Rolling generation reserves the replacement's existing slot",
+  );
+  assert.equal(state.sessions.find((item) => item.id === replacement.id)?.status, "planned");
+  assert.deepEqual(state.events, before.events);
+});
+test("An open-ended cohort with only past records finds a replacement after today", () => {
+  const state = fixture();
+  const lesson = state.sessions[0];
+  state.courses[0].end = null;
+  const at = "2030-09-01T00:00:00.000Z";
+  const review = preview(
+    state,
+    [cmd("session.cancel_replace", { id: lesson.id, historical: true })],
+    { id: "teacher", role: "teacher", active: true },
+    at,
+  );
+  const replacement = review.next.sessions.find((item) => item.predecessors.includes(lesson.id))!;
+  assert.ok(replacement.startsAt > at);
+  assert.equal(review.next.courses[0].end, null);
+});
 test("Automatic replacement skips conflicts and temporary pauses", () => {
   let state = fixture();
   state = run(state, "session.add", {

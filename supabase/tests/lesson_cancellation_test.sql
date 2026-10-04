@@ -72,7 +72,7 @@ reset role;
 select set_config('request.jwt.claim.sub','d1000000-0000-4000-8000-000000000002',true);
 set local role authenticated;
 select throws_ok($$select public.cancel_lesson_with_makeup(lesson_id,'Still unavailable',gen_random_uuid(),preview->>'token') from cancellation$$,
-  'P0001','Only upcoming scheduled lessons can be cancelled and replaced','A cancelled lesson cannot be cancelled twice under a new request');
+  'P0001','Only lessons that have not been cancelled can be cancelled and replaced','A cancelled lesson cannot be cancelled twice under a new request');
 update cancellation set lesson_id=(select id from public.lessons where subject_schedule_slot_id='d6000000-0000-4000-8000-000000000001' and occurrence_on='2099-01-15');
 update cancellation set preview=public.preview_lesson_cancellation(lesson_id,'Another cancellation');
 reset role;
@@ -150,11 +150,47 @@ set local role authenticated;
 select public.set_cohort_dates(id,starts_on,ends_on) from public.classes where id='d2000000-0000-4000-8000-000000000001';
 select is((select regular_ends_on from public.classes where id='d2000000-0000-4000-8000-000000000001'),'2099-01-29'::date,'Saving unchanged dates retains regular teaching end');
 reset role;
--- No finite end means there is no defined final slot to extend.
-update public.classes set ends_on=null,regular_ends_on=null where id='d2000000-0000-4000-8000-000000000001';
+-- Historical scheduled and completed lessons use the same reviewed transaction.
+insert into public.lessons(id,class_id,class_subject_id,subject_schedule_slot_id,occurrence_on,
+  teaching_assignment_id,title,starts_at,duration_minutes,status,schedule_override)
+values
+ ('d7000000-0000-4000-8000-000000000001','d2000000-0000-4000-8000-000000000001','d4000000-0000-4000-8000-000000000001','d6000000-0000-4000-8000-000000000001','2020-01-08','d5000000-0000-4000-8000-000000000001','Past scheduled lesson','2020-01-08 13:00Z',60,'scheduled',true),
+ ('d7000000-0000-4000-8000-000000000002','d2000000-0000-4000-8000-000000000001','d4000000-0000-4000-8000-000000000001','d6000000-0000-4000-8000-000000000001','2020-01-15','d5000000-0000-4000-8000-000000000001','Past completed lesson','2020-01-15 13:00Z',60,'completed',true);
+insert into public.attendance(lesson_id,student_id,status,marked_by)
+values ('d7000000-0000-4000-8000-000000000002','d1000000-0000-4000-8000-000000000003','present','d1000000-0000-4000-8000-000000000002');
+select set_config('request.jwt.claim.sub','d1000000-0000-4000-8000-000000000002',true);
 set local role authenticated;
-select throws_ok($$select public.preview_lesson_cancellation((select id from public.lessons where occurrence_on='2099-01-22' and subject_schedule_slot_id='d6000000-0000-4000-8000-000000000001'),'Open ended')$$,
- 'P0001','An administrator must set a cohort end date before adding replacement lessons','Open-ended cohorts give an actionable error');
+update cancellation set lesson_id='d7000000-0000-4000-8000-000000000001',request_id=gen_random_uuid();
+update cancellation set preview=public.preview_lesson_cancellation(lesson_id,'Past lesson did not take place');
+update cancellation set result=public.cancel_lesson_with_makeup(lesson_id,'Past lesson did not take place',request_id,preview->>'token');
+select is((select status::text from public.lessons where id=(select lesson_id from cancellation)),'cancelled','Assigned teacher can cancel a past scheduled lesson');
+select ok((select starts_at>now() from public.lessons where id=(select (result->>'replacement_id')::uuid from cancellation)),'Past cancellation creates a future replacement');
+update cancellation set lesson_id='d7000000-0000-4000-8000-000000000002',request_id=gen_random_uuid();
+update cancellation set preview=public.preview_lesson_cancellation(lesson_id,'Correct completed register');
+update cancellation set result=public.cancel_lesson_with_makeup(lesson_id,'Correct completed register',request_id,preview->>'token');
+select is((select status::text from public.lessons where id=(select lesson_id from cancellation)),'cancelled','Assigned teacher can cancel a past completed lesson');
+select is((select status::text from public.attendance where lesson_id=(select lesson_id from cancellation)),'present','Cancellation preserves original attendance history');
+select is((select count(*) from public.attendance where lesson_id=(select (result->>'replacement_id')::uuid from cancellation)),0::bigint,'Replacement starts with an empty attendance register');
+select is((select public.cancel_lesson_with_makeup(lesson_id,'Correct completed register',request_id,preview->>'token')=result from cancellation),true,'Past cancellation retries stay idempotent');
 reset role;
+select is((select count(*) from public.payments),1::bigint,'Past cancellations preserve payment receipts');
+select set_config('request.jwt.claim.sub','d1000000-0000-4000-8000-000000000001',true);
+-- Open-ended cohorts can replace lessons without assigning a cohort ending date.
+update public.classes set ends_on=null,regular_ends_on=null where id='d2000000-0000-4000-8000-000000000001';
+select set_config('request.jwt.claim.sub','d1000000-0000-4000-8000-000000000002',true);
+set local role authenticated;
+update cancellation set lesson_id=(select id from public.lessons where occurrence_on='2099-01-22' and subject_schedule_slot_id='d6000000-0000-4000-8000-000000000001'),request_id=gen_random_uuid();
+update cancellation set preview=public.preview_lesson_cancellation(lesson_id,'Open ended');
+select ok((select preview->>'new_ends_on' is null from cancellation),'Open-ended preview does not propose an ending date');
+select ok((select (preview#>>'{replacement,starts_at}')::timestamptz>now() from cancellation),'Open-ended preview finds a future replacement');
+update cancellation set result=public.cancel_lesson_with_makeup(lesson_id,'Open ended',request_id,preview->>'token');
+select is((select status::text from public.lessons where id=(select lesson_id from cancellation)),'cancelled','Teacher can cancel a lesson in an open-ended cohort');
+select is((select ends_on from public.classes where id='d2000000-0000-4000-8000-000000000001'),null::date,'Cancellation leaves cohort open-ended');
+select is((select regular_ends_on from public.classes where id='d2000000-0000-4000-8000-000000000001'),null::date,'Cancellation leaves regular teaching open-ended');
+select is((select count(*) from public.lessons where makeup_for_lesson_id=(select lesson_id from cancellation) and status='scheduled'),1::bigint,'Open-ended cancellation adds exactly one replacement');
+select is((select public.cancel_lesson_with_makeup(lesson_id,'Open ended',request_id,preview->>'token')=result from cancellation),true,'Open-ended retries return the same replacement');
+reset role;
+select private.sync_cohort_schedule('d2000000-0000-4000-8000-000000000001');
+select is((select count(*) from public.lessons where subject_schedule_slot_id=(select (result#>>'{replacement,slot_id}')::uuid from cancellation) and occurrence_on=(select (result#>>'{replacement,occurrence_on}')::date from cancellation) and status='scheduled'),1::bigint,'Schedule refresh retains one replacement occurrence');
 select finish();
 rollback;

@@ -15,6 +15,7 @@ import {
   localDateKey,
 } from "@/lib/course-platform/portal-adapter";
 import { CourseEarnings } from "./CoursePortalFinance";
+import { AttendanceLessonCancellation } from "./AttendanceLessonCancellation";
 import { CourseLessonSchedule } from "./CourseLessonSchedule";
 import { useCourseActionReview } from "./CourseActionReview";
 import { isHistoricalCorrectionError } from "@/lib/course-platform/drafts";
@@ -29,7 +30,7 @@ import { browserTimezone } from "@/lib/course-platform/timezones";
 import { PerformanceEditor } from "./MonthlyEvaluations";
 import { usePortalLocation } from "@/hooks/use-portal-location";
 import { useNotifications } from "@/context/NotificationProvider";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   BarChart3,
   Bell,
@@ -1315,9 +1316,11 @@ function StatusButtons({
 function LessonRegister({
   records,
   onSave,
+  renderLessonActions,
 }: {
   records: LessonAttendanceRecord[];
   onSave: (lessonId: string, studentId: string, status: AttendanceStatus) => Promise<void>;
+  renderLessonActions?: (record: LessonAttendanceRecord, disabled: boolean) => ReactNode;
 }) {
   const { tr, intlLocale, count } = usePortalI18n();
 
@@ -1370,6 +1373,7 @@ function LessonRegister({
           {savingStudents.size ? tr("Saving…") : tr("Status changes save automatically")}
         </p>
       </div>
+      {renderLessonActions?.(records[0], savingStudents.size > 0)}
       {records.map((record) => (
         <div
           key={record.studentId}
@@ -1403,10 +1407,12 @@ function LessonRegister({
 function AttendanceManager({
   records,
   onSave,
+  renderLessonActions,
   embedded = false,
 }: {
   records: LessonAttendanceRecord[];
   onSave: (lessonId: string, studentId: string, status: AttendanceStatus) => Promise<void>;
+  renderLessonActions?: (record: LessonAttendanceRecord, disabled: boolean) => ReactNode;
   embedded?: boolean;
 }) {
   const { tr, intlLocale } = usePortalI18n();
@@ -1489,7 +1495,12 @@ function AttendanceManager({
                   </div>
                 </Panel>
               )}
-              <LessonRegister key={selected[0].lessonId} records={selected} onSave={onSave} />
+              <LessonRegister
+                key={selected[0].lessonId}
+                records={selected}
+                onSave={onSave}
+                renderLessonActions={renderLessonActions}
+              />
             </div>
           ) : (
             <Panel className="flex min-h-64 items-center justify-center text-center">
@@ -2035,6 +2046,23 @@ export function StaffPortal() {
       ),
     );
   };
+  const renderAttendanceLessonActions = (record: LessonAttendanceRecord, disabled: boolean) => {
+    const cohort = visibleClasses.find((item) => item.id === record.classId);
+    if (demoMode || !cohort) return null;
+    return (
+      <AttendanceLessonCancellation
+        key={record.lessonId}
+        record={record}
+        cohort={cohort}
+        teachers={teachers}
+        snapshot={courseSnapshot}
+        canManage={role === "admin"}
+        disabled={disabled}
+        onReview={courseReview.run}
+        onSaved={() => setRefreshVersion((value) => value + 1)}
+      />
+    );
+  };
   const saveLessonAttendance = (lessonId: string, studentId: string, status: AttendanceStatus) =>
     enqueueAttendance({ lessonId, studentId, status });
   const saveClassworkScore = async (
@@ -2525,7 +2553,11 @@ export function StaffPortal() {
         onDelete={deleteTeacher}
       />
     ) : active === "attendance" ? (
-      <AttendanceManager records={visibleAttendanceRecords} onSave={saveLessonAttendance} />
+      <AttendanceManager
+        records={visibleAttendanceRecords}
+        onSave={saveLessonAttendance}
+        renderLessonActions={renderAttendanceLessonActions}
+      />
     ) : active === "assignments" ? (
       <HomeworkTracker
         classes={visibleClasses}
@@ -2625,6 +2657,7 @@ export function StaffPortal() {
                 (record) => record.classId === selectedClass.id,
               )}
               onSave={saveLessonAttendance}
+              renderLessonActions={renderAttendanceLessonActions}
               embedded
             />
           ) : (

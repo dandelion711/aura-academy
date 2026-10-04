@@ -43,9 +43,11 @@ export function ReplacementSummary({
         {preview.replacement.duration_minutes} {tr("min")}
         {teacher ? ` · ${teacher.name}` : ""}
       </p>
-      <p>
-        {tr("Cohort end:")} {preview.old_ends_on} → {preview.new_ends_on}
-      </p>
+      {preview.new_ends_on && (
+        <p>
+          {tr("Cohort end:")} {preview.old_ends_on} → {preview.new_ends_on}
+        </p>
+      )}
       <p className="text-xs">
         {tr(
           "Other subjects keep their existing lessons. The cancelled lesson stays in the records, and its payment credit is recalculated.",
@@ -59,12 +61,14 @@ export function LessonCancellation({
   cohort,
   teachers,
   canManage,
+  initialLessonId,
   onClose,
   onSaved,
 }: {
   cohort: ClassRecord;
   teachers: TeacherRecord[];
   canManage: boolean;
+  initialLessonId?: string;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -84,8 +88,11 @@ export function LessonCancellation({
     loadCancellableLessons(cohort.id, canManage ? undefined : (user?.id ?? ""))
       .then((data) => {
         if (active) {
-          setLessons(data);
-          setLessonId(data[0]?.id ?? "");
+          const available = initialLessonId
+            ? data.filter((lesson) => lesson.id === initialLessonId)
+            : data;
+          setLessons(available);
+          setLessonId(available[0]?.id ?? "");
         }
       })
       .catch((e: Error) => {
@@ -97,7 +104,7 @@ export function LessonCancellation({
     return () => {
       active = false;
     };
-  }, [cohort.id, canManage, user?.id]);
+  }, [cohort.id, canManage, user?.id, initialLessonId]);
   async function preview(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -117,7 +124,9 @@ export function LessonCancellation({
     try {
       await cancelLessonWithMakeup(lessonId, reason.trim(), requestId, review.token);
       toast.success(
-        tr("Lesson replaced; cohort now ends {value0}", { value0: review.new_ends_on }),
+        review.new_ends_on
+          ? tr("Lesson replaced; cohort now ends {value0}", { value0: review.new_ends_on })
+          : tr("Lesson cancelled and replacement scheduled"),
       );
       onSaved();
       onClose();
@@ -138,7 +147,7 @@ export function LessonCancellation({
         <DialogHeader>
           <DialogTitle>{tr("Cancel and replace a lesson")}</DialogTitle>
           <DialogDescription>
-            {tr("Review the next available lesson for this subject after the cohort end date.")}
+            {tr("Review the next available teaching slot after this subject’s scheduled lessons.")}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={preview} className="space-y-4">
@@ -153,7 +162,9 @@ export function LessonCancellation({
               >
                 {!lessons.length && (
                   <option value="">
-                    {loading ? tr("Loading lessons…") : tr("No upcoming assigned lessons")}
+                    {loading
+                      ? tr("Loading lessons…")
+                      : tr("No assigned lessons available to cancel")}
                   </option>
                 )}
                 {lessons.map((lesson) => (

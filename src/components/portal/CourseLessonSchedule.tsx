@@ -1,10 +1,8 @@
 import { usePortalI18n } from "@/i18n/PortalI18n";
-import { useState } from "react";
 import { CalendarDays } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import type { CoursePortalSnapshot } from "@/lib/course-platform/api";
 import type { Command } from "@/lib/course-platform/domain";
-import { toast } from "sonner";
+import { CourseLessonCancellation } from "./CourseLessonCancellation";
 import { ExpandableDataSection } from "./ExpandableDataSection";
 
 export function CourseLessonSchedule({
@@ -18,9 +16,6 @@ export function CourseLessonSchedule({
 }) {
   const { tr, intlLocale } = usePortalI18n();
 
-  const [reason, setReason] = useState("");
-  const [selected, setSelected] = useState("");
-  const [busy, setBusy] = useState(false);
   const lessons = snapshot.state.sessions
     .filter((l) => l.courseId === courseId)
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
@@ -91,73 +86,7 @@ export function CourseLessonSchedule({
           </div>
         )}
       />
-      {upcoming.length > 0 && (
-        <form
-          className="portal-card space-y-4 rounded-[26px] p-5 sm:p-6"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setBusy(true);
-            try {
-              await onReview([
-                {
-                  id: crypto.randomUUID(),
-                  type: "session.cancel_replace",
-                  courseId,
-                  reason: reason.trim(),
-                  data: { id: selected || upcoming[0].id },
-                },
-              ]);
-              setReason("");
-              setSelected("");
-              toast.success("Lesson cancelled and replacement scheduled");
-            } catch (e) {
-              toast.error(tr(e instanceof Error ? e.message : "Could not cancel lesson"));
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          <h3 className="font-semibold">{tr("Cancel and replace a lesson")}</h3>
-          <p className="text-sm text-slate-500">
-            {tr("Review the next available teaching slot after this subject’s scheduled lessons.")}
-          </p>
-          <label className="block text-sm">
-            {tr("Lesson")}
-            <select
-              required
-              disabled={busy}
-              className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3"
-              value={selected || upcoming[0].id}
-              onChange={(e) => setSelected(e.target.value)}
-            >
-              {upcoming.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {new Date(l.startsAt).toLocaleString(intlLocale)} ·{" "}
-                  {
-                    snapshot.state.courses
-                      .find((c) => c.id === courseId)
-                      ?.subjects.find((s) => s.id === l.subjectId)?.name
-                  }
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block text-sm">
-            {tr("Reason")}
-            <input
-              required
-              maxLength={1000}
-              disabled={busy}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3"
-            />
-          </label>
-          <Button disabled={busy} className="rounded-full bg-[#173c5a]">
-            {busy ? tr("Review in progress…") : tr("Review replacement")}
-          </Button>
-        </form>
-      )}
+      <CourseLessonCancellation snapshot={snapshot} courseId={courseId} onReview={onReview} />
     </div>
   );
 }

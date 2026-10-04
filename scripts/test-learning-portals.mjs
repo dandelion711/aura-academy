@@ -18,6 +18,8 @@ const backend = readFileSync(".env.local", "utf8").match(
   /^VITE_SUPABASE_URL=["']?([^"'\n]+)/m,
 )?.[1];
 if (!backend) throw new Error("VITE_SUPABASE_URL is required for the intercepted browser test");
+const cancellationOnly = process.argv.includes("--lesson-cancellation");
+const openEnded = process.argv.includes("--open-ended");
 const origin = process.env.AURA_TEST_URL || "http://127.0.0.1:8080";
 const output = process.env.AURA_TEST_OUTPUT || "/tmp/aura-portal-browser";
 mkdirSync(output, { recursive: true });
@@ -45,7 +47,7 @@ const initial = execute(
       name: "English B2 · Autumn",
       level: "B2",
       start: addDays(today, -7),
-      end,
+      end: openEnded ? null : end,
       timezone: "Asia/Dubai",
       subjects: [{ id: "speaking", name: "Speaking & pronunciation" }],
     }),
@@ -110,7 +112,7 @@ const browser = await chromium.launch({
 const errors = [];
 const legacyWrites = [];
 try {
-  for (const role of ["student", "teacher"]) {
+  for (const role of cancellationOnly ? ["teacher"] : ["student", "teacher"]) {
     state = structuredClone(initial);
     const profile = profiles.find((p) => p.role === role);
     const context = await browser.newContext({
@@ -336,38 +338,43 @@ try {
         await page.getByRole("heading", { name: "Payments & earnings" }).waitFor();
       await page.screenshot({ path: `${output}/${role}-${view}.png`, fullPage: true });
     }
-    // The same synthetic workflows must remain usable in Russian.
-    await page.getByRole("button", { name: "Language", exact: true }).click();
-    await page.getByRole("menuitem", { name: "Русский" }).click();
-    await page.getByRole("button", { name: "Настройки аккаунта", exact: true }).click();
-    await page
-      .getByRole("dialog")
-      .getByRole("heading", { name: "Настройки аккаунта", exact: true })
-      .waitFor();
-    await page.getByRole("dialog").getByRole("button", { name: "Закрыть", exact: true }).click();
-    for (const view of ["overview", ...views, "notifications"]) {
-      await page.goto(`${origin}/portal?view=${view}`);
+    if (!cancellationOnly) {
+      // The same synthetic workflows must remain usable in Russian.
+      await page.getByRole("button", { name: "Language", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Русский" }).click();
+      await page.getByRole("button", { name: "Настройки аккаунта", exact: true }).click();
       await page
-        .locator("main h1")
-        .first()
-        .filter({ hasText: /[А-Яа-я]/ })
+        .getByRole("dialog")
+        .getByRole("heading", { name: "Настройки аккаунта", exact: true })
         .waitFor();
-      assert.equal(await page.locator("html").getAttribute("lang"), "ru-RU");
-      assert.equal(await page.evaluate(() => localStorage.getItem("gou-locale")), "ru");
-      assert.equal(await page.getByRole("button", { name: "Attendance", exact: true }).count(), 0);
-      await page.setViewportSize({ width: 390, height: 844 });
-      const dimensions = await page.evaluate(() => [
-        document.documentElement.scrollWidth,
-        innerWidth,
-      ]);
-      assert.ok(dimensions[0] <= dimensions[1] + 1, `${role}/${view} Russian mobile overflow`);
-      await page.screenshot({ path: `${output}/${role}-${view}-ru-mobile.png`, fullPage: true });
-      await page.setViewportSize({ width: 1440, height: 1050 });
+      await page.getByRole("dialog").getByRole("button", { name: "Закрыть", exact: true }).click();
+      for (const view of ["overview", ...views, "notifications"]) {
+        await page.goto(`${origin}/portal?view=${view}`);
+        await page
+          .locator("main h1")
+          .first()
+          .filter({ hasText: /[А-Яа-я]/ })
+          .waitFor();
+        assert.equal(await page.locator("html").getAttribute("lang"), "ru-RU");
+        assert.equal(await page.evaluate(() => localStorage.getItem("gou-locale")), "ru");
+        assert.equal(
+          await page.getByRole("button", { name: "Attendance", exact: true }).count(),
+          0,
+        );
+        await page.setViewportSize({ width: 390, height: 844 });
+        const dimensions = await page.evaluate(() => [
+          document.documentElement.scrollWidth,
+          innerWidth,
+        ]);
+        assert.ok(dimensions[0] <= dimensions[1] + 1, `${role}/${view} Russian mobile overflow`);
+        await page.screenshot({ path: `${output}/${role}-${view}-ru-mobile.png`, fullPage: true });
+        await page.setViewportSize({ width: 1440, height: 1050 });
+      }
+      await page.reload();
+      await page.getByRole("button", { name: "Язык", exact: true }).click();
+      await page.getByRole("menuitem", { name: "English", exact: true }).click();
+      assert.equal(await page.evaluate(() => localStorage.getItem("gou-locale")), "en");
     }
-    await page.reload();
-    await page.getByRole("button", { name: "Язык", exact: true }).click();
-    await page.getByRole("menuitem", { name: "English", exact: true }).click();
-    assert.equal(await page.evaluate(() => localStorage.getItem("gou-locale")), "en");
     if (role === "teacher") {
       await page.goto(`${origin}/portal?view=attendance`);
       await page.getByRole("heading", { name: "Attendance", exact: true }).waitFor();
@@ -412,6 +419,64 @@ try {
         state.sessions.find((l) => l.id === past.id).attendance?.[student]?.status,
         "excused",
       );
+      // Cancel a completed past register directly from attendance.
+      await page.getByRole("button", { name: "Cancel and replace a lesson", exact: true }).click();
+      await page.screenshot({
+        path: `${output}/teacher-attendance-cancellation-form.png`,
+        fullPage: true,
+      });
+      await page.setViewportSize({ width: 390, height: 844 });
+      const cancellationWidth = await page.evaluate(() => [
+        document.documentElement.scrollWidth,
+        innerWidth,
+      ]);
+      assert.ok(
+        cancellationWidth[0] <= cancellationWidth[1] + 1,
+        "Attendance cancellation form fits mobile",
+      );
+      await page.screenshot({
+        path: `${output}/teacher-attendance-cancellation-mobile.png`,
+        fullPage: true,
+      });
+      await page.setViewportSize({ width: 1440, height: 1050 });
+      await page.getByLabel("Reason", { exact: true }).fill("Past lesson did not take place");
+      await page.getByRole("button", { name: "Review replacement", exact: true }).click();
+      await page.getByRole("button", { name: "Confirm changes", exact: true }).click();
+      await page.getByRole("dialog").waitFor({ state: "hidden" });
+      await page.getByText("Lesson cancelled and replacement scheduled", { exact: true }).waitFor();
+      assert.equal(state.sessions.find((lesson) => lesson.id === past.id).status, "cancelled");
+      assert.equal(
+        state.sessions.find((lesson) => lesson.id === past.id).attendance[student].status,
+        "excused",
+      );
+      const replacements = state.sessions.filter((lesson) => lesson.predecessors.includes(past.id));
+      assert.equal(replacements.length, 1);
+      assert.ok(replacements[0].startsAt > now);
+      assert.equal(replacements[0].attendance, undefined);
+      if (openEnded) {
+        assert.equal(state.courses[0].end, null, "Cancellation keeps the cohort open-ended");
+        assert.equal(
+          state.sessions.filter(
+            (lesson) =>
+              lesson.status !== "cancelled" && lesson.startsAt === replacements[0].startsAt,
+          ).length,
+          1,
+          "One replacement occupies the recurring slot",
+        );
+      }
+      await page.screenshot({ path: `${output}/teacher-attendance-cancelled.png`, fullPage: true });
+      // The upcoming completed register is also cancellable from attendance.
+      await page.goto(`${origin}/portal?view=attendance`);
+      await page.getByRole("heading", { name: "Attendance", exact: true }).waitFor();
+      await page
+        .getByRole("button", { name: new RegExp(`^${calendarDate(upcoming.startsAt)} ·`) })
+        .click();
+      await page.getByRole("button", { name: "Cancel and replace a lesson", exact: true }).click();
+      await page.getByLabel("Reason", { exact: true }).fill("Upcoming lesson cancelled");
+      await page.getByRole("button", { name: "Review replacement", exact: true }).click();
+      await page.getByRole("button", { name: "Confirm changes", exact: true }).click();
+      await page.getByRole("dialog").waitFor({ state: "hidden" });
+      assert.equal(state.sessions.find((lesson) => lesson.id === upcoming.id).status, "cancelled");
       await page.goto(`${origin}/portal?view=classes`);
       await page.getByText("English B2 · Autumn", { exact: true }).first().click();
       await page.getByRole("button", { name: "schedule", exact: true }).click();

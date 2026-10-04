@@ -1400,5 +1400,7 @@ const messages = {
   "Would you like to receive notifications from Aura on this device?":
     "Хотите получать уведомления от Aura на этом устройстве?",
   "Don’t ask again": "Больше не спрашивать",
+  "Lesson cancelled and replacement scheduled": "Занятие отменено, замена запланирована",
+  "No assigned lessons available to cancel": "Нет назначенных занятий, доступных для отмены",
 } satisfies PortalCatalog;
 export default messages;

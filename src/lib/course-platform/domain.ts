@@ -468,7 +468,12 @@ export function regenerate(s: State, now: string, historicalCourses = new Set<st
         );
         if (((week % p.every) + p.every) % p.every !== 0) continue;
         if (c.endRule !== "date" && deliveredUnits >= c.target) continue;
-        const exceptional = s.sessions.find((l) => l.id === `${series}/${day}` && l.exception);
+        const exceptional = s.sessions.find(
+          (l) =>
+            l.exception &&
+            (l.id === `${series}/${day}` ||
+              (l.series === series && (l.anchorDate ?? l.date) === day)),
+        );
         if (exceptional) continue;
         const exact = s.sessions.find(
           (l) => l.series === series && (l.anchorDate ?? l.date) === day && !l.exception,
@@ -1062,13 +1067,15 @@ export function issues(s: State, now: string) {
 
 export function findReplacement(s: State, lesson: Session, now: string) {
   const owner = course(s, lesson.courseId);
-  requireValue(owner.end, "Ask an administrator to set the cohort end before cancelling a lesson");
   const last = s.sessions
     .filter(
       (l) =>
         l.courseId === owner.id && l.subjectId === lesson.subjectId && l.status !== "cancelled",
     )
-    .reduce((day, l) => (l.date > day ? l.date : day), owner.end);
+    .reduce(
+      (day, l) => (l.date > day ? l.date : day),
+      owner.end ?? localTime(now, owner.timezone).slice(0, 10),
+    );
   const plans = s.plans.filter((p) => p.courseId === owner.id && p.subjectId === lesson.subjectId);
   const learners = [
     ...new Set(
@@ -1078,6 +1085,8 @@ export function findReplacement(s: State, lesson: Session, now: string) {
     ),
   ];
   let best: {
+    series: string;
+    anchorDate: string;
     startsAt: string;
     offset: number;
     date: string;
@@ -1160,6 +1169,8 @@ export function findReplacement(s: State, lesson: Session, now: string) {
       )
         continue;
       best = {
+        series: plan.series,
+        anchorDate: day,
         startsAt,
         offset,
         date,
@@ -1836,38 +1847,28 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
         }
       break;
     }
-    case "session.cancel_replace": {
-      const lesson = byId(s.sessions, d.id);
-      requireValue(
-        c &&
-          c.status === "active" &&
-          lesson.courseId === c.id &&
-          lesson.status === "planned" &&
-          lesson.startsAt > now,
-        "Choose an upcoming assigned lesson",
-      );
-      const replacement = findReplacement(s, lesson, now);
-      applyOne(
-        s,
-        { ...cmd, type: "session.replace", data: { id: lesson.id, ...replacement } },
-        now,
-        actor,
-      );
-      break;
-    }
+    case "session.cancel_replace":
     case "session.replace": {
       const l = byId(s.sessions, d.id);
-      requireValue(
-        l.status !== "delivered" && l.courseId === c?.id,
-        "Choose an undelivered lesson in this cohort",
-      );
+      const automatic = cmd.type === "session.cancel_replace";
+      if (automatic)
+        requireValue(
+          c?.status === "active" && l.courseId === c.id && l.status !== "cancelled",
+          "Choose an assigned lesson that has not been cancelled",
+        );
+      else
+        requireValue(
+          l.status !== "delivered" && l.courseId === c?.id,
+          "Choose an undelivered lesson in this cohort",
+        );
       requireValue(
         !s.sessions.some((x) => x.predecessors.includes(l.id) && x.status !== "cancelled"),
         "This lesson already has an active replacement",
       );
+      const replacement = automatic ? findReplacement(s, l, now) : d;
       l.status = "cancelled";
       l.studentCharge = false;
-      l.teacherPay = d.payOriginalTeacher ?? false;
+      l.teacherPay = automatic ? false : (d.payOriginalTeacher ?? false);
       l.reason = cmd.reason;
       l.exception = true;
       applyOne(
@@ -1878,16 +1879,23 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
           type: "session.add",
           data: {
             ...l,
-            ...d,
+            ...replacement,
             id: `${cmd.id}/replacement`,
             predecessors: [l.id],
-            minutes: d.minutes ?? l.minutes,
-            teachers: d.teachers ?? l.teachers,
+            minutes: replacement.minutes ?? l.minutes,
+            teachers: replacement.teachers ?? l.teachers,
           },
         },
         now,
         actor,
+        automatic && !c?.end,
       );
+      if (automatic && !c?.end) {
+        // Reserve the recurring occurrence when the rolling timetable reaches it.
+        const added = byId(s.sessions, `${cmd.id}/replacement`);
+        added.series = replacement.series;
+        added.anchorDate = replacement.anchorDate;
+      }
       break;
     }
     case "session.split": {
@@ -2421,7 +2429,9 @@ export function execute(
               ((c.type === "session.attendance" &&
                 (c.data.charge === undefined || c.data.charge === (c.data.status !== "excused"))) ||
                 (c.type === "session.cancel_replace" &&
-                  Object.keys(c.data).every((key) => key === "id"))) &&
+                  Object.keys(c.data).every(
+                    (key) => key === "id" || (key === "historical" && c.data.historical === true),
+                  ))) &&
               state.sessions.some((l) => l.id === c.data.id && l.teachers.includes(actor.id)),
           ))),
     "Active administrator access required",

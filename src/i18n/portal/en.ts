@@ -1401,5 +1401,7 @@ const messages = {
   "Would you like to receive notifications from Aura on this device?":
     "Would you like to receive notifications from Aura on this device?",
   "Don’t ask again": "Don’t ask again",
+  "Lesson cancelled and replacement scheduled": "Lesson cancelled and replacement scheduled",
+  "No assigned lessons available to cancel": "No assigned lessons available to cancel",
 };
 export default messages;
