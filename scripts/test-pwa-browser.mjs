@@ -127,6 +127,25 @@ try {
   await page.screenshot({ path: "/tmp/aura-pwa-android.png" });
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
 
+  // Dismissed native prompts are consumed, leaving useful manual steps.
+  await page.evaluate(() => {
+    const event = new Event("beforeinstallprompt", { cancelable: true });
+    Object.assign(event, {
+      prompt: async () => {},
+      userChoice: Promise.resolve({ outcome: "dismissed" }),
+    });
+    window.dispatchEvent(event);
+  });
+  await page.getByRole("button", { name: "Your account" }).click();
+  await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
+  await dialog.getByRole("button", { name: /App settings/ }).click();
+  await dialog.getByRole("button", { name: "Install Aura", exact: true }).click();
+  await dialog.getByRole("list", { name: "Installation steps" }).waitFor();
+  assert.equal(await dialog.getByRole("button", { name: "Install Aura", exact: true }).count(), 0);
+  await dialog.getByText("Don’t see an install option?", { exact: true }).click();
+  await dialog.getByText(/Aura may already be installed/).waitFor();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+
   // Native install event lifecycle, with a controlled OS dialog stand-in.
   await page.goto(`${origin}/certificates`);
   await page.getByRole("button", { name: "Settings", exact: true }).waitFor();
@@ -151,6 +170,12 @@ try {
   assert.equal(await page.evaluate(() => window.testInstallCalls), 1);
   await page.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
   await page.getByRole("button", { name: "Settings", exact: true }).waitFor();
+
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await dialog.getByRole("button", { name: /App settings/ }).click();
+  await dialog.getByRole("heading", { name: "Aura is installed", exact: true }).waitFor();
+  assert.equal(await dialog.getByRole("list", { name: "Installation steps" }).count(), 0);
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
 
   // Network transitions do not reload the page or discard in-memory work.
   await context.setOffline(true);
@@ -279,13 +304,18 @@ try {
     .click();
   await iphone
     .getByRole("dialog")
-    .getByText(/Откройте Aura в Safari/)
+    .getByText("1. Нажмите «Поделиться» в Safari", { exact: true })
     .waitFor();
   await iphone.getByRole("dialog").evaluate(async (el) => {
     await Promise.all(
       el.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => {})),
     );
   });
+  assert.equal(
+    await iphone.getByRole("list", { name: "Шаги установки" }).getByRole("listitem").count(),
+    3,
+  );
+  assert.ok(await iphone.getByRole("dialog").evaluate((el) => el.scrollWidth <= el.clientWidth));
   await iphone.screenshot({ path: "/tmp/aura-pwa-ios.png" });
   await iphone.getByRole("dialog").getByRole("button", { name: "Закрыть", exact: true }).click();
   await iphone.evaluate(async () => {

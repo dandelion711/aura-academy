@@ -10,9 +10,15 @@ requires installing the secure app and choosing **Yes**.
 
 - Stable manifest identity, standalone launch into `/portal`, home-screen icons,
   maskable Android icon, Apple touch icon, and learning-center/certificate shortcuts.
-- Android/browser installation prompt when the browser supplies one. Safari
-  instructions when installation must be started from its menu. Installed-mode
-  detection follows display-mode changes and Apple's standalone flag.
+- A single **Install Aura** action when the browser supplies a native prompt; otherwise,
+  numbered, icon-supported steps for Safari on iPhone/iPad, Safari on Mac, Android,
+  and desktop Chromium. Embedded and unsupported browsers get instructions to open
+  a supported browser. Help covers missing install options and finding the installed app.
+  English and Russian guides live inside the existing accessible settings dialog.
+  Installed-mode detection follows display-mode changes and Apple's standalone flag.
+  The [pwa-install library](https://github.com/khmyznikov/pwa-install) was evaluated;
+  its platform-aware guidance informed this flow, but its separate, minimally themeable
+  dialog was not added. Aura retains one prompt owner and its existing localization.
 - A single **Settings** entry opens a choice of **App settings** and **Account settings**.
   It is available in the portal sidebar, mobile navigation and account menu, plus the
   certificate header. Login has only the language selector. There is no floating

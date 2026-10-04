@@ -1,0 +1,211 @@
+import { useState } from "react";
+import {
+  CheckCircle2,
+  Download,
+  Ellipsis,
+  ExternalLink,
+  PlusSquare,
+  Share,
+  Smartphone,
+} from "lucide-react";
+import { usePwa } from "@/context/PwaProvider";
+import { useI18n } from "@/i18n/I18nProvider";
+import { translatePortal } from "@/i18n/portal-messages";
+import { installGuide, type InstallGuide as Guide } from "@/lib/pwa-install";
+import { Button } from "@/components/ui/button";
+
+const instructions = {
+  ios: [
+    [
+      Share,
+      "Tap Share in Safari",
+      "Look for the square with an upward arrow. You may need to open the More menu first.",
+    ],
+    [PlusSquare, "Choose Add to Home Screen", "Scroll down the share menu if you don’t see it."],
+    [
+      Smartphone,
+      "Tap Add, then open Aura",
+      "Keep Open as Web App enabled if shown. Find the Aura icon on your Home Screen.",
+    ],
+  ],
+  "ios-browser": [
+    [
+      ExternalLink,
+      "Open this page in Safari",
+      "Copy this page’s address and paste it into Safari.",
+    ],
+    [
+      Share,
+      "Tap Share, then Add to Home Screen",
+      "Scroll down the share menu if you don’t see it.",
+    ],
+    [
+      Smartphone,
+      "Tap Add, then open Aura",
+      "Keep Open as Web App enabled if shown. Find the Aura icon on your Home Screen.",
+    ],
+  ],
+  "mac-safari": [
+    [
+      Share,
+      "Open Safari’s File or Share menu",
+      "Use the menu at the top of your screen or the Share button in the toolbar.",
+    ],
+    [PlusSquare, "Choose Add to Dock", "Available in Safari on macOS Sonoma or later."],
+    [Smartphone, "Click Add, then open Aura", "Find the Aura icon in your Dock."],
+  ],
+  android: [
+    [Ellipsis, "Open your browser’s menu", "Tap the three dots beside the address bar."],
+    [
+      PlusSquare,
+      "Choose Install app or Add to Home Screen",
+      "The wording depends on your browser. Confirm Install or Add when asked.",
+    ],
+    [
+      Smartphone,
+      "Open Aura from your Home Screen",
+      "Look for the Aura icon alongside your other apps.",
+    ],
+  ],
+  desktop: [
+    [
+      Download,
+      "Look for Install in the address bar",
+      "You can also open the browser menu and look for Install Aura or Install this site as an app.",
+    ],
+    [PlusSquare, "Confirm Install", "Aura will open in its own window."],
+  ],
+  unsupported: [
+    [
+      ExternalLink,
+      "Open this page in Chrome or Edge",
+      "Copy this page’s address and paste it into Chrome or Edge. On a Mac, you can also use Safari.",
+    ],
+    [Download, "Return to App settings", "Follow the installation steps for that browser."],
+  ],
+  "in-app": [
+    [
+      ExternalLink,
+      "Open in your main browser",
+      "Use this app’s menu to open the page in Safari on iPhone or Chrome on Android. If needed, copy and paste the address.",
+    ],
+    [Download, "Return to App settings", "Follow the installation steps for that browser."],
+  ],
+} as const;
+
+export function InstallGuide() {
+  const pwa = usePwa();
+  const { locale } = useI18n();
+  const tr = (message: string) => translatePortal(locale, message);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const guide: Guide =
+    typeof navigator === "undefined"
+      ? "unsupported"
+      : installGuide(navigator.userAgent, navigator.platform, navigator.maxTouchPoints);
+  const steps = (
+    <ol className="space-y-4" aria-label={tr("Installation steps")}>
+      {instructions[guide].map(([Icon, title, description], index) => (
+        <li key={title} className="flex gap-3">
+          <span
+            aria-hidden="true"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground"
+          >
+            <Icon className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold">
+              {index + 1}. {tr(title)}
+            </p>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{tr(description)}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+
+  return (
+    <section className="space-y-4 border-b pb-5" aria-labelledby="install-aura-heading">
+      <div className="flex items-center gap-3">
+        <img src="/pwa/icon-192.png" alt="" width={48} height={48} className="rounded-xl" />
+        <div>
+          <h2 id="install-aura-heading" className="font-semibold">
+            {tr(pwa.installed ? "Aura is installed" : "Install Aura")}
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {tr("Your learning center, one tap away.")}
+          </p>
+        </div>
+      </div>
+      {pwa.installed ? (
+        <p role="status" className="flex items-center gap-2 text-sm">
+          <CheckCircle2 aria-hidden="true" className="h-5 w-5 shrink-0 text-emerald-700" />
+          {tr("Aura is ready. Open it from your device’s app icons.")}
+        </p>
+      ) : !pwa.secureContext ? (
+        <p role="status" className="text-sm">
+          {tr("Open Aura over HTTPS to install the app.")}
+        </p>
+      ) : (
+        <>
+          {pwa.canInstall ? (
+            <>
+              <Button
+                className="min-h-11 w-full"
+                disabled={busy || !pwa.online}
+                onClick={async () => {
+                  setBusy(true);
+                  setError(false);
+                  try {
+                    await pwa.install();
+                  } catch {
+                    setError(true);
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                <Download aria-hidden="true" className="mr-2 h-4 w-4" />
+                {tr(busy ? "Opening installer…" : "Install Aura")}
+              </Button>
+              <p className="text-sm text-muted-foreground">
+                {tr("Confirm Install in your browser’s prompt, then open Aura from your device.")}
+              </p>
+              <details>
+                <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium focus-visible:outline focus-visible:outline-2">
+                  {tr("Need help installing?")}
+                </summary>
+                {steps}
+              </details>
+            </>
+          ) : (
+            steps
+          )}
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {tr("Installation could not be started. Please try again.")}
+            </p>
+          )}
+          {!pwa.online && (
+            <p role="status" className="text-sm">
+              {tr("Reconnect to the internet to finish installing Aura.")}
+            </p>
+          )}
+          <details className="text-sm">
+            <summary className="min-h-11 cursor-pointer py-3 font-medium focus-visible:outline focus-visible:outline-2">
+              {tr("Don’t see an install option?")}
+            </summary>
+            <p className="leading-relaxed text-muted-foreground">
+              {tr(
+                "Aura may already be installed. Check your app icons first. Otherwise, update your browser or open this page in Safari on iPhone, or Chrome or Edge on other devices.",
+              )}
+            </p>
+          </details>
+        </>
+      )}
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        {tr("You’ll still need an internet connection for lessons and account updates.")}
+      </p>
+    </section>
+  );
+}

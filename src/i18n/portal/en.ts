@@ -1,4 +1,63 @@
 const messages = {
+  "Tap Share in Safari": "Tap Share in Safari",
+  "Look for the square with an upward arrow. You may need to open the More menu first.":
+    "Look for the square with an upward arrow. You may need to open the More menu first.",
+  "Choose Add to Home Screen": "Choose Add to Home Screen",
+  "Scroll down the share menu if you don’t see it.":
+    "Scroll down the share menu if you don’t see it.",
+  "Tap Add, then open Aura": "Tap Add, then open Aura",
+  "Keep Open as Web App enabled if shown. Find the Aura icon on your Home Screen.":
+    "Keep Open as Web App enabled if shown. Find the Aura icon on your Home Screen.",
+  "Open this page in Safari": "Open this page in Safari",
+  "Copy this page’s address and paste it into Safari.":
+    "Copy this page’s address and paste it into Safari.",
+  "Tap Share, then Add to Home Screen": "Tap Share, then Add to Home Screen",
+  "Open Safari’s File or Share menu": "Open Safari’s File or Share menu",
+  "Use the menu at the top of your screen or the Share button in the toolbar.":
+    "Use the menu at the top of your screen or the Share button in the toolbar.",
+  "Choose Add to Dock": "Choose Add to Dock",
+  "Available in Safari on macOS Sonoma or later.": "Available in Safari on macOS Sonoma or later.",
+  "Click Add, then open Aura": "Click Add, then open Aura",
+  "Find the Aura icon in your Dock.": "Find the Aura icon in your Dock.",
+  "Open your browser’s menu": "Open your browser’s menu",
+  "Tap the three dots beside the address bar.": "Tap the three dots beside the address bar.",
+  "Choose Install app or Add to Home Screen": "Choose Install app or Add to Home Screen",
+  "The wording depends on your browser. Confirm Install or Add when asked.":
+    "The wording depends on your browser. Confirm Install or Add when asked.",
+  "Open Aura from your Home Screen": "Open Aura from your Home Screen",
+  "Look for the Aura icon alongside your other apps.":
+    "Look for the Aura icon alongside your other apps.",
+  "Look for Install in the address bar": "Look for Install in the address bar",
+  "You can also open the browser menu and look for Install Aura or Install this site as an app.":
+    "You can also open the browser menu and look for Install Aura or Install this site as an app.",
+  "Confirm Install": "Confirm Install",
+  "Aura will open in its own window.": "Aura will open in its own window.",
+  "Open this page in Chrome or Edge": "Open this page in Chrome or Edge",
+  "Copy this page’s address and paste it into Chrome or Edge. On a Mac, you can also use Safari.":
+    "Copy this page’s address and paste it into Chrome or Edge. On a Mac, you can also use Safari.",
+  "Return to App settings": "Return to App settings",
+  "Follow the installation steps for that browser.":
+    "Follow the installation steps for that browser.",
+  "Open in your main browser": "Open in your main browser",
+  "Use this app’s menu to open the page in Safari on iPhone or Chrome on Android. If needed, copy and paste the address.":
+    "Use this app’s menu to open the page in Safari on iPhone or Chrome on Android. If needed, copy and paste the address.",
+  "Installation steps": "Installation steps",
+  "Aura is installed": "Aura is installed",
+  "Your learning center, one tap away.": "Your learning center, one tap away.",
+  "Aura is ready. Open it from your device’s app icons.":
+    "Aura is ready. Open it from your device’s app icons.",
+  "Open Aura over HTTPS to install the app.": "Open Aura over HTTPS to install the app.",
+  "Opening installer…": "Opening installer…",
+  "Confirm Install in your browser’s prompt, then open Aura from your device.":
+    "Confirm Install in your browser’s prompt, then open Aura from your device.",
+  "Need help installing?": "Need help installing?",
+  "Reconnect to the internet to finish installing Aura.":
+    "Reconnect to the internet to finish installing Aura.",
+  "Don’t see an install option?": "Don’t see an install option?",
+  "Aura may already be installed. Check your app icons first. Otherwise, update your browser or open this page in Safari on iPhone, or Chrome or Edge on other devices.":
+    "Aura may already be installed. Check your app icons first. Otherwise, update your browser or open this page in Safari on iPhone, or Chrome or Edge on other devices.",
+  "You’ll still need an internet connection for lessons and account updates.":
+    "You’ll still need an internet connection for lessons and account updates.",
   "Could not refresh. Previously loaded information is still available.":
     "Could not refresh. Previously loaded information is still available.",
   "Skip to content": "Skip to content",

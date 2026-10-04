@@ -1,5 +1,65 @@
 import type { PortalCatalog } from "../portal-messages.ts";
 const messages = {
+  "Tap Share in Safari": "Нажмите «Поделиться» в Safari",
+  "Look for the square with an upward arrow. You may need to open the More menu first.":
+    "Найдите квадрат со стрелкой вверх. Возможно, сначала нужно открыть меню «Ещё».",
+  "Choose Add to Home Screen": "Выберите «На экран Домой»",
+  "Scroll down the share menu if you don’t see it.":
+    "Если пункта нет, прокрутите меню «Поделиться» вниз.",
+  "Tap Add, then open Aura": "Нажмите «Добавить» и откройте Aura",
+  "Keep Open as Web App enabled if shown. Find the Aura icon on your Home Screen.":
+    "Если есть переключатель «Открывать как веб-приложение», оставьте его включённым. Найдите значок Aura на экране «Домой».",
+  "Open this page in Safari": "Откройте эту страницу в Safari",
+  "Copy this page’s address and paste it into Safari.":
+    "Скопируйте адрес этой страницы и вставьте его в Safari.",
+  "Tap Share, then Add to Home Screen": "Нажмите «Поделиться», затем «На экран Домой»",
+  "Open Safari’s File or Share menu": "Откройте меню «Файл» или «Поделиться» в Safari",
+  "Use the menu at the top of your screen or the Share button in the toolbar.":
+    "Используйте меню вверху экрана или кнопку «Поделиться» на панели инструментов.",
+  "Choose Add to Dock": "Выберите «Добавить в Dock»",
+  "Available in Safari on macOS Sonoma or later.": "Доступно в Safari на macOS Sonoma и новее.",
+  "Click Add, then open Aura": "Нажмите «Добавить» и откройте Aura",
+  "Find the Aura icon in your Dock.": "Найдите значок Aura в Dock.",
+  "Open your browser’s menu": "Откройте меню браузера",
+  "Tap the three dots beside the address bar.": "Нажмите три точки рядом с адресной строкой.",
+  "Choose Install app or Add to Home Screen":
+    "Выберите «Установить приложение» или «Добавить на главный экран»",
+  "The wording depends on your browser. Confirm Install or Add when asked.":
+    "Название зависит от браузера. Подтвердите установку или добавление.",
+  "Open Aura from your Home Screen": "Откройте Aura с главного экрана",
+  "Look for the Aura icon alongside your other apps.":
+    "Найдите значок Aura среди других приложений.",
+  "Look for Install in the address bar": "Найдите значок установки в адресной строке",
+  "You can also open the browser menu and look for Install Aura or Install this site as an app.":
+    "Также можно открыть меню браузера и найти «Установить Aura» или «Установить этот сайт как приложение».",
+  "Confirm Install": "Подтвердите установку",
+  "Aura will open in its own window.": "Aura откроется в отдельном окне.",
+  "Open this page in Chrome or Edge": "Откройте эту страницу в Chrome или Edge",
+  "Copy this page’s address and paste it into Chrome or Edge. On a Mac, you can also use Safari.":
+    "Скопируйте адрес этой страницы и вставьте его в Chrome или Edge. На Mac также можно использовать Safari.",
+  "Return to App settings": "Вернитесь в настройки приложения",
+  "Follow the installation steps for that browser.":
+    "Следуйте инструкциям по установке для этого браузера.",
+  "Open in your main browser": "Откройте в основном браузере",
+  "Use this app’s menu to open the page in Safari on iPhone or Chrome on Android. If needed, copy and paste the address.":
+    "Через меню этого приложения откройте страницу в Safari на iPhone или Chrome на Android. При необходимости скопируйте и вставьте адрес.",
+  "Installation steps": "Шаги установки",
+  "Aura is installed": "Aura установлена",
+  "Your learning center, one tap away.": "Ваш учебный центр — в одно касание.",
+  "Aura is ready. Open it from your device’s app icons.":
+    "Aura готова к работе. Откройте её с помощью значка приложения на устройстве.",
+  "Open Aura over HTTPS to install the app.": "Для установки приложения откройте Aura по HTTPS.",
+  "Opening installer…": "Открываем установку…",
+  "Confirm Install in your browser’s prompt, then open Aura from your device.":
+    "Подтвердите установку в окне браузера, затем откройте Aura на устройстве.",
+  "Need help installing?": "Нужна помощь с установкой?",
+  "Reconnect to the internet to finish installing Aura.":
+    "Подключитесь к интернету, чтобы завершить установку Aura.",
+  "Don’t see an install option?": "Нет пункта установки?",
+  "Aura may already be installed. Check your app icons first. Otherwise, update your browser or open this page in Safari on iPhone, or Chrome or Edge on other devices.":
+    "Возможно, Aura уже установлена. Сначала проверьте значки приложений. Если её нет, обновите браузер или откройте эту страницу в Safari на iPhone либо в Chrome или Edge на других устройствах.",
+  "You’ll still need an internet connection for lessons and account updates.":
+    "Для занятий и обновления данных аккаунта потребуется интернет.",
   "Could not refresh. Previously loaded information is still available.":
     "Не удалось обновить данные. Ранее загруженная информация по-прежнему доступна.",
   "Skip to content": "Перейти к содержимому",

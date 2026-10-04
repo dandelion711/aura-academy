@@ -1,20 +1,13 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
-import {
-  Bell,
-  ChevronLeft,
-  ChevronRight,
-  Download,
-  KeyRound,
-  Smartphone,
-  WifiOff,
-} from "lucide-react";
+import { Bell, ChevronLeft, ChevronRight, KeyRound, Smartphone, WifiOff } from "lucide-react";
 import { usePwa } from "@/context/PwaProvider";
 import { useAuth } from "@/context/AuthProvider";
 import { useI18n } from "@/i18n/I18nProvider";
 import { translatePortal } from "@/i18n/portal-messages";
 import { disablePush, enablePush, pushPublicKey } from "@/lib/web-push";
 import { AccountSettingsContent } from "./AccountSettingsDialog";
+import { InstallGuide } from "./InstallGuide";
 import { NotificationInvitation } from "./NotificationInvitation";
 import { applicationServerKey } from "@/lib/pwa";
 import type { PortalLocation } from "@/lib/notifications";
@@ -231,47 +224,7 @@ export function PwaUi() {
                   )}
                 </DialogDescription>
               </DialogHeader>
-              <section className="space-y-3 border-b pb-5">
-                <h2 className="flex items-center gap-2 font-semibold">
-                  <Download className="h-4 w-4" aria-hidden="true" />
-                  {tr("Home screen access")}
-                </h2>
-                {pwa.installed ? (
-                  <p className="text-sm text-muted-foreground">
-                    {tr("Aura is running as an installed app.")}
-                  </p>
-                ) : pwa.canInstall ? (
-                  <Button
-                    className="min-h-11"
-                    disabled={busy || !pwa.online}
-                    onClick={() => {
-                      setBusy(true);
-                      setError("");
-                      void pwa
-                        .install()
-                        .catch(() =>
-                          setError(tr("Installation could not be started. Please try again.")),
-                        )
-                        .finally(() => setBusy(false));
-                    }}
-                  >
-                    {tr("Install Aura")}
-                  </Button>
-                ) : (
-                  <p className="text-sm leading-relaxed text-muted-foreground">
-                    {tr(
-                      pwa.appleMobile
-                        ? "Open Aura in Safari, tap Share, then Add to Home Screen. Keep Open as Web App enabled if shown."
-                        : "Use your browser menu and choose Install app or Add to Home Screen. If unavailable, open Aura in Chrome or Safari.",
-                    )}
-                  </p>
-                )}
-                <p className="text-sm text-muted-foreground">
-                  {tr(
-                    "Offline mode shows a recovery screen. Account data and saved changes require a connection.",
-                  )}
-                </p>
-              </section>
+              <InstallGuide />
               <section className="space-y-3">
                 <h2 className="flex items-center gap-2 font-semibold">
                   <Bell className="h-4 w-4" aria-hidden="true" />

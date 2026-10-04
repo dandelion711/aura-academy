@@ -241,9 +241,10 @@ export function PwaProvider({ children }: { children: ReactNode }) {
         },
         install: async () => {
           if (!prompt) return;
+          // A captured browser prompt can only be used once, including on failure.
+          setPrompt(undefined);
           await prompt.prompt();
           const choice = await prompt.userChoice;
-          setPrompt(undefined);
           if (choice.outcome === "accepted") setSettingsOpen(false);
         },
         applyUpdate: () => {
