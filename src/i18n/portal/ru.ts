@@ -365,6 +365,8 @@ const messages = {
   "Change email": "Изменить почту",
   "Change history": "История изменений",
   "Change password": "Изменить пароль",
+  "Use a unique password that you don't use on other websites.":
+    "Используйте уникальный пароль, который вы не используете на других сайтах.",
   "Change weekly lesson": "Изменить еженедельное занятие",
   changes: "изменений",
   "Changes are now live.": "Изменения применены.",
@@ -1480,5 +1482,19 @@ const messages = {
     "Ваши сертификаты всех курсов — сначала самые новые.",
   "Payments and corrections across all courses in the same currency.":
     "Платежи и корректировки всех курсов в одной валюте.",
+  Profile: "Профиль",
+  "Your name and birth date": "Ваше имя и дата рождения",
+  "Sign in to manage your profile": "Войдите, чтобы изменить профиль",
+  "Update your name and birth date.": "Измените своё имя и дату рождения.",
+  "Birth date": "Дата рождения",
+  "Optional. Leave blank to remove your birth date.":
+    "Необязательно. Оставьте поле пустым, чтобы удалить дату рождения.",
+  "Save profile": "Сохранить профиль",
+  "Profile updated": "Профиль обновлён",
+  "Could not update your profile": "Не удалось обновить профиль",
+  "Name is required.": "Укажите имя.",
+  "Name must contain at most 200 characters.": "Имя должно содержать не более 200 символов.",
+  "Enter a valid birth date.": "Введите корректную дату рождения.",
+  "Birth date cannot be in the future.": "Дата рождения не может быть в будущем.",
 } satisfies PortalCatalog;
 export default messages;

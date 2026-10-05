@@ -362,6 +362,8 @@ const messages = {
   "Change email": "Change email",
   "Change history": "Change history",
   "Change password": "Change password",
+  "Use a unique password that you don't use on other websites.":
+    "Use a unique password that you don't use on other websites.",
   "Change weekly lesson": "Change weekly lesson",
   changes: "changes",
   "Changes are now live.": "Changes are now live.",
@@ -1480,5 +1482,19 @@ const messages = {
     "Your certificates from every course, newest first.",
   "Payments and corrections across all courses in the same currency.":
     "Payments and corrections across all courses in the same currency.",
+  Profile: "Profile",
+  "Your name and birth date": "Your name and birth date",
+  "Sign in to manage your profile": "Sign in to manage your profile",
+  "Update your name and birth date.": "Update your name and birth date.",
+  "Birth date": "Birth date",
+  "Optional. Leave blank to remove your birth date.":
+    "Optional. Leave blank to remove your birth date.",
+  "Save profile": "Save profile",
+  "Profile updated": "Profile updated",
+  "Could not update your profile": "Could not update your profile",
+  "Name is required.": "Name is required.",
+  "Name must contain at most 200 characters.": "Name must contain at most 200 characters.",
+  "Enter a valid birth date.": "Enter a valid birth date.",
+  "Birth date cannot be in the future.": "Birth date cannot be in the future.",
 };
 export default messages;

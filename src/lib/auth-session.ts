@@ -78,6 +78,7 @@ export function createAuthSession(options: {
             previousUser.id === user.id &&
             previousUser.role === user.role &&
             previousUser.name === user.name &&
+            previousUser.birthDate === user.birthDate &&
             previousUser.email === user.email &&
             previousUser.initials === user.initials;
           const currentUser = unchanged ? previousUser : user;
@@ -124,6 +125,13 @@ export function createAuthSession(options: {
     clear,
     updateEmail(email: string) {
       if (state.user) publish({ ...state, user: { ...state.user, email } });
+    },
+    updateProfile(id: string, profile: Pick<PortalUser, "name" | "birthDate" | "initials">) {
+      if (!active || state.user?.id !== id) return;
+      // A profile read started before saving must not restore the old values.
+      revision++;
+      pending = null;
+      publish({ ...state, user: { ...state.user, ...profile } });
     },
     handleEvent(event: string, next: Session | null) {
       if (!active || preview) return;

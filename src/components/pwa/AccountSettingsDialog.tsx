@@ -219,7 +219,8 @@ export function AccountSettingsContent({
             <DialogDescription>
               {tr(
                 "Confirm your current password, then choose a new one with at least 8 characters.",
-              )}
+              )}{" "}
+              {tr("Use a unique password that you don't use on other websites.")}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={submitPassword} className="mt-3 grid gap-4">

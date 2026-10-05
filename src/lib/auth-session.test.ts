@@ -52,6 +52,33 @@ function setup(overrides: Partial<Parameters<typeof createAuthSession>[0]> = {})
   };
 }
 
+test("saved profile details survive an older pending read and never modify another account", async () => {
+  const profile = deferred<PortalUser>();
+  let calls = 0;
+  const h = setup({ loadProfile: async () => (++calls === 1 ? student : profile.promise) });
+  await h.auth.signIn("test@example.invalid", "password");
+  h.auth.handleEvent("TOKEN_REFRESHED", session(student.id, "new-token"));
+  await flush();
+  h.auth.updateProfile(student.id, { name: "New Name", initials: "NN", birthDate: "2000-02-29" });
+  profile.resolve(student);
+  await flush();
+  assert.equal(h.state().user?.name, "New Name");
+  assert.equal(h.state().user?.birthDate, "2000-02-29");
+  h.auth.clear({ ...student, id: "another-account" });
+  h.auth.updateProfile(student.id, { name: "Late Save", initials: "LS", birthDate: null });
+  assert.equal(h.state().user?.name, student.name);
+});
+
+test("a changed birth date is published when the session profile is reloaded", async () => {
+  let birthDate: string | null = null;
+  const h = setup({ loadProfile: async () => ({ ...student, birthDate }) });
+  await h.auth.signIn("test@example.invalid", "password");
+  birthDate = "2000-02-29";
+  h.auth.handleEvent("TOKEN_REFRESHED", session(student.id, "new-token"));
+  await flush();
+  assert.equal(h.state().user?.birthDate, birthDate);
+});
+
 test("password login and its SIGNED_IN event load the profile only once", async () => {
   const h = setup();
   assert.equal(await h.auth.signIn("test@example.invalid", "password"), student);

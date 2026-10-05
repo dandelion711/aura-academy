@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from "react";
-import { Bell, ChevronLeft, ChevronRight, KeyRound, Smartphone } from "lucide-react";
+import { Bell, ChevronLeft, ChevronRight, KeyRound, Smartphone, UserRound } from "lucide-react";
 import { usePwa } from "@/context/PwaProvider";
 import { useAuth } from "@/context/AuthProvider";
 import { useI18n } from "@/i18n/I18nProvider";
@@ -19,7 +19,11 @@ const AccountSettingsContent = lazy(() =>
   import("./AccountSettingsDialog").then((module) => ({ default: module.AccountSettingsContent })),
 );
 
-type SettingsView = "menu" | "app" | "account";
+const ProfileSettingsContent = lazy(() =>
+  import("./ProfileSettingsContent").then((module) => ({ default: module.ProfileSettingsContent })),
+);
+
+type SettingsView = "menu" | "app" | "account" | "profile";
 
 export function PwaSettingsDialog({
   initialView,
@@ -58,7 +62,20 @@ export function PwaSettingsDialog({
   return (
     <Dialog open={pwa.settingsOpen} onOpenChange={closeSettings}>
       <DialogContent className="sm:max-w-lg" closeLabel={tr("Close")}>
-        {settingsView === "account" ? (
+        {settingsView === "profile" ? (
+          <Suspense
+            fallback={
+              <DialogHeader>
+                <DialogTitle>{tr("Profile")}</DialogTitle>
+              </DialogHeader>
+            }
+          >
+            <ProfileSettingsContent
+              key={`profile-settings:${user?.id ?? "signed-out"}`}
+              onBack={() => setSettingsView("menu")}
+            />
+          </Suspense>
+        ) : settingsView === "account" ? (
           <Suspense
             fallback={
               <DialogHeader>
@@ -79,6 +96,23 @@ export function PwaSettingsDialog({
               <DialogDescription>{tr("Choose what you’d like to manage.")}</DialogDescription>
             </DialogHeader>
             <div className="grid gap-3">
+              <button
+                type="button"
+                disabled={!user}
+                onClick={() => setSettingsView("profile")}
+                className="flex min-h-20 items-center gap-4 rounded-2xl border border-slate-200 p-4 text-left transition-colors hover:border-sky-200 hover:bg-sky-50/60 disabled:opacity-60"
+              >
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
+                  <UserRound className="h-5 w-5" />
+                </span>
+                <span className="flex-1">
+                  <span className="block font-semibold">{tr("Profile")}</span>
+                  <span className="mt-1 block text-xs text-slate-600">
+                    {tr(user ? "Your name and birth date" : "Sign in to manage your profile")}
+                  </span>
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+              </button>
               <button
                 type="button"
                 onClick={() => setSettingsView("app")}
@@ -141,9 +175,7 @@ export function PwaSettingsDialog({
                 {tr("Device notifications")}
               </h2>
               <p className="text-sm text-muted-foreground">
-                {tr(
-                  "Receive alerts for your inbox.",
-                )}
+                {tr("Receive alerts for your inbox.")}
               </p>
               {notificationPermission === "granted" && (
                 <p className="text-sm text-emerald-800">

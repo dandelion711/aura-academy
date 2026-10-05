@@ -4,6 +4,7 @@ import { createAuthSession, initialAuthState, ProfileLoadError } from "@/lib/aut
 import { demoUsers, type PortalUser, type UserRole } from "@/lib/portal-data";
 import { isSupabaseConfigured, PREVIEW_SESSION_KEY, supabase } from "@/lib/supabase";
 import { disablePush } from "@/lib/web-push";
+import { normalizeProfileInput } from "@/lib/profile";
 
 type AuthContextValue = {
   user: PortalUser | null;
@@ -15,6 +16,7 @@ type AuthContextValue = {
   supabaseConfigured: boolean;
   signIn: (email: string, password: string) => Promise<PortalUser>;
   signInPreview: (role: UserRole) => Promise<PortalUser>;
+  updateProfile: (input: { name: string; birthDate: string }) => Promise<void>;
   changeCredentials: (input: {
     email: string;
     currentPassword: string;
@@ -37,7 +39,7 @@ function initials(name: string) {
 async function profileFromSession(session: Session): Promise<PortalUser> {
   const { data, error, status } = await supabase!
     .from("profiles")
-    .select("id, role, full_name, email, status")
+    .select("id, role, full_name, birth_date, email, status")
     .eq("id", session.user.id)
     .single();
 
@@ -55,6 +57,7 @@ async function profileFromSession(session: Session): Promise<PortalUser> {
     id: data.id,
     role: data.role as UserRole,
     name: data.full_name,
+    birthDate: data.birth_date,
     email: data.email,
     initials: initials(data.full_name),
   };
@@ -190,6 +193,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (supabase && !demoMode) await supabase.auth.signOut({ scope: "local" });
   };
 
+  const updateProfile: AuthContextValue["updateProfile"] = async (input) => {
+    if (demoMode) throw new Error("Account changes are unavailable in preview mode.");
+    if (!supabase || !user) throw new Error("Your account session is unavailable.");
+    const profile = normalizeProfileInput(input);
+    const { data, error } = await supabase
+      .from("profiles")
+      .update({ full_name: profile.name, birth_date: profile.birthDate })
+      .eq("id", user.id)
+      .select("full_name, birth_date")
+      .single();
+    if (error) throw new Error(error.message);
+    authSession.updateProfile(user.id, {
+      name: data.full_name,
+      birthDate: data.birth_date,
+      initials: initials(data.full_name),
+    });
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -203,6 +224,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signIn,
         signInPreview,
         changeCredentials,
+        updateProfile,
         signOut,
       }}
     >

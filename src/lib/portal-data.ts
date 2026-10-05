@@ -44,6 +44,7 @@ export type PortalUser = {
   id: string;
   role: UserRole;
   name: string;
+  birthDate?: string | null;
   email: string;
   initials: string;
 };
