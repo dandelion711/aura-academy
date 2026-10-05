@@ -19,6 +19,12 @@ requires installing the secure app and choosing **Yes**.
   The [pwa-install library](https://github.com/khmyznikov/pwa-install) was evaluated;
   its platform-aware guidance informed this flow, but its separate, minimally themeable
   dialog was not added. Aura retains one prompt owner and its existing localization.
+- A floating **Add Aura to Home Screen** invitation on the signed-in Overview in
+  supported browsers, with a full-width mascot image, **Add**, **Not now**, and
+  **Don’t show again**. Add uses the captured native install prompt or opens the
+  existing App settings installation guide. Not now lasts for the browser session;
+  Don’t show again is saved for the current account on this device. Installed apps,
+  preview accounts, insecure pages, and open settings dialogs suppress the invitation.
 - A single **Settings** entry opens a choice of **App settings** and **Account settings**.
   It is available in the portal sidebar, mobile navigation and account menu, plus the
   certificate header. Login has only the language selector. There is no floating
@@ -33,7 +39,10 @@ requires installing the secure app and choosing **Yes**.
   not silently reload a form.
 - Release detection on registration, when returning to a visible app, and when
   connectivity returns (checks are throttled to one per hour). A new release waits
-  for **Review update → Update and reload**. Other tabs are not forcibly reloaded.
+  silently in installed apps, then applies automatically on the next launch or
+  return from the background. Detecting an update or reconnecting during the current
+  session does not reload the app. Browser tabs retain **Review update → Update and
+  reload**. Other tabs are not forcibly reloaded.
   Two previous public-asset caches are retained for existing tabs.
 - Safe-area padding, dynamic viewport sizing, virtual-keyboard-aware dialogs, and
   16px mobile form controls to avoid Safari's automatic input zoom. User zoom stays
@@ -261,7 +270,8 @@ The browser test requires Playwright and Google Chrome, following existing repos
 conventions. Set `AURA_PLAYWRIGHT_PATH` or `AURA_CHROME_PATH` when necessary. It starts
 and stops its own local production server, tests Android installation, iOS guidance,
 Russian offline recovery, private-cache exclusion, push payload/navigation behavior,
-and release-update consent. OS installation dialogs and incoming push transport are
+manual browser updates, and automatic queued updates on installed-app reopening.
+OS installation dialogs and incoming push transport are
 controlled stand-ins; iOS behavior is emulated in Chromium, not device-certified.
 
 The SQL tests verify ownership, endpoint validation, queue isolation, lease recovery,
@@ -286,7 +296,7 @@ notifications remain intact. Disable new opt-ins by removing the public build ke
 and redeploying. Keep existing tables during a rollback so a compatible release
 can resume; invalid subscriptions are pruned during subsequent delivery.
 
-A rollback to an earlier PWA release uses the same user-approved update mechanism.
+A rollback to an earlier PWA release uses the same queued/manual update mechanism.
 A rollback to a release without a worker requires a deliberate cleanup worker at
 `/sw.js` (unregister and remove only `aura-public-*` caches); removing the script alone
 will leave an installed worker controlling clients. Do not clear all origin storage,

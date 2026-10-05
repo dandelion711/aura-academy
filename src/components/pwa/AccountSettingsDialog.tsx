@@ -103,7 +103,7 @@ export function AccountSettingsContent({
               {tr("Choose which sign-in credential you want to change.")}
             </DialogDescription>
           </DialogHeader>
-          <div className="mt-3 grid gap-3">
+          <div className="mt-3 grid grid-cols-1 gap-3">
             <button
               type="button"
               onClick={() => setView("email")}
@@ -120,7 +120,7 @@ export function AccountSettingsContent({
                   {tr("Current login:")} {user?.email}
                 </span>
               </span>
-              <ChevronDown className="h-4 w-4 -rotate-90 text-slate-300" />
+              <ChevronDown className="h-4 w-4 shrink-0 -rotate-90 text-slate-300" />
             </button>
             <button
               type="button"
@@ -138,7 +138,7 @@ export function AccountSettingsContent({
                   {tr("Replace your current sign-in password")}
                 </span>
               </span>
-              <ChevronDown className="h-4 w-4 -rotate-90 text-slate-300" />
+              <ChevronDown className="h-4 w-4 shrink-0 -rotate-90 text-slate-300" />
             </button>
           </div>
         </>

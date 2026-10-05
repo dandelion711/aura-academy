@@ -51,6 +51,7 @@ export function PwaProvider({ children }: { children: ReactNode }) {
   const [pushConfigurationLoaded, setPushConfigurationLoaded] = useState(Boolean(pushPublicKey));
   const [pushVersion, setPushVersion] = useState(0);
   const acceptedUpdate = useRef(false);
+  const installedMode = useRef(false);
 
   useEffect(() => {
     let disposed = false;
@@ -75,7 +76,8 @@ export function PwaProvider({ children }: { children: ReactNode }) {
     const fullscreen = matchMedia("(display-mode: fullscreen)");
     const readDisplay = () => {
       const standalone = (navigator as Navigator & { standalone?: boolean }).standalone;
-      setInstalled(Boolean(display.matches || fullscreen.matches || standalone));
+      installedMode.current = Boolean(display.matches || fullscreen.matches || standalone);
+      setInstalled(installedMode.current);
     };
     readDisplay();
     setSecureContext(window.isSecureContext);
@@ -97,6 +99,7 @@ export function PwaProvider({ children }: { children: ReactNode }) {
     };
     const didInstall = () => {
       setPrompt(undefined);
+      installedMode.current = true;
       setInstalled(true);
     };
     display.addEventListener("change", readDisplay);
@@ -144,7 +147,23 @@ export function PwaProvider({ children }: { children: ReactNode }) {
         const checkWaiting = () => {
           if (!disposed) setWaiting(registered.waiting ?? undefined);
         };
+        const applyQueuedUpdate = () => {
+          if (
+            disposed ||
+            !installedMode.current ||
+            document.visibilityState !== "visible" ||
+            !navigator.onLine ||
+            !registered.waiting ||
+            acceptedUpdate.current
+          )
+            return;
+          // The waiting worker persists the queue across launches. Only this
+          // reopening client reloads when the new worker takes control.
+          acceptedUpdate.current = true;
+          registered.waiting.postMessage({ type: "ACTIVATE_UPDATE" });
+        };
         checkWaiting();
+        applyQueuedUpdate();
         const trackInstall = () => {
           const installing = registered.installing;
           installing?.addEventListener("statechange", () => {
@@ -161,12 +180,21 @@ export function PwaProvider({ children }: { children: ReactNode }) {
           lastCheck = Date.now();
           void registered.update().catch(() => {});
         };
+        const visibilityChanged = () => {
+          applyQueuedUpdate();
+          checkForUpdate();
+        };
+        const pageShown = (event: PageTransitionEvent) => {
+          if (event.persisted) visibilityChanged();
+        };
         checkForUpdate();
-        document.addEventListener("visibilitychange", checkForUpdate);
+        document.addEventListener("visibilitychange", visibilityChanged);
+        window.addEventListener("pageshow", pageShown);
         window.addEventListener("online", checkForUpdate);
         cleanupRegistration = () => {
           registered.removeEventListener("updatefound", trackInstall);
-          document.removeEventListener("visibilitychange", checkForUpdate);
+          document.removeEventListener("visibilitychange", visibilityChanged);
+          window.removeEventListener("pageshow", pageShown);
           window.removeEventListener("online", checkForUpdate);
         };
       })

@@ -1460,6 +1460,9 @@ const messages = {
   "Would you like to receive notifications from Aura on this device?":
     "Would you like to receive notifications from Aura on this device?",
   "Don’t ask again": "Don’t ask again",
+  "Add Aura to Home Screen": "Add Aura to Home Screen",
+  "Not now": "Not now",
+  "Don’t show again": "Don’t show again",
   "Lesson cancelled and replacement scheduled": "Lesson cancelled and replacement scheduled",
   "No assigned lessons available to cancel": "No assigned lessons available to cancel",
   "Test push in 20 seconds": "Test push in 20 seconds",

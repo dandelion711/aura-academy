@@ -6,7 +6,39 @@ import { Check, ChevronRight, Circle } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-const DropdownMenu = DropdownMenuPrimitive.Root;
+const DropdownMenu = ({
+  open: controlledOpen,
+  defaultOpen = false,
+  onOpenChange,
+  modal = false,
+  ...props
+}: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) => {
+  const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen);
+  const open = controlledOpen ?? uncontrolledOpen;
+  const setOpen = React.useCallback(
+    (nextOpen: boolean) => {
+      if (controlledOpen === undefined) setUncontrolledOpen(nextOpen);
+      onOpenChange?.(nextOpen);
+    },
+    [controlledOpen, onOpenChange],
+  );
+
+  React.useEffect(() => {
+    if (!open) return;
+
+    const dismissOnScroll = (event: Event) => {
+      // Keep long menus and submenus scrollable without dismissing them.
+      if (event.target instanceof Element && event.target.closest('[role="menu"]')) return;
+      setOpen(false);
+    };
+
+    // Capture also catches scrolls in nested page containers.
+    window.addEventListener("scroll", dismissOnScroll, { capture: true, passive: true });
+    return () => window.removeEventListener("scroll", dismissOnScroll, true);
+  }, [open, setOpen]);
+
+  return <DropdownMenuPrimitive.Root {...props} modal={modal} open={open} onOpenChange={setOpen} />;
+};
 
 const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger;
 

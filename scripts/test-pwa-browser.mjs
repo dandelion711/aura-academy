@@ -290,6 +290,63 @@ try {
     .click();
   await page.waitForFunction(() => window.unsavedPwaTest === undefined);
   await page.getByRole("button", { name: "Your account" }).waitFor();
+
+  // Installed apps queue updates silently until the next foreground entry.
+  await context.addInitScript(() =>
+    Object.defineProperty(navigator, "standalone", { configurable: true, value: true }),
+  );
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("appinstalled"));
+    window.unsavedPwaTest = "keep";
+  });
+  revision = 3;
+  await page.evaluate(async () => {
+    await (await navigator.serviceWorker.getRegistration()).update();
+  });
+  await page.waitForFunction(async () =>
+    Boolean((await navigator.serviceWorker.getRegistration()).waiting),
+  );
+  assert.equal(await page.getByRole("button", { name: "Review update" }).count(), 0);
+  assert.equal(await page.getByText("An app update is ready.", { exact: true }).count(), 0);
+  assert.equal(await page.evaluate(() => window.unsavedPwaTest), "keep");
+  // Connectivity recovery alone must not apply a queued update during a session.
+  await context.setOffline(true);
+  await page.getByText("You’re offline. Changes need a connection.").waitFor();
+  await context.setOffline(false);
+  await page.getByText("You’re offline. Changes need a connection.").waitFor({ state: "hidden" });
+  assert.equal(await page.evaluate(() => window.unsavedPwaTest), "keep");
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  assert.equal(await page.evaluate(() => window.unsavedPwaTest), "keep");
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.waitForFunction(() => window.unsavedPwaTest === undefined);
+  await page.getByRole("button", { name: "Your account" }).waitFor();
+  await page.waitForFunction(
+    async () =>
+      (await caches.keys()).includes("aura-public-browser-test-3") &&
+      !(await navigator.serviceWorker.getRegistration()).waiting,
+  );
+
+  // A queued worker also activates automatically on a fresh document launch.
+  revision = 4;
+  await page.evaluate(async () => {
+    await (await navigator.serviceWorker.getRegistration()).update();
+  });
+  await page.waitForFunction(async () =>
+    Boolean((await navigator.serviceWorker.getRegistration()).waiting),
+  );
+  await page.reload();
+  await page.waitForFunction(
+    async () =>
+      (await caches.keys()).includes("aura-public-browser-test-4") &&
+      !(await navigator.serviceWorker.getRegistration()).waiting,
+  );
+  await page.getByRole("button", { name: "Your account" }).waitFor();
   assert.deepEqual(errors, []);
   await context.close();
 
@@ -328,7 +385,7 @@ try {
   assert.equal(await iphone.locator("html").getAttribute("lang"), "ru");
   await ios.close();
   console.log(
-    "PWA browser checks passed: Android installation, iOS guidance, Russian offline recovery, private-cache exclusion, safe push navigation and consent-based updates.",
+    "PWA browser checks passed: Android installation, iOS guidance, Russian offline recovery, private-cache exclusion, safe push navigation, manual browser updates and queued installed-app updates.",
   );
 } finally {
   await browser?.close();

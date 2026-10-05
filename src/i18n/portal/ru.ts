@@ -1460,6 +1460,9 @@ const messages = {
   "Would you like to receive notifications from Aura on this device?":
     "Хотите получать уведомления от Aura на этом устройстве?",
   "Don’t ask again": "Больше не спрашивать",
+  "Add Aura to Home Screen": "Добавить Aura на главный экран",
+  "Not now": "Не сейчас",
+  "Don’t show again": "Больше не показывать",
   "Lesson cancelled and replacement scheduled": "Занятие отменено, замена запланирована",
   "No assigned lessons available to cancel": "Нет назначенных занятий, доступных для отмены",
   "Test push in 20 seconds": "Тестовое уведомление через 20 секунд",

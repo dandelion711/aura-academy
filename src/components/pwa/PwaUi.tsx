@@ -9,6 +9,8 @@ import { disablePush, enablePush, pushPublicKey, schedulePushTest } from "@/lib/
 import { AccountSettingsContent } from "./AccountSettingsDialog";
 import { InstallGuide } from "./InstallGuide";
 import { NotificationInvitation } from "./NotificationInvitation";
+import { InstallInvitation } from "./InstallInvitation";
+import { installGuide } from "@/lib/pwa-install";
 import { applicationServerKey } from "@/lib/pwa";
 import type { PortalLocation } from "@/lib/notifications";
 import { Button } from "@/components/ui/button";
@@ -45,6 +47,12 @@ export function PwaUi() {
     pwa.registration?.pushManager && typeof Notification !== "undefined",
   );
   const needsAppleInstall = pwa.appleMobile && !pwa.installed;
+  const installationGuide =
+    typeof navigator === "undefined"
+      ? "unsupported"
+      : installGuide(navigator.userAgent, navigator.platform, navigator.maxTouchPoints);
+  const canOfferInstall =
+    pwa.canInstall || (installationGuide !== "unsupported" && installationGuide !== "in-app");
   const notificationStatus = !pwa.secureContext
     ? "Notifications need a secure HTTPS address. Open Aura over HTTPS; a local network HTTP address cannot receive push notifications."
     : needsAppleInstall
@@ -73,8 +81,8 @@ export function PwaUi() {
     }
   }, [pwa.settingsOpen]);
   useEffect(() => {
-    if (!pwa.waiting) setUpdateOpen(false);
-  }, [pwa.waiting]);
+    if (!pwa.waiting || pwa.installed) setUpdateOpen(false);
+  }, [pwa.waiting, pwa.installed]);
   useEffect(() => {
     setTestQueued(false);
   }, [user?.id]);
@@ -129,7 +137,7 @@ export function PwaUi() {
             <p className="text-sm">{tr("You’re offline. Changes need a connection.")}</p>
           </div>
         )}
-        {pwa.waiting && pwa.online && (
+        {pwa.waiting && pwa.online && !pwa.installed && (
           <div role="status" className="pwa-notice">
             <p className="flex-1 text-sm">{tr("An app update is ready.")}</p>
             <Button
@@ -142,6 +150,29 @@ export function PwaUi() {
           </div>
         )}
       </div>
+
+      {overview &&
+        !pwa.installed &&
+        pwa.online &&
+        pwa.secureContext &&
+        canOfferInstall &&
+        user &&
+        !demoMode &&
+        !pwa.settingsOpen &&
+        !updateOpen &&
+        !pwa.notificationLink && (
+          <InstallInvitation
+            key={`install-invitation:${user.id}`}
+            userId={user.id}
+            onAdd={async () => {
+              if (pwa.canInstall) await pwa.install();
+              else {
+                setSettingsView("app");
+                pwa.setSettingsOpen(true);
+              }
+            }}
+          />
+        )}
 
       {overview &&
         pwa.installed &&

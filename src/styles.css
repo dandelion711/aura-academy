@@ -840,7 +840,8 @@ body:has(:is(.learning-workspace, #certificate-content, .certificate-public, .pw
 .ui-dialog-body {
   display: grid;
   gap: inherit;
-  grid-template-columns: inherit;
+  /* Keep intrinsic text widths from expanding content beyond the modal. */
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
 
@@ -1277,7 +1278,7 @@ body:has(.pwa-login-page) {
     --login-gutter: 2rem;
   }
 }
-.pwa-notification-invite {
+:is(.pwa-notification-invite, .pwa-install-invite) {
   position: fixed;
   z-index: 40;
   right: calc(1rem + var(--safe-right));
@@ -1294,6 +1295,38 @@ body:has(.pwa-login-page) {
   color: #17324b;
   box-shadow: 0 16px 48px #17324b26;
 }
+.pwa-install-invite {
+  padding: 0;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  animation: pwa-install-invite-enter 0.35s ease-out;
+}
+.pwa-install-invite-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 1;
+  object-fit: cover;
+  object-position: center;
+}
+.pwa-install-invite-content {
+  padding: 1.25rem;
+}
+@keyframes pwa-install-invite-enter {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pwa-install-invite {
+    animation: none;
+  }
+}
 .pwa-invite-mascot {
   width: clamp(6rem, 26vw, 7.5rem);
   height: auto;
@@ -1302,16 +1335,30 @@ body:has(.pwa-login-page) {
   filter: drop-shadow(0 2px 3px rgb(23 50 75 / 10%))
     drop-shadow(0 9px 10px rgb(23 50 75 / 18%));
 }
-.pwa-notices:has(.pwa-notice) ~ .pwa-notification-invite {
+.pwa-notices:has(.pwa-notice) ~ :is(.pwa-notification-invite, .pwa-install-invite) {
   bottom: calc(7rem + var(--safe-bottom));
   max-height: calc(
     var(--visual-viewport-height, 100dvh) - 8rem - var(--safe-top) - var(--safe-bottom)
   );
 }
-[data-virtual-keyboard="open"] .pwa-notification-invite {
+[data-virtual-keyboard="open"] :is(.pwa-notification-invite, .pwa-install-invite) {
   display: none;
 }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .ui-popup-surface {
+    background: var(--popover);
+    border-color: var(--muted-foreground);
+    box-shadow: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .ui-popup-surface .ui-button,
+  .ui-popup-close {
+    transition: none;
+    translate: none !important;
+  }
+
   html {
     scroll-behavior: auto;
   }

@@ -40,6 +40,8 @@ Open [http://localhost:8080](http://localhost:8080). Without Supabase environmen
 
 ## Deploy to Cloudflare Workers
 
+For failed builds or an outdated live deployment, see the [Cloudflare fixes quick guide](docs/cloudflare-fixes.md).
+
 The Supabase URL and publishable key are compiled into the browser bundle by Vite. Before
 deploying, set these **build variables** for the production environment in Cloudflare:
 

@@ -135,6 +135,140 @@ try {
     if (viewport.width === 390) await page.screenshot({ path: "/tmp/aura-login-fixed-iphone.png" });
     await context.close();
   }
+  // Home-screen invitations use the same intercepted account without OS installation.
+  const signIn = async (page) => {
+    await page.goto(`${origin}/login`);
+    await page.getByLabel("Email address", { exact: true }).fill(profile.email);
+    await page.getByLabel("Password", { exact: true }).fill("synthetic-password");
+    await page.getByRole("button", { name: "Sign in securely" }).click();
+    await page.getByRole("button", { name: "Your account" }).waitFor();
+  };
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+  ]) {
+    const installContext = await browser.newContext({ viewport, reducedMotion: "reduce" });
+    await fakeAccount(installContext);
+    const installPage = await installContext.newPage();
+    await signIn(installPage);
+    const installation = installPage.getByRole("complementary", {
+      name: "Add Aura to Home Screen",
+    });
+    await installation.waitFor();
+    await installPage.waitForFunction(() => {
+      const image = document.querySelector(".pwa-install-invite img");
+      return image?.complete && image.naturalWidth > 0;
+    });
+    assert.ok(
+      await installation.evaluate((el) => {
+        const card = el.getBoundingClientRect();
+        const image = el.querySelector("img").getBoundingClientRect();
+        return (
+          card.left >= 0 &&
+          card.right <= innerWidth &&
+          card.top >= 0 &&
+          card.bottom <= innerHeight &&
+          Math.abs(image.width - (card.width - 2)) < 2 &&
+          Math.abs(image.top - card.top - 1) < 2
+        );
+      }),
+      "Invitation fits the viewport with an edge-to-edge image header",
+    );
+    await installation.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    assert.ok(await installation.getByRole("button", { name: "Add", exact: true }).isVisible());
+    if (viewport.width === 390)
+      await installPage.screenshot({ path: "/tmp/aura-install-invitation-mobile.png" });
+    if (viewport.width === 1440)
+      await installPage.screenshot({ path: "/tmp/aura-install-invitation-desktop.png" });
+    await installation.getByRole("button", { name: "Not now", exact: true }).click();
+    await installation.waitFor({ state: "hidden" });
+    await installPage.reload({ waitUntil: "domcontentloaded" });
+    await installPage.getByRole("button", { name: "Your account" }).waitFor();
+    await installPage.waitForTimeout(1800);
+    assert.equal(await installation.count(), 0, "Not now lasts for the current session");
+    await installPage.evaluate(() => sessionStorage.clear());
+    await installPage.reload({ waitUntil: "domcontentloaded" });
+    await installation.waitFor();
+    await installation.getByRole("checkbox", { name: "Don’t show again" }).check();
+    await installation.getByRole("button", { name: "Not now", exact: true }).click();
+    assert.equal(
+      await installPage.evaluate(
+        (id) => localStorage.getItem(`aura-install-invitation:${id}`),
+        user.id,
+      ),
+      "never",
+    );
+    await installPage.evaluate(() => sessionStorage.clear());
+    await installPage.reload({ waitUntil: "domcontentloaded" });
+    await installPage.getByRole("button", { name: "Your account" }).waitFor();
+    await installPage.waitForTimeout(1800);
+    assert.equal(await installation.count(), 0, "Don't show again survives a new session");
+    await installContext.close();
+  }
+  const nativeContext = await browser.newContext({
+    ...devices["Pixel 7"],
+    reducedMotion: "reduce",
+  });
+  await fakeAccount(nativeContext);
+  const nativePage = await nativeContext.newPage();
+  await signIn(nativePage);
+  const nativeInvite = nativePage.getByRole("complementary", { name: "Add Aura to Home Screen" });
+  await nativeInvite.waitFor();
+  const supplyInstallPrompt = async (fail) =>
+    nativePage.evaluate((fail) => {
+      window.installCalls ??= 0;
+      const event = new Event("beforeinstallprompt", { cancelable: true });
+      Object.assign(event, {
+        prompt: async () => {
+          window.installCalls++;
+          window.installHadGesture = navigator.userActivation.isActive;
+          if (fail) throw new Error("Synthetic install failure");
+        },
+        userChoice: Promise.resolve({ outcome: "accepted" }),
+      });
+      window.dispatchEvent(event);
+    }, fail);
+  await supplyInstallPrompt(true);
+  assert.equal(
+    await nativePage.evaluate(() => window.installCalls),
+    0,
+    "No automatic OS install prompt",
+  );
+  await nativeInvite.getByRole("button", { name: "Add", exact: true }).click();
+  await nativeInvite.getByRole("alert").waitFor();
+  assert.equal(await nativePage.evaluate(() => window.installHadGesture), true);
+  await supplyInstallPrompt(false);
+  await nativeInvite.getByRole("button", { name: "Add", exact: true }).click();
+  await nativeInvite.waitFor({ state: "hidden" });
+  assert.equal(await nativePage.evaluate(() => window.installCalls), 2);
+  await nativePage.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
+  assert.equal(await nativeInvite.count(), 0);
+  await nativeContext.close();
+
+  const appleContext = await browser.newContext({
+    ...devices["iPhone 13"],
+    reducedMotion: "reduce",
+  });
+  await fakeAccount(appleContext);
+  const applePage = await appleContext.newPage();
+  await signIn(applePage);
+  const appleInvite = applePage.getByRole("complementary", { name: "Add Aura to Home Screen" });
+  await appleInvite.waitFor();
+  await appleInvite.getByRole("button", { name: "Add", exact: true }).click();
+  await appleInvite.waitFor({ state: "hidden" });
+  await applePage.getByRole("dialog").getByRole("list", { name: "Installation steps" }).waitFor();
+  await applePage.getByRole("dialog").getByRole("heading", { name: "App settings" }).waitFor();
+  await applePage.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
+  await applePage.evaluate(() => sessionStorage.clear());
+  await applePage.goto(`${origin}/portal?view=assignments`);
+  await applePage.getByRole("button", { name: "Your account" }).waitFor();
+  await applePage.waitForTimeout(1800);
+  assert.equal(await appleInvite.count(), 0, "Only Overview offers installation");
+  await appleContext.close();
+
   const context = await browser.newContext({
     ...devices["Pixel 7"],
     reducedMotion: "reduce",
@@ -200,6 +334,11 @@ try {
   assert.match(worker, /const DEVELOPMENT = (true|false)/);
   const invite = page.getByRole("complementary", { name: "Notification invitation" });
   await invite.waitFor();
+  assert.equal(
+    await page.locator(".pwa-install-invite").count(),
+    0,
+    "Installed apps only offer notifications",
+  );
   await context.setOffline(true);
   await invite.waitFor({ state: "hidden" });
   await context.setOffline(false);
@@ -333,7 +472,7 @@ try {
   await insecure.unrouteAll({ behavior: "ignoreErrors" });
   await insecure.close();
   console.log(
-    "PWA experience passed: bounded login layouts, visible language control, unified settings, development worker, gesture-only notification consent, persistent dismissal, Overview-only invitation and insecure LAN diagnosis.",
+    "PWA experience passed: bounded login and invitation layouts, home-screen image header, gesture-only installation with retry and Apple guidance, persistent dismissal, unified settings, development worker, gesture-only notification consent, Overview-only invitations and insecure LAN diagnosis.",
   );
 } finally {
   await browser.close();
