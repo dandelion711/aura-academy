@@ -351,7 +351,13 @@ export function HomeworkTracker({
   );
 }
 
-export function StudentHomeworkHistory({ records }: { records: HomeworkRecord[] }) {
+export function StudentHomeworkHistory({
+  records,
+  summaryRecords,
+}: {
+  records: HomeworkRecord[];
+  summaryRecords: HomeworkRecord[];
+}) {
   const { tr, intlLocale } = usePortalI18n();
 
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -364,7 +370,7 @@ export function StudentHomeworkHistory({ records }: { records: HomeworkRecord[] 
     { status: "incomplete", label: tr("Not completed"), color: "#ef4444", count: 0 },
     { status: "poor", label: tr("Completed poorly"), color: "#f59e0b", count: 0 },
   ];
-  for (const record of visible) {
+  for (const record of summaryRecords) {
     if (Date.parse(record.startsAt) > now || record.status === "not_assigned") continue;
     const item = mix.find((item) => item.status === record.status);
     if (item) item.count += 1;

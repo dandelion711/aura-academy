@@ -203,9 +203,6 @@ export function InstallGuide() {
           </details>
         </>
       )}
-      <p className="text-xs leading-relaxed text-muted-foreground">
-        {tr("You’ll still need an internet connection for lessons and account updates.")}
-      </p>
     </section>
   );
 }

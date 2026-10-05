@@ -1,4 +1,5 @@
 import type { CoursePortalSnapshot } from "./api";
+import { courseLanguageName } from "./languages.ts";
 import type { Session, State } from "./domain.ts";
 import type { ClassRecord, LessonAttendanceRecord } from "../portal-data";
 import type { StudentPortalData } from "../portal-api";
@@ -38,7 +39,7 @@ export function portalClasses(snapshot: CoursePortalSnapshot): ClassRecord[] {
       startsOn: c.start,
       endsOn: c.end ?? "",
       status: c.status,
-      language: "",
+      language: courseLanguageName(c.languageCode),
       level: c.level ?? "",
       color: c.color ?? "#74a9d8",
       studentIds: [
@@ -95,11 +96,7 @@ export function portalAttendance(
   snapshot: CoursePortalSnapshot,
   studentId?: string,
 ): LessonAttendanceRecord[] {
-  // Cancelled lessons remain useful history for a student, but must not be
-  // presented to staff as registers that can still be marked.
-  const sessions = snapshot.state.sessions.filter(
-    (lesson) => lesson.status !== "cancelled" || Boolean(studentId),
-  );
+  const sessions = snapshot.state.sessions.filter((lesson) => lesson.status !== "cancelled");
   return sessions.flatMap((lesson) => {
     const course = snapshot.state.courses.find((item) => item.id === lesson.courseId)!;
     const students = [

@@ -1,4 +1,4 @@
-import { enrolled, emptyState, type State } from "./domain.ts";
+import { enrolled, emptyState, balances, type State } from "./domain.ts";
 
 export function filterCourseState(state: State, id: string, role: string): State {
   if (role === "admin") return { ...state, drafts: state.drafts.filter((d) => d.actor === id) };
@@ -6,6 +6,17 @@ export function filterCourseState(state: State, id: string, role: string): State
     role === "student"
       ? state.enrollments.filter((e) => e.studentId === id).map((e) => e.courseId)
       : state.sessions.filter((l) => l.teachers.includes(id)).map((l) => l.courseId),
+  );
+  if (role === "student") {
+    for (const obligation of state.obligations)
+      if (obligation.studentId === id) allowed.add(obligation.courseId);
+    for (const event of state.events)
+      for (const leg of event.legs) if (leg.studentId === id) allowed.add(leg.courseId);
+  }
+  const financialSessions = new Set(
+    state.obligations
+      .filter((o) => role === "student" && o.studentId === id)
+      .flatMap((o) => o.sessionIds ?? []),
   );
   const courses = state.courses.filter((c) => allowed.has(c.id) && c.status !== "draft");
   const ids = new Set(courses.map((c) => c.id));
@@ -19,7 +30,9 @@ export function filterCourseState(state: State, id: string, role: string): State
           ids.has(l.courseId) &&
           (role === "teacher"
             ? l.teachers.includes(id)
-            : enrolled(state, id, l.courseId, l.date) || Boolean(l.attendance?.[id])),
+            : enrolled(state, id, l.courseId, l.date) ||
+              Boolean(l.attendance?.[id]) ||
+              financialSessions.has(l.id)),
       )
       .map((l) => ({
         ...l,
@@ -58,4 +71,27 @@ export function filterCourseState(state: State, id: string, role: string): State
         ? state.earnings.filter((e) => e.teacherId === id && ids.has(e.courseId))
         : [],
   };
+}
+
+/** Compute the wallet before hiding inaccessible courses, so hidden history cannot alter funding. */
+export function visibleCourseBalances(state: State, id: string, role: string, now: string) {
+  if (role === "teacher") return [];
+  const safe = filterCourseState(state, id, role);
+  const visible = new Set(safe.courses.map((course) => course.id));
+  const walletState =
+    role === "admin"
+      ? state
+      : {
+          ...state,
+          obligations: state.obligations.filter((o) => o.studentId === id),
+          events: state.events
+            .map((event) => ({
+              ...event,
+              legs: event.legs.filter((leg) => leg.studentId === id),
+            }))
+            .filter((event) => event.legs.length > 0),
+        };
+  return balances(walletState, now).filter(
+    (account) => visible.has(account.courseId) && (role === "admin" || account.studentId === id),
+  );
 }

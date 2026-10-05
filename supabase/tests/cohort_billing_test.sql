@@ -40,12 +40,12 @@ select throws_ok($$insert into public.payments(student_id,amount,currency,descri
  'P0001','Choose a cohort for this payment','Multi-cohort receipts require a cohort');
 insert into public.payments(id,student_id,class_id,amount,currency,description) values
  ('d7000000-0000-4000-8000-000000000001','d1000000-0000-4000-8000-000000000003','d2000000-0000-4000-8000-000000000001',400,'AED','Only first cohort');
-select is((select count(*) from public.student_lesson_coverage where student_id='d1000000-0000-4000-8000-000000000003' and class_id='d2000000-0000-4000-8000-000000000001' and coverage_status='paid'),5::bigint,'Payment covers five lessons in its own cohort');
-select is((select sum(amount_paid) from public.student_lesson_coverage where student_id='d1000000-0000-4000-8000-000000000003' and class_id='d2000000-0000-4000-8000-000000000002'),0::numeric,'Same-currency payment does not leak to another cohort');
+select is((select count(*) from public.student_lesson_coverage where student_id='d1000000-0000-4000-8000-000000000003' and class_id='d2000000-0000-4000-8000-000000000001' and coverage_status='paid'),2::bigint,'Shared payment covers earliest lessons across cohorts');
+select is((select sum(amount_paid) from public.student_lesson_coverage where student_id='d1000000-0000-4000-8000-000000000003' and class_id='d2000000-0000-4000-8000-000000000002'),240::numeric,'Second cohort uses the same currency wallet');
 select is((select sum(amount_paid) from public.student_lesson_coverage where student_id='d1000000-0000-4000-8000-000000000004'),0::numeric,'Payment does not leak to another student');
-select is((select paid_through from public.cohort_student_billing where student_id='d1000000-0000-4000-8000-000000000003' and class_id='d2000000-0000-4000-8000-000000000001'),'2099-01-29'::date,'Paid-through is calculated per cohort');
-select is((select paid_through from public.cohort_student_billing where student_id='d1000000-0000-4000-8000-000000000003' and class_id='d2000000-0000-4000-8000-000000000002'),null::date,'Unpaid cohort has no claimed coverage');
-select is((select paid_through from public.billing_accounts where student_id='d1000000-0000-4000-8000-000000000003'),null::date,'Compatibility summary does not claim all cohorts are paid');
+select is((select paid_through from public.cohort_student_billing where student_id='d1000000-0000-4000-8000-000000000003' and class_id='d2000000-0000-4000-8000-000000000001'),'2099-01-08'::date,'Coverage dates remain specific to each cohort');
+select is((select paid_through from public.cohort_student_billing where student_id='d1000000-0000-4000-8000-000000000003' and class_id='d2000000-0000-4000-8000-000000000002'),'2099-01-01'::date,'Second cohort has coverage from the shared wallet');
+select is((select paid_through from public.billing_accounts where student_id='d1000000-0000-4000-8000-000000000003'),'2099-01-01'::date,'Compatibility summary uses the least covered cohort');
 select public.save_cohort_student_billing('d2000000-0000-4000-8000-000000000002','d1000000-0000-4000-8000-000000000003',250,150,'AED');
 select is((select min(lesson_price) from public.student_lesson_charges where student_id='d1000000-0000-4000-8000-000000000003' and class_id='d2000000-0000-4000-8000-000000000001'),80::numeric,'Changing second cohort does not reprice the first');
 select is((select min(lesson_price) from public.student_lesson_charges where student_id='d1000000-0000-4000-8000-000000000003' and class_id='d2000000-0000-4000-8000-000000000002'),150::numeric,'Future unpaid lessons use the changed cohort rate');
@@ -61,13 +61,22 @@ select ok(
 );
 rollback to savepoint currency_change_with_receipt;
 release savepoint currency_change_with_receipt;
--- Cancellation and its replacement release/reuse credit only inside the same cohort.
+-- Cancellation releases credit to the shared wallet.
 create temporary table cancellation as select id,gen_random_uuid() as request_id,public.preview_lesson_cancellation(id,'Cohort billing integration') as preview
 from public.lessons where subject_schedule_slot_id='d6000000-0000-4000-8000-000000000001' and occurrence_on='2099-01-08';
 select public.cancel_lesson_with_makeup(id,'Cohort billing integration',request_id,preview->>'token') from cancellation;
-select is((select sum(amount_paid) from public.student_lesson_coverage where student_id='d1000000-0000-4000-8000-000000000003' and class_id='d2000000-0000-4000-8000-000000000001'),400::numeric,'Cancellation credit funds its cohort replacement');
-select is((select paid_through from public.cohort_student_billing where student_id='d1000000-0000-4000-8000-000000000003' and class_id='d2000000-0000-4000-8000-000000000001'),'2099-02-05'::date,'Replacement updates only its cohort paid-through');
-select is((select sum(amount_paid) from public.student_lesson_coverage where student_id='d1000000-0000-4000-8000-000000000003' and class_id='d2000000-0000-4000-8000-000000000002'),0::numeric,'Replacement does not borrow or move other cohort funds');
+select is((select sum(amount_paid) from public.student_lesson_coverage where student_id='d1000000-0000-4000-8000-000000000003' and class_id='d2000000-0000-4000-8000-000000000001'),80::numeric,'Cancellation credit funds the next earliest eligible lesson');
+select is((select paid_through from public.cohort_student_billing where student_id='d1000000-0000-4000-8000-000000000003' and class_id='d2000000-0000-4000-8000-000000000001'),'2099-01-01'::date,'Replacement coverage follows shared chronological allocation');
+select is((select sum(amount_paid) from public.student_lesson_coverage where student_id='d1000000-0000-4000-8000-000000000003' and class_id='d2000000-0000-4000-8000-000000000002'),320::numeric,'Cancellation released credit is reused by the other cohort');
+select is((select sum(amount_paid) from public.student_lesson_coverage where student_id='d1000000-0000-4000-8000-000000000003'),400::numeric,'Every receipt is allocated once across the shared wallet');
+reset role;
+savepoint unpriced_cohort;
+update public.student_lesson_charges set lesson_price=null where student_id='d1000000-0000-4000-8000-000000000003' and class_id='d2000000-0000-4000-8000-000000000002';
+select is((select sum(amount_paid) from public.student_lesson_coverage where student_id='d1000000-0000-4000-8000-000000000003' and class_id='d2000000-0000-4000-8000-000000000001'),400::numeric,'Unpriced cohort does not block funded lessons in other cohorts');
+select is((select sum(amount_paid) from public.student_lesson_coverage where student_id='d1000000-0000-4000-8000-000000000003' and class_id='d2000000-0000-4000-8000-000000000002'),0::numeric,'Unpriced tuition cannot consume shared funds');
+rollback to savepoint unpriced_cohort;
+release savepoint unpriced_cohort;
+set local role authenticated;
 select public.save_teacher_cohort_payment_terms('d1000000-0000-4000-8000-000000000002',
  '{"d2000000-0000-4000-8000-000000000001":{"amount":50,"currency":"AED"},"d2000000-0000-4000-8000-000000000002":{"amount":90,"currency":"USD"}}',null,'active');
 select is((select min(rate_snapshot) from public.lesson_teachers lt join public.lessons l on l.id=lt.lesson_id where l.class_id='d2000000-0000-4000-8000-000000000001' and l.status='scheduled'),50::numeric,'Teacher earns first cohort hourly rate');

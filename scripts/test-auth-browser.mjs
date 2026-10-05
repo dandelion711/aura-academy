@@ -99,7 +99,7 @@ try {
     await page.goto(`${origin}/login?returnTo=%2Fcertificates`);
     await page.getByLabel("Email address", { exact: true }).fill(profile.email);
     await page.getByLabel("Password", { exact: true }).fill("synthetic-password");
-    await page.getByRole("button", { name: "Sign in securely" }).click();
+    await page.getByRole("button", { name: "Sign in" }).click();
     if (scenario === "temporary-failure") {
       await page.getByRole("button", { name: "Retry loading your account" }).waitFor();
       assert.equal(passwordCalls, 1);

@@ -131,3 +131,19 @@ test("Unrelated account cannot retrieve another cohort", () => {
   assert.equal(safe.sessions.length, 0);
   assert.equal(safe.obligations.length, 0);
 });
+
+test("Historical wallet money remains visible after an enrollment is removed", () => {
+  const s = fixture();
+  s.courses.push({ ...s.courses[0], id: "old", status: "archived" });
+  s.events[0].legs.push({ studentId: "student", courseId: "old", amount: 5000, currency: "AED" });
+  const safe = filterCourseState(s, "student", "student");
+  assert.ok(safe.courses.some((c) => c.id === "old"));
+  assert.equal(
+    safe.events[0].legs.reduce((n, l) => n + l.amount, 0),
+    15000,
+  );
+  assert.equal(
+    safe.events[0].legs.some((l) => l.studentId !== "student"),
+    false,
+  );
+});

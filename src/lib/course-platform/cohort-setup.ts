@@ -6,6 +6,7 @@ import {
   type Course,
   type Tuition,
 } from "./domain.ts";
+import { validCourseLanguage } from "./languages.ts";
 
 export type SetupPerson = { id: string; name: string; email?: string; status?: string };
 export type SetupTimetable = {
@@ -32,6 +33,7 @@ export type CohortSetupDraft = {
   id: string;
   name: string;
   level: string;
+  languageCode: string;
   color: string;
   start: string;
   end: string;
@@ -102,6 +104,7 @@ export function newCohortSetup(timezone: string, now = new Date().toISOString())
     id: crypto.randomUUID(),
     name: "",
     level: "",
+    languageCode: "",
     color: "#74a9d8",
     start: localTime(now, timezone).slice(0, 10),
     end: "",
@@ -176,6 +179,7 @@ export function validateSetupStep(
 ) {
   if (step === 0) {
     if (!draft.name.trim()) throw new Error("Enter a cohort name");
+    if (!validCourseLanguage(draft.languageCode)) throw new Error("Choose a course language");
     new Intl.DateTimeFormat("en", { timeZone: draft.timezone });
     date(draft.start, "beginning date");
     if (!["date", "sessions", "minutes"].includes(draft.endRule))
@@ -289,6 +293,7 @@ export function buildCohortSetupCommands(
     {
       id: draft.id,
       name: draft.name.trim(),
+      languageCode: draft.languageCode,
       start: draft.start,
       end: draft.end || null,
       endRule: draft.endRule,

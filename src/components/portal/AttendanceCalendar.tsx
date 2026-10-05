@@ -113,14 +113,7 @@ export function AttendanceCalendar({
   });
   const legend =
     mode === "student"
-      ? ([
-          "present",
-          "late",
-          "absent",
-          "excused",
-          "scheduled",
-          "cancelled",
-        ] as CalendarAttendanceStatus[])
+      ? (["present", "late", "absent", "excused", "scheduled"] as CalendarAttendanceStatus[])
       : mode === "billing"
         ? (["covered", "partial", "uncovered"] as CalendarAttendanceStatus[])
         : mode === "homework"

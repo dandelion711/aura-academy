@@ -150,7 +150,7 @@ try {
     await page.goto(`${origin}/login`);
     await page.getByLabel("Email address", { exact: true }).fill(profile.email);
     await page.getByLabel("Password", { exact: true }).fill("synthetic-password");
-    await page.getByRole("button", { name: "Sign in securely" }).click();
+    await page.getByRole("button", { name: "Sign in" }).click();
     await page.getByRole("button", { name: "Your account" }).waitFor();
   };
   for (const { viewport, deviceScaleFactor, imageWidth } of [
@@ -350,7 +350,7 @@ try {
   await page.goto(`${origin}/login`);
   await page.getByLabel("Email address", { exact: true }).fill(profile.email);
   await page.getByLabel("Password", { exact: true }).fill("synthetic-password");
-  await page.getByRole("button", { name: "Sign in securely" }).click();
+  await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByRole("button", { name: "Your account" }).waitFor();
   await page.evaluate(() => navigator.serviceWorker.ready);
   const worker = await (await context.request.get(`${origin}/sw.js`)).text();

@@ -222,7 +222,7 @@ function LoginPage() {
                   type="submit"
                   className="h-12 w-full rounded-xl bg-[#17324b] text-white hover:bg-[#244a69]"
                 >
-                  {submitting ? tr("Signing in…") : tr("Sign in securely")}
+                  {submitting ? tr("Signing in…") : tr("Sign in")}
                   {!submitting && <ArrowRight className="ml-2 h-4 w-4" />}
                 </Button>
               </form>

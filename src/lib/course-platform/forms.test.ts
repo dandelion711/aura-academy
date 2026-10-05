@@ -8,6 +8,7 @@ test("cohort changes reject blank required fields before staging", () => {
   const op = operation("course.create");
   const values = {
     name: "English",
+    languageCode: "ENG",
     start: "2026-10-01",
     timezone: "Asia/Shanghai",
     subjectNames: "English",

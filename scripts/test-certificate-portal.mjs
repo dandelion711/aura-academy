@@ -86,6 +86,16 @@ try {
               },
             ]
           : [];
+    if (role === "student")
+      certificates.push({
+        ...structuredClone(initialCertificate),
+        id: "40000000-0000-4000-8000-000000000002",
+        class_id: "30000000-0000-4000-8000-000000000003",
+        credential_code: "AB-ENG-99999",
+        issued_at: "2026-10-01T12:00:00Z",
+        verification_token: "50000000-0000-4000-8000-000000000002",
+        details: { ...initialCertificate.details, course_name: "English C1 · Advanced" },
+      });
     let assessment = {
       class_id: course,
       student_id: student,
@@ -134,6 +144,7 @@ try {
               id: course,
               name: "English B2 · Academic communication",
               language: "English",
+              language_code: "ZHO",
               level: "B2",
               status: "active",
               starts_on: "2026-06-01",
@@ -275,6 +286,10 @@ try {
       await page.getByRole("button", { name: "Verify certificate" }).click();
       await page.getByRole("heading", { name: "Certificate of Completion", exact: true }).waitFor();
       assert.equal(
+        await page.locator("main [data-certificate-course]").innerText(),
+        `${initialCertificate.details.course_name} · English`,
+      );
+      assert.equal(
         (await page
           .locator("svg")
           .filter({ has: page.locator("path") })
@@ -290,25 +305,39 @@ try {
       await page.screenshot({ path: `${output}/verification-mobile.png`, fullPage: true });
       await page.setViewportSize({ width: 1440, height: 1050 });
       assert.equal(
-        await page.locator("[data-verification-link]").getAttribute("href"),
+        await page.locator("main [data-verification-link]").getAttribute("href"),
         `https://aura-academy.yaroslav-dolzhenkov.workers.dev/verify/${initialCertificate.verification_token}`,
       );
-      assert.match(await page.locator(".certificate-document").innerText(), /Emma Wilson/);
-      assert.match(await page.locator(".certificate-document").innerText(), /emma@example.invalid/);
+      assert.match(await page.locator("main .certificate-document").innerText(), /Emma Wilson/);
+      assert.match(
+        await page.locator("main .certificate-document").innerText(),
+        /emma@example.invalid/,
+      );
       await page.evaluate(() => {
         window.print = () => {
           throw new Error("Print dialog must not be used");
         };
       });
+      let preparedPdf;
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 1050 });
+        const link = page.getByRole("link", { name: "Download PDF", exact: true });
+        await link.waitFor();
+        assert.match(await link.getAttribute("href"), /^blob:/);
+        assert.equal(await link.getAttribute("download"), "AB-ENG-12345.pdf");
         const downloaded = page.waitForEvent("download");
-        await page.getByRole("button", { name: "Download PDF", exact: true }).click();
+        await page.getByRole("link", { name: "Download PDF", exact: true }).click();
         const file = await downloaded;
         assert.equal(file.suggestedFilename(), "AB-ENG-12345.pdf");
         const path = `${output}/certificate-${width}.pdf`;
         await file.saveAs(path);
         const bytes = readFileSync(path);
+        if (preparedPdf) assert.deepEqual(bytes, preparedPdf, "Mobile uses the same prepared PDF");
+        preparedPdf = bytes;
+        assert.ok(
+          (bytes.toString("latin1").match(/\/Subtype \/Image/g) ?? []).length >= 2,
+          "PDF embeds background and content layers",
+        );
         assert.equal(bytes.subarray(0, 5).toString(), "%PDF-");
         assert.match(bytes.toString("latin1"), /\/Count 1\b/);
         assert.match(
@@ -323,15 +352,19 @@ try {
       await page.reload();
       await page.getByRole("heading", { name: "Certificate of Completion", exact: true }).waitFor();
       assert.match(
-        await page.locator(".certificate-art").getAttribute("src"),
+        await page.locator("main .certificate-art").getAttribute("src"),
         /chinese-background/,
+      );
+      assert.equal(
+        await page.locator("main [data-certificate-course]").innerText(),
+        "Chinese · Intermediate communication · Chinese",
       );
       await page.setViewportSize({ width: 1440, height: 1050 });
       await page
-        .locator(".certificate-document")
+        .locator("main .certificate-document")
         .screenshot({ path: `${output}/chinese-certificate.png` });
       const chineseDownload = page.waitForEvent("download");
-      await page.getByRole("button", { name: "Download PDF", exact: true }).click();
+      await page.getByRole("link", { name: "Download PDF", exact: true }).click();
       await (await chineseDownload).saveAs(`${output}/chinese-certificate.pdf`);
       await page.getByLabel("Your name", { exact: true }).fill("Hiring Manager");
       await page.getByLabel("Organization").fill("Example Institution");
@@ -344,12 +377,37 @@ try {
       certificates[0].revoked_at = "2026-09-30T00:00:00Z";
       certificates[0].revocation_reason = "Issued in error";
       await page.goto(`${origin}/verify/${initialCertificate.verification_token}`);
-      await page.locator(".certificate-document").getByRole("alert").waitFor();
-      assert.match(await page.locator(".certificate-document").innerText(), /Revoked on/);
-      assert.match(await page.locator(".certificate-document").innerText(), /Issued in error/);
+      await page.locator("main .certificate-document").getByRole("alert").waitFor();
+      assert.match(await page.locator("main .certificate-document").innerText(), /Revoked on/);
+      assert.match(await page.locator("main .certificate-document").innerText(), /Issued in error/);
       await page.goto(`${origin}/verify/UNKNOWN`);
       await page.getByRole("heading", { name: "Certificate not found" }).waitFor();
     } else {
+      if (role === "student") {
+        await page
+          .getByRole("link", { name: /View certificate/ })
+          .first()
+          .waitFor();
+        const serials = async () =>
+          page.locator(".certificate-record .font-mono").allTextContents();
+        assert.deepEqual(await serials(), ["AB-ENG-99999", "AB-ENG-12345"]);
+        await page.getByText("English C1 · Advanced · English", { exact: true }).waitFor();
+        await page.screenshot({ path: `${output}/all-certificates-desktop.png`, fullPage: true });
+        await page.setViewportSize({ width: 390, height: 844 });
+        assert.equal(
+          await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+          true,
+        );
+        await page.screenshot({ path: `${output}/all-certificates-mobile.png`, fullPage: true });
+        await page.setViewportSize({ width: 1440, height: 1050 });
+        // Old links with a cohort filter must still show all certificates.
+        await page.goto(`${origin}/certificates?tab=certificates&cohort=${course}`);
+        await page.getByText("AB-ENG-99999", { exact: true }).waitFor();
+        assert.deepEqual(await serials(), ["AB-ENG-99999", "AB-ENG-12345"]);
+        await page.getByLabel("Search certificates").fill("Advanced");
+        assert.deepEqual(await serials(), ["AB-ENG-99999"]);
+        await page.getByRole("button", { name: "Course progress", exact: true }).click();
+      }
       await page
         .getByRole("heading", { name: "English B2 · Academic communication", exact: true })
         .waitFor();
@@ -396,6 +454,13 @@ try {
         assert.equal(await page.getByLabel("Institution address").count(), 0);
         assert.equal(await page.getByLabel("Place of issue").count(), 0);
         assert.equal(await page.getByLabel("Issue date").count(), 1);
+        assert.equal(
+          await page
+            .getByRole("combobox", { name: "Course language · ISO 639-1 list" })
+            .inputValue(),
+          "Chinese (ZHO)",
+          "Issuance uses the saved cohort language rather than guessing from its name",
+        );
         await page
           .getByRole("combobox", { name: "Course language · ISO 639-1 list" })
           .fill("English");
@@ -452,10 +517,10 @@ try {
       certificates[0].revoked_at = null;
       certificates[0].revocation_reason = null;
       await page.goto(`${origin}/verify/${initialCertificate.verification_token}`);
-      await page.getByRole("button", { name: "Скачать PDF", exact: true }).waitFor();
-      assert.equal(await page.locator(".certificate-document").getAttribute("lang"), "en");
+      await page.getByRole("link", { name: "Скачать PDF", exact: true }).waitFor();
+      assert.equal(await page.locator("main .certificate-document").getAttribute("lang"), "en");
       assert.match(
-        await page.locator(".certificate-document").innerText(),
+        await page.locator("main .certificate-document").innerText(),
         /Certificate of Completion/,
       );
       await page

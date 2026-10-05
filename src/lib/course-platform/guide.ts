@@ -22,6 +22,8 @@ export type GuideArticle = {
 type ActionHelp = { example: string; notes?: string[]; fields?: Record<string, string> };
 
 const common: Record<string, string> = {
+  languageCode:
+    "Choose the language students study. Guided cohort creation requires an explicit choice. The saved language appears in course progress and prefills certificate issuance; changing it does not change the document's English wording or student prices.",
   name: "The name displayed in cohort lists and the timetable. Use a name that distinguishes this cohort from older groups.",
   start:
     "The first date on which regular teaching can occur. This does not itself create a lesson; the weekly timetable determines teaching days.",
@@ -711,7 +713,7 @@ export const handbookArticles: GuideArticle[] = [
       {
         title: "Create and configure",
         steps: [
-          "Open Cohorts and choose New cohort. In Details, enter the name, beginning date, optional regular ending date, timezone, level and color. Choose whether the course finishes by date, number of lessons or teaching minutes, and enter a positive target for either teaching target. An ending date limits the available timetable even with a target. Set the teacher-pay policy for excused students. Past beginning dates and lessons earlier today are included in historical review. Closed financial periods remain protected. Choose whether to activate the cohort after creation or keep it as a draft.",
+          "Open Cohorts and choose New cohort. In Details, enter the name, choose the course language, then set the beginning date, optional regular ending date, timezone, level and color. Language has no default and must be selected explicitly. It appears in course progress and prefills certificate issuance. Choose whether the course finishes by date, number of lessons or teaching minutes, and enter a positive target for either teaching target. An ending date limits the available timetable even with a target. Set the teacher-pay policy for excused students. Past beginning dates and lessons earlier today are included in historical review. Closed financial periods remain protected. Choose whether to activate the cohort after creation or keep it as a draft.",
           "In Timetables, add each distinct subject/time/teacher pattern. Choose weekdays, local time, duration, teachers and repeat interval. Add timetable creates another pattern. Dates and timezone inherit from the cohort unless you open Different dates or timezone to override them.",
           "In Students, search and add existing students. To create an account here, choose Create new student, enter the name, email and a password of at least 8 characters, then Create account & add. Share login details separately. New accounts are saved immediately and remain in the directory even if setup is cancelled. Leave joining dates blank to use the cohort beginning date, or set a late join explicitly.",
           "In Payments, enter shared tuition, its currency and purchase model. Leave each student price blank to use shared tuition; enter 0 explicitly for a free student. Set any student discounts and payments already received, including payment dates and receipt references. This records receipts for external payments and does not collect money. Set teacher rates per hour or per lesson in the same step.",

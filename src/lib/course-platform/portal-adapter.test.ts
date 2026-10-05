@@ -98,7 +98,7 @@ test("Staff attendance retains ended enrollments and saved marks within particip
   assert.ok(records.every((r) => r.studentId === "student" && r.studentName === "Maya"));
   assert.equal(records[0].classId, portalClasses(snapshot)[0].id);
 });
-test("Cancelled lessons stay in student schedule and attendance history but disappear from homework", () => {
+test("Cancelled lessons stay in student schedule but disappear from attendance and homework", () => {
   const snapshot = fixture();
   const lesson = snapshot.state.sessions.find((l) => l.date === "2026-10-12")!;
   lesson.status = "cancelled";
@@ -118,11 +118,10 @@ test("Cancelled lessons stay in student schedule and attendance history but disa
   } as unknown as StudentPortalData;
   const adapted = integrateStudent(data, snapshot, "student");
   assert.equal(adapted.lessons.length, 2);
-  assert.equal(adapted.attendanceRecords.length, 2);
+  assert.equal(adapted.attendanceRecords.length, 1);
   assert.equal(
-    adapted.attendanceRecords.find((record) => record.lessonId === snapshot.identities[lesson.id])
-      ?.lessonStatus,
-    "cancelled",
+    adapted.attendanceRecords.some((record) => record.lessonId === snapshot.identities[lesson.id]),
+    false,
   );
   assert.equal(portalAttendance(snapshot).length, 1);
   assert.equal(adapted.homeworkRecords.length, 0);

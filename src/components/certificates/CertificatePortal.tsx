@@ -32,6 +32,7 @@ import {
   defaultWeights,
   finalScore,
   safeUrl,
+  newestCertificates,
   type Workspace,
   type Certificate,
   type PaperRequest,
@@ -43,6 +44,7 @@ import {
   updateRequest,
 } from "@/lib/certificates/api";
 import { previewWorkspace } from "@/lib/certificates/demo";
+import { certificateLanguageName } from "@/lib/certificates/presentation";
 import {
   AssessmentForm,
   IssueForm,
@@ -70,10 +72,13 @@ export function CertificatePortal() {
     [revision, setRevision] = useState(0);
   const tab: Tab =
     !staff && (selectedTab === "requests" || selectedTab === "templates")
-      ? "progress"
-      : (selectedTab ?? "progress");
+      ? "certificates"
+      : (selectedTab ?? (staff ? "progress" : "certificates"));
   function setTab(value: Tab) {
-    void navigate({ to: "/certificates", search: { tab: value, cohort } });
+    void navigate({
+      to: "/certificates",
+      search: { tab: value, ...(value === "progress" && cohort ? { cohort } : {}) },
+    });
   }
   const [editor, setEditor] = useState<Editor>(null),
     [query, setQuery] = useState("");
@@ -118,14 +123,11 @@ export function CertificatePortal() {
     setRequest(null);
     setRevision((v) => v + 1);
   }
-  const certificates =
-    data?.certificates.filter(
-      (c) =>
-        (!cohort || c.class_id === cohort) &&
-        `${c.credential_code} ${c.title} ${c.details?.student_name ?? ""}`
-          .toLowerCase()
-          .includes(query.toLowerCase()),
-    ) ?? [];
+  const certificates = newestCertificates(data?.certificates ?? []).filter((c) =>
+    `${c.credential_code} ${c.title} ${c.details?.student_name ?? ""} ${c.details?.course_name ?? data?.courses.find((course) => course.id === c.class_id)?.name ?? ""}`
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  );
   const enrollments =
     data?.enrollments.filter(
       (e) =>
@@ -235,7 +237,9 @@ export function CertificatePortal() {
             </h1>
             <p className="mt-3 max-w-xl text-sm leading-6 text-slate-500">
               {user
-                ? tr("Your progress, achievements and verified credentials in one place.")
+                ? staff
+                  ? tr("Your progress, achievements and verified credentials in one place.")
+                  : tr("Your certificates from every course, newest first.")
                 : tr("Verify an achievement. Request the records behind it.")}
             </p>
           </div>
@@ -287,36 +291,38 @@ export function CertificatePortal() {
           </div>
         ) : (
           <>
-            <div className="certificate-stats mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
-              {[
-                [
-                  BookOpen,
-                  staff ? tr("Course enrollments") : tr("My courses"),
-                  data?.enrollments.length ?? "—",
-                ],
-                [Award, tr("Completed assessments"), data ? completed : "—"],
-                [
-                  FileCheck2,
-                  tr("Active certificates"),
-                  data ? data.certificates.filter((c) => !c.revoked_at).length : "—",
-                ],
-              ].map(([Icon, title, value]) => {
-                const I = Icon as typeof Award;
-                return (
-                  <div
-                    key={String(title)}
-                    data-motion-enter
-                    className="certificate-summary flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5"
-                  >
-                    <div>
-                      <p className="text-xs text-slate-500">{String(title)}</p>
-                      <p className="mt-2 text-3xl font-semibold">{String(value)}</p>
+            {staff && (
+              <div className="certificate-stats mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+                {[
+                  [
+                    BookOpen,
+                    staff ? tr("Course enrollments") : tr("My courses"),
+                    data?.enrollments.length ?? "—",
+                  ],
+                  [Award, tr("Completed assessments"), data ? completed : "—"],
+                  [
+                    FileCheck2,
+                    tr("Active certificates"),
+                    data ? data.certificates.filter((c) => !c.revoked_at).length : "—",
+                  ],
+                ].map(([Icon, title, value]) => {
+                  const I = Icon as typeof Award;
+                  return (
+                    <div
+                      key={String(title)}
+                      data-motion-enter
+                      className="certificate-summary flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5"
+                    >
+                      <div>
+                        <p className="text-xs text-slate-500">{String(title)}</p>
+                        <p className="mt-2 text-3xl font-semibold">{String(value)}</p>
+                      </div>
+                      <I size={25} className="text-sky-700" strokeWidth={1.5} />
                     </div>
-                    <I size={25} className="text-sky-700" strokeWidth={1.5} />
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+            )}
             <div className="certificate-workspace-toolbar mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200">
               <nav
                 ref={navigation}
@@ -331,7 +337,11 @@ export function CertificatePortal() {
                   />
                 )}
                 {(
-                  ["progress", "certificates", ...(staff ? ["requests", "templates"] : [])] as Tab[]
+                  [
+                    ...(staff
+                      ? ["progress", "certificates", "requests", "templates"]
+                      : ["certificates", "progress"]),
+                  ] as Tab[]
                 ).map((t) => (
                   <button
                     key={t}
@@ -420,7 +430,7 @@ export function CertificatePortal() {
                     )}
                   </div>
                 )}
-                {cohort && (
+                {cohort && tab === "progress" && (
                   <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl bg-white p-4 text-sm">
                     <span className="min-w-0 flex-1 text-slate-600">
                       {data.courses.find((course) => course.id === cohort)?.name ??
@@ -592,7 +602,10 @@ export function CertificatePortal() {
                             </p>
                             <h2 className="mt-1 font-semibold">{c.title}</h2>
                             {c.details?.course_name && (
-                              <p className="mt-1 text-sm text-slate-600">{c.details.course_name}</p>
+                              <p className="mt-1 text-sm text-slate-600">
+                                {c.details.course_name} ·{" "}
+                                {tr(certificateLanguageName(c.language_code))}
+                              </p>
                             )}
                             <p className="mt-1 text-sm text-slate-500">
                               {c.details?.student_name} {tr("· Issued")}{" "}
@@ -652,17 +665,6 @@ export function CertificatePortal() {
                         ) : (
                           <Button variant="outline" onClick={() => setTab("progress")}>
                             {tr("View course progress")}
-                          </Button>
-                        )}
-                        {cohort && (
-                          <Button
-                            variant="outline"
-                            onClick={() => {
-                              setQuery("");
-                              void navigate({ to: "/certificates", search: { tab } });
-                            }}
-                          >
-                            {tr("Show all courses")}
                           </Button>
                         )}
                       </Empty>

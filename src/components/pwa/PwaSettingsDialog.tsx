@@ -142,7 +142,7 @@ export function PwaSettingsDialog({
               </h2>
               <p className="text-sm text-muted-foreground">
                 {tr(
-                  "Receive alerts for your inbox. Private details stay inside the learning center.",
+                  "Receive alerts for your inbox.",
                 )}
               </p>
               {notificationPermission === "granted" && (

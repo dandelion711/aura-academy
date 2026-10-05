@@ -2131,3 +2131,171 @@ test("Percentage compensation applies the excused proportion exactly once", () =
   s = run(s, "session.attendance", { id, studentId: "second", status: "present" });
   assert.equal(s.earnings[0].amount + s.earnings[0].adjustment, 5000);
 });
+
+function twoCourseWallet() {
+  let s = fixture();
+  s = run(s, "course.clone", { id: "other", name: "Next cohort", start: "2026-10-05" });
+  s = run(s, "enrollment.set", { studentId: "student", from: "2026-10-05" }, "other");
+  return run(s, "course.status", { status: "active" }, "other");
+}
+
+test("A receipt pays across courses once, retaining original receipt provenance", () => {
+  const s = pay(twoCourseWallet(), 50000);
+  const rows = balances(s, now);
+  assert.equal(rows.find((a) => a.courseId === "c")!.allocated, 40000);
+  assert.equal(rows.find((a) => a.courseId === "other")!.allocated, 10000);
+  assert.equal(
+    rows.reduce((sum, a) => sum + a.allocated + a.credit, 0),
+    50000,
+  );
+  assert.ok(rows.every((a) => a.sharedCredit === 0 && a.sharedAccountFunds === 50000));
+  assert.equal(s.events[0].legs[0].courseId, "c");
+  assert.equal(s.events.length, 1);
+});
+
+test("Cancelled tuition releases funds to the next cohort without a transfer", () => {
+  let s = pay(twoCourseWallet(), 40000);
+  s = cancel(s);
+  assert.equal(balances(s, now).find((a) => a.courseId === "other")!.allocated, 10000);
+  assert.equal(s.events.length, 1);
+});
+
+test("Wallet allocation is deterministic, separates students and currencies, and skips pending money", () => {
+  let s = pay(twoCourseWallet(), 50000);
+  s = pay(s, 9000, "USD");
+  s = run(s, "receipt.record", {
+    studentId: "student",
+    amount: 100000,
+    currency: "AED",
+    date: "2026-09-01",
+    status: "pending",
+  });
+  const before = balances(s, now);
+  const shuffled = structuredClone(s);
+  shuffled.obligations.reverse();
+  shuffled.events.reverse();
+  assert.deepEqual(balances(shuffled, now), before);
+  assert.equal(before.find((a) => a.currency === "USD")!.sharedCredit, 9000);
+  assert.equal(
+    before.filter((a) => a.currency === "AED").reduce((n, a) => n + a.allocated, 0),
+    50000,
+  );
+  const other = structuredClone(s.events[0]);
+  other.id = "other-student";
+  other.legs = other.legs.map((leg) => ({ ...leg, studentId: "other-student" }));
+  shuffled.events.push(other);
+  assert.deepEqual(
+    balances(shuffled, now).filter((a) => a.studentId === "student"),
+    before,
+  );
+});
+
+test("Refunds cannot spend shared funds already allocated in another cohort", () => {
+  const s = pay(twoCourseWallet(), 50000);
+  assert.throws(
+    () => run(s, "receipt.refund", { id: s.events[0].id, amount: 10000 }),
+    /allocated money/,
+  );
+});
+
+test("A refund with multiple cohort legs checks their combined withdrawal", () => {
+  const s = twoCourseWallet();
+  // Keep 10000 unallocated after funding both courses; each requested leg alone would pass.
+  const paid = run(s, "receipt.record", {
+    studentId: "student",
+    amount: 90000,
+    currency: "AED",
+    date: "2026-09-01",
+    legs: [
+      { studentId: "student", courseId: "c", amount: 45000, currency: "AED" },
+      { studentId: "student", courseId: "other", amount: 45000, currency: "AED" },
+    ],
+  });
+  assert.throws(
+    () =>
+      run(paid, "receipt.refund", {
+        id: paid.events[0].id,
+        amount: 12000,
+        legs: [
+          { studentId: "student", courseId: "c", amount: 6000, currency: "AED" },
+          { studentId: "student", courseId: "other", amount: 6000, currency: "AED" },
+        ],
+      }),
+    /allocated money/,
+  );
+});
+
+test("Moving enrollment needs no chain or manual credit event and preserves charges", () => {
+  let s = pay(fixture(), 50000);
+  s = run(s, "course.clone", { id: "other", name: "Next cohort", start: "2026-09-14" });
+  s = run(s, "course.status", { status: "active" }, "other");
+  s = run(s, "enrollment.transfer", {
+    studentId: "student",
+    from: "2026-09-14",
+    toCourseId: "other",
+    amount: 0,
+    currency: "AED",
+  });
+  const accounts = balances(s, now);
+  assert.equal(s.events.length, 1);
+  assert.equal(
+    accounts.reduce((n, a) => n + a.allocated + a.credit, 0),
+    50000,
+  );
+  assert.equal(accounts.find((a) => a.courseId === "other")!.allocated, 40000);
+});
+
+test("Visible accounts use the complete wallet without exposing a hidden course", async () => {
+  const { visibleCourseBalances } = await import("./access.ts");
+  const s = pay(twoCourseWallet(), 50000);
+  s.courses.push({ ...s.courses[0], id: "hidden", status: "draft" });
+  s.events.push({
+    ...s.events[0],
+    id: "hidden-payment",
+    amount: 15000,
+    legs: [{ studentId: "student", courseId: "hidden", amount: 15000, currency: "AED" }],
+  });
+  const rows = visibleCourseBalances(s, "student", "student", now);
+  assert.equal(
+    rows.some((a) => a.courseId === "hidden"),
+    false,
+  );
+  assert.equal(rows.find((a) => a.courseId === "other")!.allocated, 25000);
+  assert.ok(rows.every((a) => a.sharedAccountFunds === 65000));
+  assert.deepEqual(visibleCourseBalances(s, "teacher", "teacher", now), []);
+});
+
+test("Shared allocation follows lesson instants across course timezones", () => {
+  const s = pay(twoCourseWallet(), 10000);
+  const other = s.obligations.find((o) => o.courseId === "other")!;
+  const otherSession = s.sessions.find((l) => other.sessionIds.includes(l.id))!;
+  other.date = "2026-09-07";
+  otherSession.startsAt = "2026-09-06T23:00:00.000Z";
+  assert.equal(balances(s, now).find((a) => a.courseId === "other")!.allocated, 10000);
+  assert.equal(account(s).allocated, 0);
+});
+
+test("A midmonth move preserves each course fee; chaining must not silently waive tuition", () => {
+  let s = pay(subscription(), 40000);
+  s = run(s, "course.clone", { id: "other", name: "Next monthly cohort", start: "2026-09-14" });
+  s = run(s, "course.status", { status: "active" }, "other");
+  s = run(s, "enrollment.transfer", {
+    studentId: "student",
+    from: "2026-09-14",
+    toCourseId: "other",
+    amount: 0,
+    currency: "AED",
+  });
+  const september = s.obligations.filter(
+    (o) => o.active && o.basis === "month" && o.billingPeriod?.from === "2026-09-01",
+  );
+  assert.equal(september.length, 2);
+  assert.equal(
+    september.reduce((sum, o) => sum + o.amount + o.adjustment, 0),
+    20000,
+  );
+  assert.equal(
+    balances(s, now).reduce((sum, a) => sum + a.allocated + a.credit, 0),
+    40000,
+  );
+});

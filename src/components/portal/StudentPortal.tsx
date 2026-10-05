@@ -8,6 +8,7 @@ import { integrateStudent, localDateKey } from "@/lib/course-platform/portal-ada
 import { BillingTotals, LessonCoverageList } from "./StudentBillingDetails";
 import { MonthlyReports } from "./MonthlyReports";
 import { usePortalLocation } from "@/hooks/use-portal-location";
+import { useLocalGreeting } from "@/hooks/use-local-greeting";
 import { useNotifications } from "@/context/NotificationProvider";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -181,6 +182,7 @@ function StudentOverview({
   navigate: (id: string) => void;
 }) {
   const { tr, intlLocale, count } = usePortalI18n();
+  const greeting = useLocalGreeting();
 
   const { user } = useAuth();
   const data = studentOverviewData(portalData, user?.id ?? "");
@@ -223,7 +225,7 @@ function StudentOverview({
             month: "long",
             day: "numeric",
           })}
-          title={tr("Good afternoon, {value0}.", { value0: user?.name.split(" ")[0] ?? "Student" })}
+          title={tr(greeting, { value0: user?.name.split(" ")[0] ?? "Student" })}
           body={tr("Here’s everything you need for a confident week.")}
         />
         <div className="flex w-fit shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs text-slate-600">
@@ -451,30 +453,16 @@ function AttendanceView({ data }: { data: StudentPortalData }) {
 
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const lessonsById = new Map(data.lessons.map((lesson) => [lesson.id, lesson]));
-  const attendanceLessonIds = new Set(data.attendanceRecords.map((row) => row.lessonId));
-  const rows = [
-    ...data.attendanceRecords.map((row) => ({
+  const rows = data.attendanceRecords
+    .map((row) => ({
       ...row,
       lessonStatus: row.lessonStatus ?? lessonsById.get(row.lessonId)?.status,
-    })),
-    // The relational attendance register intentionally omits cancelled lessons.
-    // Rehydrate those rows from the student's visible lesson history.
-    ...data.lessons
-      .filter((lesson) => lesson.status === "cancelled" && !attendanceLessonIds.has(lesson.id))
-      .map((lesson) => ({
-        lessonId: lesson.id,
-        classId: lesson.classId,
-        className: lesson.className,
-        level: data.classes.find((cohort) => cohort.id === lesson.classId)?.level ?? "",
-        lessonTitle: lesson.title,
-        startsAt: lesson.startsAt,
-        durationMinutes: lesson.durationMinutes,
-        studentId: "",
-        studentName: "",
-        lessonStatus: "cancelled" as const,
-        status: null,
-      })),
-  ];
+    }))
+    .filter(
+      (row) =>
+        row.lessonStatus !== "cancelled" &&
+        lessonsById.get(row.lessonId)?.status !== "cancelled",
+    );
   const marked = rows.filter(
     (row) =>
       activeClassIds.has(row.classId) &&
@@ -670,7 +658,9 @@ function BillingView({ data }: { data: StudentPortalData }) {
       <Header
         eyebrow={tr("Account")}
         title={tr("Billing & payments")}
-        body={tr("Prices, coverage, and payment credit are separate for each class.")}
+        body={tr(
+          "Funds in the same currency are shared across all your courses. Prices and coverage remain specific to each class.",
+        )}
       />
       <label className="mb-5 block max-w-sm space-y-2 text-sm">
         {tr("Class")}
@@ -878,9 +868,6 @@ function PerformanceView({ data }: { data: StudentPortalData }) {
               <p className="mt-3 text-sm leading-6 text-slate-600">
                 {tr("Published subject scores: {value0}", { value0: score.classworkCount })}
               </p>
-              <p className="mt-2 text-xs text-slate-500">
-                {tr("Includes this class's learning history.")}
-              </p>
             </Tile>
           </div>
           <div className="mt-5">
@@ -923,7 +910,7 @@ function PerformanceView({ data }: { data: StudentPortalData }) {
             </Tile>
             <Link
               to="/certificates"
-              search={{ tab: "certificates", cohort: selected.id }}
+              search={{ tab: "certificates" }}
               aria-label={tr("Certificate portal")}
               className="block rounded-[26px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-700"
             >
@@ -1158,9 +1145,14 @@ export function StudentPortal() {
       return data.courses ? <CourseBilling snapshot={data.courses} /> : <BillingView data={data} />;
     if (studentActive === "performance") return <PerformanceView data={data} />;
     if (studentActive === "assignments")
-      return <StudentHomeworkHistory records={data.homeworkRecords} />;
+      return (
+        <StudentHomeworkHistory
+          records={data.homeworkRecords}
+          summaryRecords={studentOverviewData(data, userId ?? "").homeworkRecords}
+        />
+      );
     return <AnnouncementsView announcements={data.announcements} />;
-  }, [data, setActive, studentActive]);
+  }, [data, setActive, studentActive, userId]);
 
   return (
     <PortalShell

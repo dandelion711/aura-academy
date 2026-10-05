@@ -56,8 +56,6 @@ const messages = {
   "Don’t see an install option?": "Don’t see an install option?",
   "Aura may already be installed. Check your app icons first. Otherwise, update your browser or open this page in Safari on iPhone, or Chrome or Edge on other devices.":
     "Aura may already be installed. Check your app icons first. Otherwise, update your browser or open this page in Safari on iPhone, or Chrome or Edge on other devices.",
-  "You’ll still need an internet connection for lessons and account updates.":
-    "You’ll still need an internet connection for lessons and account updates.",
   "Could not refresh. Previously loaded information is still available.":
     "Could not refresh. Previously loaded information is still available.",
   "Skip to content": "Skip to content",
@@ -98,9 +96,6 @@ const messages = {
     "Attendance, homework, and published classwork have equal weight within this class.",
   "Overall performance appears when attendance, homework, and a published classwork score are available.":
     "Overall performance appears when attendance, homework, and a published classwork score are available.",
-  "Includes this class's learning history.": "Includes this class's learning history.",
-  "A report appears when all required subjects in this class have been submitted.":
-    "A report appears when all required subjects in this class have been submitted.",
   "Show previous versions": "Show previous versions",
   "Save a draft, then submit when ready. Each class publishes its own report after all required subjects are submitted.":
     "Save a draft, then submit when ready. Each class publishes its own report after all required subjects are submitted.",
@@ -643,6 +638,9 @@ const messages = {
   "Future lessons are a limited forecast; a credit balance does not mean the entire open-ended course is paid.":
     "Future lessons are a limited forecast; a credit balance does not mean the entire open-ended course is paid.",
   "Good afternoon, {value0}.": "Good afternoon, {value0}.",
+  "Good morning, {value0}.": "Good morning, {value0}.",
+  "Good evening, {value0}.": "Good evening, {value0}.",
+  "Welcome back, {value0}.": "Welcome back, {value0}.",
   Graded: "Graded",
   "Grading weights": "Grading weights",
   "Help for this action (opens in a new tab)": "Help for this action (opens in a new tab)",
@@ -1145,7 +1143,6 @@ const messages = {
   "Show password": "Show password",
   "Sign in": "Sign in",
   "Sign in — Aura Academy": "Sign in — Aura Academy",
-  "Sign in securely": "Sign in securely",
   "Sign in to your Aura Academy learning center.": "Sign in to your Aura Academy learning center.",
   "Sign in with your existing student portal account to follow your course scores, explore your assessment records and view your certificates.":
     "Sign in with your existing student portal account to follow your course scores, explore your assessment records and view your certificates.",
@@ -1411,8 +1408,7 @@ const messages = {
   "Offline mode shows a recovery screen. Account data and saved changes require a connection.":
     "Offline mode shows a recovery screen. Account data and saved changes require a connection.",
   "Device notifications": "Device notifications",
-  "Receive alerts for your inbox. Private details stay inside the learning center.":
-    "Receive alerts for your inbox. Private details stay inside the learning center.",
+  "Receive alerts for your inbox.": "Receive alerts for your inbox.",
   "Sign in with your school account to enable notifications.":
     "Sign in with your school account to enable notifications.",
   "On iPhone and iPad, add Aura to your Home Screen and open it there before enabling notifications.":
@@ -1472,5 +1468,17 @@ const messages = {
   "Enable notifications on this device first.": "Enable notifications on this device first.",
   "The test could not be scheduled. Wait a minute and try again.":
     "The test could not be scheduled. Wait a minute and try again.",
+  "Funds in the same currency are shared across all your courses.":
+    "Funds in the same currency are shared across all your courses.",
+  "Funds in the same currency are shared across all your courses. Prices and coverage remain specific to each class.":
+    "Funds in the same currency are shared across all your courses. Prices and coverage remain specific to each class.",
+  "Shared funds across all courses in this currency, including prepaid tuition.":
+    "Shared funds across all courses in this currency, including prepaid tuition.",
+  "Payments cover enrolled lessons across all courses in the same currency in date order. Cancelled lessons and excused absences are not charged.":
+    "Payments cover enrolled lessons across all courses in the same currency in date order. Cancelled lessons and excused absences are not charged.",
+  "Your certificates from every course, newest first.":
+    "Your certificates from every course, newest first.",
+  "Payments and corrections across all courses in the same currency.":
+    "Payments and corrections across all courses in the same currency.",
 };
 export default messages;

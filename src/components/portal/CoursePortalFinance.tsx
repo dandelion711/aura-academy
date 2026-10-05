@@ -30,6 +30,7 @@ const time = (intlLocale: string, value: string, timezone: string) =>
   });
 
 function unspentAccountFunds(snapshot: CoursePortalSnapshot, account: BillingAccount) {
+  if (Number.isFinite(account.sharedAccountFunds)) return account.sharedAccountFunds!;
   if (Number.isFinite(account.accountFunds)) return account.accountFunds;
   return account.coverage.reduce((sum, coverage) => {
     if (coverage.paid <= 0) return sum;
@@ -170,8 +171,12 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
   const { state, balances } = snapshot;
   const courseId = state.courses.some((c) => c.id === selected) ? selected : state.courses[0]?.id;
   const accounts = balances.filter((a) => a.courseId === courseId);
+  const inWallet = (leg: { studentId: string; currency: string }) =>
+    accounts.some(
+      (account) => account.studentId === leg.studentId && account.currency === leg.currency,
+    );
   const events = state.events
-    .filter((e) => e.legs.some((l) => l.courseId === courseId))
+    .filter((e) => e.legs.some(inWallet))
     .sort((a, b) => b.date.localeCompare(a.date));
   return (
     <>
@@ -181,7 +186,7 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
         </p>
         <h1 className="mt-2 font-serif text-3xl sm:text-4xl">{tr("Billing & payments")}</h1>
         <p className="mt-2 text-sm text-slate-500">
-          {tr("Your tuition, covered purchases, and payment history by class.")}
+          {tr("Funds in the same currency are shared across all your courses.")}
         </p>
       </div>
       <label className="mb-5 block max-w-sm text-sm">
@@ -244,7 +249,9 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
                   {money(funds, account.currency, intlLocale)}
                 </p>
                 <p className="mt-5 text-xs text-slate-500">
-                  {tr("Prepaid tuition for lessons that have not been delivered yet.")}
+                  {tr(
+                    "Shared funds across all courses in this currency, including prepaid tuition.",
+                  )}
                 </p>
               </div>
             </div>
@@ -258,15 +265,13 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
       })}
       <ExpandableDataSection
         title={tr("Payment history")}
-        description={tr("Payments, refunds, reversals, and transfers for this class.")}
+        description={tr("Payments and corrections across all courses in the same currency.")}
         total={events.length}
         initialCount={6}
         renderContent={(count) => (
           <div>
             {events.slice(0, count).map((event) => {
-              const amount = event.legs
-                .filter((l) => l.courseId === courseId)
-                .reduce((n, l) => n + l.amount, 0);
+              const amount = event.legs.filter(inWallet).reduce((n, l) => n + l.amount, 0);
               return (
                 <div
                   key={event.id}

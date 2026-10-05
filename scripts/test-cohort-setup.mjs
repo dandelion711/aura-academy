@@ -8,6 +8,7 @@ import {
   preview,
   balances,
   addDays,
+  localTime,
 } from "../src/lib/course-platform/domain.ts";
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.AURA_PLAYWRIGHT_PATH || "playwright");
@@ -92,6 +93,9 @@ try {
     timezoneId: "Asia/Shanghai",
   });
   await context.routeWebSocket("**", (socket) => socket.close());
+  await context.addInitScript((id) => {
+    localStorage.setItem(`aura-install-invitation:${id}`, "never");
+  }, admin.id);
   const page = await context.newPage();
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route(`${backend}/**`, async (route) => {
@@ -162,14 +166,21 @@ try {
     return send([]);
   });
   await page.goto(`${origin}/login?returnTo=%2Fportal%3Fview%3Dclasses`);
+  await page.waitForFunction(
+    () => document.querySelector('button[type="submit"]')?.disabled === false,
+  );
   await page.getByLabel("Email address", { exact: true }).fill(admin.email);
   await page.getByLabel("Password", { exact: true }).fill("synthetic-password");
-  await page.getByRole("button", { name: "Sign in securely" }).click();
+  await page.getByRole("button", { name: /^Sign in(?: securely)?$/ }).click();
   await page.getByRole("button", { name: "New cohort", exact: true }).waitFor();
   await page.getByRole("button", { name: "New cohort", exact: true }).click();
   await page.getByRole("button", { name: "Continue to timetables" }).click();
   await page.getByRole("alert").filter({ hasText: "Enter a cohort name" }).waitFor();
   await page.getByLabel("Cohort name", { exact: true }).fill("Streamlined cohort");
+  assert.equal(await page.getByLabel("Course language", { exact: true }).inputValue(), "");
+  await page.getByRole("button", { name: "Continue to timetables" }).click();
+  await page.getByRole("alert").filter({ hasText: "Choose a course language" }).waitFor();
+  await page.getByLabel("Course language", { exact: true }).selectOption("ZHO");
   await page.getByLabel("Beginning date", { exact: true }).fill(start);
   await page.getByLabel("Regular teaching ends (optional)", { exact: true }).fill(end);
   await page.getByLabel("Level (optional)", { exact: true }).fill("B1");
@@ -238,6 +249,14 @@ try {
   assert.equal(state.courses.length, 1);
   assert.equal(state.courses[0].status, "active");
   assert.equal(state.courses[0].level, "B1");
+  assert.equal(state.courses[0].languageCode, "ZHO");
+  assert.equal(state.terms.find((t) => t.studentId === student.id)?.percentOff, 1000);
+  assert.ok(
+    state.obligations
+      .filter((o) => o.studentId === student.id && o.active)
+      .every((o) => o.amount === 9000),
+    "The 10% setup discount reduces every AED 100 lesson charge to AED 90",
+  );
   assert.equal(state.plans.length, 2);
   assert.equal(state.enrollments.length, 2);
   assert.equal(state.events.length, 1);
@@ -245,10 +264,18 @@ try {
   assert.equal(state.rates.length, 1);
   assert.equal(state.terms.find((t) => t.studentId === createdId)?.amount, 0);
   assert.equal(accountCalls, 2, "cohort retries must not recreate student accounts");
+  await page.reload();
+  await page.getByRole("button", { name: "Edit details", exact: true }).click();
+  assert.equal(
+    await page.getByRole("combobox", { name: /^Course language/ }).inputValue(),
+    "ZHO",
+    "The saved language is available when editing the reloaded cohort",
+  );
   // Every entry point uses the guided flow, including the old action selector.
   await page.getByRole("combobox", { name: /^Make a change/ }).selectOption("course.create");
   await page.getByRole("heading", { name: "Start with the cohort", exact: true }).waitFor();
   await page.getByLabel("Cohort name", { exact: true }).fill("Draft without lessons");
+  await page.getByLabel("Course language", { exact: true }).selectOption("ENG");
   await page.getByLabel("After creation", { exact: true }).selectOption("draft");
   await page.getByRole("button", { name: "Continue to timetables" }).click();
   await page.getByRole("button", { name: "Remove timetable 1", exact: true }).click();
@@ -268,6 +295,7 @@ try {
   await page.getByRole("button", { name: "New cohort", exact: true }).click();
   assert.equal(await page.getByLabel("Beginning date", { exact: true }).getAttribute("min"), null);
   await page.getByLabel("Cohort name", { exact: true }).fill("Backdated cohort");
+  await page.getByLabel("Course language", { exact: true }).selectOption("ZHO");
   await page.getByLabel("Beginning date", { exact: true }).fill(pastStart);
   await page.getByLabel("Course finishes by", { exact: true }).selectOption("sessions");
   await page.getByLabel("Target lessons", { exact: true }).fill("3");
@@ -319,7 +347,10 @@ try {
   );
   await page.getByRole("combobox", { name: /^Cohort/ }).selectOption(backdatedId);
   await page.getByRole("button", { name: "Edit timetable", exact: true }).click();
-  assert.equal(await page.getByLabel("Effective from", { exact: true }).inputValue(), today);
+  assert.equal(
+    await page.getByLabel("Effective from", { exact: true }).inputValue(),
+    localTime(now, "Asia/Shanghai").slice(0, 10),
+  );
   await page.getByText("Earlier dates keep their previous timetable.", { exact: false }).waitFor();
   await page.screenshot({ path: `${output}/historical-timetable-correction.png`, fullPage: true });
   assert.equal(
@@ -362,6 +393,7 @@ try {
   // Exiting setup retains any accounts that were created inline.
   await page.getByRole("button", { name: "New cohort", exact: true }).click();
   await page.getByLabel("Cohort name", { exact: true }).fill("Cohort with unassigned teacher");
+  await page.getByLabel("Course language", { exact: true }).selectOption("ENG");
   await page.getByLabel("Beginning date", { exact: true }).fill(start);
   await page
     .getByLabel("Regular teaching ends (optional)", { exact: true })
@@ -397,7 +429,10 @@ try {
     viewport: { width: 390, height: 844 },
     timezoneId: "Asia/Shanghai",
   });
-  await demo.addInitScript(() => localStorage.setItem("aura-preview-session", "admin"));
+  await demo.addInitScript(() => {
+    localStorage.setItem("aura-preview-session", "admin");
+    localStorage.setItem("aura-install-invitation:30000000-0000-0000-0000-000000000001", "never");
+  });
   await demo.routeWebSocket("**", (socket) => socket.close());
   const demoWrites = [];
   await demo.route(`${backend}/**`, (route) => {
@@ -413,6 +448,7 @@ try {
   await demoPage.goto(`${origin}/portal?view=classes`);
   await demoPage.getByRole("button", { name: "New cohort", exact: true }).click();
   await demoPage.getByLabel("Cohort name", { exact: true }).fill("Preview guided cohort");
+  await demoPage.getByLabel("Course language", { exact: true }).selectOption("ZHO");
   await demoPage.getByLabel("Beginning date", { exact: true }).fill(start);
   await demoPage.getByLabel("Regular teaching ends (optional)", { exact: true }).fill(end);
   await demoPage.getByRole("button", { name: "Continue to timetables" }).click();

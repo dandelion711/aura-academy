@@ -27,8 +27,10 @@ import { CoursePlatform } from "./CoursePlatform";
 import { CohortSetup } from "./CohortSetup";
 import { emptyState, execute, preview } from "@/lib/course-platform/domain";
 import { browserTimezone } from "@/lib/course-platform/timezones";
+import { courseLanguageName } from "@/lib/course-platform/languages";
 import { PerformanceEditor } from "./MonthlyEvaluations";
 import { usePortalLocation } from "@/hooks/use-portal-location";
+import { useLocalGreeting } from "@/hooks/use-local-greeting";
 import { useNotifications } from "@/context/NotificationProvider";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
@@ -302,6 +304,7 @@ function Overview({
   openClass: (item: ClassRecord, tab?: string) => void;
 }) {
   const { tr, intlLocale, count, scheduleLabel } = usePortalI18n();
+  const greeting = useLocalGreeting();
 
   const { user, demoMode } = useAuth();
   const { dataVersion: reportRefresh } = useNotifications();
@@ -448,7 +451,7 @@ function Overview({
       )}
       <PageHeader
         eyebrow={tr("{value0} workspace", { value0: role === "admin" ? "School" : "Teaching" })}
-        title={tr("Good afternoon, {value0}.", { value0: user?.name.split(" ")[0] })}
+        title={tr(greeting, { value0: user?.name.split(" ")[0] })}
         body={
           role === "admin"
             ? tr("A clear view of Aura’s people, classes, and daily operations.")
@@ -1765,9 +1768,11 @@ export function StaffPortal() {
   );
   const visibleAttendanceRecords = useMemo(
     () =>
-      role === "admin"
-        ? attendanceRecords
-        : attendanceRecords.filter((item) => visibleClassIds.has(item.classId)),
+      attendanceRecords.filter(
+        (item) =>
+          item.lessonStatus !== "cancelled" &&
+          (role === "admin" || visibleClassIds.has(item.classId)),
+      ),
     [attendanceRecords, role, visibleClassIds],
   );
   const createClass = async (value: CohortDetailsInput) => {
@@ -2375,7 +2380,7 @@ export function StaffPortal() {
             startsOn: course.start,
             endsOn: course.end ?? "",
             status: course.status,
-            language: "",
+            language: courseLanguageName(course.languageCode),
             level: course.level ?? "",
             color: course.color ?? "#74a9d8",
             studentIds: draft.students.map((student) => student.id),

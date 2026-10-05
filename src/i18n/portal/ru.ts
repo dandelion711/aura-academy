@@ -58,8 +58,6 @@ const messages = {
   "Don’t see an install option?": "Нет пункта установки?",
   "Aura may already be installed. Check your app icons first. Otherwise, update your browser or open this page in Safari on iPhone, or Chrome or Edge on other devices.":
     "Возможно, Aura уже установлена. Сначала проверьте значки приложений. Если её нет, обновите браузер или откройте эту страницу в Safari на iPhone либо в Chrome или Edge на других устройствах.",
-  "You’ll still need an internet connection for lessons and account updates.":
-    "Для занятий и обновления данных аккаунта потребуется интернет.",
   "Could not refresh. Previously loaded information is still available.":
     "Не удалось обновить данные. Ранее загруженная информация по-прежнему доступна.",
   "Skip to content": "Перейти к содержимому",
@@ -100,9 +98,6 @@ const messages = {
     "Посещаемость, домашние задания и опубликованные оценки за работу на занятиях имеют одинаковый вес в этой группе.",
   "Overall performance appears when attendance, homework, and a published classwork score are available.":
     "Общая успеваемость появится, когда будут данные о посещаемости, домашних заданиях и опубликованная оценка за работу на занятиях.",
-  "Includes this class's learning history.": "Включает историю обучения в этой группе.",
-  "A report appears when all required subjects in this class have been submitted.":
-    "Отчёт появится, когда будут отправлены оценки по всем обязательным предметам этой группы.",
   "Show previous versions": "Показать предыдущие версии",
   "Save a draft, then submit when ready. Each class publishes its own report after all required subjects are submitted.":
     "Сохраните черновик, затем отправьте готовые оценки. Отчёт по каждой группе публикуется отдельно после отправки оценок по всем обязательным предметам.",
@@ -644,6 +639,9 @@ const messages = {
   "Future lessons are a limited forecast; a credit balance does not mean the entire open-ended course is paid.":
     "Будущие занятия показаны в пределах прогноза. Остаток средств не означает, что весь бессрочный курс оплачен.",
   "Good afternoon, {value0}.": "Добрый день, {value0}.",
+  "Good morning, {value0}.": "Доброе утро, {value0}.",
+  "Good evening, {value0}.": "Добрый вечер, {value0}.",
+  "Welcome back, {value0}.": "С возвращением, {value0}.",
   Graded: "Оценено",
   "Grading weights": "Веса оценок",
   "Help for this action (opens in a new tab)": "Помощь по действию (в новой вкладке)",
@@ -1147,7 +1145,6 @@ const messages = {
   "Show password": "Показать пароль",
   "Sign in": "Войти",
   "Sign in — Aura Academy": "Вход — Aura Academy",
-  "Sign in securely": "Защищённый вход",
   "Sign in to your Aura Academy learning center.": "Войдите в учебный портал Aura Academy.",
   "Sign in with your existing student portal account to follow your course scores, explore your assessment records and view your certificates.":
     "Войдите с аккаунтом учебного портала, чтобы следить за оценками, изучать результаты и просматривать сертификаты.",
@@ -1411,8 +1408,7 @@ const messages = {
   "Offline mode shows a recovery screen. Account data and saved changes require a connection.":
     "Без интернета появится экран восстановления подключения. Данные аккаунта и сохранение изменений требуют соединения.",
   "Device notifications": "Уведомления на устройстве",
-  "Receive alerts for your inbox. Private details stay inside the learning center.":
-    "Получайте уведомления о новых сообщениях. Личные данные доступны только в учебном центре.",
+  "Receive alerts for your inbox.": "Получайте уведомления о новых сообщениях.",
   "Sign in with your school account to enable notifications.":
     "Войдите в свой учебный аккаунт, чтобы включить уведомления.",
   "On iPhone and iPad, add Aura to your Home Screen and open it there before enabling notifications.":
@@ -1472,5 +1468,17 @@ const messages = {
   "Enable notifications on this device first.": "Сначала включите уведомления на этом устройстве.",
   "The test could not be scheduled. Wait a minute and try again.":
     "Не удалось запланировать тест. Подождите минуту и попробуйте снова.",
+  "Funds in the same currency are shared across all your courses.":
+    "Средства в одной валюте используются для всех ваших курсов.",
+  "Funds in the same currency are shared across all your courses. Prices and coverage remain specific to each class.":
+    "Средства в одной валюте используются для всех ваших курсов. Стоимость и оплата занятий рассчитываются отдельно для каждой группы.",
+  "Shared funds across all courses in this currency, including prepaid tuition.":
+    "Общие средства для всех курсов в этой валюте, включая предоплату за обучение.",
+  "Payments cover enrolled lessons across all courses in the same currency in date order. Cancelled lessons and excused absences are not charged.":
+    "Платежи оплачивают занятия всех курсов в одной валюте по порядку дат. Отменённые занятия и пропуски по уважительной причине не оплачиваются.",
+  "Your certificates from every course, newest first.":
+    "Ваши сертификаты всех курсов — сначала самые новые.",
+  "Payments and corrections across all courses in the same currency.":
+    "Платежи и корректировки всех курсов в одной валюте.",
 } satisfies PortalCatalog;
 export default messages;

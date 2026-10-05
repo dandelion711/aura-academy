@@ -35,9 +35,6 @@ export function MonthlyReports({
   return (
     <section className="portal-card mb-5 rounded-[26px] p-5 sm:p-6">
       <h2 className="font-serif text-2xl">{tr("Monthly reports")}</h2>
-      <p className="mt-2 text-sm text-slate-500">
-        {tr("A report appears when all required subjects in this class have been submitted.")}
-      </p>
       {scoped.length > latestPerformanceReports(scoped).length && (
         <label className="mt-4 flex items-center gap-2 text-xs text-slate-500">
           <input

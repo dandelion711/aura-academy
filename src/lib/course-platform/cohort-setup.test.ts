@@ -17,6 +17,7 @@ function fixture() {
   const draft = newCohortSetup("Asia/Shanghai", now);
   Object.assign(draft, {
     name: "English B1",
+    languageCode: "ENG",
     start: "2026-10-05",
     end: "2026-10-19",
     level: "B1",
@@ -50,6 +51,54 @@ function fixture() {
   return draft;
 }
 
+test("language selection is explicit and survives save, reload and later course edits", () => {
+  assert.equal(newCohortSetup("Asia/Shanghai", now).languageCode, "");
+  const draft = { ...fixture(), languageCode: "ZHO" };
+  const saved = execute(emptyState(), buildCohortSetupCommands(draft, now), actor, now, 0);
+  const reloaded = JSON.parse(JSON.stringify(saved));
+  assert.equal(reloaded.courses[0].languageCode, "ZHO");
+  const change = {
+    id: "change-language",
+    courseId: draft.id,
+    type: "course.edit",
+    data: { languageCode: "ENG" },
+    reason: "Correct course language",
+  };
+  assert.equal(
+    execute(reloaded, [change], actor, now, saved.revision).courses[0].languageCode,
+    "ENG",
+  );
+  assert.throws(
+    () =>
+      execute(reloaded, [{ ...change, data: { languageCode: "XYZ" } }], actor, now, saved.revision),
+    /course language/,
+  );
+  assert.equal(reloaded.courses[0].languageCode, "ZHO");
+});
+
+test("setup discounts reduce actual charges for every billing basis, including custom prices and free tuition", () => {
+  for (const basis of ["lesson", "hour", "month", "package", "course"] as const) {
+    for (const discount of ["0", "10.5", "100"]) {
+      const draft = fixture();
+      draft.basis = basis;
+      draft.students[0].discount = discount;
+      draft.students[0].amount = "120.25";
+      const saved = execute(emptyState(), buildCohortSetupCommands(draft, now), actor, now, 0);
+      const charges = saved.obligations.filter((o) => o.studentId === "student" && o.active);
+      assert.ok(charges.length > 0);
+      const expected = Math.round(12025 * (1 - Number(discount) / 100));
+      assert.ok(
+        charges.every((o) => o.amount === expected),
+        `${basis}: ${discount}% discount applies to the custom price`,
+      );
+      assert.equal(
+        saved.terms.find((t) => t.studentId === "student")?.percentOff,
+        Number(discount) * 100,
+      );
+    }
+  }
+});
+
 test("complete setup saves multiple timetables, enrollment, tuition, receipts and teacher rates in one transaction", () => {
   const draft = fixture();
   const commands = buildCohortSetupCommands(draft, now);
@@ -60,6 +109,7 @@ test("complete setup saves multiple timetables, enrollment, tuition, receipts an
   assert.equal(saved.courses[0].status, "active");
   assert.equal(saved.courses[0].subjects.length, 1, "subjects are reused case-insensitively");
   assert.equal(saved.courses[0].level, "B1");
+  assert.equal(saved.courses[0].languageCode, "ENG");
   assert.equal(saved.plans.length, 2);
   assert.equal(saved.sessions.length, 5);
   assert.ok(
@@ -131,6 +181,8 @@ test("steps reject invalid dates, duplicate students, invalid timetables and inc
   const rejects = (step: number, changes: Partial<typeof original>) =>
     assert.throws(() => validateSetupStep({ ...original, ...changes }, step, now));
   rejects(0, { name: " " });
+  rejects(0, { languageCode: "" });
+  rejects(0, { languageCode: "XYZ" });
   rejects(0, { end: "2026-10-04" });
   rejects(0, { start: "2026-02-30" });
   rejects(0, { endRule: "sessions", target: "0" });

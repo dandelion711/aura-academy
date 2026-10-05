@@ -90,6 +90,7 @@ export type Course = {
   id: string;
   name: string;
   language: string;
+  language_code?: string | null;
   level: string;
   status: "draft" | "active" | "archived";
   starts_on: string | null;
@@ -120,4 +121,13 @@ export function emptyAssessment(class_id: string, student_id: string): Assessmen
     performance_url: "",
     feedback: "",
   };
+}
+
+/** Sort a copy so API and preview records share the same stable presentation order. */
+export function newestCertificates(certificates: Certificate[]): Certificate[] {
+  return [...certificates].sort(
+    (a, b) =>
+      Date.parse(b.issued_at) - Date.parse(a.issued_at) ||
+      a.credential_code.localeCompare(b.credential_code),
+  );
 }

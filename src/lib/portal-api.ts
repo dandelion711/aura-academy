@@ -511,9 +511,15 @@ export async function loadStudentBillingDetails(
   if (account.error) throw account.error;
   return {
     billing: mapBillingAccount(studentId, account.data),
-    payments: payments.filter((payment) => payment.classId === classId),
-    unassignedPayments: payments.filter((payment) => !payment.classId),
-    lessons: lessons.filter((lesson) => lesson.classId === classId),
+    // Totals must include every allocation that consumed this shared wallet.
+    payments: payments.filter(
+      (payment) =>
+        payment.currency.trim().toLowerCase() === account.data.currency.trim().toLowerCase(),
+    ),
+    lessons: lessons.filter(
+      (lesson) =>
+        lesson.currency.trim().toLowerCase() === account.data.currency.trim().toLowerCase(),
+    ),
   };
 }
 

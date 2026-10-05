@@ -1,12 +1,16 @@
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { QRCodeSVG } from "qrcode.react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Award, ShieldCheck, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Certificate } from "@/lib/certificates/domain";
 
-import { certificateBackground, certificateVerificationUrl } from "@/lib/certificates/presentation";
-import { downloadCertificatePdf } from "@/lib/certificates/download";
+import {
+  certificateBackground,
+  certificateLanguageName,
+  certificateVerificationUrl,
+} from "@/lib/certificates/presentation";
+import { createCertificatePdf, certificatePdfFilename } from "@/lib/certificates/download";
 
 const builtIn = new Set([
   "student_name",
@@ -36,8 +40,36 @@ const builtIn = new Set([
 export function CertificateDocument({ certificate: c }: { certificate: Certificate }) {
   const { tr } = usePortalI18n();
   const documentRef = useRef<HTMLElement>(null);
-  const [downloading, setDownloading] = useState(false);
+  const [pdfUrl, setPdfUrl] = useState("");
+  const [retry, setRetry] = useState(0);
   const [downloadError, setDownloadError] = useState("");
+  useEffect(() => {
+    if (!documentRef.current || !c.details) return;
+    let active = true;
+    const controller = new AbortController();
+    let objectUrl = "";
+    setPdfUrl("");
+    setDownloadError("");
+    createCertificatePdf(
+      documentRef.current,
+      c.credential_code,
+      c.verification_token,
+      controller.signal,
+    )
+      .then((blob) => {
+        if (!active) return;
+        objectUrl = URL.createObjectURL(blob);
+        setPdfUrl(objectUrl);
+      })
+      .catch(() => {
+        if (active) setDownloadError("Could not download the certificate. Please try again.");
+      });
+    return () => {
+      active = false;
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [c, retry]);
   const d = c.details;
   if (!d)
     return (
@@ -48,18 +80,6 @@ export function CertificateDocument({ certificate: c }: { certificate: Certifica
       </p>
     );
   const url = certificateVerificationUrl(c.verification_token);
-  async function download() {
-    if (!documentRef.current || downloading) return;
-    setDownloading(true);
-    setDownloadError("");
-    try {
-      await downloadCertificatePdf(documentRef.current, c.credential_code, c.verification_token);
-    } catch {
-      setDownloadError("Could not download the certificate. Please try again.");
-    } finally {
-      setDownloading(false);
-    }
-  }
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
@@ -69,9 +89,21 @@ export function CertificateDocument({ certificate: c }: { certificate: Certifica
           <ShieldCheck size={16} />
           {c.revoked_at ? tr("Revoked certificate") : tr("Verified academy record")}
         </span>
-        <Button variant="outline" onClick={download} disabled={downloading}>
-          <Download size={16} /> {downloading ? tr("Preparing PDF…") : tr("Download PDF")}
-        </Button>
+        {pdfUrl ? (
+          <Button variant="outline" asChild>
+            <a href={pdfUrl} download={certificatePdfFilename(c.credential_code)}>
+              <Download size={16} /> {tr("Download PDF")}
+            </a>
+          </Button>
+        ) : (
+          <Button
+            variant="outline"
+            disabled={!downloadError}
+            onClick={() => setRetry((v) => v + 1)}
+          >
+            <Download size={16} /> {downloadError ? tr("Retry") : tr("Preparing PDF…")}
+          </Button>
+        )}
       </div>
       {downloadError && (
         <p role="alert" className="text-sm text-red-800">
@@ -110,7 +142,9 @@ export function CertificateDocument({ certificate: c }: { certificate: Certifica
           <p className="certificate-student my-7 font-serif text-3xl text-[#17324b] sm:text-4xl">
             {d.student_name}
           </p>
-          <p className="text-lg font-medium text-slate-800">{d.course_name}</p>
+          <p className="text-lg font-medium text-slate-800" data-certificate-course>
+            {d.course_name} · {certificateLanguageName(c.language_code)}
+          </p>
           <p className="mt-2 text-sm text-slate-500">
             {d.qualification} · {d.hours} study hours
           </p>
@@ -159,7 +193,7 @@ export function CertificateDocument({ certificate: c }: { certificate: Certifica
               </p>
               {d.institution_address && <p>{d.institution_address}</p>}
               <p className="font-mono tracking-wider">{c.credential_code}</p>
-              <p>Course language: {c.language_code} · Document: English</p>
+              <p>Course language: {certificateLanguageName(c.language_code)} · Document: English</p>
             </div>
             <a href={url} data-verification-link className="shrink-0 text-center text-[10px]">
               <QRCodeSVG value={url} size={100} marginSize={4} level="M" />

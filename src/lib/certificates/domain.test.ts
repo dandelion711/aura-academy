@@ -67,3 +67,17 @@ test("record links reject executable schemes and embedded credentials", () => {
     assert.equal(safeUrl(url), undefined);
   assert.equal(safeUrl("https://example.com/paper"), "https://example.com/paper");
 });
+
+test("Certificates from multiple cohorts are newest first without mutating API data", async () => {
+  const { newestCertificates } = await import("./domain.ts");
+  const certificates = [
+    { credential_code: "OLD", class_id: "old", issued_at: "2025-09-01T00:00:00Z" },
+    { credential_code: "NEW", class_id: "current", issued_at: "2026-10-01T00:00:00Z" },
+    { credential_code: "MID", class_id: "third", issued_at: "2026-06-01T00:00:00Z" },
+  ] as import("./domain.ts").Certificate[];
+  assert.deepEqual(
+    newestCertificates(certificates).map((c) => c.credential_code),
+    ["NEW", "MID", "OLD"],
+  );
+  assert.equal(certificates[0].credential_code, "OLD");
+});

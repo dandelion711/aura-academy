@@ -322,7 +322,7 @@ export function StudentBillingDetailsDialog({
           </DialogTitle>
           <DialogDescription>
             {tr(
-              "Payments cover enrolled lessons in this cohort in date order. Credit stays within this cohort. Cancelled lessons and excused absences are not charged.",
+              "Payments cover enrolled lessons across all courses in the same currency in date order. Cancelled lessons and excused absences are not charged.",
             )}
           </DialogDescription>
         </DialogHeader>

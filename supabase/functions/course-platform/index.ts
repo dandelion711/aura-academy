@@ -1,7 +1,9 @@
-import { filterCourseState } from "../../../src/lib/course-platform/access.ts";
+import {
+  filterCourseState,
+  visibleCourseBalances,
+} from "../../../src/lib/course-platform/access.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.114.0";
 import {
-  balances,
   execute,
   preview,
   emptyState,
@@ -113,7 +115,7 @@ Deno.serve(async (request) => {
         identities,
         meetingUrls,
         state: safe,
-        balances: balances(safe, now),
+        balances: visibleCourseBalances(state, profile.id, profile.role, now),
         now,
         unpricedCourseIds:
           profile.role === "teacher"
@@ -215,7 +217,7 @@ Deno.serve(async (request) => {
       execute(state, commands, actor, now, state.revision);
       return response({
         state: filterCourseState(state, profile.id, profile.role),
-        balances: balances(filterCourseState(state, profile.id, profile.role), now),
+        balances: visibleCourseBalances(state, profile.id, profile.role, now),
         replayed: true,
       });
     }
@@ -235,7 +237,7 @@ Deno.serve(async (request) => {
     if (commitError) throw commitError;
     return response({
       state: filterCourseState(result.next, profile.id, profile.role),
-      balances: balances(filterCourseState(result.next, profile.id, profile.role), now),
+      balances: visibleCourseBalances(result.next, profile.id, profile.role, now),
     });
   } catch (error) {
     return response(

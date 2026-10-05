@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { courseLanguages, courseLanguageName } from "@/lib/course-platform/languages";
 import {
   Plus,
   RefreshCw,
@@ -599,6 +600,11 @@ export function CoursePlatform({
             <div className={`${box} flex flex-wrap items-center justify-between gap-4`}>
               <div>
                 <h2 className="font-bold">{cohort.name}</h2>
+                {cohort.languageCode && (
+                  <p className="mt-1 text-sm text-slate-600">
+                    {courseLanguageName(cohort.languageCode)}
+                  </p>
+                )}
                 <p className="mt-1 text-sm text-slate-500">
                   {cohort.start} → {cohort.end ?? "Open-ended"} · {cohort.timezone} ·{" "}
                   {cohort.endRule === "date"
@@ -718,7 +724,20 @@ export function CoursePlatform({
                           {f.optional && (
                             <span className="font-normal text-slate-400"> · optional</span>
                           )}
-                          {f.key === "timezone" ? (
+                          {f.type === "language" ? (
+                            <select
+                              className={input}
+                              value={values[f.key] ?? ""}
+                              onChange={(e) => update(f, e.target.value)}
+                            >
+                              <option value="">Choose a language</option>
+                              {courseLanguages.map(({ code, name }) => (
+                                <option key={code} value={code}>
+                                  {name}
+                                </option>
+                              ))}
+                            </select>
+                          ) : f.key === "timezone" ? (
                             <TimezoneSelect
                               value={values[f.key] ?? deviceZone}
                               onChange={(zone) => update(f, zone)}
@@ -1225,7 +1244,8 @@ export function CoursePlatform({
                             {price(a.outstanding, a.currency)}
                           </td>
                           <td className="p-2">
-                            {price(before?.credit ?? 0, a.currency)} → {price(a.credit, a.currency)}
+                            {price(before?.sharedCredit ?? before?.credit ?? 0, a.currency)} →{" "}
+                            {price(a.sharedCredit ?? a.credit, a.currency)}
                           </td>
                         </tr>
                       );
@@ -1330,7 +1350,8 @@ export function CoursePlatform({
                     Outstanding forecast · due now {price(a.dueNow, a.currency)}
                   </p>
                   <p className="mt-2 text-sm">
-                    Credit {price(a.credit, a.currency)} · received {price(a.received, a.currency)}
+                    Shared credit {price(a.sharedCredit ?? a.credit, a.currency)} · received here{" "}
+                    {price(a.received, a.currency)}
                   </p>
                   <details className="mt-3 text-sm">
                     <summary className="cursor-pointer">Charge coverage</summary>

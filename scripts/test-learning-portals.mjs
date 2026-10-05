@@ -278,8 +278,8 @@ try {
       .getByRole("heading", {
         name:
           role === "student"
-            ? /Good afternoon, Maya/
-            : /Good afternoon, Elena|Welcome back, Elena|Good morning, Elena|Elena/,
+            ? /Good (morning|afternoon|evening), Maya/
+            : /Good (morning|afternoon|evening), Elena/,
       })
       .waitFor({ timeout: 20000 });
     assert.equal(await page.getByText("Course workspace", { exact: true }).count(), 0);
@@ -293,7 +293,7 @@ try {
       await page.getByRole("heading", { name: "Attendance", exact: true }).waitFor();
       await page.waitForURL(/view=attendance/);
       await page.goto(`${origin}/portal`);
-      await page.getByRole("heading", { name: /Good afternoon, Maya/ }).waitFor();
+      await page.getByRole("heading", { name: /Good (morning|afternoon|evening), Maya/ }).waitFor();
     }
     await page.screenshot({ path: `${output}/${role}-overview.png`, fullPage: true });
     const views =
@@ -342,7 +342,11 @@ try {
       // The same synthetic workflows must remain usable in Russian.
       await page.getByRole("button", { name: "Language", exact: true }).click();
       await page.getByRole("menuitem", { name: "Русский" }).click();
-      await page.getByRole("button", { name: "Настройки аккаунта", exact: true }).click();
+      await page.getByRole("button", { name: "Настройки", exact: true }).click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: /^Настройки аккаунта/ })
+        .click();
       await page
         .getByRole("dialog")
         .getByRole("heading", { name: "Настройки аккаунта", exact: true })

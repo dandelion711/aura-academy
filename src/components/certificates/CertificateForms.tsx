@@ -23,6 +23,7 @@ import {
   type LanguageSuggestion,
 } from "@/lib/certificates/api";
 import { useAuth } from "@/context/AuthProvider";
+import { courseLanguages } from "@/lib/course-platform/languages";
 
 export const selectClass =
   "mt-2 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm";
@@ -452,7 +453,7 @@ export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => voi
             />
           </label>
         ))}
-        <LanguageCodeField key={course} />
+        <LanguageCodeField key={course} initialCode={c?.language_code} />
       </div>
       {(template?.required_fields ?? []).map((key) => (
         <label key={key} className="block text-sm">
@@ -475,12 +476,13 @@ export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => voi
     </MutationForm>
   );
 }
-function LanguageCodeField() {
+function LanguageCodeField({ initialCode }: { initialCode?: string | null }) {
   const { tr } = usePortalI18n();
 
   const listId = useId();
-  const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<LanguageSuggestion | null>(null);
+  const initial = courseLanguages.find((language) => language.code === initialCode) ?? null;
+  const [query, setQuery] = useState(initial ? `${initial.name} (${initial.code})` : "");
+  const [selected, setSelected] = useState<LanguageSuggestion | null>(initial);
   const [suggestions, setSuggestions] = useState<LanguageSuggestion[]>([]);
   const [active, setActive] = useState(0);
   const [open, setOpen] = useState(false);

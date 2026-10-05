@@ -1,7 +1,10 @@
 /** Shared by the authenticated server and its acceptance tests. Money is in minor units. */
+import { validCourseLanguage } from "./languages.ts";
 export type Money = { amount: number; currency: string };
 export type Period = { from: string; until: string | null; followsCourseStart?: boolean };
 export type Course = {
+  /** Optional for historical courses; new guided setups require an explicit choice. */
+  languageCode?: string;
   level?: string;
   color?: string;
   id: string;
@@ -566,6 +569,8 @@ export type AccountSummary = {
   allocated: number;
   credit: number;
   accountFunds: number;
+  sharedCredit?: number;
+  sharedAccountFunds?: number;
   outstanding: number;
   dueNow: number;
   paidThrough: string | null;
@@ -575,7 +580,8 @@ export type AccountSummary = {
 };
 export function balances(s: State, now: string): AccountSummary[] {
   const keys = new Set<string>();
-  const key = (x: Leg | Obligation) => `${x.courseId}|${x.studentId}|${x.currency}`;
+  const key = (x: Leg | Obligation) =>
+    `${x.courseId}|${x.studentId}|${x.currency.trim().toUpperCase()}`;
   const sessionsById = new Map(s.sessions.map((session) => [session.id, session]));
   const obligationsById = new Map(s.obligations.map((obligation) => [obligation.id, obligation]));
   const obligationGroups = new Map<string, Obligation[]>(),
@@ -595,37 +601,79 @@ export function balances(s: State, now: string): AccountSummary[] {
       keys.add(k);
       if (e.status === "settled") totals.set(k, (totals.get(k) ?? 0) + leg.amount);
     }
-  return [...keys].map((k) => {
+  // Receipts keep their cohort provenance; coverage consumes one wallet per student/currency.
+  const walletKey = (x: { studentId: string; currency: string }) =>
+    `${x.studentId}|${x.currency.trim().toUpperCase()}`;
+  const walletTotals = new Map<string, number>();
+  for (const event of s.events)
+    if (event.status === "settled")
+      for (const leg of event.legs)
+        walletTotals.set(walletKey(leg), (walletTotals.get(walletKey(leg)) ?? 0) + leg.amount);
+  const pools = new Map<string, { available: number; debt: number; owner: string }>();
+  for (const k of [...keys].sort()) {
+    const [courseId, studentId, currency] = k.split("|");
+    const wallet = walletKey({ courseId, studentId, currency } as Leg);
+    if (!pools.has(wallet)) {
+      const received = walletTotals.get(wallet) ?? 0;
+      pools.set(wallet, {
+        available: Math.max(0, received),
+        debt: Math.max(0, -received),
+        owner: k,
+      });
+    } else {
+      const pool = pools.get(wallet)!;
+      if ((totals.get(k) ?? 0) > (totals.get(pool.owner) ?? 0)) pool.owner = k;
+    }
+  }
+  const allocationDates = new Map(
+    s.obligations.map((o) => [
+      o.id,
+      o.sessionIds
+        .map((id) => sessionsById.get(id)?.startsAt)
+        .filter(Boolean)
+        .sort()[0] ?? instantFor(`${o.date}T12:00`, course(s, o.courseId).timezone),
+    ]),
+  );
+  const byAllocationDate = (a: Obligation, b: Obligation) =>
+    allocationDates.get(a.id)!.localeCompare(allocationDates.get(b.id)!) ||
+    a.id.localeCompare(b.id);
+  const paidById = new Map<string, number>();
+  for (const obligation of s.obligations.filter((o) => o.active).sort(byAllocationDate)) {
+    const pool = pools.get(walletKey(obligation))!;
+    const paid = Math.min(pool.available, Math.max(0, obligation.amount + obligation.adjustment));
+    paidById.set(obligation.id, paid);
+    pool.available -= paid;
+  }
+  const accounts: AccountSummary[] = [...keys].sort().map((k) => {
     const [courseId, studentId, currency] = k.split("|");
     const received = totals.get(k) ?? 0;
-    let available = Math.max(0, received),
-      outstanding = Math.max(0, -received),
-      dueNow = Math.max(0, -received),
+    const pool = pools.get(walletKey({ courseId, studentId, currency } as Leg))!;
+    // Attribute residual credit/debt to one row for totals; shared fields are the wallet view.
+    const available = pool.owner === k ? pool.available : 0;
+    let outstanding = pool.owner === k ? pool.debt : 0,
+      dueNow = outstanding,
       paidThrough: string | null = null,
       coverageInterrupted = false,
       nextUnpaid: string | null = null;
     const today = localTime(now, course(s, courseId).timezone).slice(0, 10);
-    const coverage = (obligationGroups.get(k) ?? [])
-      .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
-      .map((o) => {
-        const amount = Math.max(0, o.amount + o.adjustment),
-          paid = Math.min(available, amount);
-        available -= paid;
-        const remaining = amount - paid;
-        outstanding += remaining;
-        if (remaining && o.due <= today) dueNow += remaining;
-        if (remaining && !nextUnpaid) nextUnpaid = o.date;
-        if (remaining) coverageInterrupted = true;
-        else if (!coverageInterrupted) {
-          const lessonDates = o.sessionIds
-            .map((id) => sessionsById.get(id)?.date)
-            .filter((value): value is string => Boolean(value));
-          paidThrough = o.billingPeriod?.until
-            ? addDays(o.billingPeriod.until, -1)
-            : (lessonDates.sort().at(-1) ?? o.date);
-        }
-        return { id: o.id, amount, paid, remaining };
-      });
+    const coverage = (obligationGroups.get(k) ?? []).sort(byAllocationDate).map((o) => {
+      const amount = Math.max(0, o.amount + o.adjustment),
+        paid = paidById.get(o.id) ?? 0;
+      const remaining = amount - paid;
+      outstanding += remaining;
+      if (remaining && o.due <= today) dueNow += remaining;
+      if (remaining && !nextUnpaid) nextUnpaid = o.date;
+      if (remaining) coverageInterrupted = true;
+      else if (!coverageInterrupted) {
+        const lessonDates = o.sessionIds
+          .map((id) => sessionsById.get(id)?.date)
+          .filter((value): value is string => Boolean(value));
+        paidThrough = o.billingPeriod?.until
+          ? addDays(o.billingPeriod.until, -1)
+          : (lessonDates.sort().at(-1) ?? o.date);
+      }
+      return { id: o.id, amount, paid, remaining };
+    });
     const accountFunds = coverage.reduce((sum, item) => {
       const obligation = obligationsById.get(item.id);
       if (!obligation || item.paid <= 0) return sum;
@@ -651,7 +699,7 @@ export function balances(s: State, now: string): AccountSummary[] {
       studentId,
       currency,
       received,
-      allocated: Math.max(0, received) - available,
+      allocated: coverage.reduce((sum, item) => sum + item.paid, 0),
       credit: available,
       accountFunds,
       outstanding,
@@ -662,6 +710,16 @@ export function balances(s: State, now: string): AccountSummary[] {
       coverage,
     };
   });
+  const funds = new Map<string, number>();
+  for (const account of accounts) {
+    const wallet = walletKey(account);
+    funds.set(wallet, (funds.get(wallet) ?? 0) + account.accountFunds);
+  }
+  return accounts.map((account) => ({
+    ...account,
+    sharedCredit: pools.get(walletKey(account))!.available,
+    sharedAccountFunds: funds.get(walletKey(account)) ?? 0,
+  }));
 }
 
 /** Monthly subscriptions cover calendar participation, independently of physical meetings.
@@ -1226,6 +1284,7 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
       const entry: Course = {
         id: d.id ?? cmd.id,
         name: d.name,
+        ...(d.languageCode !== undefined ? { languageCode: d.languageCode } : {}),
         start: d.start,
         end: d.end || null,
         timezone: d.timezone ?? "Asia/Dubai",
@@ -1253,6 +1312,7 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
             [
               "name",
               "level",
+              "languageCode",
               "color",
               "start",
               "end",
@@ -2087,17 +2147,22 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
           "Correction exceeds the remaining original allocation",
         );
       }
-      if (cmd.type === "receipt.refund")
-        for (const l of legs)
+      if (cmd.type === "receipt.refund") {
+        const accounts = balances(s, now);
+        const requested = new Map<string, number>();
+        for (const leg of legs) {
+          const key = `${leg.studentId}|${leg.currency.trim().toUpperCase()}`;
+          requested.set(key, (requested.get(key) ?? 0) + leg.amount);
+        }
+        for (const [key, amount] of requested) {
+          const [studentId, currency] = key.split("|");
           requireValue(
-            (balances(s, now).find(
-              (a) =>
-                a.courseId === l.courseId &&
-                a.studentId === l.studentId &&
-                a.currency === l.currency,
-            )?.credit ?? 0) >= l.amount,
+            (accounts.find((a) => a.studentId === studentId && a.currency === currency)
+              ?.sharedCredit ?? 0) >= amount,
             "Release the affected charge or choose an adjustment before refunding allocated money",
           );
+        }
+      }
       s.events.push({
         ...structuredClone(source),
         id: cmd.id,
@@ -2126,7 +2191,7 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
       requireValue(
         (balances(s, now).find(
           (a) => a.courseId === c.id && a.studentId === d.studentId && a.currency === d.currency,
-        )?.credit ?? 0) >= d.amount,
+        )?.sharedCredit ?? 0) >= d.amount,
         "Transfer exceeds available source credit",
       );
       s.events.push({
@@ -2291,6 +2356,10 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
 
 function validate(s: State) {
   for (const c of s.courses) {
+    requireValue(
+      c.languageCode === undefined || validCourseLanguage(c.languageCode),
+      "Choose a course language from the language list",
+    );
     requireValue(
       new Set(c.subjects.map((x) => x.id)).size === c.subjects.length &&
         new Set(c.subjects.map((x) => x.name.trim().toLowerCase())).size === c.subjects.length &&

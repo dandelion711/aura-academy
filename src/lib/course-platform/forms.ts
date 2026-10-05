@@ -3,6 +3,7 @@ export type Field = {
   label: string;
   type?:
     | "participation"
+    | "language"
     | "students"
     | "courses"
     | "allocations"
@@ -92,6 +93,7 @@ export const operations: Operation[] = [
     help: "Set up cohort details, multiple timetables, student accounts, and payments together, then review and save.",
     fields: [
       { key: "name", label: "Cohort name" },
+      { key: "languageCode", label: "Course language", type: "language" },
       { key: "start", label: "Beginning date", type: "date" },
       { key: "end", label: "Regular teaching ends", type: "date", optional: true },
       { key: "timezone", label: "Timezone" },
@@ -614,6 +616,7 @@ operations.push({
 for (const operation of operations) {
   if (operation.type === "course.edit")
     operation.fields.push(
+      { key: "languageCode", label: "Course language", type: "language", optional: true },
       { key: "level", label: "Level", optional: true },
       { key: "color", label: "Color (hex)", optional: true },
     );

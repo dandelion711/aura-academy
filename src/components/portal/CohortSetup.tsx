@@ -39,6 +39,7 @@ import {
   type SetupStudent,
 } from "@/lib/course-platform/cohort-setup";
 import { TimezoneSelect } from "./TimezoneSelect";
+import { courseLanguages, courseLanguageName } from "@/lib/course-platform/languages";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -337,6 +338,26 @@ export function CohortSetup({
                     />
                   </Field>
                 </div>
+                <Field
+                  label="Course language"
+                  hint="The language students study. It also appears in course progress and certificates."
+                >
+                  <select
+                    className={input}
+                    value={draft.languageCode}
+                    onChange={(e) => update({ languageCode: e.target.value })}
+                    required
+                  >
+                    <option value="" disabled>
+                      Choose a language
+                    </option>
+                    {courseLanguages.map(({ code, name }) => (
+                      <option key={code} value={code}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
                 <Field
                   label="Beginning date"
                   hint={
@@ -977,7 +998,10 @@ export function CohortSetup({
                             onChange={(e) => updateStudent(student.id, { amount: e.target.value })}
                           />
                         </Field>
-                        <Field label={`Discount for ${student.name} (%)`}>
+                        <Field
+                          label={`Discount for ${student.name} (%)`}
+                          hint="Applied to the student's price, or shared tuition when their price is blank."
+                        >
                           <input
                             className={input}
                             type="number"
@@ -1104,6 +1128,7 @@ export function CohortSetup({
                   <p className="text-sm text-slate-600">
                     {draft.start} → {draft.end || "Ongoing"} · {draft.timezone}
                     {draft.level ? ` · ${draft.level}` : ""}
+                    {` · ${courseLanguageName(draft.languageCode)}`}
                   </p>
                   <p className="text-sm text-slate-600">
                     {draft.endRule === "date"
