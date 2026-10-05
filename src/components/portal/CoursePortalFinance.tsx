@@ -1,8 +1,13 @@
+import {
+  tuitionCoverageRecords,
+  tuitionCoverageSummary,
+  type BillingAccount,
+  type CoverageRecord,
+} from "@/lib/tuition-coverage";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { usePortalLocation } from "@/hooks/use-portal-location";
 import { useEffect, useState } from "react";
 import { browserTimezone } from "@/lib/course-platform/timezones";
-import { dateInZone } from "@/lib/schedule";
 import { CalendarDays, WalletCards } from "lucide-react";
 import type { CoursePortalSnapshot } from "@/lib/course-platform/api";
 import { formatCourseMoney as money, localDateKey } from "@/lib/course-platform/portal-adapter";
@@ -10,17 +15,6 @@ import { AttendanceCalendar } from "./AttendanceCalendar";
 import { ExpandableDataSection } from "./ExpandableDataSection";
 
 const card = "portal-card rounded-[26px] p-5 sm:p-6";
-type BillingAccount = CoursePortalSnapshot["balances"][number];
-type CoverageRecord = {
-  key: string;
-  obligationId: string;
-  date: string;
-  startsAt: string | null;
-  status: "covered" | "partial" | "uncovered";
-  subject: string;
-  basis: string;
-  coverage: BillingAccount["coverage"][number];
-};
 const date = (intlLocale: string, value: string) =>
   new Date(`${value.slice(0, 10)}T12:00:00`).toLocaleDateString(intlLocale, {
     day: "numeric",
@@ -34,43 +28,6 @@ const time = (intlLocale: string, value: string, timezone: string) =>
     timeZone: timezone,
     timeZoneName: "short",
   });
-
-function tuitionCoverageRecords(
-  snapshot: CoursePortalSnapshot,
-  account: BillingAccount,
-  displayZone: string,
-): CoverageRecord[] {
-  const course = snapshot.state.courses.find((item) => item.id === account.courseId);
-  return account.coverage.flatMap((coverage) => {
-    const obligation = snapshot.state.obligations.find((item) => item.id === coverage.id);
-    if (!obligation) return [];
-    const sessions = obligation.sessionIds
-      .map((id) => snapshot.state.sessions.find((session) => session.id === id))
-      .filter((session) => Boolean(session));
-    const occurrences = sessions.length
-      ? sessions.map((session) => ({ date: session!.date, session: session! }))
-      : [{ date: obligation.date, session: null }];
-    const status =
-      coverage.remaining === 0 ? "covered" : coverage.paid > 0 ? "partial" : "uncovered";
-    return occurrences.map((occurrence) => {
-      const subject = occurrence.session
-        ? course?.subjects.find((item) => item.id === occurrence.session!.subjectId)?.name
-        : null;
-      return {
-        key: `${coverage.id}/${occurrence.session?.id ?? occurrence.date}`,
-        obligationId: coverage.id,
-        date: occurrence.session
-          ? dateInZone(new Date(occurrence.session.startsAt), displayZone)
-          : occurrence.date,
-        startsAt: occurrence.session?.startsAt ?? null,
-        status,
-        subject: subject ?? `${obligation.basis ?? "Lesson"} tuition`,
-        basis: obligation.basis ?? "lesson",
-        coverage,
-      };
-    });
-  });
-}
 
 function unspentAccountFunds(snapshot: CoursePortalSnapshot, account: BillingAccount) {
   if (Number.isFinite(account.accountFunds)) return account.accountFunds;
@@ -247,16 +204,12 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
       )}
       {accounts.map((account) => {
         const records = tuitionCoverageRecords(snapshot, account, displayZone);
-        const continuouslyCovered = new Set<string>();
-        for (const coverage of account.coverage) {
-          if (coverage.remaining > 0) break;
-          continuouslyCovered.add(coverage.id);
-        }
-        const lastCoveredLesson = records
-          .filter((record) => record.startsAt && continuouslyCovered.has(record.obligationId))
-          .sort((a, b) => (a.startsAt ?? a.date).localeCompare(b.startsAt ?? b.date))
-          .at(-1);
-        const coveredThrough = lastCoveredLesson?.date ?? account.paidThrough;
+        const { lastCoveredLesson, coveredThrough } = tuitionCoverageSummary(
+          snapshot,
+          account,
+          displayZone,
+          records,
+        );
         const funds = unspentAccountFunds(snapshot, account);
         return (
           <section key={account.currency} className="mb-5 space-y-5">

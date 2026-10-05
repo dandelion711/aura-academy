@@ -1,6 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { CourseBilling } from "./CoursePortalFinance";
+import { tuitionCoverageSummary } from "@/lib/tuition-coverage";
+import { browserTimezone } from "@/lib/course-platform/timezones";
 import { loadCourses } from "@/lib/course-platform/api";
 import { integrateStudent, localDateKey } from "@/lib/course-platform/portal-adapter";
 import { BillingTotals, LessonCoverageList } from "./StudentBillingDetails";
@@ -185,6 +187,20 @@ function StudentOverview({
   const nextLesson = nextScheduledLesson(data.lessons);
   const latestAnnouncement = data.announcements[0];
   const billing = data.billing;
+  const coverageAccounts = data.courses
+    ? data.courses.balances.map((account) => ({
+        id: `${account.courseId}/${account.currency}`,
+        name: data.courses!.state.courses.find((course) => course.id === account.courseId)?.name,
+        currency: account.currency,
+        paidThrough: tuitionCoverageSummary(data.courses!, account, browserTimezone())
+          .coveredThrough,
+      }))
+    : data.billings.map((account) => ({
+        id: `${account.classId}/${account.currency}`,
+        name: data.classes.find((cohort) => cohort.id === account.classId)?.name,
+        currency: account.currency,
+        paidThrough: account.paidThrough,
+      }));
   const attendance = data.attendanceRecords.some(
     (record) => record.status && Date.parse(record.startsAt) <= Date.now(),
   )
@@ -379,18 +395,31 @@ function StudentOverview({
             <WalletCards className="h-5 w-5" />
           </span>
           <div className="portal-support-copy">
-            <p className="mt-7 text-sm text-slate-500">
-              {data.courses ? tr("Your tuition accounts") : tr("Lessons covered through")}
-            </p>
-            <p className="mt-1 font-serif text-2xl text-slate-900">
-              {data.courses
-                ? count("accounts", data.courses.balances.length)
-                : data.billings.length > 1
-                  ? count("accounts", data.billings.length)
-                  : billing?.paidThrough
-                    ? formatDate(intlLocale, billing.paidThrough, { month: "long", day: "numeric" })
-                    : tr("Not set")}
-            </p>
+            <p className="mt-7 text-sm text-slate-500">{tr("Lessons covered through")}</p>
+            <div className="mt-1 space-y-3">
+              {coverageAccounts.length ? (
+                coverageAccounts.map((account) => (
+                  <div key={account.id}>
+                    {coverageAccounts.length > 1 && (
+                      <p className="text-xs text-slate-500">
+                        {account.name} · {account.currency}
+                      </p>
+                    )}
+                    <p className="font-serif text-2xl text-slate-900">
+                      {account.paidThrough
+                        ? formatDate(intlLocale, account.paidThrough, {
+                            month: "long",
+                            day: "numeric",
+                            year: "numeric",
+                          })
+                        : tr("Not covered yet")}
+                    </p>
+                  </div>
+                ))
+              ) : (
+                <p className="font-serif text-2xl text-slate-900">{tr("Not covered yet")}</p>
+              )}
+            </div>
             <p className="mt-4 text-xs text-slate-400">
               {data.courses
                 ? tr("View balances, covered tuition, and payment history")
