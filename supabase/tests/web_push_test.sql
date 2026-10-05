@@ -9,7 +9,15 @@ select public.register_web_push('a7100000-0000-4000-8000-000000000001','https://
 select public.register_web_push('a7100000-0000-4000-8000-000000000001','https://fcm.googleapis.com/fcm/send/push-one',repeat('B',87),repeat('A',22),'ru');
 select is((select count(*) from public.web_push_subscriptions),1::bigint,'Registration is idempotent');
 select is((select locale from public.web_push_subscriptions),'ru','Preferences update on the owned device');
-select ok(public.claim_web_push_test('https://fcm.googleapis.com/fcm/send/push-one'),'Owners may schedule a device test');
+select ok(not public.claim_web_push_test('https://fcm.googleapis.com/fcm/send/push-one'),'Students cannot schedule device tests');
+reset role;
+update public.profiles set role='admin' where id='a7100000-0000-4000-8000-000000000001';
+set local role authenticated;
+select ok(not public.claim_web_push_test('https://fcm.googleapis.com/fcm/send/push-one'),'Administrators cannot schedule device tests');
+reset role;
+update public.profiles set role='teacher' where id='a7100000-0000-4000-8000-000000000001';
+set local role authenticated;
+select ok(public.claim_web_push_test('https://fcm.googleapis.com/fcm/send/push-one'),'Teachers may schedule a test on their own device');
 select ok(not public.claim_web_push_test('https://fcm.googleapis.com/fcm/send/push-one'),'Repeated tests are rate limited');
 
 select throws_ok($$select public.register_web_push('a7100000-0000-4000-8000-000000000002','https://fcm.googleapis.com/fcm/send/mismatch',repeat('B',87),repeat('A',22),'en')$$,'P0001','An active account is required','Stale browser work cannot register another account');

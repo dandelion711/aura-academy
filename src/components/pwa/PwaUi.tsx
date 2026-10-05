@@ -283,7 +283,7 @@ export function PwaUi() {
                     )}
                   </Button>
                 )}
-                {pwa.pushEnabled && user && !demoMode && (
+                {pwa.pushEnabled && user?.role === "teacher" && !demoMode && (
                   <div className="space-y-2">
                     <Button
                       variant="outline"

@@ -31,7 +31,7 @@ function fixture() {
   const sends = [],
     tasks = [];
   const endpoint = "https://web.push.apple.com/test-device";
-  const state = { accepted: true, owner: "account", status: "active" };
+  const state = { accepted: true, owner: "account", status: "active", role: "teacher" };
   const admin = {
     auth: {
       getUser: async (token) =>
@@ -54,7 +54,7 @@ function fixture() {
         maybeSingle: async () => ({
           data:
             table === "profiles"
-              ? { status: state.status }
+              ? { status: state.status, role: state.role }
               : state.owner === filters.user_id && filters.endpoint === endpoint
                 ? {
                     endpoint,
@@ -160,6 +160,22 @@ test("pausing an account during the delay cancels delivery", async () => {
   const f = fixture();
   await f.request();
   f.state.status = "paused";
+  await f.advance();
+  assert.equal(f.sends.length, 0);
+});
+
+test("students and administrators cannot queue device tests", async () => {
+  for (const role of ["student", "admin"]) {
+    const f = fixture();
+    f.state.role = role;
+    assert.equal((await f.request()).status, 403);
+    assert.equal(f.tasks.length, 0);
+  }
+});
+test("losing the teacher role during the delay cancels delivery", async () => {
+  const f = fixture();
+  await f.request();
+  f.state.role = "student";
   await f.advance();
   assert.equal(f.sends.length, 0);
 });

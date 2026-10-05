@@ -13,7 +13,7 @@ const vapid = readFileSync(".env.local", "utf8").match(/^VITE_WEB_PUSH_PUBLIC_KE
 assert.ok(vapid, "Test the configured device-notification path");
 const profile = {
   id: "10000000-0000-4000-8000-000000000009",
-  role: "student",
+  role: process.env.AURA_TEST_ROLE || "student",
   full_name: "PWA Test Student",
   email: "pwa@example.invalid",
   status: "active",
@@ -257,9 +257,14 @@ try {
     .getByRole("button", { name: /App settings/ })
     .click();
   await page.getByText("Notification permission is allowed on this device.").waitFor();
-  await page.getByRole("button", { name: "Test push in 20 seconds", exact: true }).click();
-  await page.getByRole("button", { name: "Test notification scheduled", exact: true }).waitFor();
-  await page.getByText(/A test notification will be sent in 20 seconds/).waitFor();
+  const testButton = page.getByRole("button", { name: "Test push in 20 seconds", exact: true });
+  if (profile.role === "teacher") {
+    await testButton.click();
+    await page.getByRole("button", { name: "Test notification scheduled", exact: true }).waitFor();
+    await page.getByText(/A test notification will be sent in 20 seconds/).waitFor();
+  } else {
+    assert.equal(await testButton.count(), 0, "Only teachers see the device test button");
+  }
   await page.getByRole("button", { name: "Disable on this device", exact: true }).click();
   await page.getByRole("button", { name: "Enable on this device", exact: true }).waitFor();
   assert.equal(

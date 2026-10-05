@@ -38,6 +38,12 @@ Deno.serve(async (request) => {
     if (authError || !identity.user) {
       return reply({ error: "Sign in first" }, 401);
     }
+    const { data: caller, error: callerError } = await admin.from("profiles")
+      .select("status,role").eq("id", identity.user.id).maybeSingle();
+    if (callerError) throw callerError;
+    if (caller?.status !== "active" || caller.role !== "teacher") {
+      return reply({ error: "Only active teachers may test device notifications" }, 403);
+    }
     const body = await request.json();
     if (
       typeof body.endpoint !== "string" || body.endpoint.length > 2048 ||
@@ -93,13 +99,13 @@ Deno.serve(async (request) => {
             "id,endpoint,p256dh,auth,locale",
           ).eq("user_id", accountId).eq("endpoint", body.endpoint)
             .maybeSingle(),
-          admin.from("profiles").select("status").eq("id", accountId)
+          admin.from("profiles").select("status,role").eq("id", accountId)
             .maybeSingle(),
         ]);
         if (deviceError || profileError) {
           throw new Error("Device lookup failed");
         }
-        if (!device || profile?.status !== "active") return;
+        if (!device || profile?.status !== "active" || profile.role !== "teacher") return;
         webPush.setVapidDetails(
           configuration.subject!,
           configuration.publicKey!,
