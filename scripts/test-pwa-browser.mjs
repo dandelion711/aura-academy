@@ -86,12 +86,35 @@ try {
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  // Seed a genuine earlier cache before the current worker creates its cache.
+  await page.goto(`${origin}/offline.html`);
+  await page.evaluate(async () => {
+    const cache = await caches.open("aura-public-prior-regression");
+    await cache.put(
+      "/manifest.webmanifest",
+      new Response(JSON.stringify({ name: "Obsolete cached manifest" }), {
+        headers: { "Content-Type": "application/manifest+json" },
+      }),
+    );
+    await cache.put(
+      "/assets/retained-regression.js",
+      new Response("/* earlier-release chunk */", {
+        headers: { "Content-Type": "application/javascript" },
+      }),
+    );
+  });
   await page.goto(`${origin}/portal`);
   await page.getByRole("button", { name: "Your account" }).waitFor();
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
   await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+  const cachedRelease = await page.evaluate(async () => ({
+    manifest: await (await fetch("/manifest.webmanifest")).json(),
+    retained: await (await fetch("/assets/retained-regression.js")).text(),
+  }));
+  assert.equal(cachedRelease.manifest.name, "Aura Academy");
+  assert.equal(cachedRelease.retained, "/* earlier-release chunk */");
   const manifestResponse = await context.request.get(`${origin}/manifest.webmanifest`);
   assert.equal(manifestResponse.status(), 200);
   assert.match(manifestResponse.headers()["content-type"], /json|manifest/);

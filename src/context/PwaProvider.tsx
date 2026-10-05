@@ -49,22 +49,24 @@ export function PwaProvider({ children }: { children: ReactNode }) {
   const [notificationLink, setNotificationLink] = useState<string | null>(null);
   const [pushEnabled, setPushEnabled] = useState(false);
   const [pushConfigurationLoaded, setPushConfigurationLoaded] = useState(Boolean(pushPublicKey));
+  const [configuredPushKey, setConfiguredPushKey] = useState(pushPublicKey);
   const [pushVersion, setPushVersion] = useState(0);
   const acceptedUpdate = useRef(false);
   const installedMode = useRef(false);
 
   useEffect(() => {
+    if (!online || configuredPushKey) return;
     let disposed = false;
     void loadPushPublicKey().finally(() => {
       if (!disposed) {
         setPushConfigurationLoaded(true);
-        setPushVersion((value) => value + 1);
+        setConfiguredPushKey(pushPublicKey);
       }
     });
     return () => {
       disposed = true;
     };
-  }, [online]);
+  }, [online, configuredPushKey]);
 
   useEffect(() => {
     // Account forms belong to the current account, including across other-tab logout.
@@ -259,6 +261,7 @@ export function PwaProvider({ children }: { children: ReactNode }) {
     online,
     pushVersion,
     pushConfigurationLoaded,
+    configuredPushKey,
   ]);
 
   useEffect(() => {

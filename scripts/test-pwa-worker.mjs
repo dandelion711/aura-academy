@@ -1,0 +1,165 @@
+// Exercise the actual worker fetch handler with isolated network/storage adapters.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { runInNewContext } from "node:vm";
+
+const origin = "https://pwa-test.invalid";
+const source = readFileSync("scripts/pwa/service-worker.js", "utf8")
+  .replace("__AURA_VERSION__", '"current"')
+  .replace("__AURA_DEVELOPMENT__", "false")
+  .replace("__AURA_ASSETS__", '["/assets/current.js"]');
+
+function deferred() {
+  let resolve;
+  const promise = new Promise((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+function fixture({ putGate, putError, readError } = {}) {
+  const entries = new Map();
+  const calls = [];
+  const handlers = {};
+  const response = (body) => {
+    const result = new Response(body);
+    Object.defineProperty(result, "type", { value: "basic" });
+    return result;
+  };
+  const caches = {
+    keys: async () => [...entries.keys()],
+    match: async (request, { cacheName }) => {
+      calls.push({ type: "match", cacheName });
+      if (readError) throw new Error("Storage unavailable");
+      return entries.get(cacheName)?.get(new URL(request.url).pathname)?.clone();
+    },
+    open: async (cacheName) => ({
+      put: async (request, value) => {
+        calls.push({ type: "put", cacheName, path: new URL(request.url).pathname });
+        if (putGate) await putGate;
+        if (putError) throw new Error("Quota exceeded");
+        const values = entries.get(cacheName) || new Map();
+        values.set(new URL(request.url).pathname, value);
+        entries.set(cacheName, values);
+      },
+    }),
+  };
+  runInNewContext(source, {
+    self: {
+      location: { origin },
+      addEventListener: (type, handler) => {
+        handlers[type] = handler;
+      },
+    },
+    caches,
+    fetch: async (request) => {
+      calls.push({ type: "fetch", path: new URL(request.url).pathname });
+      return response("network");
+    },
+    URL,
+    Response,
+  });
+  return {
+    calls,
+    seed: (name, path, body) => {
+      const values = entries.get(name) || new Map();
+      values.set(path, response(body));
+      entries.set(name, values);
+    },
+    request: (path, options) => {
+      let responsePromise;
+      let background;
+      handlers.fetch({
+        request: new Request(origin + path, options),
+        respondWith: (value) => {
+          responsePromise = value;
+        },
+        waitUntil: (value) => {
+          background = value;
+        },
+      });
+      return { response: responsePromise, background };
+    },
+  };
+}
+
+test("network assets reach the page while their cache write remains pending", async () => {
+  const gate = deferred();
+  const f = fixture({ putGate: gate.promise });
+  const request = f.request("/assets/current.js");
+  assert.ok(request.background, "Background lifetime is registered during event dispatch");
+  assert.equal(await (await request.response).text(), "network");
+  let complete = false;
+  void request.background.then(() => {
+    complete = true;
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(complete, false);
+  gate.resolve();
+  await request.background;
+  assert.equal(await (await f.request("/assets/current.js").response).text(), "network");
+  assert.equal(f.calls.filter((call) => call.type === "fetch").length, 1);
+});
+
+test("failed cache reads or writes cannot discard successful network assets", async () => {
+  for (const options of [{ putError: true }, { readError: true }]) {
+    const f = fixture(options);
+    const request = f.request("/assets/current.js");
+    assert.equal(await (await request.response).text(), "network");
+    await request.background;
+  }
+});
+
+test("retained chunks load from Aura caches without a network request", async () => {
+  const f = fixture();
+  f.seed("unrelated-cache", "/assets/old.js", "unrelated");
+  f.seed("aura-public-prior", "/assets/old.js", "retained");
+  f.seed("aura-public-current", "/assets/current.js", "current");
+  assert.equal(await (await f.request("/assets/old.js").response).text(), "retained");
+  assert.equal(
+    f.calls.some((call) => call.type === "fetch"),
+    false,
+  );
+  assert.equal(
+    f.calls.some((call) => call.cacheName === "unrelated-cache"),
+    false,
+  );
+});
+
+test("fixed-name manifest and icons are resolved only from the current release", async () => {
+  const f = fixture();
+  for (const path of ["/manifest.webmanifest", "/pwa/icon-192.png"]) {
+    f.seed("aura-public-prior", path, "stale");
+    f.seed("aura-public-current", path, "current");
+    assert.equal(await (await f.request(path).response).text(), "current");
+  }
+  const missing = fixture();
+  missing.seed("aura-public-prior", "/manifest.webmanifest", "stale");
+  const request = missing.request("/manifest.webmanifest");
+  assert.equal(await (await request.response).text(), "network");
+  await request.background;
+});
+
+test("unknown generated assets may be fetched but never added to storage", async () => {
+  const f = fixture();
+  const request = f.request("/assets/unknown.js");
+  assert.equal(await (await request.response).text(), "network");
+  await request.background;
+  assert.equal(
+    f.calls.some((call) => call.type === "put"),
+    false,
+  );
+});
+
+test("private, authenticated, query-bearing and non-GET requests bypass asset caching", () => {
+  const f = fixture();
+  for (const [path, options] of [
+    ["/portal"],
+    ["/rest/v1/profiles"],
+    ["/assets/current.js?token=private"],
+    ["/assets/current.js", { headers: { Authorization: "Bearer private" } }],
+    ["/assets/current.js", { method: "POST" }],
+  ])
+    assert.equal(f.request(path, options).response, undefined);
+  assert.equal(f.calls.length, 0);
+});

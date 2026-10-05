@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "test": "node --experimental-strip-types --test src/lib/pwa.test.ts src/lib/pwa-install.test.ts src/lib/auth-session.test.ts src/lib/authenticated-read.test.ts src/lib/refresh-queue.test.ts src/lib/request-error.test.ts src/lib/billing.test.ts src/lib/notification-schema.test.ts src/lib/schedule.test.ts src/lib/student-performance.test.ts src/lib/student-overview.test.ts src/lib/performance.test.ts src/lib/pagination.test.ts src/lib/course-platform/*.test.ts src/lib/certificates/*.test.ts src/i18n/*.test.ts",
+    "test": "node --experimental-strip-types --test src/lib/pwa.test.ts src/lib/pwa-install.test.ts src/lib/auth-session.test.ts src/lib/authenticated-read.test.ts src/lib/refresh-queue.test.ts src/lib/request-error.test.ts src/lib/billing.test.ts src/lib/notification-schema.test.ts src/lib/schedule.test.ts src/lib/student-performance.test.ts src/lib/student-overview.test.ts src/lib/performance.test.ts src/lib/pagination.test.ts src/lib/course-platform/*.test.ts src/lib/certificates/*.test.ts src/i18n/*.test.ts scripts/test-pwa-worker.mjs",
     "test:auth:browser": "node scripts/test-auth-browser.mjs",
     "test:db": "node scripts/test-database.mjs",
     "test:course": "node --experimental-strip-types --test src/lib/course-platform/*.test.ts",
@@ -28,8 +28,10 @@
     "start:yandex": "node .output/server/index.mjs",
     "deploy:yandex": "node scripts/deploy-yandex.mjs",
     "test:pwa:browser": "node scripts/test-pwa-browser.mjs",
+    "test:pwa:startup": "node scripts/test-pwa-startup.mjs",
     "test:pwa:experience": "node scripts/test-pwa-experience.mjs",
     "pwa:keys": "node scripts/pwa/generate-keys.mjs",
+    "test:pwa:worker": "node --test scripts/test-pwa-worker.mjs",
     "test:pwa:push": "node --test scripts/test-web-push-client.mjs"
   },
   "dependencies": {

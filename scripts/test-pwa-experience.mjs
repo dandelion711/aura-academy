@@ -93,9 +93,19 @@ try {
   ]) {
     const context = await browser.newContext({ viewport });
     const page = await context.newPage();
+    const startupRequests = [];
+    page.on("request", (request) => startupRequests.push(request.url()));
     await page.goto(`${origin}/login`);
     await page.waitForFunction(() =>
       document.documentElement.style.getPropertyValue("--visual-viewport-height"),
+    );
+    assert.ok(
+      !startupRequests.some((url) =>
+        /PwaSettingsDialog|AccountSettingsDialog|InstallInvitation|NotificationInvitation/.test(
+          url,
+        ),
+      ),
+      "Signed-out startup does not download optional PWA interfaces",
     );
     assert.equal(await page.getByRole("button", { name: "Settings", exact: true }).count(), 0);
     const bounds = await page.evaluate(() => {
@@ -143,12 +153,16 @@ try {
     await page.getByRole("button", { name: "Sign in securely" }).click();
     await page.getByRole("button", { name: "Your account" }).waitFor();
   };
-  for (const viewport of [
-    { width: 1440, height: 900 },
-    { width: 390, height: 844 },
-    { width: 844, height: 390 },
+  for (const { viewport, deviceScaleFactor, imageWidth } of [
+    { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, imageWidth: 432 },
+    { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, imageWidth: 864 },
+    { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, imageWidth: 1296 },
   ]) {
-    const installContext = await browser.newContext({ viewport, reducedMotion: "reduce" });
+    const installContext = await browser.newContext({
+      viewport,
+      deviceScaleFactor,
+      reducedMotion: "reduce",
+    });
     await fakeAccount(installContext);
     const installPage = await installContext.newPage();
     await signIn(installPage);
@@ -160,6 +174,11 @@ try {
       const image = document.querySelector(".pwa-install-invite img");
       return image?.complete && image.naturalWidth > 0;
     });
+    assert.match(
+      await installation.locator("img").evaluate((el) => el.currentSrc),
+      new RegExp(`mascot-home-screen-${imageWidth}.*\\.webp`),
+      `A ${deviceScaleFactor}× viewport selects the appropriate responsive invitation image`,
+    );
     assert.ok(
       await installation.evaluate((el) => {
         const card = el.getBoundingClientRect();
@@ -274,6 +293,10 @@ try {
     reducedMotion: "reduce",
     serviceWorkers: "allow",
   });
+  let registrationWrites = 0;
+  context.on("request", (request) => {
+    if (request.url().includes("/rpc/register_web_push")) registrationWrites++;
+  });
   await fakeAccount(context);
   await context.addInitScript((key) => {
     Object.defineProperty(navigator, "standalone", { value: true, configurable: true });
@@ -372,6 +395,18 @@ try {
   await invite.waitFor({ state: "hidden" });
   assert.equal(await page.evaluate(() => window.subscribeCalls), 1);
   assert.equal(await page.evaluate(() => localStorage.getItem("aura-push-owner")), user.id);
+  // Let the explicit opt-in reconciliation finish before measuring a reconnect.
+  await page.waitForTimeout(300);
+  const writesBeforeReconnect = registrationWrites;
+  await context.setOffline(true);
+  await page.getByText("You’re offline. Changes need a connection.").waitFor();
+  await context.setOffline(false);
+  await page.waitForTimeout(500);
+  assert.equal(
+    registrationWrites - writesBeforeReconnect,
+    1,
+    "One reconnect writes one subscription registration",
+  );
   await page.getByRole("button", { name: "Your account" }).click();
   assert.equal(await page.getByRole("menuitem", { name: "App settings", exact: true }).count(), 0);
   await page.getByRole("menuitem", { name: "Settings", exact: true }).click();

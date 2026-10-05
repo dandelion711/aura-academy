@@ -45,9 +45,12 @@ function fixture(source = code) {
     discoveredKey: publicKey,
     discoveryFailure: false,
   };
-  function device(applicationServerKey = raw.buffer) {
+  function device(
+    applicationServerKey = raw.buffer,
+    endpoint = "https://fcm.googleapis.com/fcm/send/test-device",
+  ) {
     const instance = {
-      endpoint: "https://fcm.googleapis.com/fcm/send/test-device",
+      endpoint,
       options: { applicationServerKey },
       toJSON: () => ({ keys: { p256dh: "B".repeat(87), auth: "A".repeat(22) } }),
       unsubscribe: async () => {
@@ -113,8 +116,8 @@ function fixture(source = code) {
     calls,
     state,
     navigator,
-    setDevice: (key) => {
-      subscription = device(key);
+    setDevice: (key, endpoint) => {
+      subscription = device(key, endpoint);
     },
     hasDevice: () => Boolean(subscription),
   };
@@ -234,4 +237,86 @@ test("the test button schedules only the current browser device", async () => {
   await f.client.schedulePushTest(f.registration);
   const request = f.calls.find((c) => c.name === "web-push-test");
   assert.equal(request.input.body.endpoint, "https://fcm.googleapis.com/fcm/send/test-device");
+});
+
+test("overlapping identical reconciliation shares one write, including retry after failure", async () => {
+  const f = fixture();
+  await f.client.enablePush(f.registration, "student-one", "en");
+  f.calls.length = 0;
+  let release;
+  f.state.registerGate = new Promise((resolve) => {
+    release = resolve;
+  });
+  const first = f.client.syncPushSubscription(f.registration, "student-one", "en");
+  const second = f.client.syncPushSubscription(f.registration, "student-one", "en");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(f.calls.filter((call) => call.name === "register_web_push").length, 1);
+  f.state.failure = true;
+  release();
+  await assert.rejects(first, /could not be enabled/);
+  await assert.rejects(second, /could not be enabled/);
+  f.state.failure = false;
+  f.state.registerGate = null;
+  assert.equal(await f.client.syncPushSubscription(f.registration, "student-one", "en"), true);
+  assert.equal(f.calls.filter((call) => call.name === "register_web_push").length, 2);
+});
+
+test("locale changes and explicit actions are not coalesced with an older reconciliation", async () => {
+  const f = fixture();
+  await f.client.enablePush(f.registration, "student-one", "en");
+  f.calls.length = 0;
+  const english = f.client.syncPushSubscription(f.registration, "student-one", "en");
+  const russian = f.client.syncPushSubscription(f.registration, "student-one", "ru");
+  await Promise.all([english, russian]);
+  assert.deepEqual(
+    f.calls.filter((call) => call.name === "register_web_push").map((call) => call.input.p_locale),
+    ["en", "ru"],
+  );
+  const before = f.client.syncPushSubscription(f.registration, "student-one", "en");
+  const disable = f.client.disablePush(f.registration);
+  const after = f.client.syncPushSubscription(f.registration, "student-one", "en");
+  assert.equal(await before, true);
+  await disable;
+  assert.equal(await after, false);
+  assert.equal(f.hasDevice(), false);
+});
+
+test("an intervening locale reconciliation preserves the final requested language", async () => {
+  const f = fixture();
+  await f.client.enablePush(f.registration, "student-one", "en");
+  f.calls.length = 0;
+  await Promise.all([
+    f.client.syncPushSubscription(f.registration, "student-one", "en"),
+    f.client.syncPushSubscription(f.registration, "student-one", "ru"),
+    f.client.syncPushSubscription(f.registration, "student-one", "en"),
+  ]);
+  assert.deepEqual(
+    f.calls.filter((call) => call.name === "register_web_push").map((call) => call.input.p_locale),
+    ["en", "ru", "en"],
+  );
+});
+
+test("browser endpoint replacement cannot share registration for the old device", async () => {
+  const f = fixture();
+  await f.client.enablePush(f.registration, "student-one", "en");
+  f.calls.length = 0;
+  let release;
+  f.state.registerGate = new Promise((resolve) => {
+    release = resolve;
+  });
+  const oldDevice = f.client.syncPushSubscription(f.registration, "student-one", "en");
+  await new Promise((resolve) => setImmediate(resolve));
+  f.setDevice(raw.buffer, "https://fcm.googleapis.com/fcm/send/replacement-device");
+  const newDevice = f.client.syncPushSubscription(f.registration, "student-one", "en");
+  release();
+  await Promise.all([oldDevice, newDevice]);
+  assert.deepEqual(
+    f.calls
+      .filter((call) => call.name === "register_web_push")
+      .map((call) => call.input.p_endpoint),
+    [
+      "https://fcm.googleapis.com/fcm/send/test-device",
+      "https://fcm.googleapis.com/fcm/send/replacement-device",
+    ],
+  );
 });

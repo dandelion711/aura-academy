@@ -1,5 +1,7 @@
 import { useEffect, useId, useState } from "react";
-import homeScreenMascot from "@/assets/mascot-home-screen.png";
+import homeScreenMascot from "@/assets/mascot-home-screen-432.webp";
+import homeScreenMascot2x from "@/assets/mascot-home-screen-864.webp";
+import homeScreenMascot3x from "@/assets/mascot-home-screen-1296.webp";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { Button } from "@/components/ui/button";
 
@@ -60,10 +62,13 @@ export function InstallInvitation({
     >
       <img
         src={homeScreenMascot}
+        srcSet={`${homeScreenMascot} 432w, ${homeScreenMascot2x} 864w, ${homeScreenMascot3x} 1296w`}
+        sizes="(max-width: 464px) calc(100vw - 2rem - env(safe-area-inset-left) - env(safe-area-inset-right)), 27rem"
+        decoding="async"
         alt=""
         aria-hidden="true"
-        width={1774}
-        height={887}
+        width={432}
+        height={144}
         className="pwa-install-invite-image pointer-events-none select-none"
       />
       <div className="pwa-install-invite-content">

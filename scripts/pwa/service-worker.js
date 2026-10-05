@@ -83,20 +83,43 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (url.search || request.headers.has("authorization")) return;
-  if (!ASSETS.has(url.pathname) && !CORE.includes(url.pathname)) return;
-  event.respondWith(
-    (async () => {
-      const cached = await caches.match(request);
-      if (cached) return cached;
-      const response = await fetch(request);
-      if (response.ok && response.type === "basic") {
-        const cache = await caches.open(CACHE);
-        await cache.put(request, response.clone()).catch(() => {});
-      }
-      return response;
-    })(),
-  );
+  const core = CORE.includes(url.pathname);
+  const currentAsset = ASSETS.has(url.pathname);
+  const generatedAsset = /^\/assets\/[^/]+\.(?:js|css|woff2?)$/.test(url.pathname);
+  if (!core && !currentAsset && !generatedAsset) return;
+  let cacheWrite = Promise.resolve();
+  const responsePromise = (async () => {
+    // Fixed-name resources belong to this release; immutable chunks may be
+    // reused from retained releases by tabs still running their old code.
+    const cached = await matchPublicAsset(request, !core).catch(() => undefined);
+    if (cached) return cached;
+    const response = await fetch(request);
+    if ((core || currentAsset) && response.ok && response.type === "basic") {
+      const copy = response.clone();
+      cacheWrite = caches
+        .open(CACHE)
+        .then((cache) => cache.put(request, copy))
+        .catch(() => {});
+    }
+    return response;
+  })();
+  event.respondWith(responsePromise);
+  // Register during dispatch, then keep the worker alive for the write without
+  // making the page wait for storage or turning storage errors into fetch errors.
+  event.waitUntil(responsePromise.then(() => cacheWrite).catch(() => {}));
 });
+
+async function matchPublicAsset(request, includeRetained) {
+  const current = await caches.match(request, { cacheName: CACHE });
+  if (current || !includeRetained) return current;
+  const retained = (await caches.keys())
+    .filter((key) => key.startsWith("aura-public-") && key !== CACHE)
+    .reverse();
+  for (const cacheName of retained) {
+    const cached = await caches.match(request, { cacheName });
+    if (cached) return cached;
+  }
+}
 
 self.addEventListener("push", (event) => {
   let payload = {};

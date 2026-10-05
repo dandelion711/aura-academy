@@ -159,6 +159,14 @@ async function removePush(registration?: ServiceWorkerRegistration) {
 // Serialize reconciliation, account switching and user actions within this tab.
 // Cross-tab ownership is also checked by the authenticated registration RPC.
 let pending: Promise<unknown> = Promise.resolve();
+let actionVersion = 0;
+type Reconciliation = {
+  registration: ServiceWorkerRegistration;
+  key: string;
+  subscription: Promise<PushSubscription | null>;
+  result: Promise<boolean>;
+};
+let lastReconciliation: Reconciliation | undefined;
 function serialize<T>(operation: () => Promise<T>): Promise<T> {
   const result = pending.then(operation, operation);
   pending = result.catch(() => {});
@@ -169,15 +177,43 @@ export function syncPushSubscription(
   userId: string,
   locale: Locale,
 ) {
-  return serialize(() => syncSubscription(registration, userId, locale));
+  const key = JSON.stringify([userId, locale, pushPublicKey, navigator.onLine, actionVersion]);
+  const previous = lastReconciliation;
+  const subscription = registration.pushManager.getSubscription();
+  // Its error is handled by the queued operation, which may still be waiting
+  // for an earlier network write when this browser lookup settles.
+  void subscription.catch(() => {});
+  // Reserve the queue position immediately so logout/account actions cannot
+  // overtake this request while its browser subscription lookup is pending.
+  const result = serialize(async () => {
+    const device = await subscription;
+    if (
+      previous?.registration === registration &&
+      previous.key === key &&
+      (await previous.subscription)?.endpoint === device?.endpoint
+    )
+      return previous.result;
+    return syncSubscription(registration, userId, locale);
+  });
+  // Only consecutive identical requests can share work: intervening locale,
+  // account or explicit device actions must retain their position in the queue.
+  const current = { registration, key, subscription, result };
+  lastReconciliation = current;
+  const cleanup = () => {
+    if (lastReconciliation === current) lastReconciliation = undefined;
+  };
+  void result.then(cleanup, cleanup);
+  return result;
 }
 export function enablePush(
   registration: ServiceWorkerRegistration,
   userId: string,
   locale: Locale,
 ) {
+  actionVersion++;
   return serialize(() => subscribePush(registration, userId, locale));
 }
 export function disablePush(registration?: ServiceWorkerRegistration) {
+  actionVersion++;
   return serialize(() => removePush(registration));
 }

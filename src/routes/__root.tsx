@@ -6,6 +6,7 @@ import { AuthProvider } from "@/context/AuthProvider";
 import { PwaProvider } from "@/context/PwaProvider";
 import { PwaUi } from "@/components/pwa/PwaUi";
 import auraUniversityIcon from "@/assets/aura-university-icon.png";
+import { startupStyles } from "@/lib/startup-styles";
 
 import appCss from "../styles.css?url";
 
@@ -100,6 +101,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en-GB">
       <head>
+        <style>{startupStyles}</style>
         <HeadContent />
       </head>
       <body>

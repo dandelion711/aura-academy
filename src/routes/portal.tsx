@@ -1,11 +1,19 @@
 import { PortalLanguageScope } from "@/i18n/PortalI18n";
 import { NotificationProvider } from "@/context/NotificationProvider";
 import type { PortalLocation } from "@/lib/notifications";
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useAuth } from "@/context/AuthProvider";
-import { StudentPortal } from "@/components/portal/StudentPortal";
-import { StaffPortal } from "@/components/portal/StaffPortal";
+import { PortalStartup } from "@/components/pwa/PortalStartup";
+import { useI18n } from "@/i18n/I18nProvider";
+
+// Paint the startup screen and restore the account before loading its dashboard.
+const StudentPortal = lazy(() =>
+  import("@/components/portal/StudentPortal").then((module) => ({ default: module.StudentPortal })),
+);
+const StaffPortal = lazy(() =>
+  import("@/components/portal/StaffPortal").then((module) => ({ default: module.StaffPortal })),
+);
 
 export const Route = createFileRoute("/portal")({
   validateSearch: (search: Record<string, unknown>): PortalLocation => {
@@ -39,23 +47,27 @@ export const Route = createFileRoute("/portal")({
 function PortalPage() {
   const navigate = useNavigate();
   const { user, loading } = useAuth();
+  const { locale } = useI18n();
+  const startup = (
+    <PortalStartup
+      label={locale === "ru" ? "Открываем учебный центр…" : "Opening your learning center…"}
+    />
+  );
 
   useEffect(() => {
     if (!loading && !user) void navigate({ to: "/login" });
   }, [loading, navigate, user]);
 
   if (loading || !user) {
-    return (
-      <div className="portal-surface flex min-h-screen items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-sky-700" />
-      </div>
-    );
+    return startup;
   }
 
   return (
     <PortalLanguageScope enabled={user.role === "student" || user.role === "teacher"}>
       <NotificationProvider key={`${user.id}:${user.role}`}>
-        {user.role === "student" ? <StudentPortal /> : <StaffPortal />}
+        <Suspense fallback={startup}>
+          {user.role === "student" ? <StudentPortal /> : <StaffPortal />}
+        </Suspense>
       </NotificationProvider>
     </PortalLanguageScope>
   );

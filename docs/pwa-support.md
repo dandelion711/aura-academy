@@ -32,6 +32,9 @@ requires installing the secure app and choosing **Yes**.
   English and Russian copy follow the existing language preference.
 - The service worker is shared by Cloudflare and Yandex builds. Production caches
   the offline screen, icons, manifest, and visited build-generated JS/CSS/font files.
+  Fixed-name resources come from the active release. Previously visited immutable
+  chunks can be read from retained Aura caches, while new cache writes run in the
+  background without delaying the page's network responses.
   Secure local development uses the same push handlers without intercepting requests,
   caching HMR modules or offering an offline replica of Vite.
 - A connection notice in the open app and a self-contained offline recovery screen
@@ -44,6 +47,12 @@ requires installing the secure app and choosing **Yes**.
   session does not reload the app. Browser tabs retain **Review update → Update and
   reload**. Other tabs are not forcibly reloaded.
   Two previous public-asset caches are retained for existing tabs.
+- Settings, account forms, and invitation interfaces load when needed. Dismissed
+  invitations do not load their interface chunks. The Home Screen invitation uses
+  responsive WebP images for 1×, 2×, and 3× displays.
+- Public push-key discovery retries while online until the key is available.
+  An unchanged subscription registers once per reconnect; overlapping identical
+  reconciliation shares a pending operation, and failed writes remain retryable.
 - Safe-area padding, dynamic viewport sizing, virtual-keyboard-aware dialogs, and
   16px mobile form controls to avoid Safari's automatic input zoom. User zoom stays
   enabled. New actions have at least 44px touch targets and accessible labels.
@@ -259,6 +268,7 @@ push-provider access, and operating-system delivery policies.
 ```sh
 npm test
 npm run test:pwa:push
+npm run test:pwa:worker
 npx tsc --noEmit
 npm run test:db -- supabase/tests/web_push_test.sql
 npm run build:yandex
