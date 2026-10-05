@@ -1249,6 +1249,14 @@ body {
   overflow-x: clip;
   overscroll-behavior-y: auto;
 }
+
+/* Radix locks scrolling with overflow: hidden. On body that creates a new
+   scroll container and pulls the sticky toolbar above the viewport. Clip
+   keeps the document as the sticky ancestor; Radix still blocks scroll input. */
+body[data-scroll-locked]:has(.learning-workspace) {
+  overflow: clip !important;
+}
+
 html:has(.pwa-login-page),
 body:has(.pwa-login-page) {
   background-color: #eef4f2;
