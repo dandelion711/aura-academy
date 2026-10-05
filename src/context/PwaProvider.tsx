@@ -2,7 +2,12 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { useAuth } from "./AuthProvider";
 import { useI18n } from "@/i18n/I18nProvider";
 import { isAppleMobile, notificationPath, type InstallPromptEvent } from "@/lib/pwa";
-import { disablePush, syncPushSubscription } from "@/lib/web-push";
+import {
+  disablePush,
+  loadPushPublicKey,
+  pushPublicKey,
+  syncPushSubscription,
+} from "@/lib/web-push";
 
 type PwaContextValue = {
   online: boolean;
@@ -21,6 +26,7 @@ type PwaContextValue = {
   notificationLink: string | null;
   clearNotificationLink: () => void;
   pushEnabled: boolean;
+  pushConfigurationLoaded: boolean;
   refreshPush: () => void;
 };
 const Context = createContext<PwaContextValue | null>(null);
@@ -42,8 +48,22 @@ export function PwaProvider({ children }: { children: ReactNode }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [notificationLink, setNotificationLink] = useState<string | null>(null);
   const [pushEnabled, setPushEnabled] = useState(false);
+  const [pushConfigurationLoaded, setPushConfigurationLoaded] = useState(Boolean(pushPublicKey));
   const [pushVersion, setPushVersion] = useState(0);
   const acceptedUpdate = useRef(false);
+
+  useEffect(() => {
+    let disposed = false;
+    void loadPushPublicKey().finally(() => {
+      if (!disposed) {
+        setPushConfigurationLoaded(true);
+        setPushVersion((value) => value + 1);
+      }
+    });
+    return () => {
+      disposed = true;
+    };
+  }, [online]);
 
   useEffect(() => {
     // Account forms belong to the current account, including across other-tab logout.
@@ -186,7 +206,7 @@ export function PwaProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!registration?.pushManager || loading) return;
+    if (!registration?.pushManager || loading || !pushConfigurationLoaded) return;
     let disposed = false;
     setPushEnabled(false);
     const reconcile = async () => {
@@ -202,7 +222,16 @@ export function PwaProvider({ children }: { children: ReactNode }) {
     return () => {
       disposed = true;
     };
-  }, [registration, userId, demoMode, loading, locale, online, pushVersion]);
+  }, [
+    registration,
+    userId,
+    demoMode,
+    loading,
+    locale,
+    online,
+    pushVersion,
+    pushConfigurationLoaded,
+  ]);
 
   useEffect(() => {
     if (!installed || !userId || demoMode || !secureContext) return;
@@ -233,6 +262,7 @@ export function PwaProvider({ children }: { children: ReactNode }) {
         notificationLink,
         clearNotificationLink: () => setNotificationLink(null),
         pushEnabled,
+        pushConfigurationLoaded,
         refreshPush: () => {
           setNotificationPermission(
             typeof Notification === "undefined" ? "default" : Notification.permission,

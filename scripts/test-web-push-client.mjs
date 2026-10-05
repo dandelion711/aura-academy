@@ -6,35 +6,45 @@ import { runInNewContext } from "node:vm";
 const raw = new Uint8Array(65);
 raw[0] = 4;
 const publicKey = Buffer.from(raw).toString("base64url");
-const { outputFiles } = await build({
-  entryPoints: ["src/lib/web-push.ts"],
-  bundle: true,
-  format: "iife",
-  globalName: "PushClient",
-  write: false,
-  define: { "import.meta.env.VITE_WEB_PUSH_PUBLIC_KEY": JSON.stringify(publicKey) },
-  plugins: [
-    {
-      name: "isolated-push-backend",
-      setup(builder) {
-        builder.onResolve({ filter: /^\.\/supabase$/ }, () => ({
-          path: "backend",
-          namespace: "test",
-        }));
-        builder.onLoad({ filter: /.*/, namespace: "test" }, () => ({
-          contents: "export const supabase = globalThis.testBackend;",
-          loader: "js",
-        }));
+async function bundle(value) {
+  const { outputFiles } = await build({
+    entryPoints: ["src/lib/web-push.ts"],
+    bundle: true,
+    format: "iife",
+    globalName: "PushClient",
+    write: false,
+    define: { "import.meta.env.VITE_WEB_PUSH_PUBLIC_KEY": JSON.stringify(value) },
+    plugins: [
+      {
+        name: "isolated-push-backend",
+        setup(builder) {
+          builder.onResolve({ filter: /^\.\/supabase$/ }, () => ({
+            path: "backend",
+            namespace: "test",
+          }));
+          builder.onLoad({ filter: /.*/, namespace: "test" }, () => ({
+            contents: "export const supabase = globalThis.testBackend;",
+            loader: "js",
+          }));
+        },
       },
-    },
-  ],
-});
-const code = outputFiles[0].text;
-function fixture() {
+    ],
+  });
+  return outputFiles[0].text;
+}
+const code = await bundle(publicKey);
+const withoutKey = await bundle("");
+function fixture(source = code) {
   const storage = new Map(),
     calls = [];
   let subscription = null;
-  const state = { failure: false, unregisterThrows: false, registerGate: null };
+  const state = {
+    failure: false,
+    unregisterThrows: false,
+    registerGate: null,
+    discoveredKey: publicKey,
+    discoveryFailure: false,
+  };
   function device(applicationServerKey = raw.buffer) {
     const instance = {
       endpoint: "https://fcm.googleapis.com/fcm/send/test-device",
@@ -70,8 +80,19 @@ function fixture() {
       removeItem: (key) => storage.delete(key),
     },
     testBackend: {
+      functions: {
+        invoke: async (name, input) => {
+          calls.push({ name, input });
+          return { error: null };
+        },
+      },
       rpc: async (name, input) => {
         calls.push({ name, input });
+        if (name === "get_web_push_public_key")
+          return {
+            data: state.discoveredKey,
+            error: state.discoveryFailure ? { message: "Offline" } : null,
+          };
         if (name === "register_web_push" && state.registerGate) await state.registerGate;
         if (name === "unregister_web_push" && state.unregisterThrows)
           throw new Error("Network failed");
@@ -84,7 +105,7 @@ function fixture() {
       },
     },
   };
-  runInNewContext(code, context);
+  runInNewContext(source, context);
   return {
     client: context.PushClient,
     registration,
@@ -182,4 +203,35 @@ test("logout waits for an in-flight opt-in and then revokes it", async () => {
   assert.equal(f.storage.size, 0);
   const registrationIndex = f.calls.findIndex((call) => call.name === "register_web_push");
   assert.ok(f.calls.indexOf("unsubscribe") > registrationIndex);
+});
+
+test("a host with no build key discovers the matching public key before subscribing", async () => {
+  const f = fixture(withoutKey);
+  assert.equal(f.client.pushPublicKey, "");
+  assert.deepEqual(
+    await Promise.all([f.client.loadPushPublicKey(), f.client.loadPushPublicKey()]),
+    [true, true],
+  );
+  assert.equal(f.calls.filter((c) => c.name === "get_web_push_public_key").length, 1);
+  assert.equal(f.client.pushPublicKey, publicKey);
+});
+
+test("failed or invalid discovery can retry without accepting malformed keys", async () => {
+  const f = fixture(withoutKey);
+  f.state.discoveryFailure = true;
+  assert.equal(await f.client.loadPushPublicKey(), false);
+  f.state.discoveryFailure = false;
+  f.state.discoveredKey = "not-a-key";
+  assert.equal(await f.client.loadPushPublicKey(), false);
+  f.state.discoveredKey = publicKey;
+  assert.equal(await f.client.loadPushPublicKey(), true);
+});
+
+test("the test button schedules only the current browser device", async () => {
+  const f = fixture();
+  await assert.rejects(f.client.schedulePushTest(f.registration), /Enable notifications/);
+  await f.client.enablePush(f.registration, "user", "en");
+  await f.client.schedulePushTest(f.registration);
+  const request = f.calls.find((c) => c.name === "web-push-test");
+  assert.equal(request.input.body.endpoint, "https://fcm.googleapis.com/fcm/send/test-device");
 });

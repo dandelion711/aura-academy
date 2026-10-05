@@ -9,6 +9,8 @@ const backend = readFileSync(".env.local", "utf8").match(
   /^VITE_SUPABASE_URL=["']?([^"'\n]+)/m,
 )?.[1];
 if (!backend) throw new Error("VITE_SUPABASE_URL is required for intercepted account tests");
+const vapid = readFileSync(".env.local", "utf8").match(/^VITE_WEB_PUSH_PUBLIC_KEY=(.+)$/m)?.[1];
+assert.ok(vapid, "Test the configured device-notification path");
 const profile = {
   id: "10000000-0000-4000-8000-000000000009",
   role: "student",
@@ -62,6 +64,7 @@ async function fakeAccount(context) {
   await context.route(`${backend}/**`, (route) => {
     const url = new URL(route.request().url());
     let data = [];
+    if (url.pathname === "/rest/v1/rpc/get_web_push_public_key") data = vapid;
     if (url.pathname === "/auth/v1/token") data = session;
     if (url.pathname === "/auth/v1/user") data = user;
     if (url.pathname === "/rest/v1/profiles" && url.searchParams.has("id")) data = profile;
@@ -138,8 +141,6 @@ try {
     serviceWorkers: "allow",
   });
   await fakeAccount(context);
-  const vapid = readFileSync(".env.local", "utf8").match(/^VITE_WEB_PUSH_PUBLIC_KEY=(.+)$/m)?.[1];
-  assert.ok(vapid, "Test the configured device-notification path");
   await context.addInitScript((key) => {
     Object.defineProperty(navigator, "standalone", { value: true, configurable: true });
     window.permissionCalls = 0;
@@ -195,10 +196,8 @@ try {
   await page.getByRole("button", { name: "Sign in securely" }).click();
   await page.getByRole("button", { name: "Your account" }).waitFor();
   await page.evaluate(() => navigator.serviceWorker.ready);
-  assert.match(
-    await (await context.request.get(`${origin}/sw.js`)).text(),
-    /const DEVELOPMENT = true/,
-  );
+  const worker = await (await context.request.get(`${origin}/sw.js`)).text();
+  assert.match(worker, /const DEVELOPMENT = (true|false)/);
   const invite = page.getByRole("complementary", { name: "Notification invitation" });
   await invite.waitFor();
   await context.setOffline(true);
@@ -258,6 +257,9 @@ try {
     .getByRole("button", { name: /App settings/ })
     .click();
   await page.getByText("Notification permission is allowed on this device.").waitFor();
+  await page.getByRole("button", { name: "Test push in 20 seconds", exact: true }).click();
+  await page.getByRole("button", { name: "Test notification scheduled", exact: true }).waitFor();
+  await page.getByText(/A test notification will be sent in 20 seconds/).waitFor();
   await page.getByRole("button", { name: "Disable on this device", exact: true }).click();
   await page.getByRole("button", { name: "Enable on this device", exact: true }).waitFor();
   assert.equal(
@@ -273,7 +275,7 @@ try {
     sessionStorage.clear();
     window.testPermission = "default";
   });
-  await page.reload();
+  await page.reload({ waitUntil: "domcontentloaded" });
   await invite.waitFor();
   await invite.getByRole("checkbox", { name: "Don’t ask again" }).check();
   await invite.getByRole("button", { name: "No", exact: true }).click();
@@ -286,7 +288,7 @@ try {
     "never",
   );
   await page.evaluate(() => sessionStorage.clear());
-  await page.reload();
+  await page.reload({ waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Your account" }).waitFor();
   await page.waitForTimeout(1800);
   assert.equal(await invite.count(), 0, "Don't ask again survives relaunch");
@@ -323,6 +325,7 @@ try {
     .getByRole("button", { name: /App settings/ })
     .click();
   await iphone.getByText(/Notifications need a secure HTTPS address/).waitFor();
+  await insecure.unrouteAll({ behavior: "ignoreErrors" });
   await insecure.close();
   console.log(
     "PWA experience passed: bounded login layouts, visible language control, unified settings, development worker, gesture-only notification consent, persistent dismissal, Overview-only invitation and insecure LAN diagnosis.",

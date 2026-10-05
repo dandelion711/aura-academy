@@ -5,7 +5,7 @@ import { usePwa } from "@/context/PwaProvider";
 import { useAuth } from "@/context/AuthProvider";
 import { useI18n } from "@/i18n/I18nProvider";
 import { translatePortal } from "@/i18n/portal-messages";
-import { disablePush, enablePush, pushPublicKey } from "@/lib/web-push";
+import { disablePush, enablePush, pushPublicKey, schedulePushTest } from "@/lib/web-push";
 import { AccountSettingsContent } from "./AccountSettingsDialog";
 import { InstallGuide } from "./InstallGuide";
 import { NotificationInvitation } from "./NotificationInvitation";
@@ -37,6 +37,7 @@ export function PwaUi() {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [testQueued, setTestQueued] = useState(false);
   const [updateOpen, setUpdateOpen] = useState(false);
   const [settingsView, setSettingsView] = useState<"menu" | "app" | "account">("menu");
   const notificationPermission = pwa.notificationPermission;
@@ -53,7 +54,7 @@ export function PwaUi() {
         : typeof window !== "undefined" &&
             (!("serviceWorker" in navigator) || typeof Notification === "undefined")
           ? "Device notifications are unavailable in this browser. Try an updated browser or installed app."
-          : !pwa.registration
+          : !pwa.registration || !pwa.pushConfigurationLoaded
             ? "Preparing notifications on this device…"
             : !pushSupported
               ? "Device notifications are unavailable in this browser. Try an updated browser or installed app."
@@ -74,6 +75,14 @@ export function PwaUi() {
   useEffect(() => {
     if (!pwa.waiting) setUpdateOpen(false);
   }, [pwa.waiting]);
+  useEffect(() => {
+    setTestQueued(false);
+  }, [user?.id]);
+  useEffect(() => {
+    if (!testQueued) return;
+    const timer = window.setTimeout(() => setTestQueued(false), 60000);
+    return () => window.clearTimeout(timer);
+  }, [testQueued]);
 
   const togglePush = async () => {
     if (!pwa.registration || !user || demoMode || notificationStatus) return false;
@@ -273,6 +282,41 @@ export function PwaUi() {
                           : "Enable on this device",
                     )}
                   </Button>
+                )}
+                {pwa.pushEnabled && user && !demoMode && (
+                  <div className="space-y-2">
+                    <Button
+                      variant="outline"
+                      className="min-h-11"
+                      disabled={busy || testQueued || !pwa.online}
+                      onClick={async () => {
+                        if (!pwa.registration) return;
+                        setBusy(true);
+                        setError("");
+                        try {
+                          await schedulePushTest(pwa.registration);
+                          setTestQueued(true);
+                        } catch (caught) {
+                          setError(
+                            caught instanceof Error
+                              ? caught.message
+                              : "The test could not be scheduled. Wait a minute and try again.",
+                          );
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                    >
+                      {tr(testQueued ? "Test notification scheduled" : "Test push in 20 seconds")}
+                    </Button>
+                    {testQueued && (
+                      <p role="status" className="text-sm text-muted-foreground">
+                        {tr(
+                          "A test notification will be sent in 20 seconds. Minimize Aura to check background delivery.",
+                        )}
+                      </p>
+                    )}
+                  </div>
                 )}
                 {error && (
                   <p role="alert" className="text-sm text-red-700">

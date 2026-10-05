@@ -12,3 +12,7 @@ verify_jwt = false
 # Authenticated by WEB_PUSH_JOB_TOKEN; never exposed to a browser.
 [functions.web-push]
 verify_jwt = false
+
+# Validates the caller with Auth getUser, then claims only their owned device.
+[functions.web-push-test]
+verify_jwt = false

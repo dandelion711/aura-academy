@@ -3,7 +3,38 @@ import { applicationServerKey, sameApplicationServerKey } from "./pwa";
 import type { Locale } from "@/i18n/locales";
 
 const OWNER = "aura-push-owner";
-export const pushPublicKey = import.meta.env.VITE_WEB_PUSH_PUBLIC_KEY?.trim() ?? "";
+export let pushPublicKey = import.meta.env.VITE_WEB_PUSH_PUBLIC_KEY?.trim() ?? "";
+let configurationRequest: Promise<boolean> | null = null;
+
+/** Discover only the public VAPID key when a host omitted its build variable. */
+export function loadPushPublicKey(): Promise<boolean> {
+  if (pushPublicKey) return Promise.resolve(true);
+  if (!supabase) return Promise.resolve(false);
+  configurationRequest ??= (async () => {
+    try {
+      const { data, error } = await supabase!.rpc("get_web_push_public_key");
+      if (error || typeof data !== "string") return false;
+      applicationServerKey(data);
+      pushPublicKey = data;
+      return true;
+    } catch {
+      return false;
+    } finally {
+      configurationRequest = null;
+    }
+  })();
+  return configurationRequest;
+}
+
+export async function schedulePushTest(registration: ServiceWorkerRegistration) {
+  if (!supabase) throw new Error("Sign in to enable notifications.");
+  const subscription = await registration.pushManager.getSubscription();
+  if (!subscription) throw new Error("Enable notifications on this device first.");
+  const { error } = await supabase.functions.invoke("web-push-test", {
+    body: { endpoint: subscription.endpoint },
+  });
+  if (error) throw new Error("The test could not be scheduled. Wait a minute and try again.");
+}
 
 function owner() {
   try {
@@ -33,8 +64,9 @@ async function syncSubscription(
     await removePush(registration);
     return false;
   }
+  // A temporary discovery failure must not revoke an existing, owned subscription.
+  if (!pushPublicKey) return false;
   if (
-    !pushPublicKey ||
     !sameApplicationServerKey(
       subscription.options.applicationServerKey,
       applicationServerKey(pushPublicKey),

@@ -1462,5 +1462,12 @@ const messages = {
   "Don’t ask again": "Don’t ask again",
   "Lesson cancelled and replacement scheduled": "Lesson cancelled and replacement scheduled",
   "No assigned lessons available to cancel": "No assigned lessons available to cancel",
+  "Test push in 20 seconds": "Test push in 20 seconds",
+  "Test notification scheduled": "Test notification scheduled",
+  "A test notification will be sent in 20 seconds. Minimize Aura to check background delivery.":
+    "A test notification will be sent in 20 seconds. Minimize Aura to check background delivery.",
+  "Enable notifications on this device first.": "Enable notifications on this device first.",
+  "The test could not be scheduled. Wait a minute and try again.":
+    "The test could not be scheduled. Wait a minute and try again.",
 };
 export default messages;

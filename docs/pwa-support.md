@@ -301,3 +301,37 @@ which would also clear user authentication and preferences.
 - [Web Push library](https://github.com/web-push-libs/web-push)
 - [Apple: layout](https://developer.apple.com/design/human-interface-guidelines/layout)
 - [Apple: accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility)
+
+## Cloudflare push discovery and device test
+
+Cloudflare's browser bundle embeds Vite variables at build time. A Worker runtime
+variable does not populate `import.meta.env`. The local environment had the public
+VAPID key, but the live Cloudflare bundle inspected on October 5 did not.
+
+`get_web_push_public_key()` now exposes only the public key from the configured
+backend. A build without `VITE_WEB_PUSH_PUBLIC_KEY` discovers it before showing
+notification consent; **Yes** still calls the permission API directly from the
+user gesture. Failed discovery preserves an existing owned subscription and can
+retry when connectivity returns. The separate private configuration RPC remains
+inaccessible to browser roles.
+
+Apply `20261005024433_web_push_discovery_and_test.sql` and deploy `web-push-test`
+with `web-push-test/deno.json`, its lockfile, and the shared `web-push/policy.ts`.
+The function verifies the caller with Supabase Auth, atomically claims only their
+owned device, and limits tests to one per minute per device. It returns HTTP 202
+and uses `EdgeRuntime.waitUntil` to send real Web Push after 20 seconds. Delivery
+rechecks subscription ownership and account activity, so opt-out or logout during
+the delay cancels the test. Closing the browser does not cancel the server timer.
+
+Use **Settings → App settings → Test push in 20 seconds** after enabling device
+notifications, then minimize Aura. The test is not an inbox notice and does not
+create school records. A successful schedule or push-service acceptance still does
+not prove that the operating system displayed the notification.
+
+The October 5 fix was deployed directly to the Cloudflare Worker as version
+`14d2e0c5-6a74-4bff-b919-78530cc0b4d1`, with an intentionally empty public-key
+build variable. Fresh live-browser requests confirmed HTTP 200 public-key discovery
+from Supabase. The hosted test function rejects anonymous requests with HTTP 401;
+39 database assertions and five isolated delayed-sender tests verify the permission,
+ownership, throttling and cancellation boundaries. Physical OS display remains an
+on-device check using the button above.

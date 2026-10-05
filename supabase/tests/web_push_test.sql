@@ -9,6 +9,9 @@ select public.register_web_push('a7100000-0000-4000-8000-000000000001','https://
 select public.register_web_push('a7100000-0000-4000-8000-000000000001','https://fcm.googleapis.com/fcm/send/push-one',repeat('B',87),repeat('A',22),'ru');
 select is((select count(*) from public.web_push_subscriptions),1::bigint,'Registration is idempotent');
 select is((select locale from public.web_push_subscriptions),'ru','Preferences update on the owned device');
+select ok(public.claim_web_push_test('https://fcm.googleapis.com/fcm/send/push-one'),'Owners may schedule a device test');
+select ok(not public.claim_web_push_test('https://fcm.googleapis.com/fcm/send/push-one'),'Repeated tests are rate limited');
+
 select throws_ok($$select public.register_web_push('a7100000-0000-4000-8000-000000000002','https://fcm.googleapis.com/fcm/send/mismatch',repeat('B',87),repeat('A',22),'en')$$,'P0001','An active account is required','Stale browser work cannot register another account');
 select throws_ok($$select public.register_web_push('a7100000-0000-4000-8000-000000000001','https://127.0.0.1/private',repeat('B',87),repeat('A',22),'en')$$,'P0001','Invalid push subscription','Private-network endpoints are rejected');
 select throws_ok($$select public.register_web_push('a7100000-0000-4000-8000-000000000001','https://fcm.googleapis.com.evil.test/private',repeat('B',87),repeat('A',22),'en')$$,'P0001','Invalid push subscription','Lookalike endpoints are rejected');
@@ -16,6 +19,8 @@ select throws_ok($$select public.register_web_push('a7100000-0000-4000-8000-0000
 select throws_ok($$select public.claim_web_push_jobs(20)$$,'42501','permission denied for function claim_web_push_jobs','Users cannot claim the delivery queue');
 select set_config('request.jwt.claim.sub','a7100000-0000-4000-8000-000000000002',true);
 select is((select count(*) from public.web_push_subscriptions),0::bigint,'Other accounts cannot read subscription secrets');
+select ok(not public.claim_web_push_test('https://fcm.googleapis.com/fcm/send/push-one'),'Tests cannot target another account');
+
 select public.unregister_web_push('https://fcm.googleapis.com/fcm/send/push-one');
 select throws_ok($$select public.register_web_push('a7100000-0000-4000-8000-000000000002','https://fcm.googleapis.com/fcm/send/push-one',repeat('B',87),repeat('A',22),'en')$$,'P0001','This device belongs to another account','Another user cannot take over an endpoint');
 select public.register_web_push('a7100000-0000-4000-8000-000000000002','https://web.push.apple.com/push-two',repeat('B',87),repeat('A',22),'en');
@@ -71,5 +76,7 @@ select ok(not has_function_privilege('authenticated','public.finish_web_push_job
 select ok(not has_function_privilege('anon','public.get_web_push_configuration()','EXECUTE'),'Anonymous clients cannot read delivery secrets');
 select ok(not has_function_privilege('authenticated','public.get_web_push_configuration()','EXECUTE'),'Signed-in users cannot read delivery secrets');
 select ok(has_function_privilege('service_role','public.get_web_push_configuration()','EXECUTE'),'Only the trusted sender can load delivery configuration');
+select ok(has_function_privilege('anon','public.get_web_push_public_key()','EXECUTE'),'The public key can be discovered before sign-in');
+select ok(not has_function_privilege('anon','public.claim_web_push_test(text)','EXECUTE'),'Anonymous test sends are denied');
 select finish();
 rollback;

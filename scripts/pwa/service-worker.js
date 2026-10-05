@@ -111,9 +111,13 @@ self.addEventListener("push", (event) => {
       const matchesDevice = subscription && subscription.endpoint === payload.endpoint;
       await self.registration.showNotification("Aura Academy", {
         body:
-          matchesDevice && payload.locale === "ru"
-            ? "Новое уведомление в учебном центре."
-            : "You have a new learning center notification.",
+          matchesDevice && payload.test === true
+            ? payload.locale === "ru"
+              ? "Уведомления работают на этом устройстве."
+              : "Notifications are working on this device."
+            : matchesDevice && payload.locale === "ru"
+              ? "Новое уведомление в учебном центре."
+              : "You have a new learning center notification.",
         icon: "/pwa/icon-192.png",
         badge: "/pwa/badge.png",
         tag: matchesDevice && typeof payload.id === "string" ? `aura-${payload.id}` : "aura-notice",

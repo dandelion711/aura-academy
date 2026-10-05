@@ -1462,5 +1462,12 @@ const messages = {
   "Don’t ask again": "Больше не спрашивать",
   "Lesson cancelled and replacement scheduled": "Занятие отменено, замена запланирована",
   "No assigned lessons available to cancel": "Нет назначенных занятий, доступных для отмены",
+  "Test push in 20 seconds": "Тестовое уведомление через 20 секунд",
+  "Test notification scheduled": "Тестовое уведомление запланировано",
+  "A test notification will be sent in 20 seconds. Minimize Aura to check background delivery.":
+    "Тестовое уведомление будет отправлено через 20 секунд. Сверните Aura, чтобы проверить доставку в фоне.",
+  "Enable notifications on this device first.": "Сначала включите уведомления на этом устройстве.",
+  "The test could not be scheduled. Wait a minute and try again.":
+    "Не удалось запланировать тест. Подождите минуту и попробуйте снова.",
 } satisfies PortalCatalog;
 export default messages;
