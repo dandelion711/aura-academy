@@ -1299,6 +1299,8 @@ body:has(.pwa-login-page) {
   height: auto;
   flex: 0 0 auto;
   object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgb(23 50 75 / 10%))
+    drop-shadow(0 9px 10px rgb(23 50 75 / 18%));
 }
 .pwa-notices:has(.pwa-notice) ~ .pwa-notification-invite {
   bottom: calc(7rem + var(--safe-bottom));
