@@ -19,7 +19,7 @@ self.addEventListener("install", (event) => {
     return;
   }
   // A failed precache must not replace a working release. Updates wait for the
-  // installed app to reopen or for a browser tab's explicit update action.
+  // installed app to reopen or for all clients of the old worker to close.
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(CORE)));
 });
 

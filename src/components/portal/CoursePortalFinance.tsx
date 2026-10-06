@@ -8,6 +8,7 @@ import { usePortalI18n } from "@/i18n/PortalI18n";
 import { usePortalLocation } from "@/hooks/use-portal-location";
 import { useEffect, useState } from "react";
 import { browserTimezone } from "@/lib/course-platform/timezones";
+import { formatDisplayDate } from "@/lib/date-time";
 import { CalendarDays, WalletCards } from "lucide-react";
 import type { CoursePortalSnapshot } from "@/lib/course-platform/api";
 import { formatCourseMoney as money, localDateKey } from "@/lib/course-platform/portal-adapter";
@@ -15,12 +16,7 @@ import { AttendanceCalendar } from "./AttendanceCalendar";
 import { ExpandableDataSection } from "./ExpandableDataSection";
 
 const card = "portal-card rounded-[26px] p-5 sm:p-6";
-const date = (intlLocale: string, value: string) =>
-  new Date(`${value.slice(0, 10)}T12:00:00`).toLocaleDateString(intlLocale, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+const date = (intlLocale: string, value: string) => formatDisplayDate(value, intlLocale);
 const time = (intlLocale: string, value: string, timezone: string) =>
   new Date(value).toLocaleTimeString(intlLocale, {
     hour: "2-digit",

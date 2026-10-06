@@ -17,12 +17,10 @@ type PwaContextValue = {
   notificationPermission: NotificationPermission;
   canInstall: boolean;
   registration?: ServiceWorkerRegistration;
-  waiting?: ServiceWorker;
   registrationError: boolean;
   settingsOpen: boolean;
   setSettingsOpen: (value: boolean) => void;
   install: () => Promise<void>;
-  applyUpdate: () => void;
   notificationLink: string | null;
   clearNotificationLink: () => void;
   pushEnabled: boolean;
@@ -43,7 +41,6 @@ export function PwaProvider({ children }: { children: ReactNode }) {
     useState<NotificationPermission>("default");
   const [prompt, setPrompt] = useState<InstallPromptEvent>();
   const [registration, setRegistration] = useState<ServiceWorkerRegistration>();
-  const [waiting, setWaiting] = useState<ServiceWorker>();
   const [registrationError, setRegistrationError] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [notificationLink, setNotificationLink] = useState<string | null>(null);
@@ -129,7 +126,6 @@ export function PwaProvider({ children }: { children: ReactNode }) {
     let cleanupRegistration = () => {};
     let lastCheck = 0;
     const controllerChanged = () => {
-      setWaiting(undefined);
       if (acceptedUpdate.current) window.location.reload();
     };
     const message = (event: MessageEvent) => {
@@ -146,9 +142,6 @@ export function PwaProvider({ children }: { children: ReactNode }) {
         void navigator.serviceWorker.ready.then((ready) => {
           if (!disposed) setRegistration(ready);
         });
-        const checkWaiting = () => {
-          if (!disposed) setWaiting(registered.waiting ?? undefined);
-        };
         const applyQueuedUpdate = () => {
           if (
             disposed ||
@@ -164,12 +157,10 @@ export function PwaProvider({ children }: { children: ReactNode }) {
           acceptedUpdate.current = true;
           registered.waiting.postMessage({ type: "ACTIVATE_UPDATE" });
         };
-        checkWaiting();
         applyQueuedUpdate();
         const trackInstall = () => {
           const installing = registered.installing;
           installing?.addEventListener("statechange", () => {
-            checkWaiting();
             if (!disposed && installing.state === "redundant" && !registered.active)
               setRegistrationError(true);
           });
@@ -286,7 +277,6 @@ export function PwaProvider({ children }: { children: ReactNode }) {
         notificationPermission,
         canInstall: Boolean(prompt),
         registration,
-        waiting,
         registrationError,
         settingsOpen,
         setSettingsOpen,
@@ -307,11 +297,6 @@ export function PwaProvider({ children }: { children: ReactNode }) {
           await prompt.prompt();
           const choice = await prompt.userChoice;
           if (choice.outcome === "accepted") setSettingsOpen(false);
-        },
-        applyUpdate: () => {
-          if (!waiting || !navigator.onLine) return;
-          acceptedUpdate.current = true;
-          waiting.postMessage({ type: "ACTIVATE_UPDATE" });
         },
       }}
     >

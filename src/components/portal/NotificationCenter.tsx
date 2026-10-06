@@ -21,6 +21,8 @@ import {
   type PortalNotification,
 } from "@/lib/notifications";
 
+import { notificationBody } from "@/lib/notification-presentation";
+
 function NotificationSummary({ item }: { item: PortalNotification }) {
   const { tr, intlLocale } = usePortalI18n();
 
@@ -31,7 +33,9 @@ function NotificationSummary({ item }: { item: PortalNotification }) {
       />
       <span className="min-w-0">
         <span className="block text-sm font-semibold">{item.title}</span>
-        <span className="mt-1 block text-xs leading-5 text-muted-foreground">{item.body}</span>
+        <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+          {notificationBody(item, intlLocale)}
+        </span>
         <span className="mt-2 block text-[11px] leading-5 text-muted-foreground">
           {new Date(item.created_at).toLocaleString(intlLocale)} ·{" "}
           {tr(notificationLabels[item.kind])}

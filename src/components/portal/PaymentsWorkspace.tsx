@@ -1,4 +1,5 @@
 import { usePortalI18n } from "@/i18n/PortalI18n";
+import { formatDisplayDate } from "@/lib/date-time";
 import { StudentBillingDetailsDialog } from "./StudentBillingDetails";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Pencil } from "lucide-react";
@@ -40,13 +41,7 @@ function Panel({ children, className = "" }: { children: React.ReactNode; classN
 }
 
 function dateLabel(intlLocale: string, value: string) {
-  const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00` : value);
-  if (Number.isNaN(date.getTime())) return "Not set";
-  return new Intl.DateTimeFormat(intlLocale, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(date);
+  return formatDisplayDate(value, intlLocale);
 }
 
 function dateKey(date: Date) {

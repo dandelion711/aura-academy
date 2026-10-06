@@ -43,14 +43,14 @@ const proxy = createServer(async (request, response) => {
     const upstream = await fetch(`http://127.0.0.1:${upstreamPort}${request.url}`, {
       redirect: "manual",
     });
-    response.writeHead(
-      upstream.status,
-      Object.fromEntries(
+    response.writeHead(upstream.status, {
+      ...Object.fromEntries(
         [...upstream.headers].filter(
           ([key]) => !["content-encoding", "content-length", "transfer-encoding"].includes(key),
         ),
       ),
-    );
+      "X-Aura-Test-Revision": String(revision),
+    });
     response.end(Buffer.from(await upstream.arrayBuffer()));
   } catch {
     response.writeHead(502);
@@ -286,7 +286,7 @@ try {
   await page.getByRole("dialog").getByRole("heading", { name: "Open notification" }).waitFor();
   await page.getByRole("dialog").getByRole("button", { name: "Later", exact: true }).click();
 
-  // A changed release waits; only the explicit update action reloads this tab.
+  // A changed release waits silently; a normal reload fetches the latest page.
   await page.evaluate(() => {
     window.unsavedPwaTest = "keep";
   });
@@ -295,24 +295,25 @@ try {
     const registration = await navigator.serviceWorker.getRegistration();
     await registration.update();
   });
-  await page.getByRole("button", { name: "Review update" }).waitFor();
+  await page.waitForFunction(async () =>
+    Boolean((await navigator.serviceWorker.getRegistration()).waiting),
+  );
+  assert.equal(await page.getByRole("button", { name: "Review update" }).count(), 0);
+  assert.equal(await page.getByText("An app update is ready.", { exact: true }).count(), 0);
+  assert.equal(await page.getByRole("heading", { name: "Update Aura", exact: true }).count(), 0);
   assert.equal(await page.evaluate(() => window.unsavedPwaTest), "keep");
-  await page.getByRole("button", { name: "Review update" }).click();
-  await page
-    .getByRole("dialog")
-    .getByText(
-      "Save your work before updating. This tab will reload; unsaved changes will be lost.",
-    )
-    .waitFor();
-  await page.getByRole("dialog").getByRole("button", { name: "Later", exact: true }).click();
+  await context.setOffline(true);
+  await page.getByText("You’re offline. Changes need a connection.").waitFor();
+  await context.setOffline(false);
+  await page.getByText("You’re offline. Changes need a connection.").waitFor({ state: "hidden" });
   assert.equal(await page.evaluate(() => window.unsavedPwaTest), "keep");
-  await page.getByRole("button", { name: "Review update" }).click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Update and reload", exact: true })
-    .click();
+  const reloadedPage = await page.reload();
+  assert.equal(reloadedPage.status(), 200);
+  assert.equal(reloadedPage.headers()["x-aura-test-revision"], "2");
   await page.waitForFunction(() => window.unsavedPwaTest === undefined);
   await page.getByRole("button", { name: "Your account" }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Review update" }).count(), 0);
+  assert.equal(await page.getByText("An app update is ready.", { exact: true }).count(), 0);
 
   // Installed apps queue updates silently until the next foreground entry.
   await context.addInitScript(() =>
@@ -326,9 +327,10 @@ try {
   await page.evaluate(async () => {
     await (await navigator.serviceWorker.getRegistration()).update();
   });
-  await page.waitForFunction(async () =>
-    Boolean((await navigator.serviceWorker.getRegistration()).waiting),
-  );
+  await page.waitForFunction(async () => {
+    const registration = await navigator.serviceWorker.getRegistration();
+    return Boolean(registration.waiting && !registration.installing);
+  });
   assert.equal(await page.getByRole("button", { name: "Review update" }).count(), 0);
   assert.equal(await page.getByText("An app update is ready.", { exact: true }).count(), 0);
   assert.equal(await page.evaluate(() => window.unsavedPwaTest), "keep");
@@ -408,7 +410,7 @@ try {
   assert.equal(await iphone.locator("html").getAttribute("lang"), "ru");
   await ios.close();
   console.log(
-    "PWA browser checks passed: Android installation, iOS guidance, Russian offline recovery, private-cache exclusion, safe push navigation, manual browser updates and queued installed-app updates.",
+    "PWA browser checks passed: Android installation, iOS guidance, Russian offline recovery, private-cache exclusion, safe push navigation, browser updates on reload without prompts and queued installed-app updates.",
   );
 } finally {
   await browser?.close();

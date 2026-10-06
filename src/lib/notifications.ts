@@ -9,6 +9,8 @@ export type PortalLocation = {
   lesson?: string;
   announcement?: string;
   paid_through?: string;
+  lesson_starts_at?: string;
+  lesson_subject?: string;
 };
 export type PortalNotification = {
   id: string;

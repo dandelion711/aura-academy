@@ -3,6 +3,8 @@ import { usePortalI18n } from "@/i18n/PortalI18n";
 import { CourseBilling } from "./CoursePortalFinance";
 import { tuitionCoverageSummary } from "@/lib/tuition-coverage";
 import { browserTimezone } from "@/lib/course-platform/timezones";
+import { nextSlotInstant } from "@/lib/schedule";
+import { formatDisplayDate } from "@/lib/date-time";
 import { loadCourses } from "@/lib/course-platform/api";
 import { integrateStudent, localDateKey } from "@/lib/course-platform/portal-adapter";
 import { BillingTotals, LessonCoverageList } from "./StudentBillingDetails";
@@ -155,12 +157,7 @@ function CircularScore({
 }
 
 function formatDate(intlLocale: string, value: string, options?: Intl.DateTimeFormatOptions) {
-  const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00` : value);
-  if (Number.isNaN(date.getTime())) return "Not set";
-  return date.toLocaleDateString(
-    intlLocale,
-    options ?? { month: "short", day: "numeric", year: "numeric" },
-  );
+  return formatDisplayDate(value, intlLocale, options);
 }
 
 function attendanceRate(data: StudentPortalData) {
@@ -294,6 +291,7 @@ function StudentOverview({
                       weekday: "short",
                       hour: "2-digit",
                       minute: "2-digit",
+                      timeZoneName: "short",
                     })}
                   </span>
                   <span className="flex items-center gap-2">
@@ -460,8 +458,7 @@ function AttendanceView({ data }: { data: StudentPortalData }) {
     }))
     .filter(
       (row) =>
-        row.lessonStatus !== "cancelled" &&
-        lessonsById.get(row.lessonId)?.status !== "cancelled",
+        row.lessonStatus !== "cancelled" && lessonsById.get(row.lessonId)?.status !== "cancelled",
     );
   const marked = rows.filter(
     (row) =>
@@ -1033,19 +1030,13 @@ function previewData(studentId: string): StudentPortalData {
   const lessons = classes.flatMap((cohort) =>
     cohort.subjects.flatMap((subject) =>
       subject.scheduleSlots.map((slot) => {
-        const date = new Date(now);
-        const offset = (slot.dayOfWeek - date.getDay() + 7) % 7;
-        date.setDate(date.getDate() + offset);
-        const [hours, minutes] = slot.startTime.split(":").map(Number);
-        date.setHours(hours, minutes, 0, 0);
-        if (date.getTime() < now.getTime()) date.setDate(date.getDate() + 7);
         return {
           id: `preview-${slot.id}`,
           classId: cohort.id,
           className: cohort.name,
           subjectName: subject.name,
           title: subject.name,
-          startsAt: date.toISOString(),
+          startsAt: nextSlotInstant(slot, now),
           durationMinutes: slot.durationMinutes,
           status: "scheduled" as const,
         };

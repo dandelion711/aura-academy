@@ -90,6 +90,33 @@ export function addCalendarDays(day: string, count: number) {
   return date.toISOString().slice(0, 10);
 }
 
+type RecurringSlot = { dayOfWeek: number; startTime: string; timezone?: string };
+
+/** Recurrence belongs to the course zone; only the resulting instant is displayed locally. */
+export function recentSlotDates(slot: RecurringSlot, count: number, now = new Date()) {
+  const dates: string[] = [];
+  let day = dateInZone(now, slot.timezone ?? "Asia/Dubai");
+  while (dates.length < count) {
+    if (new Date(`${day}T12:00:00Z`).getUTCDay() === slot.dayOfWeek) dates.push(day);
+    day = addCalendarDays(day, -1);
+  }
+  return dates;
+}
+
+export function slotInstant(slot: RecurringSlot, day: string) {
+  return localToInstant(`${day}T${slot.startTime}`, slot.timezone ?? "Asia/Dubai");
+}
+
+export function nextSlotInstant(slot: RecurringSlot, now = new Date()) {
+  const today = dateInZone(now, slot.timezone ?? "Asia/Dubai");
+  const weekday = new Date(`${today}T12:00:00Z`).getUTCDay();
+  const day = addCalendarDays(today, (slot.dayOfWeek - weekday + 7) % 7);
+  const instant = slotInstant(slot, day);
+  return Date.parse(instant) >= now.getTime()
+    ? instant
+    : slotInstant(slot, addCalendarDays(day, 7));
+}
+
 export function settingsOn(series: ScheduleSeries, day: string): ScheduleSettings {
   const applicable = series.schedule_changes
     .filter(

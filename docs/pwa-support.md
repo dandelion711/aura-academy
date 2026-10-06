@@ -44,8 +44,10 @@ requires installing the secure app and choosing **Yes**.
   connectivity returns (checks are throttled to one per hour). A new release waits
   silently in installed apps, then applies automatically on the next launch or
   return from the background. Detecting an update or reconnecting during the current
-  session does not reload the app. Browser tabs retain **Review update → Update and
-  reload**. Other tabs are not forcibly reloaded.
+  session does not reload the app. Browser tabs show no update notices or dialogs;
+  a normal online reload fetches the latest page and its build-generated assets.
+  The waiting worker can activate once all clients of the old worker close.
+  Other tabs are not forcibly reloaded.
   Two previous public-asset caches are retained for existing tabs.
 - Settings, account forms, and invitation interfaces load when needed. Dismissed
   invitations do not load their interface chunks. The Home Screen invitation uses
@@ -280,7 +282,7 @@ The browser test requires Playwright and Google Chrome, following existing repos
 conventions. Set `AURA_PLAYWRIGHT_PATH` or `AURA_CHROME_PATH` when necessary. It starts
 and stops its own local production server, tests Android installation, iOS guidance,
 Russian offline recovery, private-cache exclusion, push payload/navigation behavior,
-manual browser updates, and automatic queued updates on installed-app reopening.
+browser updates on reload without prompts, and automatic queued updates on installed-app reopening.
 OS installation dialogs and incoming push transport are
 controlled stand-ins; iOS behavior is emulated in Chromium, not device-certified.
 
@@ -306,7 +308,8 @@ notifications remain intact. Disable new opt-ins by removing the public build ke
 and redeploying. Keep existing tables during a rollback so a compatible release
 can resume; invalid subscriptions are pruned during subsequent delivery.
 
-A rollback to an earlier PWA release uses the same queued/manual update mechanism.
+A rollback to an earlier PWA release uses the same queued installed-app update and
+normal browser-reload behavior.
 A rollback to a release without a worker requires a deliberate cleanup worker at
 `/sw.js` (unregister and remove only `aura-public-*` caches); removing the script alone
 will leave an installed worker controlling clients. Do not clear all origin storage,

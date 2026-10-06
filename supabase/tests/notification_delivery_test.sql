@@ -54,6 +54,8 @@ select is((select (v.snapshot->'subjects'->1->>'score')::numeric from public.mon
 select set_config('request.jwt.claim.sub','f1000000-0000-4000-8000-000000000002',true);
 update public.lesson_homework set status='incomplete',updated_by='f1000000-0000-4000-8000-000000000003' where lesson_id='f5000000-0000-4000-8000-000000000001';
 select is((select count(*) from public.notifications where kind='homework' and recipient_id::text like 'f100%'),2::bigint,'Bulk homework change creates one notification for each student');
+select ok((select bool_and((n.target->>'lesson_starts_at')::timestamptz=l.starts_at) from public.notifications n join public.lessons l on n.target->>'lesson'=l.id::text where n.kind='homework' and n.recipient_id::text like 'f100%'),'Homework notifications retain the lesson instant for client timezone conversion');
+select ok((select bool_and(body=target->>'lesson_subject') from public.notifications where kind='homework' and recipient_id::text like 'f100%'),'Push message text does not embed a fixed Dubai date');
 select ok((select bool_and(updated_by='f1000000-0000-4000-8000-000000000002') from public.lesson_homework where lesson_id='f5000000-0000-4000-8000-000000000001'),'Homework actor is stamped by the server');
 update public.lesson_homework set status='incomplete' where lesson_id='f5000000-0000-4000-8000-000000000001';
 select is((select count(*) from public.notifications where kind='homework' and recipient_id::text like 'f100%'),2::bigint,'Repeated status saves are silent');

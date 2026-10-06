@@ -1,5 +1,7 @@
 import type { BillingStatus } from "./billing";
 import type { ClassRecord, StudentRecord, TeacherRecord } from "./portal-data";
+import { recentSlotDates, slotInstant } from "./schedule.ts";
+import { localDateString } from "./profile.ts";
 
 export type HomeworkStatus = "completed" | "incomplete" | "poor" | "not_assigned";
 
@@ -110,23 +112,6 @@ export function formatPriceTotals(prices: ManualPrice[], locale = "en-US") {
   return [...totals.values()].map((price) => formatManualPrice(price, locale)).join(" · ");
 }
 
-const pad = (value: number) => String(value).padStart(2, "0");
-
-function localDateKey(date: Date) {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
-function recentDatesForDay(dayOfWeek: number, count: number, referenceDate: Date) {
-  const dates: Date[] = [];
-  const cursor = new Date(referenceDate);
-  cursor.setHours(0, 0, 0, 0);
-  while (dates.length < count) {
-    if (cursor.getDay() === dayOfWeek) dates.push(new Date(cursor));
-    cursor.setDate(cursor.getDate() - 1);
-  }
-  return dates;
-}
-
 export function createHomeworkRecords(
   classes: ClassRecord[],
   students: StudentRecord[],
@@ -137,8 +122,7 @@ export function createHomeworkRecords(
     const classStudents = students.filter((student) => student.cohortIds.includes(classRecord.id));
     classRecord.subjects.forEach((subject) => {
       subject.scheduleSlots.forEach((slot) => {
-        recentDatesForDay(slot.dayOfWeek, 3, referenceDate).forEach((date) => {
-          const dateKey = localDateKey(date);
+        recentSlotDates(slot, 3, referenceDate).forEach((dateKey) => {
           const lessonId = `homework-${classRecord.id}-${subject.id}-${slot.id}-${dateKey}`;
           classStudents.forEach((student) => {
             let status: HomeworkStatus = "completed";
@@ -159,7 +143,7 @@ export function createHomeworkRecords(
               className: classRecord.name,
               subjectId: subject.id,
               subjectName: subject.name,
-              startsAt: `${dateKey}T${slot.startTime}:00`,
+              startsAt: slotInstant(slot, dateKey),
               studentId: student.id,
               studentName: student.name,
               status,
@@ -225,8 +209,10 @@ export function createStudentBilling(students: StudentRecord[]): StudentBilling[
         currency: "USD",
         discountPercent: index === 0 ? Math.ceil((1 - 28 / 33) * 100) : 0,
         paidThrough: Number.isNaN(parsedPaidThrough.getTime())
-          ? new Date().toISOString().slice(0, 10)
-          : localDateKey(parsedPaidThrough),
+          ? localDateString()
+          : /^\d{4}-\d{2}-\d{2}$/.test(student.paidThrough)
+            ? student.paidThrough
+            : localDateString(parsedPaidThrough),
         status: index === 3 ? "overdue" : index === 1 ? "due_soon" : "current",
       };
     }),
@@ -280,19 +266,18 @@ export function createLessonEarnings(
         const rate = terms.find((item) => item.teacherId === teacher.id)?.cohortRates[
           classRecord.id
         ] ?? { amount: assignment.hourlyRate, currency: "USD" };
-        recentDatesForDay(slot.dayOfWeek, 4, referenceDate).forEach((date, index) => {
-          const dateKey = localDateKey(date);
-          const startsAt = `${dateKey}T${slot.startTime}:00`;
+        recentSlotDates(slot, 4, referenceDate).forEach((dateKey, index) => {
+          const startsAt = slotInstant(slot, dateKey);
           const isUpcoming = new Date(startsAt).getTime() > referenceDate.getTime();
           const isMixedCancellation =
             teacher.id === "t1" &&
             classRecord.id === "class-c1" &&
-            date.getDay() === 3 &&
+            slot.dayOfWeek === 3 &&
             index === 0;
           const isFullCancellation =
             teacher.id === "t3" &&
             classRecord.id === "class-c1" &&
-            date.getDay() === 2 &&
+            slot.dayOfWeek === 2 &&
             index === 0;
           const status: LessonEarning["status"] =
             isMixedCancellation || isFullCancellation

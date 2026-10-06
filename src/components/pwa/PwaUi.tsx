@@ -64,7 +64,6 @@ export function PwaUi() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [testQueued, setTestQueued] = useState(false);
-  const [updateOpen, setUpdateOpen] = useState(false);
   const [settingsView, setSettingsView] = useState<"menu" | "app" | "account">("menu");
   const notificationPermission = pwa.notificationPermission;
   const pushSupported = Boolean(
@@ -97,9 +96,6 @@ export function PwaUi() {
       setError("");
     }
   }, [pwa.settingsOpen]);
-  useEffect(() => {
-    if (!pwa.waiting || pwa.installed) setUpdateOpen(false);
-  }, [pwa.waiting, pwa.installed]);
   useEffect(() => {
     setTestQueued(false);
   }, [userId]);
@@ -154,18 +150,6 @@ export function PwaUi() {
             <p className="text-sm">{tr("You’re offline. Changes need a connection.")}</p>
           </div>
         )}
-        {pwa.waiting && pwa.online && !pwa.installed && (
-          <div role="status" className="pwa-notice">
-            <p className="flex-1 text-sm">{tr("An app update is ready.")}</p>
-            <Button
-              variant="outline"
-              className="min-h-11 shrink-0"
-              onClick={() => setUpdateOpen(true)}
-            >
-              {tr("Review update")}
-            </Button>
-          </div>
-        )}
       </div>
 
       {overview &&
@@ -176,7 +160,6 @@ export function PwaUi() {
         user &&
         !demoMode &&
         !pwa.settingsOpen &&
-        !updateOpen &&
         !pwa.notificationLink &&
         installInvitationAllowed && (
           <Suspense fallback={null}>
@@ -203,7 +186,6 @@ export function PwaUi() {
         !notificationStatus &&
         notificationPermission !== "denied" &&
         !pwa.settingsOpen &&
-        !updateOpen &&
         !pwa.notificationLink &&
         notificationInvitationAllowed && (
           <Suspense fallback={null}>
@@ -233,31 +215,6 @@ export function PwaUi() {
           />
         </Suspense>
       )}
-
-      <Dialog open={updateOpen} onOpenChange={setUpdateOpen}>
-        <DialogContent closeLabel={tr("Close")}>
-          <DialogHeader>
-            <DialogTitle>{tr("Update Aura")}</DialogTitle>
-            <DialogDescription>
-              {tr(
-                "Save your work before updating. This tab will reload; unsaved changes will be lost.",
-              )}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-wrap justify-end gap-3">
-            <Button className="min-h-11" variant="outline" onClick={() => setUpdateOpen(false)}>
-              {tr("Later")}
-            </Button>
-            <Button
-              className="min-h-11"
-              disabled={!pwa.online || !pwa.waiting}
-              onClick={pwa.applyUpdate}
-            >
-              {tr("Update and reload")}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
 
       <Dialog
         open={Boolean(pwa.notificationLink)}

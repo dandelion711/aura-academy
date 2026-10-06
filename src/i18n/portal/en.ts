@@ -1426,13 +1426,7 @@ const messages = {
   "Disable on this device": "Disable on this device",
   "Enable on this device": "Enable on this device",
   "You’re offline. Changes need a connection.": "You’re offline. Changes need a connection.",
-  "An app update is ready.": "An app update is ready.",
-  "Review update": "Review update",
-  "Update Aura": "Update Aura",
-  "Save your work before updating. This tab will reload; unsaved changes will be lost.":
-    "Save your work before updating. This tab will reload; unsaved changes will be lost.",
   Later: "Later",
-  "Update and reload": "Update and reload",
   "Open notification": "Open notification",
   "Save any unfinished work before opening this notification.":
     "Save any unfinished work before opening this notification.",

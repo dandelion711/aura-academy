@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { coverageSummary, schoolDate, type LessonCoverage } from "@/lib/billing";
 import { browserTimezone } from "@/lib/course-platform/timezones";
+import { formatDisplayDate } from "@/lib/date-time";
 import { scheduleTime } from "@/lib/schedule";
 import { canUseSupabase } from "@/lib/supabase";
 import {
@@ -27,12 +28,7 @@ import {
 
 function billingDate(intlLocale: string, value: string) {
   if (!value) return "No lessons covered";
-  return new Intl.DateTimeFormat(intlLocale, {
-    timeZone: "Asia/Dubai",
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  }).format(new Date(value.length === 10 ? `${value}T00:00:00+04:00` : value));
+  return formatDisplayDate(value, intlLocale);
 }
 
 export function LessonCoverageList({ lessons }: { lessons: LessonCoverage[] }) {

@@ -6,8 +6,25 @@ import {
   dateInZone,
   settingsOn,
   scheduleTime,
+  nextSlotInstant,
+  recentSlotDates,
+  slotInstant,
   type ScheduleSeries,
 } from "./schedule.ts";
+
+test("preview recurrence is independent of the viewer's zone at a date boundary", () => {
+  const slot = { dayOfWeek: 2, startTime: "00:30", timezone: "Asia/Dubai" };
+  const now = new Date("2026-10-05T20:00:00Z");
+  assert.equal(nextSlotInstant(slot, now), "2026-10-05T20:30:00.000Z");
+  assert.deepEqual(recentSlotDates(slot, 2, now), ["2026-10-06", "2026-09-29"]);
+  assert.equal(slotInstant(slot, "2026-10-06"), "2026-10-05T20:30:00.000Z");
+});
+
+test("the next preview meeting uses its occurrence-date DST offset", () => {
+  const slot = { dayOfWeek: 0, startTime: "09:00", timezone: "America/New_York" };
+  assert.equal(nextSlotInstant(slot, new Date("2026-10-25T14:00:00Z")), "2026-11-01T14:00:00.000Z");
+  assert.equal(slotInstant(slot, "2026-10-25"), "2026-10-25T13:00:00.000Z");
+});
 
 test("lesson display converts a six-hour difference from Dubai to the viewer's zone", () => {
   const instant = "2026-10-02T12:00:00Z";

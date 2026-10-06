@@ -1427,13 +1427,7 @@ const messages = {
   "Enable on this device": "Включить на этом устройстве",
   "You’re offline. Changes need a connection.":
     "Нет интернета. Для сохранения изменений нужно подключение.",
-  "An app update is ready.": "Доступно обновление приложения.",
-  "Review update": "Посмотреть обновление",
-  "Update Aura": "Обновить Aura",
-  "Save your work before updating. This tab will reload; unsaved changes will be lost.":
-    "Сохраните работу перед обновлением. Вкладка перезагрузится, несохранённые изменения будут потеряны.",
   Later: "Позже",
-  "Update and reload": "Обновить и перезагрузить",
   "Open notification": "Открыть уведомление",
   "Save any unfinished work before opening this notification.":
     "Сохраните незавершённую работу перед открытием уведомления.",
