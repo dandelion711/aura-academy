@@ -397,7 +397,7 @@ test("guided setup applies lesson and minute targets, end cutoffs and excused-pa
   }
 });
 
-test("guided setup includes lessons earlier today and respects timetable timezones", () => {
+test("guided setup includes lessons earlier today and uses the cohort timezone", () => {
   const draft = fixture();
   Object.assign(draft, { start: "2026-10-03", end: "2026-10-03", students: [] });
   draft.timetables = [
@@ -415,7 +415,13 @@ test("guided setup includes lessons earlier today and respects timetable timezon
       time: "17:00",
       timezone: "Asia/Shanghai",
     },
-    { ...newSetupTimetable(), subject: "Chinese", days: [6], time: "07:00", timezone: "UTC" },
+    {
+      ...newSetupTimetable(),
+      subject: "Chinese",
+      days: [6],
+      time: "07:00",
+      timezone: "Asia/Shanghai",
+    },
   ];
   const commands = buildCohortSetupCommands(draft, now);
   assert.deepEqual(
@@ -488,4 +494,10 @@ test("changing the beginning during guided setup updates inherited dates in ever
     commands.find((c) => c.type === "enrollment.set" && c.data.studentId === "late")!.data.from,
     "2026-10-12",
   );
+});
+
+test("guided setup rejects timetable timezone overrides", () => {
+  const draft = fixture();
+  draft.timetables[0].timezone = "Asia/Dubai";
+  assert.throws(() => buildCohortSetupCommands(draft, now), /cohort timezone/i);
 });

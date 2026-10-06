@@ -194,7 +194,7 @@ try {
   const second = page.getByRole("region", { name: "Timetable 2", exact: true });
   await second.getByLabel("Subject", { exact: true }).fill("Writing");
   await second.getByRole("button", { name: "Wednesday", exact: true }).click();
-  await second.getByLabel("Lesson time", { exact: true }).fill("18:00");
+  await second.getByLabel("Lesson time (Asia/Shanghai)", { exact: true }).fill("18:00");
   await second.getByLabel("Test Teacher", { exact: true }).check();
   await page.screenshot({ path: `${output}/timetables-desktop.png`, fullPage: true });
   await page.getByRole("button", { name: "Continue to students" }).click();
@@ -258,6 +258,8 @@ try {
     "The 10% setup discount reduces every AED 100 lesson charge to AED 90",
   );
   assert.equal(state.plans.length, 2);
+  assert.ok(state.plans.every((p) => p.timezone === state.courses[0].timezone));
+  assert.ok(state.sessions.every((l) => l.timezone === state.courses[0].timezone));
   assert.equal(state.enrollments.length, 2);
   assert.equal(state.events.length, 1);
   assert.equal(state.events[0].amount, 15000);
@@ -358,6 +360,19 @@ try {
     0,
   );
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  // Viewing another timezone must never change lesson-edit inputs.
+  await page.getByLabel("Display timezone", { exact: true }).selectOption("Asia/Dubai");
+  await page.getByRole("combobox", { name: /^Make a change/ }).selectOption("session.edit");
+  await page.getByText("Cohort timezone: Asia/Shanghai", { exact: true }).waitFor();
+  assert.equal(await page.getByLabel("Input timezone", { exact: true }).count(), 0);
+  const editedLesson = state.sessions.find((l) => l.courseId === backdatedId);
+  await page.getByRole("combobox", { name: /^Lesson/ }).selectOption(editedLesson.id);
+  assert.equal(
+    await page.getByLabel("Local time", { exact: true }).inputValue(),
+    localTime(editedLesson.startsAt, "Asia/Shanghai").slice(11),
+  );
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.getByLabel("Display timezone", { exact: true }).selectOption("Asia/Shanghai");
   await page.getByRole("button", { name: "Edit details", exact: true }).click();
   const earlierStart = addDays(pastStart, -7);
   await page.getByLabel("Beginning date", { exact: true }).fill(earlierStart);

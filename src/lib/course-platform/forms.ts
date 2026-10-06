@@ -189,12 +189,6 @@ export const operations: Operation[] = [
       minutes,
       teachers,
       location,
-      { key: "timezone", label: "Lesson calendar timezone" },
-      {
-        key: "preserveInstant",
-        label: "Keep the same instant when changing timezone",
-        type: "check",
-      },
       {
         key: "offsetMinutes",
         label: "Explicit UTC offset in minutes (only for repeated local times)",
@@ -602,7 +596,7 @@ operations.push({
   type: "course.timezone",
   label: "Change cohort timezone",
   group: "Calendar",
-  help: "Keep local wall time or preserve each instant explicitly. Preserving instants keeps the original recurrence timezone as its anchor; displayed dates and enrollment eligibility use the new timezone.",
+  help: "Changes the one timezone used by every timetable and lesson in this cohort. Preserve booked instants or keep the same clock times explicitly. Converted weekly rules use the new cohort timezone; already booked occurrences are preserved when daylight-saving calendars differ.",
   fields: [
     date,
     { key: "timezone", label: "New timezone" },

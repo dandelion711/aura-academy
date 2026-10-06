@@ -63,3 +63,20 @@ Production rollout completed on 6 October 2026:
 No existing lesson timestamp needed conversion. This release updates the active Cloudflare site; the separate Yandex frontend was not part of this rollout.
 
 References: [PostgreSQL date/time types](https://www.postgresql.org/docs/current/datatype-datetime.html), [Supabase database timezone configuration](https://supabase.com/docs/guides/database/postgres/configuration).
+
+## Follow-up: one cohort timezone
+
+Every timetable, recurring rule and lesson now uses its cohort's single IANA timezone. Guided setup and lesson editing have no independent timezone selector. Viewing remains local to the viewer/device; choosing another display zone does not change editing inputs, calendar agreements or the stored meeting instant. Changing the cohort timezone converts all rule/lesson metadata, including history, into that zone. Existing booked timestamps are preserved by default, with explicit exceptions for seasonal offset differences and bookings that cross the regular calendar boundary. Keeping future wall-clock times requires choosing that option in the reviewed cohort timezone change.
+
+The former Dubai rules in `汉语教程A班` were converted to Shanghai: Tuesday **20:00**, Friday **18:30**. All four legacy rule versions and 39 lesson timezone overrides were repaired. The live mismatch count is now zero. Hashes of every booked timestamp and financial record are identical before and after the migration; no lesson was rescheduled. The SQL commit guard rejects stale or forged timetable/lesson timezone overrides and hidden recurrence display zones.
+
+A repeat-every-two-or-more-weeks rule containing weekdays that cross into different repeat weeks must first be split into separate weekday timetables before changing its timezone. The engine rejects that ambiguous conversion rather than changing its cadence silently.
+
+Validation for this change:
+
+- 309 unit tests; 540 SQL assertions; 13 legacy-data migration assertions; 43 course persistence assertions.
+- 5,000 randomized commands verify financial conservation, settled history and safe retries.
+- Browser checks pass for guided setup, historical changes, mobile layouts, student and teacher portals, and lesson editing after changing the viewing timezone. Playwright came from the bundled Codex runtime; all backend requests in those browser tests were intercepted.
+- Read-only simulation against the live snapshot preserved all 208 booked lesson instants and statuses, all 448 financial records, and generated zero extra lessons on renewal.
+- TypeScript, production build and whitespace checks pass. Changed-file ESLint passes with the existing `no-explicit-any` and `prefer-const` findings excluded; those baseline findings were not introduced by this change.
+- Hosted migration: `20261006102959_single_cohort_timezone`; authenticated course service version 11 and maintenance service version 9 deployed with their existing authentication settings.

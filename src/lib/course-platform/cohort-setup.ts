@@ -207,7 +207,8 @@ export function validateSetupStep(
         throw new Error(`${label}: choose a lesson time`);
       integer(timetable.minutes, 15, 1440, `${label} duration`);
       integer(timetable.every, 1, 52, `${label} repeat interval`);
-      new Intl.DateTimeFormat("en", { timeZone: timetable.timezone || draft.timezone });
+      if (timetable.timezone && timetable.timezone !== draft.timezone)
+        throw new Error(`${label}: all timetables must use the cohort timezone`);
       const from = timetable.from || draft.start,
         end = timetable.end || draft.end;
       date(from, "timetable beginning date");
@@ -317,7 +318,7 @@ export function buildCohortSetupCommands(
       minutes: Number(t.minutes),
       every: Number(t.every),
       anchor: t.from || draft.start,
-      timezone: t.timezone || draft.timezone,
+      timezone: draft.timezone,
       teachers: t.teachers,
     });
   }

@@ -8,6 +8,8 @@ import {
   instantFor,
   issues,
   addDays,
+  normalizeCohortTimezones,
+  localTime,
   type State,
   type Command,
 } from "./domain.ts";
@@ -180,13 +182,21 @@ const cases: [string, string, (s: State) => void][] = [
   ],
   [
     "A07",
-    "Timezone wall time or instant is explicit",
+    "Individual lessons cannot override the cohort timezone",
     (s) => {
       const l = s.sessions[0];
-      const kept = move(s, { date: l.date, timezone: "Asia/Dubai", preserveInstant: true });
-      assert.equal(kept.sessions[0].startsAt, l.startsAt);
-      const wall = move(s, { date: l.date, timezone: "Asia/Dubai" });
-      assert.equal(wall.sessions[0].startsAt, "2026-09-07T08:00:00.000Z");
+      assert.throws(
+        () => move(s, { date: l.date, timezone: "Asia/Dubai", preserveInstant: true }),
+        /cohort timezone/,
+      );
+      assert.throws(() => move(s, { date: l.date, timezone: "Asia/Dubai" }), /cohort timezone/);
+      assert.throws(() => plan(s, { timezone: "Asia/Dubai" }), /cohort timezone/);
+      assert.throws(
+        () => run(s, "session.add", { date: l.date, time: "16:00", timezone: "Asia/Dubai" }),
+        /cohort timezone/,
+      );
+      const moved = move(s, { date: l.date, time: "16:00", timezone: "UTC" });
+      assert.equal(moved.sessions[0].startsAt, "2026-09-07T16:00:00.000Z");
     },
   ],
   [
@@ -2297,5 +2307,148 @@ test("A midmonth move preserves each course fee; chaining must not silently waiv
   assert.equal(
     balances(s, now).reduce((sum, a) => sum + a.allocated + a.credit, 0),
     40000,
+  );
+});
+
+test("Legacy timetable and lesson zones become the cohort zone without moving bookings or money", () => {
+  const state = fixture();
+  state.courses[0].timezone = "Asia/Shanghai";
+  state.plans[0].timezone = "Asia/Dubai";
+  state.plans[0].time = "16:00";
+  state.plans[0].displayTimezone = "Asia/Shanghai";
+  state.sessions.forEach((l) => {
+    l.timezone = "Asia/Dubai";
+  });
+  const booked = state.sessions.map((l) => [l.id, l.startsAt]);
+  const money = structuredClone([state.obligations, state.events, state.earnings]);
+  normalizeCohortTimezones(state, now);
+  assert.equal(state.plans[0].time, "20:00");
+  assert.equal(state.plans[0].timezone, "Asia/Shanghai");
+  assert.equal(state.plans[0].displayTimezone, undefined);
+  assert.ok(state.sessions.every((l) => l.timezone === "Asia/Shanghai"));
+  assert.deepEqual(
+    state.sessions.map((l) => [l.id, l.startsAt]),
+    booked,
+  );
+  assert.deepEqual([state.obligations, state.events, state.earnings], money);
+  const renewed = run(state, "renew");
+  assert.deepEqual(
+    renewed.sessions.map((l) => [l.id, l.startsAt]),
+    booked,
+  );
+});
+
+test("Timezone conversion keeps bookings outside the converted calendar boundary", () => {
+  const state = fixture();
+  const booked = active(state).map((l) => [l.id, l.startsAt]);
+  const converted = run(state, "course.timezone", {
+    from: "2026-09-07",
+    timezone: "Pacific/Kiritimati",
+    preserveInstant: true,
+  });
+  assert.deepEqual(
+    active(converted).map((l) => [l.id, l.startsAt]),
+    booked,
+  );
+  assert.equal(active(converted).at(-1)!.date, "2026-09-29");
+  assert.equal(active(converted).at(-1)!.exception, true);
+  assert.deepEqual(
+    active(run(converted, "renew")).map((l) => [l.id, l.startsAt]),
+    booked,
+  );
+});
+
+test("Converted DST bookings remain explicit exceptions in the one cohort timezone", () => {
+  const state = fixture();
+  state.courses[0].timezone = "America/New_York";
+  state.courses[0].start = "2026-10-26";
+  state.courses[0].end = "2026-11-09";
+  state.plans[0] = {
+    ...state.plans[0],
+    timezone: "America/New_York",
+    from: "2026-10-26",
+    anchor: "2026-10-26",
+  };
+  state.sessions = state.sessions.slice(0, 3).map((l, i) => {
+    const date = addDays("2026-10-26", i * 7);
+    return {
+      ...l,
+      id: `weekly/${date}`,
+      date,
+      anchorDate: date,
+      timezone: "America/New_York",
+      startsAt: instantFor(`${date}T12:00`, "America/New_York"),
+    };
+  });
+  state.obligations = [];
+  state.earnings = [];
+  state.courses[0].timezone = "Asia/Shanghai";
+  const booked = state.sessions.map((l) => [l.id, l.startsAt]);
+  normalizeCohortTimezones(state, now);
+  assert.equal(state.plans[0].time, "00:00");
+  assert.deepEqual(
+    state.sessions.map((l) => [l.id, l.startsAt]),
+    booked,
+  );
+  assert.ok(
+    state.sessions
+      .slice(1)
+      .every(
+        (l) =>
+          l.exception &&
+          l.timezone === "Asia/Shanghai" &&
+          localTime(l.startsAt, l.timezone).endsWith("T01:00"),
+      ),
+  );
+  assert.deepEqual(
+    active(run(state, "renew")).map((l) => [l.id, l.startsAt]),
+    booked,
+  );
+});
+
+test("Biweekly conversion across Sunday midnight retains the recurrence week", () => {
+  const state = fixture();
+  state.courses[0].timezone = "Pacific/Kiritimati";
+  state.courses[0].start = "2026-09-07";
+  state.courses[0].end = "2026-10-05";
+  state.plans[0] = {
+    ...state.plans[0],
+    timezone: "UTC",
+    days: [0],
+    every: 2,
+    anchor: "2026-09-07",
+  };
+  state.sessions = ["2026-09-13", "2026-09-27"].map((date, i) => ({
+    ...state.sessions[i],
+    id: `weekly/${date}`,
+    date,
+    anchorDate: date,
+    timezone: "UTC",
+    startsAt: instantFor(`${date}T12:00`, "UTC"),
+  }));
+  state.obligations = [];
+  state.earnings = [];
+  const booked = state.sessions.map((l) => [l.id, l.startsAt]);
+  normalizeCohortTimezones(state, now);
+  assert.deepEqual(state.plans[0].days, [1]);
+  assert.equal(state.plans[0].anchor, "2026-09-14");
+  assert.deepEqual(
+    active(run(state, "renew")).map((l) => [l.id, l.startsAt]),
+    booked,
+  );
+});
+
+test("A mixed biweekly rule cannot silently change weekday cadence across midnight", () => {
+  const state = fixture();
+  state.plans[0].days = [1, 0];
+  state.plans[0].every = 2;
+  assert.throws(
+    () =>
+      run(state, "course.timezone", {
+        from: "2026-09-07",
+        timezone: "Pacific/Kiritimati",
+        preserveInstant: true,
+      }),
+    /separate weekday rules/,
   );
 });

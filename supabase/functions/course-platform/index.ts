@@ -9,6 +9,7 @@ import {
   emptyState,
   canonical,
   unpricedCourses,
+  normalizeCohortTimezones,
   type State,
   type Command,
 } from "../../../src/lib/course-platform/domain.ts";
@@ -61,8 +62,8 @@ Deno.serve(async (request) => {
     const body = JSON.parse(text);
     const { data, error } = await admin.rpc("course_platform_snapshot");
     if (error) throw error;
-    const state = data as State,
-      now = new Date().toISOString();
+    const now = new Date().toISOString();
+    const state = normalizeCohortTimezones(data as State, now);
     if (body.action === "load") {
       const safe = filterCourseState(state, profile.id, profile.role);
       let people: { id: string; full_name: string; role: string }[] = [];

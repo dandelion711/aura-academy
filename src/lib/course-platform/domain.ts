@@ -271,6 +271,120 @@ export function instantFor(local: string, zone: string, offsetMinutes?: number) 
   instants.set(key, matches[0]);
   return matches[0];
 }
+
+function convertPlanTimezone(source: Plan, timezone: string, keepWallTime = false) {
+  const plan = { ...source, days: [...source.days], timezone };
+  delete plan.displayTimezone;
+  if (keepWallTime || source.timezone === timezone) return { source, plan, shift: 0 };
+  // Resolve the first occurrence, so its actual date supplies the DST offset.
+  let reference = source.from;
+  for (let i = 0; i <= source.every * 7 + 7; i++, reference = addDays(reference, 1)) {
+    const weekday = new Date(`${reference}T12:00Z`).getUTCDay();
+    const week = Math.floor(
+      distance(
+        reference,
+        addDays(source.anchor, -((new Date(`${source.anchor}T12:00Z`).getUTCDay() + 6) % 7)),
+      ) / 7,
+    );
+    if (
+      source.days.includes(weekday) &&
+      ((week % source.every) + source.every) % source.every === 0
+    )
+      break;
+  }
+  const wall = localTime(instantFor(`${reference}T${source.time}`, source.timezone), timezone);
+  const shift = distance(wall.slice(0, 10), reference);
+  requireValue(
+    source.every === 1 ||
+      new Set(source.days.map((day) => Math.floor((((day + 6) % 7) + shift) / 7))).size === 1,
+    "This timezone change moves weekdays into different repeat weeks. Split this timetable into separate weekday rules before changing the cohort timezone.",
+  );
+  plan.time = wall.slice(11);
+  plan.days = source.days.map((day) => (((day + shift) % 7) + 7) % 7);
+  plan.from = addDays(source.from, shift);
+  plan.until = source.until ? addDays(source.until, shift) : null;
+  const oldMonday = addDays(reference, -((new Date(`${reference}T12:00Z`).getUTCDay() + 6) % 7));
+  const convertedDay = wall.slice(0, 10);
+  const newMonday = addDays(
+    convertedDay,
+    -((new Date(`${convertedDay}T12:00Z`).getUTCDay() + 6) % 7),
+  );
+  plan.anchor = addDays(source.anchor, distance(newMonday, oldMonday));
+  return { source, plan, shift };
+}
+
+/** A cohort owns the only timezone. Existing booked instants retain their identities. */
+function retimeCohort(
+  s: State,
+  c: Course,
+  timezone: string,
+  now: string,
+  change?: { from: string; preserveInstant: boolean; id: string },
+) {
+  const originals = s.plans.filter((p) => p.courseId === c.id);
+  const converted = originals.flatMap((p) => {
+    if (!change || (p.until && p.until <= change.from)) return [convertPlanTimezone(p, timezone)];
+    const pieces =
+      p.from < change.from
+        ? [
+            { ...p, until: change.from },
+            { ...p, id: `${change.id}/${p.id}`, from: change.from },
+          ]
+        : [{ ...p, id: `${change.id}/${p.id}` }];
+    return pieces.map((part) =>
+      convertPlanTimezone(part, timezone, !change.preserveInstant && part.from >= change.from),
+    );
+  });
+  s.plans = [
+    ...s.plans.filter((p) => p.courseId !== c.id),
+    ...converted.map((entry) => entry.plan),
+  ];
+  for (const lesson of s.sessions.filter((l) => l.courseId === c.id)) {
+    const originalDay = lesson.anchorDate ?? lesson.date;
+    const entry = converted
+      .filter((x) => x.source.series === lesson.series && inPeriod(originalDay, x.source))
+      .sort((a, b) => Number(b.source.temporary) - Number(a.source.temporary))[0];
+    const futureWallChange = Boolean(
+      change && !change.preserveInstant && lesson.date >= change.from && lesson.startsAt > now,
+    );
+    if (futureWallChange && lesson.exception) {
+      const wall = localTime(lesson.startsAt, lesson.timezone);
+      lesson.startsAt = instantFor(wall, timezone);
+    }
+    lesson.timezone = timezone;
+    lesson.date = localTime(lesson.startsAt, timezone).slice(0, 10);
+    if (entry) {
+      lesson.anchorDate = addDays(originalDay, entry.shift);
+      // Different DST calendars cannot preserve every booked instant with one
+      // weekly clock rule. Keep those occurrences explicitly in the cohort zone.
+      if (
+        !futureWallChange &&
+        (lesson.date !== lesson.anchorDate ||
+          localTime(lesson.startsAt, timezone).slice(11) !== entry.plan.time ||
+          lesson.date < c.start ||
+          (c.end !== null && lesson.date > c.end))
+      ) {
+        lesson.exception = true;
+      }
+    }
+  }
+  c.timezone = timezone;
+}
+
+export function normalizeCohortTimezones(s: State, now: string) {
+  for (const c of s.courses) {
+    if (
+      s.plans.some(
+        (p) =>
+          p.courseId === c.id && (p.timezone !== c.timezone || p.displayTimezone !== undefined),
+      ) ||
+      s.sessions.some((l) => l.courseId === c.id && l.timezone !== c.timezone)
+    ) {
+      retimeCohort(s, c, c.timezone, now);
+    }
+  }
+  return s;
+}
 function money(m: Money) {
   requireValue(
     Number.isSafeInteger(m.amount) && m.amount >= 0 && m.amount <= 100000000000,
@@ -494,11 +608,9 @@ export function regenerate(s: State, now: string, historicalCourses = new Set<st
           subjectId: p.subjectId,
           series,
           anchorDate: day,
-          date: p.displayTimezone
-            ? localTime(instantFor(`${day}T${p.time}`, p.timezone), p.displayTimezone).slice(0, 10)
-            : day,
-          startsAt: instantFor(`${day}T${p.time}`, p.timezone),
-          timezone: p.displayTimezone ?? p.timezone,
+          date: day,
+          startsAt: instantFor(`${day}T${p.time}`, c.timezone),
+          timezone: c.timezone,
           minutes,
           actualMinutes: null,
           teachers: [...p.teachers],
@@ -1155,8 +1267,7 @@ export function findReplacement(s: State, lesson: Session, now: string) {
     subjectId: string;
     resourceId: string | null;
   } | null = null;
-  // Plan and display zones can fall on different dates. Look ahead two more
-  // plan days after finding a candidate so the earliest physical instant wins.
+  // Compare actual instants when several cohort rules offer a replacement.
   for (let offset = -1; offset <= 1095 && (!best || offset <= best.offset + 2); offset++) {
     const day = addDays(last, offset);
     for (const series of new Set(plans.map((p) => p.series))) {
@@ -1179,11 +1290,11 @@ export function findReplacement(s: State, lesson: Session, now: string) {
       if (((week % plan.every) + plan.every) % plan.every !== 0) continue;
       let startsAt: string;
       try {
-        startsAt = instantFor(`${day}T${plan.time}`, plan.timezone);
+        startsAt = instantFor(`${day}T${plan.time}`, owner.timezone);
       } catch {
         continue;
       }
-      const timezone = plan.displayTimezone ?? plan.timezone;
+      const timezone = owner.timezone;
       const wall = localTime(startsAt, timezone),
         date = wall.slice(0, 10);
       if (date <= last || startsAt <= now || (best && startsAt >= best.startsAt)) continue;
@@ -1279,6 +1390,11 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
     const p = s.plans.find((p) => p.series === d.series);
     requireValue(!p || p.courseId === c?.id, "This series belongs to another cohort");
   }
+  if (c && ["plan.set", "session.add", "session.edit"].includes(cmd.type))
+    requireValue(
+      d.timezone === undefined || d.timezone === c.timezone,
+      "Timetables and lessons must use the cohort timezone. Refresh the editor.",
+    );
   switch (cmd.type) {
     case "course.create": {
       const entry: Course = {
@@ -1330,27 +1446,11 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
       requireValue(c, "Choose a cohort");
       checkPast(d.from);
       new Intl.DateTimeFormat("en", { timeZone: d.timezone });
-      for (const p of s.plans.filter(
-        (p) => p.courseId === c.id && (!p.until || p.until > d.from),
-      )) {
-        const next = {
-          ...p,
-          id: `${cmd.id}/${p.id}`,
-          from: p.from > d.from ? p.from : d.from,
-          timezone: d.preserveInstant ? p.timezone : d.timezone,
-          displayTimezone: d.timezone,
-        };
-        replacePeriod(s.plans, next, (x) => x.id === p.id);
-      }
-      for (const l of s.sessions.filter(
-        (l) => l.courseId === c.id && l.exception && l.date >= d.from && l.startsAt > now,
-      )) {
-        const wall = localTime(l.startsAt, l.timezone);
-        if (!d.preserveInstant) l.startsAt = instantFor(wall, d.timezone, d.offsetMinutes);
-        l.timezone = d.timezone;
-        l.date = localTime(l.startsAt, d.timezone).slice(0, 10);
-      }
-      c.timezone = d.timezone;
+      retimeCohort(s, c, d.timezone, now, {
+        from: d.from,
+        preserveInstant: d.preserveInstant === true,
+        id: cmd.id,
+      });
       break;
     }
     case "course.status":
@@ -1500,7 +1600,7 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
         days: d.days,
         time: d.time,
         minutes: d.minutes,
-        timezone: d.timezone ?? c.timezone,
+        timezone: c.timezone,
         every: d.every ?? 1,
         anchor: d.anchor ?? d.from,
         temporary: d.temporary ?? false,
@@ -1820,8 +1920,8 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
         subjectId: d.subjectId,
         series: null,
         date: d.date,
-        startsAt: instantFor(`${d.date}T${d.time}`, d.timezone ?? c.timezone, d.offsetMinutes),
-        timezone: d.timezone ?? c.timezone,
+        startsAt: instantFor(`${d.date}T${d.time}`, c.timezone, d.offsetMinutes),
+        timezone: c.timezone,
         minutes: d.minutes,
         actualMinutes: null,
         teachers: d.teachers ?? [],
@@ -2386,6 +2486,10 @@ function validate(s: State) {
     );
   }
   for (const p of s.plans) {
+    requireValue(
+      p.timezone === course(s, p.courseId).timezone && p.displayTimezone === undefined,
+      "Timetables must use the cohort timezone",
+    );
     period(p);
     requireValue(
       Number.isInteger(p.minutes) &&
@@ -2406,6 +2510,10 @@ function validate(s: State) {
     );
   }
   for (const l of s.sessions) {
+    requireValue(
+      l.timezone === course(s, l.courseId).timezone,
+      "Lessons must use the cohort timezone",
+    );
     requireValue(
       !l.resourceId || s.resources.some((r) => r.id === l.resourceId),
       "Choose an existing room or online resource",
@@ -2526,6 +2634,7 @@ export function execute(
     "The cohort or financial data changed. Refresh the preview; your draft is retained",
   );
   const s = structuredClone(state);
+  normalizeCohortTimezones(s, now);
   reconcile(s, now); // Delivery/funding commitments are evaluated at save time.
   requireValue(
     new Set(commands.map((c) => c.id)).size === commands.length,

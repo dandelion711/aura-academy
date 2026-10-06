@@ -1,0 +1,14 @@
+select plan(13);
+select is((select data->>'time' from private.course_platform_records where id='zone-tuesday'),'20:00','Dubai Tuesday 16:00 becomes Shanghai 20:00');
+select is((select data->>'time' from private.course_platform_records where id='zone-friday'),'18:30','Dubai Friday 14:30 becomes Shanghai 18:30');
+select ok(not exists(select 1 from private.course_platform_records r join private.course_platform_records c on c.kind='courses' and c.id=r.course_id where r.kind in ('plans','sessions') and r.data->>'timezone' is distinct from c.data->>'timezone'),'All timetable and lesson metadata uses the cohort timezone');
+select ok(not exists(select 1 from private.course_platform_records where kind='plans' and data ? 'displayTimezone'),'Hidden recurrence timezone overrides are removed');
+select ok(not exists(select 1 from private.course_platform_records r join cohort_zone_original o using(kind,id) where r.kind='sessions' and r.data->>'startsAt' is distinct from o.data->>'startsAt'),'Every booked timestamp is unchanged');
+select ok(not exists(select 1 from private.course_platform_records r join cohort_zone_original o using(kind,id) where r.kind='sessions' and r.data->'attendance' is distinct from o.data->'attendance'),'Attendance identities and marks are unchanged');
+select ok(not exists(select 1 from private.course_platform_records r join cohort_zone_original o using(kind,id) where r.kind in ('events','earnings','obligations') and r.data is distinct from o.data),'Financial records are unchanged');
+select is((select data->>'anchor' from private.course_platform_records where id='zone-sunday'),'2026-09-14','Biweekly recurrence retains its week when Sunday crosses midnight to Monday');
+select is((select data->>'date' from private.course_platform_records where id='zone-boundary'),'2026-09-28','Local lesson dates follow the cohort timezone across midnight');
+select ok((select (data->>'exception')::boolean from private.course_platform_records where id='zone-boundary'),'Booked meetings beyond the new calendar boundary remain exceptions');
+select ok((select (data->>'exception')::boolean from private.course_platform_records where id='zone-season'),'DST differences retain booked instants as explicit cohort-zone exceptions');
+select is((select revision from private.course_platform_revision),(select revision+1 from cohort_zone_revision),'Legacy previews are invalidated by a new revision');
+select throws_ok($$select private.assert_cohort_timezones('{"courses":[{"id":"c","timezone":"Asia/Shanghai"}],"plans":[],"sessions":[{"courseId":"c","timezone":"Asia/Dubai"}]}'::jsonb)$$,'P0001','Timetables and lessons must use the cohort timezone. Refresh the editor.','Database rejects per-lesson timezone overrides');

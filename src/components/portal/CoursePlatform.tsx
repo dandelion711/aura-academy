@@ -40,12 +40,7 @@ import {
   type AccountSummary,
 } from "@/lib/course-platform/domain";
 import { operations, validateChangeFields, type Field } from "@/lib/course-platform/forms";
-import {
-  browserTimezone,
-  lessonInputs,
-  convertLessonInput,
-  timedActions,
-} from "@/lib/course-platform/timezones";
+import { browserTimezone, lessonInputs, timedActions } from "@/lib/course-platform/timezones";
 import { TimezoneSelect } from "./TimezoneSelect";
 import { CohortSetup } from "./CohortSetup";
 import {
@@ -79,12 +74,10 @@ export function CoursePlatform({
   const admin = user?.role === "admin";
   const [deviceZone, setDeviceZone] = useState("UTC");
   const [displayZone, setDisplayZone] = useState("UTC");
-  const [inputZone, setInputZone] = useState("UTC");
   useEffect(() => {
     const zone = browserTimezone();
     setDeviceZone(zone);
     setDisplayZone(zone);
-    setInputZone(zone);
   }, []);
   const [state, setState] = useState<State | null>(null),
     [accounts, setAccounts] = useState<AccountSummary[]>([]);
@@ -164,6 +157,7 @@ export function CoursePlatform({
   const people = [...directory, ...students, ...teachers];
   const name = (id: string) => people.find((p) => p.id === id)?.name ?? id;
   const cohort = state?.courses.find((c) => c.id === courseId);
+  const inputZone = cohort?.timezone ?? deviceZone;
   const op = operations.find((o) => o.type === operation);
   const choose = (type: string, initial: Record<string, any> = {}) => {
     if (type === "course.create") {
@@ -205,17 +199,15 @@ export function CoursePlatform({
     setOperation(type);
     const nextValues = { ...defaults, ...initial };
     if (timedActions.has(type)) {
-      setInputZone(displayZone);
-      nextValues.date = localTime(new Date().toISOString(), displayZone).slice(0, 10);
+      nextValues.date = localTime(new Date().toISOString(), inputZone).slice(0, 10);
       if (type === "session.split") {
         nextValues.firstDate = nextValues.date;
         nextValues.secondDate = nextValues.date;
       }
       if (type === "session.edit" && initial.startsAt) {
-        Object.assign(nextValues, lessonInputs(initial.startsAt, displayZone));
+        Object.assign(nextValues, lessonInputs(initial.startsAt, inputZone));
       }
-      if (type === "session.edit")
-        nextValues.timezone = initial.timezone ?? cohort?.timezone ?? deviceZone;
+      if (type === "session.edit") nextValues.timezone = inputZone;
     }
     setValues(nextValues);
     setReview(null);
@@ -349,45 +341,9 @@ export function CoursePlatform({
       data[f.key] = f.type === "number" ? Number(v) : v;
     }
     if (timedActions.has(op.type)) {
-      const selectedId = data.id ?? data.ids?.[0];
-      const selected = state?.sessions.find((l) => l.id === selectedId);
-      const calendarZone = data.timezone ?? selected?.timezone ?? cohort?.timezone ?? deviceZone;
-      if (op.type === "session.split") {
-        for (const prefix of ["first", "second"]) {
-          const converted = convertLessonInput(
-            data[`${prefix}Date`],
-            data[`${prefix}Time`],
-            inputZone,
-            calendarZone,
-          );
-          data[`${prefix}Date`] = converted.date;
-          data[`${prefix}Time`] = converted.time;
-          data[`${prefix}Offset`] =
-            (Date.parse(`${converted.date}T${converted.time}:00Z`) -
-              Date.parse(converted.startsAt)) /
-            60000;
-        }
-      } else if (!data.preserveInstant) {
-        const converted = convertLessonInput(
-          data.date,
-          data.time,
-          inputZone,
-          calendarZone,
-          data.offsetMinutes,
-        );
-        data.date = converted.date;
-        data.time = converted.time;
-        // The server resolves the canonical wall time; use that instant's offset,
-        // not the input zone's offset, for a repeated local hour.
-        data.offsetMinutes =
-          (Date.parse(`${converted.date}T${converted.time}:00Z`) - Date.parse(converted.startsAt)) /
-          60000;
-      }
-      data.timezone = calendarZone;
-      if (data.preserveInstant && selected)
-        Object.assign(data, lessonInputs(selected.startsAt, calendarZone));
+      data.timezone = inputZone;
     }
-    if (op.type === "plan.set") data.timezone = values.timezone ?? cohort?.timezone ?? deviceZone;
+    if (op.type === "plan.set") data.timezone = inputZone;
     if (data.until) data.until = addDays(data.until, 1);
     if (data.subjectNames) {
       data.subjects = data.subjectNames
@@ -675,28 +631,17 @@ export function CoursePlatform({
                   <p className="text-sm text-slate-500">{op.help}</p>
                   {timedActions.has(op.type) ? (
                     <div className="rounded-xl bg-sky-50 p-4 text-sm">
-                      <label className="block font-semibold">
-                        Enter lesson dates and times in
-                        <TimezoneSelect
-                          value={inputZone}
-                          onChange={(zone) => {
-                            setInputZone(zone);
-                            setReview(null);
-                          }}
-                          localZone={deviceZone}
-                          label="Input timezone"
-                        />
-                      </label>
+                      <p className="font-semibold">Cohort timezone: {inputZone}</p>
                       <p className="mt-2">
-                        Starts in your display timezone. Choose the timezone first, then enter local
-                        dates and times. The saved lesson and review are converted automatically.
-                        Changing this selection reinterprets the entered numbers.
+                        Enter every lesson date and time in the cohort timezone. Saved timestamps
+                        are shown in each viewer’s local timezone in attendance and student
+                        schedules.
                       </p>
                     </div>
                   ) : (
                     <p className="rounded-xl bg-sky-50 p-3 text-sm text-sky-950">
                       {op.type === "plan.set"
-                        ? `Weekly times, weekdays and effective dates use the schedule timezone: ${values.timezone ?? cohort?.timezone ?? deviceZone}. This keeps recurring lessons at the agreed local time through daylight-saving changes.`
+                        ? `Weekly times, weekdays and effective dates use the cohort timezone: ${inputZone}. Every timetable and lesson inherits this single setting.`
                         : `Calendar and billing dates use the cohort timezone (${cohort?.timezone ?? values.timezone ?? deviceZone}); date-only agreements are not converted between timezones.`}
                     </p>
                   )}

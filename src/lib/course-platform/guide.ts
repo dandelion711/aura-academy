@@ -29,7 +29,7 @@ const common: Record<string, string> = {
     "The first date on which regular teaching can occur. This does not itself create a lesson; the weekly timetable determines teaching days.",
   end: "The last date allowed for regular teaching. Leave blank for an open-ended plan or a lesson/minute target without a fixed cutoff. Check exceptions and purchased charges in the preview when shortening a course.",
   timezone:
-    "Choose a named timezone from the list, for example Asia/Dubai or Europe/Berlin. Your device timezone is identified automatically and is the starting default for new cohorts. Existing cohorts retain their agreed timezone. For a lesson edit, this is the saved calendar timezone; enter the meeting in the separate Input timezone and the website converts it automatically.",
+    "Choose a named timezone from the list, for example Asia/Dubai or Europe/Berlin. Your device timezone is identified automatically and is the starting default for new cohorts. Existing cohorts retain their agreed timezone. Every timetable, lesson and teaching date uses this one cohort timezone. Students see the stored meeting timestamp in their own viewing timezone.",
   from: "The first date this change applies, included in the new period. Check it explicitly: forms often start with today’s date. A past date triggers a historical-correction warning during combined review.",
   until:
     "The final included date of this period. Leave blank for no specified end. It is not the first day after the change ends.",
@@ -173,8 +173,6 @@ export const actionHelp: Record<string, ActionHelp> = {
       "Move one Friday meeting to Saturday without creating a second purchase, or assign a substitute for one lesson.",
     fields: {
       id: lessonId,
-      preserveInstant:
-        "Checked: keep the exact moment and display it in the selected timezone; the entered date/time do not reschedule that instant. Unchecked: interpret the entered local date and time in Input timezone, then convert to the selected lesson calendar timezone.",
       offsetMinutes:
         "Only needed when daylight-saving rollback repeats a local time. Supply the intended UTC offset in minutes (for example 120 for UTC+02:00). Leave blank for an ordinary unambiguous time. Nonexistent local times must be changed.",
       teacherMinutes:
@@ -219,13 +217,11 @@ export const actionHelp: Record<string, ActionHelp> = {
     fields: {
       id: lessonId,
       firstDate: "Local date for the first replacement meeting.",
-      firstTime:
-        "Local start time for the first replacement meeting in the selected Input timezone.",
+      firstTime: "Local start time for the first replacement meeting in the cohort timezone.",
       firstMinutes:
         "Duration of the first meeting. Both positive durations must add up to the original planned duration.",
       secondDate: "Local date for the second replacement meeting.",
-      secondTime:
-        "Local start time for the second replacement meeting in the selected Input timezone.",
+      secondTime: "Local start time for the second replacement meeting in the cohort timezone.",
       secondMinutes:
         "Duration of the second meeting. For a 60-minute original and a 30-minute first part, enter 30.",
     },
@@ -236,7 +232,7 @@ export const actionHelp: Record<string, ActionHelp> = {
   "session.merge": {
     example: "Teach two purchased 30-minute lessons in one 60-minute meeting.",
     fields: {
-      ids: "Select the original lessons to combine. They must be distinct, undelivered lessons in this cohort. Select at least two; combining different subjects does not preserve separate subject labels on the new meeting. The new meeting uses their combined duration and inherits the first selected lesson’s subject, teachers, timezone and resource. Edit the resulting meeting if those assignments need to change.",
+      ids: "Select the original lessons to combine. They must be distinct, undelivered lessons in this cohort. Select at least two; combining different subjects does not preserve separate subject labels on the new meeting. The new meeting uses their combined duration and inherits the first selected lesson’s subject, teachers and resource, and uses the cohort timezone. Edit the resulting meeting if those assignments need to change.",
     },
     notes: [
       "This combines delivery, not the original purchased obligations. Review enrollment on the new date, teacher assignments, room conflicts and compensation.",
@@ -586,10 +582,10 @@ export const actionHelp: Record<string, ActionHelp> = {
       "Move an online cohort’s display to another region while keeping the same global meeting moments.",
     fields: {
       preserveInstant:
-        "Checked: preserve meeting instants and retain the original recurrence timezone as the anchor. Unchecked: keep local wall-clock times in the new zone, changing the actual moments. Review dates that cross midnight and daylight-saving transitions.",
+        "Checked: preserve booked meeting timestamps and convert every timetable to the new cohort timezone. Bookings with different seasonal offsets are retained as explicit exceptions. Unchecked: keep future local wall-clock times in the new zone, changing the actual moments. Review dates that cross midnight and daylight-saving transitions.",
     },
     notes: [
-      "Future rules and future exceptions are handled from the effective date. The new timezone governs displayed dates and enrollment eligibility; local dates may shift. Use Move or edit a lesson for a single-meeting timezone correction.",
+      "The one new timezone governs all timetable and lesson metadata, including historical records. Historical timestamps remain unchanged. Future wall-time changes start on the effective date; preserving instants keeps all booked timestamps. Review enrollment eligibility when local dates shift.",
     ],
   },
 };
@@ -645,24 +641,24 @@ export const handbookArticles: GuideArticle[] = [
         ],
       },
       {
-        title: "Enter a one-off lesson in local time",
+        title: "Enter every lesson in the cohort timezone",
         paragraphs: [
-          "Add, move, replace, split and combine lesson forms have an Input timezone selector. It starts in your chosen display timezone. Choose it first, then type dates and times as they appear on your local clock. Changing Input timezone reinterprets the existing numbers; check them again. The website converts the result to the lesson’s saved calendar timezone and stores the meeting as a UTC timestamp. Another user sees the same instant in their own timezone.",
-          "For example, September 15 at 23:30 in New York is September 16 at 07:30 in Dubai. The saved calendar date can therefore differ from the input date. Enrollment and financial dates continue to follow the saved calendar rules; they do not change because somebody views from another country. Draft values show the saved calendar timezone; the combined review shows your display timezone.",
-          "For an existing lesson, the form converts its current date and time to your input timezone before editing. Keep the same instant ignores entered rescheduling dates/times and preserves the original timestamp when changing its calendar timezone. If daylight-saving changes make a local time nonexistent, choose another time. Repeated local times require an unambiguous choice; the lesson-edit form supports an explicit input UTC offset in minutes.",
+          "Add, move, replace, split and combine lesson forms use the cohort timezone printed above the inputs. There are no per-lesson or per-timetable timezone overrides. Enter the agreed date and time in that zone. The website stores the meeting as a UTC timestamp, and students see that same instant converted to their device timezone.",
+          "For example, a cohort set to Asia/Shanghai with Tuesday at 20:00 has a Tuesday 12:00 UTC timestamp. An administrator edits 20:00 Shanghai; a student in Dubai sees 16:00. Changing the viewing timezone changes the timetable display and review only; form inputs stay in the cohort timezone.",
+          "If daylight-saving changes make a local time nonexistent, choose another time. Repeated local times require an unambiguous choice; the lesson-edit form supports an explicit UTC offset in minutes for the cohort timezone.",
         ],
       },
       {
         title: "Recurring schedules need an anchor",
         paragraphs: [
-          "New cohorts default to the device timezone, selected from a named-zone list. Weekly plan times and weekdays use the schedule timezone printed above the form, normally the cohort’s timezone. Enter recurring times in that named zone. This preserves Friday at 12:00 there even across daylight-saving changes; viewers elsewhere may see the class move by an hour seasonally.",
-          "Changing your display timezone never changes the weekly anchor. Use Change cohort timezone for an intentional schedule change: preserving instants keeps the original recurrence anchor; keeping local wall time changes the actual meeting moments. Review the consequences before applying. Do not change a cohort’s timezone merely because an administrator is travelling.",
+          "New cohorts default to the device timezone, selected from a named-zone list. Weekly plan times and weekdays use the cohort timezone printed above the form. Enter recurring times in that named zone. This preserves Friday at 12:00 there even across daylight-saving changes; viewers elsewhere may see the class move by an hour seasonally.",
+          "Changing your display timezone never changes the weekly anchor. Use Change cohort timezone for an intentional schedule change: preserving instants converts timetable rules to the new cohort zone and keeps existing bookings, using exceptions where daylight-saving offsets differ; keeping local wall time changes future meeting moments. Review the consequences before applying. Do not change a cohort’s timezone merely because an administrator is travelling.",
         ],
       },
       {
         title: "Date-only fields stay date-only",
         paragraphs: [
-          "Enrollment dates, price effective dates, receipt dates and closing dates describe calendar agreements, not moments in time. They are not converted when changing the viewing timezone. The form shows the applicable cohort or schedule timezone. This prevents a student’s charges changing just because the student or administrator travels.",
+          "Enrollment dates, price effective dates, receipt dates and closing dates describe calendar agreements, not moments in time. They are not converted when changing the viewing timezone. The form shows the cohort timezone. This prevents a student’s charges changing just because the student or administrator travels.",
         ],
       },
     ],
@@ -714,7 +710,7 @@ export const handbookArticles: GuideArticle[] = [
         title: "Create and configure",
         steps: [
           "Open Cohorts and choose New cohort. In Details, enter the name, choose the course language, then set the beginning date, optional regular ending date, timezone, level and color. Language has no default and must be selected explicitly. It appears in course progress and prefills certificate issuance. Choose whether the course finishes by date, number of lessons or teaching minutes, and enter a positive target for either teaching target. An ending date limits the available timetable even with a target. Set the teacher-pay policy for excused students. Past beginning dates and lessons earlier today are included in historical review. Closed financial periods remain protected. Choose whether to activate the cohort after creation or keep it as a draft.",
-          "In Timetables, add each distinct subject/time/teacher pattern. Choose weekdays, local time, duration, teachers and repeat interval. Add timetable creates another pattern. Dates and timezone inherit from the cohort unless you open Different dates or timezone to override them.",
+          "In Timetables, add each distinct subject/time/teacher pattern. Choose weekdays, local time, duration, teachers and repeat interval. Add timetable creates another pattern. Every timetable inherits the cohort timezone. Open Different dates to override only the timetable’s dates.",
           "In Students, search and add existing students. To create an account here, choose Create new student, enter the name, email and a password of at least 8 characters, then Create account & add. Share login details separately. New accounts are saved immediately and remain in the directory even if setup is cancelled. Leave joining dates blank to use the cohort beginning date, or set a late join explicitly.",
           "In Payments, enter shared tuition, its currency and purchase model. Leave each student price blank to use shared tuition; enter 0 explicitly for a free student. Set any student discounts and payments already received, including payment dates and receipt references. This records receipts for external payments and does not collect money. Set teacher rates per hour or per lesson in the same step.",
           "In Review, inspect the teaching plan, student joining dates, generated lessons, outstanding amounts, credit and teacher rates. Resolve errors and review any conflict or missing-rate warnings. Edit links return to the relevant step while retaining entered values. Create & activate saves the plan, enrollment, tuition, receipts and rates together. Create draft keeps the saved teaching plan unpublished for further setup.",

@@ -426,7 +426,7 @@ export function CohortSetup({
                 </label>
                 <Field
                   label="Timezone"
-                  hint="Lessons and teaching dates use this timezone by default."
+                  hint="Every timetable, lesson and teaching date uses this one timezone."
                 >
                   <div className="mt-2">
                     <TimezoneSelect
@@ -533,7 +533,7 @@ export function CohortSetup({
                         </div>
                       </fieldset>
                       <div className="grid gap-4 sm:grid-cols-3">
-                        <Field label="Lesson time">
+                        <Field label={`Lesson time (${draft.timezone})`}>
                           <input
                             type="time"
                             className={input}
@@ -597,7 +597,7 @@ export function CohortSetup({
                       </fieldset>
                       <details className="rounded-xl bg-slate-50 p-4">
                         <summary className="cursor-pointer text-sm font-medium text-slate-700">
-                          Different dates or timezone
+                          Different dates
                         </summary>
                         <div className="mt-4 grid gap-4 sm:grid-cols-2">
                           <Field label="Timetable begins" hint={`Default: ${draft.start}`}>
@@ -620,34 +620,6 @@ export function CohortSetup({
                               onChange={(e) => change({ end: e.target.value })}
                             />
                           </Field>
-                          <div className="sm:col-span-2">
-                            <Field label="Timetable timezone">
-                              <select
-                                className={input}
-                                value={timetable.timezone ? "custom" : "cohort"}
-                                onChange={(e) =>
-                                  change({
-                                    timezone: e.target.value === "cohort" ? "" : draft.timezone,
-                                  })
-                                }
-                              >
-                                <option value="cohort">
-                                  Use cohort timezone ({draft.timezone})
-                                </option>
-                                <option value="custom">Choose another timezone</option>
-                              </select>
-                            </Field>
-                            {timetable.timezone && (
-                              <div className="mt-3">
-                                <TimezoneSelect
-                                  value={timetable.timezone}
-                                  onChange={(value) => change({ timezone: value })}
-                                  localZone={timezone}
-                                  label={`Timetable ${index + 1} timezone`}
-                                />
-                              </div>
-                            )}
-                          </div>
                         </div>
                       </details>
                     </section>
@@ -1144,7 +1116,7 @@ export function CohortSetup({
                         <p className="font-semibold">{t.subject}</p>
                         <p className="mt-1 text-slate-600">
                           {t.days.map((d) => dayNames[d].slice(0, 3)).join(", ")} · {t.time} ·{" "}
-                          {t.minutes} min · {t.timezone || draft.timezone} ·{" "}
+                          {t.minutes} min · {draft.timezone} ·{" "}
                           {t.every === "1" ? "Weekly" : `Every ${t.every} weeks`}
                         </p>
                         <p className="mt-1 text-slate-600">

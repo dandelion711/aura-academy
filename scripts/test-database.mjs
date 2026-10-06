@@ -14,6 +14,7 @@ grant usage on schema auth to anon,authenticated;`);
   const performanceUpgrade = process.argv.includes("--performance-upgrade");
   const courseNotificationsUpgrade = process.argv.includes("--course-notifications-upgrade");
   const billingUpgrade = process.argv.includes("--billing-upgrade");
+  const cohortTimezoneUpgrade = process.argv.includes("--cohort-timezone-upgrade");
   const timezoneUpgrade = process.argv.includes("--timezone-upgrade");
   for (const file of readdirSync("supabase/migrations")
     .filter(
@@ -35,6 +36,9 @@ grant usage on schema auth to anon,authenticated;`);
       await db.exec(
         readFileSync("supabase/fixtures/course_notifications_upgrade_before.sql", "utf8"),
       );
+    }
+    if (cohortTimezoneUpgrade && file.endsWith("_single_cohort_timezone.sql")) {
+      await db.exec(readFileSync("supabase/fixtures/cohort_timezone_upgrade_before.sql", "utf8"));
     }
     if (timezoneUpgrade && file.endsWith("_timezone_safe_homework_notifications.sql")) {
       await db.exec(readFileSync("supabase/fixtures/timezone_upgrade_before.sql", "utf8"));
@@ -73,21 +77,23 @@ create function public.has_function(s text,f text,args text[],d text) returns te
 create function public.has_trigger(s text,t text,tr text,d text) returns text language sql as $$select public.ok(exists(select 1 from pg_trigger where tgrelid=to_regclass(format('%I.%I',s,t)) and tgname=tr),d)$$;
 `);
   const args = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
-  const files = timezoneUpgrade
-    ? ["supabase/fixtures/timezone_upgrade_after.sql"]
-    : courseNotificationsUpgrade
-      ? ["supabase/fixtures/course_notifications_upgrade_after.sql"]
-      : performanceUpgrade
-        ? ["supabase/fixtures/performance_upgrade_after.sql"]
-        : billingUpgrade
-          ? ["supabase/fixtures/cohort_billing_upgrade_after.sql"]
-          : upgrade
-            ? ["supabase/fixtures/schedule_upgrade_after.sql"]
-            : args.length
-              ? args
-              : readdirSync("supabase/tests")
-                  .filter((f) => f.endsWith(".sql"))
-                  .map((f) => "supabase/tests/" + f);
+  const files = cohortTimezoneUpgrade
+    ? ["supabase/fixtures/cohort_timezone_upgrade_after.sql"]
+    : timezoneUpgrade
+      ? ["supabase/fixtures/timezone_upgrade_after.sql"]
+      : courseNotificationsUpgrade
+        ? ["supabase/fixtures/course_notifications_upgrade_after.sql"]
+        : performanceUpgrade
+          ? ["supabase/fixtures/performance_upgrade_after.sql"]
+          : billingUpgrade
+            ? ["supabase/fixtures/cohort_billing_upgrade_after.sql"]
+            : upgrade
+              ? ["supabase/fixtures/schedule_upgrade_after.sql"]
+              : args.length
+                ? args
+                : readdirSync("supabase/tests")
+                    .filter((f) => f.endsWith(".sql"))
+                    .map((f) => "supabase/tests/" + f);
   for (const file of files) {
     const results = await db.exec(readFileSync(file, "utf8"));
     const assertions = results
