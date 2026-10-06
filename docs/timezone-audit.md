@@ -1,6 +1,6 @@
 # Website timezone audit — 6 October 2026
 
-The live database stores actual moments with timezone-aware timestamps. Most student views already convert them to the browser/device timezone. This audit found and fixed exceptions in the workspace; the frontend release and notification migration have not been deployed.
+The live database stores actual moments with timezone-aware timestamps. Most student views already convert them to the browser/device timezone. This audit found and fixed exceptions. The frontend release and notification migration are now deployed to production.
 
 ## Live database verification
 
@@ -11,7 +11,7 @@ Read-only queries against the configured Supabase project confirmed:
 - Zero `timestamp without time zone` columns in `public` or `private`, including views.
 - All 208 persisted course session `startsAt` values include `Z` or an explicit offset.
 - All 274 persisted audit `at` values include `Z` or an explicit offset.
-- The current homework notification trigger embeds a Dubai calendar date in its message text. The migration below corrects that remaining live behavior.
+- Before rollout, the homework notification trigger embedded a Dubai calendar date in its message text. The deployed migration now carries the lesson timestamp and subject separately.
 
 ## Storage and display rules
 
@@ -45,10 +45,21 @@ Student schedules, attendance/homework calendars, coverage calendars, reports, a
 - `npm run build`: passed.
 - `git diff --check`: passed.
 
-Database migrations and upgrade behavior were tested in isolated PGlite. Live database inspection was read-only. A browser UI run was not performed; Playwright is not installed in this workspace. Live UI verification after release remains separate from the completed source/database audit.
+Database migrations and upgrade behavior were tested in isolated PGlite. Initial live database inspection was read-only; the tested notification migration was subsequently applied with user authorization. A browser UI run was not performed; Playwright is not installed in this workspace. Authenticated browser and physical-device checks remain separate from the source/database and release verification below.
 
 ## Release status
 
-Deploy the frontend and apply the notification migration together. Until then, live homework notification text still contains the fixed Dubai date, and the live frontend retains the identified preview/payment display behavior. No existing lesson timestamp needs conversion.
+Production rollout completed on 6 October 2026:
+
+- Application commit: `579f94d` (`Fix timezone display and simplify PWA updates`), including all pending PWA changes.
+- Cloudflare Worker: [Aura Academy](https://aura-academy.yaroslav-dolzhenkov.workers.dev).
+- Active version: `eb3943a9-6e37-480c-a32b-3d1be760ea1d`, receiving 100% of production traffic.
+- Hosted migration: `20261006095554_timezone_safe_homework_notifications`; the local filename matches the migration version assigned by Supabase.
+- Post-migration SQL confirms the notification trigger includes `lesson_starts_at`, has no fixed Dubai date, and remains non-executable by `anon` and `authenticated`. Database timezone is UTC and there are still zero naive timestamp columns.
+- Live `/`, `/login`, `/courses?lang=en`, `/portal` and `/verify/example` returned HTTP 200; an unknown route returned 404.
+- All 75 public release assets matched the build byte for byte, including the service worker and frontend bundles. Wrangler confirms the version is active.
+- Security advisors match the pre-deployment baseline, with no new findings: private tables intentionally have no client policies, existing public/authenticated privileged RPCs remain flagged, and leaked-password protection remains disabled. Advisor references: [RLS policies](https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy), [anonymous RPC execution](https://supabase.com/docs/guides/database/database-linter?lint=0028_anon_security_definer_function_executable), [authenticated RPC execution](https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable), [password protection](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection).
+
+No existing lesson timestamp needed conversion. This release updates the active Cloudflare site; the separate Yandex frontend was not part of this rollout.
 
 References: [PostgreSQL date/time types](https://www.postgresql.org/docs/current/datatype-datetime.html), [Supabase database timezone configuration](https://supabase.com/docs/guides/database/postgres/configuration).
