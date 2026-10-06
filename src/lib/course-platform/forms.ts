@@ -602,8 +602,9 @@ operations.push({
     { key: "timezone", label: "New timezone" },
     {
       key: "preserveInstant",
-      label: "Preserve instants (keep the original recurrence anchor)",
+      label: "Preserve booked meeting times",
       type: "check",
+      value: true,
     },
   ],
 });

@@ -373,6 +373,13 @@ try {
   );
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.getByLabel("Display timezone", { exact: true }).selectOption("Asia/Shanghai");
+  await page.getByRole("combobox", { name: /^Make a change/ }).selectOption("course.timezone");
+  assert.ok(
+    await page
+      .getByRole("checkbox", { name: "Preserve booked meeting times", exact: true })
+      .isChecked(),
+  );
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.getByRole("button", { name: "Edit details", exact: true }).click();
   const earlierStart = addDays(pastStart, -7);
   await page.getByLabel("Beginning date", { exact: true }).fill(earlierStart);
