@@ -28,6 +28,9 @@ export function portalPushPath(target: Record<string, unknown> | null) {
       if (params.toString().length > 1024) params.delete(key);
     }
   }
+  if (target?.evaluation === "midterm" || target?.evaluation === "final") {
+    params.set("evaluation", target.evaluation);
+  }
   return params.size ? `/portal?${params}` : "/portal";
 }
 

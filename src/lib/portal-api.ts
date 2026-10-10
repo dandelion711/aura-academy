@@ -1,4 +1,5 @@
-import { labels, safeUrl, type Assessment } from "./certificates/domain";
+import { loadStudentAssessments } from "./certificates/api";
+import { labels, safeUrl, evaluationLocked, type Assessment } from "./certificates/domain";
 import { allRows } from "./pagination";
 import { portalRequestError } from "./request-error";
 import { dateInZone, settingsOn, type ScheduleSeries } from "./schedule";
@@ -177,7 +178,9 @@ export type StudentPayment = {
 export type StudentExamResult = {
   id: string;
   title: string;
-  score: number;
+  score: number | null;
+  evaluationRequired?: boolean;
+  component?: "midterm" | "final";
   fileUrl?: string;
   classId?: string;
   className: string;
@@ -1005,15 +1008,9 @@ export async function loadStudentData(
           )
           .eq("student_id", studentId),
     teachingOnly ? Promise.resolve([]) : loadStudentPayments(studentId),
-    allRows(
-      supabase
-        .from("course_assessments")
-        .select(
-          "class_id,student_id,midterm_score,final_score,midterm_url,final_url,class_enrollments(classes(name))",
-        )
-        .eq("student_id", studentId)
-        .order("class_id")
-        .order("student_id"),
+    loadStudentAssessments().then(
+      (data) => ({ data, error: null }),
+      (error: unknown) => ({ data: null, error }),
     ),
     supabase
       .from("certificates")
@@ -1118,23 +1115,25 @@ export async function loadStudentData(
   const lessonCoverage = teachingOnly ? [] : await loadLessonCoverage(studentId);
   const payments = paymentResponse;
   const exams: StudentExamResult[] = (examResponse.data ?? []).flatMap((raw) => {
-    const row = raw as unknown as Pick<
-      Assessment,
-      "class_id" | "midterm_score" | "final_score" | "midterm_url" | "final_url"
-    > & {
-      class_enrollments: { classes: { name: string } | null } | null;
+    const row = raw as Assessment & {
+      class_name?: string;
+      class_enrollments?: { classes: { name: string } | null } | null;
     };
     return (["midterm", "final"] as const).flatMap((component) => {
       const value = row[`${component}_score`];
-      if (value === null || value === undefined || !Number.isFinite(Number(value))) return [];
+      const locked = evaluationLocked(row, component);
+      if (!locked && (value === null || value === undefined || !Number.isFinite(Number(value))))
+        return [];
       return [
         {
           id: `${row.class_id}:${component}`,
           title: labels[component],
-          score: Number(value),
+          score: locked ? null : Number(value),
+          evaluationRequired: locked,
+          component,
           classId: row.class_id,
-          className: row.class_enrollments?.classes?.name ?? "Class",
-          fileUrl: safeUrl(row[`${component}_url`]),
+          className: row.class_name ?? row.class_enrollments?.classes?.name ?? "Class",
+          fileUrl: locked ? undefined : safeUrl(row[`${component}_url`]),
         },
       ];
     });

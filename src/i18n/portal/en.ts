@@ -1,4 +1,61 @@
 const messages = {
+  "Please evaluate your teacher": "Please evaluate your teacher",
+  "Complete evaluation to view result": "Complete evaluation to view result",
+  "{course} · {exam}. Complete the teacher evaluation to view your result.":
+    "{course} · {exam}. Complete the teacher evaluation to view your result.",
+
+  "Teaching attitude": "Teaching attitude",
+  "The teacher is patient and enthusiastic, pays attention to each student's progress, checks homework promptly and provides personalized feedback.":
+    "The teacher is patient and enthusiastic, pays attention to each student's progress, checks homework promptly and provides personalized feedback.",
+  "Course content": "Course content",
+  "The course content is engaging and practical, covers listening, speaking, reading, writing and Chinese culture, has an appropriate level of difficulty and relates to everyday life.":
+    "The course content is engaging and practical, covers listening, speaking, reading, writing and Chinese culture, has an appropriate level of difficulty and relates to everyday life.",
+  "Teaching methodology": "Teaching methodology",
+  "The teacher explains grammar and vocabulary clearly and uses effective methods to help students develop a solid understanding of the language.":
+    "The teacher explains grammar and vocabulary clearly and uses effective methods to help students develop a solid understanding of the language.",
+  "Learning outcomes": "Learning outcomes",
+  "The learning outcomes are clear. At this stage of the course, I can noticeably feel that my Chinese language skills have improved.":
+    "The learning outcomes are clear. At this stage of the course, I can noticeably feel that my Chinese language skills have improved.",
+  "Required · Enter a whole number from 0 to {max}":
+    "Required · Enter a whole number from 0 to {max}",
+  "What did you like most about this course? (optional)":
+    "What did you like most about this course? (optional)",
+  "What do you think could be improved in this course? (optional)":
+    "What do you think could be improved in this course? (optional)",
+  "Submit evaluation and view results": "Submit evaluation and view results",
+  "Enter a whole number within the allowed range for every required question.":
+    "Enter a whole number within the allowed range for every required question.",
+  "Require teacher evaluation before students can view these results":
+    "Require teacher evaluation before students can view these results",
+  "Disabling the midterm evaluation requirement is only allowed after administrator approval.":
+    "Disabling the midterm evaluation requirement is only allowed after administrator approval.",
+  "I confirm that an administrator has approved disabling this requirement.":
+    "I confirm that an administrator has approved disabling this requirement.",
+  "Confirm administrator approval before disabling the midterm evaluation requirement":
+    "Confirm administrator approval before disabling the midterm evaluation requirement",
+  "The student must complete required teacher evaluations before certificate issuance":
+    "The student must complete required teacher evaluations before certificate issuance",
+  "No records yet": "No records yet",
+  "Evaluation required": "Evaluation required",
+  "Evaluate teacher": "Evaluate teacher",
+  "Teacher evaluations": "Teacher evaluations",
+  "Complete the required questions to view your exam results.":
+    "Complete the required questions to view your exam results.",
+  "Your evaluation is anonymous": "Your evaluation is anonymous",
+  "Only administrators can view your answers. Your name and student ID are not included in responses or exports. Please avoid adding your name or contact details to the optional answers.":
+    "Only administrators can view your answers. Your name and student ID are not included in responses or exports. Please avoid adding your name or contact details to the optional answers.",
+  "Anonymous responses · Administrators only": "Anonymous responses · Administrators only",
+  "Export CSV": "Export CSV",
+  "All courses": "All courses",
+  "No evaluations yet": "No evaluations yet",
+  "Evaluation ID": "Evaluation ID",
+  "Submission date": "Submission date",
+  Exam: "Exam",
+  "This exam is not available for evaluation": "This exam is not available for evaluation",
+  "Staff access required": "Staff access required",
+  "Teacher evaluation": "Teacher evaluation",
+  "Active student account required": "Active student account required",
+
   "Tap Share in Safari": "Tap Share in Safari",
   "Look for the square with an upward arrow. You may need to open the More menu first.":
     "Look for the square with an upward arrow. You may need to open the More menu first.",
@@ -837,7 +894,6 @@ const messages = {
     "No published course with enrolled students is available.",
   "No published reports yet.": "No published reports yet.",
   "No record link": "No record link",
-  "No records yet": "No records yet",
   "No required subjects": "No required subjects",
   "No scheduled lessons yet": "No scheduled lessons yet",
   "No subject assigned yet": "No subject assigned yet",

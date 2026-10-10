@@ -143,6 +143,7 @@ function AssessmentFields({
   const { tr } = usePortalI18n();
 
   const [draft, setDraft] = useState(assessment);
+  const { user } = useAuth();
   return (
     <MutationForm
       onDone={onDone}
@@ -191,6 +192,57 @@ function AssessmentFields({
               />
             </label>
           </div>
+          {k !== "performance" && (
+            <div className="mt-4 space-y-3 border-t border-slate-200 pt-4">
+              <label className="flex items-start gap-3 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 size-4 accent-sky-800"
+                  checked={Boolean(draft[`${k}_evaluation_required`])}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      [`${k}_evaluation_required`]: e.target.checked,
+                      ...(k === "midterm" ? { midterm_evaluation_waiver_confirmed: false } : {}),
+                    })
+                  }
+                />
+                <span>
+                  {tr("Require teacher evaluation before students can view these results")}
+                </span>
+              </label>
+              {k === "midterm" && !draft.midterm_evaluation_required && (
+                <div className="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                  <p>
+                    {tr(
+                      "Disabling the midterm evaluation requirement is only allowed after administrator approval.",
+                    )}
+                  </p>
+                  {user?.role === "teacher" && (
+                    <label className="flex items-start gap-3">
+                      <input
+                        type="checkbox"
+                        className="mt-0.5 size-4 accent-amber-800"
+                        required={draft.midterm_score !== null || Boolean(draft.midterm_url)}
+                        checked={Boolean(draft.midterm_evaluation_waiver_confirmed)}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            midterm_evaluation_waiver_confirmed: e.target.checked,
+                          })
+                        }
+                      />
+                      <span>
+                        {tr(
+                          "I confirm that an administrator has approved disabling this requirement.",
+                        )}
+                      </span>
+                    </label>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </fieldset>
       ))}
       <label className="block text-sm">
@@ -319,6 +371,12 @@ export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => voi
     template = data.templates.find((t) => t.id === templateId);
   const a = data.assessments.find((a) => a.class_id === course && a.student_id === selected),
     weights = data.grading.find((g) => g.class_id === course) ?? defaultWeights;
+  const evaluationPending =
+    a &&
+    (["midterm", "final"] as const).some(
+      (component) =>
+        a[`${component}_evaluation_required`] && !a[`${component}_evaluation_completed`],
+    );
   const ready = a && components.every((k) => a[`${k}_score`] !== null);
   const defaults: Record<string, string> = {
     student_name: data.people.find((p) => p.id === selected)?.full_name ?? "",
@@ -337,6 +395,10 @@ export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => voi
       onDone={onDone}
       submit={async (f) => {
         if (!ready) throw new Error("Save all three scores before issuing.");
+        if (evaluationPending)
+          throw new Error(
+            "The student must complete required teacher evaluations before certificate issuance",
+          );
         if (!course || !selected) throw new Error("Select a published course and student.");
         if (!f.get("language_code"))
           throw new Error("Choose the course language from the official code suggestions.");
@@ -359,6 +421,11 @@ export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => voi
           "Enter certificate text in English and use the academy's approved public name. Your name, grades, serial number and verification QR code are added automatically. This course certificate does not claim government accreditation. Issued documents cannot be edited.",
         )}
       </div>
+      {evaluationPending && (
+        <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+          {tr("The student must complete required teacher evaluations before certificate issuance")}
+        </p>
+      )}
       <label className="block text-sm">
         {tr("Template")}
         <select

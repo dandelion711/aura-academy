@@ -1,3 +1,4 @@
+import { TeacherEvaluationDialog } from "@/components/certificates/TeacherEvaluation";
 import { Link } from "@tanstack/react-router";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { CourseBilling } from "./CoursePortalFinance";
@@ -14,6 +15,7 @@ import { useLocalGreeting } from "@/hooks/use-local-greeting";
 import { useNotifications } from "@/context/NotificationProvider";
 import { useEffect, useMemo, useState } from "react";
 import {
+  LockKeyhole,
   Award,
   ArrowLeft,
   Bell,
@@ -781,21 +783,45 @@ function BillingView({ data }: { data: StudentPortalData }) {
   );
 }
 
-function PerformanceView({ data }: { data: StudentPortalData }) {
+function PerformanceView({ data, onUpdated }: { data: StudentPortalData; onUpdated: () => void }) {
   const { tr, intlLocale } = usePortalI18n();
 
   const { user } = useAuth();
   const { location, open } = usePortalLocation();
+  const { refresh } = useNotifications();
   const cohorts = performanceClasses(data, user?.id ?? "");
   const selected = cohorts.find((c) => c.id === location.cohort) ?? cohorts[0];
   const score = cohortPerformance(data, selected?.id ?? "");
   const exams = data.exams.filter((exam) => exam.classId === selected?.id);
+  const evaluationExam =
+    selected?.id === location.cohort
+      ? exams.find((exam) => exam.component === location.evaluation && exam.evaluationRequired)
+      : undefined;
+  const closeEvaluation = () => open({ view: "performance", cohort: selected?.id });
   const unassignedCertificates = data.certificates.filter((certificate) => !certificate.classId);
   const certificates = data.certificates.filter(
     (certificate) => certificate.classId === selected?.id,
   );
   return (
     <>
+      <TeacherEvaluationDialog
+        evaluation={
+          evaluationExam?.component && selected && user
+            ? {
+                classId: selected.id,
+                studentId: user.id,
+                component: evaluationExam.component,
+                courseName: selected.name,
+              }
+            : null
+        }
+        onClose={closeEvaluation}
+        onDone={() => {
+          closeEvaluation();
+          onUpdated();
+          void refresh();
+        }}
+      />
       <Header
         eyebrow={tr("Learning profile")}
         title={tr("Performance & certificates")}
@@ -881,14 +907,39 @@ function PerformanceView({ data }: { data: StudentPortalData }) {
                 exams.map((exam) => (
                   <div
                     key={exam.id}
-                    className="mt-4 flex items-center gap-4 rounded-2xl bg-white/60 p-4"
+                    className={`mt-4 items-center gap-3 rounded-2xl bg-white/60 p-4 ${exam.evaluationRequired ? "grid grid-cols-[20px_minmax(0,1fr)] sm:grid-cols-[20px_minmax(0,1fr)_auto]" : "flex flex-wrap"}`}
                   >
-                    <FileCheck2 className="h-5 w-5 text-sky-700" />
+                    {exam.evaluationRequired ? (
+                      <LockKeyhole className="h-5 w-5 shrink-0 text-sky-700" aria-hidden="true" />
+                    ) : (
+                      <FileCheck2 className="h-5 w-5 text-sky-700" />
+                    )}
                     <div className="flex-1">
                       <p className="text-sm font-medium">{tr(exam.title)}</p>
                       <p className="mt-0.5 text-xs text-slate-400">{exam.className}</p>
+                      {exam.evaluationRequired && (
+                        <p className="mt-2 text-xs text-slate-600">
+                          {tr("Complete evaluation to view result")}
+                        </p>
+                      )}
                     </div>
-                    <span className="text-lg font-semibold text-slate-800">{exam.score}%</span>
+                    {exam.evaluationRequired ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          open({
+                            view: "performance",
+                            cohort: exam.classId,
+                            evaluation: exam.component,
+                          })
+                        }
+                        className="col-start-2 min-h-11 justify-self-start rounded-xl border border-sky-200 px-3 text-sm font-medium text-sky-800 sm:col-start-auto"
+                      >
+                        {tr("Evaluate teacher")}
+                      </button>
+                    ) : (
+                      <span className="text-lg font-semibold text-slate-800">{exam.score}%</span>
+                    )}
                     {exam.fileUrl && (
                       <a
                         href={exam.fileUrl}
@@ -1134,7 +1185,8 @@ export function StudentPortal() {
     if (studentActive === "attendance") return <AttendanceView data={data} />;
     if (studentActive === "billing")
       return data.courses ? <CourseBilling snapshot={data.courses} /> : <BillingView data={data} />;
-    if (studentActive === "performance") return <PerformanceView data={data} />;
+    if (studentActive === "performance")
+      return <PerformanceView data={data} onUpdated={() => setRetry((value) => value + 1)} />;
     if (studentActive === "assignments")
       return (
         <StudentHomeworkHistory

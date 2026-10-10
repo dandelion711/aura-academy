@@ -1,5 +1,62 @@
 import type { PortalCatalog } from "../portal-messages.ts";
 const messages = {
+  "Please evaluate your teacher": "Пожалуйста, оцените преподавателя",
+  "Complete evaluation to view result": "Заполните оценку преподавателя, чтобы увидеть результат",
+  "{course} · {exam}. Complete the teacher evaluation to view your result.":
+    "{course} · {exam}. Заполните оценку преподавателя, чтобы увидеть результат.",
+
+  "Teaching attitude": "Отношение к преподаванию",
+  "The teacher is patient and enthusiastic, pays attention to each student's progress, checks homework promptly and provides personalized feedback.":
+    "Преподаватель терпелив и полон энтузиазма, уделяет внимание прогрессу каждого студента, вовремя проверяет домашние задания и дает индивидуальные отзывы.",
+  "Course content": "Учебный материал",
+  "The course content is engaging and practical, covers listening, speaking, reading, writing and Chinese culture, has an appropriate level of difficulty and relates to everyday life.":
+    "Содержание курса увлекательное и практичное, охватывает языковые навыки (аудирование, говорение, чтение, письмо) и культуру Китая, имеет оптимальную сложность и близко к реальной жизни.",
+  "Teaching methodology": "Методика преподавания",
+  "The teacher explains grammar and vocabulary clearly and uses effective methods to help students develop a solid understanding of the language.":
+    "Преподаватель понятно объясняет грамматику и лексику, использует эффективные методы, помогая студентам прочно освоить закономерности языка.",
+  "Learning outcomes": "Результаты обучения",
+  "The learning outcomes are clear. At this stage of the course, I can noticeably feel that my Chinese language skills have improved.":
+    "Результаты обучения очевидны. На данном этапе обучения я отчетливо чувствую рост своего уровня владения китайским языком.",
+  "Required · Enter a whole number from 0 to {max}":
+    "Обязательное поле · Введите целое число от 0 до {max}",
+  "What did you like most about this course? (optional)":
+    "Что вам больше всего понравилось в этом курсе? (необязательно)",
+  "What do you think could be improved in this course? (optional)":
+    "Что, по вашему мнению, можно улучшить в данном курсе? (необязательно)",
+  "Submit evaluation and view results": "Отправить оценку и посмотреть результаты",
+  "Enter a whole number within the allowed range for every required question.":
+    "Введите целое число в указанном диапазоне для каждого обязательного вопроса.",
+  "Require teacher evaluation before students can view these results":
+    "Требовать оценку преподавателя перед просмотром результатов студентами",
+  "Disabling the midterm evaluation requirement is only allowed after administrator approval.":
+    "Отключение обязательной оценки преподавателя перед просмотром промежуточного экзамена допускается только с разрешения администратора.",
+  "I confirm that an administrator has approved disabling this requirement.":
+    "Я подтверждаю, что администратор разрешил отключить это требование.",
+  "Confirm administrator approval before disabling the midterm evaluation requirement":
+    "Подтвердите разрешение администратора перед отключением обязательной оценки преподавателя для промежуточного экзамена",
+  "The student must complete required teacher evaluations before certificate issuance":
+    "Студент должен заполнить обязательные формы оценки преподавателя до выдачи сертификата",
+  "No records yet": "Пока нет записей",
+  "Evaluation required": "Требуется оценка преподавателя",
+  "Evaluate teacher": "Оценить преподавателя",
+  "Teacher evaluations": "Оценки преподавателя",
+  "Complete the required questions to view your exam results.":
+    "Ответьте на обязательные вопросы, чтобы посмотреть результаты экзамена.",
+  "Your evaluation is anonymous": "Ваша оценка анонимна",
+  "Only administrators can view your answers. Your name and student ID are not included in responses or exports. Please avoid adding your name or contact details to the optional answers.":
+    "Только администраторы могут просматривать ваши ответы. Ваше имя и идентификатор студента не включаются в ответы или экспорт. Пожалуйста, не указывайте имя и контактные данные в необязательных ответах.",
+  "Anonymous responses · Administrators only": "Анонимные ответы · Только для администраторов",
+  "Export CSV": "Экспорт CSV",
+  "All courses": "Все курсы",
+  "No evaluations yet": "Пока нет оценок",
+  "Evaluation ID": "Идентификатор оценки",
+  "Submission date": "Дата отправки",
+  Exam: "Экзамен",
+  "This exam is not available for evaluation": "Этот экзамен недоступен для оценки",
+  "Staff access required": "Требуется доступ сотрудника",
+  "Teacher evaluation": "Оценка преподавателя",
+  "Active student account required": "Требуется активная учетная запись студента",
+
   "Tap Share in Safari": "Нажмите «Поделиться» в Safari",
   "Look for the square with an upward arrow. You may need to open the More menu first.":
     "Найдите квадрат со стрелкой вверх. Возможно, сначала нужно открыть меню «Ещё».",
@@ -838,7 +895,6 @@ const messages = {
     "Нет опубликованных курсов с зачисленными студентами.",
   "No published reports yet.": "Опубликованных отчётов пока нет.",
   "No record link": "Нет ссылки на работу",
-  "No records yet": "Записей пока нет",
   "No required subjects": "Нет обязательных предметов",
   "No scheduled lessons yet": "Занятий в расписании пока нет",
   "No subject assigned yet": "Предмет ещё не назначен",

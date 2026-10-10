@@ -15,8 +15,8 @@ insert into public.class_enrollments(class_id,student_id) values('c2000000-0000-
 insert into public.class_teachers(class_id,teacher_id) values('c2000000-0000-4000-8000-000000000002','c1000000-0000-4000-8000-000000000004');
 select set_config('request.jwt.claim.sub','c1000000-0000-4000-8000-000000000004',true);
 set local role authenticated;
-insert into public.course_assessments(class_id,student_id,midterm_score,final_score,performance_score,midterm_url,final_url,performance_url) values
-('c2000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-000000000002',80,90,100,'https://example.invalid/midterm','https://example.invalid/final','https://example.invalid/performance');
+insert into public.course_assessments(class_id,student_id,midterm_score,final_score,performance_score,midterm_url,final_url,performance_url,midterm_evaluation_required,midterm_evaluation_waiver_confirmed) values
+('c2000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-000000000002',80,90,100,'https://example.invalid/midterm','https://example.invalid/final','https://example.invalid/performance',false,true);
 select is((select count(*) from public.course_assessments),1::bigint,'Assigned teacher records assessments');
 reset role;
 select is((select name from private.certificate_languages where code='ENG'),'English','ENG is official English');

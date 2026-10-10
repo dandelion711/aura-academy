@@ -1,9 +1,16 @@
 import { notificationErrorMessage } from "./notification-schema";
 import { canUseSupabase, supabase } from "./supabase";
 
-export type NotificationKind = "announcement" | "monthly_report" | "homework" | "payment";
+export type NotificationKind =
+  | "announcement"
+  | "monthly_report"
+  | "homework"
+  | "payment"
+  | "teacher_evaluation";
 export type PortalLocation = {
   cohort?: string;
+  evaluation?: "midterm" | "final";
+  course_name?: string;
   view?: string;
   report?: string;
   lesson?: string;
@@ -27,6 +34,7 @@ export const notificationLabels: Record<NotificationKind, string> = {
   monthly_report: "Monthly reports",
   homework: "Homework",
   payment: "Payments",
+  teacher_evaluation: "Teacher evaluations",
 };
 
 export async function loadNotifications(

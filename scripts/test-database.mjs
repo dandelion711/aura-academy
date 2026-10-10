@@ -11,6 +11,8 @@ grant usage on schema auth to anon,authenticated;`);
   const lateCleanup = process.argv.includes("--late-assignment-cleanup");
   const legacy = process.argv.includes("--with-legacy-assignments") || lateCleanup;
   const upgrade = process.argv.includes("--upgrade");
+  const anonymousEvaluationUpgrade = process.argv.includes("--anonymous-evaluation-upgrade");
+  const teacherEvaluationUpgrade = process.argv.includes("--teacher-evaluation-upgrade");
   const performanceUpgrade = process.argv.includes("--performance-upgrade");
   const courseNotificationsUpgrade = process.argv.includes("--course-notifications-upgrade");
   const billingUpgrade = process.argv.includes("--billing-upgrade");
@@ -23,6 +25,16 @@ grant usage on schema auth to anon,authenticated;`);
         !(legacy && f.endsWith("_remove_teaching_assignment_role_and_focus.sql")),
     )
     .sort()) {
+    if (anonymousEvaluationUpgrade && file.endsWith("_anonymous_teacher_evaluations.sql")) {
+      await db.exec(
+        readFileSync("supabase/fixtures/anonymous_evaluation_upgrade_before.sql", "utf8"),
+      );
+    }
+    if (teacherEvaluationUpgrade && file.endsWith("_certificate_teacher_evaluations.sql")) {
+      await db.exec(
+        readFileSync("supabase/fixtures/teacher_evaluation_upgrade_before.sql", "utf8"),
+      );
+    }
     if (upgrade && file.endsWith("_dated_schedule_changes.sql")) {
       await db.exec(readFileSync("supabase/fixtures/schedule_upgrade_before.sql", "utf8"));
     }
@@ -77,23 +89,27 @@ create function public.has_function(s text,f text,args text[],d text) returns te
 create function public.has_trigger(s text,t text,tr text,d text) returns text language sql as $$select public.ok(exists(select 1 from pg_trigger where tgrelid=to_regclass(format('%I.%I',s,t)) and tgname=tr),d)$$;
 `);
   const args = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
-  const files = cohortTimezoneUpgrade
-    ? ["supabase/fixtures/cohort_timezone_upgrade_after.sql"]
-    : timezoneUpgrade
-      ? ["supabase/fixtures/timezone_upgrade_after.sql"]
-      : courseNotificationsUpgrade
-        ? ["supabase/fixtures/course_notifications_upgrade_after.sql"]
-        : performanceUpgrade
-          ? ["supabase/fixtures/performance_upgrade_after.sql"]
-          : billingUpgrade
-            ? ["supabase/fixtures/cohort_billing_upgrade_after.sql"]
-            : upgrade
-              ? ["supabase/fixtures/schedule_upgrade_after.sql"]
-              : args.length
-                ? args
-                : readdirSync("supabase/tests")
-                    .filter((f) => f.endsWith(".sql"))
-                    .map((f) => "supabase/tests/" + f);
+  const files = anonymousEvaluationUpgrade
+    ? ["supabase/fixtures/anonymous_evaluation_upgrade_after.sql"]
+    : teacherEvaluationUpgrade
+      ? ["supabase/fixtures/teacher_evaluation_upgrade_after.sql"]
+      : cohortTimezoneUpgrade
+        ? ["supabase/fixtures/cohort_timezone_upgrade_after.sql"]
+        : timezoneUpgrade
+          ? ["supabase/fixtures/timezone_upgrade_after.sql"]
+          : courseNotificationsUpgrade
+            ? ["supabase/fixtures/course_notifications_upgrade_after.sql"]
+            : performanceUpgrade
+              ? ["supabase/fixtures/performance_upgrade_after.sql"]
+              : billingUpgrade
+                ? ["supabase/fixtures/cohort_billing_upgrade_after.sql"]
+                : upgrade
+                  ? ["supabase/fixtures/schedule_upgrade_after.sql"]
+                  : args.length
+                    ? args
+                    : readdirSync("supabase/tests")
+                        .filter((f) => f.endsWith(".sql"))
+                        .map((f) => "supabase/tests/" + f);
   for (const file of files) {
     const results = await db.exec(readFileSync(file, "utf8"));
     const assertions = results

@@ -166,6 +166,10 @@ try {
   for (const role of ["student", "teacher"]) {
     state = structuredClone(initial);
     withdrawSecond = false;
+    let examLocked = false;
+    let examEvaluationSaved = false;
+    const examEvaluations = [];
+    const evaluationNotices = [];
     const profile = profiles.find((p) => p.role === role);
     const context = await browser.newContext({
       viewport: { width: 1440, height: 1050 },
@@ -228,18 +232,52 @@ try {
       if (url.pathname.includes("/auth/v1/"))
         return send({ user: { ...profile, aud: "authenticated" } });
       const table = url.pathname.split("/").at(-1);
+      if (table === "notifications") {
+        const visible = evaluationNotices.filter(
+          (notice) =>
+            (url.searchParams.get("read_at") !== "is.null" || !notice.read_at) &&
+            (url.searchParams.get("resolved_at") !== "is.null" || !notice.resolved_at),
+        );
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          headers: {
+            "access-control-allow-origin": "*",
+            "content-range": `0-${Math.max(0, visible.length - 1)}/${visible.length}`,
+          },
+          body: req.method() === "HEAD" ? "" : JSON.stringify(visible),
+        });
+      }
+      if (table === "mark_notifications_read") {
+        const body = req.postDataJSON();
+        for (const notice of evaluationNotices)
+          if (!body.p_id || notice.id === body.p_id) notice.read_at = now;
+        return send(null);
+      }
+      if (table === "submit_teacher_evaluation") {
+        const body = req.postDataJSON();
+        assert.equal(Object.hasOwn(body, "student_id"), false);
+        examEvaluations.push({ class_id: body.p_class, component: body.p_component });
+        examEvaluationSaved = true;
+        for (const notice of evaluationNotices) notice.resolved_at = now;
+        return send(null);
+      }
       if (table === "certificate_directory")
         return send({ courses: [], people: [], enrollments: [] });
       if (table === "exam_results")
         throw new Error("Performance must use certificate portal assessments, not legacy exams");
-      if (table === "course_assessments")
+      if (table === "student_course_assessments")
         return send([
           {
             class_id: id(courseId),
             student_id: student,
-            midterm_score: 0,
+            midterm_score: examLocked && !examEvaluationSaved ? null : 0,
             final_score: null,
-            midterm_url: "https://example.com/midterm.pdf",
+            midterm_available: true,
+            midterm_evaluation_required: examLocked,
+            midterm_evaluation_completed: examEvaluationSaved,
+            midterm_url:
+              examLocked && !examEvaluationSaved ? "" : "https://example.com/midterm.pdf",
             final_url: "",
             class_enrollments: { classes: { name: "English B2 · Autumn" } },
           },
@@ -542,6 +580,75 @@ try {
           "No evaluation is required for this class and month. Previous versions remain in your report history.",
         )
         .waitFor();
+
+      examLocked = true;
+      evaluationNotices.push({
+        id: "evaluation-notice",
+        kind: "teacher_evaluation",
+        title: "Please evaluate your teacher",
+        body: "Complete the teacher evaluation to view your exam result.",
+        target: {
+          view: "performance",
+          cohort: id(courseId),
+          evaluation: "midterm",
+          course_name: "English B2 · Autumn",
+        },
+        created_at: now,
+        read_at: null,
+        resolved_at: null,
+      });
+      await page.goto(`${origin}/portal`);
+      await page.getByRole("button", { name: /Open notifications/ }).click();
+      await page.getByRole("menuitem", { name: /Please evaluate your teacher/ }).click();
+      const evaluationDialog = page.getByRole("dialog");
+      await evaluationDialog
+        .getByRole("heading", { name: "Teacher evaluation", exact: true })
+        .waitFor();
+      assert.equal(new URL(page.url()).searchParams.get("evaluation"), "midterm");
+      assert.equal(new URL(page.url()).searchParams.get("cohort"), id(courseId));
+      await evaluationDialog.getByText("Your evaluation is anonymous", { exact: true }).waitFor();
+      assert.equal(await evaluationDialog.getByRole("spinbutton").count(), 4);
+      await evaluationDialog.getByRole("button", { name: "Close", exact: true }).click();
+      await evaluationDialog.waitFor({ state: "hidden" });
+      await page.getByText("Complete evaluation to view result", { exact: true }).waitFor();
+      assert.equal(
+        await page.getByText("0%", { exact: true }).count(),
+        0,
+        "The exam score is hidden behind the lock",
+      );
+      assert.equal(await page.getByRole("link", { name: "Download Midterm exam" }).count(), 0);
+      await page.screenshot({ path: `${output}/evaluation-lock-mobile.png`, fullPage: true });
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await page.getByRole("button", { name: "Evaluate teacher", exact: true }).click();
+      for (const [label, value] of [
+        ["Teaching attitude", "20"],
+        ["Course content", "20"],
+        ["Teaching methodology", "40"],
+        ["Learning outcomes", "20"],
+      ])
+        await evaluationDialog.getByLabel(label, { exact: true }).fill(value);
+      await evaluationDialog
+        .getByRole("button", { name: "Submit evaluation and view results" })
+        .click();
+      await evaluationDialog.waitFor({ state: "hidden" });
+      await page.getByText("0%", { exact: true }).waitFor();
+      assert.equal(examEvaluations.length, 1);
+      assert.equal(examEvaluations[0].component, "midterm");
+      assert.equal(examEvaluations[0].class_id, id(courseId));
+      assert.equal(new URL(page.url()).pathname, "/portal", "Submission stays in Performance");
+      assert.equal(
+        await page.getByRole("button", { name: "Evaluate teacher", exact: true }).count(),
+        0,
+      );
+      await page.getByRole("link", { name: "Download Midterm exam" }).waitFor();
+      await page.reload();
+      await page.getByText("0%", { exact: true }).waitFor();
+      // Opening a resolved notification never asks for the same evaluation again.
+      await page.goto(
+        `${origin}/portal?view=performance&cohort=${id(courseId)}&evaluation=midterm`,
+      );
+      await page.getByText("0%", { exact: true }).waitFor();
+      assert.equal(await page.getByRole("dialog").count(), 0);
     } else {
       await page
         .getByRole("heading", { name: "Monthly evaluations", exact: true })

@@ -15,6 +15,23 @@ Production delivery requires the deployment and activation steps in
 | No homework assigned                        | The affected student                                             | Authorized staff insert a `not_assigned` homework record or change its status to `not_assigned` for a lesson that is not cancelled.                                                                                                                                                                                     |
 | Payment coverage ends soon                  | An active student with an active, open enrollment in that cohort | Coverage enters the reminder window: from 09:00 Asia/Dubai seven calendar days before `paid_through`, through the coverage end date. The hourly scheduler checks this window; billing record inserts and coverage-date changes also reconcile immediately. One notice is stored per student, cohort, and coverage date. |
 
+Teacher evaluation requests are sent when a teacher records an exam that requires evaluation,
+or enables the requirement for an already recorded exam. The notice opens the matching
+course and exam form directly in **Performance & certificates**. The exam card shows a lock
+and a prompt while its score and original record link are withheld. Submission unlocks that
+exam and resolves its notice. Midterm and final requests are independent.
+
+Score edits do not duplicate requests. Disabling the requirement or removing the exam record
+resolves an obsolete notice. Re-enabling an outstanding requirement reuses its notice.
+Existing uploaded records remain unlocked and receive no retrospective notifications.
+Opted-in devices use the existing push queue; delivery requires the PWA setup described above.
+Apply `20261010132545_teacher_evaluation_notifications.sql` after the teacher evaluation
+migration, then `20261010134629_anonymous_teacher_evaluations.sql`, and deploy the matching
+frontend and push link policy. The evaluation migrations were applied to the hosted database
+on 10 October 2026, and the web-push Edge Function link policy was updated. The matching frontend
+is available in the [test-student preview](test-student-environment.md); the production website
+has not been promoted to that version.
+
 Homework saves with an unchanged status are silent. A changed status resolves the
 previous notice for that lesson; `completed` resolves it without creating a notice.
 Automatically generated completed homework registers are silent.

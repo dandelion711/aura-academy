@@ -1,0 +1,280 @@
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import { useId, useState, useRef } from "react";
+import { usePortalI18n } from "@/i18n/PortalI18n";
+import { Input } from "@/components/ui/input";
+import { submitTeacherEvaluation } from "@/lib/certificates/api";
+import {
+  labels,
+  evaluationQuestions,
+  validEvaluation,
+  type TeacherEvaluation,
+  type TeacherEvaluationSubmission,
+  type Course,
+  type ExamComponent,
+} from "@/lib/certificates/domain";
+import { evaluationCsv } from "@/lib/certificates/evaluation-export";
+import { Button } from "@/components/ui/button";
+import { ShieldCheck, Download } from "lucide-react";
+import { MutationForm } from "./CertificateForms";
+
+export function TeacherEvaluationForm({
+  classId,
+  component,
+  onDone,
+}: {
+  classId: string;
+  component: ExamComponent;
+  onDone: () => void;
+}) {
+  const { tr } = usePortalI18n();
+  const id = useId();
+  return (
+    <MutationForm
+      label="Submit evaluation and view results"
+      onDone={onDone}
+      submit={async (form) => {
+        const scores = Object.fromEntries(
+          evaluationQuestions.map(({ key }) => [key, Number(form.get(key))]),
+        );
+        const evaluation = {
+          class_id: classId,
+          component,
+          ...scores,
+          liked: String(form.get("liked") ?? "").trim(),
+          improvements: String(form.get("improvements") ?? "").trim(),
+        } as TeacherEvaluationSubmission;
+        if (
+          !validEvaluation(evaluation) ||
+          evaluationQuestions.some(({ key }) => !String(form.get(key) ?? "").trim())
+        )
+          throw new Error(
+            "Enter a whole number within the allowed range for every required question.",
+          );
+        await submitTeacherEvaluation(evaluation);
+      }}
+    >
+      {evaluationQuestions.map(({ key, max, title, description }) => (
+        <div key={key} className="space-y-2 rounded-xl border border-slate-200 p-4">
+          <label htmlFor={`${id}-${key}`} className="block text-sm font-semibold">
+            {tr(title)}
+          </label>
+          <p id={`${id}-${key}-description`} className="text-sm leading-6 text-slate-600">
+            {tr(description)}
+          </p>
+          <p id={`${id}-${key}-range`} className="text-xs text-slate-500">
+            {tr("Required · Enter a whole number from 0 to {max}", { max })}
+          </p>
+          <Input
+            id={`${id}-${key}`}
+            name={key}
+            type="number"
+            inputMode="numeric"
+            required
+            min={0}
+            max={max}
+            step={1}
+            placeholder={`0–${max}`}
+            aria-describedby={`${id}-${key}-description ${id}-${key}-range`}
+            className="max-w-40 placeholder:text-slate-400"
+          />
+        </div>
+      ))}
+      <label className="block space-y-2 text-sm font-medium">
+        <span>{tr("What did you like most about this course? (optional)")}</span>
+        <textarea
+          name="liked"
+          maxLength={4000}
+          className="min-h-24 w-full rounded-lg border border-slate-200 p-3 font-normal"
+        />
+      </label>
+      <label className="block space-y-2 text-sm font-medium">
+        <span>{tr("What do you think could be improved in this course? (optional)")}</span>
+        <textarea
+          name="improvements"
+          maxLength={4000}
+          className="min-h-24 w-full rounded-lg border border-slate-200 p-3 font-normal"
+        />
+      </label>
+    </MutationForm>
+  );
+}
+
+export function AdminTeacherEvaluations({
+  evaluations,
+  courses,
+}: {
+  evaluations: TeacherEvaluation[];
+  courses: Course[];
+}) {
+  const { tr } = usePortalI18n();
+  const [courseId, setCourseId] = useState("");
+  const responses = evaluations.filter(
+    (evaluation) => !courseId || evaluation.class_id === courseId,
+  );
+  function download() {
+    const url = URL.createObjectURL(
+      new Blob([evaluationCsv(responses, courses, tr)], { type: "text/csv;charset=utf-8" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `teacher-evaluations-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  return (
+    <section className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-semibold">{tr("Teacher evaluations")}</h2>
+          <p className="mt-2 text-sm text-slate-500">
+            {tr("Anonymous responses · Administrators only")}
+          </p>
+        </div>
+        <Button variant="outline" onClick={download} disabled={!responses.length}>
+          <Download size={16} className="mr-2" />
+          {tr("Export CSV")}
+        </Button>
+      </div>
+      <label className="block max-w-sm space-y-2 text-sm font-medium">
+        <span>{tr("Course")}</span>
+        <select
+          value={courseId}
+          onChange={(event) => setCourseId(event.target.value)}
+          className="w-full rounded-lg border border-slate-200 bg-white p-3"
+        >
+          <option value="">{tr("All courses")}</option>
+          {courses.map((course) => (
+            <option key={course.id} value={course.id}>
+              {course.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {!responses.length && (
+        <p className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-sm text-slate-500">
+          {tr("No evaluations yet")}
+        </p>
+      )}
+      {responses.map((evaluation) => (
+        <article key={evaluation.id} className="rounded-xl border border-slate-200 bg-white p-5">
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+            <div>
+              <h3 className="font-semibold">{evaluation.evaluation_id}</h3>
+              <p className="mt-1 text-sm text-slate-500">
+                {courses.find((course) => course.id === evaluation.class_id)?.name ??
+                  evaluation.class_id}{" "}
+                · {tr(labels[evaluation.component])}
+              </p>
+            </div>
+            <time dateTime={evaluation.submitted_on} className="text-sm text-slate-500">
+              {evaluation.submitted_on}
+            </time>
+          </div>
+          <dl className="space-y-3 text-sm">
+            {evaluationQuestions.map(({ key, title, max }) => (
+              <div key={key} className="flex justify-between gap-3">
+                <dt>{tr(title)}</dt>
+                <dd className="font-medium">
+                  {evaluation[key]} / {max}
+                </dd>
+              </div>
+            ))}
+            {(["liked", "improvements"] as const).map((key) => (
+              <div key={key} className="border-t border-slate-100 pt-3">
+                <dt className="font-medium">
+                  {tr(
+                    key === "liked"
+                      ? "What did you like most about this course? (optional)"
+                      : "What do you think could be improved in this course? (optional)",
+                  )}
+                </dt>
+                <dd className="mt-1 whitespace-pre-wrap break-words text-slate-600">
+                  {evaluation[key] || "—"}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </article>
+      ))}
+    </section>
+  );
+}
+
+export type EvaluationTarget = {
+  classId: string;
+  studentId: string;
+  component: ExamComponent;
+  courseName?: string;
+};
+export function TeacherEvaluationDialog({
+  evaluation,
+  onClose,
+  onDone,
+}: {
+  evaluation: EvaluationTarget | null;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const { tr } = usePortalI18n();
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const descriptionId = useId();
+  return (
+    <Dialog
+      open={Boolean(evaluation)}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent
+        closeLabel={tr("Close")}
+        className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
+        aria-describedby={`${descriptionId}-intro ${descriptionId}-privacy`}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          titleRef.current?.focus({ preventScroll: true });
+        }}
+      >
+        <DialogHeader>
+          <DialogTitle ref={titleRef} tabIndex={-1} className="outline-none">
+            {tr("Teacher evaluation")}
+          </DialogTitle>
+          <DialogDescription id={`${descriptionId}-intro`}>
+            {evaluation && (
+              <>
+                {evaluation.courseName} · {tr(labels[evaluation.component])}.{" "}
+              </>
+            )}
+            {tr("Complete the required questions to view your exam results.")}
+          </DialogDescription>
+        </DialogHeader>
+        <div
+          id={`${descriptionId}-privacy`}
+          className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950"
+        >
+          <p className="flex items-center gap-2 font-semibold">
+            <ShieldCheck size={18} />
+            {tr("Your evaluation is anonymous")}
+          </p>
+          <p className="mt-2 leading-6">
+            {tr(
+              "Only administrators can view your answers. Your name and student ID are not included in responses or exports. Please avoid adding your name or contact details to the optional answers.",
+            )}
+          </p>
+        </div>
+        {evaluation && (
+          <TeacherEvaluationForm
+            key={`${evaluation.classId}:${evaluation.studentId}:${evaluation.component}`}
+            {...evaluation}
+            onDone={onDone}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

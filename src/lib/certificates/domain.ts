@@ -21,6 +21,13 @@ export type Assessment = {
   final_url: string;
   performance_url: string;
   feedback: string;
+  midterm_evaluation_required?: boolean;
+  final_evaluation_required?: boolean;
+  midterm_evaluation_waiver_confirmed?: boolean;
+  midterm_available?: boolean;
+  final_available?: boolean;
+  midterm_evaluation_completed?: boolean;
+  final_evaluation_completed?: boolean;
 };
 export function validWeights(w: Weights) {
   const values = components.map((k) => Number(w[`${k}_weight`]));
@@ -107,6 +114,7 @@ export type Workspace = {
   certificates: Certificate[];
   templates: Template[];
   requests: PaperRequest[];
+  evaluations?: TeacherEvaluation[];
   evidence: { id: string; midterm_url: string; final_url: string; performance_url: string }[];
 };
 export function emptyAssessment(class_id: string, student_id: string): Assessment {
@@ -120,6 +128,9 @@ export function emptyAssessment(class_id: string, student_id: string): Assessmen
     final_url: "",
     performance_url: "",
     feedback: "",
+    midterm_evaluation_required: true,
+    final_evaluation_required: false,
+    midterm_evaluation_waiver_confirmed: false,
   };
 }
 
@@ -129,5 +140,78 @@ export function newestCertificates(certificates: Certificate[]): Certificate[] {
     (a, b) =>
       Date.parse(b.issued_at) - Date.parse(a.issued_at) ||
       a.credential_code.localeCompare(b.credential_code),
+  );
+}
+
+export type ExamComponent = "midterm" | "final";
+export type EvaluationAnswers = {
+  attitude: number;
+  content: number;
+  methodology: number;
+  results: number;
+  liked: string;
+  improvements: string;
+};
+export type TeacherEvaluationSubmission = EvaluationAnswers & {
+  class_id: string;
+  component: ExamComponent;
+};
+export type TeacherEvaluation = TeacherEvaluationSubmission & {
+  id: string;
+  evaluation_id: string;
+  submission_number: number;
+  submitted_on: string;
+};
+export const evaluationQuestions = [
+  {
+    key: "attitude",
+    max: 20,
+    title: "Teaching attitude",
+    description:
+      "The teacher is patient and enthusiastic, pays attention to each student's progress, checks homework promptly and provides personalized feedback.",
+  },
+  {
+    key: "content",
+    max: 20,
+    title: "Course content",
+    description:
+      "The course content is engaging and practical, covers listening, speaking, reading, writing and Chinese culture, has an appropriate level of difficulty and relates to everyday life.",
+  },
+  {
+    key: "methodology",
+    max: 40,
+    title: "Teaching methodology",
+    description:
+      "The teacher explains grammar and vocabulary clearly and uses effective methods to help students develop a solid understanding of the language.",
+  },
+  {
+    key: "results",
+    max: 20,
+    title: "Learning outcomes",
+    description:
+      "The learning outcomes are clear. At this stage of the course, I can noticeably feel that my Chinese language skills have improved.",
+  },
+] as const;
+export function validEvaluation(evaluation: EvaluationAnswers) {
+  return (
+    evaluationQuestions.every(
+      ({ key, max }) =>
+        Number.isInteger(evaluation[key]) && evaluation[key] >= 0 && evaluation[key] <= max,
+    ) &&
+    evaluation.liked.length <= 4000 &&
+    evaluation.improvements.length <= 4000
+  );
+}
+export function examAvailable(a: Assessment | undefined, component: ExamComponent) {
+  return (
+    a?.[`${component}_available`] ??
+    Boolean(a && (a[`${component}_score`] !== null || a[`${component}_url`]))
+  );
+}
+export function evaluationLocked(a: Assessment | undefined, component: ExamComponent) {
+  return (
+    examAvailable(a, component) &&
+    Boolean(a?.[`${component}_evaluation_required`]) &&
+    !a?.[`${component}_evaluation_completed`]
   );
 }

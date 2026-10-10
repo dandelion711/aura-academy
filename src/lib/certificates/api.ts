@@ -1,5 +1,12 @@
 import { supabase, canUseSupabase } from "../supabase";
-import type { Assessment, Certificate, Template, Weights, Workspace } from "./domain";
+import type {
+  Assessment,
+  Certificate,
+  Template,
+  Weights,
+  Workspace,
+  TeacherEvaluationSubmission,
+} from "./domain";
 export type LanguageSuggestion = { code: string; name: string };
 export async function searchCertificateLanguages(query: string): Promise<LanguageSuggestion[]> {
   const { data, error } = await client().rpc("search_certificate_languages", {
@@ -20,29 +27,44 @@ async function rows(table: string, columns = "*") {
       .from(table)
       .select(columns)
       .order(
-        ["course_grading", "course_assessments", "class_enrollments"].includes(table)
+        [
+          "course_grading",
+          "course_assessments",
+          "class_enrollments",
+          "teacher_evaluations",
+        ].includes(table)
           ? "class_id"
           : "id",
       );
     if (["course_assessments", "class_enrollments"].includes(table))
       query = query.order("student_id");
+    if (table === "teacher_evaluations") query = query.order("submission_number");
     const { data, error } = await query.range(start, start + 499);
     if (error) throw new Error(error.message);
     all.push(...((data ?? []) as unknown as Record<string, unknown>[]));
     if (!data || data.length < 500) return all;
   }
 }
-export async function loadWorkspace(staff: boolean): Promise<Workspace> {
-  const [directory, assessments, grading, certificates, templates, requests, evidence] =
-    await Promise.all([
-      client().rpc("certificate_directory"),
-      rows("course_assessments"),
-      rows("course_grading"),
-      rows("certificates"),
-      rows("certificate_templates"),
-      staff ? rows("examination_requests") : [],
-      staff ? rows("certificate_evidence") : [],
-    ]);
+export async function loadWorkspace(staff: boolean, admin = false): Promise<Workspace> {
+  const [
+    directory,
+    assessments,
+    grading,
+    certificates,
+    templates,
+    requests,
+    evidence,
+    evaluations,
+  ] = await Promise.all([
+    client().rpc("certificate_directory"),
+    loadAssessments(staff),
+    rows("course_grading"),
+    rows("certificates"),
+    rows("certificate_templates"),
+    staff ? rows("examination_requests") : [],
+    staff ? rows("certificate_evidence") : [],
+    admin ? rows("teacher_evaluations") : [],
+  ]);
   if (directory.error) throw new Error(directory.error.message);
   return {
     ...directory.data,
@@ -52,12 +74,27 @@ export async function loadWorkspace(staff: boolean): Promise<Workspace> {
     templates,
     requests,
     evidence,
+    evaluations,
   } as Workspace;
 }
 export async function saveAssessment(a: Assessment) {
   const { error } = await client()
     .from("course_assessments")
-    .upsert({ ...a, updated_at: new Date().toISOString() });
+    .upsert({
+      class_id: a.class_id,
+      student_id: a.student_id,
+      midterm_score: a.midterm_score,
+      final_score: a.final_score,
+      performance_score: a.performance_score,
+      midterm_url: a.midterm_url,
+      final_url: a.final_url,
+      performance_url: a.performance_url,
+      feedback: a.feedback,
+      midterm_evaluation_required: a.midterm_evaluation_required ?? false,
+      final_evaluation_required: a.final_evaluation_required ?? false,
+      midterm_evaluation_waiver_confirmed: a.midterm_evaluation_waiver_confirmed ?? false,
+      updated_at: new Date().toISOString(),
+    });
   if (error) throw new Error(error.message);
 }
 export async function saveWeights(class_id: string, weights: Weights) {
@@ -135,4 +172,35 @@ export async function requestPapers(input: {
   const { data, error } = await supabase.rpc("request_examination_papers", input);
   if (error) throw new Error(error.message);
   return data as string;
+}
+
+export function loadStudentAssessments(): Promise<Assessment[]> {
+  return loadAssessments(false);
+}
+async function loadAssessments(staff: boolean): Promise<Assessment[]> {
+  const all: Assessment[] = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await client().rpc(
+      staff ? "staff_course_assessments" : "student_course_assessments",
+      { p_offset: offset },
+    );
+    if (error) throw new Error(error.message);
+    const page = (data ?? []) as Assessment[];
+    all.push(...page);
+    if (page.length < 500) return all;
+  }
+}
+export async function submitTeacherEvaluation(evaluation: TeacherEvaluationSubmission) {
+  // The authenticated server records completion separately from anonymous answers.
+  const { error } = await client().rpc("submit_teacher_evaluation", {
+    p_class: evaluation.class_id,
+    p_component: evaluation.component,
+    p_attitude: evaluation.attitude,
+    p_content: evaluation.content,
+    p_methodology: evaluation.methodology,
+    p_results: evaluation.results,
+    p_liked: evaluation.liked,
+    p_improvements: evaluation.improvements,
+  });
+  if (error) throw new Error(error.message);
 }

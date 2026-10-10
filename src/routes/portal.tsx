@@ -28,6 +28,8 @@ export const Route = createFileRoute("/portal")({
     ] as const) {
       if (typeof search[key] === "string" && search[key].length <= 80) result[key] = search[key];
     }
+    if (search.evaluation === "midterm" || search.evaluation === "final")
+      result.evaluation = search.evaluation;
     return result;
   },
   head: () => ({

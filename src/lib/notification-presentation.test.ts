@@ -38,3 +38,19 @@ test("legacy notifications and invalid or ambiguous timestamps preserve their me
     "News",
   );
 });
+
+test("teacher evaluation notifications localize the exam and keep the course name", () => {
+  const item = {
+    kind: "teacher_evaluation",
+    body: "Server fallback",
+    target: { evaluation: "midterm", course_name: "Chinese B2" },
+  };
+  assert.equal(
+    notificationBody(item, "en-GB"),
+    "Chinese B2 · Midterm exam. Complete the teacher evaluation to view your result.",
+  );
+  assert.equal(
+    notificationBody({ ...item, target: { ...item.target, evaluation: "final" } }, "ru-RU"),
+    "Chinese B2 · Итоговый экзамен. Заполните оценку преподавателя, чтобы увидеть результат.",
+  );
+});

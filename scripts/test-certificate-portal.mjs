@@ -96,9 +96,16 @@ try {
         verification_token: "50000000-0000-4000-8000-000000000002",
         details: { ...initialCertificate.details, course_name: "English C1 · Advanced" },
       });
+    const evaluations = [];
+    let evaluationReads = 0;
+    const submittedPayloads = [];
+    let failEvaluation = false;
     let assessment = {
       class_id: course,
       student_id: student,
+      midterm_evaluation_required: false,
+      final_evaluation_required: false,
+      midterm_evaluation_waiver_confirmed: true,
       midterm_score: 80,
       final_score: 90,
       performance_score: 100,
@@ -183,6 +190,59 @@ try {
         assert.deepEqual(body.papers, ["midterm", "final"]);
         requests.push(body);
         return send("60000000-0000-4000-8000-000000000001");
+      }
+      if (table === "student_course_assessments" || table === "staff_course_assessments") {
+        const result = { ...assessment };
+        for (const component of ["midterm", "final"]) {
+          result[`${component}_available`] =
+            assessment[`${component}_score`] !== null || Boolean(assessment[`${component}_url`]);
+          result[`${component}_evaluation_completed`] = evaluations.some(
+            (e) => e.component === component,
+          );
+          if (
+            table === "student_course_assessments" &&
+            assessment[`${component}_evaluation_required`] &&
+            !result[`${component}_evaluation_completed`]
+          ) {
+            result[`${component}_score`] = null;
+            result[`${component}_url`] = "";
+            result.feedback = "";
+          }
+        }
+        return send([result]);
+      }
+      if (table === "submit_teacher_evaluation") {
+        assert.equal(Object.hasOwn(body, "student_id"), false);
+        assert.equal(Object.hasOwn(body, "p_student"), false);
+        submittedPayloads.push(body);
+        if (failEvaluation) {
+          failEvaluation = false;
+          return route.fulfill({
+            status: 500,
+            contentType: "application/json",
+            body: JSON.stringify({ message: "Synthetic evaluation save failure" }),
+          });
+        }
+        evaluations.push({
+          id: `anonymous-${evaluations.length + 1}`,
+          evaluation_id: `${String(evaluations.length + 1).padStart(2, "0")}-AB12C`,
+          submission_number: evaluations.length + 1,
+          submitted_on: "2026-10-10",
+          class_id: body.p_class,
+          component: body.p_component,
+          attitude: body.p_attitude,
+          content: body.p_content,
+          methodology: body.p_methodology,
+          results: body.p_results,
+          liked: body.p_liked,
+          improvements: body.p_improvements,
+        });
+        return send(null);
+      }
+      if (table === "teacher_evaluations") {
+        assert.equal(role, "admin", "Only admins fetch response data");
+        evaluationReads++;
+        return send(evaluations);
       }
       if (table === "course_assessments") {
         if (req.method() === "POST") assessment = { ...assessment, ...body };
@@ -425,6 +485,82 @@ try {
       );
       await page.screenshot({ path: `${output}/${role}-mobile.png`, fullPage: true });
       await page.setViewportSize({ width: 1440, height: 1050 });
+      if (role === "teacher" || role === "admin") {
+        if (role === "admin") {
+          await page.getByRole("button", { name: "Teacher evaluations", exact: true }).click();
+          await page.getByText("No evaluations yet", { exact: true }).waitFor();
+          assert.equal(
+            await page.getByRole("button", { name: "Export CSV", exact: true }).isDisabled(),
+            true,
+          );
+        }
+        evaluations.push({
+          class_id: course,
+          id: "anonymous-1",
+          evaluation_id: "01-AB12C",
+          submission_number: 1,
+          submitted_on: "2026-10-10",
+          component: "midterm",
+          attitude: 20,
+          content: 20,
+          methodology: 40,
+          results: 20,
+          liked: "Practical lessons",
+          improvements: "More speaking practice",
+        });
+        await page.reload();
+        if (role === "admin") {
+          await page.getByRole("button", { name: "Teacher evaluations", exact: true }).click();
+          await page.getByText("More speaking practice", { exact: false }).waitFor();
+          assert.equal(await page.getByText("40 / 40", { exact: true }).count(), 1);
+          await page.getByRole("heading", { name: "01-AB12C" }).waitFor();
+          await page.getByText("2026-10-10", { exact: true }).waitFor();
+          assert.equal(await page.getByText("Alex Morgan", { exact: true }).count(), 0);
+          const downloadPromise = page.waitForEvent("download");
+          await page.getByRole("button", { name: "Export CSV", exact: true }).click();
+          const download = await downloadPromise;
+          const csv = readFileSync(await download.path(), "utf8");
+          assert.ok(csv.includes('"Evaluation ID","Submission date"'));
+          assert.ok(csv.includes('"01-AB12C","2026-10-10"'));
+          assert.ok(csv.includes('"40"'));
+          assert.ok(!csv.includes(student) && !csv.includes("Alex Morgan"));
+          await page.screenshot({
+            path: `${output}/anonymous-evaluations-admin.png`,
+            fullPage: true,
+          });
+          await page
+            .getByRole("combobox", { name: "Course", exact: true })
+            .selectOption("30000000-0000-4000-8000-000000000002");
+          await page.getByText("No evaluations yet", { exact: true }).waitFor();
+          assert.equal(
+            await page.getByRole("button", { name: "Export CSV", exact: true }).isDisabled(),
+            true,
+          );
+          await page.getByRole("combobox", { name: "Course", exact: true }).selectOption(course);
+          await page.getByRole("heading", { name: "01-AB12C" }).waitFor();
+          await page.setViewportSize({ width: 390, height: 844 });
+          assert.equal(
+            await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+            true,
+          );
+          await page.screenshot({
+            path: `${output}/anonymous-evaluations-admin-mobile.png`,
+            fullPage: true,
+          });
+          await page.setViewportSize({ width: 1440, height: 1050 });
+        } else {
+          assert.equal(
+            await page.getByRole("button", { name: "Teacher evaluations", exact: true }).count(),
+            0,
+          );
+          assert.equal(await page.getByText("More speaking practice", { exact: false }).count(), 0);
+          await page.goto(`${origin}/certificates?tab=evaluations`);
+          await page.getByRole("heading", { name: "Certificate portal", exact: true }).waitFor();
+          assert.equal(await page.getByText("More speaking practice", { exact: false }).count(), 0);
+          assert.equal(evaluationReads, 0);
+        }
+        await page.getByRole("button", { name: "Course progress", exact: true }).click();
+      }
       if (role === "teacher") {
         await page.getByRole("button", { name: "Grading weights", exact: true }).click();
         assert.equal(await page.getByRole("option", { name: "Draft course" }).count(), 0);
@@ -445,6 +581,25 @@ try {
             .getByRole("group", { name: new RegExp(component) })
             .getByLabel("Original record link (optional)")
             .fill("");
+        const finalRequirement = page
+          .getByRole("group", { name: "Final exam · 80%" })
+          .getByRole("checkbox");
+        assert.equal(
+          await finalRequirement.isChecked(),
+          false,
+          "Final evaluation is optional by default",
+        );
+        const approval = page.getByLabel(
+          "I confirm that an administrator has approved disabling this requirement.",
+        );
+        await approval.uncheck();
+        await page.getByRole("button", { name: "Save assessment", exact: true }).click();
+        assert.equal(
+          assessment.final_score,
+          90,
+          "Disabling midterm evaluation needs approval confirmation",
+        );
+        await approval.check();
         await page.getByRole("button", { name: "Save assessment", exact: true }).click();
         await page.getByRole("dialog").waitFor({ state: "hidden" });
         assert.equal(assessment.final_score, 95);
@@ -499,6 +654,101 @@ try {
       } else
         assert.equal(await page.getByRole("button", { name: "Manage", exact: true }).count(), 0);
     }
+    if (role === "student") {
+      assessment = {
+        ...assessment,
+        midterm_score: null,
+        final_score: null,
+        performance_score: null,
+        midterm_url: "",
+        final_url: "",
+        performance_url: "",
+        midterm_evaluation_required: true,
+      };
+      await page.goto(`${origin}/certificates?tab=progress`);
+      await page.getByText("No records yet", { exact: true }).first().waitFor();
+      assert.equal(await page.getByText("No records yet", { exact: true }).count(), 3);
+      assert.equal(await page.getByRole("button", { name: "Evaluate teacher" }).count(), 0);
+      assessment = {
+        ...assessment,
+        midterm_score: 0,
+        midterm_url: "https://example.invalid/midterm",
+        final_score: 90,
+        final_url: "https://example.invalid/final",
+        performance_score: 100,
+      };
+      await page.reload();
+      await page.getByRole("button", { name: "Evaluate teacher" }).waitFor();
+      assert.equal(await page.getByRole("link", { name: "Midterm exam", exact: true }).count(), 0);
+      assert.equal(await page.getByRole("link", { name: "Final exam", exact: true }).count(), 1);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.getByRole("button", { name: "Evaluate teacher" }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByText("Your evaluation is anonymous", { exact: true }).waitFor();
+      await dialog.getByText(/Only administrators can view your answers/).waitFor();
+      assert.equal(
+        await dialog.getByText("Your evaluation is anonymous", { exact: true }).evaluate((el) => {
+          const bounds = el.getBoundingClientRect();
+          return bounds.top >= 0 && bounds.bottom <= innerHeight;
+        }),
+        true,
+        "Anonymity notice is in view before students start answering",
+      );
+      await page.screenshot({
+        path: `${output}/evaluation-anonymous-intro-mobile.png`,
+        fullPage: true,
+      });
+      assert.equal(
+        await dialog
+          .getByRole("heading", { name: "Teacher evaluation", exact: true })
+          .evaluate((el) => el === document.activeElement),
+        true,
+        "Opening the form starts at the introduction",
+      );
+      const fields = dialog.getByRole("spinbutton");
+      assert.equal(await fields.count(), 4);
+      assert.equal(await dialog.locator("textarea").count(), 2);
+      await dialog.getByRole("button", { name: "Submit evaluation and view results" }).click();
+      assert.equal(evaluations.length, 0, "Empty required fields cannot submit");
+      await dialog.getByLabel("Teaching attitude", { exact: true }).fill("1.5");
+      await dialog.getByLabel("Course content", { exact: true }).fill("20");
+      await dialog.getByLabel("Teaching methodology", { exact: true }).fill("40");
+      await dialog.getByLabel("Learning outcomes", { exact: true }).fill("20");
+      await dialog.getByRole("button", { name: "Submit evaluation and view results" }).click();
+      assert.equal(evaluations.length, 0, "Fractional values cannot submit");
+      await dialog.getByLabel("Teaching attitude", { exact: true }).fill("21");
+      await dialog.getByRole("button", { name: "Submit evaluation and view results" }).click();
+      assert.equal(evaluations.length, 0, "Out-of-range values cannot submit");
+      await dialog.getByLabel("Teaching attitude", { exact: true }).fill("0");
+      await page.setViewportSize({ width: 390, height: 844 });
+      assert.equal(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        true,
+      );
+      await page.screenshot({ path: `${output}/evaluation-en-mobile.png`, fullPage: true });
+      failEvaluation = true;
+      await dialog.getByRole("button", { name: "Submit evaluation and view results" }).click();
+      await dialog.getByRole("alert").waitFor();
+      assert.equal(await dialog.getByLabel("Teaching attitude", { exact: true }).inputValue(), "0");
+      assert.equal(evaluations.length, 0, "Failed save must keep exam locked");
+      await dialog.getByRole("button", { name: "Submit evaluation and view results" }).click();
+      await dialog.waitFor({ state: "hidden" });
+      await page.getByRole("link", { name: "Midterm exam", exact: true }).waitFor();
+      assert.deepEqual(submittedPayloads.at(-1), {
+        p_class: course,
+        p_component: "midterm",
+        p_attitude: 0,
+        p_content: 20,
+        p_methodology: 40,
+        p_results: 20,
+        p_liked: "",
+        p_improvements: "",
+      });
+      await page.reload();
+      await page.getByRole("link", { name: "Midterm exam", exact: true }).waitFor();
+      assert.equal(await page.getByRole("button", { name: "Evaluate teacher" }).count(), 0);
+      await page.setViewportSize({ width: 1440, height: 1050 });
+    }
     console.log(`${role}: browser workflow passed`);
     // Portal chrome and requests localize; the issued document remains English.
     await page.goto(`${origin}/certificates`);
@@ -512,6 +762,46 @@ try {
     await page.reload();
     await page.getByRole("heading", { name: "Портал сертификатов", exact: true }).waitFor();
     assert.equal(await page.locator("html").getAttribute("lang"), "ru-RU");
+    if (role === "student") {
+      assessment.final_evaluation_required = true;
+      await page.goto(`${origin}/certificates?tab=progress`);
+      await page.getByRole("button", { name: "Оценить преподавателя" }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByText("Ваша оценка анонимна", { exact: true }).waitFor();
+      await dialog.getByLabel("Отношение к преподаванию", { exact: true }).fill("20");
+      await dialog.getByLabel("Учебный материал", { exact: true }).fill("20");
+      await dialog.getByLabel("Методика преподавания", { exact: true }).fill("40");
+      await dialog.getByLabel("Результаты обучения", { exact: true }).fill("20");
+      assert.equal(
+        await dialog
+          .getByText("Обязательное поле · Введите целое число от 0 до 20", { exact: true })
+          .count(),
+        3,
+      );
+      assert.equal(
+        await dialog
+          .getByText("Обязательное поле · Введите целое число от 0 до 40", { exact: true })
+          .count(),
+        1,
+      );
+      await dialog
+        .getByLabel("Что вам больше всего понравилось в этом курсе? (необязательно)")
+        .fill("Практические занятия");
+      await page.setViewportSize({ width: 390, height: 844 });
+      assert.equal(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        true,
+      );
+      await page.screenshot({ path: `${output}/evaluation-ru-mobile.png`, fullPage: true });
+      await dialog
+        .getByRole("button", { name: "Отправить оценку и посмотреть результаты" })
+        .click();
+      await dialog.waitFor({ state: "hidden" });
+      await page.getByRole("link", { name: "Итоговый экзамен", exact: true }).waitFor();
+      assert.equal(evaluations.length, 2, "Final requires its own evaluation");
+      assert.equal(evaluations[1].component, "final");
+      assert.equal(evaluations[1].liked, "Практические занятия");
+    }
     if (role === "public") {
       // Restore an active fixture so the Russian paper-request form is available.
       certificates[0].revoked_at = null;

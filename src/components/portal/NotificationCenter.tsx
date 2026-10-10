@@ -32,7 +32,9 @@ function NotificationSummary({ item }: { item: PortalNotification }) {
         className={`mt-1 h-2 w-2 shrink-0 rounded-full ${!item.read_at && !item.resolved_at ? "bg-sky-600" : "bg-slate-200"}`}
       />
       <span className="min-w-0">
-        <span className="block text-sm font-semibold">{item.title}</span>
+        <span className="block text-sm font-semibold">
+          {item.kind === "teacher_evaluation" ? tr(item.title) : item.title}
+        </span>
         <span className="mt-1 block text-xs leading-5 text-muted-foreground">
           {notificationBody(item, intlLocale)}
         </span>

@@ -1,0 +1,13 @@
+begin;
+select no_plan();
+select is((select midterm_evaluation_required from public.course_assessments where class_id='e9000000-0000-4000-8000-000000000002'),false,'Previously uploaded midterm is not retroactively locked');
+select is((select midterm_evaluation_required from public.course_assessments where class_id='e9000000-0000-4000-8000-000000000003'),true,'Unuploaded midterm in an existing row requires evaluation when recorded');
+select is((select count(*) from public.course_assessments where final_evaluation_required),0::bigint,'Existing final requirements stay off');
+select set_config('request.jwt.claim.sub','e9000000-0000-4000-8000-000000000001',true);
+set local role authenticated;
+select is(public.student_course_assessments()->0->>'midterm_score','0.00','Student retains visibility of already uploaded zero score');
+select is(public.student_course_assessments()->0->>'midterm_url','https://example.invalid/existing','Student retains visibility of existing exam evidence');
+select is(public.student_course_assessments()->1->>'midterm_available','false','Existing empty midterm has no records yet');
+select is((select count(*) from public.notifications where kind='teacher_evaluation'),0::bigint,'Existing uploads are not sent retroactive evaluation requests');
+select * from finish();
+rollback;

@@ -75,6 +75,11 @@ test("push links preserve allowed targets without accepting arbitrary destinatio
     portalPushPath({ view: "homework", lesson: "a/b", url: "https://evil.test", body: "private" }),
     "/portal?view=homework&lesson=a%2Fb",
   );
+  assert.equal(
+    portalPushPath({ view: "performance", cohort: "course-id", evaluation: "midterm" }),
+    "/portal?view=performance&cohort=course-id&evaluation=midterm",
+  );
+  assert.equal(portalPushPath({ evaluation: "https://evil.test" }), "/portal");
   assert.equal(portalPushPath(null), "/portal");
   assert.equal(portalPushPath({ view: "a".repeat(81), lesson: { nested: true } }), "/portal");
 });

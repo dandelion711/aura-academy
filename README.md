@@ -45,10 +45,10 @@ For failed builds or an outdated live deployment, see the [Cloudflare fixes quic
 The Supabase URL and publishable key are compiled into the browser bundle by Vite. Before
 deploying, set these **build variables** for the production environment in Cloudflare:
 
-| Variable | Value |
-| --- | --- |
-| `VITE_SUPABASE_URL` | Your Supabase project URL, for example `https://PROJECT_REF.supabase.co` |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | The project's Supabase publishable key |
+| Variable                        | Value                                                                    |
+| ------------------------------- | ------------------------------------------------------------------------ |
+| `VITE_SUPABASE_URL`             | Your Supabase project URL, for example `https://PROJECT_REF.supabase.co` |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | The project's Supabase publishable key                                   |
 
 In the Cloudflare dashboard, open **Workers & Pages → aura-academy → Settings → Build →
 Build variables and secrets**, add both values, then trigger a new deployment. Add the same
@@ -408,6 +408,42 @@ through their approved channel, then update status and internal notes. The porta
 send email or automatically grant access to files. The rate limit is basic abuse protection,
 not verified requester identity. Certificate erasure removes associated requests and evidence.
 
+### Teacher evaluations
+
+New midterm uploads require a teacher evaluation before students can view the score or
+original record link. Finals offer the same requirement, switched off by default. Before
+an exam has a score or a record link, its certificate-portal box shows **No records yet**.
+Teachers can disable the midterm requirement after confirming administrator approval;
+the submission form displays the approval warning. This confirmation records the teacher's
+attestation, rather than creating an administrator approval workflow.
+
+Each exam has its own evaluation: four required integer scores (0–20, 0–20, 0–40, 0–20)
+and two optional written answers. The form uses the UI's English or Russian language.
+Before any questions, the form explains that evaluation is anonymous and only administrators
+can view answers. Answers contain no student identity or link to completion receipts. A private
+receipt unlocks the exam; teachers see completion status without responses. Administrators use
+the **Teacher evaluations** tab to filter by course and export CSV. Each response has an ID
+such as `01-AB12C`: a submission sequence per course and a stable random five-character
+course code. The date uses `YYYY-MM-DD` in the school's Asia/Dubai timezone, without a precise
+time. CSV includes ID, date, course, exam and all six answers; it excludes student identities.
+Submitted answers are immutable. Completing one exam's evaluation does not unlock the other.
+
+The student assessment RPC masks pending scores, links and shared feedback. RLS also
+blocks raw assessment and issued-evidence reads while requirements are pending, and new
+certificates cannot publish those scores until the evaluations are complete. The learning
+center shows a lock and opens the evaluation directly in Performance. A notification opens
+the matching course and exam form; submission resolves the notification and reveals the result.
+
+Apply `20261010125509_certificate_teacher_evaluations.sql` followed by
+`20261010132545_teacher_evaluation_notifications.sql` and then
+`20261010134629_anonymous_teacher_evaluations.sql` before deploying this frontend.
+The migration preserves visibility for previously uploaded midterms; existing assessment
+rows without a midterm upload receive the new requirement. These three migrations were applied
+to the hosted project on 10 October 2026. Run
+`node scripts/test-database.mjs --teacher-evaluation-upgrade` to verify this upgrade behavior.
+The anonymity migration converts existing responses, preserves completion, and removes the
+identified answer table. Verify it with `node scripts/test-database.mjs --anonymous-evaluation-upgrade`.
+
 ### Rollout and validation
 
 The certificate, access optimization, issuance refinement, and language-list migrations (through
@@ -415,8 +451,12 @@ The certificate, access optimization, issuance refinement, and language-list mig
 Supabase project. Deploy the matching frontend when ready. No additional
 Supabase account or Edge Function is required. The migrations add tables and certificate
 columns and tighten the old certificate write permissions. They do not change existing
-certificate content or backfill invented grades. The frontend remains local; the website
-has not been deployed or pushed.
+certificate content or backfill invented grades. The current frontend is available in a
+[test-student version preview](https://test-student-aura-academy.yaroslav-dolzhenkov.workers.dev/login);
+the production website has not been promoted to that version and no GitHub push was performed.
+The test account has seven synthetic course scenarios, described in the
+[test student guide](docs/test-student-environment.md). The web-push Edge Function link policy
+was updated to preserve the requested exam in notification links.
 
 The remote migration history has several older version differences and does not yet include
 `20260916120000_require_completed_month_evaluations.sql`. Reconcile that history before

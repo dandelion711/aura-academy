@@ -6,6 +6,7 @@ import { usePortalI18n } from "@/i18n/PortalI18n";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import {
+  LockKeyhole,
   Award,
   ArrowLeft,
   ArrowUpRight,
@@ -33,6 +34,9 @@ import {
   finalScore,
   safeUrl,
   newestCertificates,
+  evaluationLocked,
+  examAvailable,
+  type ExamComponent,
   type Workspace,
   type Certificate,
   type PaperRequest,
@@ -53,10 +57,11 @@ import {
   MutationForm,
   selectClass,
 } from "./CertificateForms";
+import { TeacherEvaluationDialog, AdminTeacherEvaluations } from "./TeacherEvaluation";
 import { VerificationSearch } from "./PublicVerification";
 import logo from "@/assets/aura-university-logo.png";
 
-type Tab = "progress" | "certificates" | "requests" | "templates";
+type Tab = "progress" | "certificates" | "requests" | "templates" | "evaluations";
 type Editor = "assessment" | "weights" | "issue" | "template" | null;
 export function CertificatePortal() {
   const { tr, intlLocale } = usePortalI18n();
@@ -65,13 +70,15 @@ export function CertificatePortal() {
   const { user, loading, demoMode, signOut } = useAuth();
   const { tab: selectedTab, cohort } = useSearch({ from: "/certificates" });
   const navigate = useNavigate();
+  const admin = user?.role === "admin";
   const staff = Boolean(user && user.role !== "student");
   const [data, setData] = useState<Workspace | null>(null),
     [error, setError] = useState(""),
     [fetching, setFetching] = useState(false),
     [revision, setRevision] = useState(0);
   const tab: Tab =
-    !staff && (selectedTab === "requests" || selectedTab === "templates")
+    (!staff && (selectedTab === "requests" || selectedTab === "templates")) ||
+    (!admin && selectedTab === "evaluations")
       ? "certificates"
       : (selectedTab ?? (staff ? "progress" : "certificates"));
   function setTab(value: Tab) {
@@ -84,6 +91,11 @@ export function CertificatePortal() {
     [query, setQuery] = useState("");
   const [manage, setManage] = useState<Certificate | null>(null),
     [request, setRequest] = useState<PaperRequest | null>(null);
+  const [evaluation, setEvaluation] = useState<{
+    classId: string;
+    studentId: string;
+    component: ExamComponent;
+  } | null>(null);
   const page = useRef<HTMLDivElement>(null);
   const navigation = useRef<HTMLElement>(null);
   const records = useRef<HTMLDivElement>(null);
@@ -92,6 +104,7 @@ export function CertificatePortal() {
   useEffect(() => {
     let active = true;
     setData(null);
+    setEvaluation(null);
     setError("");
     if (!user) return;
     if (demoMode) {
@@ -99,7 +112,7 @@ export function CertificatePortal() {
       return;
     }
     setFetching(true);
-    loadWorkspace(staff)
+    loadWorkspace(staff, admin)
       .then((d) => {
         if (active) setData(d);
       })
@@ -112,13 +125,14 @@ export function CertificatePortal() {
     return () => {
       active = false;
     };
-  }, [user, demoMode, revision, staff]);
+  }, [user, demoMode, revision, staff, admin]);
   function done() {
     if (editor === "issue") {
       setTab("certificates");
       setQuery("");
     }
     setEditor(null);
+    setEvaluation(null);
     setManage(null);
     setRequest(null);
     setRevision((v) => v + 1);
@@ -339,7 +353,13 @@ export function CertificatePortal() {
                 {(
                   [
                     ...(staff
-                      ? ["progress", "certificates", "requests", "templates"]
+                      ? [
+                          "progress",
+                          "certificates",
+                          "requests",
+                          "templates",
+                          ...(admin ? ["evaluations"] : []),
+                        ]
                       : ["certificates", "progress"]),
                   ] as Tab[]
                 ).map((t) => (
@@ -358,6 +378,7 @@ export function CertificatePortal() {
                         certificates: staff ? tr("All certificates") : tr("My certificates"),
                         requests: tr("Paper requests"),
                         templates: tr("Templates"),
+                        evaluations: tr("Teacher evaluations"),
                       }[t]
                     }
                     {t === "requests" && data?.requests.some((r) => r.status === "pending") && (
@@ -505,11 +526,19 @@ export function CertificatePortal() {
                           </div>
                           <div className="space-y-3">
                             {components.map((k) => {
-                              const url = safeUrl(a?.[`${k}_url`]);
+                              const locked =
+                                !staff && k !== "performance" && evaluationLocked(a, k);
+                              const available =
+                                k === "performance"
+                                  ? Boolean(
+                                      a && (a.performance_score !== null || a.performance_url),
+                                    )
+                                  : examAvailable(a, k);
+                              const url = locked ? undefined : safeUrl(a?.[`${k}_url`]);
                               return (
                                 <div
                                   key={k}
-                                  className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-3 text-sm"
+                                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-3 text-sm"
                                 >
                                   <div>
                                     {url ? (
@@ -526,7 +555,11 @@ export function CertificatePortal() {
                                       <span>
                                         {tr(labels[k])}
                                         <span className="ml-2 text-xs text-slate-400">
-                                          {tr("Record not shared")}
+                                          {locked
+                                            ? tr("Complete evaluation to view result")
+                                            : available
+                                              ? tr("Record not shared")
+                                              : tr("No records yet")}
                                         </span>
                                       </span>
                                     )}
@@ -534,7 +567,25 @@ export function CertificatePortal() {
                                       {w[`${k}_weight`]}%
                                     </span>
                                   </div>
-                                  <strong>{a?.[`${k}_score`] ?? "—"}</strong>
+                                  {locked ? (
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      disabled={demoMode}
+                                      onClick={() =>
+                                        setEvaluation({
+                                          classId: e.class_id,
+                                          studentId: e.student_id,
+                                          component: k,
+                                        })
+                                      }
+                                    >
+                                      <LockKeyhole size={15} aria-hidden="true" />
+                                      {tr("Evaluate teacher")}
+                                    </Button>
+                                  ) : (
+                                    <strong>{a?.[`${k}_score`] ?? "—"}</strong>
+                                  )}
                                 </div>
                               );
                             })}
@@ -671,6 +722,12 @@ export function CertificatePortal() {
                     )}
                   </div>
                 )}
+                {admin && tab === "evaluations" && (
+                  <AdminTeacherEvaluations
+                    evaluations={data.evaluations ?? []}
+                    courses={data.courses}
+                  />
+                )}
                 {tab === "templates" && (
                   <>
                     <div className="mb-5 flex justify-end">
@@ -743,6 +800,18 @@ export function CertificatePortal() {
           {tr("Aura Academy · All certificates are issued in English.")}
         </p>
       </main>
+      <TeacherEvaluationDialog
+        evaluation={
+          evaluation
+            ? {
+                ...evaluation,
+                courseName: data?.courses.find((c) => c.id === evaluation.classId)?.name,
+              }
+            : null
+        }
+        onClose={() => setEvaluation(null)}
+        onDone={done}
+      />
       <Dialog
         open={Boolean(editor)}
         onOpenChange={(v) => {
