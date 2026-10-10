@@ -2,6 +2,38 @@ import type { StudentPortalData } from "./portal-api";
 import type { MonthlyReportVersion } from "./notifications";
 import { weightedAttendanceRate } from "./student-performance.ts";
 
+type PerformanceData = Pick<
+  StudentPortalData,
+  "attendanceRecords" | "homeworkRecords" | "performanceRecords"
+> &
+  Partial<Pick<StudentPortalData, "lessons">>;
+
+/** Fill percentage defaults from the schedule without changing saved markings. */
+export function performanceAttendanceRecords(data: PerformanceData) {
+  type Record = Pick<
+    StudentPortalData["attendanceRecords"][number],
+    "lessonId" | "classId" | "startsAt" | "lessonStatus" | "status"
+  >;
+  const records = new Map<string, Record>(
+    data.attendanceRecords.map((record) => [record.lessonId, record]),
+  );
+  for (const lesson of data.lessons ?? []) {
+    if (lesson.status === "cancelled") {
+      records.delete(lesson.id);
+      continue;
+    }
+    const marked = records.get(lesson.id);
+    records.set(lesson.id, {
+      ...lesson,
+      ...marked,
+      lessonId: lesson.id,
+      lessonStatus: lesson.status,
+      status: marked?.status ?? null,
+    });
+  }
+  return [...records.values()].filter((record) => record.lessonStatus !== "cancelled");
+}
+
 /** Reports are read in pages; choose revisions by identity, never arrival order. */
 export function latestPerformanceReports(reports: MonthlyReportVersion[]) {
   const latest = new Map<string, MonthlyReportVersion>();
@@ -12,24 +44,28 @@ export function latestPerformanceReports(reports: MonthlyReportVersion[]) {
   return [...latest.values()];
 }
 
-export function cohortPerformance(
-  data: Pick<StudentPortalData, "attendanceRecords" | "homeworkRecords" | "performanceRecords">,
-  classId: string,
-  now = Date.now(),
-) {
-  const attendance = data.attendanceRecords.filter(
-    (r) => r.classId === classId && r.status && Date.parse(r.startsAt) <= now,
+export function cohortPerformance(data: PerformanceData, classId: string, now = Date.now()) {
+  const attendance = performanceAttendanceRecords(data).filter((r) => r.classId === classId);
+  const cancelled = new Set(
+    data.lessons?.filter((lesson) => lesson.status === "cancelled").map((lesson) => lesson.id),
   );
-  const homework = data.homeworkRecords.filter(
-    (r) => r.classId === classId && r.status !== "not_assigned" && Date.parse(r.startsAt) <= now,
+  const homework = new Map(
+    data.homeworkRecords
+      .filter((r) => r.classId === classId && !cancelled.has(r.lessonId))
+      .map((r) => [r.lessonId, { startsAt: r.startsAt, status: r.status }]),
   );
+  for (const lesson of attendance) {
+    if (!homework.has(lesson.lessonId))
+      homework.set(lesson.lessonId, { startsAt: lesson.startsAt, status: "not_assigned" });
+  }
+  const incomplete = [...homework.values()].filter(
+    (r) => Date.parse(r.startsAt) <= now && (r.status === "incomplete" || r.status === "poor"),
+  ).length;
   const classwork = data.performanceRecords.filter((r) => r.classId === classId);
   const scores = {
     attendance: attendance.length ? weightedAttendanceRate(attendance, now) : null,
-    homework: homework.length
-      ? Math.round(
-          (100 * homework.filter((r) => r.status === "completed").length) / homework.length,
-        )
+    homework: homework.size
+      ? Math.round((100 * (homework.size - incomplete)) / homework.size)
       : null,
     classwork: classwork.length
       ? Math.round(classwork.reduce((sum, r) => sum + r.score, 0) / classwork.length)
@@ -41,7 +77,7 @@ export function cohortPerformance(
       ? Math.round((scores.attendance! + scores.homework! + scores.classwork!) / 3)
       : null,
     attendanceCount: attendance.length,
-    homeworkCount: homework.length,
+    homeworkCount: homework.size,
     classworkCount: classwork.length,
   };
 }

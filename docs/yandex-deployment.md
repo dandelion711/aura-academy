@@ -1,10 +1,33 @@
 # Active Yandex deployment
 
-Updated on 3 October 2026 using Safari and Yandex Cloud Shell.
+Updated on 6 October 2026 using Safari and Yandex Cloud Shell.
 
 Website: <https://d5dkpu34o2hgdmqbnj79.3rspsmhh.apigw.yandexcloud.net>
 
-## Access diagnosis and restoration
+## October 6 HTTPS access repair
+
+After this release, the Mac could not complete TLS through its direct route or
+the selected Japan/Singapore proxy routes. Cloud Shell confirmed that the gateway
+and revision remained ACTIVE; the GlobalSign certificate matches the service
+hostname and is valid from 24 September 2026 through 24 March 2027. Independent
+Cloudflare and Google DNS queries agreed on `158.160.220.5`. A separate Yandex
+API Gateway address also timed out through the affected route.
+
+Seven existing proxy nodes were tested against this gateway. The Korea node
+completed HTTPS; the six other tested nodes failed. The saved and active Clash
+profile now puts `DOMAIN-SUFFIX,apigw.yandexcloud.net,🇰🇷 韩国 (移动>电信)` before
+the existing `DOMAIN-KEYWORD,yandex,DIRECT` rule. The original profile was backed
+up. This change affects the gateway domain; the general proxy selection remains
+unchanged. No gateway, certificate, or container rollback was required.
+
+From this Mac, all eight public route/PWA checks returned HTTP 200 after redirects
+with successful certificate validation. All four JS/CSS assets referenced by the
+portal and the service worker match the packaged release byte for byte.
+The root redirects to `/portal`, whose
+HTML title is `Learning Center — Aura Academy`. Authenticated flows and Safari
+visual rendering were not exercised.
+
+## October 3 access diagnosis and restoration
 
 On 3 October, the first deployment's revision `bbal8lqrqps5svqd0fch`
 (`release-20261001-1`) was temporarily activated to compare access from China.
@@ -23,6 +46,37 @@ configuration, and gateway template have not changed since the initial hosting
 commit.
 
 ## Current release
+
+- Source commit: `a4fe419125f159356b69eac3434d7090124df55d`.
+- Image: `cr.yandex/crp6jngc80rc2u5j196c/aura-academy:release-20261006-a4fe419`.
+- Image digest: `sha256:537c80b72fec6b0e8ef6b2b1dcc1c625613f5f75da61d9e378f522aae73cf558`.
+- Active revision: `bbaqkjbu0upumu144179`.
+- Previous revision, available for rollback: `bbadr73rvlg9nbk8b9gf`.
+
+This release includes the latest PWA and cohort timezone changes. Built locally
+with `npm run build:yandex`, packaged `.output` with the Node 22 runtime Dockerfile,
+and uploaded `aura-yandex-a4fe419.tar.gz` to the existing private build bucket.
+Archive SHA-256: `3760f34f00df5929abfe770ff7a24f34413eefa92146ceac05b52b5ef1ac8790`.
+Cloud Shell verified the archive before building and pushing the `linux/amd64`
+image. The existing container runtime settings and gateway were reused.
+
+All 309 application tests and TypeScript checks passed. Local Node and Cloud Shell
+Docker checks returned 200 for `/`, `/login`, `/courses?lang=en`, `/portal`,
+`/verify/example`, `/sw.js`, `/manifest.webmanifest`, and `/offline.html`.
+The live HTTPS gateway passed the same eight route checks from Cloud Shell, and
+an unknown route returned 404. Its service worker matches the packaged release
+byte for byte and is served with `Cache-Control: no-cache`. All 65 files in the
+release assets directory also match the live gateway byte for byte.
+
+Direct HTTPS access from this Mac was reset by the network, consistent with the
+previously documented Yandex access issue. These live checks were run from Cloud
+Shell; physical-device access in China was not retested.
+
+Cloud Shell installed `docker.io` and started Docker for this session. Registry
+authentication used a temporary Docker configuration cleared after the push.
+Authenticated portal operations were not exercised during this deployment.
+
+## October 3 release
 
 - Source commit: `b1d7b246c88659484829006d2ba8db957a350d8c`.
 - Image: `cr.yandex/crp6jngc80rc2u5j196c/aura-academy:release-20261003-b1d7b24`.

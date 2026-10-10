@@ -52,7 +52,11 @@ import { ExpandableDataSection } from "./ExpandableDataSection";
 import { StatusMixChart } from "./StatusMixChart";
 import { BackgroundRefreshNotice } from "./BackgroundRefreshNotice";
 import { portalRequestError } from "@/lib/request-error";
-import { cohortPerformance, performanceClasses } from "@/lib/performance";
+import {
+  cohortPerformance,
+  performanceAttendanceRecords,
+  performanceClasses,
+} from "@/lib/performance";
 import { weightedAttendanceRate } from "@/lib/student-performance";
 import { studentOverviewData } from "@/lib/student-overview";
 
@@ -161,7 +165,7 @@ function formatDate(intlLocale: string, value: string, options?: Intl.DateTimeFo
 }
 
 function attendanceRate(data: StudentPortalData) {
-  return weightedAttendanceRate(data.attendanceRecords);
+  return weightedAttendanceRate(performanceAttendanceRecords(data));
 }
 
 function nextScheduledLesson(lessons: StudentLesson[]) {
@@ -200,11 +204,7 @@ function StudentOverview({
         currency: account.currency,
         paidThrough: account.paidThrough,
       }));
-  const attendance = data.attendanceRecords.some(
-    (record) => record.status && Date.parse(record.startsAt) <= Date.now(),
-  )
-    ? attendanceRate(data)
-    : null;
+  const attendance = performanceAttendanceRecords(data).length ? attendanceRate(data) : null;
   const { open } = usePortalLocation();
   const performanceCohorts = performanceClasses(data, user?.id ?? "").filter((cohort) =>
     data.classes.some((activeCohort) => activeCohort.id === cohort.id),

@@ -7,10 +7,15 @@ The [original audit](performance-multicohort-audit.md) describes the previous be
 
 ## Calculation and display
 
-Performance is calculated separately for each cohort. Attendance and homework use only that
-cohort's past lesson records; classwork uses the latest published revision of each monthly
-report for that cohort. The score includes the cohort's available history, rather than just
-the selected or latest month. Draft scores and superseded revisions do not count.
+Performance is calculated separately for each cohort. Attendance and homework count all
+noncancelled scheduled lessons, including future and unmarked lessons, as completed by
+default for percentages. Past late/absent attendance marks retain their existing one/two
+lesson penalties; past incomplete/poor homework marks reduce the homework percentage.
+Lessons without assigned homework or a homework record count as completed for percentages.
+Saved markings, calendar states, and attendance/homework mix charts remain unchanged.
+Classwork is the rounded arithmetic mean of all subject markings in the latest published
+revision of each monthly report for that cohort, across its available history. Draft scores
+and superseded revisions do not count.
 
 The overall score is the rounded mean of attendance, homework, and classwork, with equal
 weight for each component. Existing attendance penalties remain unchanged. Missing components

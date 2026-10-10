@@ -267,6 +267,7 @@ try {
   assert.equal(state.terms.find((t) => t.studentId === createdId)?.amount, 0);
   assert.equal(accountCalls, 2, "cohort retries must not recreate student accounts");
   await page.reload();
+  await page.getByRole("button", { name: "Open Streamlined cohort", exact: true }).click();
   await page.getByRole("button", { name: "Edit details", exact: true }).click();
   assert.equal(
     await page.getByRole("combobox", { name: /^Course language/ }).inputValue(),
@@ -347,7 +348,11 @@ try {
       (charge) => charge.courseId === backdatedId && charge.date === pastStart,
     ),
   );
-  await page.getByRole("combobox", { name: /^Cohort/ }).selectOption(backdatedId);
+  await page.getByRole("button", { name: "Open Backdated cohort", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Cohort sections" })
+    .getByRole("button", { name: /^Timetables/ })
+    .click();
   await page.getByRole("button", { name: "Edit timetable", exact: true }).click();
   assert.equal(
     await page.getByLabel("Effective from", { exact: true }).inputValue(),
@@ -361,18 +366,29 @@ try {
   );
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   // Viewing another timezone must never change lesson-edit inputs.
+  await page
+    .getByRole("navigation", { name: "Cohort sections" })
+    .getByRole("button", { name: /^Lessons/ })
+    .click();
   await page.getByLabel("Display timezone", { exact: true }).selectOption("Asia/Dubai");
+  await page.getByRole("button", { name: "All actions", exact: true }).click();
   await page.getByRole("combobox", { name: /^Make a change/ }).selectOption("session.edit");
   await page.getByText("Cohort timezone: Asia/Shanghai", { exact: true }).waitFor();
   assert.equal(await page.getByLabel("Input timezone", { exact: true }).count(), 0);
   const editedLesson = state.sessions.find((l) => l.courseId === backdatedId);
-  await page.getByRole("combobox", { name: /^Lesson/ }).selectOption(editedLesson.id);
+  await page.getByRole("button", { name: "Lesson", exact: true }).click();
+  await page.getByLabel("Search lesson", { exact: true }).fill(editedLesson.id);
+  await page
+    .getByRole("group", { name: "Lesson choices", exact: true })
+    .getByRole("button")
+    .click();
   assert.equal(
     await page.getByLabel("Local time", { exact: true }).inputValue(),
     localTime(editedLesson.startsAt, "Asia/Shanghai").slice(11),
   );
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.getByLabel("Display timezone", { exact: true }).selectOption("Asia/Shanghai");
+  await page.getByRole("button", { name: "All actions", exact: true }).click();
   await page.getByRole("combobox", { name: /^Make a change/ }).selectOption("course.timezone");
   assert.ok(
     await page

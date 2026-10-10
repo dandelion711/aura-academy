@@ -478,7 +478,7 @@ try {
         "https://example.com/midterm.pdf",
       );
       await page.getByText("First class achievement", { exact: true }).click();
-      await page.waitForURL("**/certificates");
+      await page.waitForURL((url) => url.pathname === "/certificates");
       await page.getByRole("heading", { name: "Certificate portal", exact: true }).waitFor();
       await page.goBack();
       await page.getByText("97%", { exact: true }).waitFor();
@@ -494,7 +494,7 @@ try {
       assert.equal(await page.getByText("Midterm exam", { exact: true }).count(), 0);
       assert.equal(await page.getByRole("link", { name: "Download Midterm exam" }).count(), 0);
       await page.getByText("No certificates issued yet.", { exact: true }).click();
-      await page.waitForURL("**/certificates");
+      await page.waitForURL((url) => url.pathname === "/certificates");
       await page.goBack();
       await page.getByText("10%", { exact: true }).waitFor();
       assert.equal(await page.getByText("First class achievement", { exact: true }).count(), 0);
@@ -518,7 +518,15 @@ try {
       assert.equal(await page.getByLabel("Performance class").inputValue(), id("audit-second"));
       await page.goto(`${origin}/portal`);
       await page.getByRole("button", { name: /English B2 · Autumn.*97%/ }).waitFor();
-      await page.getByRole("button", { name: /English B1 · Second cohort.*10%/ }).waitFor();
+      assert.equal(
+        await page.getByRole("button", { name: /English B1 · Second cohort.*10%/ }).count(),
+        0,
+        "Archived cohorts stay in performance history and are excluded from overview summaries",
+      );
+      await page.goto(`${origin}/portal?view=attendance`);
+      await page
+        .getByRole("img", { name: "Attendance mix: 1 present, 0 late, 0 absent, 0 excused" })
+        .waitFor();
       withdrawSecond = true;
       await page.goto(`${origin}/portal?view=performance&cohort=${id("audit-second")}`);
       await page.getByText("Evaluation withdrawn", { exact: false }).waitFor();

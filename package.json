@@ -17,6 +17,7 @@
     "test:db": "node scripts/test-database.mjs",
     "test:course": "node --experimental-strip-types --test src/lib/course-platform/*.test.ts",
     "test:portal:browser": "node --experimental-strip-types scripts/test-learning-portals.mjs",
+    "test:cohort-admin:browser": "node --experimental-strip-types scripts/test-cohort-admin.mjs",
     "test:cohort-setup:browser": "node --experimental-strip-types scripts/test-cohort-setup.mjs",
     "test:course:db": "node --experimental-strip-types scripts/test-course-platform-database.mjs",
     "test:course:benchmark": "node --experimental-strip-types scripts/benchmark-course-platform.mjs",

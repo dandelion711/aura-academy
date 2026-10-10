@@ -44,11 +44,13 @@ function fixture(): StudentPortalData {
       startsAt: "2026-10-02T12:00:00Z",
     })),
     attendanceRecords: ids.map((id) => ({
+      lessonId: `lesson-${id}`,
       classId: `class-${id}`,
       status: id === "current" ? "present" : "absent",
       startsAt: "2026-09-01T12:00:00Z",
     })),
     homeworkRecords: ids.map((id) => ({
+      lessonId: `lesson-${id}`,
       classId: `class-${id}`,
       status: id === "current" ? "completed" : "incomplete",
       startsAt: "2026-09-01T12:00:00Z",

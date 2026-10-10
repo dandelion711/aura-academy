@@ -1,0 +1,451 @@
+// Start Vite first. Every Supabase request is intercepted; these tests never create live accounts.
+import assert from "node:assert/strict";
+import { readFileSync, mkdirSync } from "node:fs";
+import { createRequire } from "node:module";
+import { emptyState, addDays, localTime } from "../src/lib/course-platform/domain.ts";
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.AURA_PLAYWRIGHT_PATH || "playwright");
+const backend = readFileSync(".env.local", "utf8").match(
+  /^VITE_SUPABASE_URL=["']?([^"'\n]+)/m,
+)?.[1];
+if (!backend) throw new Error("VITE_SUPABASE_URL is required for this intercepted test");
+const origin = process.env.AURA_TEST_URL || "http://127.0.0.1:8080";
+const output = process.env.AURA_TEST_OUTPUT || "/tmp/aura-cohort-admin";
+mkdirSync(output, { recursive: true });
+const now = new Date().toISOString(),
+  today = now.slice(0, 10),
+  start = addDays(today, 2),
+  end = addDays(today, 23);
+const admin = {
+  id: "30000000-0000-4000-8000-000000000001",
+  role: "admin",
+  full_name: "Setup Administrator",
+  email: "admin@example.invalid",
+  status: "active",
+};
+const student = {
+  id: "10000000-0000-4000-8000-000000000001",
+  role: "student",
+  full_name: "Existing Student",
+  email: "existing@example.invalid",
+  status: "active",
+  class_enrollments: [],
+  billing_accounts: null,
+  cohort_student_billing: [],
+};
+const teacher = {
+  id: "20000000-0000-4000-8000-000000000001",
+  role: "teacher",
+  full_name: "Test Teacher",
+  email: "teacher@example.invalid",
+  status: "active",
+  class_teachers: [],
+};
+const user = {
+  id: admin.id,
+  email: admin.email,
+  aud: "authenticated",
+  role: "authenticated",
+  app_metadata: {},
+  user_metadata: {},
+  created_at: now,
+};
+const expiry = Math.floor(Date.now() / 1000) + 3600;
+const jwt =
+  [
+    { alg: "HS256", typ: "JWT" },
+    { sub: admin.id, aud: "authenticated", role: "authenticated", exp: expiry },
+  ]
+    .map((v) => Buffer.from(JSON.stringify(v)).toString("base64url"))
+    .join(".") + ".test";
+const session = {
+  access_token: jwt,
+  refresh_token: "synthetic-refresh",
+  token_type: "bearer",
+  expires_in: 3600,
+  expires_at: expiry,
+  user,
+};
+// A large intercepted snapshot exercises the actual admin portal without contacting live data.
+const state = emptyState();
+const profiles = [
+  admin,
+  teacher,
+  ...Array.from({ length: 3000 }, (_, i) => ({
+    ...student,
+    id: `student-${i}`,
+    full_name: `Student ${String(i).padStart(4, "0")}`,
+    email: `student-${i}@example.invalid`,
+  })),
+];
+for (let i = 0; i < 300; i++) {
+  const id = `cohort-${i}`;
+  state.courses.push({
+    id,
+    name: `Cohort ${String(i).padStart(3, "0")}`,
+    start,
+    end,
+    timezone: i === 299 ? "America/New_York" : "Asia/Shanghai",
+    status: i % 10 === 0 ? "draft" : i % 9 === 0 ? "archived" : "active",
+    endRule: "date",
+    target: 0,
+    subjects: [{ id: `subject-${i}`, name: i % 2 ? "Academic writing" : "Speaking" }],
+    dueDays: 0,
+    languageCode: i % 2 ? "ENG" : "ZHO",
+    level: "B1",
+  });
+  state.plans.push({
+    id: `plan-${i}`,
+    series: `series-${i}`,
+    courseId: id,
+    subjectId: `subject-${i}`,
+    from: start,
+    until: addDays(end, 1),
+    days: [1, 3],
+    time: "17:00",
+    minutes: 60,
+    timezone: state.courses[i].timezone,
+    every: 1,
+    anchor: start,
+    temporary: false,
+    paused: false,
+    teachers: [teacher.id],
+    resourceId: null,
+  });
+  for (let j = 0; j < (i === 0 ? 1500 : 10); j++)
+    state.enrollments.push({
+      id: `enrollment-${i}-${j}`,
+      courseId: id,
+      studentId: `student-${i === 0 ? j : i * 10 + j}`,
+      from: start,
+      until: addDays(end, 1),
+      pauses: [],
+    });
+  for (let j = 0; j < 40; j++)
+    state.sessions.push({
+      id: `lesson-${i}-${j}`,
+      courseId: id,
+      subjectId: `subject-${i}`,
+      series: `series-${i}`,
+      date: addDays(start, j),
+      startsAt: `${addDays(start, j)}T09:00:00Z`,
+      timezone: state.courses[i].timezone,
+      minutes: 60,
+      actualMinutes: null,
+      teachers: [teacher.id],
+      resourceId: null,
+      status: "planned",
+      exception: false,
+      predecessors: [],
+      studentCharge: true,
+      teacherPay: true,
+      reason: "Test lesson",
+    });
+}
+const testBalances = state.enrollments.map((e, i) => ({
+  studentId: e.studentId,
+  courseId: e.courseId,
+  currency: "USD",
+  outstanding: i * 100,
+  dueNow: i * 100,
+  sharedCredit: 0,
+  credit: 0,
+  received: 5000,
+  coverage: [],
+}));
+state.audit.push(
+  {
+    id: "audit-a",
+    actor: admin.id,
+    at: now,
+    command: {
+      id: "cmd-a",
+      type: "course.edit",
+      courseId: "cohort-0",
+      reason: "Corrected cohort zero dates",
+      data: {},
+    },
+  },
+  {
+    id: "audit-b",
+    actor: admin.id,
+    at: now,
+    command: {
+      id: "cmd-b",
+      type: "course.edit",
+      courseId: "cohort-299",
+      reason: "Corrected final cohort dates",
+      data: {},
+    },
+  },
+);
+const browser = await chromium.launch({
+  executablePath:
+    process.env.AURA_CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  headless: true,
+});
+const errors = [];
+const reviewed = [];
+let applies = 0;
+try {
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 1000 },
+    timezoneId: "Asia/Shanghai",
+  });
+  await context.routeWebSocket("**", (socket) => socket.close());
+  await context.addInitScript(
+    (id) => localStorage.setItem(`aura-install-invitation:${id}`, "never"),
+    admin.id,
+  );
+  const page = await context.newPage();
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.route(`${backend}/**`, async (route) => {
+    const request = route.request(),
+      url = new URL(request.url());
+    const send = (data, status = 200) =>
+      route.fulfill({
+        status,
+        contentType: "application/json",
+        headers: { "access-control-allow-origin": "*" },
+        body: JSON.stringify(data),
+      });
+    if (request.method() === "OPTIONS") return send({});
+    if (url.pathname === "/auth/v1/token") return send(session);
+    if (url.pathname === "/auth/v1/user") return send(user);
+    if (url.pathname === "/rest/v1/profiles") {
+      if (url.searchParams.has("id")) return send(admin);
+      const filtered = profiles.filter(
+        (p) => p.role === (url.searchParams.get("role")?.replace("eq.", "") || p.role),
+      );
+      const offset = Number(url.searchParams.get("offset") || 0),
+        limit = Number(url.searchParams.get("limit") || filtered.length);
+      return send(filtered.slice(offset, offset + limit));
+    }
+    if (url.pathname.includes("/functions/v1/course-platform")) {
+      const body = request.postDataJSON();
+      if (body.action === "load")
+        return send({
+          state,
+          balances: testBalances,
+          now,
+          identities: Object.fromEntries(
+            [
+              ...state.courses.map((c) => c.id),
+              ...state.courses.flatMap((c) => c.subjects.map((s) => `${c.id}/${s.id}`)),
+              ...state.sessions.map((s) => s.id),
+            ].map((id) => [id, id]),
+          ),
+          people: profiles.map((p) => ({
+            id: p.id,
+            name: p.full_name,
+            email: p.email,
+            role: p.role,
+          })),
+          meetingUrls: {},
+        });
+      if (body.action === "preview") {
+        reviewed.push(body.commands);
+        return send({
+          token: "synthetic-review",
+          lessons: [],
+          before: [],
+          after: [],
+          teacherBefore: [],
+          teacherAfter: [],
+          issues: [],
+        });
+      }
+      if (body.action === "apply") {
+        applies++;
+        return send({ state, balances: testBalances });
+      }
+      if (body.action === "draft") return send({});
+      throw new Error(`Unexpected course action ${body.action}`);
+    }
+    return send([]);
+  });
+  await page.goto(`${origin}/login?returnTo=%2Fportal%3Fview%3Dclasses`);
+  await page.waitForFunction(
+    () => document.querySelector('button[type="submit"]')?.disabled === false,
+  );
+  await page.getByLabel("Email address", { exact: true }).fill(admin.email);
+  await page.getByLabel("Password", { exact: true }).fill("synthetic-password");
+  await page.getByRole("button", { name: /^Sign in(?: securely)?$/ }).click();
+  const directory = page.getByRole("region", { name: "Cohort directory", exact: true });
+  await directory.waitFor().catch(async (error) => {
+    console.log("PAGE", page.url(), await page.locator("body").innerText(), "ERRORS", errors);
+    await page.screenshot({ path: `${output}/failure.png`, fullPage: true });
+    throw error;
+  });
+  assert.equal(await directory.locator("tbody tr").count(), 25);
+  assert.equal(
+    await page
+      .getByRole("button", { name: "New cohort", exact: true })
+      .evaluate((el) => getComputedStyle(el).backgroundColor),
+    "rgb(23, 60, 90)",
+  );
+  await directory.getByRole("button", { name: "Cohort", exact: true }).click();
+  assert.ok((await directory.locator("tbody tr").first().innerText()).includes("Cohort 299"));
+  await directory.getByRole("button", { name: "Cohort", exact: true }).click();
+  await directory.getByLabel("Statuses", { exact: true }).selectOption("draft");
+  await directory.getByRole("status").filter({ hasText: "30 of 300" }).waitFor();
+  await directory.getByLabel("Cohort directory rows per page", { exact: true }).selectOption("50");
+  assert.equal(await directory.locator("tbody tr").count(), 30);
+  await directory.getByRole("button", { name: "Clear filters", exact: true }).click();
+  await directory.getByLabel("Cohort directory rows per page", { exact: true }).selectOption("25");
+  await page.screenshot({ path: `${output}/directory-desktop.png`, fullPage: true });
+  await directory.getByLabel("Cohort directory page", { exact: true }).selectOption("12");
+  await directory.getByRole("button", { name: "Open Cohort 299", exact: true }).waitFor();
+  await directory
+    .getByLabel("Search cohorts and people", { exact: true })
+    .fill("student-2999@example.invalid");
+  await directory.getByRole("status").filter({ hasText: "1 of 300" }).waitFor();
+  assert.equal(
+    await directory.getByLabel("Cohort directory page", { exact: true }).inputValue(),
+    "1",
+  );
+  await directory.getByRole("button", { name: "Open Cohort 299", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Cohort sections" })
+    .getByRole("button", { name: /^Lessons/ })
+    .click();
+  const lessons = page.getByRole("region", { name: "Lessons", exact: true });
+  assert.equal(await lessons.locator("tbody tr").count(), 25);
+  await lessons
+    .locator("tbody tr")
+    .first()
+    .getByRole("button", { name: "Edit", exact: true })
+    .click();
+  let dialog = page.getByRole("dialog");
+  await dialog.getByText("Cohort timezone: America/New_York", { exact: true }).waitFor();
+  assert.equal(
+    await dialog.getByLabel("Local time", { exact: true }).inputValue(),
+    localTime(`${start}T09:00:00Z`, "America/New_York").slice(11),
+  );
+  await dialog.getByRole("button", { name: "Teachers", exact: true }).click();
+  await page
+    .getByRole("group", { name: "Teachers choices", exact: true })
+    .getByRole("checkbox")
+    .uncheck();
+  await page.getByLabel("Search teachers", { exact: true }).fill("does not exist");
+  await page.getByText("No matches. Try another name or ID.").waitFor();
+  await page.getByLabel("Search teachers", { exact: true }).fill("Test Teacher");
+  await page
+    .getByRole("group", { name: "Teachers choices", exact: true })
+    .getByRole("checkbox")
+    .check();
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(
+    (element) => element === document.activeElement,
+    await dialog.getByRole("button", { name: "Teachers", exact: true }).elementHandle(),
+  );
+  await dialog.getByRole("button", { name: "Add to draft", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Review combined impact", exact: true })
+    .click();
+  await page.getByRole("heading", { name: "Review before applying" }).waitFor();
+  assert.equal(reviewed[0][0].courseId, "cohort-299");
+  assert.equal(reviewed[0][0].data.timezone, "America/New_York");
+  assert.equal(applies, 0, "Staging and review never apply edits");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Apply reviewed changes", exact: true })
+    .click();
+  await page
+    .getByRole("dialog")
+    .getByText(/No pending changes/)
+    .waitFor();
+  assert.equal(applies, 1);
+  await page.getByRole("button", { name: "All cohorts", exact: true }).click();
+  assert.equal(
+    await directory.getByLabel("Search cohorts and people", { exact: true }).inputValue(),
+    "student-2999@example.invalid",
+    "Directory search survives opening and returning",
+  );
+  await directory.getByRole("button", { name: "Clear filters", exact: true }).click();
+  await directory.getByRole("button", { name: "Open Cohort 000", exact: true }).click();
+  const section = page.getByRole("navigation", { name: "Cohort sections" });
+  await section.getByRole("button", { name: /^Students/ }).click();
+  const roster = page.getByRole("region", { name: "Student roster", exact: true });
+  await roster.getByRole("status").filter({ hasText: "1,500 of 1,500" }).waitFor();
+  assert.equal(await roster.locator("tbody tr").count(), 25);
+  await roster.getByLabel("Student roster page", { exact: true }).selectOption("60");
+  await roster
+    .getByLabel("Search student name, email, or ID", { exact: true })
+    .fill("student-1499@");
+  await roster.getByRole("status").filter({ hasText: "1 of 1,500" }).waitFor();
+  await roster.getByRole("button", { name: "Edit enrollment", exact: true }).click();
+  dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Student", exact: true }).click();
+  await page.getByLabel("Search student", { exact: true }).fill("student-2999@");
+  await page.getByRole("button", { name: /Student 2999.*student-2999/ }).click();
+  await dialog
+    .getByRole("button", { name: "Student", exact: true })
+    .filter({ hasText: "2999" })
+    .waitFor();
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await roster.getByRole("button", { name: "Clear filters", exact: true }).click();
+  await page.screenshot({ path: `${output}/roster-desktop.png`, fullPage: true });
+  await section.getByRole("button", { name: "History", exact: true }).click();
+  const history = page.getByRole("region", { name: "Change history", exact: true });
+  assert.equal(await history.locator("tbody tr").count(), 1);
+  assert.ok((await history.innerText()).includes("Corrected cohort zero dates"));
+  assert.ok(!(await history.innerText()).includes("Corrected final cohort dates"));
+  await section.getByRole("button", { name: "Billing", exact: true }).click();
+  const billing = page.getByRole("region", { name: "Student balances", exact: true });
+  assert.equal(await billing.locator("tbody tr").count(), 25);
+  await page.screenshot({ path: `${output}/billing-desktop.png`, fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await section.getByRole("button", { name: /^Students/ }).click();
+  await roster.waitFor();
+  assert.ok(
+    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+    "Mobile page must not overflow horizontally",
+  );
+  await page.screenshot({ path: `${output}/roster-mobile.png`, fullPage: true });
+  await page.getByRole("button", { name: "All cohorts", exact: true }).click();
+  await directory
+    .getByLabel("Search cohorts and people", { exact: true })
+    .fill("no such cohort exists");
+  await directory.getByText("No matching records", { exact: true }).waitFor();
+  await directory.getByRole("button", { name: "Clear filters", exact: true }).click();
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.screenshot({ path: `${output}/directory-mobile.png`, fullPage: true });
+  await page.setViewportSize({ width: 320, height: 720 });
+  assert.ok(
+    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+    "Small mobile page must not overflow horizontally",
+  );
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await directory.getByRole("button", { name: "View all students", exact: true }).click();
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await page.getByRole("heading", { name: "All cohorts", exact: true }).waitFor();
+  await page
+    .getByRole("region", { name: "Student roster", exact: true })
+    .getByRole("status")
+    .filter({ hasText: "4,490 of 4,490" })
+    .waitFor();
+  const allRoster = page.getByRole("region", { name: "Student roster", exact: true });
+  await allRoster.getByRole("button", { name: "Cohorts", exact: true }).click();
+  await page.getByLabel("Search cohorts", { exact: true }).fill("Cohort 299");
+  await page
+    .getByRole("group", { name: "Cohorts choices", exact: true })
+    .getByRole("button", { name: "Cohort 299", exact: true })
+    .click();
+  await allRoster.getByRole("status").filter({ hasText: "10 of 4,490" }).waitFor();
+  assert.deepEqual(errors, []);
+  console.log(
+    JSON.stringify({
+      cohorts: state.courses.length,
+      students: 3000,
+      enrollments: state.enrollments.length,
+      lessons: state.sessions.length,
+      applies,
+      errors,
+      screenshots: output,
+    }),
+  );
+} finally {
+  await browser.close();
+}
