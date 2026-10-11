@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { tuitionCoverageRecords } from "../tuition-coverage.ts";
 import {
   emptyState,
   execute,
@@ -1098,7 +1099,7 @@ const cases: [string, string, (s: State) => void][] = [
       s = run(s, "earning.pay", { id: s.earnings[0].id, amount: 5000 });
       s = cancel(s);
       assert.equal(s.earnings[0].paid, 5000);
-      s = run(s, "earning.adjust", { id: s.earnings[0].id, amount: -5000 });
+      assert.equal(s.earnings[0].amount + s.earnings[0].adjustment, 0);
       assert.equal(s.earnings[0].paid - s.earnings[0].amount - s.earnings[0].adjustment, 5000);
     },
   ],
@@ -1874,12 +1875,9 @@ test("Teachers can cancel past planned and delivered lessons while preserving th
         ?.sessionIds.includes(replacements[0].id),
     );
     assert.deepEqual(next.events, state.events, "Payment history is preserved");
-    if (delivered)
-      assert.deepEqual(
-        next.earnings.find((item) => item.sessionId === lesson.id),
-        state.earnings.find((item) => item.sessionId === lesson.id),
-        "Committed teacher compensation is preserved",
-      );
+    const earning = next.earnings.find((item) => item.sessionId === lesson.id)!;
+    assert.equal(earning.amount + earning.adjustment, 0, "Cancelled lesson has no teacher pay");
+    assert.equal(earning.paid, state.earnings.find((item) => item.sessionId === lesson.id)!.paid);
     assert.ok(review.lessons.some((item) => item.after.id === replacements[0].id));
     assert.deepEqual(execute(next, [command], teacher, at, next.revision), next);
     assert.throws(
@@ -1901,6 +1899,67 @@ test("Teachers can cancel past planned and delivered lessons while preserving th
       /period is closed/,
     );
   }
+});
+
+test("Cancellation removes committed pay, preserves payouts for recovery, and is reversible", () => {
+  for (const paid of [false, true]) {
+    let s = fixture();
+    const id = s.sessions[0].id;
+    s = run(s, "session.outcome", { id, status: "delivered" });
+    const earningId = s.earnings.find((e) => e.sessionId === id)!.id;
+    s = run(s, "earning.adjust", { id: earningId, amount: 250 });
+    s = run(s, "earning.approve", { id: earningId });
+    if (paid) s = run(s, "earning.pay", { id: earningId, amount: 5250 });
+    s = cancel(s);
+    const earning = s.earnings.find((e) => e.id === earningId)!;
+    assert.equal(earning.amount + earning.adjustment, 0);
+    assert.equal(earning.paid, paid ? 5250 : 0);
+    assert.equal(total(s), 30000);
+    assert.throws(() => run(s, "earning.pay", { id: earningId, amount: 1 }), /Payout exceeds/);
+    const refreshed = run(s, "course.edit", { name: "Refreshed" });
+    assert.deepEqual(
+      refreshed.earnings.find((e) => e.id === earningId),
+      earning,
+    );
+    if (paid) {
+      s = run(s, "earning.recover", { id: earningId, amount: 5250 });
+      assert.equal(s.earnings.find((e) => e.id === earningId)!.recovered, 5250);
+    }
+    s = run(s, "session.outcome", { id, status: "delivered" });
+    assert.equal(
+      s.earnings.find((e) => e.id === earningId)!.amount +
+        s.earnings.find((e) => e.id === earningId)!.adjustment,
+      5250,
+    );
+  }
+});
+
+test("Cancelled replacements do not receive funding priority or appear billed in the calendar", () => {
+  let s = pay(fixture());
+  const id = s.sessions[0].id;
+  s = run(s, "session.outcome", { id, status: "delivered" });
+  s = execute(
+    s,
+    [cmd("session.cancel_replace", { id, historical: true })],
+    { id: "teacher", role: "teacher", active: true },
+    "2026-10-10T00:00:00.000Z",
+    s.revision,
+  );
+  const a = account(s);
+  const purchase = s.obligations.find((o) => o.sessionIds.includes(id))!;
+  assert.equal(a.coverage.find((row) => row.id === purchase.id)!.paid, 0);
+  assert.equal(a.coverage[0].paid, 10000, "Fund the next actual chargeable lesson first");
+  const snapshot = { state: s, balances: [a], now, identities: {} };
+  const records = tuitionCoverageRecords(snapshot, a, "UTC");
+  assert.ok(records.every((r) => r.date !== "2026-09-07"));
+  assert.equal(records.filter((r) => r.obligationId === purchase.id).length, 1);
+  assert.equal(records.find((r) => r.obligationId === purchase.id)!.date, "2026-10-12");
+  s = cancel(pay(fixture()));
+  const staleAccount = {
+    ...account(s),
+    coverage: [{ id: purchase.id, amount: 10000, paid: 10000, remaining: 0 }],
+  };
+  assert.deepEqual(tuitionCoverageRecords({ ...snapshot, state: s }, staleAccount, "UTC"), []);
 });
 test("Teachers can replace lessons in open-ended cohorts without closing or duplicating the timetable", () => {
   let state = run(pay(fixture()), "course.edit", { end: null });

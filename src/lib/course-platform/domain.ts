@@ -136,6 +136,7 @@ export type Earning = Money & {
   agreed?: boolean;
   recovered?: number;
   attendanceDeduction?: number;
+  cancellationDeduction?: number;
 };
 export type Resource = { id: string; name: string; capacity: number; bufferMinutes: number };
 export type Command = {
@@ -778,7 +779,14 @@ export function balances(s: State, now: string): AccountSummary[] {
     s.obligations.map((o) => [
       o.id,
       o.sessionIds
-        .map((id) => sessionsById.get(id)?.startsAt)
+        .map((id) => sessionsById.get(id))
+        .filter(
+          (session) =>
+            session?.studentCharge &&
+            (session.status !== "cancelled" || session.exception) &&
+            session.attendance?.[o.studentId]?.charge !== false,
+        )
+        .map((session) => session!.startsAt)
         .filter(Boolean)
         .sort()[0] ?? instantFor(`${o.date}T12:00`, course(s, o.courseId).timezone),
     ]),
@@ -815,8 +823,14 @@ export function balances(s: State, now: string): AccountSummary[] {
       if (remaining) coverageInterrupted = true;
       else if (!coverageInterrupted) {
         const lessonDates = o.sessionIds
-          .map((id) => sessionsById.get(id)?.date)
-          .filter((value): value is string => Boolean(value));
+          .map((id) => sessionsById.get(id))
+          .filter(
+            (session) =>
+              session?.studentCharge &&
+              (session.status !== "cancelled" || session.exception) &&
+              session.attendance?.[studentId]?.charge !== false,
+          )
+          .map((session) => session!.date);
         paidThrough = o.billingPeriod?.until
           ? addDays(o.billingPeriod.until, -1)
           : (lessonDates.sort().at(-1) ?? o.date);
@@ -1183,11 +1197,17 @@ function reconcile(s: State, now: string) {
   // Keep recorded payouts and manual adjustments intact when attendance is corrected.
   // The separate deduction makes repeated reconciliation idempotent and reversible.
   for (const e of s.earnings) {
-    const factor = byId(s.sessions, e.sessionId).attendancePayFactor ?? 1;
-    const manualAdjustment = e.adjustment + (e.attendanceDeduction ?? 0);
+    const lesson = byId(s.sessions, e.sessionId);
+    const factor = lesson.attendancePayFactor ?? 1;
+    const manualAdjustment =
+      e.adjustment + (e.attendanceDeduction ?? 0) + (e.cancellationDeduction ?? 0);
     const deduction = Math.round(Math.max(0, e.amount + manualAdjustment) * (1 - factor));
-    e.adjustment = manualAdjustment - deduction;
+    const cancellation = lesson.teacherPay
+      ? 0
+      : Math.max(0, e.amount + manualAdjustment - deduction);
+    e.adjustment = manualAdjustment - deduction - cancellation;
     e.attendanceDeduction = deduction;
+    e.cancellationDeduction = cancellation;
   }
   for (const e of s.earnings)
     if (!e.committed && !e.agreed && !byId(s.sessions, e.sessionId).teachers.includes(e.teacherId))

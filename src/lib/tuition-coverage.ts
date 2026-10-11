@@ -1,5 +1,5 @@
 import type { CoursePortalSnapshot } from "./course-platform/api";
-import { dateInZone } from "./schedule";
+import { dateInZone } from "./schedule.ts";
 
 export type BillingAccount = CoursePortalSnapshot["balances"][number];
 export type CoverageRecord = {
@@ -23,8 +23,14 @@ export function tuitionCoverageRecords(
     if (!obligation) return [];
     const sessions = obligation.sessionIds
       .map((id) => snapshot.state.sessions.find((session) => session.id === id))
-      .filter((session) => Boolean(session));
-    const occurrences = sessions.length
+      .filter(
+        (session) =>
+          session &&
+          session.status !== "cancelled" &&
+          session.studentCharge &&
+          session.attendance?.[account.studentId]?.charge !== false,
+      );
+    const occurrences = obligation.sessionIds.length
       ? sessions.map((session) => ({ date: session!.date, session: session! }))
       : [{ date: obligation.date, session: null }];
     const status =
