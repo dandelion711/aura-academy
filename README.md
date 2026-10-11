@@ -495,3 +495,26 @@ Previously downloaded PDFs must be downloaded again to receive the corrected QR.
 downloads on desktop and mobile, one-page output, public verification links, both
 artwork variants, issuer contact details, and revocation visibility. No live records
 are written by this test.
+
+### Cohort erasure
+
+Administrators can open a cohort workspace and choose **Erase cohort**. The dialog
+requires the exact cohort name and explains that erasure is permanent. Apply
+`20261011174922_erase_cohort.sql` and deploy the updated `course-platform` Edge Function
+before releasing this frontend.
+
+Erasure removes the cohort's engine records and relational portal records in one
+transaction, including lessons, homework, attendance, enrollments, billing,
+earnings, reports, certificates, notifications, and owned history. Shared accounts,
+subject catalogs, resources, and other cohorts remain. Shared receipts retain other
+cohorts' allocations and source references; combined historical reports retain
+other cohorts' subjects. Shared drafts retain valid unrelated changes. External
+documents referenced by URLs remain at their original providers.
+
+The database checks active administrator access, the confirmation name, and the
+workspace revision. Concurrent edits require a fresh confirmation; late failures
+roll back the entire erasure. Normal commits still enforce immutable financial
+history. Draft saves use the same lock and reject references to erased cohorts.
+
+Verification: `npm test`, `npm run test:db`, `npm run test:course:db`, and
+`npm run test:cohort-admin:browser` (with Vite running and Playwright configured).

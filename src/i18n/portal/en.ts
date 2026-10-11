@@ -1,4 +1,20 @@
 const messages = {
+  "Erase cohort": "Erase cohort",
+  "Erase cohort permanently?": "Erase cohort permanently?",
+  "Type the cohort name to confirm": "Type the cohort name to confirm",
+  "Erasing…": "Erasing…",
+  "Unable to erase cohort": "Unable to erase cohort",
+  "Cohort erased. Shared data has been preserved.":
+    "Cohort erased. Shared data has been preserved.",
+  "The cohort or financial data changed. Refresh and confirm erasure again":
+    "The cohort or financial data changed. Refresh and confirm erasure again",
+  "Cohort not found": "Cohort not found",
+  "The cohort or financial data changed. Refresh before saving this draft":
+    "The cohort or financial data changed. Refresh before saving this draft",
+  "A cohort in this draft no longer exists. Refresh before saving":
+    "A cohort in this draft no longer exists. Refresh before saving",
+  "This permanently erases the cohort and its lessons, attendance, homework, enrollments, billing, teacher earnings, reports, certificates, and linked history. Shared student and teacher accounts, subjects, resources, and other cohorts’ payment allocations are kept. This cannot be undone.":
+    "This permanently erases the cohort and its lessons, attendance, homework, enrollments, billing, teacher earnings, reports, certificates, and linked history. Shared student and teacher accounts, subjects, resources, and other cohorts’ payment allocations are kept. This cannot be undone.",
   "Your tuition price": "Your tuition price",
   "Your price": "Your price",
   "{value0}% discount": "{value0}% discount",

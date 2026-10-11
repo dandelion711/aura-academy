@@ -95,3 +95,14 @@ export async function saveCourseDraft(id: string, commands: Command[], remove = 
 export async function deleteCourseDraft(id: string) {
   return call({ action: "draft", id, commands: [], remove: true });
 }
+
+export async function eraseCourse(
+  courseId: string,
+  revision: number,
+  confirmation: string,
+): Promise<{
+  state: State;
+  balances: AccountSummary[];
+}> {
+  return call({ action: "erase", courseId, revision, confirmation });
+}

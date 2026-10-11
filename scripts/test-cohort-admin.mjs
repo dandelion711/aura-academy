@@ -187,6 +187,7 @@ const browser = await chromium.launch({
 const errors = [];
 const reviewed = [];
 let applies = 0;
+const erasures = [];
 try {
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1000 },
@@ -260,6 +261,30 @@ try {
         return send({ state, balances: testBalances });
       }
       if (body.action === "draft") return send({});
+      if (body.action === "erase") {
+        erasures.push(body);
+        if (erasures.length === 1) return send({ error: "Erasure test failure" });
+        assert.equal(body.courseId, "cohort-299");
+        assert.equal(body.confirmation, "Cohort 299");
+        assert.equal(body.revision, state.revision);
+        state.courses = state.courses.filter((course) => course.id !== body.courseId);
+        for (const key of [
+          "plans",
+          "sessions",
+          "enrollments",
+          "terms",
+          "obligations",
+          "rates",
+          "earnings",
+          "outbox",
+        ])
+          state[key] = state[key].filter((row) => row.courseId !== body.courseId);
+        state.revision++;
+        return send({
+          state,
+          balances: testBalances.filter((account) => account.courseId !== body.courseId),
+        });
+      }
       throw new Error(`Unexpected course action ${body.action}`);
     }
     return send([]);
@@ -434,6 +459,40 @@ try {
     .getByRole("button", { name: "Cohort 299", exact: true })
     .click();
   await allRoster.getByRole("status").filter({ hasText: "10 of 4,490" }).waitFor();
+  await page.getByRole("button", { name: "All cohorts", exact: true }).click();
+  await directory.getByLabel("Search cohorts and people", { exact: true }).fill("Cohort 299");
+  await directory.getByRole("button", { name: "Open Cohort 299", exact: true }).click();
+  await page.getByRole("button", { name: "Erase cohort", exact: true }).click();
+  const eraseDialog = page.getByRole("alertdialog");
+  await eraseDialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  assert.equal(erasures.length, 0, "Cancelling never calls erasure");
+  await page.getByRole("button", { name: "Erase cohort", exact: true }).click();
+  const eraseButton = eraseDialog.getByRole("button", { name: "Erase cohort", exact: true });
+  assert.ok(await eraseButton.isDisabled(), "Confirmation starts disabled");
+  await eraseDialog
+    .getByLabel("Type the cohort name to confirm", { exact: true })
+    .fill("Wrong cohort");
+  assert.ok(await eraseButton.isDisabled(), "A different name cannot confirm");
+  await eraseDialog
+    .getByLabel("Type the cohort name to confirm", { exact: true })
+    .fill("Cohort 299");
+  await page.setViewportSize({ width: 375, height: 812 });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  await page.screenshot({ path: `${output}/erase-confirmation-mobile.png`, fullPage: true });
+  await eraseButton.click();
+  await eraseDialog.getByRole("alert").filter({ hasText: "Erasure test failure" }).waitFor();
+  assert.equal(erasures.length, 1, "A failed request retains the confirmation dialog");
+  await eraseButton.click();
+  await page
+    .getByRole("status")
+    .filter({ hasText: "Cohort erased. Shared data has been preserved." })
+    .waitFor();
+  await directory.waitFor();
+  await directory.getByLabel("Search cohorts and people", { exact: true }).fill("");
+  await directory.getByRole("status").filter({ hasText: "299 of 299" }).waitFor();
+  assert.equal(state.courses.length, 299);
+  assert.ok(state.courses.some((course) => course.id === "cohort-0"));
+  assert.ok(!state.enrollments.some((enrollment) => enrollment.courseId === "cohort-299"));
   assert.deepEqual(errors, []);
   console.log(
     JSON.stringify({
@@ -442,6 +501,7 @@ try {
       enrollments: state.enrollments.length,
       lessons: state.sessions.length,
       applies,
+      erasures: erasures.length,
       errors,
       screenshots: output,
     }),

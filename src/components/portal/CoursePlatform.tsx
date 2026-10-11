@@ -29,6 +29,7 @@ import {
   applyCourses,
   saveCourseDraft,
   deleteCourseDraft,
+  eraseCourse,
   type Review,
 } from "@/lib/course-platform/api";
 import {
@@ -60,6 +61,7 @@ import {
   prepareDraftCommands,
   removeHistoricalCorrections,
 } from "@/lib/course-platform/drafts";
+import { commandsAfterErasure } from "@/lib/course-platform/erasure";
 const box = "rounded-2xl border border-slate-200 bg-white p-5";
 const input = "w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900";
 const button =
@@ -144,6 +146,13 @@ export function CoursePlatform({
   const [unpricedIds, setUnpricedIds] = useState<string[]>([]);
   const [creatingCohort, setCreatingCohort] = useState(false);
   const [draftsOpen, setDraftsOpen] = useState(false);
+  const [eraseTarget, setEraseTarget] = useState<{
+    id: string;
+    name: string;
+    revision: number;
+  } | null>(null);
+  const [eraseConfirmation, setEraseConfirmation] = useState("");
+  const [eraseError, setEraseError] = useState("");
   const refresh = async () => {
     const loaded = await loadCourses();
     setState(loaded.state);
@@ -660,6 +669,79 @@ export function CoursePlatform({
         </div>
       )}
       {!state && !error && <p>Loading courses…</p>}
+      <AlertDialog
+        open={!!eraseTarget}
+        onOpenChange={(open) => {
+          if (!open && !busy) setEraseTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Erase cohort permanently?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently erases the cohort and its lessons, attendance, homework, enrollments,
+              billing, teacher earnings, reports, certificates, and linked history. Shared student
+              and teacher accounts, subjects, resources, and other cohorts’ payment allocations are
+              kept. This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <p className="break-words text-sm font-semibold">{eraseTarget?.name}</p>
+          <label className="text-sm font-medium">
+            Type the cohort name to confirm
+            <input
+              className={`${input} mt-2`}
+              value={eraseConfirmation}
+              disabled={busy}
+              autoComplete="off"
+              onChange={(event) => setEraseConfirmation(event.target.value)}
+            />
+          </label>
+          {eraseError && (
+            <p role="alert" className="text-sm text-red-700">
+              {eraseError}
+            </p>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-red-700 text-white hover:bg-red-800"
+              disabled={busy || !eraseTarget || eraseConfirmation !== eraseTarget.name}
+              onClick={async (event) => {
+                event.preventDefault();
+                if (!eraseTarget || !state || busy) return;
+                setBusy(true);
+                setEraseError("");
+                try {
+                  const result = await eraseCourse(
+                    eraseTarget.id,
+                    eraseTarget.revision,
+                    eraseConfirmation,
+                  );
+                  setCommands((pending) => commandsAfterErasure(pending, state, eraseTarget.id));
+                  setState(result.state);
+                  setAccounts(result.balances);
+                  setUnpricedIds((ids) => ids.filter((id) => id !== eraseTarget.id));
+                  setCourseId("");
+                  setOperation("");
+                  setReview(null);
+                  setAcknowledged(false);
+                  setHistoricalPrompt(false);
+                  setHistoricalApproved(false);
+                  setNotice("Cohort erased. Shared data has been preserved.");
+                  setError("");
+                  setEraseTarget(null);
+                } catch (error) {
+                  setEraseError(error instanceof Error ? error.message : "Unable to erase cohort");
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              {busy ? "Erasing…" : "Erase cohort"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {state && (
         <>
           {admin ? (
@@ -678,6 +760,12 @@ export function CoursePlatform({
               }}
               onAction={choose}
               onDrafts={() => setDraftsOpen(true)}
+              onErase={(id) => {
+                const target = state.courses.find((c) => c.id === id)!;
+                setEraseTarget({ id, name: target.name, revision: state.revision });
+                setEraseConfirmation("");
+                setEraseError("");
+              }}
               draftCount={commands.length}
               savedDraftCount={state.drafts.length}
               unpricedIds={unpricedIds}

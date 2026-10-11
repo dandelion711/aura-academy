@@ -135,6 +135,20 @@ Deno.serve(async (request) => {
     )
       return response({ error: "Administrator access required" }, 403);
     const actor = { id: profile.id, role: profile.role, active: true };
+    if (body.action === "erase") {
+      const erased = await admin.rpc("course_platform_erase", {
+        p_actor: profile.id,
+        p_course: body.courseId,
+        p_expected: body.revision,
+        p_confirmation: body.confirmation,
+      });
+      if (erased.error) throw erased.error;
+      const next = normalizeCohortTimezones(erased.data as State, now);
+      return response({
+        state: filterCourseState(next, profile.id, profile.role),
+        balances: visibleCourseBalances(next, profile.id, profile.role, now),
+      });
+    }
     if (body.action === "draft") {
       const { error } = await admin.rpc("course_platform_draft", {
         p_actor: profile.id,

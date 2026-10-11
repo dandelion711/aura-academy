@@ -2226,8 +2226,9 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
       break;
     case "receipt.record": {
       money({ amount: d.amount, currency: d.currency });
+      const today = localTime(now, c?.timezone ?? "Asia/Dubai").slice(0, 10);
       requireValue(
-        d.amount > 0 && validDate(d.date) && d.date <= now.slice(0, 10),
+        d.amount > 0 && validDate(d.date) && d.date <= today,
         "Enter a positive receipt dated today or earlier",
       );
       requireValue(

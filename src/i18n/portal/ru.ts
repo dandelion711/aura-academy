@@ -1,5 +1,20 @@
 import type { PortalCatalog } from "../portal-messages.ts";
 const messages = {
+  "Erase cohort": "Удалить группу",
+  "Erase cohort permanently?": "Удалить группу навсегда?",
+  "Type the cohort name to confirm": "Введите название группы для подтверждения",
+  "Erasing…": "Удаление…",
+  "Unable to erase cohort": "Не удалось удалить группу",
+  "Cohort erased. Shared data has been preserved.": "Группа удалена. Общие данные сохранены.",
+  "The cohort or financial data changed. Refresh and confirm erasure again":
+    "Данные группы или финансов изменились. Обновите страницу и подтвердите удаление заново",
+  "Cohort not found": "Группа не найдена",
+  "The cohort or financial data changed. Refresh before saving this draft":
+    "Данные группы или финансов изменились. Обновите страницу перед сохранением черновика",
+  "A cohort in this draft no longer exists. Refresh before saving":
+    "Одна из групп в черновике больше не существует. Обновите страницу перед сохранением",
+  "This permanently erases the cohort and its lessons, attendance, homework, enrollments, billing, teacher earnings, reports, certificates, and linked history. Shared student and teacher accounts, subjects, resources, and other cohorts’ payment allocations are kept. This cannot be undone.":
+    "Группа, её занятия, посещаемость, домашние задания, зачисления, платежные данные, заработок преподавателей, отчёты, сертификаты и связанная история будут удалены навсегда. Общие аккаунты студентов и преподавателей, предметы, ресурсы и части платежей других групп сохранятся. Отменить удаление невозможно.",
   "Your tuition price": "Ваша стоимость обучения",
   "Your price": "Ваша цена",
   "{value0}% discount": "Скидка {value0}%",

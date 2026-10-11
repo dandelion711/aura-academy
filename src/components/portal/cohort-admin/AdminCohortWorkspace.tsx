@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -8,6 +8,7 @@ import {
   History,
   Plus,
   Settings2,
+  Trash2,
   Users,
   Wallet,
 } from "lucide-react";
@@ -26,6 +27,7 @@ import {
 } from "@/lib/course-platform/admin-directory";
 import { courseLanguageName } from "@/lib/course-platform/languages";
 import { operations } from "@/lib/course-platform/forms";
+import { cn } from "@/lib/utils";
 import { DataTable } from "./DataTable";
 import { action, primaryAction } from "./styles";
 
@@ -65,6 +67,7 @@ export function AdminCohortWorkspace({
   onSelect,
   onAction,
   onDrafts,
+  onErase,
   draftCount,
   savedDraftCount,
   unpricedIds,
@@ -80,6 +83,7 @@ export function AdminCohortWorkspace({
   onSelect: (id: string) => void;
   onAction: (type: string, values?: Record<string, unknown>, courseId?: string) => void;
   onDrafts: () => void;
+  onErase: (id: string) => void;
   draftCount: number;
   savedDraftCount: number;
   unpricedIds: string[];
@@ -99,6 +103,15 @@ export function AdminCohortWorkspace({
   const directory = useMemo(() => cohortDirectory(state, new Date().toISOString()), [state]);
   const personMap = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
   const courseMap = useMemo(() => new Map(state.courses.map((c) => [c.id, c])), [state.courses]);
+  const previousCourseId = useRef(courseId);
+  useEffect(() => {
+    if (previousCourseId.current && !courseMap.has(previousCourseId.current)) {
+      setBrowsing(true);
+      setTab("overview");
+      revealWorkspace();
+    }
+    previousCourseId.current = courseId;
+  }, [courseId, courseMap]);
   const sessionMap = useMemo(() => new Map(state.sessions.map((s) => [s.id, s])), [state.sessions]);
   const name = (id: string) => personMap.get(id)?.name ?? id;
   const email = (id: string) => personMap.get(id)?.email ?? "";
@@ -410,6 +423,17 @@ export function AdminCohortWorkspace({
                 >
                   All actions
                 </button>
+                {selected && (
+                  <button
+                    type="button"
+                    className={cn(action, "text-red-700 hover:bg-red-50")}
+                    disabled={busy}
+                    onClick={() => onErase(selected.id)}
+                  >
+                    <Trash2 size={15} />
+                    Erase cohort
+                  </button>
+                )}
               </div>
             </div>
             {selected && !selected.end && (
