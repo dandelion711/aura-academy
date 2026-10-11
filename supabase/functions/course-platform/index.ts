@@ -130,7 +130,13 @@ Deno.serve(async (request) => {
       (profile.role !== "teacher" ||
         !Array.isArray(body.commands) ||
         body.commands.some(
-          (c: Command) => !["session.attendance", "session.cancel_replace"].includes(c.type),
+          (c: Command) =>
+            ![
+              "session.attendance",
+              "session.cancel_replace",
+              "session.cancel",
+              "session.reschedule",
+            ].includes(c.type),
         ))
     )
       return response({ error: "Administrator access required" }, 403);

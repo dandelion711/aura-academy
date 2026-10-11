@@ -615,7 +615,7 @@ export function CohortSchedule({
       </div>
       {connected && (
         <Button variant="outline" onClick={() => setCancelling(true)}>
-          {tr("Cancel and replace a lesson")}
+          {tr("Change a lesson")}
         </Button>
       )}
       {cancelling && (

@@ -474,7 +474,7 @@ try {
         "excused",
       );
       // Cancel a completed past register directly from attendance.
-      await page.getByRole("button", { name: "Cancel and replace a lesson", exact: true }).click();
+      await page.getByRole("button", { name: "Change lesson", exact: true }).click();
       await page.screenshot({
         path: `${output}/teacher-attendance-cancellation-form.png`,
         fullPage: true,
@@ -493,52 +493,62 @@ try {
         fullPage: true,
       });
       await page.setViewportSize({ width: 1440, height: 1050 });
+      await page.getByRole("radio", { name: "Cancel lesson", exact: true }).check();
+      const lessonCountBeforeCancellation = state.sessions.length;
       await page.getByLabel("Reason", { exact: true }).fill("Past lesson did not take place");
-      await page.getByRole("button", { name: "Review replacement", exact: true }).click();
+      await page.getByRole("button", { name: "Review cancellation", exact: true }).click();
       await page.getByRole("button", { name: "Confirm changes", exact: true }).click();
       await page.getByRole("dialog").waitFor({ state: "hidden" });
-      await page.getByText("Lesson cancelled and replacement scheduled", { exact: true }).waitFor();
+      await page.getByText("Lesson cancelled without a replacement", { exact: true }).waitFor();
       assert.equal(state.sessions.find((lesson) => lesson.id === past.id).status, "cancelled");
       assert.equal(
         state.sessions.find((lesson) => lesson.id === past.id).attendance[student].status,
         "excused",
       );
       const replacements = state.sessions.filter((lesson) => lesson.predecessors.includes(past.id));
-      assert.equal(replacements.length, 1);
-      assert.ok(replacements[0].startsAt > now);
-      assert.equal(replacements[0].attendance, undefined);
-      if (openEnded) {
+      assert.equal(replacements.length, 0);
+      assert.equal(state.sessions.length, lessonCountBeforeCancellation);
+      if (openEnded)
         assert.equal(state.courses[0].end, null, "Cancellation keeps the cohort open-ended");
-        assert.equal(
-          state.sessions.filter(
-            (lesson) =>
-              lesson.status !== "cancelled" && lesson.startsAt === replacements[0].startsAt,
-          ).length,
-          1,
-          "One replacement occupies the recurring slot",
-        );
-      }
       await page.screenshot({ path: `${output}/teacher-attendance-cancelled.png`, fullPage: true });
-      // The upcoming completed register is also cancellable from attendance.
+      // Edit the upcoming register date in place from attendance.
       await page.goto(`${origin}/portal?view=attendance`);
       await page.getByRole("heading", { name: "Attendance", exact: true }).waitFor();
       await page
         .getByRole("button", { name: new RegExp(`^${calendarDate(upcoming.startsAt)} ·`) })
         .click();
-      await page.getByRole("button", { name: "Cancel and replace a lesson", exact: true }).click();
-      await page.getByLabel("Reason", { exact: true }).fill("Upcoming lesson cancelled");
-      await page.getByRole("button", { name: "Review replacement", exact: true }).click();
+      await page.getByRole("button", { name: "Change lesson", exact: true }).click();
+      await page.getByLabel("New lesson date", { exact: true }).fill(addDays(today, 2));
+      await page.getByLabel("Start time", { exact: true }).fill("17:30");
+      await page.getByLabel("Reason", { exact: true }).fill("Upcoming lesson moved");
+      await page.screenshot({
+        path: `${output}/teacher-attendance-reschedule-form.png`,
+        fullPage: true,
+      });
+      await page.getByRole("button", { name: "Review date change", exact: true }).click();
+      await page.getByText("Previously:", { exact: false }).waitFor();
+      await page.screenshot({
+        path: `${output}/teacher-attendance-reschedule-review.png`,
+        fullPage: true,
+      });
       await page.getByRole("button", { name: "Confirm changes", exact: true }).click();
       await page.getByRole("dialog").waitFor({ state: "hidden" });
-      assert.equal(state.sessions.find((lesson) => lesson.id === upcoming.id).status, "cancelled");
+      assert.equal(
+        state.sessions.find((lesson) => lesson.id === upcoming.id).startsAt,
+        `${addDays(today, 2)}T13:30:00.000Z`,
+      );
+      assert.equal(state.sessions.length, lessonCountBeforeCancellation);
+      assert.ok(state.sessions.find((lesson) => lesson.id === upcoming.id).attendance);
       await page.goto(`${origin}/portal?view=classes`);
       await page.getByText("English B2 · Autumn", { exact: true }).first().click();
       await page.getByRole("button", { name: "schedule", exact: true }).click();
+      await page.getByRole("radio", { name: "Cancel lesson", exact: true }).check();
       await page.getByLabel("Reason", { exact: true }).fill("Teacher unavailable");
-      await page.getByRole("button", { name: "Review replacement", exact: true }).click();
+      await page.getByRole("button", { name: "Review cancellation", exact: true }).click();
       await page.getByRole("button", { name: "Confirm changes" }).click();
       await page.getByRole("dialog").waitFor({ state: "hidden" });
-      assert.ok(state.sessions.some((l) => l.predecessors.length > 0));
+      assert.equal(state.sessions.length, lessonCountBeforeCancellation);
+      assert.equal(state.sessions.filter((l) => l.predecessors.length > 0).length, 0);
       await page.getByRole("button", { name: /^Lessons/ }).click();
       await page.screenshot({ path: `${output}/teacher-class-schedule.png`, fullPage: true });
     }

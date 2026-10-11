@@ -37,7 +37,7 @@ export function AttendanceLessonCancellation({
     <div className="mb-4 space-y-4">
       {!open && (
         <Button type="button" variant="outline" disabled={disabled} onClick={() => setOpen(true)}>
-          {tr("Cancel and replace a lesson")}
+          {tr("Change lesson")}
         </Button>
       )}
       {open &&

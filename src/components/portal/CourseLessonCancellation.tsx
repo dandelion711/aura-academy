@@ -1,9 +1,11 @@
 import { useState } from "react";
+import { CalendarClock } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import type { CoursePortalSnapshot } from "@/lib/course-platform/api";
-import type { Command } from "@/lib/course-platform/domain";
+import { localTime, type Command } from "@/lib/course-platform/domain";
+import { LessonChangeFields, type LessonChangeAction } from "./LessonChangeFields";
 
 export function CourseLessonCancellation({
   snapshot,
@@ -21,97 +23,155 @@ export function CourseLessonCancellation({
   const { tr, intlLocale } = usePortalI18n();
   const [reason, setReason] = useState("");
   const [selected, setSelected] = useState(lessonId ?? "");
+  const [action, setAction] = useState<LessonChangeAction>("reschedule");
+  const [draft, setDraft] = useState<{ lessonId: string; date: string; time: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const course = snapshot.state.courses.find((item) => item.id === courseId);
   const lessons = snapshot.state.sessions
-    .filter((lesson) => lesson.courseId === courseId && lesson.status !== "cancelled")
+    .filter((item) => item.courseId === courseId && item.status !== "cancelled")
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-  const lesson = lessonId
-    ? lessons.find((item) => item.id === lessonId)
-    : (lessons.find((item) => item.id === selected) ?? lessons[0]);
-  if (
-    !lesson ||
-    snapshot.state.courses.find((course) => course.id === courseId)?.status !== "active"
-  )
-    return null;
+  const lesson =
+    lessons.find((item) => item.id === (lessonId ?? selected)) ??
+    (!lessonId ? lessons[0] : undefined);
+  if (!lesson || course?.status !== "active") return null;
+  const wall = localTime(lesson.startsAt, course.timezone);
+  const fields =
+    draft?.lessonId === lesson.id
+      ? draft
+      : { lessonId: lesson.id, date: wall.slice(0, 10), time: wall.slice(11, 16) };
+  const changed = `${fields.date}T${fields.time}` !== wall.slice(0, 16);
   return (
     <form
-      className="portal-card space-y-4 rounded-[26px] p-5 sm:p-6"
+      className="portal-card space-y-5 rounded-[26px] p-5 sm:p-6"
       onSubmit={async (event) => {
         event.preventDefault();
         setBusy(true);
+        setError("");
         try {
           await onReview([
             {
               id: crypto.randomUUID(),
-              type: "session.cancel_replace",
+              type: action === "cancel" ? "session.cancel" : "session.reschedule",
               courseId,
               reason: reason.trim(),
               data: {
                 id: lesson.id,
+                ...(action === "reschedule" ? { date: fields.date, time: fields.time } : {}),
                 ...(Date.parse(lesson.startsAt) <= Date.now() ? { historical: true } : {}),
               },
             },
           ]);
           setReason("");
-          setSelected("");
-          toast.success(tr("Lesson cancelled and replacement scheduled"));
+          setDraft(null);
+          toast.success(
+            tr(
+              action === "cancel"
+                ? "Lesson cancelled without a replacement"
+                : "Lesson date updated",
+            ),
+          );
           onClose?.();
         } catch (error) {
-          toast.error(tr(error instanceof Error ? error.message : "Could not cancel lesson"));
+          setError(error instanceof Error ? error.message : tr("Could not save lesson changes"));
         } finally {
           setBusy(false);
         }
       }}
     >
-      <h3 className="font-semibold">{tr("Cancel and replace a lesson")}</h3>
-      <p className="text-sm text-slate-500">
-        {tr("Review the next available teaching slot after this subject’s scheduled lessons.")}
-      </p>
+      <div className="flex items-start gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-sky-50 text-[#173c5a]">
+          <CalendarClock aria-hidden="true" className="h-5 w-5" />
+        </span>
+        <div>
+          <h3 className="font-semibold text-slate-900">{tr("Change a lesson")}</h3>
+          <p className="mt-1 text-sm leading-relaxed text-slate-600">
+            {tr("Choose a new date or cancel the lesson.")}
+          </p>
+        </div>
+      </div>
       {lessonId ? (
-        <p className="text-sm">{new Date(lesson.startsAt).toLocaleString(intlLocale)}</p>
+        <div className="rounded-2xl border border-slate-200 bg-white/80 p-4">
+          <p className="text-sm font-semibold text-slate-900">
+            {course.subjects.find((subject) => subject.id === lesson.subjectId)?.name ??
+              tr("Lesson")}
+          </p>
+          <p className="mt-1 text-sm text-slate-600">
+            {new Date(lesson.startsAt).toLocaleString(intlLocale, {
+              dateStyle: "medium",
+              timeStyle: "short",
+              timeZone: course.timezone,
+            })}{" "}
+            · {lesson.minutes} {tr("min")}
+          </p>
+        </div>
       ) : (
-        <label className="block text-sm">
-          {tr("Lesson")}
+        <label className="block space-y-2 text-sm font-medium text-slate-700">
+          <span>{tr("Lesson")}</span>
           <select
             required
             disabled={busy}
-            className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3"
+            className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm focus-visible:outline-sky-700"
             value={lesson.id}
-            onChange={(event) => setSelected(event.target.value)}
+            onChange={(event) => {
+              setSelected(event.target.value);
+              setDraft(null);
+              setError("");
+            }}
           >
             {lessons.map((item) => (
               <option key={item.id} value={item.id}>
-                {new Date(item.startsAt).toLocaleString(intlLocale)} ·{" "}
-                {
-                  snapshot.state.courses
-                    .find((course) => course.id === courseId)
-                    ?.subjects.find((subject) => subject.id === item.subjectId)?.name
-                }
+                {new Date(item.startsAt).toLocaleString(intlLocale, { timeZone: course.timezone })}{" "}
+                · {course.subjects.find((subject) => subject.id === item.subjectId)?.name}
               </option>
             ))}
           </select>
         </label>
       )}
-      <label className="block text-sm">
-        {tr("Reason")}
-        <input
-          required
-          maxLength={1000}
-          disabled={busy}
-          value={reason}
-          onChange={(event) => setReason(event.target.value)}
-          className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3"
-        />
-      </label>
-      <div className="flex flex-wrap gap-2">
-        <Button disabled={busy || !reason.trim()} className="rounded-full bg-[#173c5a]">
-          {busy ? tr("Review in progress…") : tr("Review replacement")}
-        </Button>
+      <LessonChangeFields
+        action={action}
+        onActionChange={(value) => {
+          setAction(value);
+          setError("");
+        }}
+        date={fields.date}
+        time={fields.time}
+        onDateChange={(date) => setDraft({ ...fields, date })}
+        onTimeChange={(time) => setDraft({ ...fields, time })}
+        timezone={course.timezone}
+        reason={reason}
+        onReasonChange={setReason}
+        disabled={busy}
+      />
+      {error && (
+        <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
+          {tr(error)}
+        </p>
+      )}
+      <div className="flex flex-col-reverse gap-2 border-t border-slate-200 pt-4 sm:flex-row sm:justify-end">
         {onClose && (
-          <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
-            {tr("Cancel")}
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={onClose}
+            className="h-11 rounded-full"
+          >
+            {tr("Keep lesson")}
           </Button>
         )}
+        <Button
+          disabled={
+            busy ||
+            !reason.trim() ||
+            (action === "reschedule" && (!fields.date || !fields.time || !changed))
+          }
+          className={`h-11 rounded-full ${action === "cancel" ? "bg-red-700 hover:bg-red-800" : "bg-[#173c5a] hover:bg-[#214e70]"}`}
+        >
+          {busy
+            ? tr("Review in progress…")
+            : tr(action === "cancel" ? "Review cancellation" : "Review date change")}
+        </Button>
       </div>
     </form>
   );

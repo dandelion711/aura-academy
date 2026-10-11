@@ -96,6 +96,20 @@ const replacedState = execute(
   "2026-09-01T00:00:00.000Z",
   attendanceState.revision,
 );
+const cancelledState = execute(
+  state,
+  [command("session.cancel", { id: state.sessions[0].id })],
+  { id: teacher, role: "teacher", active: true },
+  "2026-09-01T00:00:00.000Z",
+  state.revision,
+);
+const movedState = execute(
+  state,
+  [command("session.reschedule", { id: state.sessions[0].id, date: "2026-10-06", time: "14:30" })],
+  { id: teacher, role: "teacher", active: true },
+  "2026-09-01T00:00:00.000Z",
+  state.revision,
+);
 const sqlString = (x) => `'${String(x).replaceAll("'", "''")}'`;
 const changedBeginningState = execute(
   state,
@@ -173,6 +187,15 @@ select throws_ok('select * from private.course_platform_records','42501','permis
 select throws_ok('update public.classes set name=''Bypass'' where course_platform_id=''integration''','P0001','Edit this cohort through the course workspace so its timetable and finances stay synchronized','Old editor cannot bypass command review');
 reset role;
 select throws_ok('delete from public.profiles where id=''${student}''','P0001','This account has course history. Deactivate it instead.','Student financial history prevents account deletion');
+savepoint teacher_change;
+select is(public.course_platform_commit('${teacher}',1,${sqlString(JSON.stringify(cancelledState))}::jsonb),2::bigint,'Teacher complete cancellation commits atomically');
+select is((select status::text from public.lessons where id=private.course_platform_uuid('${state.sessions[0].id}')),'cancelled','Complete cancellation projects original record');
+select is((select count(*) from public.lessons where class_id=private.course_platform_uuid('integration')),4::bigint,'Complete cancellation projects no replacement');
+rollback to savepoint teacher_change;
+select is(public.course_platform_commit('${teacher}',1,${sqlString(JSON.stringify(movedState))}::jsonb),2::bigint,'Teacher date change commits atomically');
+select is((select starts_at from public.lessons where id=private.course_platform_uuid('${state.sessions[0].id}')),'2026-10-06 10:30Z'::timestamptz,'Date change projects cohort timezone correctly');
+select is((select count(*) from public.lessons where class_id=private.course_platform_uuid('integration')),4::bigint,'Date change retains all four identities');
+rollback to savepoint teacher_change;
 select is(public.course_platform_commit('${admin}',1,${sqlString(JSON.stringify(monthlyState))}::jsonb),2::bigint,'Monthly conversion commits through the same transaction');
 select is((select count(*)::integer from private.course_platform_records where kind='obligations' and data->>'basis'='month' and (data->>'active')::boolean),2,'Monthly subscriptions persist independently for both learners');
 select is(public.course_platform_commit('${teacher}',2,${sqlString(JSON.stringify(attendanceState))}::jsonb),3::bigint,'Teacher can commit engine attendance');

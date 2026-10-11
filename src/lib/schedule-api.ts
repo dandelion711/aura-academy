@@ -77,7 +77,9 @@ export type CancellationPreview = {
 export async function loadCancellableLessons(classId: string, teacherId?: string) {
   const { data, error } = await client()
     .from("lessons")
-    .select("id,title,starts_at,makeup_for_lesson_id,lesson_teachers(teacher_id)")
+    .select(
+      "id,title,starts_at,makeup_for_lesson_id,lesson_teachers(teacher_id),subject_schedule_slots(timezone)",
+    )
     .eq("class_id", classId)
     .in("status", ["scheduled", "completed"])
     .order("starts_at");
@@ -108,6 +110,48 @@ export async function cancelLessonWithMakeup(
     p_reason: reason,
     p_request_id: requestId,
     p_expected_token: token,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export type LessonChangePreview = {
+  token: string;
+  lesson_id: string;
+  action: "cancel" | "reschedule";
+  old_starts_at: string;
+  new_starts_at: string | null;
+  timezone: string;
+  duration_minutes: number;
+};
+
+export async function previewLessonChange(
+  lessonId: string,
+  action: "cancel" | "reschedule",
+  reason: string,
+  newStartsAt: string | null,
+) {
+  const { data, error } = await client().rpc("preview_lesson_change", {
+    p_lesson: lessonId,
+    p_action: action,
+    p_reason: reason,
+    p_new_starts_at: newStartsAt,
+  });
+  if (error) throw new Error(error.message);
+  return data as LessonChangePreview;
+}
+
+export async function saveLessonChange(
+  review: LessonChangePreview,
+  reason: string,
+  requestId: string,
+) {
+  const { error } = await client().rpc("save_lesson_change", {
+    p_lesson: review.lesson_id,
+    p_action: review.action,
+    p_reason: reason,
+    p_new_starts_at: review.new_starts_at,
+    p_request_id: requestId,
+    p_expected_token: review.token,
   });
   if (error) throw new Error(error.message);
 }

@@ -131,9 +131,20 @@ export function useCourseActionReview(onSaved: () => void) {
                   })}{" "}
                   · {l.after.minutes} {tr("min")}
                 </p>
-                <p className="mt-1 capitalize">
-                  {tr(l.before?.status ?? "New lesson")} → {tr(l.after.status)}
-                </p>
+                {l.before && l.before.startsAt !== l.after.startsAt && (
+                  <p className="mt-1 text-slate-600">
+                    {tr("Previously:")}{" "}
+                    {new Date(l.before.startsAt).toLocaleString(intlLocale, {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    })}
+                  </p>
+                )}
+                {l.before?.status !== l.after.status && (
+                  <p className="mt-1 capitalize">
+                    {tr(l.before?.status ?? "New lesson")} → {tr(l.after.status)}
+                  </p>
+                )}
               </div>
             ))}
             {commands.some((c) => c.type === "session.cancel_replace") && (
@@ -143,6 +154,27 @@ export function useCourseActionReview(onSaved: () => void) {
                 )}
               </p>
             )}
+            {commands.some((c) => c.type === "session.cancel") && (
+              <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">
+                {tr(
+                  "The lesson stays in your history as cancelled. No replacement will be added. Billing and teacher pay follow the existing rules.",
+                )}
+              </p>
+            )}
+            {commands.some((c) => c.type === "session.reschedule") && (
+              <p className="text-sm text-slate-600">
+                {tr(
+                  "Only this lesson moves. Its attendance and history are kept; other lessons keep their dates.",
+                )}
+              </p>
+            )}
+            {commands
+              .filter((c) => ["session.cancel", "session.reschedule"].includes(c.type))
+              .map((command) => (
+                <p key={command.id} className="text-sm text-slate-600">
+                  {tr("Reason")}: {command.reason}
+                </p>
+              ))}
             {review.issues.length > 0 && (
               <label className="block rounded-xl bg-amber-50 p-3 text-sm">
                 {review.issues.map((issue) => (
@@ -159,6 +191,7 @@ export function useCourseActionReview(onSaved: () => void) {
               </label>
             )}
             <Button
+              className={`h-11 rounded-full ${commands.some((command) => command.type === "session.cancel") ? "bg-red-700 hover:bg-red-800" : ""}`}
               disabled={busy || (review.issues.length > 0 && !acknowledged)}
               onClick={async () => {
                 setBusy(true);

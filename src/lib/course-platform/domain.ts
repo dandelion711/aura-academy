@@ -53,6 +53,8 @@ export type Session = {
   resourceId: string | null;
   status: "planned" | "delivered" | "cancelled";
   exception: boolean;
+  /** A permanent cancellation consumes its timetable slot without a successor. */
+  cancelledWithoutReplacement?: boolean;
   predecessors: string[];
   studentCharge: boolean;
   teacherPay: boolean;
@@ -598,9 +600,20 @@ export function regenerate(s: State, now: string, historicalCourses = new Set<st
       c.endRule === "date"
         ? 0
         : s.sessions
-            .filter((l) => l.courseId === c.id && l.exception && l.status !== "cancelled")
+            .filter(
+              (l) =>
+                l.courseId === c.id &&
+                l.exception &&
+                (l.status !== "cancelled" || l.cancelledWithoutReplacement),
+            )
             .reduce(
-              (n, l) => n + (c.endRule === "minutes" ? (l.actualMinutes ?? l.minutes) : 1),
+              (n, l) =>
+                n +
+                (c.endRule === "minutes"
+                  ? l.cancelledWithoutReplacement
+                    ? l.minutes
+                    : (l.actualMinutes ?? l.minutes)
+                  : 1),
               0,
             );
     requireValue(
@@ -2015,9 +2028,53 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
       });
       break;
     }
+    case "session.reschedule":
     case "session.edit": {
       const l = byId(s.sessions, d.id);
       requireValue(l.courseId === c?.id, "Choose a lesson in this cohort");
+      if (cmd.type === "session.reschedule") {
+        requireValue(
+          c?.status === "active" && l.status !== "cancelled",
+          "Choose an assigned lesson that has not been cancelled",
+        );
+        requireValue(
+          validDate(d.date) && /^\d{2}:\d{2}$/.test(d.time ?? ""),
+          "Choose a new lesson date and time",
+        );
+        requireValue(
+          instantFor(`${d.date}T${d.time}`, c.timezone) > now,
+          "Choose a future lesson date and time",
+        );
+        requireValue(
+          instantFor(`${d.date}T${d.time}`, c.timezone) !== l.startsAt,
+          "Choose a different lesson date or time",
+        );
+        requireValue(
+          d.date >= c.start && (!c.end || d.date <= c.end),
+          "Choose a lesson date within the cohort dates",
+        );
+        const start = Date.parse(instantFor(`${d.date}T${d.time}`, c.timezone));
+        const buffer =
+          s.resources.find((resource) => resource.id === l.resourceId)?.bufferMinutes ?? 0;
+        requireValue(
+          !s.sessions.some(
+            (other) =>
+              other.id !== l.id &&
+              other.status !== "cancelled" &&
+              (other.courseId === l.courseId ||
+                other.teachers.some((teacher) => l.teachers.includes(teacher)) ||
+                (l.resourceId && other.resourceId === l.resourceId)) &&
+              start <
+                Date.parse(other.startsAt) +
+                  (other.minutes +
+                    (s.resources.find((resource) => resource.id === other.resourceId)
+                      ?.bufferMinutes ?? 0)) *
+                    60000 &&
+              start + (l.minutes + buffer) * 60000 > Date.parse(other.startsAt),
+          ),
+          "This time overlaps another lesson for the cohort, teacher, or room",
+        );
+      }
       checkPast(l.date);
       if (d.date) {
         checkPast(d.date);
@@ -2047,6 +2104,26 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
       l.reason = cmd.reason;
       break;
     }
+    case "session.cancel": {
+      const l = byId(s.sessions, d.id);
+      requireValue(
+        c?.status === "active" && l.courseId === c.id && l.status !== "cancelled",
+        "Choose an assigned lesson that has not been cancelled",
+      );
+      requireValue(
+        !s.sessions.some((x) => x.predecessors.includes(l.id) && x.status !== "cancelled"),
+        "This lesson already has an active replacement",
+      );
+      Object.assign(l, {
+        status: "cancelled",
+        studentCharge: false,
+        teacherPay: false,
+        exception: true,
+        cancelledWithoutReplacement: true,
+        reason: cmd.reason,
+      });
+      break;
+    }
     case "session.outcome": {
       const l = byId(s.sessions, d.id);
       requireValue(l.courseId === c?.id, "Choose a lesson in this cohort");
@@ -2071,6 +2148,7 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
         );
       Object.assign(l, {
         status: d.status,
+        cancelledWithoutReplacement: false,
         studentCharge: d.studentCharge ?? d.status !== "cancelled",
         teacherPay: d.teacherPay ?? d.status !== "cancelled",
         exception: true,
@@ -2693,9 +2771,15 @@ export function execute(
             (c) =>
               ((c.type === "session.attendance" &&
                 (c.data.charge === undefined || c.data.charge === (c.data.status !== "excused"))) ||
-                (c.type === "session.cancel_replace" &&
+                (["session.cancel_replace", "session.cancel"].includes(c.type) &&
                   Object.keys(c.data).every(
                     (key) => key === "id" || (key === "historical" && c.data.historical === true),
+                  )) ||
+                (c.type === "session.reschedule" &&
+                  Object.keys(c.data).every(
+                    (key) =>
+                      ["id", "date", "time"].includes(key) ||
+                      (key === "historical" && c.data.historical === true),
                   ))) &&
               state.sessions.some((l) => l.id === c.data.id && l.teachers.includes(actor.id)),
           ))),

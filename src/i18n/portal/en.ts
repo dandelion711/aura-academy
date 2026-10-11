@@ -1,4 +1,44 @@
 const messages = {
+  "This time overlaps another lesson for the cohort, teacher, or room":
+    "This time overlaps another lesson for the cohort, teacher, or room",
+  "Start time": "Start time",
+  "Change lesson": "Change lesson",
+  "Change a lesson": "Change a lesson",
+  "Choose an action": "Choose an action",
+  "Edit lesson date": "Edit lesson date",
+  "Move this lesson to a new date and time.": "Move this lesson to a new date and time.",
+  "Cancel lesson": "Cancel lesson",
+  "Cancel this lesson without scheduling a replacement.":
+    "Cancel this lesson without scheduling a replacement.",
+  "New lesson date": "New lesson date",
+  "Date and time use the cohort timezone:": "Date and time use the cohort timezone:",
+  "The lesson stays in your history as cancelled. No replacement will be added. Billing and teacher pay follow the existing rules.":
+    "The lesson stays in your history as cancelled. No replacement will be added. Billing and teacher pay follow the existing rules.",
+  "Briefly explain this change": "Briefly explain this change",
+  "Choose a new date or cancel the lesson.": "Choose a new date or cancel the lesson.",
+  "Keep lesson": "Keep lesson",
+  "Review cancellation": "Review cancellation",
+  "Review date change": "Review date change",
+  "Lesson cancelled without a replacement": "Lesson cancelled without a replacement",
+  "Lesson date updated": "Lesson date updated",
+  "Could not save lesson changes": "Could not save lesson changes",
+  "Previously:": "Previously:",
+  "Only this lesson moves. Its attendance and history are kept; other lessons keep their dates.":
+    "Only this lesson moves. Its attendance and history are kept; other lessons keep their dates.",
+  "No assigned lessons available to change": "No assigned lessons available to change",
+  "Save date change": "Save date change",
+  "Choose a new lesson date and time": "Choose a new lesson date and time",
+  "Choose a future lesson date and time": "Choose a future lesson date and time",
+  "Choose a different lesson date or time": "Choose a different lesson date or time",
+  "Choose a lesson date within the cohort dates": "Choose a lesson date within the cohort dates",
+  "Choose a date within the teacher assignment": "Choose a date within the teacher assignment",
+  "This time overlaps another lesson for the cohort or teacher":
+    "This time overlaps another lesson for the cohort or teacher",
+  "Choose a lesson action": "Choose a lesson action",
+  "This request was already used for a different lesson change":
+    "This request was already used for a different lesson change",
+  "Cancellation cannot change the lesson date": "Cancellation cannot change the lesson date",
+
   "Erase cohort": "Erase cohort",
   "Erase cohort permanently?": "Erase cohort permanently?",
   "Type the cohort name to confirm": "Type the cohort name to confirm",

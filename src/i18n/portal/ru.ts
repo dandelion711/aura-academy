@@ -1,5 +1,45 @@
 import type { PortalCatalog } from "../portal-messages.ts";
 const messages = {
+  "This time overlaps another lesson for the cohort, teacher, or room":
+    "В это время у группы или преподавателя уже есть другое занятие либо аудитория занята",
+  "Start time": "Время начала",
+  "Change lesson": "Изменить занятие",
+  "Change a lesson": "Изменить занятие",
+  "Choose an action": "Выберите действие",
+  "Edit lesson date": "Изменить дату занятия",
+  "Move this lesson to a new date and time.": "Перенесите занятие на другую дату и время.",
+  "Cancel lesson": "Отменить занятие",
+  "Cancel this lesson without scheduling a replacement.": "Отмените занятие без назначения замены.",
+  "New lesson date": "Новая дата занятия",
+  "Date and time use the cohort timezone:": "Дата и время указаны в часовом поясе группы:",
+  "The lesson stays in your history as cancelled. No replacement will be added. Billing and teacher pay follow the existing rules.":
+    "Занятие сохранится в истории как отменённое. Замена не назначается. Оплата обучения и работа преподавателя рассчитываются по действующим правилам.",
+  "Briefly explain this change": "Кратко объясните причину изменения",
+  "Choose a new date or cancel the lesson.": "Выберите новую дату или отмените занятие.",
+  "Keep lesson": "Оставить занятие",
+  "Review cancellation": "Проверить отмену",
+  "Review date change": "Проверить перенос",
+  "Lesson cancelled without a replacement": "Занятие отменено без замены",
+  "Lesson date updated": "Дата занятия изменена",
+  "Could not save lesson changes": "Не удалось сохранить изменения занятия",
+  "Previously:": "Ранее:",
+  "Only this lesson moves. Its attendance and history are kept; other lessons keep their dates.":
+    "Переносится только это занятие. Посещаемость и история сохраняются, даты других занятий не меняются.",
+  "No assigned lessons available to change": "Нет назначенных занятий для изменения",
+  "Save date change": "Сохранить новую дату",
+  "Choose a new lesson date and time": "Выберите новую дату и время занятия",
+  "Choose a future lesson date and time": "Выберите дату и время занятия в будущем",
+  "Choose a different lesson date or time": "Выберите другую дату или время занятия",
+  "Choose a lesson date within the cohort dates": "Выберите дату занятия в пределах периода группы",
+  "Choose a date within the teacher assignment":
+    "Выберите дату в пределах периода назначения преподавателя",
+  "This time overlaps another lesson for the cohort or teacher":
+    "В это время у группы или преподавателя уже есть другое занятие",
+  "Choose a lesson action": "Выберите действие для занятия",
+  "This request was already used for a different lesson change":
+    "Этот запрос уже использован для другого изменения занятия",
+  "Cancellation cannot change the lesson date": "Отмена не может изменять дату занятия",
+
   "Erase cohort": "Удалить группу",
   "Erase cohort permanently?": "Удалить группу навсегда?",
   "Type the cohort name to confirm": "Введите название группы для подтверждения",

@@ -3,7 +3,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthProvider";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { LessonChangeFields, type LessonChangeAction } from "./LessonChangeFields";
+import { instantFor, localTime } from "@/lib/course-platform/domain";
 import {
   Dialog,
   DialogContent,
@@ -12,9 +13,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  cancelLessonWithMakeup,
+  saveLessonChange,
   loadCancellableLessons,
-  previewLessonCancellation,
+  previewLessonChange,
+  type LessonChangePreview,
   type CancellationPreview,
 } from "@/lib/schedule-api";
 import { scheduleTime } from "@/lib/schedule";
@@ -59,7 +61,6 @@ export function ReplacementSummary({
 
 export function LessonCancellation({
   cohort,
-  teachers,
   canManage,
   initialLessonId,
   onClose,
@@ -73,13 +74,14 @@ export function LessonCancellation({
   onSaved: () => void;
 }) {
   const { tr } = usePortalI18n();
-
   const { user } = useAuth();
   const [lessons, setLessons] = useState<Awaited<ReturnType<typeof loadCancellableLessons>>>([]);
   const [lessonId, setLessonId] = useState("");
   const [reason, setReason] = useState("");
-  const [review, setReview] = useState<CancellationPreview | null>(null);
-  const [requestId] = useState(() => crypto.randomUUID());
+  const [action, setAction] = useState<LessonChangeAction>("reschedule");
+  const [draft, setDraft] = useState<{ lessonId: string; date: string; time: string } | null>(null);
+  const [review, setReview] = useState<LessonChangePreview | null>(null);
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -95,8 +97,8 @@ export function LessonCancellation({
           setLessonId(available[0]?.id ?? "");
         }
       })
-      .catch((e: Error) => {
-        if (active) setError(e.message);
+      .catch((error: Error) => {
+        if (active) setError(error.message);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -105,14 +107,28 @@ export function LessonCancellation({
       active = false;
     };
   }, [cohort.id, canManage, user?.id, initialLessonId]);
+  const lesson = lessons.find((item) => item.id === lessonId);
+  const slot = lesson?.subject_schedule_slots;
+  const timezone =
+    (Array.isArray(slot)
+      ? slot[0]?.timezone
+      : (slot as unknown as { timezone: string } | null)?.timezone) ?? "Asia/Dubai";
+  const wall = lesson ? localTime(lesson.starts_at, timezone) : "";
+  const fields =
+    draft?.lessonId === lessonId
+      ? draft
+      : { lessonId, date: wall.slice(0, 10), time: wall.slice(11, 16) };
   async function preview(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError("");
     try {
-      setReview(await previewLessonCancellation(lessonId, reason.trim()));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : tr("Could not prepare replacement"));
+      const newStartsAt =
+        action === "reschedule" ? instantFor(`${fields.date}T${fields.time}`, timezone) : null;
+      setReview(await previewLessonChange(lessonId, action, reason.trim(), newStartsAt));
+      setRequestId(crypto.randomUUID());
+    } catch (error) {
+      setError(error instanceof Error ? error.message : tr("Could not review changes"));
     } finally {
       setBusy(false);
     }
@@ -122,16 +138,19 @@ export function LessonCancellation({
     setBusy(true);
     setError("");
     try {
-      await cancelLessonWithMakeup(lessonId, reason.trim(), requestId, review.token);
+      await saveLessonChange(review, reason.trim(), requestId);
       toast.success(
-        review.new_ends_on
-          ? tr("Lesson replaced; cohort now ends {value0}", { value0: review.new_ends_on })
-          : tr("Lesson cancelled and replacement scheduled"),
+        tr(
+          review.action === "cancel"
+            ? "Lesson cancelled without a replacement"
+            : "Lesson date updated",
+        ),
       );
       onSaved();
       onClose();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : tr("Could not cancel lesson"));
+    } catch (error) {
+      setError(error instanceof Error ? error.message : tr("Could not save lesson changes"));
+      setReview(null);
     } finally {
       setBusy(false);
     }
@@ -143,71 +162,133 @@ export function LessonCancellation({
         if (!open && !busy) onClose();
       }}
     >
-      <DialogContent closeLabel={tr("Close")} className="rounded-3xl sm:max-w-xl">
+      <DialogContent
+        closeLabel={tr("Close")}
+        className="max-h-[85vh] overflow-y-auto rounded-3xl sm:max-w-xl"
+      >
         <DialogHeader>
-          <DialogTitle>{tr("Cancel and replace a lesson")}</DialogTitle>
-          <DialogDescription>
-            {tr("Review the next available teaching slot after this subject’s scheduled lessons.")}
-          </DialogDescription>
+          <DialogTitle>{tr(review ? "Review lesson changes" : "Change a lesson")}</DialogTitle>
+          <DialogDescription>{tr("Choose a new date or cancel the lesson.")}</DialogDescription>
         </DialogHeader>
-        <form onSubmit={preview} className="space-y-4">
-          <fieldset disabled={busy || loading || Boolean(review)} className="space-y-4">
-            <label className="block space-y-1 text-sm">
-              {tr("Lesson")}
+        {!review ? (
+          <form onSubmit={preview} className="space-y-5">
+            <label className="block space-y-2 text-sm font-medium text-slate-700">
+              <span>{tr("Lesson")}</span>
               <select
                 required
+                disabled={busy || loading}
                 value={lessonId}
-                onChange={(e) => setLessonId(e.target.value)}
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm"
+                onChange={(event) => {
+                  setLessonId(event.target.value);
+                  setDraft(null);
+                }}
+                className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm"
               >
                 {!lessons.length && (
                   <option value="">
-                    {loading
-                      ? tr("Loading lessons…")
-                      : tr("No assigned lessons available to cancel")}
+                    {tr(loading ? "Loading lessons…" : "No assigned lessons available to change")}
                   </option>
                 )}
-                {lessons.map((lesson) => (
-                  <option key={lesson.id} value={lesson.id}>
-                    {lesson.title} · {scheduleTime(lesson.starts_at, "Asia/Dubai")}
-                    {lesson.makeup_for_lesson_id ? tr(" · Replacement") : ""}
+                {lessons.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.title} · {scheduleTime(item.starts_at, timezone)}
                   </option>
                 ))}
               </select>
             </label>
-            <label className="block space-y-1 text-sm">
-              {tr("Cancellation reason")}
-              <Input
-                required
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                placeholder={tr("Why does this lesson need to be replaced?")}
-              />
-            </label>
-          </fieldset>
-          {error && (
-            <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
-              {tr(error)}
-            </p>
-          )}
-          {!review && (
-            <Button disabled={busy || loading || !lessonId} type="submit">
-              {busy ? tr("Finding replacement…") : tr("Review replacement")}
-            </Button>
-          )}
-        </form>
-        {review && (
-          <>
-            <ReplacementSummary preview={review} cohort={cohort} teachers={teachers} />
-            <div className="flex gap-2">
-              <Button disabled={busy} onClick={save}>
-                {busy ? tr("Saving…") : tr("Cancel lesson and add replacement")}
+            <LessonChangeFields
+              action={action}
+              onActionChange={setAction}
+              date={fields.date}
+              time={fields.time}
+              onDateChange={(date) => setDraft({ ...fields, date })}
+              onTimeChange={(time) => setDraft({ ...fields, time })}
+              timezone={timezone}
+              reason={reason}
+              onReasonChange={setReason}
+              disabled={busy || loading || !lesson}
+            />
+            {error && (
+              <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
+                {tr(error)}
+              </p>
+            )}
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={onClose}
+                className="h-11 rounded-full"
+              >
+                {tr("Keep lesson")}
               </Button>
-              <Button variant="outline" disabled={busy} onClick={() => setReview(null)}>
-                {tr("Back")}
+              <Button
+                disabled={
+                  busy ||
+                  loading ||
+                  !lessonId ||
+                  !reason.trim() ||
+                  (action === "reschedule" &&
+                    (!fields.date ||
+                      !fields.time ||
+                      `${fields.date}T${fields.time}` === wall.slice(0, 16)))
+                }
+                type="submit"
+                className={`h-11 rounded-full ${action === "cancel" ? "bg-red-700 hover:bg-red-800" : "bg-[#173c5a]"}`}
+              >
+                {busy
+                  ? tr("Review in progress…")
+                  : tr(action === "cancel" ? "Review cancellation" : "Review date change")}
               </Button>
             </div>
-          </>
+          </form>
+        ) : (
+          <div className="space-y-4">
+            <div className="space-y-2 rounded-2xl bg-sky-50 p-4 text-sm text-slate-700">
+              <p className="font-semibold text-slate-900">{lesson?.title}</p>
+              <p>
+                {tr("Previously:")} {scheduleTime(review.old_starts_at, review.timezone)}
+              </p>
+              <p className="font-medium">
+                {review.new_starts_at
+                  ? scheduleTime(review.new_starts_at, review.timezone)
+                  : tr("Cancelled")}
+              </p>
+              <p>
+                {review.duration_minutes} {tr("min")} · {review.timezone}
+              </p>
+            </div>
+            <p className="text-sm leading-relaxed text-slate-600">
+              {tr(
+                review.action === "cancel"
+                  ? "The lesson stays in your history as cancelled. No replacement will be added. Billing and teacher pay follow the existing rules."
+                  : "Only this lesson moves. Its attendance and history are kept; other lessons keep their dates.",
+              )}
+            </p>
+            <p className="text-sm text-slate-600">
+              {tr("Reason")}: {reason.trim()}
+            </p>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => setReview(null)}
+                className="h-11 rounded-full"
+              >
+                {tr("Back")}
+              </Button>
+              <Button
+                disabled={busy}
+                onClick={save}
+                className={`h-11 rounded-full ${review.action === "cancel" ? "bg-red-700 hover:bg-red-800" : "bg-[#173c5a]"}`}
+              >
+                {busy
+                  ? tr("Saving…")
+                  : tr(review.action === "cancel" ? "Cancel lesson" : "Save date change")}
+              </Button>
+            </div>
+          </div>
         )}
       </DialogContent>
     </Dialog>

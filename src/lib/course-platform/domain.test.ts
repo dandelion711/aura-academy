@@ -2580,3 +2580,158 @@ test("legacy percentage agreements remain billable but cannot be specified in ne
   assert.equal(reloaded.obligations[0].amount, 8650);
   assert.equal(reloaded.terms[0].percentOff, 1250);
 });
+
+test("Teachers cancel without adding a lesson, including target timetables", () => {
+  for (const endRule of ["date", "sessions", "minutes"] as const) {
+    let state = fixture();
+    if (endRule !== "date")
+      state = run(state, "course.edit", {
+        end: null,
+        endRule,
+        target: endRule === "minutes" ? 240 : 4,
+      });
+    const lesson = active(state)[0];
+    const teacher = { id: "teacher", role: "teacher", active: true };
+    const command = cmd("session.cancel", { id: lesson.id });
+    const before = structuredClone(state);
+    const review = preview(state, [command], teacher, now);
+    assert.deepEqual(state, before, "Preview does not mutate the register");
+    const next = execute(state, [command], teacher, now, state.revision);
+    const cancelled = next.sessions.find((item) => item.id === lesson.id)!;
+    assert.equal(cancelled.status, "cancelled");
+    assert.equal(cancelled.studentCharge, false);
+    assert.equal(cancelled.teacherPay, false);
+    assert.deepEqual(
+      next.sessions.map((item) => item.id),
+      state.sessions.map((item) => item.id),
+    );
+    assert.equal(review.lessons.length, 1);
+    const refreshed = run(next, "renew", {});
+    assert.deepEqual(refreshed.sessions, next.sessions, "Refresh does not generate a replacement");
+    assert.deepEqual(execute(next, [command], teacher, now, next.revision), next);
+  }
+});
+
+test("Teacher date changes keep lesson identity, attendance, duration and other dates", () => {
+  const state = pay(fixture());
+  const lesson = active(state)[0];
+  lesson.attendance = { student: { status: "late", charge: true } };
+  const teacher = { id: "teacher", role: "teacher", active: true };
+  const command = cmd("session.reschedule", { id: lesson.id, date: "2026-09-08", time: "15:30" });
+  const review = preview(state, [command], teacher, now);
+  const next = execute(state, [command], teacher, now, state.revision);
+  const moved = next.sessions.find((item) => item.id === lesson.id)!;
+  assert.equal(moved.startsAt, "2026-09-08T15:30:00.000Z");
+  assert.equal(moved.minutes, lesson.minutes);
+  assert.deepEqual(moved.teachers, lesson.teachers);
+  assert.deepEqual(moved.attendance, lesson.attendance);
+  assert.equal(moved.status, lesson.status);
+  assert.deepEqual(
+    next.sessions.filter((item) => item.id !== lesson.id),
+    state.sessions.filter((item) => item.id !== lesson.id),
+  );
+  assert.deepEqual(next.events, state.events);
+  assert.ok(next.obligations.some((item) => item.sessionIds.includes(lesson.id)));
+  assert.equal(review.lessons.length, 1);
+  assert.equal(review.lessons[0].before?.startsAt, lesson.startsAt);
+  assert.deepEqual(run(next, "renew", {}).sessions, next.sessions);
+});
+
+test("Lesson changes enforce assigned teachers, narrow inputs, future dates and closed periods", () => {
+  const state = fixture();
+  const lesson = active(state)[0];
+  const teacher = { id: "teacher", role: "teacher", active: true };
+  for (const type of ["session.cancel", "session.reschedule"]) {
+    const command = cmd(type, {
+      id: lesson.id,
+      ...(type === "session.reschedule" ? { date: "2026-09-08", time: "15:30" } : {}),
+    });
+    assert.throws(
+      () => execute(state, [command], { ...teacher, id: "stranger" }, now, state.revision),
+      /administrator/,
+    );
+    assert.throws(
+      () =>
+        execute(
+          state,
+          [{ ...command, data: { ...command.data, teacherPay: true } }],
+          teacher,
+          now,
+          state.revision,
+        ),
+      /administrator/,
+    );
+    const closed = run(state, "period.close", { date: "2026-09-07" });
+    assert.throws(
+      () =>
+        execute(
+          closed,
+          [{ ...command, data: { ...command.data, historical: true } }],
+          teacher,
+          now,
+          closed.revision,
+        ),
+      /closed/,
+    );
+  }
+  for (const data of [
+    { date: "2026-08-31", time: "15:30" },
+    { date: "2026-09-07", time: "12:00" },
+    { date: "2026-10-01", time: "12:00" },
+    { date: "2026-09-08", time: "25:00" },
+    { date: "2026-09-14", time: "12:00" },
+  ]) {
+    assert.throws(() =>
+      execute(
+        state,
+        [cmd("session.reschedule", { id: lesson.id, ...data })],
+        teacher,
+        now,
+        state.revision,
+      ),
+    );
+  }
+  const cancelled = execute(
+    state,
+    [cmd("session.cancel", { id: lesson.id })],
+    teacher,
+    now,
+    state.revision,
+  );
+  assert.throws(
+    () =>
+      execute(
+        cancelled,
+        [cmd("session.reschedule", { id: lesson.id, date: "2026-09-08", time: "15:30" })],
+        teacher,
+        now,
+        cancelled.revision,
+      ),
+    /cancelled/,
+  );
+});
+
+test("Historical lesson changes retain attendance and use the cohort timezone", () => {
+  const state = run(fixture(), "course.timezone", {
+    from: "2026-09-07",
+    timezone: "Asia/Dubai",
+    preserveInstant: true,
+  });
+  const lesson = active(state)[0];
+  lesson.status = "delivered";
+  lesson.attendance = { student: { status: "present", charge: true } };
+  const teacher = { id: "teacher", role: "teacher", active: true };
+  const at = "2026-09-08T00:00:00.000Z";
+  for (const type of ["session.cancel", "session.reschedule"]) {
+    const command = cmd(type, {
+      id: lesson.id,
+      historical: true,
+      ...(type === "session.reschedule" ? { date: "2026-09-09", time: "16:30" } : {}),
+    });
+    const next = execute(state, [command], teacher, at, state.revision);
+    const changed = next.sessions.find((item) => item.id === lesson.id)!;
+    assert.deepEqual(changed.attendance, lesson.attendance);
+    if (type === "session.reschedule") assert.equal(changed.startsAt, "2026-09-09T12:30:00.000Z");
+    assert.equal(next.sessions.length, state.sessions.length);
+  }
+});
