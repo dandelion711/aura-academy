@@ -148,10 +148,22 @@ try {
   // Home-screen invitations use the same intercepted account without OS installation.
   const signIn = async (page) => {
     await page.goto(`${origin}/login`);
+    // Wait for hydration before filling React-controlled fields.
+    await page.waitForFunction(() =>
+      document.documentElement.style.getPropertyValue("--visual-viewport-height"),
+    );
     await page.getByLabel("Email address", { exact: true }).fill(profile.email);
     await page.getByLabel("Password", { exact: true }).fill("synthetic-password");
     await page.getByRole("button", { name: "Sign in" }).click();
     await page.getByRole("button", { name: "Your account" }).waitFor();
+  };
+  const openAppSettings = async (page) => {
+    await page.getByRole("button", { name: "Your account" }).click();
+    await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /^App settings/ })
+      .click();
   };
   for (const { viewport, deviceScaleFactor, imageWidth } of [
     { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, imageWidth: 432 },
@@ -267,6 +279,118 @@ try {
   assert.equal(await nativeInvite.count(), 0);
   await nativeContext.close();
 
+  // The Web Install API is available independently of beforeinstallprompt.
+  const webContext = await browser.newContext({ ...devices["Pixel 7"], reducedMotion: "reduce" });
+  await fakeAccount(webContext);
+  await webContext.addInitScript(() => {
+    window.webInstallCalls = 0;
+    window.webInstallMode = "cancel";
+    navigator.install = async function () {
+      window.webInstallCalls++;
+      window.webInstallGesture = navigator.userActivation.isActive;
+      if (window.webInstallMode === "cancel") throw new DOMException("Cancelled", "AbortError");
+      if (window.webInstallMode === "fail")
+        throw new DOMException("Unavailable", "NotSupportedError");
+      return {};
+    };
+  });
+  const webPage = await webContext.newPage();
+  await signIn(webPage);
+  const webInvite = webPage.getByRole("complementary", { name: "Add Aura to Home Screen" });
+  await webInvite.waitFor();
+  assert.equal(await webPage.evaluate(() => window.webInstallCalls), 0);
+  await webInvite.getByRole("button", { name: "Add", exact: true }).click();
+  assert.equal(await webPage.evaluate(() => window.webInstallCalls), 1);
+  assert.equal(await webPage.evaluate(() => window.webInstallGesture), true);
+  assert.equal(await webInvite.getByRole("alert").count(), 0, "Cancellation is not an error");
+  await webInvite.waitFor();
+  await webPage.evaluate(() => {
+    window.webInstallMode = "accept";
+  });
+  await webInvite.getByRole("button", { name: "Add", exact: true }).click();
+  await webInvite.waitFor({ state: "hidden" });
+  await webPage.evaluate(() =>
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })),
+  );
+  await openAppSettings(webPage);
+  await webPage.getByRole("heading", { name: "Aura is installed", exact: true }).waitFor();
+  await webContext.close();
+
+  // Automatic browser-specific guides and a clipboard-denied escape route.
+  for (const [userAgent, guide, title] of [
+    [
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1 CriOS/130 Mobile Safari/604.1",
+      "ios-browser",
+      "Open your browser’s Share menu",
+    ],
+    [
+      "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/130 SamsungBrowser/26 Safari/537.36",
+      "android-samsung",
+      "Tap the install icon in Samsung Internet",
+    ],
+    [
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Gecko/20100101 Firefox/150.0",
+      "windows-firefox",
+      "Click Firefox’s web apps button",
+    ],
+    [
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130 Safari/537.36 Edg/130",
+      "desktop-edge",
+      "Open Edge’s menu, then Apps",
+    ],
+    [
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1 Mobile Instagram",
+      "in-app",
+      "Open in your main browser",
+    ],
+  ]) {
+    const guideContext = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      userAgent,
+      reducedMotion: "reduce",
+    });
+    await fakeAccount(guideContext);
+    await guideContext.addInitScript(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: {
+          writeText: async () => {
+            throw new Error("Denied");
+          },
+        },
+        configurable: true,
+      });
+    });
+    const guidePage = await guideContext.newPage();
+    await signIn(guidePage);
+    await openAppSettings(guidePage);
+    assert.equal(
+      await guidePage
+        .locator('section[aria-labelledby="install-aura-heading"]')
+        .getByRole("combobox")
+        .count(),
+      0,
+      "Installation guidance is selected automatically without a dropdown",
+    );
+    await guidePage.getByText(`1. ${title}`, { exact: true }).waitFor();
+    if (guide === "in-app") {
+      await guidePage.getByRole("button", { name: "Copy Aura link", exact: true }).click();
+      const address = guidePage.getByLabel(
+        "Select and copy this link, then paste it into your browser.",
+      );
+      assert.equal(await address.inputValue(), `${origin}/portal`);
+      await address.focus();
+      assert.equal(
+        await address.evaluate((input) => input.selectionEnd - input.selectionStart),
+        `${origin}/portal`.length,
+      );
+    }
+    assert.equal(
+      await guidePage.evaluate(() => document.documentElement.scrollWidth > innerWidth),
+      false,
+    );
+    await guideContext.close();
+  }
+
   const appleContext = await browser.newContext({
     ...devices["iPhone 13"],
     reducedMotion: "reduce",
@@ -347,11 +471,7 @@ try {
     if (/Encountered two children with the same key/.test(message.text()))
       errors.push(message.text());
   });
-  await page.goto(`${origin}/login`);
-  await page.getByLabel("Email address", { exact: true }).fill(profile.email);
-  await page.getByLabel("Password", { exact: true }).fill("synthetic-password");
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await page.getByRole("button", { name: "Your account" }).waitFor();
+  await signIn(page);
   await page.evaluate(() => navigator.serviceWorker.ready);
   const worker = await (await context.request.get(`${origin}/sw.js`)).text();
   assert.match(worker, /const DEVELOPMENT = (true|false)/);

@@ -1,7 +1,12 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "./AuthProvider";
 import { useI18n } from "@/i18n/I18nProvider";
-import { isAppleMobile, notificationPath, type InstallPromptEvent } from "@/lib/pwa";
+import { isAppleMobile, notificationPath } from "@/lib/pwa";
+import {
+  createInstallController,
+  type InstallNavigator,
+  type InstallResult,
+} from "@/lib/pwa-install";
 import {
   disablePush,
   loadPushPublicKey,
@@ -20,7 +25,7 @@ type PwaContextValue = {
   registrationError: boolean;
   settingsOpen: boolean;
   setSettingsOpen: (value: boolean) => void;
-  install: () => Promise<void>;
+  install: () => Promise<InstallResult>;
   notificationLink: string | null;
   clearNotificationLink: () => void;
   pushEnabled: boolean;
@@ -39,7 +44,8 @@ export function PwaProvider({ children }: { children: ReactNode }) {
   const [secureContext, setSecureContext] = useState(true);
   const [notificationPermission, setNotificationPermission] =
     useState<NotificationPermission>("default");
-  const [prompt, setPrompt] = useState<InstallPromptEvent>();
+  const [canInstall, setCanInstall] = useState(false);
+  const installer = useRef<ReturnType<typeof createInstallController> | null>(null);
   const [registration, setRegistration] = useState<ServiceWorkerRegistration>();
   const [registrationError, setRegistrationError] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -50,6 +56,7 @@ export function PwaProvider({ children }: { children: ReactNode }) {
   const [pushVersion, setPushVersion] = useState(0);
   const acceptedUpdate = useRef(false);
   const installedMode = useRef(false);
+  const installationConfirmed = useRef(false);
 
   useEffect(() => {
     if (!online || configuredPushKey) return;
@@ -71,12 +78,20 @@ export function PwaProvider({ children }: { children: ReactNode }) {
   }, [userId]);
 
   useEffect(() => {
-    const display = matchMedia("(display-mode: standalone)");
-    const fullscreen = matchMedia("(display-mode: fullscreen)");
+    const controller = createInstallController(navigator as InstallNavigator, () => {
+      setCanInstall(controller.available());
+    });
+    installer.current = controller;
+    const displays = ["standalone", "fullscreen", "minimal-ui", "window-controls-overlay"].map(
+      (mode) => matchMedia(`(display-mode: ${mode})`),
+    );
     const readDisplay = () => {
       const standalone = (navigator as Navigator & { standalone?: boolean }).standalone;
-      installedMode.current = Boolean(display.matches || fullscreen.matches || standalone);
+      installedMode.current = Boolean(
+        installationConfirmed.current || displays.some((display) => display.matches) || standalone,
+      );
       setInstalled(installedMode.current);
+      controller.setInstalled(installedMode.current);
     };
     readDisplay();
     setSecureContext(window.isSecureContext);
@@ -93,23 +108,24 @@ export function PwaProvider({ children }: { children: ReactNode }) {
     setOnline(navigator.onLine);
     const connection = () => setOnline(navigator.onLine);
     const beforeInstall = (event: Event) => {
-      event.preventDefault();
-      setPrompt(event as InstallPromptEvent);
+      controller.capture(event);
     };
     const didInstall = () => {
-      setPrompt(undefined);
+      installationConfirmed.current = true;
+      controller.setInstalled(true);
       installedMode.current = true;
       setInstalled(true);
     };
-    display.addEventListener("change", readDisplay);
-    fullscreen.addEventListener("change", readDisplay);
+    displays.forEach((display) => display.addEventListener("change", readDisplay));
+    window.addEventListener("pageshow", readDisplay);
     window.addEventListener("online", connection);
     window.addEventListener("offline", connection);
     window.addEventListener("beforeinstallprompt", beforeInstall);
     window.addEventListener("appinstalled", didInstall);
     return () => {
-      display.removeEventListener("change", readDisplay);
-      fullscreen.removeEventListener("change", readDisplay);
+      installer.current = null;
+      displays.forEach((display) => display.removeEventListener("change", readDisplay));
+      window.removeEventListener("pageshow", readDisplay);
       window.removeEventListener("online", connection);
       window.removeEventListener("offline", connection);
       window.removeEventListener("beforeinstallprompt", beforeInstall);
@@ -275,7 +291,7 @@ export function PwaProvider({ children }: { children: ReactNode }) {
         appleMobile,
         secureContext,
         notificationPermission,
-        canInstall: Boolean(prompt),
+        canInstall: canInstall && !installed && secureContext,
         registration,
         registrationError,
         settingsOpen,
@@ -291,12 +307,18 @@ export function PwaProvider({ children }: { children: ReactNode }) {
           setPushVersion((value) => value + 1);
         },
         install: async () => {
-          if (!prompt) return;
-          // A captured browser prompt can only be used once, including on failure.
-          setPrompt(undefined);
-          await prompt.prompt();
-          const choice = await prompt.userChoice;
-          if (choice.outcome === "accepted") setSettingsOpen(false);
+          if (!window.isSecureContext || !navigator.onLine) return "unavailable";
+          const result = (await installer.current?.install()) ?? "unavailable";
+          if (result === "accepted") {
+            setSettingsOpen(false);
+            // Web Install resolves after installation; legacy acceptance still waits for appinstalled.
+            if (installer.current?.isInstalled()) {
+              installationConfirmed.current = true;
+              installedMode.current = true;
+              setInstalled(true);
+            }
+          }
+          return result;
         },
       }}
     >

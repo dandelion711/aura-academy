@@ -10,15 +10,27 @@ requires installing the secure app and choosing **Yes**.
 
 - Stable manifest identity, standalone launch into `/portal`, home-screen icons,
   maskable Android icon, Apple touch icon, and learning-center/certificate shortcuts.
-- A single **Install Aura** action when the browser supplies a native prompt; otherwise,
-  numbered, icon-supported steps for Safari on iPhone/iPad, Safari on Mac, Android,
-  and desktop Chromium. Embedded and unsupported browsers get instructions to open
-  a supported browser. Help covers missing install options and finding the installed app.
-  English and Russian guides live inside the existing accessible settings dialog.
-  Installed-mode detection follows display-mode changes and Apple's standalone flag.
-  The [pwa-install library](https://github.com/khmyznikov/pwa-install) was evaluated;
-  its platform-aware guidance informed this flow, but its separate, minimally themeable
-  dialog was not added. Aura retains one prompt owner and its existing localization.
+- A single **Install Aura** action uses the capability-detected Web Install API
+  when available, with `beforeinstallprompt` retained as the legacy path. A technical
+  Web Install failure preserves that prompt for the next click; cancellation is a
+  dismissal, and overlapping clicks share one install request. No OS install prompt
+  opens automatically. Accepted legacy prompts wait for `appinstalled` before
+  reporting installed status; successful Web Install calls confirm installation.
+- Numbered, icon-supported instructions cover Safari on iPhone/iPad and Mac,
+  other supported iOS browsers (16.4+), older iOS browser fallbacks, Samsung Internet,
+  Firefox and other Android browsers, desktop Chromium and Edge, and Firefox on
+  Windows (143+, or 150+ for Microsoft Store installs). Unsupported browsers and
+  embedded browsers including social apps, Google app, and WebViews have an escape
+  route with a **Copy Aura link** action and selectable text if clipboard access fails.
+  Shared links use `/portal` without account-specific query parameters.
+  Instructions are selected automatically for the current browser and device.
+  Private browsing and shortcut limitations are explained. English and
+  Russian guides live inside the existing accessible settings dialog.
+  Installed-mode detection follows standalone, fullscreen, minimal-ui and window
+  controls overlay display changes, Apple's standalone flag, and restored pages.
+  The [pwa-install library](https://github.com/khmyznikov/pwa-install) informs the
+  capability and fallback handling; Aura retains its existing localized settings
+  interface and one prompt owner.
 - A floating **Add Aura to Home Screen** invitation on the signed-in Overview in
   supported browsers, with a full-width mascot image, **Add**, **Not now**, and
   **Don’t show again**. Add uses the captured native install prompt or opens the
@@ -275,6 +287,7 @@ npx tsc --noEmit
 npm run test:db -- supabase/tests/web_push_test.sql
 npm run build:yandex
 npm run test:pwa:browser
+npm run test:pwa:experience
 npm run build:cloudflare
 ```
 
@@ -285,6 +298,13 @@ Russian offline recovery, private-cache exclusion, push payload/navigation behav
 browser updates on reload without prompts, and automatic queued updates on installed-app reopening.
 OS installation dialogs and incoming push transport are
 controlled stand-ins; iOS behavior is emulated in Chromium, not device-certified.
+
+The experience test runs against Vite (`AURA_TEST_URL`, default port 8080) with
+intercepted synthetic account traffic. It verifies native prompt failures and
+retries, Web Install cancellation and success with user activation, restored-page
+installed status, automatic browser-specific guidance without a dropdown, clipboard
+denial, and mobile overflow. OS APIs and user agents are simulated in Chromium;
+real-device menu wording and OS installation remain device checks.
 
 The SQL tests verify ownership, endpoint validation, queue isolation, lease recovery,
 retry backoff, cancellation, expired-device pruning, and function grants. The browser
@@ -319,6 +339,10 @@ which would also clear user authentication and preferences.
 
 - [WebKit: iOS Home Screen Web Push](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)
 - [WebKit: Safari 26 Home Screen installation](https://webkit.org/blog/16993/news-from-wwdc25-web-technology-coming-this-fall-in-safari-26-beta/)
+- [Microsoft: Web Install API](https://github.com/MicrosoftEdge/MSEdgeExplainers/blob/main/WebInstall/explainer.md)
+- [Mozilla: Firefox web apps on Windows](https://support.mozilla.org/en-US/kb/web-apps-firefox-windows)
+- [Google: iOS Chrome Home Screen shortcuts](https://support.google.com/chrome/answer/15085120?co=GENIE.Platform%3DiOS&hl=en)
+- [Samsung: Home Screen web apps](https://samsunginternet.github.io/docs/homescreen)
 - [Google: PWA installation](https://web.dev/learn/pwa/installation)
 - [Supabase: scheduling Edge Functions with Vault](https://supabase.com/docs/guides/functions/schedule-functions)
 - [Web Push library](https://github.com/web-push-libs/web-push)

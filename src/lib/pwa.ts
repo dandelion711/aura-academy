@@ -4,7 +4,10 @@ export type InstallPromptEvent = Event & {
 };
 
 export function isAppleMobile(userAgent: string, platform: string, touchPoints: number) {
-  return /iPad|iPhone|iPod/.test(userAgent) || (platform === "MacIntel" && touchPoints > 1);
+  return (
+    /iPad|iPhone|iPod/.test(userAgent) ||
+    (/Macintosh|MacIntel/.test(userAgent + platform) && touchPoints > 1)
+  );
 }
 
 export function notificationPath(value: string, origin: string) {

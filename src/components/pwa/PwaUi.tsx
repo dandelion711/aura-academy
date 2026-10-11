@@ -167,11 +167,13 @@ export function PwaUi() {
               key={`install-invitation:${user.id}`}
               userId={user.id}
               onAdd={async () => {
-                if (pwa.canInstall) await pwa.install();
-                else {
-                  setSettingsView("app");
-                  pwa.setSettingsOpen(true);
+                if (pwa.canInstall) {
+                  const result = await pwa.install();
+                  if (result !== "unavailable") return result;
                 }
+                setSettingsView("app");
+                pwa.setSettingsOpen(true);
+                return "guided";
               }}
             />
           </Suspense>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   CheckCircle2,
+  Copy,
   Download,
   Ellipsis,
   ExternalLink,
@@ -28,7 +29,7 @@ const instructions = {
       "Keep Open as Web App enabled if shown. Find the Aura icon on your Home Screen.",
     ],
   ],
-  "ios-browser": [
+  "ios-other": [
     [
       ExternalLink,
       "Open this page in Safari",
@@ -43,6 +44,73 @@ const instructions = {
       Smartphone,
       "Tap Add, then open Aura",
       "Keep Open as Web App enabled if shown. Find the Aura icon on your Home Screen.",
+    ],
+  ],
+  "ios-browser": [
+    [
+      Share,
+      "Open your browser’s Share menu",
+      "Look beside the address bar or in the browser’s menu for Share.",
+    ],
+    [
+      PlusSquare,
+      "Choose Add to Home Screen",
+      "Available in supported browsers on iOS and iPadOS 16.4 or later. If this option is missing, open the page in Safari.",
+    ],
+    [
+      Smartphone,
+      "Tap Add, then open Aura",
+      "Keep Open as Web App enabled if shown. Find the Aura icon on your Home Screen.",
+    ],
+  ],
+  "android-samsung": [
+    [
+      PlusSquare,
+      "Tap the install icon in Samsung Internet",
+      "Look for the plus or download icon beside the address bar, or open the three-line menu.",
+    ],
+    [
+      PlusSquare,
+      "Choose Add page to, then Home screen",
+      "If Install is offered instead, choose it and confirm.",
+    ],
+    [
+      Smartphone,
+      "Open Aura from your Home Screen",
+      "Look for the Aura icon alongside your other apps.",
+    ],
+  ],
+  "android-firefox": [
+    [Ellipsis, "Open your browser’s menu", "Tap the three dots beside the address bar."],
+    [
+      PlusSquare,
+      "Choose Install or Add to Home screen",
+      "Confirm Add. Your browser may create a shortcut rather than a separate app.",
+    ],
+    [
+      Smartphone,
+      "Open Aura from your Home Screen",
+      "Look for the Aura icon alongside your other apps.",
+    ],
+  ],
+  "desktop-edge": [
+    [
+      Ellipsis,
+      "Open Edge’s menu, then Apps",
+      "Choose Install this site as an app or Install Aura.",
+    ],
+    [PlusSquare, "Confirm Install", "Aura will open in its own window."],
+  ],
+  "windows-firefox": [
+    [
+      Download,
+      "Click Firefox’s web apps button",
+      "Look in the address bar. Web apps require Firefox 143 or later on Windows, or version 150 or later for Microsoft Store installs.",
+    ],
+    [
+      PlusSquare,
+      "Pin Aura to your taskbar",
+      "Open Aura from the Windows taskbar or Start menu. This option is unavailable in private browsing.",
     ],
   ],
   "mac-safari": [
@@ -99,10 +167,13 @@ export function InstallGuide() {
   const tr = (message: string) => translatePortal(locale, message);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<"copied" | "manual">();
   const guide: Guide =
     typeof navigator === "undefined"
       ? "unsupported"
       : installGuide(navigator.userAgent, navigator.platform, navigator.maxTouchPoints);
+  // Share the stable app entry point, without account-specific query parameters.
+  const appAddress = typeof window === "undefined" ? "" : `${window.location.origin}/portal`;
   const steps = (
     <ol className="space-y-4" aria-label={tr("Installation steps")}>
       {instructions[guide].map(([Icon, title, description], index) => (
@@ -157,7 +228,8 @@ export function InstallGuide() {
                   setBusy(true);
                   setError(false);
                   try {
-                    await pwa.install();
+                    const result = await pwa.install();
+                    if (result === "unavailable") setError(true);
                   } catch {
                     setError(true);
                   } finally {
@@ -181,6 +253,46 @@ export function InstallGuide() {
           ) : (
             steps
           )}
+          {(guide === "in-app" ||
+            guide === "unsupported" ||
+            guide === "ios-other" ||
+            guide === "ios-browser") && (
+            <div className="space-y-2">
+              <Button
+                variant="outline"
+                className="min-h-11 w-full"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(appAddress);
+                    setCopyStatus("copied");
+                  } catch {
+                    setCopyStatus("manual");
+                  }
+                }}
+              >
+                <Copy aria-hidden="true" className="mr-2 h-4 w-4" />
+                {tr("Copy Aura link")}
+              </Button>
+              {copyStatus === "copied" && (
+                <p role="status" className="text-sm">
+                  {tr("Link copied. Paste it into your browser.")}
+                </p>
+              )}
+              {copyStatus === "manual" && (
+                <label className="block space-y-2 text-sm">
+                  <span role="status">
+                    {tr("Select and copy this link, then paste it into your browser.")}
+                  </span>
+                  <input
+                    readOnly
+                    value={appAddress}
+                    onFocus={(event) => event.target.select()}
+                    className="min-h-11 w-full rounded-md border bg-background px-3 text-base"
+                  />
+                </label>
+              )}
+            </div>
+          )}
           {error && (
             <p role="alert" className="text-sm text-destructive">
               {tr("Installation could not be started. Please try again.")}
@@ -197,7 +309,7 @@ export function InstallGuide() {
             </summary>
             <p className="leading-relaxed text-muted-foreground">
               {tr(
-                "Aura may already be installed. Check your app icons first. Otherwise, update your browser or open this page in Safari on iPhone, or Chrome or Edge on other devices.",
+                "Check your app icons first. Use a regular browsing window, update your browser, or open Aura in another browser. Some browsers create a shortcut with fewer app features.",
               )}
             </p>
           </details>

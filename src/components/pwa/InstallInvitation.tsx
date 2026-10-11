@@ -3,6 +3,7 @@ import homeScreenMascot from "@/assets/mascot-home-screen-432.webp";
 import homeScreenMascot2x from "@/assets/mascot-home-screen-864.webp";
 import homeScreenMascot3x from "@/assets/mascot-home-screen-1296.webp";
 import { usePortalI18n } from "@/i18n/PortalI18n";
+import type { InstallResult } from "@/lib/pwa-install";
 import { Button } from "@/components/ui/button";
 
 const preferenceKey = (userId: string) => `aura-install-invitation:${userId}`;
@@ -12,7 +13,7 @@ export function InstallInvitation({
   onAdd,
 }: {
   userId: string;
-  onAdd: () => Promise<void>;
+  onAdd: () => Promise<InstallResult | "guided">;
 }) {
   const { tr } = usePortalI18n();
   const titleId = useId();
@@ -103,8 +104,8 @@ export function InstallInvitation({
               setError(false);
               try {
                 // Invoke synchronously from the click to preserve the install gesture.
-                await onAdd();
-                dismiss();
+                const result = await onAdd();
+                if (result === "accepted" || result === "guided") dismiss();
               } catch {
                 setError(true);
               } finally {

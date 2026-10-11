@@ -67,6 +67,36 @@ const messages = {
   "Teacher evaluation": "Teacher evaluation",
   "Active student account required": "Active student account required",
 
+  "Open your browser’s Share menu": "Open your browser’s Share menu",
+  "Look beside the address bar or in the browser’s menu for Share.":
+    "Look beside the address bar or in the browser’s menu for Share.",
+  "Available in supported browsers on iOS and iPadOS 16.4 or later. If this option is missing, open the page in Safari.":
+    "Available in supported browsers on iOS and iPadOS 16.4 or later. If this option is missing, open the page in Safari.",
+  "Tap the install icon in Samsung Internet": "Tap the install icon in Samsung Internet",
+  "Look for the plus or download icon beside the address bar, or open the three-line menu.":
+    "Look for the plus or download icon beside the address bar, or open the three-line menu.",
+  "Choose Add page to, then Home screen": "Choose Add page to, then Home screen",
+  "If Install is offered instead, choose it and confirm.":
+    "If Install is offered instead, choose it and confirm.",
+  "Choose Install or Add to Home screen": "Choose Install or Add to Home screen",
+  "Confirm Add. Your browser may create a shortcut rather than a separate app.":
+    "Confirm Add. Your browser may create a shortcut rather than a separate app.",
+  "Open Edge’s menu, then Apps": "Open Edge’s menu, then Apps",
+  "Choose Install this site as an app or Install Aura.":
+    "Choose Install this site as an app or Install Aura.",
+  "Click Firefox’s web apps button": "Click Firefox’s web apps button",
+  "Look in the address bar. Web apps require Firefox 143 or later on Windows, or version 150 or later for Microsoft Store installs.":
+    "Look in the address bar. Web apps require Firefox 143 or later on Windows, or version 150 or later for Microsoft Store installs.",
+  "Pin Aura to your taskbar": "Pin Aura to your taskbar",
+  "Open Aura from the Windows taskbar or Start menu. This option is unavailable in private browsing.":
+    "Open Aura from the Windows taskbar or Start menu. This option is unavailable in private browsing.",
+  "Copy Aura link": "Copy Aura link",
+  "Link copied. Paste it into your browser.": "Link copied. Paste it into your browser.",
+  "Select and copy this link, then paste it into your browser.":
+    "Select and copy this link, then paste it into your browser.",
+  "Check your app icons first. Use a regular browsing window, update your browser, or open Aura in another browser. Some browsers create a shortcut with fewer app features.":
+    "Check your app icons first. Use a regular browsing window, update your browser, or open Aura in another browser. Some browsers create a shortcut with fewer app features.",
+
   "Tap Share in Safari": "Tap Share in Safari",
   "Look for the square with an upward arrow. You may need to open the More menu first.":
     "Look for the square with an upward arrow. You may need to open the More menu first.",

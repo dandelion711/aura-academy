@@ -68,6 +68,37 @@ const messages = {
   "Teacher evaluation": "Оценка преподавателя",
   "Active student account required": "Требуется активная учетная запись студента",
 
+  "Open your browser’s Share menu": "Откройте меню «Поделиться» в браузере",
+  "Look beside the address bar or in the browser’s menu for Share.":
+    "Найдите «Поделиться» рядом с адресной строкой или в меню браузера.",
+  "Available in supported browsers on iOS and iPadOS 16.4 or later. If this option is missing, open the page in Safari.":
+    "Доступно в поддерживаемых браузерах на iOS и iPadOS 16.4 и новее. Если пункта нет, откройте страницу в Safari.",
+  "Tap the install icon in Samsung Internet": "Нажмите значок установки в Samsung Internet",
+  "Look for the plus or download icon beside the address bar, or open the three-line menu.":
+    "Найдите значок плюса или загрузки рядом с адресной строкой либо откройте меню с тремя полосками.",
+  "Choose Add page to, then Home screen":
+    "Выберите «Добавить страницу в», затем «Экран приложений и главный экран»",
+  "If Install is offered instead, choose it and confirm.":
+    "Если вместо этого есть пункт «Установить», выберите его и подтвердите.",
+  "Choose Install or Add to Home screen": "Выберите «Установить» или «Добавить на домашний экран»",
+  "Confirm Add. Your browser may create a shortcut rather than a separate app.":
+    "Подтвердите добавление. Браузер может создать ярлык вместо отдельного приложения.",
+  "Open Edge’s menu, then Apps": "Откройте меню Edge, затем «Приложения»",
+  "Choose Install this site as an app or Install Aura.":
+    "Выберите «Установить этот сайт как приложение» или «Установить Aura».",
+  "Click Firefox’s web apps button": "Нажмите кнопку веб-приложений в Firefox",
+  "Look in the address bar. Web apps require Firefox 143 or later on Windows, or version 150 or later for Microsoft Store installs.":
+    "Найдите её в адресной строке. Веб-приложения доступны в Firefox 143 и новее на Windows или с версии 150 для установок из Microsoft Store.",
+  "Pin Aura to your taskbar": "Закрепите Aura на панели задач",
+  "Open Aura from the Windows taskbar or Start menu. This option is unavailable in private browsing.":
+    "Откройте Aura с панели задач Windows или из меню «Пуск». Эта функция недоступна в приватном режиме.",
+  "Copy Aura link": "Скопировать ссылку на Aura",
+  "Link copied. Paste it into your browser.": "Ссылка скопирована. Вставьте её в браузер.",
+  "Select and copy this link, then paste it into your browser.":
+    "Выделите и скопируйте эту ссылку, затем вставьте её в браузер.",
+  "Check your app icons first. Use a regular browsing window, update your browser, or open Aura in another browser. Some browsers create a shortcut with fewer app features.":
+    "Сначала проверьте значки приложений. Откройте обычное окно браузера, обновите браузер или откройте Aura в другом браузере. Некоторые браузеры создают ярлык с ограниченными возможностями приложения.",
+
   "Tap Share in Safari": "Нажмите «Поделиться» в Safari",
   "Look for the square with an upward arrow. You may need to open the More menu first.":
     "Найдите квадрат со стрелкой вверх. Возможно, сначала нужно открыть меню «Ещё».",
