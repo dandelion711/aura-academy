@@ -166,7 +166,7 @@ function LoginPage() {
                     autoComplete="email"
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
-                    placeholder="you@aura.university"
+                    placeholder="student@aura-academy.uk"
                     required
                     className="h-12 rounded-xl border-slate-200 bg-white/80 px-4 shadow-none focus-visible:ring-sky-500"
                   />
@@ -264,7 +264,7 @@ function LoginPage() {
               <p className="mt-8 text-center text-xs text-slate-400">
                 {tr("Need help?")}{" "}
                 <a
-                  href="mailto:hello@globalonline.university"
+                  href="mailto:support@aura-academy.uk"
                   className="text-slate-600 hover:text-sky-700"
                 >
                   {tr("Contact student support")}
