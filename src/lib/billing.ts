@@ -1,3 +1,9 @@
+/** Display only: billing always uses the exact student price. */
+export function discountFromPrices(fullPrice: number, studentPrice: number) {
+  if (!Number.isFinite(fullPrice) || !Number.isFinite(studentPrice) || fullPrice <= 0) return 0;
+  return Math.max(0, Math.min(100, Math.round(((fullPrice - studentPrice) * 100) / fullPrice)));
+}
+
 export type BillingStatus = "current" | "due_soon" | "overdue" | "not_set";
 
 export function schoolDate(now = new Date()) {
@@ -53,7 +59,10 @@ export function mapBillingAccount(
       : {}),
     defaultLessonPrice: Number(account?.default_lesson_price ?? 0),
     discountedLessonPrice: Number(account?.discounted_lesson_price ?? 0),
-    discountPercent: Number(account?.discount_percent ?? 0),
+    discountPercent: discountFromPrices(
+      Number(account?.default_lesson_price ?? 0),
+      Number(account?.discounted_lesson_price ?? 0),
+    ),
     currency: account?.currency ?? "USD",
     paidThrough: account?.paid_through ?? "",
     openingPaidThrough: account?.opening_paid_through ?? "",

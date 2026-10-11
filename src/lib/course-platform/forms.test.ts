@@ -82,3 +82,13 @@ test("optional fields, zero numbers and unchecked switches remain valid", () => 
     validateChangeFields(op, { amount: 0, enabled: false, teachers: [], end: "" }, "Change"),
   );
 });
+
+test("student discount editors accept prices and expose no percentage or reduction fields", () => {
+  const op = operation("tuition.set");
+  assert.ok(op.fields.some((f) => f.key === "discountedAmount"));
+  assert.ok(
+    operations.every((o) =>
+      o.fields.every((f) => !["percentOff", "fixedOff", "discountPercent"].includes(f.key)),
+    ),
+  );
+});

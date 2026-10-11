@@ -2,6 +2,7 @@ import { TeacherEvaluationDialog } from "@/components/certificates/TeacherEvalua
 import { Link } from "@tanstack/react-router";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { CourseBilling } from "./CoursePortalFinance";
+import { TuitionPrice } from "./TuitionPrice";
 import { tuitionCoverageSummary } from "@/lib/tuition-coverage";
 import { browserTimezone } from "@/lib/course-platform/timezones";
 import { nextSlotInstant } from "@/lib/schedule";
@@ -705,35 +706,20 @@ function BillingView({ data }: { data: StudentPortalData }) {
         </Tile>
         <Tile>
           <p className="text-xs text-slate-500">{tr("Current lesson price")}</p>
-          <p className="mt-3 text-4xl font-light text-slate-900">
-            {billing
-              ? formatManualPrice(
-                  {
-                    amount: billing.discountedLessonPrice,
-                    currency: billing.currency,
-                  },
-                  intlLocale,
-                )
-              : "—"}
-          </p>
-          {billing && billing.defaultLessonPrice !== billing.discountedLessonPrice && (
-            <p className="mt-2 text-xs text-slate-400 line-through">
-              {tr("Standard price")}{" "}
-              {formatManualPrice(
-                {
-                  amount: billing.defaultLessonPrice,
-                  currency: billing.currency,
-                },
-                intlLocale,
-              )}
-            </p>
-          )}
-          {billing && (
-            <span className="mt-5 inline-block rounded-full bg-emerald-100 px-3 py-1 text-[10px] font-semibold text-emerald-700">
-              {billing.discountPercent}
-              {tr("% DISCOUNT")}
-            </span>
-          )}
+          <div className="mt-4">
+            {billing ? (
+              <TuitionPrice
+                fullPrice={billing.defaultLessonPrice}
+                studentPrice={billing.discountedLessonPrice}
+                format={(amount) =>
+                  formatManualPrice({ amount, currency: billing.currency }, intlLocale)
+                }
+                unit={tr("per lesson")}
+              />
+            ) : (
+              <p className="text-4xl">—</p>
+            )}
+          </div>
         </Tile>
       </div>
       {billing && (

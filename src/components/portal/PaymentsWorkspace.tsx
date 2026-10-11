@@ -1,3 +1,4 @@
+import { discountFromPrices } from "@/lib/billing";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { formatDisplayDate } from "@/lib/date-time";
 import { StudentBillingDetailsDialog } from "./StudentBillingDetails";
@@ -52,11 +53,6 @@ function dateKey(date: Date) {
 function inputDate(value: string) {
   const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00` : value);
   return Number.isNaN(date.getTime()) ? value : dateKey(date);
-}
-
-function discountFromPrices(defaultPrice: number, discountedPrice: number) {
-  if (defaultPrice <= 0) return 0;
-  return Math.max(0, Math.min(100, Math.ceil((1 - discountedPrice / defaultPrice) * 100)));
 }
 
 function TeacherTermsDialog({

@@ -1,3 +1,4 @@
+import { discountFromPrices } from "@/lib/billing";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Dialog,
@@ -43,6 +44,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import {
   addDays,
+  cohortTuition,
+  tuitionUnitPrice,
   localTime,
   type State,
   type Command,
@@ -209,6 +212,41 @@ export function CoursePlatform({
   const cohort = state?.courses.find((c) => c.id === courseId);
   const inputZone = cohort?.timezone ?? deviceZone;
   const op = operations.find((o) => o.type === operation);
+  const studentTuition = op?.type === "tuition.set" && !!values.studentId;
+  const fullTuition = useMemo(() => {
+    if (!state || !studentTuition) return undefined;
+    // Include cohort prices already staged in this draft.
+    const pending = commands
+      .filter((c) => c.type === "tuition.set" && !c.data.studentId && c.courseId === courseId)
+      .map((c) => ({
+        ...c.data,
+        id: c.id,
+        courseId: c.courseId!,
+        studentId: null,
+        subjectId: c.data.subjectId || null,
+        until: c.data.until || null,
+        units: c.data.units ?? 1,
+        basis: c.data.basis ?? "lesson",
+        percentOff: 0,
+        fixedOff: 0,
+      })) as State["terms"];
+    return cohortTuition(
+      { ...state, terms: [...pending.reverse(), ...state.terms] },
+      courseId,
+      values.from,
+      values.subjectId || null,
+    );
+  }, [state, commands, studentTuition, courseId, values.from, values.subjectId]);
+  useEffect(() => {
+    if (!studentTuition) return;
+    setValues((v) => ({
+      ...v,
+      amount: fullTuition ? fullTuition.amount / minor(fullTuition.currency) : "",
+      currency: fullTuition?.currency ?? "AED",
+      basis: fullTuition?.basis ?? "lesson",
+      units: fullTuition?.units ?? 1,
+    }));
+  }, [studentTuition, fullTuition]);
   const choose = (type: string, initial: Record<string, any> = {}, targetCourseId = courseId) => {
     const cohort = state?.courses.find((c) => c.id === targetCourseId);
     const inputZone = cohort?.timezone ?? deviceZone;
@@ -244,6 +282,18 @@ export function CoursePlatform({
       );
     }
 
+    if (type === "tuition.set" && cohort) {
+      const effectiveFrom = today > cohort.start ? today : cohort.start;
+      defaults.from = effectiveFrom;
+      const full = state && cohortTuition(state, cohort.id, effectiveFrom);
+      if (full)
+        Object.assign(defaults, {
+          amount: full.amount / minor(full.currency),
+          currency: full.currency,
+          basis: full.basis,
+          units: full.units,
+        });
+    }
     if (type === "enrollment.set" && cohort)
       Object.assign(defaults, {
         from: today > cohort.start ? today : cohort.start,
@@ -340,7 +390,7 @@ export function CoursePlatform({
       case "tuition":
         return inCourse(state.terms).map((t) => ({
           id: t.id,
-          name: `${t.studentId ? name(t.studentId) : "Cohort default"} · ${t.from} · ${price(t.amount, t.currency)}`,
+          name: `${t.studentId ? name(t.studentId) : "Cohort default"} · ${t.from} · ${price(tuitionUnitPrice(t), t.currency)}`,
         }));
       default:
         return [];
@@ -386,9 +436,12 @@ export function CoursePlatform({
   };
   const stage = () => {
     if (!op) return;
+    if (studentTuition && !fullTuition)
+      throw new Error("Set a full cohort price before setting a student price");
     validateChangeFields(op, values, reason);
     const data: Record<string, any> = {};
     for (const f of op.fields) {
+      if (f.key === "discountedAmount" && !studentTuition) continue;
       const v = values[f.key];
       if ((v === "" || v === undefined) && f.optional) {
         if (["end", "until", "resourceId", "studentId", "subjectId"].includes(f.key))
@@ -399,6 +452,7 @@ export function CoursePlatform({
         throw new Error(`Complete ${f.label.toLowerCase()}`);
       data[f.key] = f.type === "number" ? Number(v) : v;
     }
+    if (studentTuition && data.discountedAmount === undefined) data.discountedAmount = data.amount;
     if (timedActions.has(op.type)) {
       data.timezone = inputZone;
     }
@@ -426,12 +480,11 @@ export function CoursePlatform({
       state?.obligations.find((o) => o.id === data.id)?.currency ??
       state?.earnings.find((e) => e.id === data.id)?.currency ??
       "AED";
-    for (const key of ["amount", "minimum", "extra", "fixedOff"])
+    for (const key of ["amount", "minimum", "extra", "discountedAmount"])
       if (data[key] !== undefined)
         data[key] = Math.round(
           data[key] * (key === "amount" && data.basis === "share" ? 100 : minor(selectedCurrency)),
         );
-    if (data.percentOff !== undefined) data.percentOff = Math.round(data.percentOff * 100);
     if (op.type === "course.reorganize") {
       const learners = [
         ...new Set(
@@ -774,6 +827,7 @@ export function CoursePlatform({
                     </a>
                     <div className="grid gap-4 sm:grid-cols-2">
                       {op.fields.map((f) => {
+                        if (f.key === "discountedAmount" && !studentTuition) return null;
                         const choices = options(f),
                           multi = [
                             "teachers",
@@ -943,6 +997,7 @@ export function CoursePlatform({
                                 aria-label={f.label}
                                 className={`${input} mt-1`}
                                 multiple={multi}
+                                disabled={studentTuition && f.key === "basis"}
                                 required={!f.optional}
                                 value={values[f.key] || (multi ? [] : "")}
                                 onChange={(e) =>
@@ -979,6 +1034,20 @@ export function CoursePlatform({
                                 className={`${input} mt-1`}
                                 type={f.type ?? "text"}
                                 required={!f.optional}
+                                disabled={
+                                  studentTuition && ["currency", "basis", "units"].includes(f.key)
+                                }
+                                readOnly={studentTuition && f.key === "amount"}
+                                min={
+                                  op.type === "tuition.set" &&
+                                  ["amount", "discountedAmount"].includes(f.key)
+                                    ? 0
+                                    : undefined
+                                }
+                                max={f.key === "discountedAmount" ? values.amount : undefined}
+                                placeholder={
+                                  f.key === "discountedAmount" ? String(values.amount) : undefined
+                                }
                                 step={f.type === "number" ? "any" : undefined}
                                 value={values[f.key] ?? ""}
                                 onChange={(e) => update(f, e.target.value)}
@@ -988,6 +1057,29 @@ export function CoursePlatform({
                         );
                       })}
                     </div>
+                    {studentTuition && (
+                      <p className="rounded-xl bg-slate-50 p-3 text-sm">
+                        {fullTuition ? (
+                          <>
+                            Calculated discount:{" "}
+                            <output aria-label="Calculated discount">
+                              {discountFromPrices(
+                                Number(values.amount),
+                                Number(
+                                  values.discountedAmount === "" ||
+                                    values.discountedAmount === undefined
+                                    ? values.amount
+                                    : values.discountedAmount,
+                                ),
+                              )}
+                              %
+                            </output>
+                          </>
+                        ) : (
+                          "Set a full cohort price for these effective dates first."
+                        )}
+                      </p>
+                    )}
                     {op.type === "plan.set" && (
                       <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
                         <p>
@@ -1172,7 +1264,9 @@ export function CoursePlatform({
                                       : "No"
                                     : f.key === "amount" && c.data.basis === "share"
                                       ? `${raw / 100}%`
-                                      : ["amount", "minimum", "extra", "fixedOff"].includes(f.key)
+                                      : ["amount", "minimum", "extra", "discountedAmount"].includes(
+                                            f.key,
+                                          )
                                         ? price(
                                             raw,
                                             c.data.currency ??
@@ -1184,20 +1278,18 @@ export function CoursePlatform({
                                                 ?.currency ??
                                               "AED",
                                           )
-                                        : f.key === "percentOff"
-                                          ? `${raw / 100}%`
-                                          : f.key === "until"
+                                        : f.key === "until"
+                                          ? raw
+                                            ? addDays(raw, -1)
+                                            : "Open-ended"
+                                          : Array.isArray(raw)
                                             ? raw
-                                              ? addDays(raw, -1)
-                                              : "Open-ended"
-                                            : Array.isArray(raw)
-                                              ? raw
-                                                  .map((v) =>
-                                                    typeof v === "string" ? name(v) : String(v),
-                                                  )
-                                                  .join(", ")
-                                              : (options(f).find((o) => o.id === raw)?.name ??
-                                                String(raw));
+                                                .map((v) =>
+                                                  typeof v === "string" ? name(v) : String(v),
+                                                )
+                                                .join(", ")
+                                            : (options(f).find((o) => o.id === raw)?.name ??
+                                              String(raw));
                                 return (
                                   <div key={f.key}>
                                     <dt className="inline font-semibold">{f.label}: </dt>

@@ -1,3 +1,4 @@
+import { discountFromPrices } from "@/lib/billing";
 import { loadReportProgress, type ReportProgress } from "@/lib/notifications";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { BackgroundRefreshNotice } from "./BackgroundRefreshNotice";
@@ -2448,9 +2449,9 @@ export function StaffPortal() {
                 classId: course.id,
                 className: course.name,
                 studentId: student.id,
-                defaultLessonPrice: price,
-                discountedLessonPrice: price * (1 - Number(student.discount) / 100),
-                discountPercent: Number(student.discount),
+                defaultLessonPrice: Number(draft.amount),
+                discountedLessonPrice: price,
+                discountPercent: discountFromPrices(Number(draft.amount), price),
                 currency: draft.currency,
                 paidThrough: balance?.paidThrough ?? "",
                 status: balance?.status ?? "not_set",

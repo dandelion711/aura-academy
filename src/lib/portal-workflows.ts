@@ -207,7 +207,7 @@ export function createStudentBilling(students: StudentRecord[]): StudentBilling[
         defaultLessonPrice: 33,
         discountedLessonPrice: index === 0 ? 28 : 33,
         currency: "USD",
-        discountPercent: index === 0 ? Math.ceil((1 - 28 / 33) * 100) : 0,
+        discountPercent: index === 0 ? Math.round((1 - 28 / 33) * 100) : 0,
         paidThrough: Number.isNaN(parsedPaidThrough.getTime())
           ? localDateString()
           : /^\d{4}-\d{2}-\d{2}$/.test(student.paidThrough)

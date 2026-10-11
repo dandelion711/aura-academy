@@ -24,7 +24,6 @@ export type SetupTimetable = {
 export type SetupStudent = SetupPerson & {
   from: string;
   amount: string;
-  discount: string;
   paid: string;
   paymentDate: string;
   reference: string;
@@ -129,7 +128,6 @@ export function setupStudent(person: SetupPerson, now = new Date().toISOString()
     ...person,
     from: "",
     amount: "",
-    discount: "0",
     paid: "0",
     paymentDate: now.slice(0, 10),
     reference: "",
@@ -232,14 +230,13 @@ export function validateSetupStep(
     }
   }
   if (step === 3) {
-    setupMoney(draft.amount, draft.currency);
+    const fullPrice = setupMoney(draft.amount, draft.currency);
     integer(draft.dueDays, 0, 365, "Payment lead time");
     if (draft.basis === "package") integer(draft.units, 1, 10000, "Package size");
     for (const student of draft.students) {
-      if (student.amount.trim()) setupMoney(student.amount, draft.currency);
-      if (!/^\d+(\.\d{1,2})?$/.test(student.discount) || Number(student.discount) > 100)
+      if (student.amount.trim() && setupMoney(student.amount, draft.currency) > fullPrice)
         throw new Error(
-          `${student.name}: discount must be from 0 to 100% with up to two decimal places`,
+          `${student.name}: the discounted price cannot exceed the full cohort price`,
         );
       const paid = setupMoney(student.paid, draft.currency);
       if (paid > 0) {
@@ -339,13 +336,12 @@ export function buildCohortSetupCommands(
       from: student.from || draft.start,
       until,
     });
-    if (student.amount.trim() || Number(student.discount))
+    if (student.amount.trim())
       command(`tuition/${student.id}`, "tuition.set", {
         ...tuition,
         from: student.from || draft.start,
         studentId: student.id,
-        amount: student.amount.trim() ? setupMoney(student.amount, currency) : tuition.amount,
-        percentOff: Math.round(Number(student.discount) * 100),
+        discountedAmount: setupMoney(student.amount, currency),
       });
     const paid = setupMoney(student.paid, currency);
     if (paid > 0)

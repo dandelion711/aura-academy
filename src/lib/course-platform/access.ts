@@ -47,6 +47,12 @@ export function filterCourseState(state: State, id: string, role: string): State
     enrollments: state.enrollments.filter(
       (e) => ids.has(e.courseId) && (role === "teacher" || e.studentId === id),
     ),
+    // Students need the standard and their own agreed prices to understand discounts.
+    // Never expose another student's agreement or tuition to teachers.
+    terms:
+      role === "student"
+        ? state.terms.filter((t) => ids.has(t.courseId) && (!t.studentId || t.studentId === id))
+        : [],
     obligations:
       role === "student"
         ? state.obligations.filter((o) => o.studentId === id && ids.has(o.courseId))

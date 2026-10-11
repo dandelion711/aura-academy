@@ -41,7 +41,7 @@ function fixture() {
   draft.students = [
     {
       ...setupStudent({ id: "student", name: "Maya" }, now),
-      discount: "10.5",
+      amount: "89.72",
       paid: "150",
       reference: "bank-123",
     },
@@ -76,24 +76,27 @@ test("language selection is explicit and survives save, reload and later course 
   assert.equal(reloaded.courses[0].languageCode, "ZHO");
 });
 
-test("setup discounts reduce actual charges for every billing basis, including custom prices and free tuition", () => {
+test("exact student prices determine charges for every billing basis, including free and inherited tuition", () => {
   for (const basis of ["lesson", "hour", "month", "package", "course"] as const) {
-    for (const discount of ["0", "10.5", "100"]) {
+    for (const amount of ["", "89.72", "0"]) {
       const draft = fixture();
       draft.basis = basis;
-      draft.students[0].discount = discount;
-      draft.students[0].amount = "120.25";
-      const saved = execute(emptyState(), buildCohortSetupCommands(draft, now), actor, now, 0);
+      draft.students[0].amount = amount;
+      const commands = buildCohortSetupCommands(draft, now);
+      assert.ok(
+        commands.every((c) => c.data.percentOff === undefined && c.data.fixedOff === undefined),
+      );
+      const saved = execute(emptyState(), commands, actor, now, 0);
       const charges = saved.obligations.filter((o) => o.studentId === "student" && o.active);
       assert.ok(charges.length > 0);
-      const expected = Math.round(12025 * (1 - Number(discount) / 100));
+      const expected = setupMoney(amount || draft.amount, draft.currency);
       assert.ok(
         charges.every((o) => o.amount === expected),
-        `${basis}: ${discount}% discount applies to the custom price`,
+        `${basis}: bills the exact entered price`,
       );
       assert.equal(
-        saved.terms.find((t) => t.studentId === "student")?.percentOff,
-        Number(discount) * 100,
+        saved.terms.find((t) => t.studentId === "student")?.discountedAmount,
+        amount ? expected : undefined,
       );
     }
   }
@@ -119,9 +122,9 @@ test("complete setup saves multiple timetables, enrollment, tuition, receipts an
   assert.ok(!saved.sessions.some((s) => s.date === "2026-10-21"));
   assert.equal(saved.enrollments.find((e) => e.studentId === "late")?.from, "2026-10-12");
   assert.equal(saved.enrollments[0].until, "2026-10-20");
-  assert.equal(saved.terms.find((t) => t.studentId === "student")?.percentOff, 1050);
+  assert.equal(saved.terms.find((t) => t.studentId === "student")?.discountedAmount, 8972);
   assert.equal(
-    saved.terms.find((t) => t.studentId === "late")?.amount,
+    saved.terms.find((t) => t.studentId === "late")?.discountedAmount,
     0,
     "zero overrides shared tuition",
   );
@@ -194,7 +197,7 @@ test("steps reject invalid dates, duplicate students, invalid timetables and inc
   rejects(2, { students: [{ ...original.students[0], from: "2026-10-30" }] });
   rejects(3, { amount: "" });
   rejects(3, { students: [{ ...original.students[0], reference: " " }] });
-  rejects(3, { students: [{ ...original.students[0], discount: "100.01" }] });
+  rejects(3, { students: [{ ...original.students[0], amount: "100.26" }] });
   rejects(3, { students: [{ ...original.students[0], paymentDate: "2026-10-04" }] });
 });
 

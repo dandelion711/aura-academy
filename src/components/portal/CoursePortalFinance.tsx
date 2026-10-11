@@ -14,6 +14,8 @@ import type { CoursePortalSnapshot } from "@/lib/course-platform/api";
 import { formatCourseMoney as money, localDateKey } from "@/lib/course-platform/portal-adapter";
 import { AttendanceCalendar } from "./AttendanceCalendar";
 import { ExpandableDataSection } from "./ExpandableDataSection";
+import { studentTuitionPrices } from "@/lib/course-platform/student-pricing";
+import { TuitionPrice } from "./TuitionPrice";
 
 const card = "portal-card rounded-[26px] p-5 sm:p-6";
 const date = (intlLocale: string, value: string) => formatDisplayDate(value, intlLocale);
@@ -212,8 +214,44 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
           records,
         );
         const funds = unspentAccountFunds(snapshot, account);
+        const prices = studentTuitionPrices(
+          state,
+          account.courseId,
+          account.studentId,
+          snapshot.now,
+        ).filter((price) => price.currency === account.currency);
         return (
           <section key={account.currency} className="mb-5 space-y-5">
+            {!!prices.length && (
+              <section className={card} aria-label={tr("Your tuition price")}>
+                <h2 className="text-sm font-semibold text-slate-700">{tr("Your tuition price")}</h2>
+                <div className="mt-4 grid gap-6 sm:grid-cols-2">
+                  {prices.map((price) => (
+                    <div key={price.id}>
+                      {!!price.subjects.length && (
+                        <p className="mb-3 text-sm text-slate-600">{price.subjects.join(" · ")}</p>
+                      )}
+                      <TuitionPrice
+                        fullPrice={price.fullPrice}
+                        studentPrice={price.studentPrice}
+                        format={(amount) => money(amount, price.currency, intlLocale)}
+                        unit={
+                          price.basis === "hour"
+                            ? tr("per hour")
+                            : price.basis === "month"
+                              ? tr("per month")
+                              : price.basis === "course"
+                                ? tr("per course")
+                                : price.basis === "package"
+                                  ? tr("per package · {value0} lessons", { value0: price.units })
+                                  : tr("per lesson")
+                        }
+                      />
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
             <div className="grid gap-5 md:grid-cols-3">
               <div className={`${card} !bg-[#183d5b] text-white md:col-span-2`}>
                 <WalletCards className="h-5 w-5 text-sky-200" />

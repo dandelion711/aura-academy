@@ -330,13 +330,19 @@ export const operations: Operation[] = [
     type: "tuition.set",
     label: "Set cohort tuition or an override",
     group: "Pricing",
-    help: "Leave student and subject blank for the cohort default. Explicit zero means free tuition.",
+    help: "Set the full cohort price, then select a student and enter their discounted price. Blank student prices use the full price; explicit zero means free tuition.",
     fields: [
       { ...student, optional: true },
       { ...subject, optional: true },
       date,
       until,
-      amount,
+      { ...amount, label: "Full cohort price" },
+      {
+        key: "discountedAmount",
+        label: "Discounted student price",
+        type: "number",
+        optional: true,
+      },
       currency,
       {
         key: "basis",
@@ -344,8 +350,6 @@ export const operations: Operation[] = [
         options: ["lesson", "hour", "course", "package", "month"],
       },
       { key: "units", label: "Lessons in a package", type: "number", value: 1 },
-      { key: "percentOff", label: "Discount percent", type: "number", value: 0 },
-      { key: "fixedOff", label: "Additional fixed discount", type: "number", value: 0 },
     ],
   },
   {

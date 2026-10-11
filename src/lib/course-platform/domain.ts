@@ -1,3 +1,4 @@
+import { discountFromPrices } from "../billing.ts";
 /** Shared by the authenticated server and its acceptance tests. Money is in minor units. */
 import { validCourseLanguage } from "./languages.ts";
 export type Money = { amount: number; currency: string };
@@ -77,6 +78,8 @@ export type Tuition = Period &
     subjectId: string | null;
     basis: "lesson" | "hour" | "course" | "package" | "month";
     units: number;
+    /** Exact student price per purchase unit. Legacy discounts remain readable. */
+    discountedAmount?: number;
     percentOff: number;
     fixedOff: number;
     retired?: boolean;
@@ -538,7 +541,41 @@ function resolveTerm(
   );
   return terms[0];
 }
+export function tuitionUnitPrice(t: Tuition) {
+  return (
+    t.discountedAmount ??
+    Math.max(0, Math.round((t.amount * (10000 - t.percentOff)) / 10000) - t.fixedOff)
+  );
+}
+
+export function cohortTuition(
+  s: State,
+  courseId: string,
+  from: string,
+  subjectId: string | null = null,
+) {
+  return s.terms
+    .filter(
+      (t) =>
+        !t.retired &&
+        t.courseId === courseId &&
+        !t.studentId &&
+        inPeriod(from, t) &&
+        (!t.subjectId || t.subjectId === subjectId),
+    )
+    .sort((a, b) => Number(!!b.subjectId) - Number(!!a.subjectId))[0];
+}
+
+export function tuitionDiscount(s: State, t: Tuition) {
+  const full = t.studentId ? cohortTuition(s, t.courseId, t.from, t.subjectId) : t;
+  return discountFromPrices(full?.amount ?? t.amount, tuitionUnitPrice(t));
+}
+
 function tuitionAmount(t: Tuition, minutes: number) {
+  if (t.discountedAmount !== undefined)
+    return t.basis === "hour"
+      ? Math.round((t.discountedAmount * minutes) / 60)
+      : t.discountedAmount;
   const base = t.basis === "hour" ? Math.round((t.amount * minutes) / 60) : t.amount;
   return Math.max(0, Math.round((base * (10000 - t.percentOff)) / 10000) - t.fixedOff);
 }
@@ -1816,6 +1853,28 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
     case "tuition.set": {
       requireValue(c, "Choose a cohort");
       checkPast(d.from);
+      requireValue(
+        d.percentOff === undefined && d.fixedOff === undefined && d.discountPercent === undefined,
+        "Enter a discounted student price instead of a discount percentage or reduction",
+      );
+      const full = d.studentId ? cohortTuition(s, c.id, d.from, d.subjectId || null) : undefined;
+      if (d.discountedAmount !== undefined) {
+        requireValue(
+          d.studentId && full,
+          "Set a full cohort price before setting a discounted student price",
+        );
+        money({ amount: d.discountedAmount, currency: d.currency });
+        requireValue(
+          d.currency === full!.currency &&
+            (d.basis ?? "lesson") === full!.basis &&
+            (d.units ?? 1) === full!.units,
+          "Student prices must use the cohort currency and purchase model",
+        );
+        requireValue(
+          d.discountedAmount <= full!.amount,
+          "The discounted price cannot exceed the full cohort price",
+        );
+      }
       const t: Tuition = {
         id: cmd.id,
         courseId: c.id,
@@ -1823,12 +1882,13 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
         subjectId: d.subjectId || null,
         from: d.from,
         until: d.until || null,
-        amount: d.amount,
+        amount: d.discountedAmount !== undefined ? full!.amount : d.amount,
+        ...(d.discountedAmount !== undefined ? { discountedAmount: d.discountedAmount } : {}),
         currency: d.currency,
         basis: d.basis ?? "lesson",
         units: d.units ?? 1,
-        percentOff: d.percentOff ?? 0,
-        fixedOff: d.fixedOff ?? 0,
+        percentOff: 0,
+        fixedOff: 0,
       };
       money(t);
       period(t);
@@ -2548,6 +2608,13 @@ function validate(s: State) {
   for (const t of s.terms) {
     money(t);
     period(t);
+    if (t.discountedAmount !== undefined) {
+      money({ amount: t.discountedAmount, currency: t.currency });
+      requireValue(
+        t.studentId && t.discountedAmount <= t.amount && t.percentOff === 0 && t.fixedOff === 0,
+        "Choose a valid discounted student price",
+      );
+    }
     requireValue(
       ["lesson", "hour", "course", "package", "month"].includes(t.basis) &&
         Number.isInteger(t.units) &&

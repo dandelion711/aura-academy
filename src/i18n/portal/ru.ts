@@ -1,5 +1,16 @@
 import type { PortalCatalog } from "../portal-messages.ts";
 const messages = {
+  "Your tuition price": "Ваша стоимость обучения",
+  "Your price": "Ваша цена",
+  "{value0}% discount": "Скидка {value0}%",
+  "Less than 1% discount": "Скидка менее 1%",
+  "You save {value0}": "Вы экономите {value0}",
+  "per lesson": "за занятие",
+  "per hour": "за час",
+  "per month": "в месяц",
+  "per course": "за курс",
+  "per package · {value0} lessons": "за пакет · {value0} занятий",
+
   "Please evaluate your teacher": "Пожалуйста, оцените преподавателя",
   "Complete evaluation to view result": "Заполните оценку преподавателя, чтобы увидеть результат",
   "{course} · {exam}. Complete the teacher evaluation to view your result.":

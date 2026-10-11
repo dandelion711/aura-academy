@@ -51,6 +51,20 @@ const state = execute(
   "2026-09-01T00:00:00.000Z",
   0,
 );
+const discountedState = execute(
+  state,
+  [
+    command("tuition.set", {
+      from: "2026-10-01",
+      studentId: student,
+      discountedAmount: 8960,
+      currency: "AED",
+    }),
+  ],
+  { id: admin, role: "admin", active: true },
+  "2026-09-01T00:00:00.000Z",
+  state.revision,
+);
 const monthlyState = execute(
   state,
   [
@@ -120,6 +134,12 @@ select ok(has_function_privilege('service_role','public.course_portal_identities
 select is((select count(*)::integer from public.lesson_homework h join public.lessons l on l.id=h.lesson_id join public.classes c on c.id=l.class_id where c.course_platform_id='integration' and h.student_id='${student}'),4,'Homework links remain connected');
 select is((select count(*)::integer from public.student_lesson_charges where student_id='${student}'),0,'Projection does not create duplicate legacy billing');
 select is((select count(*)::integer from public.lesson_homework where student_id='${lateStudent}'),2,'Each learner homework follows their own enrollment dates');
+savepoint discounted_price;
+select is(public.course_platform_commit('${admin}',1,${sqlString(JSON.stringify(discountedState))}::jsonb),2::bigint,'Exact student pricing commits atomically');
+select is((select (t->>'amount')::integer from jsonb_array_elements(public.course_platform_snapshot()->'terms') t where t->>'studentId'='${student}'),10000,'Reload retains the full cohort price');
+select is((select (t->>'discountedAmount')::integer from jsonb_array_elements(public.course_platform_snapshot()->'terms') t where t->>'studentId'='${student}'),8960,'Reload retains the exact student price instead of a percentage');
+select is((select min((data->>'amount')::integer) from private.course_platform_records where kind='obligations' and data->>'studentId'='${student}' and data->>'date'>='2026-10-19' and data->>'active'='true'),8960,'Unfunded purchases bill the exact student price');
+rollback to savepoint discounted_price;
 savepoint beginning_change;
 select is(public.course_platform_commit('${admin}',1,${sqlString(JSON.stringify(changedBeginningState))}::jsonb),2::bigint,'Beginning-date correction commits all rules atomically');
 select is((select starts_on::text from public.classes where course_platform_id='integration'),'2026-08-31','Relational cohort beginning follows the correction');

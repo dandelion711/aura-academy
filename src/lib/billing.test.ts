@@ -126,3 +126,31 @@ test("cohort accounts retain their identity, discount, and independent currency"
   assert.equal(second.currency, "USD");
   assert.equal(second.paidThrough, "");
 });
+
+test("discount percentages use nearest whole numbers without changing the student price", async () => {
+  const { discountFromPrices } = await import("./billing.ts");
+  for (const [full, student, expected] of [
+    [100, 89.6, 10],
+    [100, 89.5, 11],
+    [100, 89.4, 11],
+    [100, 100, 0],
+    [100, 0, 100],
+    [0, 0, 0],
+    [33, 28, 15],
+    [200, 179, 11],
+  ])
+    assert.equal(discountFromPrices(full, student), expected);
+  const mapped = mapBillingAccount("student", {
+    default_lesson_price: 100,
+    discounted_lesson_price: 89.6,
+    discount_percent: 11,
+    currency: "AED",
+    paid_through: null,
+  });
+  assert.equal(
+    mapped.discountPercent,
+    10,
+    "recompute even before the database rounding migration is applied",
+  );
+  assert.equal(mapped.discountedLessonPrice, 89.6);
+});

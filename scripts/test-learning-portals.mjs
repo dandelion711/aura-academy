@@ -18,6 +18,7 @@ const backend = readFileSync(".env.local", "utf8").match(
   /^VITE_SUPABASE_URL=["']?([^"'\n]+)/m,
 )?.[1];
 if (!backend) throw new Error("VITE_SUPABASE_URL is required for the intercepted browser test");
+const billingPricesOnly = process.argv.includes("--billing-prices");
 const cancellationOnly = process.argv.includes("--lesson-cancellation");
 const openEnded = process.argv.includes("--open-ended");
 const origin = process.env.AURA_TEST_URL || "http://127.0.0.1:8080";
@@ -61,7 +62,21 @@ const initial = execute(
       teachers: [teacher],
     }),
     command("enrollment.set", { studentId: student, from: addDays(today, -7) }),
-    command("tuition.set", { from: addDays(today, -7), amount: 10000, currency: "AED" }),
+    command("tuition.set", {
+      from: addDays(today, -7),
+      amount: billingPricesOnly ? 30000 : 10000,
+      currency: "AED",
+    }),
+    ...(billingPricesOnly
+      ? [
+          command("tuition.set", {
+            studentId: student,
+            from: addDays(today, -7),
+            discountedAmount: 24500,
+            currency: "AED",
+          }),
+        ]
+      : []),
     command("rate.set", {
       teacherId: teacher,
       from: addDays(today, -7),
@@ -71,7 +86,7 @@ const initial = execute(
     command("course.status", { status: "active" }),
     command("receipt.record", {
       studentId: student,
-      amount: 15000,
+      amount: billingPricesOnly ? 36750 : 15000,
       currency: "AED",
       date: early.slice(0, 10),
     }),
@@ -112,7 +127,11 @@ const browser = await chromium.launch({
 const errors = [];
 const legacyWrites = [];
 try {
-  for (const role of cancellationOnly ? ["teacher"] : ["student", "teacher"]) {
+  for (const role of billingPricesOnly
+    ? ["student"]
+    : cancellationOnly
+      ? ["teacher"]
+      : ["student", "teacher"]) {
     state = structuredClone(initial);
     const profile = profiles.find((p) => p.role === role);
     const context = await browser.newContext({
@@ -296,8 +315,9 @@ try {
       await page.getByRole("heading", { name: /Good (morning|afternoon|evening), Maya/ }).waitFor();
     }
     await page.screenshot({ path: `${output}/${role}-overview.png`, fullPage: true });
-    const views =
-      role === "student"
+    const views = billingPricesOnly
+      ? ["billing"]
+      : role === "student"
         ? ["attendance", "assignments", "performance", "billing", "announcements"]
         : ["classes", "attendance", "assignments", "performance", "payments", "announcements"];
     for (const view of views) {
@@ -332,11 +352,41 @@ try {
           /22:00/,
         );
         await page.getByRole("button", { name: /Payment history/ }).click();
-        assert.ok((await page.locator("body").innerText()).includes("150.00"));
+        assert.ok(
+          (await page.locator("body").innerText()).includes(
+            billingPricesOnly ? "367.50" : "150.00",
+          ),
+        );
       }
       if (view === "payments")
         await page.getByRole("heading", { name: "Payments & earnings" }).waitFor();
+      if (billingPricesOnly)
+        await page.evaluate(() => {
+          document.activeElement instanceof HTMLElement && document.activeElement.blur();
+          window.scrollTo(0, 0);
+        });
       await page.screenshot({ path: `${output}/${role}-${view}.png`, fullPage: true });
+    }
+    if (billingPricesOnly) {
+      const price = page.getByTestId("tuition-price");
+      assert.match(await price.locator("s").innerText(), /300\.00/);
+      assert.match(await price.innerText(), /245\.00/);
+      await price.getByText("18% discount", { exact: true }).waitFor();
+      assert.match(await price.innerText(), /You save.*55\.00/);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await page.screenshot({
+        path: `${output}/student-billing-discount-mobile.png`,
+        fullPage: true,
+      });
+      await page.getByRole("button", { name: "Language", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Русский" }).click();
+      await page.getByText("Скидка 18%", { exact: true }).waitFor();
+      await page.screenshot({ path: `${output}/student-billing-discount-ru.png`, fullPage: true });
+      await context.close();
+      console.log("Student discount pricing: desktop, mobile and Russian passed");
+      continue;
     }
     if (!cancellationOnly) {
       // The same synthetic workflows must remain usable in Russian.
@@ -509,7 +559,8 @@ try {
     await context.close();
     console.log(`${role}: overview, teaching pages, finances and mobile layouts passed`);
   }
-  assert.ok(applied >= 2, "Attendance and cancellation pass through reviewed engine commands");
+  if (!billingPricesOnly)
+    assert.ok(applied >= 2, "Attendance and cancellation pass through reviewed engine commands");
   assert.deepEqual(errors, []);
   assert.deepEqual(
     legacyWrites,

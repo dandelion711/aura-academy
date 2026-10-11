@@ -1,3 +1,4 @@
+import { discountFromPrices } from "@/lib/billing";
 import {
   cloneElement,
   isValidElement,
@@ -872,7 +873,7 @@ export function CohortSetup({
                     free tuition.
                   </p>
                   <div className="grid gap-4 sm:grid-cols-3">
-                    <Field label="Tuition amount">
+                    <Field label="Full cohort price">
                       <input
                         className={input}
                         type="number"
@@ -943,8 +944,9 @@ export function CohortSetup({
                 <section className={`${panel} space-y-5`}>
                   <h3 className="font-semibold">Student prices & payments</h3>
                   <p className="text-sm leading-6 text-slate-600">
-                    Leave a student price blank to use shared tuition. Record only payments already
-                    received; this records a receipt and does not collect money.
+                    Enter each student’s discounted price, or leave it blank to use the full cohort
+                    price. Record only payments already received; this records a receipt and does
+                    not collect money.
                   </p>
                   {!draft.students.length && (
                     <p className="text-sm text-slate-600">
@@ -959,33 +961,31 @@ export function CohortSetup({
                     >
                       <h4 className="text-sm font-semibold">{student.name}</h4>
                       <div className="grid gap-4 sm:grid-cols-3">
-                        <Field label={`Price for ${student.name} (${draft.currency})`}>
+                        <Field label={`Discounted price for ${student.name} (${draft.currency})`}>
                           <input
                             className={input}
                             type="number"
                             min={0}
                             step={moneyStep(draft.currency)}
-                            placeholder={draft.amount || "Shared tuition"}
+                            max={draft.amount || undefined}
+                            placeholder={draft.amount || "Full cohort price"}
                             value={student.amount}
                             onChange={(e) => updateStudent(student.id, { amount: e.target.value })}
                           />
                         </Field>
-                        <Field
-                          label={`Discount for ${student.name} (%)`}
-                          hint="Applied to the student's price, or shared tuition when their price is blank."
-                        >
-                          <input
-                            className={input}
-                            type="number"
-                            min={0}
-                            max={100}
-                            step="0.01"
-                            value={student.discount}
-                            onChange={(e) =>
-                              updateStudent(student.id, { discount: e.target.value })
-                            }
-                          />
-                        </Field>
+                        <div className="space-y-2">
+                          <p className="text-sm font-medium">Calculated discount</p>
+                          <output
+                            className="block py-2 text-sm font-semibold"
+                            aria-label={`Calculated discount for ${student.name}`}
+                          >
+                            {discountFromPrices(
+                              Number(draft.amount),
+                              Number(student.amount.trim() || draft.amount),
+                            )}
+                            %
+                          </output>
+                        </div>
                         <Field label={`Already paid by ${student.name} (${draft.currency})`}>
                           <input
                             className={input}
@@ -1214,7 +1214,12 @@ export function CohortSetup({
                         <p className="mt-1 text-slate-600">
                           Joins {student.from || draft.start} ·{" "}
                           {student.amount.trim() ? student.amount : draft.amount} {draft.currency} ·{" "}
-                          {basisLabels[draft.basis]} · {student.discount}% discount
+                          {basisLabels[draft.basis]} ·{" "}
+                          {discountFromPrices(
+                            Number(draft.amount),
+                            Number(student.amount.trim() || draft.amount),
+                          )}
+                          % discount
                         </p>
                         {Number(student.paid) > 0 && (
                           <p className="mt-1 text-slate-600">

@@ -11,7 +11,14 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { addDays, localTime, type AccountSummary, type State } from "@/lib/course-platform/domain";
+import {
+  addDays,
+  tuitionUnitPrice,
+  tuitionDiscount,
+  localTime,
+  type AccountSummary,
+  type State,
+} from "@/lib/course-platform/domain";
 import {
   cohortDirectory,
   enrollmentStatus,
@@ -1150,10 +1157,10 @@ export function AdminCohortWorkspace({
                     {
                       id: "amount",
                       label: "Price",
-                      value: (r) => r.amount,
+                      value: (r) => tuitionUnitPrice(r),
                       render: (r) => (
                         <span className="whitespace-nowrap">
-                          {money(r.amount, r.currency)}
+                          {money(tuitionUnitPrice(r), r.currency)}
                           <span className={muted}>
                             Per {r.basis}
                             {r.basis === "package" ? ` · ${r.units} lessons` : ""}
@@ -1164,13 +1171,8 @@ export function AdminCohortWorkspace({
                     {
                       id: "discount",
                       label: "Discount",
-                      value: (r) => r.percentOff,
-                      render: (r) => (
-                        <>
-                          {r.percentOff / 100}%
-                          <span className={muted}>+ {money(r.fixedOff, r.currency)}</span>
-                        </>
-                      ),
+                      value: (r) => tuitionDiscount(state, r),
+                      render: (r) => <>{tuitionDiscount(state, r)}%</>,
                     },
                     {
                       id: "from",

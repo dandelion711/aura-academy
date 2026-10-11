@@ -706,9 +706,14 @@ const cases: [string, string, (s: State) => void][] = [
   ],
   [
     "E10",
-    "Discount percentage then fixed with minor-unit rounding",
+    "Exact student prices preserve minor units",
     (s) => {
-      s = tuition(s, { from: "2026-09-07", amount: 10001, percentOff: 1250, fixedOff: 100 });
+      s = tuition(s, {
+        from: "2026-09-07",
+        studentId: "student",
+        amount: 10000,
+        discountedAmount: 8651,
+      });
       assert.equal(s.obligations[0].amount, 8651);
     },
   ],
@@ -2451,4 +2456,68 @@ test("A mixed biweekly rule cannot silently change weekday cadence across midnig
       }),
     /separate weekday rules/,
   );
+});
+
+test("student prices reject percentage inputs, excess prices and currency/model mismatches", () => {
+  const s = fixture();
+  const before = structuredClone(s);
+  for (const field of ["percentOff", "discountPercent", "fixedOff"]) {
+    for (const value of [0, 1000])
+      assert.throws(
+        () => tuition(s, { from: "2026-09-07", [field]: value }),
+        /discounted student price/,
+      );
+  }
+  for (const discountedAmount of [-1, 10001, 8999.5, NaN])
+    assert.throws(() => tuition(s, { from: "2026-09-07", studentId: "student", discountedAmount }));
+  assert.throws(
+    () =>
+      tuition(s, {
+        from: "2026-09-07",
+        studentId: "student",
+        discountedAmount: 9000,
+        currency: "USD",
+      }),
+    /cohort currency/,
+  );
+  assert.throws(
+    () =>
+      tuition(s, {
+        from: "2026-09-07",
+        studentId: "student",
+        discountedAmount: 9000,
+        basis: "hour",
+      }),
+    /purchase model/,
+  );
+  assert.deepEqual(s, before);
+});
+
+test("hourly student charges use the exact unit price before duration proration", async () => {
+  const { tuitionDiscount } = await import("./domain.ts");
+  let s = fixture();
+  s.terms[0].basis = "hour";
+  for (const obligation of s.obligations) obligation.basis = "hour";
+  s = tuition(s, {
+    from: "2026-09-07",
+    studentId: "student",
+    discountedAmount: 8960,
+    basis: "hour",
+  });
+  s = plan(s, { from: "2026-09-07", minutes: 90 });
+  assert.equal(tuitionDiscount(s, s.terms.find((t) => t.studentId === "student")!), 10);
+  assert.equal(
+    s.obligations[0].amount,
+    13440,
+    "billing does not reconstruct 90 from the rounded 10% label",
+  );
+});
+
+test("legacy percentage agreements remain billable but cannot be specified in new commands", () => {
+  const s = fixture();
+  s.terms[0].percentOff = 1250;
+  s.terms[0].fixedOff = 100;
+  const reloaded = run(s, "course.edit", { level: "B1" });
+  assert.equal(reloaded.obligations[0].amount, 8650);
+  assert.equal(reloaded.terms[0].percentOff, 1250);
 });

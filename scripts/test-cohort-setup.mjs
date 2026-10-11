@@ -213,11 +213,33 @@ try {
   await page.getByText("Account created", { exact: true }).waitFor();
   assert.equal(accountCalls, 2);
   await page.getByRole("button", { name: "Continue to payments" }).click();
-  await page.getByLabel("Tuition amount", { exact: true }).fill("100");
-  await page.getByLabel("Discount for Existing Student (%)", { exact: true }).fill("10");
+  await page.getByLabel("Full cohort price", { exact: true }).fill("100");
+  assert.equal(
+    await page.getByLabel("Discount for Existing Student (%)", { exact: true }).count(),
+    0,
+  );
+  await page
+    .getByLabel("Discounted price for Existing Student (AED)", { exact: true })
+    .fill("89.6");
+  assert.equal(
+    await page
+      .getByLabel("Calculated discount for Existing Student", { exact: true })
+      .textContent(),
+    "10%",
+  );
+  await page
+    .getByLabel("Discounted price for Existing Student (AED)", { exact: true })
+    .fill("89.5");
+  assert.equal(
+    await page
+      .getByLabel("Calculated discount for Existing Student", { exact: true })
+      .textContent(),
+    "11%",
+  );
+  await page.getByLabel("Discounted price for Existing Student (AED)", { exact: true }).fill("90");
   await page.getByLabel("Already paid by Existing Student (AED)", { exact: true }).fill("150");
   await page.getByLabel("Receipt reference for Existing Student", { exact: true }).fill("BANK-001");
-  await page.getByLabel("Price for New Student (AED)", { exact: true }).fill("0");
+  await page.getByLabel("Discounted price for New Student (AED)", { exact: true }).fill("0");
   await page.getByLabel("Rate for Test Teacher", { exact: true }).fill("50");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: `${output}/payments-mobile.png`, fullPage: true });
@@ -232,7 +254,7 @@ try {
   await page.screenshot({ path: `${output}/review-desktop.png`, fullPage: true });
   assert.equal(state.courses.length, 0, "cohort preview must not save the cohort");
   await page.getByRole("button", { name: "Edit payments", exact: true }).click();
-  assert.equal(await page.getByLabel("Tuition amount", { exact: true }).inputValue(), "100");
+  assert.equal(await page.getByLabel("Full cohort price", { exact: true }).inputValue(), "100");
   await page.getByRole("button", { name: "Review cohort", exact: true }).click();
   await page.getByRole("heading", { name: "Lesson & payment preview", exact: true }).waitFor();
   const warnings = page.getByRole("checkbox", { name: "I have reviewed these warnings." });
@@ -250,7 +272,7 @@ try {
   assert.equal(state.courses[0].status, "active");
   assert.equal(state.courses[0].level, "B1");
   assert.equal(state.courses[0].languageCode, "ZHO");
-  assert.equal(state.terms.find((t) => t.studentId === student.id)?.percentOff, 1000);
+  assert.equal(state.terms.find((t) => t.studentId === student.id)?.discountedAmount, 9000);
   assert.ok(
     state.obligations
       .filter((o) => o.studentId === student.id && o.active)
@@ -264,7 +286,7 @@ try {
   assert.equal(state.events.length, 1);
   assert.equal(state.events[0].amount, 15000);
   assert.equal(state.rates.length, 1);
-  assert.equal(state.terms.find((t) => t.studentId === createdId)?.amount, 0);
+  assert.equal(state.terms.find((t) => t.studentId === createdId)?.discountedAmount, 0);
   assert.equal(accountCalls, 2, "cohort retries must not recreate student accounts");
   await page.reload();
   await page.getByRole("button", { name: "Open Streamlined cohort", exact: true }).click();
@@ -274,6 +296,26 @@ try {
     "ZHO",
     "The saved language is available when editing the reloaded cohort",
   );
+  await page.getByRole("combobox", { name: /^Make a change/ }).selectOption("tuition.set");
+  assert.equal(await page.getByLabel("Discount percent", { exact: true }).count(), 0);
+  assert.equal(await page.getByLabel("Additional fixed discount", { exact: true }).count(), 0);
+  assert.equal(await page.getByLabel("Discounted student price", { exact: true }).count(), 0);
+  await page.getByRole("button", { name: "Student", exact: true }).click();
+  await page
+    .getByRole("group", { name: "Student choices", exact: true })
+    .getByRole("button", { name: /Existing Student/ })
+    .click();
+  assert.equal(await page.getByLabel("Full cohort price", { exact: true }).inputValue(), "100");
+  assert.equal(
+    await page.getByLabel("Full cohort price", { exact: true }).getAttribute("readonly"),
+    "",
+  );
+  assert.equal(await page.getByLabel("Currency", { exact: true }).isDisabled(), true);
+  assert.equal(await page.getByLabel("Price applies per", { exact: true }).isDisabled(), true);
+  await page.getByLabel("Discounted student price", { exact: true }).fill("89.6");
+  assert.equal(await page.getByLabel("Calculated discount", { exact: true }).textContent(), "10%");
+  await page.getByLabel("Discounted student price", { exact: true }).fill("0");
+  assert.equal(await page.getByLabel("Calculated discount", { exact: true }).textContent(), "100%");
   // Every entry point uses the guided flow, including the old action selector.
   await page.getByRole("combobox", { name: /^Make a change/ }).selectOption("course.create");
   await page.getByRole("heading", { name: "Start with the cohort", exact: true }).waitFor();
@@ -286,7 +328,7 @@ try {
   await page.getByRole("button", { name: "Add all 2 matching students", exact: true }).click();
   await page.getByRole("heading", { name: "Selected students (2)", exact: true }).waitFor();
   await page.getByRole("button", { name: "Continue to payments" }).click();
-  await page.getByLabel("Tuition amount", { exact: true }).fill("0");
+  await page.getByLabel("Full cohort price", { exact: true }).fill("0");
   await page.getByRole("button", { name: "Review cohort", exact: true }).click();
   await page.getByRole("heading", { name: "Lesson & payment preview", exact: true }).waitFor();
   await page.getByRole("button", { name: "Create draft", exact: true }).click();
@@ -320,7 +362,7 @@ try {
   await page.getByRole("button", { name: "Continue to students" }).click();
   await page.getByRole("button", { name: "Add Existing Student", exact: true }).click();
   await page.getByRole("button", { name: "Continue to payments" }).click();
-  await page.getByLabel("Tuition amount", { exact: true }).fill("100");
+  await page.getByLabel("Full cohort price", { exact: true }).fill("100");
   await page.getByLabel("Rate for Test Teacher", { exact: true }).fill("50");
   await page.getByRole("button", { name: "Review cohort", exact: true }).click();
   await page.getByText("This cohort includes past dates.", { exact: false }).waitFor();
@@ -448,7 +490,7 @@ try {
     .click();
   await page.getByRole("button", { name: "Continue to students" }).click();
   await page.getByRole("button", { name: "Continue to payments" }).click();
-  await page.getByLabel("Tuition amount", { exact: true }).fill("0");
+  await page.getByLabel("Full cohort price", { exact: true }).fill("0");
   await page.getByRole("button", { name: "Review cohort", exact: true }).click();
   await page.getByRole("heading", { name: "Review these warnings", exact: true }).waitFor();
   assert.ok(
@@ -502,7 +544,7 @@ try {
   await demoPage.getByRole("button", { name: "Create account & add", exact: true }).click();
   await demoPage.getByText("Account created", { exact: true }).waitFor();
   await demoPage.getByRole("button", { name: "Continue to payments" }).click();
-  await demoPage.getByLabel("Tuition amount", { exact: true }).fill("100");
+  await demoPage.getByLabel("Full cohort price", { exact: true }).fill("100");
   await demoPage.getByLabel("Rate for Elena Rossi", { exact: true }).fill("50");
   await demoPage.getByRole("button", { name: "Review cohort", exact: true }).click();
   await demoPage.getByRole("heading", { name: "Lesson & payment preview", exact: true }).waitFor();

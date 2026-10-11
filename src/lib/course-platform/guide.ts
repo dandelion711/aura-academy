@@ -327,11 +327,9 @@ export const actionHelp: Record<string, ActionHelp> = {
         "Blank: whole-cohort scope. Selected subject: only that subject’s lesson purchases. Monthly subscriptions cannot be subject-specific or overlap subject-specific tuition.",
       basis: purchaseModel,
       amount:
-        "Price for one selected purchase unit, before discounts. Enter 5 for €5 per lesson, 20 for €20 per hour, or 100 for a €100 package/month/course purchase. Explicit 0 is free tuition; a missing price is not the same as free.",
-      percentOff:
-        "Percentage reduction from the calculated base price, between 0 and 100. Enter 10 for 10%. Applied before the fixed discount.",
-      fixedOff:
-        "Additional reduction in the same currency after the percentage discount, per purchased obligation. Final tuition cannot fall below zero.",
+        "Full cohort price for one selected purchase unit. Enter 5 for €5 per lesson, 20 for €20 per hour, or 100 for a €100 package/month/course purchase. Explicit 0 is free tuition; a missing price is not the same as free.",
+      discountedAmount:
+        "The exact price this student pays per purchase unit, from zero to the full cohort price. Leave blank to use the full price. The discount percentage is calculated automatically and rounded to the nearest whole number; it cannot be entered.",
     },
     notes: [
       "Priority: student + subject override, then student override, then subject override, then cohort default. Effective dates select the applicable version. Funded, started, delivered or invoiced purchases retain agreed prices. A new monthly rate partway through a started month applies to later periods; adjust the current month explicitly. Changing purchase models requires conversion when obligations already exist.",
@@ -712,7 +710,7 @@ export const handbookArticles: GuideArticle[] = [
           "Open Cohorts and choose New cohort. In Details, enter the name, choose the course language, then set the beginning date, optional regular ending date, timezone, level and color. Language has no default and must be selected explicitly. It appears in course progress and prefills certificate issuance. Choose whether the course finishes by date, number of lessons or teaching minutes, and enter a positive target for either teaching target. An ending date limits the available timetable even with a target. Set the teacher-pay policy for excused students. Past beginning dates and lessons earlier today are included in historical review. Closed financial periods remain protected. Choose whether to activate the cohort after creation or keep it as a draft.",
           "In Timetables, add each distinct subject/time/teacher pattern. Choose weekdays, local time, duration, teachers and repeat interval. Add timetable creates another pattern. Every timetable inherits the cohort timezone. Open Different dates to override only the timetable’s dates.",
           "In Students, search and add existing students. To create an account here, choose Create new student, enter the name, email and a password of at least 8 characters, then Create account & add. Share login details separately. New accounts are saved immediately and remain in the directory even if setup is cancelled. Leave joining dates blank to use the cohort beginning date, or set a late join explicitly.",
-          "In Payments, enter shared tuition, its currency and purchase model. Leave each student price blank to use shared tuition; enter 0 explicitly for a free student. Set any student discounts and payments already received, including payment dates and receipt references. This records receipts for external payments and does not collect money. Set teacher rates per hour or per lesson in the same step.",
+          "In Payments, enter shared tuition, its currency and purchase model. Leave each student price blank to use shared tuition; enter 0 explicitly for a free student. Enter discounted student prices and payments already received, including payment dates and receipt references. This records receipts for external payments and does not collect money. Set teacher rates per hour or per lesson in the same step.",
           "In Review, inspect the teaching plan, student joining dates, generated lessons, outstanding amounts, credit and teacher rates. Resolve errors and review any conflict or missing-rate warnings. Edit links return to the relevant step while retaining entered values. Create & activate saves the plan, enrollment, tuition, receipts and rates together. Create draft keeps the saved teaching plan unpublished for further setup.",
         ],
       },

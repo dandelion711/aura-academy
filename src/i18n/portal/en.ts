@@ -1,4 +1,15 @@
 const messages = {
+  "Your tuition price": "Your tuition price",
+  "Your price": "Your price",
+  "{value0}% discount": "{value0}% discount",
+  "Less than 1% discount": "Less than 1% discount",
+  "You save {value0}": "You save {value0}",
+  "per lesson": "per lesson",
+  "per hour": "per hour",
+  "per month": "per month",
+  "per course": "per course",
+  "per package · {value0} lessons": "per package · {value0} lessons",
+
   "Please evaluate your teacher": "Please evaluate your teacher",
   "Complete evaluation to view result": "Complete evaluation to view result",
   "{course} · {exam}. Complete the teacher evaluation to view your result.":
