@@ -25,6 +25,7 @@ import {
   type AttendanceMark,
 } from "@/lib/course-platform/attendance-save-queue";
 import { CoursePlatform } from "./CoursePlatform";
+import { StudentLoginLinkDialog } from "./StudentLoginLinkDialog";
 import { CohortSetup } from "./CohortSetup";
 import { emptyState, execute, preview } from "@/lib/course-platform/domain";
 import { browserTimezone } from "@/lib/course-platform/timezones";
@@ -1093,6 +1094,7 @@ function StudentsView({
                       </td>
                       <td className="py-4 text-right">
                         <div className="flex items-center justify-end gap-1">
+                          {role === "admin" && <StudentLoginLinkDialog student={student} />}
                           {role === "admin" && (
                             <AccountStatusButton
                               active={student.status === "active"}
@@ -1661,9 +1663,9 @@ export function StaffPortal() {
   const [selectedClassId, setSelectedClassId] = useState(() => (demoMode ? demoClasses[0].id : ""));
   const [classTab, setClassTab] = useState("overview");
   const [demoCohortSetup, setDemoCohortSetup] = useState(false);
+  const [demoCohortEditing, setDemoCohortEditing] = useState(false);
   const attendanceBatchSaveRef = useRef<(marks: AttendanceMark[]) => Promise<void>>(async () => {});
   const [enqueueAttendance] = useState(() =>
-  const [demoCohortEditing, setDemoCohortEditing] = useState(false);
     createAttendanceSaveQueue((marks) => attendanceBatchSaveRef.current(marks)),
   );
   useEffect(() => {
@@ -1749,9 +1751,9 @@ export function StaffPortal() {
             { id: "students", label: tr("Students"), icon: Users },
             { id: "teachers", label: tr("Teachers"), icon: ShieldCheck },
             ...baseNav.slice(2),
+            { id: "cohorts", label: tr("Cohort management"), icon: Settings2 },
           ]
         : baseNav,
-            { id: "cohorts", label: tr("Cohort management"), icon: Settings2 },
     [role, tr],
   );
   const visibleClasses = useMemo(() => {

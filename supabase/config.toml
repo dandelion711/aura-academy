@@ -1,6 +1,11 @@
 [functions.manage-user]
 verify_jwt = true
 
+# Creation/revocation validate Auth getUser and active admin role. Public
+# inspection/redemption require the unguessable one-time student token.
+[functions.student-login-link]
+verify_jwt = false
+
 
 [functions.course-platform]
 verify_jwt = true

@@ -5,6 +5,7 @@ import { demoUsers, type PortalUser, type UserRole } from "@/lib/portal-data";
 import { isSupabaseConfigured, PREVIEW_SESSION_KEY, supabase } from "@/lib/supabase";
 import { disablePush } from "@/lib/web-push";
 import { normalizeProfileInput } from "@/lib/profile";
+import { redeemLoginLink } from "@/lib/login-links";
 
 type AuthContextValue = {
   user: PortalUser | null;
@@ -15,6 +16,7 @@ type AuthContextValue = {
   retryProfile: () => Promise<void>;
   supabaseConfigured: boolean;
   signIn: (email: string, password: string) => Promise<PortalUser>;
+  signInWithLink: (token: string) => Promise<PortalUser>;
   signInPreview: (role: UserRole) => Promise<PortalUser>;
   updateProfile: (input: { name: string; birthDate: string }) => Promise<void>;
   changeCredentials: (input: {
@@ -133,6 +135,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return authSession.signIn(email, password);
   };
 
+  const signInWithLink = async (token: string) => {
+    if (!supabase) throw new Error("Sign-in links are unavailable.");
+    const client = supabase;
+    localStorage.removeItem(PREVIEW_SESSION_KEY);
+    setDemoMode(false);
+    return authSession.signInWith(async () => {
+      const tokens = await redeemLoginLink(token);
+      const { data, error } = await client.auth.setSession(tokens);
+      if (error || !data.session)
+        throw new Error(
+          "Unable to save your sign-in. Use your email and password or request a new link.",
+        );
+      return data.session;
+    });
+  };
+
   const signInPreview = async (role: UserRole) => {
     await disablePush().catch(() => {});
     localStorage.setItem(PREVIEW_SESSION_KEY, role);
@@ -222,6 +240,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         retryProfile: authSession.retry,
         supabaseConfigured: isSupabaseConfigured,
         signIn,
+        signInWithLink,
         signInPreview,
         changeCredentials,
         updateProfile,

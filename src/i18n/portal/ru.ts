@@ -1,7 +1,9 @@
 import type { PortalCatalog } from "../portal-messages.ts";
+import { loginLinkRussian } from "./login-links.ts";
 const messages = {
   "This time overlaps another lesson for the cohort, teacher, or room":
     "В это время у группы или преподавателя уже есть другое занятие либо аудитория занята",
+  ...loginLinkRussian,
   "Start time": "Время начала",
   "Change lesson": "Изменить занятие",
   "Change a lesson": "Изменить занятие",

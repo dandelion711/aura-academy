@@ -1,0 +1,117 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { detectInAppBrowser, externalBrowserUrl } from "./in-app-browser.ts";
+const link = `https://school.example/sign-in#token=${"a".repeat(43)}`;
+const iphone = (version: number, extra = "") =>
+  `Mozilla/5.0 (iPhone; CPU iPhone OS ${version}_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 ${extra}`;
+test("older iOS and unknown versions receive manual Safari toolbar guidance", () => {
+  for (const ua of [iphone(15), iphone(16), "iPhone AppleWebKit Mobile"]) {
+    const context = detectInAppBrowser({ userAgent: ua });
+    assert.equal(context.isInApp, true);
+    assert.equal(context.guidance, "safari-toolbar");
+    assert.equal(externalBrowserUrl(link, context), null);
+  }
+});
+test("iOS 17, 18 and 26 offer a best-effort Safari scheme preserving the unused token", () => {
+  for (const version of [17, 18, 26]) {
+    const context = detectInAppBrowser({ userAgent: iphone(version, "Instagram 350.0") });
+    assert.equal(context.appKey, "instagram");
+    assert.equal(context.guidance, "app-menu");
+    assert.equal(externalBrowserUrl(link, context), link.replace("https:", "x-safari-https:"));
+  }
+});
+test("named social and messaging apps are detected before browser tokens", () => {
+  for (const extra of [
+    "Instagram",
+    "FBAV/400.0",
+    "MicroMessenger/8.0",
+    "Line/15.0",
+    "musical_ly",
+    "Snapchat/14.0",
+    "LinkedInApp",
+    "Reddit/2026.1",
+    "WAiOS/2.0",
+    "Barcelona/300.0",
+  ]) {
+    assert.equal(
+      detectInAppBrowser({ userAgent: iphone(18, `Safari/604.1 ${extra}`) }).isInApp,
+      true,
+      extra,
+    );
+  }
+});
+test("standalone Safari, Chrome, Firefox and Edge do not show an exit gate", () => {
+  for (const extra of [
+    "Version/18.0 Safari/604.1",
+    "CriOS/140.0",
+    "FxiOS/140.0",
+    "EdgiOS/140.0",
+    "Brave/1.0",
+  ]) {
+    assert.equal(detectInAppBrowser({ userAgent: iphone(18, extra) }).isInApp, false, extra);
+  }
+  assert.equal(
+    detectInAppBrowser({ userAgent: "Mozilla/5.0 (Android 15) Chrome/140.0 Safari/537.36" })
+      .isInApp,
+    false,
+  );
+  assert.equal(
+    detectInAppBrowser({
+      userAgent: "Mozilla/5.0 Macintosh Version/18.0 Safari/605.1",
+      platform: "MacIntel",
+    }).isInApp,
+    false,
+  );
+});
+test("iPad desktop user agents and installed apps are handled without blocking sign-in", () => {
+  const context = detectInAppBrowser({
+    userAgent: "Mozilla/5.0 Macintosh AppleWebKit/605.1 Version/18.0 Mobile",
+    platform: "MacIntel",
+    touchPoints: 5,
+  });
+  assert.equal(context.platform, "ios");
+  assert.equal(context.iosMajor, 18);
+  assert.equal(context.isInApp, true);
+  assert.equal(detectInAppBrowser({ userAgent: iphone(18), standalone: true }).isInApp, false);
+});
+test("Android WebViews use a browser intent with token and fallback preserved", () => {
+  const context = detectInAppBrowser({
+    userAgent:
+      "Mozilla/5.0 (Linux; Android 15; Pixel 9; wv) AppleWebKit/537.36 Chrome/140.0 Mobile Safari/537.36",
+  });
+  assert.equal(context.isInApp, true);
+  assert.equal(context.platform, "android");
+  const url = externalBrowserUrl(link, context)!;
+  assert.ok(url.startsWith("intent://school.example/sign-in#token="));
+  assert.ok(url.includes(`S.browser_fallback_url=${encodeURIComponent(link)}`));
+  assert.ok(!url.includes("package="), "The Android request does not hardcode Chrome");
+});
+test("Telegram's client bridge is detected even with a Safari user agent", () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: { TelegramWebviewProxy: {} },
+  });
+  try {
+    const context = detectInAppBrowser({ userAgent: iphone(18, "Version/18.0 Safari/604.1") });
+    assert.equal(context.isInApp, true);
+    assert.equal(context.appKey, "telegram");
+    assert.equal(context.guidance, "app-menu");
+  } finally {
+    if (original) Object.defineProperty(globalThis, "window", original);
+    else Reflect.deleteProperty(globalThis, "window");
+  }
+});
+test("unsupported and unsafe escape URLs stay manual or are rejected", () => {
+  assert.equal(
+    externalBrowserUrl(
+      "http://school.example/sign-in",
+      detectInAppBrowser({ userAgent: iphone(18) }),
+    ),
+    null,
+  );
+  assert.equal(externalBrowserUrl(link, detectInAppBrowser({ userAgent: "unknown" })), null);
+  for (const url of ["javascript:alert(1)", "https://user:password@school.example/sign-in"]) {
+    assert.throws(() => externalBrowserUrl(url, detectInAppBrowser({ userAgent: iphone(18) })));
+  }
+});

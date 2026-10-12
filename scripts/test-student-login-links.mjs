@@ -1,0 +1,505 @@
+// Real page + Edge handler + PostgreSQL link gate; Supabase Auth sessions and all
+// unrelated portal data are synthetic. No live account, email or backend writes.
+import assert from "node:assert/strict";
+import { readFileSync, mkdirSync, readdirSync } from "node:fs";
+import { createRequire } from "node:module";
+import { PGlite } from "@electric-sql/pglite";
+import {
+  createLoginLinkHandler,
+  hashToken,
+  LinkFailure,
+} from "../supabase/functions/student-login-link/handler.ts";
+import { emptyState } from "../src/lib/course-platform/domain.ts";
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.AURA_PLAYWRIGHT_PATH || "playwright");
+const backend = readFileSync(".env.local", "utf8").match(
+  /^VITE_SUPABASE_URL=["']?([^"'\n]+)/m,
+)?.[1];
+assert.ok(backend);
+const origin = process.env.AURA_TEST_URL || "http://127.0.0.1:8080";
+const output = process.env.AURA_TEST_OUTPUT || "/tmp/aura-student-login-links";
+mkdirSync(output, { recursive: true });
+const admin = {
+  id: "aa110000-0000-4000-8000-000000000001",
+  role: "admin",
+  full_name: "Link Test Admin",
+  email: "admin@example.invalid",
+  status: "active",
+  birth_date: null,
+};
+const student = {
+  id: "aa110000-0000-4000-8000-000000000002",
+  role: "student",
+  full_name: "Link Test Student",
+  email: "student@example.invalid",
+  status: "active",
+  birth_date: null,
+  class_enrollments: [],
+  billing_accounts: null,
+  cohort_student_billing: [],
+};
+const profiles = [admin, student];
+function sessionFor(profile) {
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const user = {
+    id: profile.id,
+    email: profile.email,
+    aud: "authenticated",
+    role: "authenticated",
+    app_metadata: {},
+    user_metadata: {},
+    created_at: new Date().toISOString(),
+  };
+  const jwt =
+    [
+      { alg: "HS256", typ: "JWT" },
+      { sub: user.id, aud: "authenticated", role: "authenticated", exp },
+    ]
+      .map((v) => Buffer.from(JSON.stringify(v)).toString("base64url"))
+      .join(".") + ".test";
+  return {
+    access_token: jwt,
+    refresh_token: `synthetic-${profile.role}`,
+    expires_at: exp,
+    expires_in: 3600,
+    token_type: "bearer",
+    user,
+  };
+}
+const adminSession = sessionFor(admin),
+  studentSession = sessionFor(student);
+const db = new PGlite();
+await db.exec(
+  "create role anon; create role authenticated; create role service_role bypassrls; create schema private; create table public.profiles(id uuid primary key,role text,status text,full_name text);",
+);
+const migration = readdirSync("supabase/migrations").find((name) =>
+  name.endsWith("_student_login_links.sql"),
+);
+assert.ok(migration);
+await db.exec(readFileSync(`supabase/migrations/${migration}`, "utf8"));
+const greetingMigration = readdirSync("supabase/migrations").find((name) => name.endsWith("_student_login_link_greeting.sql"));
+assert.ok(greetingMigration);
+await db.exec(readFileSync(`supabase/migrations/${greetingMigration}`, "utf8"));
+for (const profile of profiles)
+  await db.query("insert into profiles values($1,$2,$3,$4)", [
+    profile.id,
+    profile.role,
+    profile.status,
+    profile.full_name,
+  ]);
+async function rpc(name, args) {
+  try {
+    return (
+      await db.query(
+        `select public.${name}(${args.map((_, i) => `$${i + 1}`).join(",")}) as result`,
+        args,
+      )
+    ).rows[0].result;
+  } catch (error) {
+    throw new LinkFailure(error.message, error.message === "admin_required" ? 403 : 409);
+  }
+}
+let redeems = 0,
+  issued = 0;
+const handler = createLoginLinkHandler({
+  authenticate: async (header) =>
+    header === `Bearer ${adminSession.access_token}` ? admin.id : null,
+  issue: async (actor, target, hash) => {
+    issued++;
+    return rpc("issue_student_login_link", [actor, target, hash]);
+  },
+  inspect: (hash) => rpc("inspect_student_login_link", [hash]),
+  consume: (hash) => rpc("consume_student_login_link", [hash]),
+  revoke: (actor, id) => rpc("revoke_student_login_link", [actor, id]),
+  session: async (id) => {
+    assert.equal(id, student.id);
+    redeems++;
+    return {
+      access_token: studentSession.access_token,
+      refresh_token: studentSession.refresh_token,
+    };
+  },
+});
+const errors = [];
+async function intercept(context) {
+  await context.routeWebSocket("**", (socket) => socket.close());
+  await context.route(`${backend}/**`, async (route) => {
+    const req = route.request(),
+      url = new URL(req.url());
+    const send = (data, status = 200) =>
+      route.fulfill({
+        status,
+        contentType: "application/json",
+        headers: { "access-control-allow-origin": "*" },
+        body: JSON.stringify(data),
+      });
+    if (req.method() === "OPTIONS") return send({});
+    if (url.pathname === "/functions/v1/student-login-link") {
+      const response = await handler(
+        new Request(req.url(), {
+          method: req.method(),
+          headers: req.headers(),
+          body: req.postData(),
+        }),
+      );
+      return route.fulfill({
+        status: response.status,
+        headers: Object.fromEntries(response.headers),
+        body: await response.text(),
+      });
+    }
+    const profile =
+      req.headers().authorization === `Bearer ${adminSession.access_token}` ? admin : student;
+    if (url.pathname === "/auth/v1/user") return send(sessionFor(profile).user);
+    if (url.pathname === "/auth/v1/token")
+      return send(profile === admin ? adminSession : studentSession);
+    if (url.pathname === "/rest/v1/profiles") {
+      if (url.searchParams.has("id")) return send(profile);
+      return send(profiles.filter((p) => `eq.${p.role}` === url.searchParams.get("role")));
+    }
+    if (url.pathname.includes("/functions/v1/course-platform"))
+      return send({
+        state: emptyState(),
+        balances: [],
+        now: new Date().toISOString(),
+        identities: {},
+        people: profiles.map((p) => ({ id: p.id, name: p.full_name, role: p.role })),
+        meetingUrls: {},
+      });
+    if (url.pathname === "/rest/v1/rpc/certificate_directory")
+      return send({ courses: [], people: profiles, enrollments: [] });
+    return send([]);
+  });
+}
+const browser = await chromium.launch({
+  executablePath:
+    process.env.AURA_CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  headless: true,
+});
+try {
+  const adminContext = await browser.newContext({
+    viewport: { width: 1440, height: 1000 },
+    permissions: ["clipboard-read", "clipboard-write"],
+  });
+  await intercept(adminContext);
+  const key = `sb-${new URL(backend).hostname.split(".")[0]}-auth-token`;
+  await adminContext.addInitScript(
+    ({ key, session }) => localStorage.setItem(key, JSON.stringify(session)),
+    { key, session: adminSession },
+  );
+  const page = await adminContext.newPage();
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(`${origin}/portal?view=students`);
+  await page
+    .getByRole("button", { name: "Create sign-in link for Link Test Student", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Create sign-in link", exact: true }).click();
+  const linkField = dialog.getByLabel("Sign-in link", { exact: true });
+  await linkField.waitFor();
+  const link = await linkField.inputValue();
+  assert.ok(link.startsWith(`${origin}/sign-in#token=`));
+  await dialog.getByText("One use · Valid for 7 days", { exact: true }).waitFor();
+  await dialog.getByRole("button", { name: "Copy sign-in link", exact: true }).click();
+  await dialog.getByRole("status").waitFor();
+  await page.waitForFunction(
+    () =>
+      !document.querySelector(".ui-modal[data-resizing]") &&
+      Array.from(document.querySelectorAll("[data-created-link]")).every(
+        (element) => getComputedStyle(element).opacity === "1",
+      ),
+  );
+  await page.screenshot({ path: `${output}/admin-link.png`, fullPage: true });
+  assert.equal(issued, 1);
+
+  const phone = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    userAgent:
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148",
+    permissions: ["clipboard-read", "clipboard-write"],
+  });
+  await intercept(phone);
+  const mobile = await phone.newPage();
+  mobile.on("pageerror", (error) => errors.push(error.message));
+  await mobile.goto(link);
+  await mobile.getByRole("button", { name: "Continue here", exact: true }).waitFor();
+  assert.equal(redeems, 0, "Opening and checking the link never consumes it");
+  await mobile
+    .getByText("Tap the Safari icon in the app's browser toolbar.", { exact: true })
+    .waitFor();
+  assert.equal(
+    await mobile.getByRole("button", { name: "Copy link instead", exact: true }).isVisible(),
+    false,
+    "Copy fallback stays hidden initially",
+  );
+  await mobile.getByText("Can't open it?", { exact: true }).click();
+  await mobile.getByRole("button", { name: "Copy link instead", exact: true }).click();
+  await mobile.getByRole("status").waitFor();
+  await mobile.waitForFunction(() =>
+    Array.from(
+      document.querySelectorAll("[data-link-entrance],[data-link-state],[data-browser-guide]"),
+    ).every((element) => getComputedStyle(element).opacity === "1"),
+  );
+  assert.equal(redeems, 0, "Browser help leaves the token unused");
+  await mobile.screenshot({ path: `${output}/mobile-browser-help.png`, fullPage: true });
+  assert.equal(
+    await mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    true,
+  );
+  await mobile.getByRole("button", { name: "Continue here", exact: true }).click();
+  await mobile.waitForURL(`${origin}/portal`).catch(async (error) => {
+    console.error(
+      "Sign-in diagnostic",
+      mobile.url(),
+      await mobile.locator("body").innerText(),
+      "Redemptions",
+      redeems,
+    );
+    await mobile.screenshot({ path: `${output}/sign-in-failure.png`, fullPage: true });
+    throw error;
+  });
+  await mobile
+    .getByText("Link Test Student", { exact: true })
+    .first()
+    .waitFor({ state: "attached" })
+    .catch(async (error) => {
+      console.error("Portal diagnostic", mobile.url(), await mobile.locator("body").innerText());
+      await mobile.screenshot({ path: `${output}/portal-failure.png`, fullPage: true });
+      throw error;
+    });
+  assert.equal(redeems, 1);
+  assert.equal(new URL(mobile.url()).hash, "");
+  await mobile.reload();
+  await mobile
+    .getByText("Link Test Student", { exact: true })
+    .first()
+    .waitFor({ state: "attached" });
+  assert.equal(redeems, 1, "Reload restores the saved session without reusing the link");
+  const saved = await phone.storageState();
+  await phone.close();
+  const reopened = await browser.newContext({ storageState: saved });
+  await intercept(reopened);
+  const returned = await reopened.newPage();
+  await returned.goto(`${origin}/portal`);
+  await returned.getByText("Link Test Student", { exact: true }).first().waitFor();
+  await reopened.close();
+
+  const anonymous = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    reducedMotion: "reduce",
+  });
+  await intercept(anonymous);
+  const used = await anonymous.newPage();
+  used.on("pageerror", (error) => errors.push(error.message));
+  await used.goto(link);
+  await used
+    .getByRole("heading", { name: "This link has already been used.", exact: true })
+    .waitFor();
+  await used
+    .getByText(
+      "Request another link from an administrator, or sign in with your email and password.",
+      { exact: true },
+    )
+    .waitFor();
+  assert.equal(
+    await used.getByRole("button", { name: "Sign in as Link Test Student", exact: true }).count(),
+    0,
+  );
+  await used.screenshot({ path: `${output}/used-link-mobile.png`, fullPage: true });
+
+  await dialog.getByRole("button", { name: "Create replacement link", exact: true }).click();
+  await page.waitForFunction(
+    (old) => document.querySelector('input[id^="student-link-"]')?.value !== old,
+    link,
+  );
+  const replacement = await linkField.inputValue();
+  const replacementToken = new URLSearchParams(new URL(replacement).hash.slice(1)).get("token");
+  await db.query(
+    "update private.student_login_links set created_at=now()-interval '8 days',expires_at=now()-interval '1 day' where token_hash=$1",
+    [await hashToken(replacementToken)],
+  );
+  await used.goto(replacement);
+  await used.getByRole("heading", { name: "This link has expired.", exact: true }).waitFor();
+  await used.getByRole("link", { name: "Sign in with email and password", exact: true }).click();
+  await used.getByLabel("Password", { exact: true }).waitFor();
+  await used.waitForFunction(
+    () => document.querySelector('button[type="submit"]')?.disabled === false,
+  );
+  await used.getByLabel("Email address", { exact: true }).fill(student.email);
+  await used.getByLabel("Password", { exact: true }).fill("synthetic-password");
+  await used.getByRole("button", { name: "Sign in", exact: true }).click();
+  await used.waitForURL(`${origin}/portal`);
+  await used.getByText("Link Test Student", { exact: true }).first().waitFor({ state: "attached" });
+  await dialog.getByRole("button", { name: "Create replacement link", exact: true }).click();
+  await page.waitForFunction(
+    (old) => document.querySelector('input[id^="student-link-"]')?.value !== old,
+    replacement,
+  );
+  const revoked = await linkField.inputValue();
+  await dialog.getByRole("button", { name: "Revoke link", exact: true }).click();
+  await dialog.getByRole("button", { name: "Create sign-in link", exact: true }).waitFor();
+  await used.goto(revoked);
+  await used
+    .getByRole("heading", { name: "This link has been replaced or revoked.", exact: true })
+    .waitFor();
+  const russianContext = await browser.newContext({
+    viewport: { width: 360, height: 800 },
+    reducedMotion: "reduce",
+    locale: "ru-RU",
+  });
+  await intercept(russianContext);
+  await russianContext.addInitScript(() => localStorage.setItem("gou-locale", "ru"));
+  const russianLink = await (
+    await handler(
+      new Request(`${backend}/functions/v1/student-login-link`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${adminSession.access_token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ action: "create", studentId: student.id }),
+      }),
+    )
+  ).json();
+  const russian = await russianContext.newPage();
+  russian.on("pageerror", (error) => errors.push(error.message));
+  await russian.goto(`${origin}/sign-in#token=${russianLink.token}`);
+  await russian.getByRole("button", { name: "Войти как Link Test Student", exact: true }).waitFor();
+  await russian.getByRole("heading", { name: "Добро пожаловать в Aura", exact: true }).waitFor();
+  await russian.getByText("Здравствуйте, Link Test Student", { exact: true }).waitFor();
+  assert.equal(
+    await russian.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    true,
+  );
+  assert.equal(
+    await russian
+      .locator("[data-link-state]")
+      .evaluate((element) => getComputedStyle(element).transform),
+    "none",
+  );
+  await russian.screenshot({ path: `${output}/russian-mobile.png`, fullPage: true });
+  await russianContext.close();
+  // HTTPS proxy keeps all page assets local while exercising the Safari scheme
+  // UI. Native handoff itself still requires real iOS/Android devices.
+  const previewOrigin = "https://aura.browser-test.invalid";
+  for (const scenario of [
+    {
+      name: "ios16",
+      ua: "Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148",
+      primary: null,
+      toolbar: true,
+    },
+    {
+      name: "ios17",
+      ua: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Instagram 350",
+      primary: "Open Safari",
+    },
+    {
+      name: "ios26",
+      ua: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Instagram 350",
+      primary: "Open Safari",
+    },
+    {
+      name: "android",
+      ua: "Mozilla/5.0 (Linux; Android 15; Pixel 9; wv) AppleWebKit/537.36 Chrome/140.0 Mobile Safari/537.36 FBAV/400.0",
+      primary: "Open browser",
+    },
+    {
+      name: "safari",
+      ua: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+      normal: true,
+    },
+    {
+      name: "ios-chrome",
+      ua: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/140.0.0.0 Mobile/15E148 Safari/604.1",
+      normal: true,
+    },
+    {
+      name: "android-chrome",
+      ua: "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/140.0 Mobile Safari/537.36",
+      normal: true,
+    },
+  ]) {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+      userAgent: scenario.ua,
+      reducedMotion: "reduce",
+    });
+    await intercept(context);
+    await context.route(`${previewOrigin}/**`, async (route) => {
+      const path = new URL(route.request().url());
+      await route.fulfill({
+        response: await route.fetch({ url: `${origin}${path.pathname}${path.search}` }),
+      });
+    });
+    const preview = await context.newPage();
+    preview.on("pageerror", (error) => errors.push(error.message));
+    await preview.goto(`${previewOrigin}/sign-in#token=${russianLink.token}`);
+    if (scenario.normal) {
+      await preview.getByRole("button", { name: "Sign in as Link Test Student", exact: true }).waitFor();
+      await preview.getByRole("heading", { name: "Welcome to Aura", exact: true }).waitFor();
+      await preview.getByText("Hi, Link Test Student", { exact: true }).waitFor();
+      assert.equal(await preview.locator("[data-browser-exit-guide]").count(), 0);
+      await preview.getByRole("img", { name: "Aura", exact: true }).waitFor({ state: "visible" });
+      await preview.screenshot({ path: `${output}/browser-guide-${scenario.name}.png`, fullPage: true });
+    } else {
+      await preview.getByRole("button", { name: "Continue here", exact: true }).waitFor();
+      if (scenario.primary) {
+        const primary = preview.getByRole("button", { name: scenario.primary, exact: true });
+        await primary.waitFor();
+        assert.ok(
+          (await primary.boundingBox()).y <
+            (
+              await preview
+                .getByRole("button", { name: "Continue here", exact: true })
+                .boundingBox()
+            ).y,
+        );
+        assert.equal(
+          await preview.getByRole("button", { name: "Copy link instead", exact: true }).count(),
+          0,
+        );
+      } else {
+        assert.equal(
+          await preview.getByRole("button", { name: "Open Safari", exact: true }).count(),
+          0,
+        );
+        await preview
+          .getByText("Tap the Safari icon in the app's browser toolbar.", { exact: true })
+          .waitFor();
+      }
+      await preview.waitForFunction(() =>
+        Array.from(document.images)
+          .filter((image) => image.getClientRects().length > 0)
+          .every((image) => image.complete && image.naturalWidth > 0),
+      );
+      await preview.getByRole("img", { name: "Aura", exact: true }).waitFor({ state: "visible" });
+      await preview.screenshot({
+        path: `${output}/browser-guide-${scenario.name}.png`,
+        fullPage: true,
+      });
+    }
+    assert.equal(redeems, 1, "Escape guidance never redeems the token");
+    assert.equal(
+      await preview.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      true,
+    );
+    await context.close();
+  }
+  assert.deepEqual(errors, []);
+  assert.equal(redeems, 1);
+  console.log(
+    "PASS: admin creation/copy/replacement/revocation, non-consuming mobile browser help, real SQL redemption/replay/expiry, password fallback, saved session reload/reopening, reduced motion and mobile width",
+  );
+  await anonymous.close();
+  await adminContext.close();
+} catch (error) {
+  console.error("Browser errors:", errors);
+  throw error;
+} finally {
+  await browser.close();
+  await db.close();
+}

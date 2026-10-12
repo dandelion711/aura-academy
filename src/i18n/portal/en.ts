@@ -1,6 +1,8 @@
+import { loginLinkEnglish } from "./login-links.ts";
 const messages = {
   "This time overlaps another lesson for the cohort, teacher, or room":
     "This time overlaps another lesson for the cohort, teacher, or room",
+  ...loginLinkEnglish,
   "Start time": "Start time",
   "Change lesson": "Change lesson",
   "Change a lesson": "Change a lesson",

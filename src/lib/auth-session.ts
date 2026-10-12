@@ -111,6 +111,27 @@ export function createAuthSession(options: {
     return promise;
   }
 
+  async function signInWith(authenticate: () => Promise<Session>) {
+    clear();
+    const request = revision;
+    manualSignIn = true;
+    publish({ ...initialAuthState });
+    try {
+      const next = await authenticate();
+      if (!active || request !== revision) throw new Error("Sign-in was cancelled.");
+      manualSignIn = false;
+      const user = await load(next);
+      if (!user) throw new Error(state.error ?? "Sign-in was cancelled.");
+      return user;
+    } catch (error) {
+      if (active && request === revision) {
+        manualSignIn = false;
+        publish({ user: null, loading: false, error: null, canRetry: false });
+      }
+      throw error;
+    }
+  }
+
   return {
     activate(previewUser: PortalUser | null) {
       active = true;
@@ -152,26 +173,9 @@ export function createAuthSession(options: {
       }
       void load(next);
     },
-    async signIn(email: string, password: string) {
-      clear();
-      const request = revision;
-      manualSignIn = true;
-      publish({ ...initialAuthState });
-      try {
-        const next = await options.authenticate(email, password);
-        if (!active || request !== revision) throw new Error("Sign-in was cancelled.");
-        manualSignIn = false;
-        const user = await load(next);
-        if (!user) throw new Error(state.error ?? "Sign-in was cancelled.");
-        return user;
-      } catch (error) {
-        if (active && request === revision) {
-          manualSignIn = false;
-          publish({ user: null, loading: false, error: null, canRetry: false });
-        }
-        throw error;
-      }
-    },
+    signInWith,
+    signIn: (email: string, password: string) =>
+      signInWith(() => options.authenticate(email, password)),
     async retry() {
       if (active && session && state.canRetry) await load(session);
     },
