@@ -18,7 +18,9 @@ import {
 import {
   browserHandoffUrl,
   detectInAppBrowser,
+  externalBrowserUrl,
   isBrowserHandoff,
+  launchExternalBrowser,
   type InAppBrowserContext,
 } from "@/lib/in-app-browser";
 import auraUniversityLogo from "@/assets/aura-university-logo.png";
@@ -103,6 +105,56 @@ export function StudentLinkPage({ browserDestination = false }: { browserDestina
       active = false;
     };
   }, [checkRevision]);
+
+  useEffect(() => {
+    if (browserDestination || !browser?.isInApp || !token || busy || submitted || forcedGuide)
+      return;
+
+    const destination = browserHandoffUrl(loginLinkUrl(window.location.origin, token));
+    const fallback = () => {
+      if (
+        document.visibilityState === "hidden" ||
+        readLoginLinkToken(window.location.hash) !== token
+      )
+        return;
+      void navigate({
+        to: "/sign-in/browser",
+        hash: new URL(destination).hash.slice(1),
+        replace: true,
+      });
+    };
+    // Native schemes can fail silently. A page that stays visible receives
+    // manual help; a successful handoff keeps the source idle while hidden.
+    let fallbackDelay = 1200;
+    if (!isBrowserHandoff(window.location.hash)) {
+      const source = new URL(destination);
+      source.pathname = window.location.pathname;
+      window.history.replaceState(window.history.state, "", source.toString());
+      setHandoff(true);
+      const launch = externalBrowserUrl(destination, browser);
+      if (launch) {
+        try {
+          launchExternalBrowser(launch);
+        } catch {
+          fallbackDelay = 0;
+        }
+      } else {
+        fallbackDelay = 0;
+      }
+    } else {
+      // Reloading a blocked attempt must never launch the native scheme again.
+      fallbackDelay = 0;
+    }
+    const timer = window.setTimeout(fallback, fallbackDelay);
+    const resume = () => {
+      if (document.visibilityState === "visible") fallback();
+    };
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", resume);
+    };
+  }, [browserDestination, browser, token, busy, submitted, forcedGuide, navigate]);
 
   useEffect(() => {
     if (submitted && !loading && user) void navigate({ to: "/portal" });
@@ -284,6 +336,7 @@ export function StudentLinkPage({ browserDestination = false }: { browserDestina
                 <div key={`browser-${checkRevision}`} data-link-state>
                   <InAppBrowserGuide
                     context={browser}
+                    displayName={displayName}
                     url={browserHandoffUrl(loginLinkUrl(window.location.origin, token))}
                     busy={busy || loading || canRetryProfile}
                     manualFallback={handoff || browserDestination}

@@ -1,5 +1,42 @@
 export const loginLinkEnglish = {
+  "Have you shared the students’ login details?": "Have you shared the students’ login details?",
+  "Before creating the cohort, send each new student their email, password and one-time sign-in link. You can copy the details below.":
+    "Before creating the cohort, send each new student their email, password and one-time sign-in link. You can copy the details below.",
+  "I have shared the login details with all students who need them.":
+    "I have shared the login details with all students who need them.",
+  "Back to review": "Back to review",
+  "Confirm & create cohort": "Confirm & create cohort",
+  "Confirm & create draft": "Confirm & create draft",
+  "Preparing sign-in link…": "Preparing sign-in link…",
+  "Could not prepare the sign-in link. Try again. The student account is already saved.":
+    "Could not prepare the sign-in link. Try again. The student account is already saved.",
+  "This student already has an account. Their existing password cannot be shown; you can share a one-time sign-in link.":
+    "This student already has an account. Their existing password cannot be shown; you can share a one-time sign-in link.",
+  "Show password": "Show password",
+  "Hide password": "Hide password",
+  "Generate another password": "Generate another password",
+  "A strong password is generated for you. You can edit it; use at least 8 characters.":
+    "A strong password is generated for you. You can edit it; use at least 8 characters.",
+  "Create the account, then copy the email, password and one-time sign-in link to share privately.":
+    "Create the account, then copy the email, password and one-time sign-in link to share privately.",
+  "Share login details": "Share login details",
+  "Share login details for {value0}": "Share login details for {value0}",
+  "Student login details": "Student login details",
+  "Share these login details privately with {value0}.":
+    "Share these login details privately with {value0}.",
+  "Copy these details before leaving. The password is only shown during this account creation session.":
+    "Copy these details before leaving. The password is only shown during this account creation session.",
+  "Copy login details": "Copy login details",
+  "Login details copied": "Login details copied",
+  "Login details copied. Send them privately to the student.":
+    "Login details copied. Send them privately to the student.",
+  "Select and copy the login details below.": "Select and copy the login details below.",
+  "Login details to copy": "Login details to copy",
   "Open in your browser": "Open in your browser",
+  "Copy your sign-in link, then open Safari and paste it into the address bar.":
+    "Copy your sign-in link, then open Safari and paste it into the address bar.",
+  "Copy your sign-in link, then open your usual browser and paste it into the address bar.":
+    "Copy your sign-in link, then open your usual browser and paste it into the address bar.",
   "Keep your sign-in for next time.": "Keep your sign-in for next time.",
   "Open Safari and paste the link into the address bar.":
     "Open Safari and paste the link into the address bar.",
@@ -94,7 +131,44 @@ export const loginLinkEnglish = {
     "Unable to save your sign-in. Use your email and password or request a new link.",
 };
 export const loginLinkRussian: Record<keyof typeof loginLinkEnglish, string> = {
+  "Have you shared the students’ login details?": "Вы передали студентам данные для входа?",
+  "Before creating the cohort, send each new student their email, password and one-time sign-in link. You can copy the details below.":
+    "Перед созданием группы передайте каждому новому студенту почту, пароль и одноразовую ссылку для входа. Данные можно скопировать ниже.",
+  "I have shared the login details with all students who need them.":
+    "Я передал(а) данные для входа всем студентам, которым они нужны.",
+  "Back to review": "Вернуться к проверке",
+  "Confirm & create cohort": "Подтвердить и создать группу",
+  "Confirm & create draft": "Подтвердить и создать черновик",
+  "Preparing sign-in link…": "Подготовка ссылки для входа…",
+  "Could not prepare the sign-in link. Try again. The student account is already saved.":
+    "Не удалось подготовить ссылку для входа. Попробуйте ещё раз. Аккаунт студента уже сохранён.",
+  "This student already has an account. Their existing password cannot be shown; you can share a one-time sign-in link.":
+    "У студента уже есть аккаунт. Существующий пароль нельзя показать; можно отправить одноразовую ссылку для входа.",
+  "Show password": "Показать пароль",
+  "Hide password": "Скрыть пароль",
+  "Generate another password": "Сгенерировать другой пароль",
+  "A strong password is generated for you. You can edit it; use at least 8 characters.":
+    "Надёжный пароль создан автоматически. Его можно изменить; используйте не менее 8 символов.",
+  "Create the account, then copy the email, password and one-time sign-in link to share privately.":
+    "Создайте аккаунт, затем скопируйте почту, пароль и одноразовую ссылку для личной передачи студенту.",
+  "Share login details": "Поделиться данными для входа",
+  "Share login details for {value0}": "Поделиться данными для входа: {value0}",
+  "Student login details": "Данные для входа студента",
+  "Share these login details privately with {value0}.":
+    "Передайте эти данные для входа лично студенту {value0}.",
+  "Copy these details before leaving. The password is only shown during this account creation session.":
+    "Скопируйте данные перед выходом. Пароль отображается только во время этого сеанса создания аккаунта.",
+  "Copy login details": "Скопировать данные для входа",
+  "Login details copied": "Данные для входа скопированы",
+  "Login details copied. Send them privately to the student.":
+    "Данные для входа скопированы. Передайте их лично студенту.",
+  "Select and copy the login details below.": "Выделите и скопируйте данные для входа ниже.",
+  "Login details to copy": "Данные для входа для копирования",
   "Open in your browser": "Откройте в браузере",
+  "Copy your sign-in link, then open Safari and paste it into the address bar.":
+    "Скопируйте ссылку для входа, затем откройте Safari и вставьте её в адресную строку.",
+  "Copy your sign-in link, then open your usual browser and paste it into the address bar.":
+    "Скопируйте ссылку для входа, затем откройте привычный браузер и вставьте её в адресную строку.",
   "Keep your sign-in for next time.": "Сохраните вход на следующий раз.",
   "Open Safari and paste the link into the address bar.":
     "Откройте Safari и вставьте ссылку в адресную строку.",

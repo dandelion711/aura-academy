@@ -11,6 +11,7 @@ import {
 
 export function InAppBrowserGuide({
   context,
+  displayName,
   url,
   busy,
   manualFallback,
@@ -19,6 +20,7 @@ export function InAppBrowserGuide({
   onContinue,
 }: {
   context: InAppBrowserContext;
+  displayName: string | null;
   url: string;
   busy: boolean;
   manualFallback: boolean;
@@ -81,18 +83,23 @@ export function InAppBrowserGuide({
       >
         {safari ? <Compass className="h-8 w-8" /> : <ExternalLink className="h-7 w-7" />}
       </div>
+      {displayName && (
+        <p data-browser-guide className="mb-3 break-words text-base font-medium text-slate-600">
+          {tr("Hi, {value0}", { value0: displayName })}
+        </p>
+      )}
       <h2
         data-browser-guide
         className="font-serif text-4xl leading-tight tracking-tight text-slate-900"
       >
-        {tr("Open in your browser")}
+        {tr(manualFallback ? "Welcome to Aura" : "Open in your browser")}
       </h2>
       <p data-browser-guide className="mt-4 text-base leading-7 text-slate-600">
         {tr(
           manualFallback
             ? safari
-              ? "Open Safari and paste the link into the address bar."
-              : "Open your usual browser and paste the link into the address bar."
+              ? "Copy your sign-in link, then open Safari and paste it into the address bar."
+              : "Copy your sign-in link, then open your usual browser and paste it into the address bar."
             : "Keep your sign-in for next time.",
         )}
       </p>

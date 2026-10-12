@@ -137,7 +137,7 @@ async function fixtureLink() {
   return response.json();
 }
 const errors = [];
-async function intercept(context) {
+async function intercept(context, inspectDelay = 0) {
   await context.routeWebSocket("**", (socket) => socket.close());
   await context.route(`${backend}/**`, async (route) => {
     const req = route.request(),
@@ -151,6 +151,8 @@ async function intercept(context) {
       });
     if (req.method() === "OPTIONS") return send({});
     if (url.pathname === "/functions/v1/student-login-link") {
+      if (inspectDelay && req.postDataJSON()?.action === "inspect")
+        await new Promise((resolve) => setTimeout(resolve, inspectDelay));
       const response = await handler(
         new Request(req.url(), {
           method: req.method(),
@@ -239,18 +241,12 @@ try {
   const mobile = await phone.newPage();
   mobile.on("pageerror", (error) => errors.push(error.message));
   await mobile.goto(link);
+  await mobile.waitForURL((url) => url.pathname === "/sign-in/browser");
   await mobile.getByRole("button", { name: "Continue here", exact: true }).waitFor();
   assert.equal(redeems, 0, "Opening and checking the link never consumes it");
-  await mobile
-    .getByText("Tap the Safari icon in the app's browser toolbar.", { exact: true })
-    .waitFor();
-  assert.equal(
-    await mobile.getByRole("button", { name: "Copy link instead", exact: true }).isVisible(),
-    false,
-    "Copy fallback stays hidden initially",
-  );
-  await mobile.getByText("Can't open it?", { exact: true }).click();
-  await mobile.getByRole("button", { name: "Copy link instead", exact: true }).click();
+  await mobile.getByText("Hi, Link Test Student", { exact: true }).waitFor();
+  await mobile.getByRole("heading", { name: "Welcome to Aura", exact: true }).waitFor();
+  await mobile.getByRole("button", { name: "Copy sign-in link", exact: true }).click();
   await mobile.getByRole("status").waitFor();
   await mobile.waitForFunction(() =>
     Array.from(
@@ -410,6 +406,7 @@ try {
       name: "ios17",
       ua: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Instagram 350",
       primary: "Open Safari",
+      returnFromBrowser: true,
     },
     {
       name: "ios26",
@@ -445,7 +442,7 @@ try {
       reducedMotion: "reduce",
       permissions: ["clipboard-read", "clipboard-write"],
     });
-    await intercept(context);
+    await intercept(context, scenario.name === "ios17" ? 2000 : 0);
     await context.route(`${previewOrigin}/**`, async (route) => {
       const path = new URL(route.request().url());
       const response = await route.fetch({ url: `${origin}${path.pathname}${path.search}` });
@@ -453,8 +450,8 @@ try {
         const source = await response.text();
         const blocked = source.replace(/function launchExternalBrowser\([^)]*\)\s*\{[^}]*\}/,
           scenario.name === "android"
-            ? "function launchExternalBrowser(url) { window.__testNativeAttempt = url; throw new Error('Native navigation blocked by test app'); }"
-            : "function launchExternalBrowser(url) { window.__testNativeAttempt = url; }");
+            ? "function launchExternalBrowser(url) { window.__testNativeAttempt = url; window.__testNativeAttemptCount = (window.__testNativeAttemptCount || 0) + 1; throw new Error('Native navigation blocked by test app'); }"
+            : `function launchExternalBrowser(url) { window.__testNativeAttempt = url; window.__testNativeAttemptCount = (window.__testNativeAttemptCount || 0) + 1; ${scenario.returnFromBrowser ? 'Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" }); document.dispatchEvent(new Event("visibilitychange"));' : ""} }`);
         assert.notEqual(blocked, source, "Native navigation fixture must intercept the actual module");
         await route.fulfill({ response, body: blocked });
         return;
@@ -474,31 +471,34 @@ try {
       await preview.getByRole("img", { name: "Aura", exact: true }).waitFor({ state: "visible" });
       await preview.screenshot({ path: `${output}/browser-guide-${scenario.name}.png`, fullPage: true });
     } else {
-      await preview.getByRole("button", { name: "Continue here", exact: true }).waitFor();
       if (scenario.primary) {
-        const primary = preview.getByRole("button", { name: scenario.primary, exact: true });
-        await primary.waitFor();
-        assert.ok(
-          (await primary.boundingBox()).y <
-            (
-              await preview
-                .getByRole("button", { name: "Continue here", exact: true })
-                .boundingBox()
-            ).y,
-        );
-        assert.equal(
-          await preview.getByRole("button", { name: "Copy link instead", exact: true }).count(),
-          0,
-        );
-      } else {
-        assert.equal(
-          await preview.getByRole("button", { name: "Open Safari", exact: true }).count(),
-          0,
-        );
-        await preview
-          .getByText("Tap the Safari icon in the app's browser toolbar.", { exact: true })
-          .waitFor();
+        await preview.waitForFunction(() => Boolean(window.__testNativeAttempt));
+        assert.equal(await preview.evaluate(() => window.__testNativeAttemptCount), 1,
+          "Opening an in-app sign-in page attempts native navigation without a button tap");
+        if (scenario.name === "ios17")
+          assert.equal(await preview.locator("[data-browser-exit-guide]").count(), 0,
+            "The automatic handoff does not wait for link inspection");
+        if (scenario.returnFromBrowser) {
+          await preview.waitForTimeout(1500);
+          assert.equal(new URL(preview.url()).pathname, "/sign-in",
+            "A successful handoff leaves the hidden source idle");
+          await preview.evaluate(() => {
+            Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+            document.dispatchEvent(new Event("visibilitychange"));
+          });
+        }
       }
+      await preview.waitForURL((url) => url.pathname === "/sign-in/browser");
+      await preview.getByRole("button", { name: "Continue here", exact: true }).waitFor();
+      await preview.getByText("Hi, Link Test Student", { exact: true }).waitFor();
+      await preview.getByRole("heading", { name: "Welcome to Aura", exact: true }).waitFor();
+      await preview.getByText(scenario.name === "android"
+        ? "Copy your sign-in link, then open your usual browser and paste it into the address bar."
+        : "Copy your sign-in link, then open Safari and paste it into the address bar.", { exact: true }).waitFor();
+      const copyButton = preview.getByRole("button", { name: "Copy sign-in link", exact: true });
+      await copyButton.waitFor();
+      assert.ok((await copyButton.boundingBox()).y <
+        (await preview.getByRole("button", { name: "Continue here", exact: true }).boundingBox()).y);
       await preview.waitForFunction(() =>
         Array.from(document.images)
           .filter((image) => image.getClientRects().length > 0)
@@ -510,19 +510,19 @@ try {
         fullPage: true,
       });
       if (scenario.primary) {
-        // Simulate an app silently blocking native navigation. Unit tests
-        // separately verify the real Safari scheme/Android intent contents.
-        await preview.getByRole("button", { name: scenario.primary, exact: true }).click();
-        await preview.getByRole("button", { name: "Copy sign-in link", exact: true }).waitFor();
+        // Native navigation is blocked before any user interaction. Both
+        // explicit exceptions and silent rejection must reach manual help.
         assert.equal(new URLSearchParams(new URL(preview.url()).hash.slice(1)).get("handoff"), "1");
         assert.equal(await preview.getByRole("button", { name: scenario.primary, exact: true }).count(), 0);
         assert.ok(await preview.evaluate(() => window.__testNativeAttempt));
-        assert.equal(new URL(preview.url()).pathname, "/sign-in", "The source fallback works even when the destination never loads");
+        assert.equal(new URL(preview.url()).pathname, "/sign-in/browser", "Blocked native navigation redirects to the manual browser destination");
         await preview.screenshot({ path: `${output}/browser-fallback-${scenario.name}.png`, fullPage: true });
         assert.equal(redeems, 1, "A rejected native scheme never consumes the token");
         await preview.reload();
         await preview.getByRole("button", { name: "Copy sign-in link", exact: true }).waitFor();
         assert.equal(await preview.getByRole("button", { name: scenario.primary, exact: true }).count(), 0);
+        assert.equal(await preview.evaluate(() => window.__testNativeAttemptCount || 0), 0,
+          "Reloading the fallback never repeats native navigation");
         const destination = browserHandoffUrl(`${previewOrigin}/sign-in#token=${russianLink.token}`);
         await preview.goto(destination);
         await preview.getByRole("button", { name: "Copy sign-in link", exact: true }).waitFor();
@@ -531,6 +531,8 @@ try {
         await preview.getByRole("button", { name: "Copy sign-in link", exact: true }).waitFor();
         assert.equal(await preview.getByRole("button", { name: scenario.primary, exact: true }).count(), 0,
           "The /browser route shows manual help even when its UI marker is stripped");
+        await preview.getByText("Hi, Link Test Student", { exact: true }).waitFor();
+        assert.equal(await preview.evaluate(() => window.__testNativeAttemptCount || 0), 0);
         // Deterministic Clipboard success/denial fixtures; the HTTPS proxy
         // cannot establish real mobile app clipboard permission behavior.
         await preview.evaluate(() => Object.defineProperty(navigator, "clipboard", {
@@ -565,6 +567,30 @@ try {
   }
   assert.deepEqual(errors, []);
   assert.equal(redeems, 1);
+  const russianFallbackContext = await browser.newContext({
+    viewport: { width: 360, height: 800 },
+    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148",
+    reducedMotion: "reduce",
+  });
+  await intercept(russianFallbackContext);
+  await russianFallbackContext.addInitScript(() => localStorage.setItem("gou-locale", "ru"));
+  const russianFallback = await russianFallbackContext.newPage();
+  russianFallback.on("pageerror", (error) => errors.push(error.message));
+  await russianFallback.goto(`${origin}/sign-in#token=${russianLink.token}`);
+  await russianFallback.waitForURL((url) => url.pathname === "/sign-in/browser");
+  await russianFallback.getByText("Здравствуйте, Link Test Student", { exact: true }).waitFor();
+  await russianFallback.getByText("Скопируйте ссылку для входа, затем откройте Safari и вставьте её в адресную строку.", { exact: true }).waitFor();
+  await russianFallback.getByRole("button", { name: "Скопировать ссылку", exact: true }).waitFor();
+  assert.equal(await russianFallback.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+  await russianFallback.screenshot({ path: `${output}/browser-fallback-russian.png`, fullPage: true });
+  await db.query("update profiles set full_name=null where id=$1", [student.id]);
+  await russianFallback.reload();
+  await russianFallback.getByRole("heading", { name: "Добро пожаловать в Aura", exact: true }).waitFor();
+  assert.equal(await russianFallback.getByText("Здравствуйте, Link Test Student", { exact: true }).count(), 0,
+    "Students without a display name receive a generic welcome");
+  await db.query("update profiles set full_name=$1 where id=$2", [student.full_name, student.id]);
+  assert.equal(redeems, 1, "Personalized and unnamed browser fallback pages leave the link unused");
+  await russianFallbackContext.close();
   for (const ua of [
     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
     "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/140.0 Mobile Safari/537.36",
