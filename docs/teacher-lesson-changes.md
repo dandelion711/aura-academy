@@ -8,7 +8,9 @@ The shared form uses the portal's navy accent, sky selection surface, rounded ca
 
 ## Release
 
-Apply `supabase/migrations/20261011180427_teacher_lesson_changes.sql` and deploy the `course-platform` Edge Function with the updated shared course domain, alongside the frontend. The migration extends the assigned-teacher command allowlist and adds reviewed, idempotent RPCs for legacy cohorts. These changes have been verified locally; they have not been applied to the hosted project.
+The hosted project has `supabase/migrations/20261011180427_teacher_lesson_changes.sql` applied and `course-platform` Edge Function version 16 deployed with the updated shared course domain. The migration extends the assigned-teacher command allowlist and adds reviewed, idempotent RPCs for legacy cohorts. The frontend release includes the matching lesson-change controls.
+
+Production authorization checks confirmed that an assigned teacher passes the reschedule permission check and an unassigned teacher is rejected. The checks ran in a rolled-back transaction and did not move any production lessons. Local verification passed 165 course-domain tests, 25 legacy lesson-change SQL assertions, and 53 course/database integration assertions.
 
 ## Verification
 
