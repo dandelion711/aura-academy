@@ -186,6 +186,7 @@ const browser = await chromium.launch({
 });
 const errors = [];
 const reviewed = [];
+let reviewFinancialChanges = false;
 let applies = 0;
 const erasures = [];
 try {
@@ -249,8 +250,14 @@ try {
         return send({
           token: "synthetic-review",
           lessons: [],
-          before: [],
-          after: [],
+          before: testBalances,
+          after: testBalances.map((account) =>
+            reviewFinancialChanges &&
+            account.courseId === "cohort-299" &&
+            account.studentId === "student-2999"
+              ? { ...account, received: account.received + 500, sharedCredit: 500 }
+              : account,
+          ),
           teacherBefore: [],
           teacherAfter: [],
           issues: [],
@@ -408,6 +415,43 @@ try {
   assert.equal(reviewed[0][0].courseId, "cohort-299");
   assert.equal(reviewed[0][0].data.timezone, "America/New_York");
   assert.equal(applies, 0, "Staging and review never apply edits");
+  const reviewDialog = page.getByRole("dialog");
+  assert.equal(
+    await reviewDialog.getByRole("table", { name: "Student financial changes" }).count(),
+    0,
+  );
+  assert.equal(
+    await reviewDialog.getByRole("columnheader", { name: "Lesson", exact: true }).count(),
+    0,
+  );
+  assert.equal(await reviewDialog.getByText("Teacher cost changes", { exact: true }).count(), 0);
+  reviewFinancialChanges = true;
+  await reviewDialog.getByRole("button", { name: "Review combined impact", exact: true }).click();
+  const financialChanges = reviewDialog.getByRole("table", { name: "Student financial changes" });
+  await financialChanges.waitFor();
+  assert.equal(await financialChanges.locator("tbody tr").count(), 1);
+  assert.match(
+    await financialChanges.locator("tbody").innerText(),
+    /Student 2999.*Cohort 299.*USD/,
+  );
+  assert.equal(
+    await financialChanges
+      .getByRole("columnheader", { name: "Outstanding before → after" })
+      .count(),
+    0,
+  );
+  assert.equal(
+    await financialChanges.getByRole("columnheader", { name: "Credit before → after" }).count(),
+    1,
+  );
+  assert.equal(
+    await financialChanges
+      .getByRole("columnheader", { name: "Payments received before → after" })
+      .count(),
+    1,
+  );
+  assert.match(await financialChanges.innerText(), /\$50\.00 → \$55\.00/);
+  await page.screenshot({ path: `${output}/review-relevant-finances.png`, fullPage: true });
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Apply reviewed changes", exact: true })

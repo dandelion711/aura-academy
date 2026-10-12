@@ -62,6 +62,7 @@ import {
   removeHistoricalCorrections,
 } from "@/lib/course-platform/drafts";
 import { commandsAfterErasure } from "@/lib/course-platform/erasure";
+import { accountReviewFields, reviewAccountChanges } from "@/lib/course-platform/review-impact";
 const box = "rounded-2xl border border-slate-200 bg-white p-5";
 const input = "w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900";
 const button =
@@ -139,6 +140,20 @@ export function CoursePlatform({
     [historicalApproved, setHistoricalApproved] = useState(false);
   const [review, setReview] = useState<Review | null>(null),
     [acknowledged, setAcknowledged] = useState(false);
+  const accountChanges = useMemo(
+    () => (review ? reviewAccountChanges(review.before, review.after) : []),
+    [review],
+  );
+  const changedAccountFields = accountReviewFields.filter((field) =>
+    accountChanges.some((change) => change.fields.some((changed) => changed.key === field.key)),
+  );
+  const teacherChanges = useMemo(() => {
+    if (!review) return [];
+    const before = new Map(review.teacherBefore.map((earning) => [earning.id, earning]));
+    return review.teacherAfter.filter(
+      (earning) => JSON.stringify(before.get(earning.id)) !== JSON.stringify(earning),
+    );
+  }, [review]);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
@@ -1447,91 +1462,98 @@ export function CoursePlatform({
                     attendance, student charge, and teacher earning effects below before applying.
                   </div>
                 )}
-                <p className="text-sm text-slate-500">
-                  {review.lessons.length} lesson changes. Financial amounts stay separated by
-                  student, cohort, and currency.
-                </p>
-                <div className="max-h-64 overflow-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead>
-                      <tr>
-                        <th className="p-2">Lesson</th>
-                        <th className="p-2">Before</th>
-                        <th className="p-2">After</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {review.lessons.map((l) => (
-                        <tr key={l.id} className="border-t">
-                          <td className="p-2">
-                            {state.courses.find((c) => c.id === l.after.courseId)?.name ??
-                              "New cohort"}
-                          </td>
-                          <td className="p-2">
-                            {l.before
-                              ? `${localTime(l.before.startsAt, displayZone)} ${displayZone} · ${l.before.minutes}m · ${l.before.status} · ${l.before.teachers.map(name).join(", ") || "No teacher"}`
-                              : "New"}
-                          </td>
-                          <td className="p-2">
-                            {localTime(l.after.startsAt, displayZone)} {displayZone} ·{" "}
-                            {l.after.minutes}m · {l.after.status} ·{" "}
-                            {l.after.teachers.map(name).join(", ") || "No teacher"}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <div className="overflow-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead>
-                      <tr>
-                        <th className="p-2">Student / currency</th>
-                        <th className="p-2">Outstanding before → after</th>
-                        <th className="p-2">Credit before → after</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {review.after.map((a) => {
-                        const before = review.before.find(
-                          (b) =>
-                            b.courseId === a.courseId &&
-                            b.studentId === a.studentId &&
-                            b.currency === a.currency,
-                        );
-                        return (
-                          <tr
-                            key={`${a.courseId}/${a.studentId}/${a.currency}`}
-                            className="border-t"
-                          >
-                            <td className="p-2">
-                              {name(a.studentId)} · {a.currency}
-                            </td>
-                            <td className="p-2">
-                              {price(before?.outstanding ?? 0, a.currency)} →{" "}
-                              {price(a.outstanding, a.currency)}
-                            </td>
-                            <td className="p-2">
-                              {price(before?.sharedCredit ?? before?.credit ?? 0, a.currency)} →{" "}
-                              {price(a.sharedCredit ?? a.credit, a.currency)}
-                            </td>
+                {review.lessons.length > 0 && (
+                  <>
+                    <p className="text-sm text-slate-500">
+                      {review.lessons.length} lesson changes.
+                    </p>
+                    <div className="max-h-64 overflow-auto">
+                      <table className="w-full text-left text-sm">
+                        <thead>
+                          <tr>
+                            <th className="p-2">Lesson</th>
+                            <th className="p-2">Before</th>
+                            <th className="p-2">After</th>
                           </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-                <details>
-                  <summary className="cursor-pointer text-sm font-semibold">
-                    Teacher cost changes
-                  </summary>
-                  {review.teacherAfter
-                    .filter(
-                      (e) =>
-                        JSON.stringify(review.teacherBefore.find((b) => b.id === e.id)) !==
-                        JSON.stringify(e),
-                    )
-                    .map((e) => (
+                        </thead>
+                        <tbody>
+                          {review.lessons.map((l) => (
+                            <tr key={l.id} className="border-t">
+                              <td className="p-2">
+                                {state.courses.find((c) => c.id === l.after.courseId)?.name ??
+                                  "New cohort"}
+                              </td>
+                              <td className="p-2">
+                                {l.before
+                                  ? `${localTime(l.before.startsAt, displayZone)} ${displayZone} · ${l.before.minutes}m · ${l.before.status} · ${l.before.teachers.map(name).join(", ") || "No teacher"}`
+                                  : "New"}
+                              </td>
+                              <td className="p-2">
+                                {localTime(l.after.startsAt, displayZone)} {displayZone} ·{" "}
+                                {l.after.minutes}m · {l.after.status} ·{" "}
+                                {l.after.teachers.map(name).join(", ") || "No teacher"}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                )}
+                {accountChanges.length > 0 && (
+                  <div className="overflow-auto">
+                    <table
+                      aria-label="Student financial changes"
+                      className="w-full text-left text-sm"
+                    >
+                      <thead>
+                        <tr>
+                          <th className="p-2">Student / cohort / currency</th>
+                          {changedAccountFields.map((field) => (
+                            <th key={field.key} className="p-2">
+                              {field.label} before → after
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {accountChanges.map(({ id, account: a, before, after }) => {
+                          return (
+                            <tr key={id} className="border-t">
+                              <td className="p-2">
+                                {name(a.studentId)} ·{" "}
+                                {state.courses.find((c) => c.id === a.courseId)?.name ??
+                                  "New cohort"}{" "}
+                                · {a.currency}
+                              </td>
+                              {changedAccountFields.map((field) => {
+                                const previous = field.value(before),
+                                  next = field.value(after);
+                                const display = (value: number | string | null) =>
+                                  typeof value === "number"
+                                    ? price(value, a.currency)
+                                    : (value ?? "None");
+                                return (
+                                  <td key={field.key} className="p-2">
+                                    {previous === next
+                                      ? "—"
+                                      : `${display(previous)} → ${display(next)}`}
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                {teacherChanges.length > 0 && (
+                  <details>
+                    <summary className="cursor-pointer text-sm font-semibold">
+                      Teacher cost changes
+                    </summary>
+                    {teacherChanges.map((e) => (
                       <p key={e.id} className="mt-2 text-sm">
                         {name(e.teacherId)} ·{" "}
                         {price(
@@ -1542,7 +1564,8 @@ export function CoursePlatform({
                         {e.paid ? ` · paid ${price(e.paid, e.currency)}` : ""}
                       </p>
                     ))}
-                </details>
+                  </details>
+                )}
                 {review.issues.length > 0 && (
                   <div className="rounded-xl bg-amber-50 p-4 text-sm text-amber-950">
                     <ul className="max-h-40 list-disc space-y-1 overflow-auto pl-4">
