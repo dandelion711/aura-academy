@@ -7,6 +7,7 @@ import { PwaProvider } from "@/context/PwaProvider";
 import { PwaUi } from "@/components/pwa/PwaUi";
 import auraUniversityIcon from "@/assets/aura-university-icon.png";
 import { startupStyles } from "@/lib/startup-styles";
+import { domainRedirectScript } from "@/lib/domain-redirect";
 
 import appCss from "../styles.css?url";
 
@@ -86,10 +87,6 @@ export const Route = createRootRoute({
         href: "/pwa/apple-touch-icon.png",
       },
       { rel: "manifest", href: "/manifest.webmanifest" },
-      {
-        rel: "stylesheet",
-        href: appCss,
-      },
     ],
   }),
   shellComponent: RootShell,
@@ -101,7 +98,10 @@ function RootShell({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en-GB">
       <head>
+        <script dangerouslySetInnerHTML={{ __html: domainRedirectScript }} />
         <style>{startupStyles}</style>
+        {/* HeadContent hoists stylesheets ahead of inline scripts; keep this link in place. */}
+        <link rel="stylesheet" href={appCss} />
         <HeadContent />
       </head>
       <body>
