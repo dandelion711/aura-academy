@@ -94,7 +94,10 @@ export function LessonCancellation({
             ? data.filter((lesson) => lesson.id === initialLessonId)
             : data;
           setLessons(available);
-          setLessonId(available[0]?.id ?? "");
+          const nextLesson = available.find(
+            (lesson) => lesson.status === "scheduled" && Date.parse(lesson.starts_at) > Date.now(),
+          );
+          setLessonId(nextLesson?.id ?? available[0]?.id ?? "");
         }
       })
       .catch((error: Error) => {

@@ -78,7 +78,7 @@ export async function loadCancellableLessons(classId: string, teacherId?: string
   const { data, error } = await client()
     .from("lessons")
     .select(
-      "id,title,starts_at,makeup_for_lesson_id,lesson_teachers(teacher_id),subject_schedule_slots(timezone)",
+      "id,title,starts_at,status,makeup_for_lesson_id,lesson_teachers(teacher_id),subject_schedule_slots(timezone)",
     )
     .eq("class_id", classId)
     .in("status", ["scheduled", "completed"])

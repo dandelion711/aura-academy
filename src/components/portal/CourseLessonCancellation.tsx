@@ -31,9 +31,12 @@ export function CourseLessonCancellation({
   const lessons = snapshot.state.sessions
     .filter((item) => item.courseId === courseId && item.status !== "cancelled")
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const defaultLesson =
+    lessons.find((item) => item.status === "planned" && Date.parse(item.startsAt) > Date.now()) ??
+    lessons[0];
   const lesson =
     lessons.find((item) => item.id === (lessonId ?? selected)) ??
-    (!lessonId ? lessons[0] : undefined);
+    (!lessonId ? defaultLesson : undefined);
   if (!lesson || course?.status !== "active") return null;
   const wall = localTime(lesson.startsAt, course.timezone);
   const fields =
