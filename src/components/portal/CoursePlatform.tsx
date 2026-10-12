@@ -8,6 +8,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { AdminCohortWorkspace } from "./cohort-admin/AdminCohortWorkspace";
+import { usePortalDetailInfo } from "@/hooks/use-portal-detail";
+import { portalPrimaryAction, portalSecondaryAction } from "./action-styles";
+import { usePortalI18n } from "@/i18n/PortalI18n";
+import { formatDisplayDate } from "@/lib/date-time";
 import { SearchPicker } from "./cohort-admin/SearchPicker";
 import { courseLanguages, courseLanguageName } from "@/lib/course-platform/languages";
 import {
@@ -65,10 +69,8 @@ import { commandsAfterErasure } from "@/lib/course-platform/erasure";
 import { accountReviewFields, reviewAccountChanges } from "@/lib/course-platform/review-impact";
 const box = "rounded-2xl border border-slate-200 bg-white p-5";
 const input = "w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900";
-const button =
-  "inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40";
-const secondary =
-  "inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-40";
+const button = portalPrimaryAction;
+const secondary = portalSecondaryAction;
 const minor = (currency: string) =>
   10 **
   new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions()
@@ -76,7 +78,7 @@ const minor = (currency: string) =>
 const price = (amount: number, currency: string) =>
   new Intl.NumberFormat("en", { style: "currency", currency }).format(amount / minor(currency));
 type AllocationInput = { studentId: string; courseId: string; amount: string | number };
-type Person = { id: string; name: string; role?: string; email?: string };
+type Person = { id: string; name: string; role?: string; email?: string; status?: string };
 function EditorSurface({
   modal,
   open,
@@ -120,6 +122,8 @@ export function CoursePlatform({
   teachers?: Person[];
 }) {
   const { user } = useAuth();
+  const detail = usePortalDetailInfo();
+  const { intlLocale } = usePortalI18n();
   const admin = user?.role === "admin";
   const [deviceZone, setDeviceZone] = useState("UTC");
   const [displayZone, setDisplayZone] = useState("UTC");
@@ -560,6 +564,7 @@ export function CoursePlatform({
       .sort((a, b) => a.startsAt.localeCompare(b.startsAt)) ?? [];
   const visibleAccounts = accounts.filter((a) => !courseId || a.courseId === courseId);
   const showMoney = ["payments", "billing", "overview"].includes(view);
+  const detailCourse = detail ? state?.courses.find((course) => course.id === courseId) : undefined;
   if (creatingCohort && admin) {
     return (
       <CohortSetup
@@ -621,9 +626,9 @@ export function CoursePlatform({
           <p className="text-xs font-semibold uppercase tracking-widest text-sky-700">
             Administration
           </p>
-          <h1 className="mt-1 text-2xl font-bold text-slate-900">
+          <h1 className="mt-2 break-words font-serif text-3xl text-slate-900">
             {admin
-              ? "Cohort management"
+              ? (detail?.title ?? "Cohort management")
               : showMoney
                 ? "Payments and coverage"
                 : view === "attendance"
@@ -632,7 +637,9 @@ export function CoursePlatform({
           </h1>
           <p className="mt-1 text-sm text-slate-500">
             {admin
-              ? "Students, teaching plans, and finances — one searchable workspace."
+              ? detailCourse
+                ? `${formatDisplayDate(detailCourse.start, intlLocale)} → ${detailCourse.end ? formatDisplayDate(detailCourse.end, intlLocale) : "Ongoing"}`
+                : "Students, teaching plans, and finances — one searchable workspace."
               : "Your timetable and financial records, kept together."}
           </p>
         </div>

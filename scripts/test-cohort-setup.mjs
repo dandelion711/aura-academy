@@ -508,6 +508,7 @@ try {
     3,
   );
   // Exiting setup retains any accounts that were created inline.
+  await page.getByRole("button", { name: "All cohorts", exact: true }).click();
   await page.getByRole("button", { name: "New cohort", exact: true }).click();
   await page.getByLabel("Cohort name", { exact: true }).fill("Cohort with unassigned teacher");
   await page.getByLabel("Course language", { exact: true }).selectOption("ENG");

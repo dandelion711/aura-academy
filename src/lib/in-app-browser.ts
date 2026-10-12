@@ -43,14 +43,17 @@ export function detectInAppBrowser(input: {
     detected.appKey ??
     (/\bTelegram/i.test(userAgent)
       ? "telegram"
-      : /\bTikTok/i.test(userAgent)
-        ? "tiktok"
-        : undefined);
+      : /\bWhatsApp/i.test(userAgent)
+        ? "whatsapp"
+        : /\bTikTok/i.test(userAgent)
+          ? "tiktok"
+          : undefined);
   // inapp-spy's broad iPhone/no-Safari rule also matches some ordinary iOS
   // browsers. Explicit app tokens still take precedence over browser tokens.
   const knownBrowser =
     !appKey && /CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|YaBrowser|Ddg|DuckDuckGo|Brave/i.test(userAgent);
   const embedded =
+    Boolean(appKey) ||
     (detected.isInApp && !knownBrowser) ||
     installGuide(userAgent, platform, touchPoints) === "in-app";
   const os = /(?:CPU (?:iPhone )?OS|iPhone OS) (\d+)/i.exec(userAgent);
@@ -62,9 +65,37 @@ export function detectInAppBrowser(input: {
     appKey,
     appName:
       detected.appName ??
-      (appKey === "telegram" ? "Telegram" : appKey === "tiktok" ? "TikTok" : undefined),
+      (appKey === "telegram"
+        ? "Telegram"
+        : appKey === "whatsapp"
+          ? "WhatsApp"
+          : appKey === "tiktok"
+            ? "TikTok"
+            : undefined),
     guidance: apple && !appKey ? "safari-toolbar" : "app-menu",
   };
+}
+/** UI hints only: app versions can expose different toolbar/menu labels. */
+export function browserOpeningInstructions(context: InAppBrowserContext): readonly string[] {
+  if (context.appKey === "telegram")
+    return [
+      "Tap the menu (⋯ or ⋮) in Telegram's browser.",
+      context.platform === "ios"
+        ? "Choose Open in Browser or Open in Safari."
+        : "Choose Open in Browser.",
+    ];
+  if (context.appKey === "instagram")
+    return ["Tap the menu (⋯ or ⋮) in Instagram's browser.", "Choose Open in external browser."];
+  if (context.appKey === "whatsapp")
+    return context.platform === "ios"
+      ? [
+          "Look for the Safari icon in WhatsApp's browser toolbar. If it's missing, open the browser's menu or Share options.",
+          "Choose Safari or Open in browser.",
+        ]
+      : ["Tap the menu (⋯ or ⋮) in WhatsApp's browser.", "Choose Open in browser."];
+  if (context.guidance === "safari-toolbar")
+    return ["Tap the Safari icon in the app's browser toolbar."];
+  return ["Tap the app's menu (⋯ or ⋮).", "Choose Open in browser."];
 }
 export function externalBrowserUrl(url: string, context: InAppBrowserContext): string | null {
   const target = new URL(url);

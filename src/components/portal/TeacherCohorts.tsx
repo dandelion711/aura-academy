@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, CalendarDays, Plus, RefreshCw, Users } from "lucide-react";
+import { ArrowLeft, CalendarDays, ChevronDown, Plus, RefreshCw, Users } from "lucide-react";
 import { useAuth } from "@/context/AuthProvider";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import {
@@ -25,6 +25,14 @@ import { browserTimezone } from "@/lib/course-platform/timezones";
 import { createManagedAccount } from "@/lib/portal-api";
 import { CohortSetup } from "./CohortSetup";
 import { StudentLoginLinkDialog } from "./StudentLoginLinkDialog";
+import { TimetablePattern, TimetablePeriod } from "./TimetableSummary";
+import { usePortalDetail } from "@/hooks/use-portal-detail";
+import { formatDisplayDate } from "@/lib/date-time";
+import {
+  portalPrimaryAction,
+  portalSecondaryAction,
+  portalDestructiveAction,
+} from "./action-styles";
 import { StudentPasswordField } from "./StudentPasswordField";
 import {
   generateStudentPassword,
@@ -40,10 +48,8 @@ import {
 } from "@/components/ui/dialog";
 
 const panel = "rounded-2xl border border-slate-200 bg-white p-5 sm:p-6";
-const primary =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#173c5a] px-4 py-2 text-sm font-semibold text-white hover:bg-[#245577] focus-visible:ring-2 focus-visible:ring-sky-600 disabled:opacity-50";
-const secondary =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-sky-600 disabled:opacity-50";
+const primary = portalPrimaryAction;
+const secondary = portalSecondaryAction;
 const input =
   "mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600";
 type Editor = {
@@ -96,6 +102,10 @@ export function TeacherCohorts({
   const [newStudent, setNewStudent] = useState({ name: "", email: "", password: "" });
   const [newStudentError, setNewStudentError] = useState("");
   const [createdStudent, setCreatedStudent] = useState<(Student & StudentCredentials) | null>(null);
+  usePortalDetail(
+    creating ? undefined : snapshot?.state.courses.find((c) => c.id === selectedId)?.name,
+    () => setSelectedId(""),
+  );
   const refresh = useCallback(async () => {
     if (demoMode) {
       setLoading(false);
@@ -167,6 +177,7 @@ export function TeacherCohorts({
   const plans =
     state?.plans.filter((p) => p.courseId === cohort?.id && (!p.until || p.until > today)) ?? [];
   const name = (id: string) => snapshot?.people?.find((p) => p.id === id)?.name ?? tr("Student");
+  const date = (value: string) => formatDisplayDate(value, intlLocale);
   const openEditor = (value: Omit<Editor, "requestId">) => {
     if (!canManage) return;
     setEditor({ ...value, requestId: crypto.randomUUID() });
@@ -359,9 +370,19 @@ export function TeacherCohorts({
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-serif text-3xl text-slate-900">{tr("My cohorts")}</h1>
+          <h1 className="break-words font-serif text-3xl text-slate-900">
+            {cohort?.name ?? tr("My cohorts")}
+          </h1>
           <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">
-            {tr("Create a cohort, set your timetable, and manage enrolled students.")}
+            {cohort
+              ? [
+                  cohort.level,
+                  tr(cohort.status),
+                  `${date(cohort.start)} → ${cohort.end ? date(cohort.end) : tr("Ongoing")}`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
+              : tr("Create a cohort, set your timetable, and manage enrolled students.")}
           </p>
         </div>
         <div className="flex gap-2">
@@ -373,17 +394,19 @@ export function TeacherCohorts({
           >
             <RefreshCw size={17} />
           </button>
-          <button
-            className={primary}
-            disabled={!snapshot || loading}
-            onClick={() => {
-              setError("");
-              setCreating(true);
-            }}
-          >
-            <Plus size={17} />
-            {tr("New cohort")}
-          </button>
+          {!cohort && (
+            <button
+              className={primary}
+              disabled={!snapshot || loading}
+              onClick={() => {
+                setError("");
+                setCreating(true);
+              }}
+            >
+              <Plus size={17} />
+              {tr("New cohort")}
+            </button>
+          )}
         </div>
       </div>
       {!editor && error && (
@@ -406,18 +429,12 @@ export function TeacherCohorts({
             <ArrowLeft size={16} />
             {tr("Back to cohorts")}
           </button>
-          <section className={panel}>
+          <section aria-label={tr("Cohort details")} className={panel}>
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <h2 className="text-xl font-semibold">{cohort.name}</h2>
+                <h2 className="font-semibold">{tr("Cohort details")}</h2>
                 <p className="mt-2 text-sm text-slate-600">
-                  {[
-                    cohort.level,
-                    `${cohort.start} → ${cohort.end || tr("Ongoing")}`,
-                    cohort.timezone,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
+                  {tr("Timezone")}: {cohort.timezone}
                 </p>
               </div>
               {canManage && (
@@ -438,13 +455,23 @@ export function TeacherCohorts({
                 </button>
               )}
             </div>
-            <p className="mt-4 text-sm text-slate-600">
-              {tr(
-                canManage
-                  ? "Admins assign cohort managers and teachers. After creation, only admins adjust payments or delete cohorts."
-                  : "Ask an admin to restore your manager access to edit this cohort.",
-              )}
-            </p>
+            {canManage ? (
+              <details className="group mt-3 text-sm text-slate-600">
+                <summary className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 font-medium text-slate-700">
+                  {tr("Management permissions")}
+                  <ChevronDown size={16} aria-hidden="true" className="group-open:rotate-180" />
+                </summary>
+                <p className="mt-1 max-w-2xl leading-6">
+                  {tr(
+                    "Admins assign cohort managers and teachers. After creation, only admins adjust payments or delete cohorts.",
+                  )}
+                </p>
+              </details>
+            ) : (
+              <p className="mt-4 text-sm text-slate-600">
+                {tr("Ask an admin to restore your manager access to edit this cohort.")}
+              </p>
+            )}
             {cohort.status === "draft" && canManage && (
               <button
                 className={`${secondary} mt-4`}
@@ -463,7 +490,7 @@ export function TeacherCohorts({
               </h2>
               {canManage && cohort.status !== "archived" && (
                 <button
-                  className={secondary}
+                  className={primary}
                   onClick={() =>
                     openEditor({
                       kind: "plan",
@@ -484,55 +511,70 @@ export function TeacherCohorts({
                 </button>
               )}
             </div>
-            {plans.map((p) => (
-              <div
-                key={p.id}
-                className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4"
-              >
-                <div>
-                  <p className="text-sm font-medium">
-                    {cohort.subjects.find((s) => s.id === p.subjectId)?.name}
-                  </p>
-                  <p className="mt-1 text-sm text-slate-600">
-                    {p.days
-                      .map((d) =>
-                        new Intl.DateTimeFormat(intlLocale, {
-                          weekday: "short",
-                          timeZone: "UTC",
-                        }).format(new Date(Date.UTC(2026, 0, 4 + d))),
-                      )
-                      .join(", ")}{" "}
-                    · {p.time} · {p.minutes} {tr("min")} · {cohort.timezone}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-600">
-                    {tr("Effective from")}: {p.from} →{" "}
-                    {p.until ? addDays(p.until, -1) : tr("Ongoing")}
-                  </p>
-                </div>
-                {canManage && cohort.status !== "archived" && !p.temporary && !p.paused && (
-                  <button
-                    className={secondary}
-                    onClick={() =>
-                      openEditor({
-                        kind: "plan",
-                        plan: p,
-                        values: {
-                          subjectId: p.subjectId,
-                          from: p.from > today ? p.from : today,
-                          end: p.until ? addDays(p.until, -1) : "",
-                          days: p.days.join(","),
-                          time: p.time,
-                          minutes: String(p.minutes),
-                          every: String(p.every),
-                        },
-                      })
-                    }
-                  >
-                    {tr("Edit timetable")}
-                  </button>
-                )}
-              </div>
-            ))}
+            {!!plans.length && (
+              <table role="table" className="cohort-timetable-table mt-5 w-full text-left">
+                <caption className="sr-only">{tr("Cohort timetables")}</caption>
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th scope="col">{tr("Subject")}</th>
+                    <th scope="col">{tr("Schedule")}</th>
+                    <th scope="col">{tr("Effective dates")}</th>
+                    <th scope="col" className="text-right">
+                      <span className="sr-only">{tr("Actions")}</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody role="rowgroup">
+                  {plans.map((p) => (
+                    <tr role="row" key={p.id}>
+                      <td role="cell" className="cohort-timetable-subject">
+                        <p className="break-words text-sm font-semibold text-slate-900">
+                          {cohort.subjects.find((s) => s.id === p.subjectId)?.name}
+                        </p>
+                      </td>
+                      <td role="cell" className="cohort-timetable-pattern">
+                        <TimetablePattern
+                          days={p.days}
+                          time={p.time}
+                          minutes={p.minutes}
+                          every={p.every}
+                        />
+                      </td>
+                      <td role="cell" className="cohort-timetable-period">
+                        <span className="cohort-timetable-label mb-1 text-xs font-medium text-slate-600">
+                          {tr("Effective dates")}
+                        </span>
+                        <TimetablePeriod from={p.from} until={p.until} />
+                      </td>
+                      <td role="cell" className="cohort-timetable-actions">
+                        {canManage && cohort.status !== "archived" && !p.temporary && !p.paused && (
+                          <button
+                            className={secondary}
+                            onClick={() =>
+                              openEditor({
+                                kind: "plan",
+                                plan: p,
+                                values: {
+                                  subjectId: p.subjectId,
+                                  from: p.from > today ? p.from : today,
+                                  end: p.until ? addDays(p.until, -1) : "",
+                                  days: p.days.join(","),
+                                  time: p.time,
+                                  minutes: String(p.minutes),
+                                  every: String(p.every),
+                                },
+                              })
+                            }
+                          >
+                            {tr("Edit timetable")}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
             {!plans.length && (
               <p className="mt-4 text-sm text-slate-600">
                 {tr("No timetables yet. Add your first recurring lesson.")}
@@ -568,29 +610,31 @@ export function TeacherCohorts({
                 <div>
                   <p className="text-sm font-medium">{name(e.studentId)}</p>
                   <p className="mt-1 text-sm text-slate-600">
-                    {tr("Joining date")}: {e.from}
-                    {e.until ? ` · ${tr("Leaving date")}: ${e.until}` : ""}
+                    {tr("Joining date")}: {date(e.from)}
+                    {e.until ? ` · ${tr("Leaving date")}: ${date(e.until)}` : ""}
                   </p>
                 </div>
-                {canManage && cohort.status !== "archived" && (
-                  <button
-                    className={secondary}
-                    onClick={() =>
-                      openEditor({
-                        kind: "end",
-                        enrollmentId: e.id,
-                        values: { until: addDays(today > e.from ? today : e.from, 1) },
-                      })
-                    }
-                  >
-                    {tr("End enrollment")}
-                  </button>
-                )}
-                {canManage && (
-                  <StudentLoginLinkDialog
-                    student={{ id: e.studentId, name: name(e.studentId), status: "active" }}
-                  />
-                )}
+                <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+                  {canManage && (
+                    <StudentLoginLinkDialog
+                      student={{ id: e.studentId, name: name(e.studentId), status: "active" }}
+                    />
+                  )}
+                  {canManage && cohort.status !== "archived" && (
+                    <button
+                      className={portalDestructiveAction}
+                      onClick={() =>
+                        openEditor({
+                          kind: "end",
+                          enrollmentId: e.id,
+                          values: { until: addDays(today > e.from ? today : e.from, 1) },
+                        })
+                      }
+                    >
+                      {tr("End enrollment")}
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
             {!enrollments.length && (

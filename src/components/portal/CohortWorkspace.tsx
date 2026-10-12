@@ -1,4 +1,7 @@
 import { usePortalI18n } from "@/i18n/PortalI18n";
+import { usePortalDetail } from "@/hooks/use-portal-detail";
+import { StudentLoginLinkDialog } from "./StudentLoginLinkDialog";
+import { formatDisplayDate } from "@/lib/date-time";
 import { CohortSchedule } from "./CohortSchedule";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import {
@@ -567,7 +570,7 @@ function PeopleList({
           return (
             <div
               key={person.id}
-              className={`flex items-center gap-3 rounded-2xl p-3 ${member ? "bg-white/75" : "bg-slate-50/70"}`}
+              className={`flex flex-wrap items-center gap-3 rounded-2xl p-3 ${member ? "bg-white/75" : "bg-slate-50/70"}`}
             >
               <span
                 className={`flex h-9 w-9 items-center justify-center rounded-full text-[11px] font-semibold ${member ? "bg-sky-100 text-sky-700" : "bg-slate-200 text-slate-500"}`}
@@ -583,34 +586,41 @@ function PeopleList({
                 </span>
                 <span className="block truncate text-xs text-slate-400">{person.email}</span>
               </span>
-              {canManage && (
-                <Button
-                  type="button"
-                  variant={member ? "ghost" : "outline"}
-                  size="sm"
-                  disabled={busyId === person.id || person.status !== "active"}
-                  onClick={async () => {
-                    setBusyId(person.id);
-                    try {
-                      await onToggle(person.id, !member);
-                      toast.success(
-                        member
-                          ? `${person.name} removed from cohort`
-                          : `${person.name} added to cohort`,
-                      );
-                    } catch (error) {
-                      toast.error(
-                        tr(error instanceof Error ? error.message : "Could not update membership"),
-                      );
-                    } finally {
-                      setBusyId("");
-                    }
-                  }}
-                  className={`rounded-full ${member ? "text-red-600" : "bg-white text-sky-700"}`}
-                >
-                  {busyId === person.id ? tr("Saving…") : member ? tr("Remove") : tr("Add")}
-                </Button>
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {canManage && member && kind === "students" && (
+                  <StudentLoginLinkDialog student={person} />
+                )}
+                {canManage && (
+                  <Button
+                    type="button"
+                    variant={member ? "ghost" : "outline"}
+                    size="sm"
+                    disabled={busyId === person.id || person.status !== "active"}
+                    onClick={async () => {
+                      setBusyId(person.id);
+                      try {
+                        await onToggle(person.id, !member);
+                        toast.success(
+                          member
+                            ? `${person.name} removed from cohort`
+                            : `${person.name} added to cohort`,
+                        );
+                      } catch (error) {
+                        toast.error(
+                          tr(
+                            error instanceof Error ? error.message : "Could not update membership",
+                          ),
+                        );
+                      } finally {
+                        setBusyId("");
+                      }
+                    }}
+                    className={`rounded-full ${member ? "text-red-600" : "bg-white text-sky-700"}`}
+                  >
+                    {busyId === person.id ? tr("Saving…") : member ? tr("Remove") : tr("Add")}
+                  </Button>
+                )}
+              </div>
             </div>
           );
         })}
@@ -640,7 +650,8 @@ function CohortDates({
   canManage: boolean;
   onSave: (startsOn: string, endsOn: string) => Promise<void>;
 }) {
-  const { tr } = usePortalI18n();
+  const { tr, intlLocale } = usePortalI18n();
+  const date = (value: string) => formatDisplayDate(value, intlLocale);
 
   const [startsOn, setStartsOn] = useState(cohort.startsOn ?? "");
   const [endsOn, setEndsOn] = useState(cohort.endsOn ?? "");
@@ -666,8 +677,9 @@ function CohortDates({
       <h2 className="font-semibold">{tr("Cohort dates")}</h2>
       {cohort.regularEndsOn && cohort.regularEndsOn !== cohort.endsOn && (
         <p className="mt-2 text-sm text-sky-800">
-          {tr("Regular teaching ends")} {cohort.regularEndsOn}
-          {tr(". Replacement lessons extend the cohort through")} {cohort.endsOn}.
+          {tr("Regular teaching ends")} {date(cohort.regularEndsOn)}
+          {tr(". Replacement lessons extend the cohort through")}{" "}
+          {cohort.endsOn ? date(cohort.endsOn) : ""}.
         </p>
       )}
       {canManage ? (
@@ -708,8 +720,8 @@ function CohortDates({
         </form>
       ) : (
         <p className="mt-2 text-sm text-slate-600">
-          {cohort.startsOn || tr("Beginning date not set")} →{" "}
-          {cohort.endsOn || tr("Ending date not set")}
+          {cohort.startsOn ? date(cohort.startsOn) : tr("Beginning date not set")} →{" "}
+          {cohort.endsOn ? date(cohort.endsOn) : tr("Ending date not set")}
         </p>
       )}
     </section>
@@ -762,7 +774,7 @@ export function CohortWorkspace({
   schedule?: ReactNode;
 }) {
   const { tr, count, scheduleLabel } = usePortalI18n();
-
+  usePortalDetail(cohort.name, onBack);
   const readiness = cohortReadiness(cohort);
   const readyToActivate = readiness.every((item) => item.done);
   const teacherName = (id: string) =>

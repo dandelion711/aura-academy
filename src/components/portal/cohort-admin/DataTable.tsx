@@ -43,6 +43,7 @@ export function DataTable<T>({
   onRowOpen,
   rowLabel,
   initialFilters = {},
+  mobileCards = false,
 }: {
   title: string;
   description?: string;
@@ -59,6 +60,7 @@ export function DataTable<T>({
   onRowOpen?: (row: T) => void;
   rowLabel?: (row: T) => string;
   initialFilters?: Record<string, string>;
+  mobileCards?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
@@ -208,19 +210,24 @@ export function DataTable<T>({
           </select>
         </label>
       </div>
-      <p className="border-b border-slate-100 px-4 py-2 text-xs text-slate-600 md:hidden">
-        Scroll the table sideways to see all columns.
-      </p>
+      {!mobileCards && (
+        <p className="border-b border-slate-100 px-4 py-2 text-xs text-slate-600 md:hidden">
+          Scroll the table sideways to see all columns.
+        </p>
+      )}
       <div
         className="max-h-[38rem] overflow-auto overscroll-contain"
         tabIndex={0}
         role="region"
         aria-label={`${title} table; scroll for more columns`}
       >
-        <table className="w-full min-w-[800px] border-separate border-spacing-0 text-left text-sm">
+        <table
+          role="table"
+          className={`w-full min-w-[800px] border-separate border-spacing-0 text-left text-sm ${mobileCards ? "portal-roster-table" : ""}`}
+        >
           <caption className="sr-only">{title}</caption>
-          <thead className="sticky top-0 z-10 bg-slate-50 text-xs text-slate-600">
-            <tr>
+          <thead role="rowgroup" className="sticky top-0 z-10 bg-slate-50 text-xs text-slate-600">
+            <tr role="row">
               {columns.map((column) => (
                 <th
                   key={column.id}
@@ -265,14 +272,17 @@ export function DataTable<T>({
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {filtered.slice(window.start, window.end).map((row) => (
               <tr
+                role="row"
                 key={rowKey(row)}
                 className="group align-top even:bg-slate-50/60 hover:bg-sky-50/60"
               >
                 {columns.map((column, index) => (
                   <td
+                    role="cell"
+                    data-label={column.label}
                     key={column.id}
                     className={`border-b border-slate-100 px-4 py-3 text-slate-700 ${column.className ?? ""}`}
                   >

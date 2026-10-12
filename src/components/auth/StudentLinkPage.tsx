@@ -74,16 +74,15 @@ export function StudentLinkPage({ browserDestination = false }: { browserDestina
     setHandoff(isBrowserHandoff(window.location.hash));
     setDisplayName(null);
     setValidatedToken(null);
-    setBrowser(
-      detectInAppBrowser({
-        userAgent: navigator.userAgent,
-        platform: navigator.platform,
-        touchPoints: navigator.maxTouchPoints,
-        standalone:
-          window.matchMedia("(display-mode: standalone)").matches ||
-          Boolean((navigator as Navigator & { standalone?: boolean }).standalone),
-      }),
-    );
+    const context = detectInAppBrowser({
+      userAgent: navigator.userAgent,
+      platform: navigator.platform,
+      touchPoints: navigator.maxTouchPoints,
+      standalone:
+        window.matchMedia("(display-mode: standalone)").matches ||
+        Boolean((navigator as Navigator & { standalone?: boolean }).standalone),
+    });
+    setBrowser(context);
     if (!next) {
       setState("invalid");
       return;
@@ -95,7 +94,12 @@ export function StudentLinkPage({ browserDestination = false }: { browserDestina
         setDisplayName(info.state === "valid" ? info.display_name?.trim() || null : null);
         setValidatedToken(info.state === "valid" ? next : null);
         setState(info.state);
-        if (info.state !== "valid")
+        // Keep terminal links available for native handoff and its manual
+        // fallback. The destination checks their status again without redeeming.
+        if (
+          info.state !== "valid" &&
+          !(context.isInApp && (info.state === "expired" || info.state === "used"))
+        )
           window.history.replaceState(window.history.state, "", window.location.pathname);
       })
       .catch(() => {
@@ -268,7 +272,8 @@ export function StudentLinkPage({ browserDestination = false }: { browserDestina
     continueSignIn,
   ]);
   const ready = state === "valid";
-  const showGuide = ready && Boolean(browser && (browser.isInApp || forcedGuide));
+  const inactiveLink = state === "expired" || state === "used";
+  const showGuide = (ready || inactiveLink) && Boolean(browser && (browser.isInApp || forcedGuide));
   return (
     <main className="portal-surface pwa-login-page relative isolate overflow-clip px-5 py-5 sm:px-8 sm:py-8">
       <div className="portal-orb portal-orb-one" />
@@ -337,6 +342,7 @@ export function StudentLinkPage({ browserDestination = false }: { browserDestina
                   <InAppBrowserGuide
                     context={browser}
                     displayName={displayName}
+                    inactiveLinkTitle={inactiveLink ? titles[state] : undefined}
                     url={browserHandoffUrl(loginLinkUrl(window.location.origin, token))}
                     busy={busy || loading || canRetryProfile}
                     manualFallback={handoff || browserDestination}
@@ -384,7 +390,9 @@ export function StudentLinkPage({ browserDestination = false }: { browserDestina
                           ? "Your link stays unused until you choose to sign in."
                           : state === "error"
                             ? "Check your connection and try again, or use your email and password."
-                            : "Request another link from an administrator, or sign in with your email and password.",
+                            : inactiveLink
+                              ? "Continue to your portal. If you're not signed in, use your email and password."
+                              : "Request another link from an administrator, or sign in with your email and password.",
                     )}
                   </p>
                 </div>
@@ -436,6 +444,17 @@ export function StudentLinkPage({ browserDestination = false }: { browserDestina
                       {tr("Try again")}
                     </Button>
                   )}
+                  {inactiveLink && !showGuide && (
+                    <Button
+                      asChild
+                      className="min-h-12 rounded-xl bg-[#173c5a] text-base text-white hover:bg-[#244d6b]"
+                    >
+                      <Link to="/portal">
+                        {tr("Continue to portal")}
+                        <ArrowRight className="h-4 w-4 shrink-0" />
+                      </Link>
+                    </Button>
+                  )}
                 </div>
               )}
               {!showGuide && (
@@ -447,7 +466,7 @@ export function StudentLinkPage({ browserDestination = false }: { browserDestina
                     {tr("Sign in with email and password")}
                     <ArrowRight className="ml-2 h-4 w-4" />
                   </Link>
-                  {!ready && user && (
+                  {!ready && !inactiveLink && user && (
                     <Link to="/portal" className="mt-1 flex min-h-11 items-center text-[#173c5a]">
                       {tr("Go to my portal")}
                     </Link>

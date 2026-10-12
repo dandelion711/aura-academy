@@ -420,7 +420,7 @@ body:has(.learning-workspace) {
 }
 
 /* The workspace width, rather than the viewport, determines the dashboard density. */
-.student-workspace .portal-main {
+.learning-workspace .portal-main {
   container-type: inline-size;
 }
 
@@ -545,6 +545,155 @@ body:has(.learning-workspace) {
 
 .learning-workspace .portal-main:focus {
   outline: none;
+}
+
+/* Timetable columns share one table layout; compact rows keep schedule and dates together. */
+.cohort-timetable-table {
+  display: block;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.cohort-timetable-table thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.cohort-timetable-table tbody {
+  display: block;
+}
+.cohort-timetable-table tbody tr {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas: "subject actions" "pattern period";
+  align-items: start;
+  gap: 16px;
+  border-top: 1px solid var(--portal-line);
+  padding: 20px 0;
+}
+.cohort-timetable-table td {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cohort-timetable-subject {
+  grid-area: subject;
+  align-self: center;
+}
+.cohort-timetable-pattern {
+  grid-area: pattern;
+}
+.cohort-timetable-period {
+  grid-area: period;
+}
+.cohort-timetable-actions {
+  grid-area: actions;
+  text-align: right;
+}
+.cohort-timetable-actions button {
+  max-width: 100%;
+  white-space: normal;
+}
+.cohort-timetable-label {
+  display: block;
+}
+
+@media (max-width: 767px) {
+  .portal-roster-table {
+    display: block;
+    min-width: 0;
+  }
+  .portal-roster-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .portal-roster-table tbody {
+    display: block;
+  }
+  .portal-roster-table tbody tr {
+    display: grid;
+    gap: 12px;
+    padding: 20px 16px;
+    border-bottom: 1px solid var(--portal-line);
+  }
+  .portal-roster-table tbody td {
+    display: block;
+    min-width: 0;
+    max-width: none;
+    border: 0;
+    padding: 0;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .portal-roster-table td:not(:first-child)::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 4px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--portal-muted);
+  }
+  .portal-roster-table td:last-child > div {
+    justify-content: flex-start;
+  }
+}
+@container (min-width: 860px) {
+  .cohort-timetable-table {
+    display: table;
+    table-layout: fixed;
+  }
+  .cohort-timetable-table thead {
+    display: table-header-group;
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+  .cohort-timetable-table th {
+    padding: 12px;
+    background: #f8fafc;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--portal-muted);
+  }
+  .cohort-timetable-table th:first-child {
+    width: 25%;
+    border-radius: 8px 0 0 8px;
+  }
+  .cohort-timetable-table th:nth-child(2) {
+    width: 29%;
+  }
+  .cohort-timetable-table th:nth-child(3) {
+    width: 25%;
+  }
+  .cohort-timetable-table th:last-child {
+    width: 21%;
+    border-radius: 0 8px 8px 0;
+  }
+  .cohort-timetable-table tbody {
+    display: table-row-group;
+  }
+  .cohort-timetable-table tbody tr {
+    display: table-row;
+  }
+  .cohort-timetable-table td {
+    display: table-cell;
+    border-bottom: 1px solid var(--portal-line);
+    padding: 20px 12px;
+    vertical-align: middle;
+  }
+  .cohort-timetable-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  .cohort-timetable-label {
+    display: none;
+  }
 }
 
 .learning-workspace .portal-calendar-day:focus-visible {
@@ -1345,8 +1494,7 @@ body:has(.pwa-login-page) {
   height: auto;
   flex: 0 0 auto;
   object-fit: contain;
-  filter: drop-shadow(0 2px 3px rgb(23 50 75 / 10%))
-    drop-shadow(0 9px 10px rgb(23 50 75 / 18%));
+  filter: drop-shadow(0 2px 3px rgb(23 50 75 / 10%)) drop-shadow(0 9px 10px rgb(23 50 75 / 18%));
 }
 .pwa-notices:has(.pwa-notice) ~ :is(.pwa-notification-invite, .pwa-install-invite) {
   bottom: calc(7rem + var(--safe-bottom));

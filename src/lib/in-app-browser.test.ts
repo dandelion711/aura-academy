@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   browserHandoffUrl,
+  browserOpeningInstructions,
   detectInAppBrowser,
   externalBrowserUrl,
   isBrowserHandoff,
@@ -143,4 +144,47 @@ test("unsupported and unsafe escape URLs stay manual or are rejected", () => {
   for (const url of ["javascript:alert(1)", "https://user:password@school.example/sign-in"]) {
     assert.throws(() => externalBrowserUrl(url, detectInAppBrowser({ userAgent: iphone(18) })));
   }
+});
+test("named apps select browser opening steps while unknown apps keep platform guidance", () => {
+  for (const fixture of [
+    { ua: iphone(18, "Instagram"), key: "instagram", step: "Choose Open in external browser." },
+    {
+      ua: iphone(18, "Telegram Safari/604.1"),
+      key: "telegram",
+      step: "Choose Open in Browser or Open in Safari.",
+    },
+    {
+      ua: "Mozilla/5.0 (Android 15; wv) Telegram Chrome/140 Safari/537.36",
+      key: "telegram",
+      step: "Choose Open in Browser.",
+    },
+    {
+      ua: iphone(18, "WAiOS/2.0 Safari/604.1"),
+      key: "whatsapp",
+      step: "Choose Safari or Open in browser.",
+    },
+    {
+      ua: "Mozilla/5.0 (Android 15) WA4A/2.0 Chrome/140 Safari/537.36",
+      key: "whatsapp",
+      step: "Choose Open in browser.",
+    },
+    {
+      ua: iphone(18, "WhatsApp Safari/604.1"),
+      key: "whatsapp",
+      step: "Choose Safari or Open in browser.",
+    },
+  ]) {
+    const context = detectInAppBrowser({ userAgent: fixture.ua });
+    assert.equal(context.isInApp, true);
+    assert.equal(context.appKey, fixture.key);
+    assert.ok(browserOpeningInstructions(context).includes(fixture.step));
+    assert.equal(detectInAppBrowser({ userAgent: fixture.ua, standalone: true }).isInApp, false);
+  }
+  assert.deepEqual(browserOpeningInstructions(detectInAppBrowser({ userAgent: iphone(16) })), [
+    "Tap the Safari icon in the app's browser toolbar.",
+  ]);
+  assert.deepEqual(
+    browserOpeningInstructions(detectInAppBrowser({ userAgent: "Android; wv) Chrome/140" })),
+    ["Tap the app's menu (⋯ or ⋮).", "Choose Open in browser."],
+  );
 });

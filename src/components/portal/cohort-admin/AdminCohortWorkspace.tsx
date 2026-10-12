@@ -30,13 +30,16 @@ import { operations } from "@/lib/course-platform/forms";
 import { cn } from "@/lib/utils";
 import { DataTable } from "./DataTable";
 import { action, primaryAction } from "./styles";
+import { usePortalDetail } from "@/hooks/use-portal-detail";
+import { StudentLoginLinkDialog } from "../StudentLoginLinkDialog";
+import { TimetablePattern, TimetablePeriod } from "../TimetableSummary";
+import { formatDisplayDate } from "@/lib/date-time";
+import { usePortalI18n } from "@/i18n/PortalI18n";
 
 const money = (amount: number, currency: string) => {
   const format = new Intl.NumberFormat("en", { style: "currency", currency });
   return format.format(amount / 10 ** format.resolvedOptions().maximumFractionDigits!);
 };
-const dateRange = (from: string, until: string | null) =>
-  `${from} → ${until ? addDays(until, -1) : "Ongoing"}`;
 const filterOptions = (values: string[]) =>
   [...new Set(values)].sort().map((value) => ({ value, label: value }));
 const muted = "mt-1 block text-xs font-normal leading-5 text-slate-600";
@@ -75,7 +78,7 @@ export function AdminCohortWorkspace({
 }: {
   state: State;
   accounts: AccountSummary[];
-  people: { id: string; name: string; email?: string; role?: string }[];
+  people: { id: string; name: string; email?: string; role?: string; status?: string }[];
   courseId: string;
   view: string;
   displayZone: string;
@@ -89,6 +92,14 @@ export function AdminCohortWorkspace({
   unpricedIds: string[];
   busy: boolean;
 }) {
+  const { intlLocale } = usePortalI18n();
+  const date = (value: string) => formatDisplayDate(value, intlLocale);
+  const dateRange = (from: string, until: string | null) =>
+    `${date(from)} → ${until ? date(addDays(until, -1)) : "Ongoing"}`;
+  const dateTime = (value: string, timezone: string) => {
+    const local = localTime(value, timezone);
+    return `${date(local.slice(0, 10))} · ${local.slice(11)}`;
+  };
   const workspaceRef = useRef<HTMLDivElement>(null);
   const revealWorkspace = () =>
     requestAnimationFrame(() => {
@@ -119,6 +130,10 @@ export function AdminCohortWorkspace({
   const subject = (course: string, id: string) =>
     courseMap.get(course)?.subjects.find((s) => s.id === id)?.name ?? "No subject";
   const selected = directory.find((c) => c.id === courseId);
+  usePortalDetail(browsing ? undefined : (selected?.name ?? "All cohorts"), () => {
+    setBrowsing(true);
+    revealWorkspace();
+  });
   const scoped = <T extends { courseId: string }>(rows: T[]) =>
     courseId ? rows.filter((r) => r.courseId === courseId) : rows;
   const today = selected?.today ?? localTime(now, displayZone).slice(0, 10);
@@ -155,7 +170,7 @@ export function AdminCohortWorkspace({
     onAction(type, values, id);
   const toolbar = (label: string, type: string) =>
     courseId ? (
-      <button type="button" disabled={busy} className={action} onClick={() => edit(type)}>
+      <button type="button" disabled={busy} className={primaryAction} onClick={() => edit(type)}>
         <Plus size={15} />
         {label}
       </button>
@@ -209,15 +224,17 @@ export function AdminCohortWorkspace({
                 ? ` · ${savedDraftCount} saved`
                 : ""}
           </button>
-          <button
-            type="button"
-            className={primaryAction}
-            disabled={busy}
-            onClick={() => edit("course.create")}
-          >
-            <Plus size={16} />
-            New cohort
-          </button>
+          {browsing && (
+            <button
+              type="button"
+              className={primaryAction}
+              disabled={busy}
+              onClick={() => edit("course.create")}
+            >
+              <Plus size={16} />
+              New cohort
+            </button>
+          )}
         </div>
       </div>
       <div hidden={!browsing}>
@@ -335,8 +352,8 @@ export function AdminCohortWorkspace({
               className: "whitespace-nowrap",
               render: (r) => (
                 <>
-                  {r.start}
-                  <span className={muted}>to {r.end ?? "Open-ended"}</span>
+                  {date(r.start)}
+                  <span className={muted}>to {r.end ? date(r.end) : "Open-ended"}</span>
                 </>
               ),
             },
@@ -347,9 +364,7 @@ export function AdminCohortWorkspace({
               className: "min-w-44",
               render: (r) => (
                 <>
-                  {r.nextLesson
-                    ? localTime(r.nextLesson, r.timezone).replace("T", " · ")
-                    : "No upcoming lesson"}
+                  {r.nextLesson ? dateTime(r.nextLesson, r.timezone) : "No upcoming lesson"}
                   <span className={muted}>{r.timezone}</span>
                   {r.awaiting > 0 && (
                     <span className="mt-1 block text-xs font-medium text-amber-900">
@@ -394,12 +409,10 @@ export function AdminCohortWorkspace({
                   </p>
                   {selected && <Badge value={selected.status} />}
                 </div>
-                <h2 className="mt-2 break-words font-serif text-3xl text-slate-900">
-                  {selected?.name ?? "All cohorts"}
-                </h2>
+                <h2 className="sr-only">Cohort details</h2>
                 <p className="mt-2 text-sm text-slate-600">
                   {selected
-                    ? `${selected.start} → ${selected.end ?? "Open-ended"} · ${selected.timezone}`
+                    ? `Timezone: ${selected.timezone}`
                     : `${state.courses.length} cohorts · Search and compare records in one place`}
                 </p>
               </div>
@@ -609,6 +622,7 @@ export function AdminCohortWorkspace({
             <DataTable
               key={`students/${courseId}`}
               title="Student roster"
+              mobileCards
               description="Enrollment dates, participation, and balances. End dates shown are inclusive."
               rows={enrollments}
               rowKey={(r) => r.id}
@@ -697,7 +711,14 @@ export function AdminCohortWorkspace({
                   label: "Actions",
                   className: "min-w-48",
                   render: (r) => (
-                    <div className="flex flex-wrap gap-1">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <StudentLoginLinkDialog
+                        student={{
+                          id: r.studentId,
+                          name: name(r.studentId),
+                          status: personMap.get(r.studentId)?.status ?? "active",
+                        }}
+                      />
                       <button
                         className={link}
                         disabled={busy}
@@ -731,6 +752,7 @@ export function AdminCohortWorkspace({
             <DataTable
               key={`plans/${courseId}`}
               title="Timetable versions"
+              mobileCards
               description="Recurring schedules, including past versions and temporary overrides. Times use each cohort’s timezone."
               rows={plans}
               rowKey={(r) => r.id}
@@ -771,21 +793,19 @@ export function AdminCohortWorkspace({
                   ),
                 },
                 {
-                  id: "time",
-                  label: "Repeats",
+                  id: "schedule",
+                  label: "Schedule",
                   value: (r) => r.time,
                   className: "min-w-48",
                   render: (r) => (
                     <>
-                      {[...r.days]
-                        .sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))
-                        .map((d) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d])
-                        .join(", ")}{" "}
-                      · {r.time}
-                      <span className={muted}>
-                        {r.minutes} min · every {r.every} {r.every === 1 ? "week" : "weeks"} ·{" "}
-                        {r.timezone}
-                      </span>
+                      <TimetablePattern
+                        days={r.days}
+                        time={r.time}
+                        minutes={r.minutes}
+                        every={r.every}
+                      />
+                      {!selected && <span className={muted}>{r.timezone}</span>}
                     </>
                   ),
                 },
@@ -794,7 +814,7 @@ export function AdminCohortWorkspace({
                   label: "Effective dates",
                   value: (r) => r.from,
                   className: "min-w-44",
-                  render: (r) => dateRange(r.from, r.until),
+                  render: (r) => <TimetablePeriod from={r.from} until={r.until} />,
                 },
                 {
                   id: "status",
@@ -887,7 +907,7 @@ export function AdminCohortWorkspace({
                     render: (r) => (
                       <>
                         <span className="font-semibold tabular-nums">
-                          {localTime(r.startsAt, displayZone).replace("T", " · ")}
+                          {dateTime(r.startsAt, displayZone)}
                         </span>
                         <span className={muted}>
                           {r.minutes} min
@@ -896,8 +916,7 @@ export function AdminCohortWorkspace({
                         </span>
                         {r.timezone !== displayZone && (
                           <span className={muted}>
-                            Cohort: {localTime(r.startsAt, r.timezone).replace("T", " ")}{" "}
-                            {r.timezone}
+                            Cohort: {dateTime(r.startsAt, r.timezone)} {r.timezone}
                           </span>
                         )}
                       </>
@@ -1495,7 +1514,7 @@ export function AdminCohortWorkspace({
                   className: "min-w-48",
                   render: (r) => (
                     <>
-                      {localTime(r.at, displayZone).replace("T", " · ")}
+                      {dateTime(r.at, displayZone)}
                       <span className={muted}>{displayZone}</span>
                     </>
                   ),

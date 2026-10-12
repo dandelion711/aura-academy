@@ -1050,7 +1050,7 @@ function StudentsView({
         renderContent={(visibleCount) => (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px] text-left">
+              <table role="table" className="portal-roster-table w-full min-w-[720px] text-left">
                 <thead>
                   <tr className="border-b border-slate-100 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                     <th className="pb-3">{tr("Student")}</th>
@@ -1062,7 +1062,11 @@ function StudentsView({
                 </thead>
                 <tbody>
                   {filtered.slice(0, visibleCount).map((student) => (
-                    <tr key={student.id} className="border-b border-slate-100 last:border-0">
+                    <tr
+                      role="row"
+                      key={student.id}
+                      className="border-b border-slate-100 last:border-0"
+                    >
                       <td className="py-4">
                         <div className="flex items-center gap-3">
                           <span className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-100 text-[11px] font-semibold text-sky-700">
@@ -1077,7 +1081,11 @@ function StudentsView({
                           </span>
                         </div>
                       </td>
-                      <td className="py-4 text-sm text-slate-600">
+                      <td
+                        role="cell"
+                        data-label={tr("Cohorts")}
+                        className="py-4 text-sm text-slate-600"
+                      >
                         {student.cohortIds.length
                           ? student.cohortIds
                               .map((id) => classes.find((item) => item.id === id)?.name)
@@ -1085,16 +1093,22 @@ function StudentsView({
                               .join(", ")
                           : tr("Unassigned")}
                       </td>
-                      <td className="py-4 text-sm text-slate-600">{student.paidThrough}</td>
-                      <td className="py-4">
+                      <td
+                        role="cell"
+                        data-label={tr("Paid through")}
+                        className="py-4 text-sm text-slate-600"
+                      >
+                        {student.paidThrough}
+                      </td>
+                      <td role="cell" data-label={tr("Status")} className="py-4">
                         <span
                           className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase ${student.status === "active" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}
                         >
                           {student.status === "active" ? tr("Active") : tr("Inactive")}
                         </span>
                       </td>
-                      <td className="py-4 text-right">
-                        <div className="flex items-center justify-end gap-1">
+                      <td role="cell" data-label={tr("Actions")} className="py-4 text-right">
+                        <div className="flex flex-wrap items-center justify-end gap-2">
                           {role === "admin" && <StudentLoginLinkDialog student={student} />}
                           {role === "admin" && (
                             <AccountStatusButton

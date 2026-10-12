@@ -5,6 +5,8 @@ import { usePortalI18n } from "@/i18n/PortalI18n";
 import { NotificationBell, NotificationInbox } from "./NotificationCenter";
 import { PortalRecordDetail } from "./MonthlyReports";
 import { usePortalLocation } from "@/hooks/use-portal-location";
+import { PortalDetailProvider } from "./PortalDetail";
+import { usePortalDetailInfo } from "@/hooks/use-portal-detail";
 import { useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, CheckCircle2, ChevronDown, LogOut, Menu, Settings2 } from "lucide-react";
@@ -81,7 +83,18 @@ function PortalNavigation({
 }
 
 export function PortalShell({ active, onNavigate, nav, children, motionKey }: PortalShellProps) {
+  return (
+    <PortalDetailProvider>
+      <PortalShellContent active={active} onNavigate={onNavigate} nav={nav} motionKey={motionKey}>
+        {children}
+      </PortalShellContent>
+    </PortalDetailProvider>
+  );
+}
+
+function PortalShellContent({ active, onNavigate, nav, children, motionKey }: PortalShellProps) {
   const { tr } = usePortalI18n();
+  const detail = usePortalDetailInfo();
   const { setSettingsOpen } = usePwa();
 
   const { user, demoMode, signOut } = useAuth();
@@ -208,14 +221,40 @@ export function PortalShell({ active, onNavigate, nav, children, motionKey }: Po
                   </button>
                 </SheetContent>
               </Sheet>
-              <span className="truncate text-sm font-semibold text-slate-800">{activeLabel}</span>
+              <span className="truncate text-sm font-semibold text-slate-800">
+                {detail?.title ?? activeLabel}
+              </span>
             </div>
 
-            <div className="hidden min-w-0 items-center gap-3 text-sm lg:flex">
+            <nav
+              aria-label={tr("Breadcrumb")}
+              className="hidden min-w-0 items-center gap-3 text-sm lg:flex"
+            >
               <span className="text-slate-500">{tr("Learning center")}</span>
               <ChevronDown aria-hidden="true" className="h-3 w-3 -rotate-90 text-slate-400" />
-              <span className="truncate font-medium text-slate-800">{activeLabel}</span>
-            </div>
+              {detail ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={detail.onBack}
+                    className="shrink-0 rounded-lg px-2 text-slate-600 hover:text-slate-900"
+                  >
+                    {activeLabel}
+                  </button>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="h-3 w-3 shrink-0 -rotate-90 text-slate-400"
+                  />
+                  <span aria-current="page" className="truncate font-medium text-slate-800">
+                    {detail.title}
+                  </span>
+                </>
+              ) : (
+                <span aria-current="page" className="truncate font-medium text-slate-800">
+                  {activeLabel}
+                </span>
+              )}
+            </nav>
 
             <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
               {demoMode && (
@@ -262,7 +301,7 @@ export function PortalShell({ active, onNavigate, nav, children, motionKey }: Po
           tabIndex={-1}
           className="portal-main mx-auto max-w-[1440px] px-4 pb-14 pt-7 sm:px-7 lg:px-10 lg:pt-9"
         >
-          {active !== "overview" && (
+          {active !== "overview" && !detail && (
             <button
               type="button"
               onClick={() => onNavigate("overview")}

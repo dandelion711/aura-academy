@@ -374,6 +374,29 @@ try {
   await directory.getByRole("button", { name: "Open Cohort 299", exact: true }).click();
   await page
     .getByRole("navigation", { name: "Cohort sections" })
+    .getByRole("button", { name: /^Timetables/ })
+    .click();
+  const timetables = page.getByRole("region", { name: "Timetable versions", exact: true });
+  assert.equal(await timetables.locator("tbody tr").count(), 1);
+  const recurringSchedule = timetables.locator("tbody tr td").nth(1);
+  assert.ok((await recurringSchedule.innerText()).includes("Mon"));
+  assert.ok((await recurringSchedule.innerText()).includes("Wed"));
+  assert.ok((await recurringSchedule.innerText()).includes("17:00"));
+  assert.ok((await recurringSchedule.innerText()).includes("60 min"));
+  await page.screenshot({ path: `${output}/timetables-desktop.png`, fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const timetableEdit = timetables.getByRole("button", { name: "Edit timetable", exact: true });
+  await timetableEdit.scrollIntoViewIfNeeded();
+  const timetableBounds = await timetableEdit.boundingBox();
+  assert.ok(
+    timetableBounds.x >= 0 && timetableBounds.x + timetableBounds.width <= 390,
+    "Mobile timetable actions must be visible without horizontal scrolling",
+  );
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.screenshot({ path: `${output}/timetables-mobile.png`, fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page
+    .getByRole("navigation", { name: "Cohort sections" })
     .getByRole("button", { name: /^Lessons/ })
     .click();
   const lessons = page.getByRole("region", { name: "Lessons", exact: true });

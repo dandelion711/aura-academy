@@ -1,4 +1,5 @@
 import { usePortalI18n } from "@/i18n/PortalI18n";
+import { usePortalDetail } from "@/hooks/use-portal-detail";
 import { notificationErrorMessage } from "@/lib/notification-schema";
 import { useEffect, useState } from "react";
 import { ArrowLeft, FileCheck2 } from "lucide-react";
@@ -180,6 +181,20 @@ function RecordDetail() {
   const [loading, setLoading] = useState(true);
   const [retry, setRetry] = useState(0);
   const { report, lesson, announcement } = location;
+  const goBack = () =>
+    open({
+      view: location.view ?? "notifications",
+      cohort:
+        location.cohort ?? (data && "report" in data ? data.report.snapshot.class_id : undefined),
+    });
+  usePortalDetail(
+    data
+      ? "report" in data
+        ? `${data.report.snapshot.month} ${tr("performance report")}`
+        : data.title
+      : undefined,
+    goBack,
+  );
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
@@ -246,18 +261,7 @@ function RecordDetail() {
   }, [report, lesson, announcement, dataVersion, retry, tr, intlLocale]);
   return (
     <section className="portal-card rounded-[26px] p-5 sm:p-7">
-      <Button
-        variant="ghost"
-        onClick={() =>
-          open({
-            view: location.view ?? "notifications",
-            cohort:
-              location.cohort ??
-              (data && "report" in data ? data.report.snapshot.class_id : undefined),
-          })
-        }
-        className="mb-5"
-      >
+      <Button variant="ghost" onClick={goBack} className="mb-5">
         <ArrowLeft className="mr-2 h-4 w-4" />
         {tr("Back")}
       </Button>

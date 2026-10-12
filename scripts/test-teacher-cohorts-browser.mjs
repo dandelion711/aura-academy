@@ -1,5 +1,6 @@
 // Start Vite first. Every Supabase request is intercepted; these tests never create live accounts.
 import assert from "node:assert/strict";
+import { formatDisplayDate } from "../src/lib/date-time.ts";
 import { readFileSync, mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import {
@@ -11,7 +12,7 @@ import {
   localTime,
 } from "../src/lib/course-platform/domain.ts";
 const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.AURA_PLAYWRIGHT_PATH || "playwright");
+const { chromium, webkit } = require(process.env.AURA_PLAYWRIGHT_PATH || "playwright");
 const { filterCourseState } = await import("../src/lib/course-platform/access.ts");
 const { teacherReview } = await import("../src/lib/course-platform/teacher-review.ts");
 const backend = readFileSync(".env.local", "utf8").match(
@@ -84,6 +85,50 @@ const browser = await chromium.launch({
   headless: true,
 });
 const errors = [];
+// Check actual form markup and styles with mobile WebKit without depending on its auth harness.
+async function verifyWebKitLayout(source, stage) {
+  if (process.env.AURA_VERIFY_WEBKIT_LAYOUT !== "1") return;
+  const markup = await source.evaluate(() => {
+    const clone = document.documentElement.cloneNode(true);
+    clone.querySelectorAll("script").forEach((script) => script.remove());
+    const selects = document.querySelectorAll("select");
+    clone.querySelectorAll("select").forEach((select, index) => {
+      [...select.options].forEach((option) => {
+        option.toggleAttribute("selected", option.value === selects[index].value);
+      });
+    });
+    return clone.outerHTML;
+  });
+  const safari = await webkit.launch({ headless: true });
+  try {
+    const context = await safari.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+      locale: "zh-CN",
+    });
+    const page = await context.newPage();
+    await page.setContent(markup.replace("<head>", `<head><base href="${origin}/">`));
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      assert.ok(
+        await page.locator('input[type="date"]').evaluateAll(
+          (controls) =>
+            controls.length > 0 &&
+            controls.every((control) => {
+              const bounds = control.getBoundingClientRect();
+              const parent = control.parentElement.getBoundingClientRect();
+              return bounds.left >= parent.left && bounds.right <= parent.right + 1;
+            }),
+        ),
+        `Mobile WebKit ${stage} date fields fit at ${width}px`,
+      );
+    }
+    await page.screenshot({ path: `${output}/${stage}-webkit-mobile.png`, fullPage: true });
+  } finally {
+    await safari.close();
+  }
+}
 let state = execute(
     emptyState(),
     [
@@ -368,6 +413,22 @@ try {
   await page.getByLabel("Course language", { exact: true }).selectOption("ENG");
   await page.getByLabel("Beginning date", { exact: true }).fill(start);
   await page.getByLabel("Regular teaching ends (optional)", { exact: true }).fill(end);
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    assert.ok(
+      await page.locator('input[type="date"]').evaluateAll((controls) =>
+        controls.every((control) => {
+          const bounds = control.getBoundingClientRect();
+          const parent = control.parentElement.getBoundingClientRect();
+          return bounds.left >= parent.left && bounds.right <= parent.right + 1;
+        }),
+      ),
+      `Details date fields stay inside their containers at ${width}px`,
+    );
+  }
+  await page.screenshot({ path: `${output}/creation-details-mobile.png`, fullPage: true });
+  await verifyWebKitLayout(page, "details");
+  await page.setViewportSize({ width: 1440, height: 1050 });
   await page.getByRole("button", { name: "Continue to timetables" }).click();
   await page.getByLabel("Subject", { exact: true }).fill("Speaking");
   await page.getByRole("button", { name: "Monday", exact: true }).click();
@@ -417,6 +478,7 @@ try {
   assert.equal(await signIn.textContent(), "Copy login details");
   assert.ok((await signIn.boundingBox()).height >= 44);
   await page.screenshot({ path: `${output}/creation-students-mobile.png`, fullPage: true });
+  await verifyWebKitLayout(page, "students");
   await signIn.click();
   await page
     .getByRole("region", { name: "New Student", exact: true })
@@ -586,8 +648,21 @@ try {
     .check();
   await confirmCreation.click();
   await page
-    .getByRole("heading", { name: "Streamlined teacher cohort", exact: true, level: 2 })
+    .getByRole("heading", { name: "Streamlined teacher cohort", exact: true, level: 1 })
     .waitFor();
+  assert.equal(await page.getByRole("button", { name: "New cohort", exact: true }).count(), 0);
+  await page
+    .getByRole("navigation", { name: "Breadcrumb" })
+    .getByText("Streamlined teacher cohort", { exact: true })
+    .waitFor();
+  const rosterLink = page.getByRole("button", {
+    name: "Create sign-in link for Existing Student",
+    exact: true,
+  });
+  assert.equal(await rosterLink.textContent(), "Create sign-in link");
+  const linkBounds = await rosterLink.boundingBox();
+  assert.ok(linkBounds.width > 100 && linkBounds.height >= 44);
+  assert.equal(await page.getByText("Timezone: Asia/Shanghai", { exact: true }).count(), 1);
   assert.equal(state.courses.length, 4);
   const created = state.courses.find((c) => c.name === "Streamlined teacher cohort");
   assert.equal(created.createdBy, admin.id);
@@ -609,7 +684,7 @@ try {
   await page.getByRole("button", { name: "Review changes", exact: true }).click();
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await page
-    .getByRole("heading", { name: "Renamed teacher cohort", exact: true, level: 2 })
+    .getByRole("heading", { name: "Renamed teacher cohort", exact: true, level: 1 })
     .waitFor();
   await page.getByRole("button", { name: "Edit timetable", exact: true }).click();
   await page.getByLabel("Lesson time", { exact: true }).fill("18:30");
@@ -620,7 +695,9 @@ try {
   await page.getByLabel("Leaving date", { exact: true }).fill(addDays(start, 7));
   await page.getByRole("button", { name: "Review changes", exact: true }).click();
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
-  await page.getByText(new RegExp("Leaving date: " + addDays(start, 7))).waitFor();
+  await page
+    .getByText(new RegExp("Leaving date: " + formatDisplayDate(addDays(start, 7), "en-GB")))
+    .waitFor();
   await page.getByRole("button", { name: "Back to cohorts", exact: true }).click();
   await page
     .getByRole("button")
@@ -694,8 +771,10 @@ try {
   await page.screenshot({ path: `${output}/management-desktop.png`, fullPage: true });
   await page.getByRole("button", { name: "Language", exact: true }).click();
   await page.getByRole("menuitem", { name: "Русский", exact: true }).click();
-  await page.getByRole("heading", { name: "Мои группы", exact: true, level: 1 }).waitFor();
+  await page.getByRole("heading", { name: "Assigned cohort", exact: true, level: 1 }).waitFor();
   await page.getByRole("button", { name: "Добавить студента", exact: true }).waitFor();
+  await page.getByRole("button", { name: "К группам", exact: true }).click();
+  await page.getByRole("heading", { name: "Мои группы", exact: true, level: 1 }).waitFor();
   await page.getByRole("button", { name: "Новая группа", exact: true }).click();
   await page.getByRole("heading", { name: "Создать группу", exact: true }).waitFor();
   await page.getByLabel("Название группы", { exact: true }).waitFor();
@@ -707,6 +786,13 @@ try {
   console.log(
     "Teacher browser flow passed: assigned scope, five-step creation with initial payments, idempotent retry, details, timetable, enrollment, and mobile layout.",
   );
+} catch (failure) {
+  const failedPage = browser.contexts().flatMap((context) => context.pages())[0];
+  if (failedPage) {
+    console.error(await failedPage.locator("body").innerText({ timeout: 5000 }));
+    await failedPage.screenshot({ path: `${output}/failure.png`, fullPage: true, timeout: 5000 });
+  }
+  throw failure;
 } finally {
   await browser.close();
 }

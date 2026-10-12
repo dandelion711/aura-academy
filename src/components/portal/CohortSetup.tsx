@@ -1,4 +1,5 @@
 import { usePortalI18n } from "@/i18n/PortalI18n";
+import { formatDisplayDate } from "@/lib/date-time";
 import { discountFromPrices } from "@/lib/billing";
 import {
   cloneElement,
@@ -27,6 +28,8 @@ import {
 } from "lucide-react";
 import { createManagedAccount } from "@/lib/portal-api";
 import { StudentLoginLinkDialog } from "./StudentLoginLinkDialog";
+import { usePortalDetail } from "@/hooks/use-portal-detail";
+import { portalPrimaryAction, portalSecondaryAction } from "./action-styles";
 import { StudentLoginDetails } from "./StudentLoginDetails";
 import type { CreatedLoginLink } from "@/lib/login-links";
 import {
@@ -73,10 +76,8 @@ import {
 
 const input =
   "cohort-setup-input mt-2 box-border min-h-11 w-full min-w-0 max-w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600";
-const primary =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#173c5a] px-5 py-2 text-sm font-semibold text-white hover:bg-[#245577] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:opacity-50";
-const secondary =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:opacity-50";
+const primary = portalPrimaryAction;
+const secondary = portalSecondaryAction;
 const panel = "rounded-2xl border border-slate-200 bg-white p-5 sm:p-6";
 const steps = [
   {
@@ -183,7 +184,8 @@ export function CohortSetup({
     password: string;
   }) => Promise<{ id: string }>;
 }) {
-  const { tr, count } = usePortalI18n();
+  const { tr, count, intlLocale } = usePortalI18n();
+  const date = (value: string) => formatDisplayDate(value, intlLocale);
   const [draft, setDraft] = useState(() => {
     const initial = newCohortSetup(timezone);
     if (teacherId) initial.timetables[0].teachers = [teacherId];
@@ -240,6 +242,7 @@ export function CohortSetup({
     };
   }, [onFindStudents, search, step]);
   const [discardOpen, setDiscardOpen] = useState(false);
+  usePortalDetail(tr("Create a cohort"), () => setDiscardOpen(true));
   const heading = useRef<HTMLHeadingElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
   const accountForm = useRef<HTMLFormElement>(null);
@@ -743,7 +746,7 @@ export function CohortSetup({
                           {tr("Different dates")}
                         </summary>
                         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                          <Field label="Timetable begins" hint={`Default: ${draft.start}`}>
+                          <Field label="Timetable begins" hint={`Default: ${date(draft.start)}`}>
                             <input
                               className={input}
                               type="date"
@@ -755,7 +758,7 @@ export function CohortSetup({
                           </Field>
                           <Field
                             label="Timetable ends"
-                            hint={`Default: ${draft.end || tr("Ongoing")}`}
+                            hint={`Default: ${draft.end ? date(draft.end) : tr("Ongoing")}`}
                           >
                             <input
                               className={input}
@@ -1019,7 +1022,7 @@ export function CohortSetup({
                       <div className="w-full min-w-0 sm:w-44">
                         <Field
                           label={`Joining date for ${student.name}`}
-                          hint={`Default: ${draft.start}`}
+                          hint={`Default: ${date(draft.start)}`}
                         >
                           <input
                             className={input}
@@ -1278,7 +1281,8 @@ export function CohortSetup({
                     </button>
                   </div>
                   <p className="text-sm text-slate-600">
-                    {draft.start} → {draft.end || tr("Ongoing")} · {draft.timezone}
+                    {date(draft.start)} → {draft.end ? date(draft.end) : tr("Ongoing")} ·{" "}
+                    {draft.timezone}
                     {draft.level ? ` · ${draft.level}` : ""}
                     {` · ${courseLanguageName(draft.languageCode)}`}
                   </p>
@@ -1300,11 +1304,11 @@ export function CohortSetup({
                         <p className="mt-1 text-slate-600">
                           {t.days.map((d) => dayNames[d].slice(0, 3)).join(", ")} · {t.time} ·{" "}
                           {t.minutes}
-                          {tr("min ·")}
-                          {draft.timezone} · {t.every === "1" ? "Weekly" : `Every ${t.every} weeks`}
+                          {tr("min")} · {t.every === "1" ? "Weekly" : `Every ${t.every} weeks`}
                         </p>
                         <p className="mt-1 text-slate-600">
-                          {t.from || draft.start} → {t.end || draft.end || tr("Ongoing")} ·{" "}
+                          {date(t.from || draft.start)} →{" "}
+                          {t.end || draft.end ? date(t.end || draft.end) : tr("Ongoing")} ·{" "}
                           {t.teachers.map(personName).join(", ") || "Teacher to be assigned"}
                         </p>
                       </div>
@@ -1408,7 +1412,7 @@ export function CohortSetup({
                       <div key={student.id} className="rounded-xl bg-slate-50 p-4 text-sm">
                         <p className="font-semibold">{student.name}</p>
                         <p className="mt-1 text-slate-600">
-                          Joins {student.from || draft.start} ·{" "}
+                          Joins {date(student.from || draft.start)} ·{" "}
                           {student.amount.trim() ? student.amount : draft.amount} {draft.currency} ·{" "}
                           {basisLabels[draft.basis]} ·{" "}
                           {discountFromPrices(
@@ -1487,7 +1491,7 @@ export function CohortSetup({
             {draft.name || tr("New cohort")}
           </h3>
           <p className="text-sm text-slate-600">
-            {draft.start} → {draft.end || tr("Ongoing")}
+            {date(draft.start)} → {draft.end ? date(draft.end) : tr("Ongoing")}
             <br />
             {draft.timezone}
           </p>

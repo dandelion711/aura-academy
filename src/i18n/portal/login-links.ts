@@ -1,4 +1,26 @@
 export const loginLinkEnglish = {
+  "Open this page in your browser to keep your sign-in for next time.":
+    "Open this page in your browser to keep your sign-in for next time.",
+  "Open from {value0}": "Open from {value0}",
+  "Open from this app": "Open from this app",
+  "Or copy the link": "Or copy the link",
+  "Tap the menu (⋯ or ⋮) in Telegram's browser.": "Tap the menu (⋯ or ⋮) in Telegram's browser.",
+  "Choose Open in Browser or Open in Safari.": "Choose Open in Browser or Open in Safari.",
+  "Choose Open in Browser.": "Choose Open in Browser.",
+  "Tap the menu (⋯ or ⋮) in Instagram's browser.": "Tap the menu (⋯ or ⋮) in Instagram's browser.",
+  "Choose Open in external browser.": "Choose Open in external browser.",
+  "Look for the Safari icon in WhatsApp's browser toolbar. If it's missing, open the browser's menu or Share options.":
+    "Look for the Safari icon in WhatsApp's browser toolbar. If it's missing, open the browser's menu or Share options.",
+  "Choose Safari or Open in browser.": "Choose Safari or Open in browser.",
+  "Tap the menu (⋯ or ⋮) in WhatsApp's browser.": "Tap the menu (⋯ or ⋮) in WhatsApp's browser.",
+  "Choose Open in browser.": "Choose Open in browser.",
+  "Tap the app's menu (⋯ or ⋮).": "Tap the app's menu (⋯ or ⋮).",
+  "Continue to browser": "Continue to browser",
+  "Continue to portal": "Continue to portal",
+  "Continue in your browser to access your portal. If you're not signed in, use your email and password.":
+    "Continue in your browser to access your portal. If you're not signed in, use your email and password.",
+  "Continue to your portal. If you're not signed in, use your email and password.":
+    "Continue to your portal. If you're not signed in, use your email and password.",
   "Copy login details for {value0}": "Copy login details for {value0}",
   "Could not copy. Allow clipboard access and try again.":
     "Could not copy. Allow clipboard access and try again.",
@@ -134,6 +156,29 @@ export const loginLinkEnglish = {
     "Unable to save your sign-in. Use your email and password or request a new link.",
 };
 export const loginLinkRussian: Record<keyof typeof loginLinkEnglish, string> = {
+  "Open this page in your browser to keep your sign-in for next time.":
+    "Откройте эту страницу в браузере, чтобы сохранить вход для следующего раза.",
+  "Open from {value0}": "Открыть из {value0}",
+  "Open from this app": "Открыть из этого приложения",
+  "Or copy the link": "Или скопируйте ссылку",
+  "Tap the menu (⋯ or ⋮) in Telegram's browser.": "Нажмите меню (⋯ или ⋮) в браузере Telegram.",
+  "Choose Open in Browser or Open in Safari.":
+    "Выберите «Открыть в браузере» или «Открыть в Safari».",
+  "Choose Open in Browser.": "Выберите «Открыть в браузере».",
+  "Tap the menu (⋯ or ⋮) in Instagram's browser.": "Нажмите меню (⋯ или ⋮) в браузере Instagram.",
+  "Choose Open in external browser.": "Выберите «Открыть во внешнем браузере».",
+  "Look for the Safari icon in WhatsApp's browser toolbar. If it's missing, open the browser's menu or Share options.":
+    "Найдите значок Safari на панели браузера WhatsApp. Если его нет, откройте меню браузера или «Поделиться».",
+  "Choose Safari or Open in browser.": "Выберите Safari или «Открыть в браузере».",
+  "Tap the menu (⋯ or ⋮) in WhatsApp's browser.": "Нажмите меню (⋯ или ⋮) в браузере WhatsApp.",
+  "Choose Open in browser.": "Выберите «Открыть в браузере».",
+  "Tap the app's menu (⋯ or ⋮).": "Нажмите меню приложения (⋯ или ⋮).",
+  "Continue to browser": "Продолжить в браузере",
+  "Continue to portal": "Перейти в личный кабинет",
+  "Continue in your browser to access your portal. If you're not signed in, use your email and password.":
+    "Продолжите в браузере, чтобы открыть личный кабинет. Если вы ещё не вошли, используйте почту и пароль.",
+  "Continue to your portal. If you're not signed in, use your email and password.":
+    "Перейдите в личный кабинет. Если вы ещё не вошли, используйте почту и пароль.",
   "Copy login details for {value0}": "Скопировать данные для входа: {value0}",
   "Could not copy. Allow clipboard access and try again.":
     "Не удалось скопировать. Разрешите доступ к буферу обмена и попробуйте ещё раз.",
