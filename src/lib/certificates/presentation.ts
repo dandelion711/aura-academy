@@ -1,5 +1,5 @@
 // A public canonical origin keeps certificates scanned from development machines usable.
-export const certificatePublicOrigin = "https://aura-academy.yaroslav-dolzhenkov.workers.dev";
+export const certificatePublicOrigin = "https://aura-academy.uk";
 
 export function certificateVerificationUrl(token: string) {
   return `${certificatePublicOrigin}/verify/${encodeURIComponent(token)}`;

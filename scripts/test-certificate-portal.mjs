@@ -366,7 +366,7 @@ try {
       await page.setViewportSize({ width: 1440, height: 1050 });
       assert.equal(
         await page.locator("main [data-verification-link]").getAttribute("href"),
-        `https://aura-academy.yaroslav-dolzhenkov.workers.dev/verify/${initialCertificate.verification_token}`,
+        `https://aura-academy.uk/verify/${initialCertificate.verification_token}`,
       );
       assert.match(await page.locator("main .certificate-document").innerText(), /Emma Wilson/);
       assert.match(
@@ -402,7 +402,7 @@ try {
         assert.match(bytes.toString("latin1"), /\/Count 1\b/);
         assert.match(
           bytes.toString("latin1"),
-          /https:\/\/aura-academy.yaroslav-dolzhenkov.workers.dev\/verify\//,
+          /https:\/\/aura-academy\.uk\/verify\//,
         );
       }
       // Exercise Chinese artwork through the same public verification workflow.

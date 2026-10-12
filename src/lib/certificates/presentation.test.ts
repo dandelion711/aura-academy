@@ -9,7 +9,7 @@ import {
 test("verification links always use the public deployment and encode the token", () => {
   assert.equal(
     certificateVerificationUrl("test/token"),
-    "https://aura-academy.yaroslav-dolzhenkov.workers.dev/verify/test%2Ftoken",
+    "https://aura-academy.uk/verify/test%2Ftoken",
   );
 });
 
