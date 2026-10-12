@@ -137,8 +137,8 @@ test("active teacher creates only student accounts and receives link ownership",
   assert.equal(result.status, 201);
   assert.equal(result.body.user.id, student);
   assert.equal(created.email, "new@example.invalid");
-  assert.notEqual(created.password, "teacher-chosen");
-  assert.ok(created.password.length >= 64);
+  assert.equal(created.password, "teacher-chosen");
+  assert.equal(JSON.stringify(result.body).includes("teacher-chosen"), false);
   assert.deepEqual(owner, { p_teacher: teacher, p_student: student });
   assert.equal(
     (
@@ -151,6 +151,21 @@ test("active teacher creates only student accounts and receives link ownership",
     ).status,
     403,
   );
+});
+
+test("teacher must supply a valid password before an account is created", async () => {
+  for (const password of [undefined, "", "short", 123456789, { length: 10 }]) {
+    created = null;
+    const result = await call({
+      action: "create",
+      role: "student",
+      fullName: "Student",
+      email: "student@example.invalid",
+      password,
+    });
+    assert.equal(result.status, 400);
+    assert.equal(created, null);
+  }
 });
 
 test("teacher cannot change or delete student accounts, including one they created", async () => {

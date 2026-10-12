@@ -4,7 +4,7 @@ Teachers have a **My cohorts** workspace for basic details, cohort timetables, s
 
 Admins use **Manage cohort managers** in a cohort's teaching-plan panel, or the **Assign cohort managers** action. They can grant or revoke management for active teachers without changing the teaching roster. Teacher creators automatically receive manager access. Admins can subsequently revoke or change that assignment.
 
-Creation reuses five guided steps: **Details → Timetables → Students → Payments → Review**. Teachers can set full tuition, individual student prices, payment lead time, received payments and receipt references, and their teacher compensation rate. The teacher is assigned automatically to new timetables. Teachers can create a student account in setup or while enrolling a student into a managed cohort, then create and copy a one-time sign-in link. Admins retain staffing changes.
+Creation reuses five guided steps: **Details → Timetables → Students → Payments → Review**. Teachers can set full tuition, individual student prices, payment lead time, received payments and receipt references, and their teacher compensation rate. The teacher is assigned automatically to new timetables. Teachers can create a student account in setup or while enrolling a student into a managed cohort, then share the email, password and one-time sign-in link together. Admins retain staffing changes.
 
 ## Payment boundary
 
@@ -19,7 +19,7 @@ Adding a new cohort to a batch cannot authorize financial changes in a different
 - Add a personal timetable or edit the permanent timetables of a managed cohort while preserving teacher assignments, subject identity, room assignment, and earlier lessons. Teachers cannot resume admin-paused timetables or make temporary teaching assignments permanent.
 - Search existing active students and add or end dated enrollments in a managed cohort.
 - Activate a draft cohort they manage after review.
-- Create student accounts, with server-generated passwords that teachers never receive; they cannot change or delete student accounts.
+- Create student accounts, with automatically generated, editable passwords that teachers can share with the student; they cannot change or delete student accounts.
 - Create sign-in links for active students they created or who are enrolled in a cohort they manage. Teachers may revoke only links they issued.
 - Record attendance and change individual lessons only when assigned to those lessons, including teaching-only cohorts they cannot manage.
 

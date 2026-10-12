@@ -2,6 +2,7 @@ import { usePortalI18n } from "@/i18n/PortalI18n";
 import { discountFromPrices } from "@/lib/billing";
 import {
   cloneElement,
+  useCallback,
   isValidElement,
   useEffect,
   useId,
@@ -26,6 +27,21 @@ import {
 } from "lucide-react";
 import { createManagedAccount } from "@/lib/portal-api";
 import { StudentLoginLinkDialog } from "./StudentLoginLinkDialog";
+import { StudentLoginDetails } from "./StudentLoginDetails";
+import type { CreatedLoginLink } from "@/lib/login-links";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import { StudentPasswordField } from "./StudentPasswordField";
+import {
+  generateStudentPassword,
+  studentAccountReady,
+  type StudentCredentials,
+} from "@/lib/student-credentials";
 import { reviewCourses, type Review } from "@/lib/course-platform/api";
 import { localTime, type Command } from "@/lib/course-platform/domain";
 import {
@@ -186,6 +202,15 @@ export function CohortSetup({
   const [account, setAccount] = useState({ name: "", email: "", password: "" });
   const [accountError, setAccountError] = useState("");
   const [created, setCreated] = useState<SetupPerson[]>([]);
+  // Credentials are kept only for this setup session, never in the saved cohort draft.
+  const [credentials, setCredentials] = useState<Record<string, StudentCredentials>>({});
+  const [loginLinks, setLoginLinks] = useState<Record<string, CreatedLoginLink>>({});
+  const rememberLoginLink = useCallback((studentId: string, link: CreatedLoginLink) => {
+    setLoginLinks((current) => ({ ...current, [studentId]: link }));
+  }, []);
+  const [sharingOpen, setSharingOpen] = useState(false);
+  const [sharingConfirmed, setSharingConfirmed] = useState(false);
+  const saving = useRef(false);
   const [foundStudents, setFoundStudents] = useState<SetupPerson[]>([]);
   const [findingStudents, setFindingStudents] = useState(false);
   const [studentSearchError, setStudentSearchError] = useState("");
@@ -272,6 +297,22 @@ export function CohortSetup({
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not prepare the review");
     } finally {
+      setBusy(false);
+    }
+  };
+  const save = async () => {
+    if (saving.current || busy || !review || (reviewIssues.length > 0 && !acknowledged)) return;
+    saving.current = true;
+    setSharingOpen(false);
+    setBusy(true);
+    setError("");
+    try {
+      await onSave(commands, review, acknowledged, draft);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not save the cohort");
+      setReview(null);
+    } finally {
+      saving.current = false;
       setBusy(false);
     }
   };
@@ -768,10 +809,15 @@ export function CohortSetup({
                     <h3 className="font-semibold">{tr("Add students")}</h3>
                     <button
                       className={secondary}
+                      disabled={busy}
                       onClick={() => {
                         setAccountOpen(!accountOpen);
                         setAccountError("");
-                        if (accountOpen) setAccount({ name: "", email: "", password: "" });
+                        setAccount({
+                          name: "",
+                          email: "",
+                          password: accountOpen ? "" : generateStudentPassword(),
+                        });
                       }}
                     >
                       <UserPlus size={16} />{" "}
@@ -784,6 +830,7 @@ export function CohortSetup({
                       className="space-y-4 rounded-xl border border-sky-200 bg-sky-50 p-4"
                       onSubmit={async (e) => {
                         e.preventDefault();
+                        if (busy || !studentAccountReady(account)) return;
                         setAccountError("");
                         const email = account.email.trim().toLowerCase();
                         if (!account.name.trim()) {
@@ -810,6 +857,10 @@ export function CohortSetup({
                             status: "active",
                           };
                           setCreated((current) => [...current, person]);
+                          setCredentials((current) => ({
+                            ...current,
+                            [person.id]: { email, password: account.password },
+                          }));
                           setDraft((current) => ({
                             ...current,
                             students: [...current.students, setupStudent(person)],
@@ -834,9 +885,9 @@ export function CohortSetup({
                       <p className="text-sm leading-6 text-slate-600">
                         The account is saved when you add it here. Enrollment and payments are saved
                         with the cohort.{" "}
-                        {teacherId
-                          ? "Create a one-time sign-in link below and share it privately with the student."
-                          : "Share the login details with the student separately."}
+                        {tr(
+                          "Create the account, then copy the email, password and one-time sign-in link to share privately.",
+                        )}
                       </p>
                       {accountError && (
                         <p role="alert" className="text-sm text-red-800">
@@ -848,6 +899,7 @@ export function CohortSetup({
                           className={input}
                           autoComplete="name"
                           required
+                          disabled={busy}
                           value={account.name}
                           onChange={(e) => setAccount({ ...account, name: e.target.value })}
                         />
@@ -858,24 +910,21 @@ export function CohortSetup({
                           type="email"
                           autoComplete="off"
                           required
+                          disabled={busy}
                           value={account.email}
                           onChange={(e) => setAccount({ ...account, email: e.target.value })}
                         />
                       </Field>
-                      {!teacherId && (
-                        <Field label="Password" hint="At least 8 characters.">
-                          <input
-                            className={input}
-                            type="password"
-                            autoComplete="new-password"
-                            minLength={8}
-                            required
-                            value={account.password}
-                            onChange={(e) => setAccount({ ...account, password: e.target.value })}
-                          />
-                        </Field>
-                      )}
-                      <button type="submit" className={primary}>
+                      <StudentPasswordField
+                        value={account.password}
+                        disabled={busy}
+                        onChange={(password) => setAccount({ ...account, password })}
+                      />
+                      <button
+                        type="submit"
+                        className={primary}
+                        disabled={busy || !studentAccountReady(account)}
+                      >
                         {busy ? "Creating account…" : "Create account & add"}
                       </button>
                     </form>
@@ -958,10 +1007,12 @@ export function CohortSetup({
                             {tr("Account created")}
                           </p>
                         )}
-                        {teacherId && created.some((s) => s.id === student.id) && (
+                        {credentials[student.id] && (
                           <StudentLoginLinkDialog
                             student={{ id: student.id, name: student.name, status: "active" }}
-                            showLabel
+                            credentials={credentials[student.id]}
+                            sharedLink={loginLinks[student.id] ?? null}
+                            onLinkChange={rememberLoginLink}
                           />
                         )}
                       </div>
@@ -1497,17 +1548,12 @@ export function CohortSetup({
           <button
             className={primary}
             disabled={busy || !review || (reviewIssues.length > 0 && !acknowledged)}
-            onClick={async () => {
-              if (!review) return;
-              setBusy(true);
-              setError("");
-              try {
-                await onSave(commands, review, acknowledged, draft);
-              } catch (failure) {
-                setError(failure instanceof Error ? failure.message : "Could not save the cohort");
-                setReview(null);
-              } finally {
-                setBusy(false);
+            onClick={() => {
+              if (teacherId && draft.students.length > 0) {
+                setSharingConfirmed(false);
+                setSharingOpen(true);
+              } else {
+                void save();
               }
             }}
           >
@@ -1520,6 +1566,75 @@ export function CohortSetup({
           </button>
         )}
       </div>
+      <Dialog
+        open={sharingOpen}
+        onOpenChange={(open) => {
+          setSharingOpen(open);
+          if (!open) setSharingConfirmed(false);
+        }}
+      >
+        <DialogContent closeLabel={tr("Close")} className="max-h-[85dvh] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{tr("Have you shared the students’ login details?")}</DialogTitle>
+            <DialogDescription>
+              {tr(
+                "Before creating the cohort, send each new student their email, password and one-time sign-in link. You can copy the details below.",
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="min-w-0 space-y-4">
+            {[...draft.students]
+              .sort((a, b) => Number(!!credentials[b.id]) - Number(!!credentials[a.id]))
+              .map((student) => (
+                <StudentLoginDetails
+                  key={student.id}
+                  student={student}
+                  credentials={credentials[student.id]}
+                  sharedLink={loginLinks[student.id] ?? null}
+                  onLinkChange={rememberLoginLink}
+                />
+              ))}
+          </div>
+          <p className="text-sm leading-6 text-slate-600">
+            {tr(
+              "Copy these details before leaving. The password is only shown during this account creation session.",
+            )}
+          </p>
+          <div className="sticky -bottom-6 -mx-6 space-y-3 border-t border-slate-200 bg-white px-6 py-4">
+            <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm font-medium text-slate-800">
+              <input
+                type="checkbox"
+                className="mt-1 h-4 w-4 shrink-0"
+                checked={sharingConfirmed}
+                onChange={(event) => setSharingConfirmed(event.target.checked)}
+              />
+              {tr("I have shared the login details with all students who need them.")}
+            </label>
+            <div className="flex flex-wrap justify-end gap-3">
+              <button
+                type="button"
+                className={secondary}
+                onClick={() => {
+                  setSharingOpen(false);
+                  setSharingConfirmed(false);
+                }}
+              >
+                {tr("Back to review")}
+              </button>
+              <button
+                type="button"
+                className={primary}
+                disabled={busy || !sharingConfirmed}
+                onClick={() => void save()}
+              >
+                {tr(
+                  draft.status === "active" ? "Confirm & create cohort" : "Confirm & create draft",
+                )}
+              </button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
       <AlertDialog open={discardOpen} onOpenChange={setDiscardOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>

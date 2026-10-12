@@ -216,7 +216,7 @@ try {
   const linkField = dialog.getByLabel("Sign-in link", { exact: true });
   await linkField.waitFor();
   const link = await linkField.inputValue();
-  assert.ok(link.startsWith(`${origin}/sign-in#token=`));
+  assert.ok(link.startsWith("https://aura-academy.uk/sign-in#token="));
   await dialog.getByText("One use · Valid for 7 days", { exact: true }).waitFor();
   await dialog.getByRole("button", { name: "Copy sign-in link", exact: true }).click();
   await dialog.getByRole("status").waitFor();
@@ -240,7 +240,7 @@ try {
   await intercept(phone);
   const mobile = await phone.newPage();
   mobile.on("pageerror", (error) => errors.push(error.message));
-  await mobile.goto(link);
+  await mobile.goto(`${origin}/sign-in${new URL(link).hash}`);
   await mobile.waitForURL((url) => url.pathname === "/sign-in/browser");
   await mobile.getByRole("button", { name: "Continue here", exact: true }).waitFor();
   assert.equal(redeems, 0, "Opening and checking the link never consumes it");
@@ -304,7 +304,7 @@ try {
   await intercept(anonymous);
   const used = await anonymous.newPage();
   used.on("pageerror", (error) => errors.push(error.message));
-  await used.goto(link);
+  await used.goto(`${origin}/sign-in${new URL(link).hash}`);
   await used
     .getByRole("heading", { name: "This link has already been used.", exact: true })
     .waitFor();
@@ -331,7 +331,7 @@ try {
     "update private.student_login_links set created_at=now()-interval '8 days',expires_at=now()-interval '1 day' where token_hash=$1",
     [await hashToken(replacementToken)],
   );
-  await used.goto(replacement);
+  await used.goto(`${origin}/sign-in${new URL(replacement).hash}`);
   await used.getByRole("heading", { name: "This link has expired.", exact: true }).waitFor();
   await used.getByRole("link", { name: "Sign in with email and password", exact: true }).click();
   await used.getByLabel("Password", { exact: true }).waitFor();

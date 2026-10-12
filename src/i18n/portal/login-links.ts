@@ -1,4 +1,7 @@
 export const loginLinkEnglish = {
+  "Copy login details for {value0}": "Copy login details for {value0}",
+  "Could not copy. Allow clipboard access and try again.":
+    "Could not copy. Allow clipboard access and try again.",
   "Have you shared the students’ login details?": "Have you shared the students’ login details?",
   "Before creating the cohort, send each new student their email, password and one-time sign-in link. You can copy the details below.":
     "Before creating the cohort, send each new student their email, password and one-time sign-in link. You can copy the details below.",
@@ -131,6 +134,9 @@ export const loginLinkEnglish = {
     "Unable to save your sign-in. Use your email and password or request a new link.",
 };
 export const loginLinkRussian: Record<keyof typeof loginLinkEnglish, string> = {
+  "Copy login details for {value0}": "Скопировать данные для входа: {value0}",
+  "Could not copy. Allow clipboard access and try again.":
+    "Не удалось скопировать. Разрешите доступ к буферу обмена и попробуйте ещё раз.",
   "Have you shared the students’ login details?": "Вы передали студентам данные для входа?",
   "Before creating the cohort, send each new student their email, password and one-time sign-in link. You can copy the details below.":
     "Перед созданием группы передайте каждому новому студенту почту, пароль и одноразовую ссылку для входа. Данные можно скопировать ниже.",

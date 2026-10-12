@@ -70,14 +70,12 @@ Deno.serve(async (request) => {
       return response({ error: "You cannot create this account type" }, 403);
     if (!body.fullName?.trim() || !body.email?.trim())
       return response({ error: "Full name and email are required" }, 400);
-    if (caller.role === "admin" && (!body.password || body.password.length < 8))
+    if (typeof body.password !== "string" || body.password.length < 8)
       return response({ error: "Password must contain at least 8 characters" }, 400);
 
     const { data, error } = await adminClient.auth.admin.createUser({
       email: body.email.trim().toLowerCase(),
-      // Teachers share a one-time link. They never choose or learn the account password.
-      password:
-        caller.role === "teacher" ? `${crypto.randomUUID()}${crypto.randomUUID()}` : body.password,
+      password: body.password,
       email_confirm: true,
       app_metadata: { role: body.role },
       user_metadata: { full_name: body.fullName.trim() },

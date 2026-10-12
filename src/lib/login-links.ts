@@ -1,4 +1,5 @@
 import { canUseSupabase, supabase } from "./supabase";
+import { studentSignInUrl } from "./student-login-message";
 
 export type LoginLinkState = "valid" | "expired" | "used" | "revoked" | "invalid" | "unavailable";
 export type LoginLinkInfo = { state: LoginLinkState; expires_at?: string; display_name?: string };
@@ -80,7 +81,7 @@ export async function createStudentLoginLink(studentId: string): Promise<Created
   return {
     id: data.id,
     expires_at: data.expires_at,
-    url: loginLinkUrl(window.location.origin, data.token),
+    url: studentSignInUrl(data.token),
   };
 }
 export async function revokeStudentLoginLink(id: string) {

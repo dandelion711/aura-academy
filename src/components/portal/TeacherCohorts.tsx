@@ -25,6 +25,12 @@ import { browserTimezone } from "@/lib/course-platform/timezones";
 import { createManagedAccount } from "@/lib/portal-api";
 import { CohortSetup } from "./CohortSetup";
 import { StudentLoginLinkDialog } from "./StudentLoginLinkDialog";
+import { StudentPasswordField } from "./StudentPasswordField";
+import {
+  generateStudentPassword,
+  studentAccountReady,
+  type StudentCredentials,
+} from "@/lib/student-credentials";
 import {
   Dialog,
   DialogContent,
@@ -87,9 +93,9 @@ export function TeacherCohorts({
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState("");
   const [newStudentOpen, setNewStudentOpen] = useState(false);
-  const [newStudent, setNewStudent] = useState({ name: "", email: "" });
+  const [newStudent, setNewStudent] = useState({ name: "", email: "", password: "" });
   const [newStudentError, setNewStudentError] = useState("");
-  const [createdStudent, setCreatedStudent] = useState<Student | null>(null);
+  const [createdStudent, setCreatedStudent] = useState<(Student & StudentCredentials) | null>(null);
   const refresh = useCallback(async () => {
     if (demoMode) {
       setLoading(false);
@@ -182,7 +188,7 @@ export function TeacherCohorts({
     setAcknowledged(false);
   };
   const createStudent = async () => {
-    if (!canManage || !newStudent.name.trim() || !newStudent.email.trim()) return;
+    if (busy || !canManage || !studentAccountReady(newStudent)) return;
     setBusy(true);
     setNewStudentError("");
     try {
@@ -190,14 +196,18 @@ export function TeacherCohorts({
         role: "student",
         fullName: newStudent.name.trim(),
         email: newStudent.email.trim().toLowerCase(),
-        password: "",
+        password: newStudent.password,
       });
       const student = { id: result.id, name: newStudent.name.trim(), status: "active" };
-      setCreatedStudent(student);
+      setCreatedStudent({
+        ...student,
+        email: newStudent.email.trim().toLowerCase(),
+        password: newStudent.password,
+      });
       setFound((current) => [student, ...current]);
       change("studentId", student.id);
       setNewStudentOpen(false);
-      setNewStudent({ name: "", email: "" });
+      setNewStudent({ name: "", email: "", password: "" });
     } catch (failure) {
       setNewStudentError(
         failure instanceof Error ? failure.message : "Could not create the student account",
@@ -741,7 +751,16 @@ export function TeacherCohorts({
                         <button
                           type="button"
                           className={secondary}
-                          onClick={() => setNewStudentOpen((open) => !open)}
+                          disabled={busy}
+                          onClick={() => {
+                            setNewStudentOpen(!newStudentOpen);
+                            setNewStudentError("");
+                            setNewStudent({
+                              name: "",
+                              email: "",
+                              password: newStudentOpen ? "" : generateStudentPassword(),
+                            });
+                          }}
                         >
                           {tr(newStudentOpen ? "Cancel new account" : "Create new student")}
                         </button>
@@ -749,13 +768,14 @@ export function TeacherCohorts({
                           <div className="mt-4 space-y-3">
                             <p className="text-sm text-slate-600">
                               {tr(
-                                "Create the account, then get a one-time sign-in link to share privately.",
+                                "Create the account, then copy the email, password and one-time sign-in link to share privately.",
                               )}
                             </p>
                             <label className="block text-sm font-medium">
                               {tr("Full name")}
                               <input
                                 className={input}
+                                disabled={busy}
                                 value={newStudent.name}
                                 onChange={(e) =>
                                   setNewStudent({ ...newStudent, name: e.target.value })
@@ -767,12 +787,18 @@ export function TeacherCohorts({
                               <input
                                 className={input}
                                 type="email"
+                                disabled={busy}
                                 value={newStudent.email}
                                 onChange={(e) =>
                                   setNewStudent({ ...newStudent, email: e.target.value })
                                 }
                               />
                             </label>
+                            <StudentPasswordField
+                              value={newStudent.password}
+                              disabled={busy}
+                              onChange={(password) => setNewStudent({ ...newStudent, password })}
+                            />
                             {newStudentError && (
                               <p role="alert" className="text-sm text-red-800">
                                 {newStudentError}
@@ -781,7 +807,7 @@ export function TeacherCohorts({
                             <button
                               type="button"
                               className={primary}
-                              disabled={busy || !newStudent.name.trim() || !newStudent.email.trim()}
+                              disabled={busy || !studentAccountReady(newStudent)}
                               onClick={() => void createStudent()}
                             >
                               {tr(busy ? "Creating account…" : "Create student account")}
@@ -789,9 +815,12 @@ export function TeacherCohorts({
                           </div>
                         )}
                         {createdStudent && (
-                          <div className="mt-3 flex items-center gap-2 text-sm text-sky-950">
+                          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-sky-950">
                             {tr("Account created")}: {createdStudent.name}
-                            <StudentLoginLinkDialog student={createdStudent} />
+                            <StudentLoginLinkDialog
+                              student={createdStudent}
+                              credentials={createdStudent}
+                            />
                           </div>
                         )}
                       </div>

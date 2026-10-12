@@ -207,16 +207,30 @@ let state = execute(
   profiles = [admin, student, teacher],
   accountCalls = 0,
   linkCalls = 0,
+  failNextLink = false,
   saveCalls = 0,
   loseSaveResponse = true;
+const accountPasswords = new Map();
+const studentLinkCalls = new Map();
 try {
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1050 },
     timezoneId: "Asia/Shanghai",
+    permissions: ["clipboard-read", "clipboard-write"],
   });
   await context.routeWebSocket("**", (socket) => socket.close());
   await context.addInitScript((id) => {
     localStorage.setItem(`aura-install-invitation:${id}`, "never");
+    window.__readClipboard = navigator.clipboard.readText.bind(navigator.clipboard);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        async writeText(value) {
+          if (window.__denyClipboard) throw new Error("Clipboard unavailable");
+          window.__clipboardText = value;
+        },
+      },
+    });
   }, admin.id);
   const page = await context.newPage();
   page.on("pageerror", (error) => errors.push(error.message));
@@ -247,6 +261,8 @@ try {
       assert.equal(body.role, "student");
       accountCalls++;
       const id = accountCalls === 1 ? createdId : secondCreatedId;
+      assert.ok(body.password.length >= 8);
+      accountPasswords.set(id, body.password);
       profiles.push({
         id,
         role: "student",
@@ -259,8 +275,14 @@ try {
     if (url.pathname.includes("/functions/v1/student-login-link")) {
       const body = request.postDataJSON();
       assert.equal(body.action, "create");
-      assert.ok([createdId, secondCreatedId].includes(body.studentId));
+      assert.ok([student.id, createdId, secondCreatedId].includes(body.studentId));
+      studentLinkCalls.set(body.studentId, (studentLinkCalls.get(body.studentId) ?? 0) + 1);
       linkCalls++;
+      if (failNextLink) {
+        failNextLink = false;
+        return send({ error: "temporarily_unavailable" }, 503);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 200));
       return send(
         {
           id: crypto.randomUUID(),
@@ -340,7 +362,8 @@ try {
     "Initial payment setup is available to teachers",
   );
 
-  assert.equal(await page.getByLabel("Course finishes by").count(), 0);
+  await page.getByLabel("Course finishes by", { exact: true }).selectOption("sessions");
+  await page.getByLabel("Target lessons", { exact: true }).fill("3");
   await page.getByLabel("Cohort name", { exact: true }).fill("Streamlined teacher cohort");
   await page.getByLabel("Course language", { exact: true }).selectOption("ENG");
   await page.getByLabel("Beginning date", { exact: true }).fill(start);
@@ -356,39 +379,225 @@ try {
   await page.getByRole("button", { name: "Continue to students" }).click();
   await page.getByRole("button", { name: "Add Existing Student", exact: true }).click();
   await page.getByRole("button", { name: "Create new student", exact: true }).click();
+  const passwordField = page.getByLabel("Password", { exact: true });
+  const initialPassword = await passwordField.inputValue();
+  assert.match(initialPassword, /^[a-zA-Z2-9]{6}-[a-zA-Z2-9]{6}-[a-zA-Z2-9]{6}$/);
+  const createAccountButton = page.getByRole("button", {
+    name: "Create account & add",
+    exact: true,
+  });
+  assert.ok(await createAccountButton.isDisabled());
   await page.getByLabel("Full name", { exact: true }).fill("New Student");
+  await page.getByLabel("Email", { exact: true }).fill("invalid");
+  assert.ok(await createAccountButton.isDisabled());
   await page.getByLabel("Email", { exact: true }).fill("new@example.invalid");
-  assert.equal(await page.getByLabel("Password", { exact: true }).count(), 0);
+  await passwordField.fill("short");
+  assert.ok(await createAccountButton.isDisabled());
+  await page.getByRole("button", { name: "Generate another password", exact: true }).click();
+  const generatedPassword = await passwordField.inputValue();
+  assert.notEqual(generatedPassword, initialPassword);
+  await page.getByRole("button", { name: "Show password", exact: true }).click();
+  assert.equal(await passwordField.getAttribute("type"), "text");
+  await page.getByRole("button", { name: "Hide password", exact: true }).click();
+  assert.equal(await passwordField.getAttribute("type"), "password");
+  assert.equal(await createAccountButton.isDisabled(), false);
   await page.getByRole("button", { name: "Create account & add", exact: true }).click();
-  await page.getByRole("button", { name: "Create sign-in link for New Student" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const signIn = page.getByRole("button", {
+    name: "Copy login details for New Student",
+    exact: true,
+  });
+  await page.waitForFunction(() =>
+    Array.from(document.querySelectorAll("button")).some(
+      (button) =>
+        button.getAttribute("aria-label") === "Copy login details for New Student" &&
+        !button.disabled,
+    ),
+  );
+  assert.equal(await signIn.textContent(), "Copy login details");
+  assert.ok((await signIn.boundingBox()).height >= 44);
+  await page.screenshot({ path: `${output}/creation-students-mobile.png`, fullPage: true });
+  await signIn.click();
   await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Create sign-in link", exact: true })
-    .click();
-  await page.getByRole("dialog").getByLabel("Sign-in link").waitFor();
-  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+    .getByRole("region", { name: "New Student", exact: true })
+    .getByRole("status")
+    .waitFor();
+  const copiedDetails = await page.evaluate(() => window.__clipboardText);
+  assert.equal(
+    copiedDetails,
+    `Login: new@example.invalid\nPassword: ${generatedPassword}\nhttps://aura-academy.uk/sign-in#token=${"a".repeat(43)}`,
+  );
+  assert.equal(accountPasswords.get(createdId), generatedPassword);
+  assert.equal(await page.getByRole("dialog").count(), 0, "Copy must not open a dialog");
+  assert.equal(await page.locator("textarea").count(), 0, "Copy must not reveal a message field");
+  await page.evaluate(() => {
+    window.__denyClipboard = true;
+  });
+  await signIn.click();
+  await page
+    .getByRole("region", { name: "New Student", exact: true })
+    .getByRole("status")
+    .waitFor();
+  assert.equal(
+    await page.evaluate(() => window.__readClipboard()),
+    copiedDetails,
+    "The invisible fallback copies to the actual browser clipboard",
+  );
+  assert.equal(
+    await page.locator("textarea").count(),
+    0,
+    "The invisible fallback must be removed immediately",
+  );
+  await page.evaluate(() => {
+    document.__originalCopyCommand = document.execCommand;
+    document.execCommand = () => false;
+  });
+  await signIn.click();
+  await page.getByRole("region", { name: "New Student", exact: true }).getByRole("alert").waitFor();
+  assert.equal(
+    await page.locator("textarea").count(),
+    0,
+    "A denied copy must never reveal the message",
+  );
+  await page.evaluate(() => {
+    window.__denyClipboard = false;
+    document.execCommand = document.__originalCopyCommand;
+  });
+  await signIn.click();
+  await page
+    .getByRole("region", { name: "New Student", exact: true })
+    .getByRole("status")
+    .waitFor();
+  await page.setViewportSize({ width: 1440, height: 1050 });
   await page.getByRole("button", { name: "Continue to payments", exact: true }).click();
   await page.getByLabel("Full cohort price", { exact: true }).fill("100");
   await page.getByLabel("Discounted price for Existing Student (AED)", { exact: true }).fill("80");
   await page.getByLabel("Already paid by Existing Student (AED)", { exact: true }).fill("150");
   await page.getByLabel("Receipt reference for Existing Student", { exact: true }).fill("START-1");
   await page.getByLabel("Rate for Cohort Teacher", { exact: true }).fill("50");
+  assert.equal(
+    await page.getByLabel("Rate basis for Cohort Teacher", { exact: true }).inputValue(),
+    "lesson",
+  );
+  await page.getByRole("button", { name: "Currency for Cohort Teacher", exact: true }).click();
+  await page.getByLabel("Search currencies", { exact: true }).fill("ruble");
+  await page.getByRole("option", { name: "Russian Ruble (RUB)", exact: true }).click();
+  assert.equal(
+    await page
+      .getByRole("button", { name: "Currency for Cohort Teacher", exact: true })
+      .textContent(),
+    "Russian Ruble (RUB)",
+  );
   await page.getByRole("button", { name: "Review cohort", exact: true }).click();
   await page.getByRole("heading", { name: "Lesson & payment preview", exact: true }).waitFor();
   assert.equal(await page.getByText("Rate to be agreed", { exact: true }).count(), 0);
   await page.screenshot({ path: `${output}/creation-review-desktop.png`, fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Create & activate", exact: true }).click();
+  const sharingDialog = page.getByRole("dialog", {
+    name: "Have you shared the students’ login details?",
+  });
+  await sharingDialog.waitFor();
+  const confirmCreation = sharingDialog.getByRole("button", {
+    name: "Confirm & create cohort",
+    exact: true,
+  });
+  assert.ok(await confirmCreation.isDisabled());
+  assert.equal(saveCalls, 0, "Opening the sharing confirmation must not save the cohort");
+  const newStudentDetails = sharingDialog.getByRole("region", { name: "New Student", exact: true });
+  assert.equal(
+    await newStudentDetails.getByLabel("Password", { exact: true }).inputValue(),
+    generatedPassword,
+  );
+  assert.equal(
+    await newStudentDetails.getByLabel("Email", { exact: true }).inputValue(),
+    "new@example.invalid",
+  );
+  assert.equal(
+    await newStudentDetails.getByLabel("Sign-in link", { exact: true }).inputValue(),
+    `https://aura-academy.uk/sign-in#token=${"a".repeat(43)}`,
+  );
+  const existingStudentDetails = sharingDialog.getByRole("region", {
+    name: "Existing Student",
+    exact: true,
+  });
+  assert.equal(
+    studentLinkCalls.get(student.id),
+    undefined,
+    "Opening confirmation must not replace an existing student's previously shared link",
+  );
+  await existingStudentDetails
+    .getByRole("button", { name: "Create sign-in link", exact: true })
+    .click();
+  await existingStudentDetails.getByLabel("Sign-in link", { exact: true }).waitFor();
+  assert.equal(
+    studentLinkCalls.get(createdId),
+    1,
+    "The confirmation must preserve the link already shared with the new student",
+  );
+  await newStudentDetails.getByRole("button", { name: "Copy login details", exact: true }).click();
+  await newStudentDetails.getByRole("status").waitFor();
+  assert.ok(
+    (await page.evaluate(() => window.__clipboardText)).includes(`Password: ${generatedPassword}`),
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await sharingDialog.evaluate((dialog) => {
+    dialog.scrollTop = 0;
+  });
+  await page.waitForFunction(() => {
+    const dialog = document.querySelector('[role="dialog"]');
+    const bounds = dialog?.getBoundingClientRect();
+    return bounds && bounds.top >= 0 && bounds.bottom <= innerHeight;
+  });
+  await page.screenshot({
+    path: `${output}/cohort-sharing-confirmation-mobile.png`,
+    fullPage: true,
+  });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await sharingDialog.getByRole("button", { name: "Back to review", exact: true }).click();
+  assert.equal(saveCalls, 0, "Cancelling the sharing confirmation must not save the cohort");
+  await page.setViewportSize({ width: 1440, height: 1050 });
+  await page.getByRole("button", { name: "Create & activate", exact: true }).click();
+  assert.ok(
+    await confirmCreation.isDisabled(),
+    "Reopening confirmation requires a fresh acknowledgement",
+  );
+  await sharingDialog
+    .getByRole("checkbox", {
+      name: "I have shared the login details with all students who need them.",
+      exact: true,
+    })
+    .check();
+  await confirmCreation.click();
   await page.getByRole("alert").filter({ hasText: "Save response was interrupted" }).waitFor();
   await page.getByRole("button", { name: "Update preview", exact: true }).click();
   await page.getByRole("button", { name: "Create & activate", exact: true }).click();
+  assert.ok(await confirmCreation.isDisabled());
+  assert.equal(
+    studentLinkCalls.get(createdId),
+    1,
+    "A save retry must not replace the student's shared link",
+  );
+  await sharingDialog
+    .getByRole("checkbox", {
+      name: "I have shared the login details with all students who need them.",
+      exact: true,
+    })
+    .check();
+  await confirmCreation.click();
   await page
     .getByRole("heading", { name: "Streamlined teacher cohort", exact: true, level: 2 })
     .waitFor();
   assert.equal(state.courses.length, 4);
   const created = state.courses.find((c) => c.name === "Streamlined teacher cohort");
   assert.equal(created.createdBy, admin.id);
+  assert.equal(created.endRule, "sessions");
+  assert.equal(created.target, 3);
+  assert.equal(state.sessions.filter((s) => s.courseId === created.id).length, 3);
   assert.equal(state.terms.filter((t) => t.courseId === created.id).length, 2);
   assert.equal(state.rates.filter((r) => r.courseId === created.id).length, 1);
+  assert.equal(state.rates.find((r) => r.courseId === created.id).basis, "lesson");
+  assert.equal(state.rates.find((r) => r.courseId === created.id).currency, "RUB");
   assert.equal(state.events.filter((e) => e.legs.some((l) => l.courseId === created.id)).length, 1);
   assert.deepEqual(
     state.plans.filter((p) => p.courseId === created.id).flatMap((p) => p.teachers),
@@ -429,18 +638,48 @@ try {
   await page.getByRole("dialog").getByRole("button", { name: "Create new student" }).click();
   await page.getByRole("dialog").getByLabel("Full name").fill("Another Student");
   await page.getByRole("dialog").getByLabel("Email").fill("another@example.invalid");
+  assert.ok(
+    (await page.getByRole("dialog").getByLabel("Password", { exact: true }).inputValue()).length >=
+      8,
+  );
+  await page
+    .getByRole("dialog")
+    .getByLabel("Password", { exact: true })
+    .fill("Teacher-chosen-password");
+  failNextLink = true;
   await page.getByRole("dialog").getByRole("button", { name: "Create student account" }).click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Create sign-in link for Another Student" })
-    .click();
-  await page
-    .getByRole("dialog")
-    .last()
-    .getByRole("button", { name: "Create sign-in link", exact: true })
-    .click();
-  await page.getByRole("dialog").last().getByLabel("Sign-in link").waitFor();
-  await page.getByRole("dialog").last().getByRole("button", { name: "Close" }).click();
+  const enrollmentLoginDialog = page.getByRole("dialog");
+  const enrollmentDetails = enrollmentLoginDialog.getByRole("region", {
+    name: "Another Student",
+    exact: true,
+  });
+  await enrollmentDetails.getByRole("alert").waitFor();
+  const enrollmentCopy = enrollmentDetails.getByRole("button", {
+    name: "Copy login details for Another Student",
+    exact: true,
+  });
+  assert.ok(await enrollmentCopy.isDisabled());
+  await enrollmentDetails.getByRole("button", { name: "Create sign-in link", exact: true }).click();
+  await page.waitForFunction(() =>
+    Array.from(document.querySelectorAll("button")).some(
+      (button) =>
+        button.getAttribute("aria-label") === "Copy login details for Another Student" &&
+        !button.disabled,
+    ),
+  );
+  await enrollmentCopy.click();
+  await enrollmentDetails.getByRole("status").waitFor();
+  assert.equal(await page.getByRole("dialog").count(), 1, "Copy must not open a nested dialog");
+  assert.equal(accountPasswords.get(secondCreatedId), "Teacher-chosen-password");
+  assert.equal(
+    await page.evaluate(() => window.__clipboardText),
+    `Login: another@example.invalid\nPassword: Teacher-chosen-password\nhttps://aura-academy.uk/sign-in#token=${"a".repeat(43)}`,
+  );
+  const browserStorage = await page.evaluate(() =>
+    JSON.stringify({ ...localStorage, ...sessionStorage }),
+  );
+  assert.ok(!browserStorage.includes(generatedPassword));
+  assert.ok(!browserStorage.includes("Teacher-chosen-password"));
   await page.getByRole("dialog").getByRole("button", { name: "Review changes" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Save changes" }).click();
   await page.locator('[role="dialog"]').waitFor({ state: "detached" });
@@ -464,7 +703,7 @@ try {
   await page.screenshot({ path: `${output}/creation-russian.png`, fullPage: true });
   assert.deepEqual(errors, []);
   assert.equal(accountCalls, 2);
-  assert.equal(linkCalls, 2);
+  assert.equal(linkCalls, 4);
   console.log(
     "Teacher browser flow passed: assigned scope, five-step creation with initial payments, idempotent retry, details, timetable, enrollment, and mobile layout.",
   );

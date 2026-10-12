@@ -19,14 +19,22 @@ import {
   type CreatedLoginLink,
 } from "@/lib/login-links";
 import { gsap, useGSAP } from "@/lib/motion";
+import { StudentLoginDetails, type StudentLoginDetailsProps } from "./StudentLoginDetails";
+import { portalLoginAction } from "./action-styles";
 
-export function StudentLoginLinkDialog({
-  student,
-  showLabel = false,
-}: {
+type Props = StudentLoginDetailsProps & {
   student: { id: string; name: string; status: string };
-  showLabel?: boolean;
-}) {
+};
+
+export function StudentLoginLinkDialog(props: Props) {
+  return props.credentials ? (
+    <StudentLoginDetails {...props} compact />
+  ) : (
+    <SignInLinkDialog {...props} />
+  );
+}
+
+function SignInLinkDialog({ student }: Props) {
   const { tr, intlLocale } = usePortalI18n();
   const { demoMode } = useAuth();
   const [open, setOpen] = useState(false);
@@ -92,11 +100,14 @@ export function StudentLoginLinkDialog({
   };
   const copy = async () => {
     if (!link) return;
+    const request = revision.current;
+    setCopied(false);
+    setError("");
     try {
       await navigator.clipboard.writeText(link.url);
-      setCopied(true);
+      if (request === revision.current) setCopied(true);
     } catch {
-      setError("Select and copy the sign-in link below.");
+      if (request === revision.current) setError("Select and copy the sign-in link below.");
     }
   };
   return (
@@ -113,22 +124,17 @@ export function StudentLoginLinkDialog({
       <DialogTrigger asChild>
         <Button
           type="button"
-          variant={showLabel ? "outline" : "ghost"}
-          size={showLabel ? "default" : "icon"}
-          className={
-            showLabel
-              ? "mt-3 min-h-11 h-auto max-w-full whitespace-normal rounded-xl border-slate-300 bg-white px-4 py-2 text-[#173c5a]"
-              : "h-11 w-11 rounded-xl"
-          }
+          variant="outline"
+          className={portalLoginAction}
           disabled={student.status !== "active"}
           aria-label={tr("Create sign-in link for {value0}", { value0: student.name })}
           title={tr("Create sign-in link")}
         >
           <Link2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-          {showLabel && tr("Create sign-in link")}
+          {tr("Create sign-in link")}
         </Button>
       </DialogTrigger>
-      <DialogContent closeLabel={tr("Close")}>
+      <DialogContent closeLabel={tr("Close")} className="max-h-[85dvh] overflow-y-auto">
         <div ref={content}>
           <DialogHeader>
             <DialogTitle>{tr("Student sign-in link")}</DialogTitle>
