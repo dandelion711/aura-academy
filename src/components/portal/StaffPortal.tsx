@@ -54,6 +54,7 @@ import {
   Save,
   Search,
   ShieldCheck,
+  Settings2,
   Trash2,
   UserPlus,
   Users,
@@ -467,7 +468,7 @@ function Overview({
           </div>
           <Button
             variant="outline"
-            onClick={() => navigate("classes")}
+            onClick={() => navigate(role === "admin" ? "cohorts" : "classes")}
             className="rounded-full border-white/80 bg-white/60"
           >
             {role === "admin" ? (
@@ -723,11 +724,11 @@ function Overview({
                 <ChevronRight className="h-4 w-4 text-slate-300" />
               </div>
               <p className="mt-5 text-sm font-semibold">
-                {role === "admin" ? tr("Payments & billing") : tr("Your lesson earnings")}
+                {role === "admin" ? tr("Payments & earnings") : tr("Your lesson earnings")}
               </p>
               <p className="mt-1 text-xs text-slate-400">
                 {role === "admin"
-                  ? tr("Teacher payroll and student billing controls")
+                  ? tr("Lesson earnings, adjustments, and recorded payouts.")
                   : courseSnapshot
                     ? tr("View earnings, adjustments, and recorded payouts")
                     : tr("{value0} awaiting payout", { value0: pendingPayment || "—" })}
@@ -1662,6 +1663,7 @@ export function StaffPortal() {
   const [demoCohortSetup, setDemoCohortSetup] = useState(false);
   const attendanceBatchSaveRef = useRef<(marks: AttendanceMark[]) => Promise<void>>(async () => {});
   const [enqueueAttendance] = useState(() =>
+  const [demoCohortEditing, setDemoCohortEditing] = useState(false);
     createAttendanceSaveQueue((marks) => attendanceBatchSaveRef.current(marks)),
   );
   useEffect(() => {
@@ -1743,12 +1745,13 @@ export function StaffPortal() {
       role === "admin"
         ? [
             baseNav[0],
-            { id: "classes", label: tr("Cohorts"), icon: GraduationCap },
+            baseNav[1],
             { id: "students", label: tr("Students"), icon: Users },
             { id: "teachers", label: tr("Teachers"), icon: ShieldCheck },
             ...baseNav.slice(2),
           ]
         : baseNav,
+            { id: "cohorts", label: tr("Cohort management"), icon: Settings2 },
     [role, tr],
   );
   const visibleClasses = useMemo(() => {
@@ -1788,7 +1791,8 @@ export function StaffPortal() {
     setClasses((items) => [...items, created]);
     setSelectedClassId(result.id);
     setClassTab("overview");
-    setActive("class");
+    setDemoCohortEditing(true);
+    setActive("cohorts");
   };
   const editClass = async (item: ClassRecord, value: CohortDetailsInput) => {
     await updateClassRecord(item.id, value);
@@ -2336,7 +2340,7 @@ export function StaffPortal() {
   const selectedClass =
     visibleClasses.find((item) => item.id === selectedClassId) ?? visibleClasses[0];
   const content =
-    demoMode && demoCohortSetup && role === "admin" ? (
+    demoMode && active === "cohorts" && demoCohortSetup && role === "admin" ? (
       <CohortSetup
         students={students}
         teachers={teachers}
@@ -2491,14 +2495,13 @@ export function StaffPortal() {
           );
           setSelectedClassId(course.id);
           setClassTab("overview");
-          setActive("class");
+          setDemoCohortEditing(true);
+          setActive("cohorts");
           setDemoCohortSetup(false);
           toast.success("Cohort created in preview mode");
         }}
       />
-    ) : !demoMode &&
-      role === "admin" &&
-      ["overview", "classes", "class", "payments"].includes(active) ? (
+    ) : !demoMode && role === "admin" && active === "cohorts" ? (
       <CoursePlatform view={active} students={students} teachers={teachers} />
     ) : active === "overview" ? (
       <Overview
@@ -2528,14 +2531,23 @@ export function StaffPortal() {
         navigate={setActive}
         openClass={openClass}
       />
-    ) : active === "classes" ? (
+    ) : active === "classes" || (active === "cohorts" && role === "admin" && !demoCohortEditing) ? (
       <CohortsView
         role={role}
         classes={visibleClasses}
         teachers={teachers}
+        canManage={role === "admin" && active === "cohorts"}
         onCreate={createClass}
         onSetup={() => setDemoCohortSetup(true)}
-        onOpen={openClass}
+        onOpen={(cohort) => {
+          if (active === "cohorts") {
+            setSelectedClassId(cohort.id);
+            setClassTab("overview");
+            setDemoCohortEditing(true);
+          } else {
+            openClass(cohort);
+          }
+        }}
       />
     ) : active === "students" && role === "admin" ? (
       <StudentsView
@@ -2578,7 +2590,7 @@ export function StaffPortal() {
         onSave={saveClassworkScore}
       />
     ) : active === "payments" && courseSnapshot ? (
-      <CourseEarnings snapshot={courseSnapshot} />
+      <CourseEarnings snapshot={courseSnapshot} role={role} />
     ) : active === "payments" ? (
       <PaymentsWorkspace
         role={role}
@@ -2612,15 +2624,21 @@ export function StaffPortal() {
           );
         }}
       />
-    ) : active === "class" && selectedClass ? (
+    ) : (active === "class" ||
+        (demoMode && role === "admin" && active === "cohorts" && demoCohortEditing)) &&
+      selectedClass ? (
       <CohortWorkspace
         role={role}
         cohort={selectedClass}
         teachers={teachers}
+        canManage={role === "admin" && active === "cohorts"}
         students={role === "admin" ? students : visibleStudents}
         tab={classTab}
         onTab={setClassTab}
-        onBack={() => setActive("classes")}
+        onBack={() => {
+          if (active === "cohorts") setDemoCohortEditing(false);
+          else setActive("classes");
+        }}
         onUpdateDetails={(value) => editClass(selectedClass, value)}
         onUpdateDates={async (startsOn, endsOn) => {
           await setCohortDates(selectedClass.id, startsOn, endsOn);
@@ -2706,7 +2724,16 @@ export function StaffPortal() {
       />
     );
   return (
-    <PortalShell active={active} onNavigate={setActive} nav={nav}>
+    <PortalShell
+      active={active === "class" ? "classes" : active}
+      motionKey={active === "class" ? `${selectedClass?.id}:${classTab}` : undefined}
+      onNavigate={(view) => {
+        setDemoCohortSetup(false);
+        setDemoCohortEditing(false);
+        setActive(view);
+      }}
+      nav={nav}
+    >
       {loadError && hasLoaded && (
         <BackgroundRefreshNotice
           error={loadError}

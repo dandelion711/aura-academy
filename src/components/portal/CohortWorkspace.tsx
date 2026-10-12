@@ -195,6 +195,7 @@ function CohortDetailsDialog({
 
 export function CohortsView({
   role,
+  canManage = role === "admin",
   classes,
   teachers,
   onCreate,
@@ -202,6 +203,7 @@ export function CohortsView({
   onOpen,
 }: {
   role: "teacher" | "admin";
+  canManage?: boolean;
   classes: ClassRecord[];
   teachers: TeacherRecord[];
   onCreate: (value: CohortDetailsInput) => Promise<void>;
@@ -223,17 +225,17 @@ export function CohortsView({
             {tr("Teaching structure")}
           </p>
           <h1 className="mt-2 font-serif text-3xl font-light tracking-tight text-slate-900 sm:text-4xl">
-            {role === "admin" ? tr("Cohorts") : tr("Your classes")}
+            {canManage ? tr("Cohorts") : role === "admin" ? tr("Classes") : tr("Your classes")}
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-            {role === "admin"
+            {canManage
               ? tr("Set up cohort details, timetables, students, and payments in one guided flow.")
               : tr(
                   "Each class can include several subjects and teachers. Open one for the complete teaching plan.",
                 )}
           </p>
         </div>
-        {role === "admin" &&
+        {canManage &&
           (onSetup ? (
             <Button className="rounded-full bg-[#173c5a]" onClick={onSetup}>
               <Plus className="mr-1 h-4 w-4" />
@@ -716,6 +718,7 @@ function CohortDates({
 
 export function CohortWorkspace({
   role,
+  canManage = role === "admin",
   cohort,
   teachers,
   students,
@@ -737,6 +740,7 @@ export function CohortWorkspace({
   schedule,
 }: {
   role: "teacher" | "admin";
+  canManage?: boolean;
   cohort: ClassRecord;
   teachers: TeacherRecord[];
   students: StudentRecord[];
@@ -761,7 +765,6 @@ export function CohortWorkspace({
 
   const readiness = cohortReadiness(cohort);
   const readyToActivate = readiness.every((item) => item.done);
-  const canManage = role === "admin";
   const teacherName = (id: string) =>
     teachers.find((teacher) => teacher.id === id)?.name ?? tr("Unknown teacher");
   const tabs = [
@@ -780,8 +783,7 @@ export function CohortWorkspace({
         onClick={onBack}
         className="mb-4 flex items-center gap-1 text-xs font-semibold text-sky-700"
       >
-        <ArrowLeft className="h-3.5 w-3.5" /> {tr("Back to")}{" "}
-        {role === "admin" ? "cohorts" : "classes"}
+        <ArrowLeft className="h-3.5 w-3.5" /> {tr("Back to")} {canManage ? "cohorts" : "classes"}
       </button>
       <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>

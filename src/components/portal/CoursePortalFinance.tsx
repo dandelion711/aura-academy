@@ -330,7 +330,13 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
     </>
   );
 }
-export function CourseEarnings({ snapshot }: { snapshot: CoursePortalSnapshot }) {
+export function CourseEarnings({
+  snapshot,
+  role = "teacher",
+}: {
+  snapshot: CoursePortalSnapshot;
+  role?: "teacher" | "admin";
+}) {
   const { tr, intlLocale } = usePortalI18n();
 
   const { location } = usePortalLocation();
@@ -353,7 +359,7 @@ export function CourseEarnings({ snapshot }: { snapshot: CoursePortalSnapshot })
     <>
       <div className="mb-7">
         <p className="text-[11px] font-semibold uppercase tracking-[0.19em] text-sky-700">
-          {tr("Your teaching")}
+          {role === "admin" ? tr("School") : tr("Your teaching")}
         </p>
         <h1 className="mt-2 font-serif text-3xl sm:text-4xl">{tr("Payments & earnings")}</h1>
         <p className="mt-2 text-sm text-slate-500">
@@ -427,6 +433,12 @@ export function CourseEarnings({ snapshot }: { snapshot: CoursePortalSnapshot })
                       {cohort?.subjects.find((s) => s.id === lesson?.subjectId)?.name ??
                         tr("Lesson")}
                     </p>
+                    {role === "admin" && (
+                      <p className="mt-1 text-xs text-slate-500">
+                        {snapshot.people?.find((person) => person.id === e.teacherId)?.name ??
+                          tr("Teacher")}
+                      </p>
+                    )}
                     <p className="mt-1 text-xs text-slate-500">
                       {lesson
                         ? new Date(lesson.startsAt).toLocaleString(intlLocale, {

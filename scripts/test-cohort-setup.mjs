@@ -165,13 +165,17 @@ try {
     }
     return send([]);
   });
-  await page.goto(`${origin}/login?returnTo=%2Fportal%3Fview%3Dclasses`);
+  await page.goto(`${origin}/login`);
   await page.waitForFunction(
     () => document.querySelector('button[type="submit"]')?.disabled === false,
   );
   await page.getByLabel("Email address", { exact: true }).fill(admin.email);
   await page.getByLabel("Password", { exact: true }).fill("synthetic-password");
   await page.getByRole("button", { name: /^Sign in(?: securely)?$/ }).click();
+  await page
+    .locator("aside")
+    .getByRole("button", { name: "Cohort management", exact: true })
+    .click();
   await page.getByRole("button", { name: "New cohort", exact: true }).waitFor();
   await page.getByRole("button", { name: "New cohort", exact: true }).click();
   await page.getByRole("button", { name: "Continue to timetables" }).click();
@@ -526,6 +530,9 @@ try {
   const demoPage = await demo.newPage();
   demoPage.on("pageerror", (error) => errors.push(error.message));
   await demoPage.goto(`${origin}/portal?view=classes`);
+  await demoPage.getByRole("heading", { name: "Classes", exact: true }).waitFor();
+  assert.equal(await demoPage.getByRole("button", { name: "New cohort", exact: true }).count(), 0);
+  await demoPage.goto(`${origin}/portal?view=cohorts`);
   await demoPage.getByRole("button", { name: "New cohort", exact: true }).click();
   await demoPage.getByLabel("Cohort name", { exact: true }).fill("Preview guided cohort");
   await demoPage.getByLabel("Course language", { exact: true }).selectOption("ZHO");
