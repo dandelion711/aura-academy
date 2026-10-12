@@ -1,3 +1,4 @@
+import { usePortalI18n } from "@/i18n/PortalI18n";
 import { discountFromPrices } from "@/lib/billing";
 import {
   cloneElement,
@@ -98,6 +99,7 @@ const basisLabels = {
 const countLabel = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  const { tr } = usePortalI18n();
   const id = useId();
   const directControl =
     isValidElement(children) && (children.type === "input" || children.type === "select");
@@ -107,7 +109,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
         htmlFor={directControl ? id : undefined}
         className="block text-sm font-medium text-slate-800"
       >
-        {label}
+        {tr(label)}
         {!directControl && children}
       </label>
       {directControl &&
@@ -117,7 +119,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
         })}
       {hint && (
         <span id={`${id}-hint`} className="mt-2 block text-xs font-normal leading-5 text-slate-600">
-          {hint}
+          {tr(hint)}
         </span>
       )}
     </div>
@@ -128,6 +130,8 @@ export function CohortSetup({
   students,
   teachers,
   timezone,
+  teacherId,
+  onFindStudents,
   onClose,
   onSave,
   onAccountCreated,
@@ -143,6 +147,8 @@ export function CohortSetup({
   students: SetupPerson[];
   teachers: SetupPerson[];
   timezone: string;
+  teacherId?: string;
+  onFindStudents?: (query: string) => Promise<SetupPerson[]>;
   onClose: () => void;
   onSave: (
     commands: Command[],
@@ -158,8 +164,15 @@ export function CohortSetup({
     password: string;
   }) => Promise<{ id: string }>;
 }) {
-  const [draft, setDraft] = useState(() => newCohortSetup(timezone));
+  const { tr, count } = usePortalI18n();
+  const [draft, setDraft] = useState(() => {
+    const initial = newCohortSetup(timezone);
+    if (teacherId) initial.timetables[0].teachers = [teacherId];
+    return initial;
+  });
+  const visibleSteps = steps.map((item, index) => ({ ...item, index }));
   const [step, setStep] = useState(0);
+  const stepPosition = visibleSteps.findIndex((item) => item.index === step);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [review, setReview] = useState<Review | null>(null);
@@ -170,6 +183,34 @@ export function CohortSetup({
   const [account, setAccount] = useState({ name: "", email: "", password: "" });
   const [accountError, setAccountError] = useState("");
   const [created, setCreated] = useState<SetupPerson[]>([]);
+  const [foundStudents, setFoundStudents] = useState<SetupPerson[]>([]);
+  const [findingStudents, setFindingStudents] = useState(false);
+  const [studentSearchError, setStudentSearchError] = useState("");
+  useEffect(() => {
+    if (!onFindStudents || step !== 2) return;
+    let alive = true;
+    setFindingStudents(true);
+    setStudentSearchError("");
+    const timer = window.setTimeout(() => {
+      onFindStudents(search)
+        .then((people) => {
+          if (alive) setFoundStudents(people);
+        })
+        .catch((failure) => {
+          if (alive)
+            setStudentSearchError(
+              failure instanceof Error ? failure.message : "Could not find students",
+            );
+        })
+        .finally(() => {
+          if (alive) setFindingStudents(false);
+        });
+    }, 300);
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+  }, [onFindStudents, search, step]);
   const [discardOpen, setDiscardOpen] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
@@ -190,7 +231,9 @@ export function CohortSetup({
   };
   const updateStudent = (id: string, values: Partial<SetupStudent>) =>
     update({ students: draft.students.map((s) => (s.id === id ? { ...s, ...values } : s)) });
-  const directory = [...new Map([...students, ...created].map((s) => [s.id, s])).values()];
+  const directory = [
+    ...new Map([...students, ...created, ...foundStudents].map((s) => [s.id, s])).values(),
+  ];
   const available = directory.filter(
     (s) =>
       s.status !== "paused" &&
@@ -217,7 +260,9 @@ export function CohortSetup({
     setAcknowledged(false);
     try {
       // Reuse the exact reviewed request for retries, including across midnight.
-      const next = commands.length ? commands : buildCohortSetupCommands(draft);
+      const next = commands.length
+        ? commands
+        : buildCohortSetupCommands(draft, new Date().toISOString(), teacherId);
       setCommands(next);
       setStep(4);
       setReview(await onReview(next));
@@ -263,25 +308,33 @@ export function CohortSetup({
     <div className="space-y-6 pb-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button className={secondary} disabled={busy} onClick={() => setDiscardOpen(true)}>
-          <ArrowLeft size={16} /> Back to cohorts
+          <ArrowLeft size={16} />
+          {tr("Back to cohorts")}
         </button>
         <span className="text-sm text-slate-600">
-          New cohort · Step {step + 1} of {steps.length}
+          {tr("New cohort · Step {value0} of {value1}", {
+            value0: stepPosition + 1,
+            value1: visibleSteps.length,
+          })}
         </span>
       </div>
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-sky-700">
-          Cohort setup
+          {tr("Cohort setup")}
         </p>
         <h1 className="mt-2 font-serif text-3xl font-light tracking-tight text-slate-900 sm:text-4xl">
-          Create a cohort
+          {tr("Create a cohort")}
         </h1>
         <p className="mt-2 text-sm leading-6 text-slate-600">
-          Set up teaching, student accounts, and payments together.
+          {tr(
+            teacherId
+              ? "Set your timetable, choose students, and set up payments. You are assigned automatically."
+              : "Set up teaching, student accounts, and payments together.",
+          )}
         </p>
       </div>
       <nav aria-label="Cohort setup progress" className="grid grid-cols-5 gap-1 sm:gap-3">
-        {steps.map(({ title, icon: Icon }, index) => (
+        {visibleSteps.map(({ title, icon: Icon, index }) => (
           <button
             key={title}
             disabled={busy || index > step}
@@ -294,7 +347,7 @@ export function CohortSetup({
             ) : (
               <Icon size={17} aria-hidden="true" />
             )}
-            <span>{title}</span>
+            <span>{tr(title)}</span>
           </button>
         ))}
       </nav>
@@ -310,9 +363,17 @@ export function CohortSetup({
               tabIndex={-1}
               className="text-xl font-semibold text-slate-900 outline-none"
             >
-              {steps[step].title === "Details" ? "Start with the cohort" : steps[step].title}
+              {tr(steps[step].title === "Details" ? "Start with the cohort" : steps[step].title)}
             </h2>
-            <p className="mt-1 text-sm leading-6 text-slate-600">{steps[step].description}</p>
+            <p className="mt-1 text-sm leading-6 text-slate-600">
+              {tr(
+                teacherId && step === 2
+                  ? "Choose existing students and their joining dates."
+                  : teacherId && step === 4
+                    ? "Check your teaching plan and initial payments, then create the cohort."
+                    : steps[step].description,
+              )}
+            </p>
           </div>
           {error && (
             <div
@@ -350,7 +411,7 @@ export function CohortSetup({
                     required
                   >
                     <option value="" disabled>
-                      Choose a language
+                      {tr("Choose a language")}
                     </option>
                     {courseLanguages.map(({ code, name }) => (
                       <option key={code} value={code}>
@@ -362,14 +423,22 @@ export function CohortSetup({
                 <Field
                   label="Beginning date"
                   hint={
-                    draft.start < localTime(new Date().toISOString(), draft.timezone).slice(0, 10)
-                      ? "Past dates are allowed. Historical lessons and tuition will be included in the review."
-                      : undefined
+                    teacherId
+                      ? "Choose today or a future date."
+                      : draft.start <
+                          localTime(new Date().toISOString(), draft.timezone).slice(0, 10)
+                        ? "Past dates are allowed. Historical lessons and tuition will be included in the review."
+                        : undefined
                   }
                 >
                   <input
                     className={input}
                     type="date"
+                    min={
+                      teacherId
+                        ? localTime(new Date().toISOString(), draft.timezone).slice(0, 10)
+                        : undefined
+                    }
                     value={draft.start}
                     onChange={(e) => update({ start: e.target.value })}
                     required
@@ -387,19 +456,21 @@ export function CohortSetup({
                     onChange={(e) => update({ end: e.target.value })}
                   />
                 </Field>
-                <Field label="Course finishes by">
-                  <select
-                    className={input}
-                    value={draft.endRule}
-                    onChange={(e) =>
-                      update({ endRule: e.target.value as CohortSetupDraft["endRule"] })
-                    }
-                  >
-                    <option value="date">Date or ongoing</option>
-                    <option value="sessions">Number of lessons</option>
-                    <option value="minutes">Teaching minutes</option>
-                  </select>
-                </Field>
+                {!teacherId && (
+                  <Field label="Course finishes by">
+                    <select
+                      className={input}
+                      value={draft.endRule}
+                      onChange={(e) =>
+                        update({ endRule: e.target.value as CohortSetupDraft["endRule"] })
+                      }
+                    >
+                      <option value="date">Date or ongoing</option>
+                      <option value="sessions">Number of lessons</option>
+                      <option value="minutes">Teaching minutes</option>
+                    </select>
+                  </Field>
+                )}
                 {draft.endRule !== "date" && (
                   <Field
                     label={
@@ -417,14 +488,16 @@ export function CohortSetup({
                     />
                   </Field>
                 )}
-                <label className="flex items-center gap-3 text-sm font-medium sm:col-span-2">
-                  <input
-                    type="checkbox"
-                    checked={draft.payExcusedStudents}
-                    onChange={(e) => update({ payExcusedStudents: e.target.checked })}
-                  />
-                  Keep full teacher pay for excused students
-                </label>
+                {
+                  <label className="flex items-center gap-3 text-sm font-medium sm:col-span-2">
+                    <input
+                      type="checkbox"
+                      checked={draft.payExcusedStudents}
+                      onChange={(e) => update({ payExcusedStudents: e.target.checked })}
+                    />
+                    Keep full teacher pay for excused students
+                  </label>
+                }
                 <Field
                   label="Timezone"
                   hint="Every timetable, lesson and teaching date uses this one timezone."
@@ -454,16 +527,18 @@ export function CohortSetup({
                     onChange={(e) => update({ color: e.target.value })}
                   />
                 </Field>
-                <Field label="After creation">
-                  <select
-                    className={input}
-                    value={draft.status}
-                    onChange={(e) => update({ status: e.target.value as "draft" | "active" })}
-                  >
-                    <option value="active">Activate cohort</option>
-                    <option value="draft">Keep as draft — finish later</option>
-                  </select>
-                </Field>
+                {!teacherId && (
+                  <Field label="After creation">
+                    <select
+                      className={input}
+                      value={draft.status}
+                      onChange={(e) => update({ status: e.target.value as "draft" | "active" })}
+                    >
+                      <option value="active">{tr("Activate cohort")}</option>
+                      <option value="draft">Keep as draft — finish later</option>
+                    </select>
+                  </Field>
+                )}
               </div>
             )}
             {step === 1 && (
@@ -482,17 +557,21 @@ export function CohortSetup({
                       aria-label={`Timetable ${index + 1}`}
                     >
                       <div className="flex items-center justify-between gap-3">
-                        <h3 className="font-semibold text-slate-900">Timetable {index + 1}</h3>
+                        <h3 className="font-semibold text-slate-900">
+                          {tr("Timetable {value0}", { value0: index + 1 })}
+                        </h3>
                         <button
                           className={secondary}
                           aria-label={`Remove timetable ${index + 1}`}
+                          disabled={!!teacherId && draft.timetables.length === 1}
                           onClick={() =>
                             update({
                               timetables: draft.timetables.filter((t) => t.id !== timetable.id),
                             })
                           }
                         >
-                          <Trash2 size={16} /> Remove
+                          <Trash2 size={16} />
+                          {tr("Remove")}
                         </button>
                       </div>
                       <Field
@@ -510,14 +589,14 @@ export function CohortSetup({
                       </Field>
                       <fieldset>
                         <legend className="text-sm font-medium text-slate-800">
-                          Teaching days
+                          {tr("Teaching days")}
                         </legend>
                         <div className="mt-2 flex flex-wrap gap-2">
                           {weekdays.map((day) => (
                             <button
                               key={day}
                               type="button"
-                              aria-label={dayNames[day]}
+                              aria-label={tr(dayNames[day])}
                               aria-pressed={timetable.days.includes(day)}
                               className={`min-h-11 min-w-11 rounded-xl border px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-sky-600 ${timetable.days.includes(day) ? "border-[#173c5a] bg-[#173c5a] text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}
                               onClick={() =>
@@ -528,7 +607,7 @@ export function CohortSetup({
                                 })
                               }
                             >
-                              {dayNames[day].slice(0, 3)}
+                              {tr(dayNames[day]).slice(0, 3)}
                             </button>
                           ))}
                         </div>
@@ -563,42 +642,50 @@ export function CohortSetup({
                           />
                         </Field>
                       </div>
-                      <fieldset>
-                        <legend className="text-sm font-medium text-slate-800">
-                          Teachers (optional)
-                        </legend>
-                        {activeTeachers.length ? (
-                          <div className="mt-2 flex flex-wrap gap-2">
-                            {activeTeachers.map((teacher) => (
-                              <label
-                                key={teacher.id}
-                                className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm"
-                              >
-                                <input
-                                  className="h-4 w-4 accent-[#173c5a]"
-                                  type="checkbox"
-                                  checked={timetable.teachers.includes(teacher.id)}
-                                  onChange={(e) =>
-                                    change({
-                                      teachers: e.target.checked
-                                        ? [...timetable.teachers, teacher.id]
-                                        : timetable.teachers.filter((id) => id !== teacher.id),
-                                    })
-                                  }
-                                />
-                                {teacher.name}
-                              </label>
-                            ))}
-                          </div>
-                        ) : (
-                          <p className="mt-2 text-sm text-slate-600">
-                            No available teachers yet. You can assign them later.
-                          </p>
-                        )}
-                      </fieldset>
+                      {!teacherId ? (
+                        <fieldset>
+                          <legend className="text-sm font-medium text-slate-800">
+                            Teachers (optional)
+                          </legend>
+                          {activeTeachers.length ? (
+                            <div className="mt-2 flex flex-wrap gap-2">
+                              {activeTeachers.map((teacher) => (
+                                <label
+                                  key={teacher.id}
+                                  className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm"
+                                >
+                                  <input
+                                    className="h-4 w-4 accent-[#173c5a]"
+                                    type="checkbox"
+                                    checked={timetable.teachers.includes(teacher.id)}
+                                    onChange={(e) =>
+                                      change({
+                                        teachers: e.target.checked
+                                          ? [...timetable.teachers, teacher.id]
+                                          : timetable.teachers.filter((id) => id !== teacher.id),
+                                      })
+                                    }
+                                  />
+                                  {teacher.name}
+                                </label>
+                              ))}
+                            </div>
+                          ) : (
+                            <p className="mt-2 text-sm text-slate-600">
+                              No available teachers yet. You can assign them later.
+                            </p>
+                          )}
+                        </fieldset>
+                      ) : (
+                        <p className="text-sm text-slate-600">
+                          {tr(
+                            "You teach this timetable. Admins manage teaching and cohort-management assignments.",
+                          )}
+                        </p>
+                      )}
                       <details className="rounded-xl bg-slate-50 p-4">
                         <summary className="cursor-pointer text-sm font-medium text-slate-700">
-                          Different dates
+                          {tr("Different dates")}
                         </summary>
                         <div className="mt-4 grid gap-4 sm:grid-cols-2">
                           <Field label="Timetable begins" hint={`Default: ${draft.start}`}>
@@ -611,7 +698,10 @@ export function CohortSetup({
                               onChange={(e) => change({ from: e.target.value })}
                             />
                           </Field>
-                          <Field label="Timetable ends" hint={`Default: ${draft.end || "Ongoing"}`}>
+                          <Field
+                            label="Timetable ends"
+                            hint={`Default: ${draft.end || tr("Ongoing")}`}
+                          >
                             <input
                               className={input}
                               type="date"
@@ -640,30 +730,50 @@ export function CohortSetup({
                 )}
                 <button
                   className={secondary}
-                  onClick={() => update({ timetables: [...draft.timetables, newSetupTimetable()] })}
+                  onClick={() =>
+                    update({
+                      timetables: [
+                        ...draft.timetables,
+                        { ...newSetupTimetable(), teachers: teacherId ? [teacherId] : [] },
+                      ],
+                    })
+                  }
                 >
-                  <Plus size={16} /> Add timetable
+                  <Plus size={16} />
+                  {tr("Add timetable")}
                 </button>
               </>
             )}
             {step === 2 && (
               <>
+                {findingStudents && (
+                  <p role="status" className="text-sm text-slate-600">
+                    {tr("Finding students…")}
+                  </p>
+                )}
+                {studentSearchError && (
+                  <p role="alert" className="text-sm text-red-700">
+                    {studentSearchError}
+                  </p>
+                )}
                 <div className={`${panel} space-y-4`}>
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h3 className="font-semibold">Add students</h3>
-                    <button
-                      className={secondary}
-                      onClick={() => {
-                        setAccountOpen(!accountOpen);
-                        setAccountError("");
-                        if (accountOpen) setAccount({ name: "", email: "", password: "" });
-                      }}
-                    >
-                      <UserPlus size={16} />{" "}
-                      {accountOpen ? "Cancel new account" : "Create new student"}
-                    </button>
+                    <h3 className="font-semibold">{tr("Add students")}</h3>
+                    {!teacherId && (
+                      <button
+                        className={secondary}
+                        onClick={() => {
+                          setAccountOpen(!accountOpen);
+                          setAccountError("");
+                          if (accountOpen) setAccount({ name: "", email: "", password: "" });
+                        }}
+                      >
+                        <UserPlus size={16} />{" "}
+                        {accountOpen ? "Cancel new account" : "Create new student"}
+                      </button>
+                    )}
                   </div>
-                  {accountOpen && (
+                  {!teacherId && accountOpen && (
                     <form
                       ref={accountForm}
                       className="space-y-4 rounded-xl border border-sky-200 bg-sky-50 p-4"
@@ -768,7 +878,7 @@ export function CohortSetup({
                         type="search"
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
-                        placeholder="Search by name or email"
+                        placeholder={tr(teacherId ? "Search by name" : "Search by name or email")}
                       />
                     </div>
                   </Field>
@@ -796,12 +906,13 @@ export function CohortSetup({
                         </div>
                         <button
                           className={secondary}
-                          aria-label={`Add ${student.name}`}
+                          aria-label={tr("Add {value0}", { value0: student.name })}
                           onClick={() =>
                             update({ students: [...draft.students, setupStudent(student)] })
                           }
                         >
-                          <Plus size={16} /> Add
+                          <Plus size={16} />
+                          {tr("Add")}
                         </button>
                       </div>
                     ))}
@@ -815,10 +926,12 @@ export function CohortSetup({
                   </div>
                 </div>
                 <section className={`${panel} space-y-4`}>
-                  <h3 className="font-semibold">Selected students ({draft.students.length})</h3>
+                  <h3 className="font-semibold">
+                    {tr("Selected students ({value0})", { value0: draft.students.length })}
+                  </h3>
                   {!draft.students.length && (
                     <p className="text-sm text-slate-600">
-                      Choose students now, or add them after creating the cohort.
+                      {tr("Choose students now, or add them after creating the cohort.")}
                     </p>
                   )}
                   {draft.students.map((student) => (
@@ -831,7 +944,8 @@ export function CohortSetup({
                         <p className="mt-1 break-all text-xs text-slate-600">{student.email}</p>
                         {created.some((s) => s.id === student.id) && (
                           <p className="mt-1 flex items-center gap-1 text-xs text-emerald-800">
-                            <Check size={13} /> Account created
+                            <Check size={13} />
+                            {tr("Account created")}
                           </p>
                         )}
                       </div>
@@ -974,7 +1088,7 @@ export function CohortSetup({
                           />
                         </Field>
                         <div className="space-y-2">
-                          <p className="text-sm font-medium">Calculated discount</p>
+                          <p className="text-sm font-medium">{tr("Calculated discount")}</p>
                           <output
                             className="block py-2 text-sm font-semibold"
                             aria-label={`Calculated discount for ${student.name}`}
@@ -1094,33 +1208,37 @@ export function CohortSetup({
                   <div className="flex items-center justify-between gap-3">
                     <h3 className="text-lg font-semibold">{draft.name}</h3>
                     <button className={secondary} onClick={() => edit(0)}>
-                      Edit details
+                      {tr("Edit details")}
                     </button>
                   </div>
                   <p className="text-sm text-slate-600">
-                    {draft.start} → {draft.end || "Ongoing"} · {draft.timezone}
+                    {draft.start} → {draft.end || tr("Ongoing")} · {draft.timezone}
                     {draft.level ? ` · ${draft.level}` : ""}
                     {` · ${courseLanguageName(draft.languageCode)}`}
                   </p>
-                  <p className="text-sm text-slate-600">
-                    {draft.endRule === "date"
-                      ? "Date or ongoing"
-                      : `${draft.target} ${draft.endRule === "sessions" ? "lessons" : "teaching minutes"}`}
-                    {draft.payExcusedStudents
-                      ? " · Full teacher pay for excused students"
-                      : " · Teacher pay adjusts for excused students"}
-                  </p>
+                  {!teacherId && (
+                    <p className="text-sm text-slate-600">
+                      {draft.endRule === "date"
+                        ? "Date or ongoing"
+                        : `${draft.target} ${draft.endRule === "sessions" ? "lessons" : "teaching minutes"}`}
+                      {!teacherId &&
+                        (draft.payExcusedStudents
+                          ? " · Full teacher pay for excused students"
+                          : " · Teacher pay adjusts for excused students")}
+                    </p>
+                  )}
                   <div className="space-y-3 border-t border-slate-100 pt-4">
                     {draft.timetables.map((t) => (
                       <div key={t.id} className="rounded-xl bg-slate-50 p-3 text-sm">
                         <p className="font-semibold">{t.subject}</p>
                         <p className="mt-1 text-slate-600">
                           {t.days.map((d) => dayNames[d].slice(0, 3)).join(", ")} · {t.time} ·{" "}
-                          {t.minutes} min · {draft.timezone} ·{" "}
-                          {t.every === "1" ? "Weekly" : `Every ${t.every} weeks`}
+                          {t.minutes}
+                          {tr("min ·")}
+                          {draft.timezone} · {t.every === "1" ? "Weekly" : `Every ${t.every} weeks`}
                         </p>
                         <p className="mt-1 text-slate-600">
-                          {t.from || draft.start} → {t.end || draft.end || "Ongoing"} ·{" "}
+                          {t.from || draft.start} → {t.end || draft.end || tr("Ongoing")} ·{" "}
                           {t.teachers.map(personName).join(", ") || "Teacher to be assigned"}
                         </p>
                       </div>
@@ -1131,20 +1249,28 @@ export function CohortSetup({
                       Edit timetables
                     </button>
                     <button className={secondary} onClick={() => edit(2)}>
-                      Edit students
+                      {tr("Edit students")}
                     </button>
-                    <button className={secondary} onClick={() => edit(3)}>
-                      Edit payments
-                    </button>
+                    {
+                      <button className={secondary} onClick={() => edit(3)}>
+                        Edit payments
+                      </button>
+                    }
                   </div>
                 </section>
                 <section className={`${panel} space-y-4`}>
-                  <h3 className="font-semibold">Ready to create</h3>
+                  <h3 className="font-semibold">{tr("Ready to create")}</h3>
                   <p className="text-sm text-slate-600">
-                    {countLabel(draft.students.length, "student")} ·{" "}
-                    {setupPrice(setupMoney(draft.amount, draft.currency), draft.currency)} ·{" "}
-                    {basisLabels[draft.basis]}
-                    {draft.basis === "package" ? ` (${draft.units} lessons)` : ""}
+                    {teacherId ? (
+                      `${count("students", draft.students.length)} · ${tr("You are the teacher")}`
+                    ) : (
+                      <>
+                        {countLabel(draft.students.length, "student")} ·{" "}
+                        {setupPrice(setupMoney(draft.amount, draft.currency), draft.currency)} ·{" "}
+                        {basisLabels[draft.basis]}
+                        {draft.basis === "package" ? ` (${draft.units} lessons)` : ""}
+                      </>
+                    )}
                   </p>
                   <Field label="After creation">
                     <select
@@ -1154,14 +1280,17 @@ export function CohortSetup({
                         update({ status: e.target.value as "draft" | "active" });
                       }}
                     >
-                      <option value="active">Activate cohort — publish its teaching plan</option>
-                      <option value="draft">Keep as draft — finish setup later</option>
+                      <option value="active">
+                        {tr("Activate cohort — publish its teaching plan")}
+                      </option>
+                      <option value="draft">{tr("Keep as draft — finish setup later")}</option>
                     </select>
                   </Field>
                   {!draft.students.length && (
                     <p className="text-sm text-amber-900">
-                      No students selected. Enrollment and student charges will begin when you add
-                      students.
+                      {teacherId
+                        ? "No students selected. You can add them after creating the cohort."
+                        : "No students selected. Enrollment and student charges will begin when you add students."}
                     </p>
                   )}
                   {teacherIds.some((id) => !draft.rates[id]?.amount.trim()) && (
@@ -1179,12 +1308,12 @@ export function CohortSetup({
                 </section>
                 {busy && !review && (
                   <p role="status" className="text-sm text-slate-600">
-                    Checking lessons, conflicts, and payment balances…
+                    {"Checking lessons, conflicts, and payment balances…"}
                   </p>
                 )}
                 {review && (
                   <section className={`${panel} space-y-5`}>
-                    <h3 className="font-semibold">Lesson & payment preview</h3>
+                    <h3 className="font-semibold">{tr("Lesson & payment preview")}</h3>
                     <p className="text-sm text-slate-600">
                       {review.lessons.filter((l) => l.after.courseId === draft.id).length} lessons
                       in the current forecast.{" "}
@@ -1194,7 +1323,7 @@ export function CohortSetup({
                     </p>
                     <details>
                       <summary className="cursor-pointer text-sm font-semibold text-sky-900">
-                        View generated lessons
+                        {tr("View generated lessons")}
                       </summary>
                       <div className="mt-3 max-h-64 overflow-y-auto divide-y divide-slate-100">
                         {review.lessons
@@ -1203,7 +1332,8 @@ export function CohortSetup({
                             <p key={l.id} className="py-3 text-sm">
                               {draft.timetables.find((t) => t.id === l.after.subjectId)?.subject} ·{" "}
                               {localTime(l.after.startsAt, draft.timezone)} {draft.timezone} ·{" "}
-                              {l.after.minutes} min
+                              {l.after.minutes}
+                              {tr("min")}
                             </p>
                           ))}
                       </div>
@@ -1237,6 +1367,7 @@ export function CohortSetup({
                           ))}
                       </div>
                     ))}
+
                     {teacherIds.map((id) => {
                       const rate = draft.rates[id];
                       return (
@@ -1263,7 +1394,7 @@ export function CohortSetup({
                             checked={acknowledged}
                             onChange={(e) => setAcknowledged(e.target.checked)}
                           />
-                          I have reviewed these warnings.
+                          {tr("I have reviewed these warnings.")}
                         </label>
                       </div>
                     )}
@@ -1271,7 +1402,8 @@ export function CohortSetup({
                 )}
                 {!review && !busy && (
                   <button className={primary} onClick={() => void prepare()}>
-                    Update preview <ArrowRight size={16} />
+                    {tr("Update preview")}
+                    <ArrowRight size={16} />
                   </button>
                 )}
               </>
@@ -1283,13 +1415,13 @@ export function CohortSetup({
           aria-label="Setup summary"
         >
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-600">
-            Your cohort at a glance
+            {tr("Your cohort at a glance")}
           </p>
           <h3 className="break-words font-serif text-xl text-slate-900">
-            {draft.name || "New cohort"}
+            {draft.name || tr("New cohort")}
           </h3>
           <p className="text-sm text-slate-600">
-            {draft.start} → {draft.end || "Ongoing"}
+            {draft.start} → {draft.end || tr("Ongoing")}
             <br />
             {draft.timezone}
           </p>
@@ -1300,20 +1432,28 @@ export function CohortSetup({
               ["Teachers", teacherIds.length],
             ].map(([label, count]) => (
               <div key={label} className="flex justify-between">
-                <dt className="text-slate-600">{label}</dt>
+                <dt className="text-slate-600">{tr(String(label))}</dt>
                 <dd className="font-semibold text-slate-900">{count}</dd>
               </div>
             ))}
           </dl>
           <p className="border-t border-slate-100 pt-4 text-xs leading-5 text-slate-600">
-            Cohort settings are saved together after review. New student accounts are saved as you
-            add them.
+            {tr(
+              teacherId
+                ? "Your teaching plan, enrollments, and initial payments are saved together. After creation, only admins can adjust payment settings."
+                : "Cohort settings are saved together after review. New student accounts are saved as you add them.",
+            )}
           </p>
         </aside>
       </div>
       <div className="sticky bottom-0 z-10 flex flex-wrap justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <button className={secondary} disabled={busy || step === 0} onClick={() => edit(step - 1)}>
-          <ArrowLeft size={16} /> Back
+        <button
+          className={secondary}
+          disabled={busy || step === 0}
+          onClick={() => edit(visibleSteps[stepPosition - 1].index)}
+        >
+          <ArrowLeft size={16} />
+          {tr("Back")}
         </button>
         {step < 4 ? (
           <button
@@ -1334,8 +1474,8 @@ export function CohortSetup({
             {busy
               ? "Preparing review…"
               : step === 3
-                ? "Review cohort"
-                : `Continue to ${steps[step + 1].title.toLowerCase()}`}
+                ? tr("Review cohort")
+                : tr(`Continue to ${visibleSteps[stepPosition + 1].title.toLowerCase()}`)}
             <ArrowRight size={16} />
           </button>
         ) : (
@@ -1358,19 +1498,19 @@ export function CohortSetup({
           >
             <Check size={16} />
             {busy
-              ? "Creating cohort…"
+              ? tr("Creating cohort…")
               : draft.status === "active"
-                ? "Create & activate"
-                : "Create draft"}
+                ? tr("Create & activate")
+                : tr("Create draft")}
           </button>
         )}
       </div>
       <AlertDialog open={discardOpen} onOpenChange={setDiscardOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Leave cohort setup?</AlertDialogTitle>
+            <AlertDialogTitle>{tr("Leave cohort setup?")}</AlertDialogTitle>
             <AlertDialogDescription>
-              Your unsaved cohort plan will be discarded.{" "}
+              {tr("Your unsaved cohort plan will be discarded.")}{" "}
               {created.length > 0
                 ? "Student accounts you created will remain in the directory."
                 : "You can start again from New cohort."}

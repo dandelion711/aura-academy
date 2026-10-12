@@ -1,9 +1,38 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { detectInAppBrowser, externalBrowserUrl } from "./in-app-browser.ts";
+import {
+  browserHandoffUrl,
+  detectInAppBrowser,
+  externalBrowserUrl,
+  isBrowserHandoff,
+} from "./in-app-browser.ts";
 const link = `https://school.example/sign-in#token=${"a".repeat(43)}`;
 const iphone = (version: number, extra = "") =>
   `Mozilla/5.0 (iPhone; CPU iPhone OS ${version}_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 ${extra}`;
+test("browser destination keeps the token and attempt marker in the fragment across native fallback", () => {
+  const handoff = browserHandoffUrl(link);
+  const url = new URL(handoff);
+  assert.equal(url.pathname, "/sign-in/browser");
+  assert.equal(url.search, "");
+  assert.equal(new URLSearchParams(url.hash.slice(1)).get("token"), "a".repeat(43));
+  assert.equal(isBrowserHandoff(url.hash), true);
+  assert.equal(browserHandoffUrl(handoff), handoff);
+  const android = detectInAppBrowser({
+    userAgent: "Mozilla/5.0 (Android 15; wv) Chrome/140.0 Mobile Safari/537.36",
+  });
+  const intent = externalBrowserUrl(handoff, android)!;
+  assert.ok(intent.includes(`S.browser_fallback_url=${encodeURIComponent(handoff)}`));
+  assert.ok(intent.includes("#token=" + "a".repeat(43) + "&handoff=1#Intent;"));
+  const ios = detectInAppBrowser({ userAgent: iphone(18, "Instagram") });
+  assert.equal(externalBrowserUrl(handoff, ios), handoff.replace("https:", "x-safari-https:"));
+});
+test("attempt markers never bypass app detection and invalid schemes cannot be transferred", () => {
+  for (const hash of ["", "#handoff=0", "#handoff=true", "#token=handoff=1"])
+    assert.equal(isBrowserHandoff(hash), false);
+  assert.equal(detectInAppBrowser({ userAgent: iphone(18, "Instagram") }).isInApp, true);
+  for (const url of ["javascript:alert(1)", "https://user:password@school.example/sign-in"])
+    assert.throws(() => browserHandoffUrl(url));
+});
 test("older iOS and unknown versions receive manual Safari toolbar guidance", () => {
   for (const ua of [iphone(15), iphone(16), "iPhone AppleWebKit Mobile"]) {
     const context = detectInAppBrowser({ userAgent: ua });

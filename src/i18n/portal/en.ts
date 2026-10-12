@@ -1,5 +1,7 @@
+import { teacherCohortEnglish } from "./teacher-cohorts.ts";
 import { loginLinkEnglish } from "./login-links.ts";
 const messages = {
+  ...teacherCohortEnglish,
   "This time overlaps another lesson for the cohort, teacher, or room":
     "This time overlaps another lesson for the cohort, teacher, or room",
   ...loginLinkEnglish,
@@ -17,7 +19,8 @@ const messages = {
   "The lesson stays in your history as cancelled. No replacement will be added. Billing and teacher pay follow the existing rules.":
     "The lesson stays in your history as cancelled. No replacement will be added. Billing and teacher pay follow the existing rules.",
   "Briefly explain this change": "Briefly explain this change",
-  "Choose a new date or cancel the lesson.": "Choose a new date or cancel the lesson.",
+  "Choose a new date or cancel the lesson.":
+    "Choose a new date or cancel the lesson.",
   "Keep lesson": "Keep lesson",
   "Review cancellation": "Review cancellation",
   "Review date change": "Review date change",

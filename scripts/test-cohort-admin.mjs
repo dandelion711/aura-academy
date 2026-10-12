@@ -303,13 +303,6 @@ try {
   await page.getByLabel("Email address", { exact: true }).fill(admin.email);
   await page.getByLabel("Password", { exact: true }).fill("synthetic-password");
   await page.getByRole("button", { name: /^Sign in(?: securely)?$/ }).click();
-  const directory = page.getByRole("region", { name: "Cohort directory", exact: true });
-  await directory.waitFor().catch(async (error) => {
-    console.log("PAGE", page.url(), await page.locator("body").innerText(), "ERRORS", errors);
-    await page.screenshot({ path: `${output}/failure.png`, fullPage: true });
-    throw error;
-  });
-  assert.equal(await directory.locator("tbody tr").count(), 25);
   // Everyday admin work uses the same teaching screens; cohort editing has one entry point.
   const navigation = page.locator("aside").getByRole("navigation");
   await page.getByText("Today’s teaching plan", { exact: true }).waitFor();
@@ -345,6 +338,13 @@ try {
   assert.equal(await page.getByRole("region", { name: "Cohort directory" }).count(), 0);
   assert.equal(await page.getByRole("button", { name: "New cohort", exact: true }).count(), 0);
   await navigation.getByRole("button", { name: "Cohort management", exact: true }).click();
+  const directory = page.getByRole("region", { name: "Cohort directory", exact: true });
+  await directory.waitFor().catch(async (error) => {
+    console.log("PAGE", page.url(), await page.locator("body").innerText(), "ERRORS", errors);
+    await page.screenshot({ path: `${output}/failure.png`, fullPage: true });
+    throw error;
+  });
+  assert.equal(await directory.locator("tbody tr").count(), 25);
   assert.equal(
     await page
       .getByRole("button", { name: "New cohort", exact: true })
@@ -572,22 +572,6 @@ try {
   assert.equal(state.courses.length, 299);
   assert.ok(state.courses.some((course) => course.id === "cohort-0"));
   assert.ok(!state.enrollments.some((enrollment) => enrollment.courseId === "cohort-299"));
-  assert.deepEqual(errors, []);
-  console.log(
-    JSON.stringify({
-      cohorts: state.courses.length,
-      students: 3000,
-      enrollments: state.enrollments.length,
-      lessons: state.sessions.length,
-      applies,
-      erasures: erasures.length,
-      errors,
-      screenshots: output,
-    }),
-  );
-} finally {
-  await browser.close();
-}
   const mobileNavigate = async (label) => {
     await page.getByRole("button", { name: "Portal navigation", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: label, exact: true }).click();
@@ -605,3 +589,19 @@ try {
   await page.getByRole("heading", { name: "Payments & earnings", exact: true }).waitFor();
   await mobileNavigate("Cohort management");
   await directory.waitFor();
+  assert.deepEqual(errors, []);
+  console.log(
+    JSON.stringify({
+      cohorts: state.courses.length,
+      students: 3000,
+      enrollments: state.enrollments.length,
+      lessons: state.sessions.length,
+      applies,
+      erasures: erasures.length,
+      errors,
+      screenshots: output,
+    }),
+  );
+} finally {
+  await browser.close();
+}

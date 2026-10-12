@@ -121,6 +121,13 @@ export const operations: Operation[] = [
     ],
   },
   {
+    type: "course.managers",
+    label: "Assign cohort managers",
+    group: "Course",
+    help: "Give teachers permission to manage this cohort. Teaching assignments do not grant management access. Leave the list empty to remove assigned managers; the creator keeps access.",
+    fields: [{ key: "teacherIds", label: "Cohort managers", type: "teachers", optional: true }],
+  },
+  {
     type: "course.status",
     label: "Publish, archive, or reopen",
     group: "Course",

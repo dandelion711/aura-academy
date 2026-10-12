@@ -111,6 +111,17 @@ export const actionHelp: Record<string, ActionHelp> = {
       "Changing the beginning date extends or trims opening timetable, recurrence-anchor, enrollment, tuition and teacher-rate rules together. Later dated revisions and late joins keep their dates; the cohort beginning still limits lesson generation. Changes affecting past dates require historical review. Delivered lessons, settled receipts and closed financial periods remain protected. Shortening the timetable is not a refund instruction.",
     ],
   },
+  "course.managers": {
+    example: "Let a senior teacher manage a cohort without adding them to its teaching timetable.",
+    fields: {
+      teacherIds:
+        "Select active teacher accounts that should manage this cohort. This is independent of teaching assignments. Leave the selection empty to revoke assigned managers; the creator retains access.",
+    },
+    notes: [
+      "Only administrators can grant or revoke cohort management. Teaching a lesson does not grant management access, and managing a cohort does not grant permission to teach its lessons.",
+      "Teachers can set initial tuition, discounts, received payments, and their teaching rates when creating a cohort. Later payment changes remain administrator-only.",
+    ],
+  },
   "course.status": {
     example:
       "Make a fully configured draft available, or archive a completed cohort while retaining its records.",

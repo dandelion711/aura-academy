@@ -81,6 +81,10 @@ export async function loadCourses(): Promise<CoursePortalSnapshot> {
 export async function reviewCourses(commands: Command[]): Promise<Review> {
   return call({ action: "preview", commands });
 }
+export async function findCohortStudents(courseId: string | undefined, query: string) {
+  const result = await call({ action: "students", courseId, query });
+  return result.students as { id: string; name: string; status: string }[];
+}
 export async function applyCourses(
   commands: Command[],
   token: string,

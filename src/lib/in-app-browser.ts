@@ -10,6 +10,24 @@ export type InAppBrowserContext = {
   appKey?: string;
   guidance: "safari-toolbar" | "app-menu";
 };
+export function isBrowserHandoff(hash: string): boolean {
+  return new URLSearchParams(hash.replace(/^#/, "")).get("handoff") === "1";
+}
+export function browserHandoffUrl(url: string): string {
+  const target = new URL(url);
+  if (!/^https?:$/.test(target.protocol) || target.username || target.password)
+    throw new Error("Invalid sign-in URL");
+  const fragment = new URLSearchParams(target.hash.slice(1));
+  // This is an untrusted UI hint, never evidence of browser identity or
+  // authorization to redeem. Keep it with the token, out of HTTP request logs.
+  fragment.set("handoff", "1");
+  target.pathname = "/sign-in/browser";
+  target.hash = fragment.toString();
+  return target.toString();
+}
+export function launchExternalBrowser(url: string): void {
+  window.location.assign(url);
+}
 export function detectInAppBrowser(input: {
   userAgent: string;
   platform?: string;

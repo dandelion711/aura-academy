@@ -1,11 +1,30 @@
 import { enrolled, emptyState, balances, type State } from "./domain.ts";
+import { teacherCanManage } from "./teacher-access.ts";
 
 export function filterCourseState(state: State, id: string, role: string): State {
   if (role === "admin") return { ...state, drafts: state.drafts.filter((d) => d.actor === id) };
   const allowed = new Set(
     role === "student"
       ? state.enrollments.filter((e) => e.studentId === id).map((e) => e.courseId)
-      : state.sessions.filter((l) => l.teachers.includes(id)).map((l) => l.courseId),
+      : role === "teacher"
+        ? [
+            ...state.courses.filter((c) => teacherCanManage(state, id, c.id)).map((c) => c.id),
+            ...state.plans
+              .filter(
+                (p) =>
+                  p.teachers.includes(id) &&
+                  state.courses.find((c) => c.id === p.courseId)?.status !== "draft",
+              )
+              .map((p) => p.courseId),
+            ...state.sessions
+              .filter(
+                (l) =>
+                  l.teachers.includes(id) &&
+                  state.courses.find((c) => c.id === l.courseId)?.status !== "draft",
+              )
+              .map((l) => l.courseId),
+          ]
+        : [],
   );
   if (role === "student") {
     for (const obligation of state.obligations)
@@ -18,12 +37,22 @@ export function filterCourseState(state: State, id: string, role: string): State
       .filter((o) => role === "student" && o.studentId === id)
       .flatMap((o) => o.sessionIds ?? []),
   );
-  const courses = state.courses.filter((c) => allowed.has(c.id) && c.status !== "draft");
+  const courses = state.courses.filter(
+    (c) => allowed.has(c.id) && (role === "teacher" || c.status !== "draft"),
+  );
   const ids = new Set(courses.map((c) => c.id));
   return {
     ...emptyState(),
     revision: state.revision,
     courses,
+    plans:
+      role === "teacher"
+        ? state.plans.filter(
+            (p) =>
+              ids.has(p.courseId) &&
+              (p.teachers.includes(id) || teacherCanManage(state, id, p.courseId)),
+          )
+        : [],
     sessions: state.sessions
       .filter(
         (l) =>

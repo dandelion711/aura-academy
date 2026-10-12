@@ -258,12 +258,14 @@ export function validateSetupStep(
 export function buildCohortSetupCommands(
   draft: CohortSetupDraft,
   now = new Date().toISOString(),
+  teacherId?: string,
 ): Command[] {
   for (let step = 0; step < 4; step++) validateSetupStep(draft, step, now);
   if (draft.status === "active" && !draft.timetables.length)
     throw new Error("Add at least one timetable before activating, or save the cohort as a draft");
   const commands: Command[] = [];
   const today = localTime(now, draft.timezone).slice(0, 10);
+  if (teacherId && draft.start < today) throw new Error("Choose a beginning date today or later");
   const command = (key: string, type: string, data: Command["data"], creation = false) => {
     const startedToday =
       type === "plan.set" &&
@@ -316,7 +318,7 @@ export function buildCohortSetupCommands(
       every: Number(t.every),
       anchor: t.from || draft.start,
       timezone: draft.timezone,
-      teachers: t.teachers,
+      teachers: teacherId ? [teacherId] : t.teachers,
     });
   }
   const until = draft.end ? addDays(draft.end, 1) : null;
@@ -355,11 +357,13 @@ export function buildCohortSetupCommands(
         status: "settled",
       });
   }
-  for (const teacherId of new Set(draft.timetables.flatMap((t) => t.teachers))) {
-    const rate = draft.rates[teacherId];
+  for (const rateTeacherId of teacherId
+    ? [teacherId]
+    : new Set(draft.timetables.flatMap((t) => t.teachers))) {
+    const rate = draft.rates[rateTeacherId];
     if (rate?.amount.trim())
-      command(`rate/${teacherId}`, "rate.set", {
-        teacherId,
+      command(`rate/${rateTeacherId}`, "rate.set", {
+        teacherId: rateTeacherId,
         from: draft.start,
         until,
         amount: setupMoney(rate.amount, rate.currency),

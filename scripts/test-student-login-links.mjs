@@ -10,6 +10,7 @@ import {
   LinkFailure,
 } from "../supabase/functions/student-login-link/handler.ts";
 import { emptyState } from "../src/lib/course-platform/domain.ts";
+import { browserHandoffUrl } from "../src/lib/in-app-browser.ts";
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.AURA_PLAYWRIGHT_PATH || "playwright");
 const backend = readFileSync(".env.local", "utf8").match(
@@ -100,6 +101,8 @@ async function rpc(name, args) {
   }
 }
 let redeems = 0,
+  redemptions = 0,
+  failSession = false,
   issued = 0;
 const handler = createLoginLinkHandler({
   authenticate: async (header) =>
@@ -109,10 +112,14 @@ const handler = createLoginLinkHandler({
     return rpc("issue_student_login_link", [actor, target, hash]);
   },
   inspect: (hash) => rpc("inspect_student_login_link", [hash]),
-  consume: (hash) => rpc("consume_student_login_link", [hash]),
+  consume: (hash) => {
+    redemptions++;
+    return rpc("consume_student_login_link", [hash]);
+  },
   revoke: (actor, id) => rpc("revoke_student_login_link", [actor, id]),
   session: async (id) => {
     assert.equal(id, student.id);
+    if (failSession) throw new LinkFailure("temporarily_unavailable", 503);
     redeems++;
     return {
       access_token: studentSession.access_token,
@@ -120,6 +127,15 @@ const handler = createLoginLinkHandler({
     };
   },
 });
+async function fixtureLink() {
+  const response = await handler(new Request(`${backend}/functions/v1/student-login-link`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${adminSession.access_token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "create", studentId: student.id }),
+  }));
+  assert.equal(response.status, 201);
+  return response.json();
+}
 const errors = [];
 async function intercept(context) {
   await context.routeWebSocket("**", (socket) => socket.close());
@@ -427,12 +443,24 @@ try {
       hasTouch: true,
       userAgent: scenario.ua,
       reducedMotion: "reduce",
+      permissions: ["clipboard-read", "clipboard-write"],
     });
     await intercept(context);
     await context.route(`${previewOrigin}/**`, async (route) => {
       const path = new URL(route.request().url());
+      const response = await route.fetch({ url: `${origin}${path.pathname}${path.search}` });
+      if (path.pathname === "/src/lib/in-app-browser.ts") {
+        const source = await response.text();
+        const blocked = source.replace(/function launchExternalBrowser\([^)]*\)\s*\{[^}]*\}/,
+          scenario.name === "android"
+            ? "function launchExternalBrowser(url) { window.__testNativeAttempt = url; throw new Error('Native navigation blocked by test app'); }"
+            : "function launchExternalBrowser(url) { window.__testNativeAttempt = url; }");
+        assert.notEqual(blocked, source, "Native navigation fixture must intercept the actual module");
+        await route.fulfill({ response, body: blocked });
+        return;
+      }
       await route.fulfill({
-        response: await route.fetch({ url: `${origin}${path.pathname}${path.search}` }),
+        response,
       });
     });
     const preview = await context.newPage();
@@ -481,6 +509,52 @@ try {
         path: `${output}/browser-guide-${scenario.name}.png`,
         fullPage: true,
       });
+      if (scenario.primary) {
+        // Simulate an app silently blocking native navigation. Unit tests
+        // separately verify the real Safari scheme/Android intent contents.
+        await preview.getByRole("button", { name: scenario.primary, exact: true }).click();
+        await preview.getByRole("button", { name: "Copy sign-in link", exact: true }).waitFor();
+        assert.equal(new URLSearchParams(new URL(preview.url()).hash.slice(1)).get("handoff"), "1");
+        assert.equal(await preview.getByRole("button", { name: scenario.primary, exact: true }).count(), 0);
+        assert.ok(await preview.evaluate(() => window.__testNativeAttempt));
+        assert.equal(new URL(preview.url()).pathname, "/sign-in", "The source fallback works even when the destination never loads");
+        await preview.screenshot({ path: `${output}/browser-fallback-${scenario.name}.png`, fullPage: true });
+        assert.equal(redeems, 1, "A rejected native scheme never consumes the token");
+        await preview.reload();
+        await preview.getByRole("button", { name: "Copy sign-in link", exact: true }).waitFor();
+        assert.equal(await preview.getByRole("button", { name: scenario.primary, exact: true }).count(), 0);
+        const destination = browserHandoffUrl(`${previewOrigin}/sign-in#token=${russianLink.token}`);
+        await preview.goto(destination);
+        await preview.getByRole("button", { name: "Copy sign-in link", exact: true }).waitFor();
+        assert.equal(await preview.getByRole("button", { name: scenario.primary, exact: true }).count(), 0);
+        await preview.goto(destination.replace("&handoff=1", ""));
+        await preview.getByRole("button", { name: "Copy sign-in link", exact: true }).waitFor();
+        assert.equal(await preview.getByRole("button", { name: scenario.primary, exact: true }).count(), 0,
+          "The /browser route shows manual help even when its UI marker is stripped");
+        // Deterministic Clipboard success/denial fixtures; the HTTPS proxy
+        // cannot establish real mobile app clipboard permission behavior.
+        await preview.evaluate(() => Object.defineProperty(navigator, "clipboard", {
+          configurable: true, value: { writeText: async (value) => { window.__testCopiedLink = value; } },
+        }));
+        await preview.getByRole("button", { name: "Copy sign-in link", exact: true }).click();
+        await preview.getByRole("button", { name: "Link copied", exact: true }).waitFor({ timeout: 5000 }).catch(async (error) => {
+          console.error("Copy diagnostic", scenario.name, new URL(preview.url()).pathname,
+            await preview.locator("body").innerText(),
+            await preview.evaluate(() => ({ copied: Boolean(window.__testCopiedLink), clipboard: typeof navigator.clipboard?.writeText })));
+          throw error;
+        });
+        assert.equal(await preview.evaluate(() => window.__testCopiedLink), destination);
+        // The selected URL remains usable when an app also blocks Clipboard.
+        await preview.evaluate(() => Object.defineProperty(navigator, "clipboard", {
+          configurable: true, value: { writeText: async () => { throw new Error("Clipboard blocked by test app"); } },
+        }));
+        await preview.getByRole("button", { name: "Link copied", exact: true }).click();
+        const manual = preview.getByRole("textbox", { name: "Sign-in link", exact: true });
+        await manual.waitFor();
+        assert.equal(await manual.inputValue(), destination);
+        await manual.focus();
+        assert.equal(await manual.evaluate((input) => input.selectionEnd - input.selectionStart), destination.length);
+      }
     }
     assert.equal(redeems, 1, "Escape guidance never redeems the token");
     assert.equal(
@@ -491,8 +565,56 @@ try {
   }
   assert.deepEqual(errors, []);
   assert.equal(redeems, 1);
+  for (const ua of [
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+    "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/140.0 Mobile Safari/537.36",
+  ]) {
+    const next = await fixtureLink();
+    const destination = browserHandoffUrl(`${origin}/sign-in#token=${next.token}`);
+    const browserDestination = await browser.newContext({ userAgent: ua, reducedMotion: "reduce" });
+    await intercept(browserDestination);
+    const landed = await browserDestination.newPage();
+    landed.on("pageerror", (error) => errors.push(error.message));
+    const before = redeems;
+    await landed.goto(destination);
+    await landed.waitForURL(`${origin}/portal`);
+    await landed.getByText("Link Test Student", { exact: true }).first().waitFor({ state: "attached" });
+    assert.equal(redeems, before + 1, "A browser destination signs in exactly once after link validation");
+    await landed.reload();
+    await landed.getByText("Link Test Student", { exact: true }).first().waitFor({ state: "attached" });
+    assert.equal(redeems, before + 1, "The browser destination saves the session on this browser");
+    await landed.goto(destination);
+    await landed.getByRole("heading", { name: "This link has already been used.", exact: true }).waitFor();
+    assert.equal(redeems, before + 1, "A browser destination never retries a consumed link");
+    await browserDestination.close();
+  }
+  const switchLink = await fixtureLink();
+  const confirmation = await browser.newContext({ reducedMotion: "reduce" });
+  await intercept(confirmation);
+  await confirmation.addInitScript(({ key, session }) => localStorage.setItem(key, JSON.stringify(session)), { key, session: adminSession });
+  const switching = await confirmation.newPage();
+  const beforeSwitch = redeems;
+  await switching.goto(browserHandoffUrl(`${origin}/sign-in#token=${switchLink.token}`));
+  await switching.getByText("You're signed in as Link Test Admin. Continuing will switch to the student account for this link.", { exact: true }).waitFor();
+  assert.equal(redeems, beforeSwitch, "A browser destination never switches an existing account automatically");
+  await switching.getByRole("button", { name: "Sign in as Link Test Student", exact: true }).click();
+  await switching.waitForURL(`${origin}/portal`);
+  assert.equal(redeems, beforeSwitch + 1);
+  await confirmation.close();
+  const failureLink = await fixtureLink();
+  const failedDestination = await browser.newContext({ reducedMotion: "reduce" });
+  await intercept(failedDestination);
+  const failed = await failedDestination.newPage();
+  const beforeFailure = redemptions;
+  failSession = true;
+  await failed.goto(browserHandoffUrl(`${origin}/sign-in#token=${failureLink.token}`));
+  await failed.getByRole("heading", { name: "This link has already been used.", exact: true }).waitFor();
+  assert.equal(redemptions, beforeFailure + 1, "A failed browser-destination exchange is consumed once and never loops");
+  failSession = false;
+  await failedDestination.close();
+  assert.deepEqual(errors, []);
   console.log(
-    "PASS: admin creation/copy/replacement/revocation, non-consuming mobile browser help, real SQL redemption/replay/expiry, password fallback, saved session reload/reopening, reduced motion and mobile width",
+    "PASS: admin creation/copy/replacement/revocation, non-consuming browser guidance, blocked native handoff, persistent copy fallback, clipboard rejection, browser-destination sign-in/session restoration, real SQL redemption/replay/expiry, translations, reduced motion and mobile width",
   );
   await anonymous.close();
   await adminContext.close();

@@ -1,0 +1,336 @@
+// Execute the actual Edge Function handler with isolated Auth/database adapters.
+// SQL commit permissions are independently tested by test-teacher-cohorts-database.mjs.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { readFileSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import ts from "typescript";
+import { emptyState, execute, addDays } from "../src/lib/course-platform/domain.ts";
+import {
+  newCohortSetup,
+  buildCohortSetupCommands,
+  setupStudent,
+} from "../src/lib/course-platform/cohort-setup.ts";
+const T = "fc000000-0000-4000-8000-000000000001",
+  A = "fc000000-0000-4000-8000-000000000002";
+const S = "fc000000-0000-4000-8000-000000000003",
+  N = "fc000000-0000-4000-8000-000000000004",
+  O = "fc000000-0000-4000-8000-000000000005";
+const now = new Date().toISOString(),
+  today = now.slice(0, 10);
+const profiles = [
+  { id: T, role: "teacher", status: "active", full_name: "Teacher" },
+  { id: A, role: "admin", status: "active", full_name: "Admin" },
+  { id: S, role: "student", status: "active", full_name: "Student" },
+  { id: N, role: "student", status: "active", full_name: "New Student" },
+  { id: O, role: "teacher", status: "active", full_name: "Other Teacher" },
+];
+let actor = profiles[0],
+  state = emptyState(),
+  handler,
+  commits = 0;
+const query = (table) => {
+  const filters = [];
+  const builder = {
+    select() {
+      return this;
+    },
+    order() {
+      return this;
+    },
+    limit() {
+      return this;
+    },
+    eq(key, value) {
+      filters.push((p) => p[key] === value);
+      return this;
+    },
+    in(key, values) {
+      filters.push((p) => values.includes(p[key]));
+      return this;
+    },
+    ilike(key, value) {
+      filters.push((p) => p[key].toLowerCase().includes(value.slice(1, -1).toLowerCase()));
+      return this;
+    },
+    rows() {
+      return table === "profiles" ? profiles.filter((p) => filters.every((f) => f(p))) : [];
+    },
+    async single() {
+      return { data: this.rows()[0], error: null };
+    },
+    async range(from, to) {
+      return { data: this.rows().slice(from, to + 1), error: null };
+    },
+    then(done, fail) {
+      return Promise.resolve({ data: this.rows(), error: null }).then(done, fail);
+    },
+  };
+  return builder;
+};
+globalThis.__teacherCreateClient = () => ({
+  auth: {
+    async getUser() {
+      return { data: { user: { id: actor.id } }, error: null };
+    },
+  },
+  from: query,
+  async rpc(name, args) {
+    if (name === "course_platform_snapshot") return { data: structuredClone(state), error: null };
+    if (name === "course_portal_identities")
+      return { data: Object.fromEntries(args.p_ids.map((id) => [id, id])), error: null };
+    assert.equal(name, "course_platform_commit");
+    assert.equal(args.p_expected, state.revision);
+    assert.equal(args.p_actor, actor.id);
+    state = args.p_state;
+    commits++;
+    return { data: state.revision, error: null };
+  },
+});
+globalThis.Deno = {
+  env: {
+    get(key) {
+      return {
+        SUPABASE_URL: "https://example.invalid",
+        SUPABASE_ANON_KEY: "test-anon",
+        SUPABASE_SERVICE_ROLE_KEY: "test-service",
+      }[key];
+    },
+  },
+  serve(callback) {
+    handler = callback;
+  },
+};
+const folder = mkdtempSync(join(tmpdir(), "aura-teacher-edge-"));
+const sourcePath = resolve("supabase/functions/course-platform/index.ts");
+let source = readFileSync(sourcePath, "utf8")
+  .replace(
+    /import \{ createClient \} from "npm:[^"]+";/,
+    "const createClient = globalThis.__teacherCreateClient;",
+  )
+  .replace(
+    /from "(\.{1,2}\/[^\"]+)"/g,
+    (_, path) => `from "${pathToFileURL(resolve(dirname(sourcePath), path)).href}"`,
+  );
+try {
+  const file = join(folder, "handler.mjs");
+  writeFileSync(
+    file,
+    ts.transpileModule(source, {
+      compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+    }).outputText,
+  );
+  await import(pathToFileURL(file).href);
+} finally {
+  rmSync(folder, { recursive: true, force: true });
+}
+assert.equal(typeof handler, "function");
+const call = async (body, headers = { Authorization: "Bearer synthetic" }) => {
+  const result = await handler(
+    new Request("https://example.invalid/course-platform", {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+    }),
+  );
+  return { status: result.status, data: await result.json() };
+};
+const command = (type, courseId, data) => ({
+  id: crypto.randomUUID(),
+  type,
+  courseId,
+  data,
+  reason: "Backend permission check",
+});
+function draft(id, teacherId = T) {
+  const d = newCohortSetup("UTC", now);
+  Object.assign(d, {
+    id,
+    name: id,
+    languageCode: "ENG",
+    start: addDays(today, 2),
+    end: addDays(today, 40),
+    amount: "100",
+    dueDays: "3",
+  });
+  d.timetables[0] = {
+    ...d.timetables[0],
+    subject: "Speaking",
+    days: [1, 4],
+    teachers: [teacherId],
+  };
+  d.students = [setupStudent({ id: S, name: "Student" }, now)];
+  d.students[0].amount = "80";
+  d.students[0].paid = "150";
+  d.students[0].paymentDate = today;
+  d.students[0].reference = "INITIAL-1";
+  d.rates[teacherId] = { amount: "50", currency: "AED", basis: "hour" };
+  return d;
+}
+async function allowed(next) {
+  const checked = await call({ action: "preview", commands: next });
+  assert.equal(checked.status, 200, JSON.stringify(checked.data));
+  const saved = await call({
+    action: "apply",
+    commands: next,
+    token: checked.data.token,
+    acknowledgeIssues: true,
+  });
+  assert.equal(saved.status, 200, JSON.stringify(saved.data));
+  return { checked: checked.data, saved: saved.data };
+}
+
+test("Edge handler permits full initial teacher payments and blocks every later payment adjustment", async () => {
+  actor = profiles[0];
+  state = emptyState();
+  commits = 0;
+  const next = buildCohortSetupCommands(draft("new"), now, T);
+  const { checked, saved } = await allowed(next);
+  assert.ok(checked.after.length > 0, "Initial payments receive a financial review");
+  assert.ok(checked.after.every((a) => a.courseId === "new"));
+  assert.equal(state.terms.length, 2);
+  assert.equal(state.events.length, 1);
+  assert.equal(state.rates.length, 1);
+  assert.deepEqual(saved.state.terms, []);
+  assert.deepEqual(saved.state.events, []);
+  assert.deepEqual(saved.balances, []);
+  for (const type of ["tuition.set", "receipt.record", "rate.set"]) {
+    const previous = next.find((c) => c.type === type);
+    const result = await call({
+      action: "preview",
+      commands: [{ ...previous, id: crypto.randomUUID() }],
+    });
+    assert.ok(result.status >= 400, `${type} must be denied after creation`);
+  }
+  for (const type of [
+    "receipt.status",
+    "receipt.reverse",
+    "obligation.adjust",
+    "earning.pay",
+    "earning.adjust",
+    "course.managers",
+  ]) {
+    const result = await call({ action: "preview", commands: [command(type, "new", {})] });
+    assert.ok(result.status >= 400, `${type} must remain admin-only`);
+  }
+  await allowed(next);
+  assert.equal(commits, 1, "A lost-response retry cannot duplicate payments");
+});
+
+test("Edge handler permits all teacher management actions and rejects unrelated cohorts", async () => {
+  const course = state.courses.find((c) => c.id === "new");
+  await allowed([
+    command("course.edit", "new", { name: "Renamed", level: "B2", color: "#74a9d8" }),
+  ]);
+  const p = state.plans.find((p) => p.courseId === "new");
+  await allowed([
+    command("plan.set", "new", {
+      series: p.series,
+      subjectId: p.subjectId,
+      from: p.from,
+      until: p.until,
+      days: p.days,
+      time: "18:30",
+      minutes: p.minutes,
+      every: p.every,
+      anchor: p.anchor,
+      timezone: p.timezone,
+      teachers: p.teachers,
+      resourceId: p.resourceId,
+    }),
+  ]);
+  await allowed([
+    command("enrollment.set", "new", {
+      studentId: N,
+      from: course.start,
+      until: addDays(course.end, 1),
+    }),
+  ]);
+  const e = state.enrollments.find((e) => e.studentId === N);
+  await allowed([command("enrollment.end", "new", { id: e.id, until: addDays(course.start, 15) })]);
+  const d = draft("draft");
+  d.status = "draft";
+  await allowed(buildCohortSetupCommands(d, now, T));
+  await allowed([command("course.status", "draft", { status: "active" })]);
+  const denied = await call({
+    action: "preview",
+    commands: [command("course.edit", "unknown", { name: "Denied" })],
+  });
+  assert.ok(denied.status >= 400);
+  assert.equal((await call({ action: "students", courseId: "new", query: "New" })).status, 200);
+  assert.ok((await call({ action: "students", courseId: "unknown", query: "New" })).status >= 400);
+  assert.equal((await call({ action: "erase", courseId: "new", commands: [] })).status, 403);
+  assert.equal((await call({ action: "draft", id: "admin-draft", commands: [] })).status, 403);
+});
+
+test("Edge handler separates teaching from explicit management and permits assigned lesson actions", async () => {
+  const teachingDraft = draft("teaching-only");
+  teachingDraft.end = "";
+  teachingDraft.timetables[0].time = "11:00";
+  const seed = buildCohortSetupCommands(teachingDraft, now);
+  state = execute(state, seed, { id: A, role: "admin", active: true }, now, state.revision);
+  let response = await call({
+    action: "preview",
+    commands: [command("course.edit", "teaching-only", { name: "Denied" })],
+  });
+  assert.ok(response.status >= 400);
+  const l = state.sessions.find((l) => l.courseId === "teaching-only" && l.status === "planned");
+  for (const [type, data] of [
+    ["session.attendance", { id: l.id, studentId: S, status: "late" }],
+    ["session.cancel", { id: l.id }],
+    ["session.cancel_replace", { id: l.id }],
+    ["session.reschedule", { id: l.id, date: addDays(l.date, 1), time: "09:00" }],
+  ]) {
+    response = await call({ action: "preview", commands: [command(type, "teaching-only", data)] });
+    assert.equal(response.status, 200, `${type}: ${JSON.stringify(response.data)}`);
+  }
+  actor = profiles[1];
+  await allowed([command("course.managers", "teaching-only", { teacherIds: [T, O] })]);
+  actor = profiles[0];
+  await allowed([command("course.edit", "teaching-only", { name: "Managed cohort" })]);
+  actor = profiles[4];
+  const snapshot = await call({ action: "load" });
+  assert.equal(snapshot.status, 200);
+  assert.ok(snapshot.data.state.courses.some((c) => c.id === "teaching-only"));
+  assert.equal(
+    snapshot.data.state.sessions.some((l) => l.courseId === "teaching-only"),
+    false,
+    "Management does not grant lesson teaching",
+  );
+  await allowed([command("course.edit", "teaching-only", { level: "C1" })]);
+  const result = await call({
+    action: "preview",
+    commands: [command("session.cancel", "teaching-only", { id: l.id })],
+  });
+  assert.ok(result.status >= 400);
+  actor = profiles[1];
+  await allowed([command("course.managers", "teaching-only", { teacherIds: [] })]);
+  actor = profiles[0];
+  response = await call({
+    action: "preview",
+    commands: [command("course.edit", "teaching-only", { name: "Denied" })],
+  });
+  assert.ok(response.status >= 400);
+  assert.equal(
+    (
+      await call({
+        action: "preview",
+        commands: [command("session.cancel", "teaching-only", { id: l.id })],
+      })
+    ).status,
+    200,
+  );
+});
+
+test("Edge handler denies inactive, student, and anonymous callers", async () => {
+  const next = [command("course.edit", "new", { name: "Denied" })];
+  actor = profiles[0];
+  actor.status = "paused";
+  assert.equal((await call({ action: "preview", commands: next })).status, 403);
+  actor.status = "active";
+  actor = profiles[2];
+  assert.equal((await call({ action: "preview", commands: next })).status, 403);
+  assert.equal((await call({ action: "preview", commands: next }, {})).status, 401);
+});

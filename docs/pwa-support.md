@@ -87,6 +87,20 @@ requires installing the secure app and choosing **Yes**.
   Permission alone does not trigger badge API calls; startup without a subscription
   does not send a clear-notifications message to the worker.
 
+## Custom domain transition
+
+Browser visits to `aura-academy.yaroslav-dolzhenkov.workers.dev` redirect to
+`https://aura-academy.uk`, preserving the path, query string, and fragment (including
+one-time sign-in links). The first inline script in the server-rendered head runs
+synchronously, before stylesheets and application scripts, without waiting for hydration.
+
+Installed app windows stay on their existing origin, using the display-mode media
+query and Apple's standalone flag; Android app referrers also bypass the redirect.
+A regular browser tab redirects even when the PWA is installed on the device.
+The destination, local development, and preview hosts are unaffected. Keep the
+original Worker host available and serving the app, manifest, and service worker;
+an unconditional Cloudflare redirect would bypass the PWA check.
+
 ## Offline contract
 
 Offline support is recovery and safe public-asset caching. It is **not** a local

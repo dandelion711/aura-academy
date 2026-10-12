@@ -1,6 +1,10 @@
 export const loginLinkEnglish = {
   "Open in your browser": "Open in your browser",
   "Keep your sign-in for next time.": "Keep your sign-in for next time.",
+  "Open Safari and paste the link into the address bar.":
+    "Open Safari and paste the link into the address bar.",
+  "Open your usual browser and paste the link into the address bar.":
+    "Open your usual browser and paste the link into the address bar.",
   "Tap the Safari icon in the app's browser toolbar.":
     "Tap the Safari icon in the app's browser toolbar.",
   "Tap the app's menu (⋯ or ⋮), then Open in browser.":
@@ -90,6 +94,10 @@ export const loginLinkEnglish = {
 export const loginLinkRussian: Record<keyof typeof loginLinkEnglish, string> = {
   "Open in your browser": "Откройте в браузере",
   "Keep your sign-in for next time.": "Сохраните вход на следующий раз.",
+  "Open Safari and paste the link into the address bar.":
+    "Откройте Safari и вставьте ссылку в адресную строку.",
+  "Open your usual browser and paste the link into the address bar.":
+    "Откройте привычный браузер и вставьте ссылку в адресную строку.",
   "Tap the Safari icon in the app's browser toolbar.":
     "Нажмите значок Safari на панели браузера в приложении.",
   "Tap the app's menu (⋯ or ⋮), then Open in browser.":

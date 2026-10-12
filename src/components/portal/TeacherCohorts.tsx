@@ -1,0 +1,866 @@
+import { useCallback, useEffect, useState } from "react";
+import { ArrowLeft, CalendarDays, Plus, RefreshCw, Users } from "lucide-react";
+import { useAuth } from "@/context/AuthProvider";
+import { usePortalI18n } from "@/i18n/PortalI18n";
+import {
+  applyCourses,
+  findCohortStudents,
+  loadCourses,
+  reviewCourses,
+  type CoursePortalSnapshot,
+  type Review,
+} from "@/lib/course-platform/api";
+import {
+  addDays,
+  localTime,
+  emptyState,
+  execute,
+  preview,
+  type Command,
+  type Plan,
+} from "@/lib/course-platform/domain";
+import { teacherCanManage } from "@/lib/course-platform/teacher-access";
+import { teacherReview } from "@/lib/course-platform/teacher-review";
+import { browserTimezone } from "@/lib/course-platform/timezones";
+import { CohortSetup } from "./CohortSetup";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+const panel = "rounded-2xl border border-slate-200 bg-white p-5 sm:p-6";
+const primary =
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#173c5a] px-4 py-2 text-sm font-semibold text-white hover:bg-[#245577] focus-visible:ring-2 focus-visible:ring-sky-600 disabled:opacity-50";
+const secondary =
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-sky-600 disabled:opacity-50";
+const input =
+  "mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600";
+type Editor = {
+  kind: "details" | "plan" | "enroll" | "end" | "activate";
+  requestId: string;
+  values: Record<string, string>;
+  plan?: Plan;
+  enrollmentId?: string;
+};
+type Student = { id: string; name: string; status: string };
+
+export function TeacherCohorts({
+  onChanged,
+  demoMode = false,
+  demoStudents = [],
+}: {
+  onChanged: () => void;
+  demoMode?: boolean;
+  demoStudents?: { id: string; name: string }[];
+}) {
+  const { user } = useAuth();
+  const { tr, intlLocale } = usePortalI18n();
+  const [snapshot, setSnapshot] = useState<CoursePortalSnapshot | null>(() =>
+    demoMode
+      ? {
+          state: emptyState(),
+          balances: [],
+          now: new Date().toISOString(),
+          identities: {},
+          people: demoStudents.map((s) => ({ ...s, role: "student" })),
+        }
+      : null,
+  );
+  const [selectedId, setSelectedId] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [zone, setZone] = useState("UTC");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const [review, setReview] = useState<Review | null>(null);
+  const [commands, setCommands] = useState<Command[]>([]);
+  const [acknowledged, setAcknowledged] = useState(false);
+  const [query, setQuery] = useState("");
+  const [found, setFound] = useState<Student[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState("");
+  const refresh = useCallback(async () => {
+    if (demoMode) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    try {
+      setSnapshot(await loadCourses());
+      setError("");
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not load cohorts");
+    } finally {
+      setLoading(false);
+    }
+  }, [demoMode]);
+  useEffect(() => {
+    setZone(browserTimezone());
+    void refresh();
+  }, [refresh]);
+  const findStudents = useCallback(
+    async (courseId: string | undefined, search: string) =>
+      demoMode
+        ? demoStudents
+            .filter((s) => s.name.toLowerCase().includes(search.toLowerCase()))
+            .map((s) => ({ ...s, status: "active" }))
+        : findCohortStudents(courseId, search),
+    [demoMode, demoStudents],
+  );
+  const findForSetup = useCallback(
+    (search: string) => findStudents(undefined, search),
+    [findStudents],
+  );
+  useEffect(() => {
+    if (editor?.kind !== "enroll") return;
+    let alive = true;
+    setSearching(true);
+    setSearchError("");
+    setFound([]);
+    const timer = window.setTimeout(() => {
+      findStudents(selectedId, query)
+        .then((people) => {
+          if (alive) setFound(people);
+        })
+        .catch((failure) => {
+          if (alive)
+            setSearchError(failure instanceof Error ? failure.message : "Could not find students");
+        })
+        .finally(() => {
+          if (alive) setSearching(false);
+        });
+    }, 300);
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+  }, [editor?.kind, selectedId, query, findStudents]);
+  if (!user || user.role !== "teacher") return null;
+  const state = snapshot?.state;
+  const courses = state?.courses.filter((c) => teacherCanManage(state, user.id, c.id)) ?? [];
+  const cohort = courses.find((c) => c.id === selectedId);
+  const today = localTime(new Date().toISOString(), cohort?.timezone ?? zone).slice(0, 10);
+  const enrollments =
+    state?.enrollments.filter((e) => e.courseId === cohort?.id && (!e.until || e.until > today)) ??
+    [];
+  const plans =
+    state?.plans.filter((p) => p.courseId === cohort?.id && (!p.until || p.until > today)) ?? [];
+  const name = (id: string) => snapshot?.people?.find((p) => p.id === id)?.name ?? tr("Student");
+  const openEditor = (value: Omit<Editor, "requestId">) => {
+    setEditor({ ...value, requestId: crypto.randomUUID() });
+    setReview(null);
+    setCommands([]);
+    setAcknowledged(false);
+    setError("");
+    setNotice("");
+    setQuery("");
+  };
+  const change = (key: string, value: string) => {
+    setEditor((current) =>
+      current ? { ...current, values: { ...current.values, [key]: value } } : current,
+    );
+    setReview(null);
+    setCommands([]);
+    setAcknowledged(false);
+  };
+  const reviewChanges = async (next: Command[]): Promise<Review> => {
+    if (!demoMode) return reviewCourses(next);
+    const checked = preview(
+      snapshot!.state,
+      next,
+      { id: user.id, role: "teacher", active: true },
+      new Date().toISOString(),
+    );
+    return { ...teacherReview(checked, next, user.id), token: "demo" };
+  };
+  const applyChanges = async (next: Command[], token: string, accepted: boolean) => {
+    if (!demoMode) {
+      await applyCourses(next, token, accepted);
+      return;
+    }
+    const state = execute(
+      snapshot!.state,
+      next,
+      { id: user.id, role: "teacher", active: true },
+      new Date().toISOString(),
+      snapshot!.state.revision,
+    );
+    setSnapshot({ ...snapshot!, state });
+  };
+  const saved = async () => {
+    await refresh();
+    onChanged();
+    setNotice(tr("Cohort updated"));
+  };
+  const prepare = async () => {
+    if (!editor || !cohort) return;
+    setBusy(true);
+    setError("");
+    setAcknowledged(false);
+    try {
+      const v = editor.values;
+      let type: string, data: Command["data"];
+      if (editor.kind === "details") {
+        if (!v.name.trim()) throw new Error(tr("Enter a cohort name"));
+        type = "course.edit";
+        data = { name: v.name.trim(), level: v.level.trim(), color: v.color };
+      } else if (editor.kind === "plan") {
+        const days = v.days.split(",").filter(Boolean).map(Number);
+        if (!days.length) throw new Error(tr("Choose weekdays"));
+        if (!v.subjectId) throw new Error(tr("Choose a subject"));
+        if (v.from < today || v.from < cohort.start || (cohort.end && v.from > cohort.end))
+          throw new Error(tr("Choose a future date within the cohort dates"));
+        type = "plan.set";
+        data = {
+          series: editor.plan?.series ?? editor.requestId,
+          subjectId: v.subjectId,
+          from: v.from,
+          until: v.end ? addDays(v.end, 1) : null,
+          days,
+          time: v.time,
+          minutes: Number(v.minutes),
+          every: Number(v.every),
+          anchor: v.from,
+          timezone: cohort.timezone,
+          teachers: editor.plan?.teachers ?? [user.id],
+          resourceId: editor.plan?.resourceId ?? null,
+        };
+      } else if (editor.kind === "enroll") {
+        if (!v.studentId) throw new Error(tr("Choose a student"));
+        if (v.from < today || v.from < cohort.start || (cohort.end && v.from > cohort.end))
+          throw new Error(tr("Choose a future date within the cohort dates"));
+        type = "enrollment.set";
+        data = {
+          studentId: v.studentId,
+          from: v.from,
+          until: cohort.end ? addDays(cohort.end, 1) : null,
+        };
+      } else if (editor.kind === "activate") {
+        type = "course.status";
+        data = { status: "active" };
+      } else {
+        type = "enrollment.end";
+        data = { id: editor.enrollmentId, until: v.until };
+      }
+      const next = commands.length
+        ? commands
+        : [
+            {
+              id: editor.requestId,
+              courseId: cohort.id,
+              type,
+              data,
+              reason: `${type}: ${cohort.name}`,
+            },
+          ];
+      setCommands(next);
+      setReview(await reviewChanges(next));
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not review changes");
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (creating)
+    return (
+      <CohortSetup
+        teacherId={user.id}
+        timezone={zone}
+        students={[]}
+        teachers={[{ id: user.id, name: user.name }]}
+        onReview={reviewChanges}
+        onFindStudents={findForSetup}
+        onClose={() => setCreating(false)}
+        onSave={async (next, checked, accepted, draft) => {
+          await applyChanges(next, checked.token, accepted);
+          await saved();
+          setCreating(false);
+          setSelectedId(draft.id);
+        }}
+      />
+    );
+  const title =
+    editor?.kind === "activate"
+      ? tr("Activate cohort")
+      : editor?.kind === "details"
+        ? tr("Edit details")
+        : editor?.kind === "plan"
+          ? tr("Edit timetable")
+          : editor?.kind === "enroll"
+            ? tr("Add student")
+            : tr("End enrollment");
+  const field = (label: string, key: string, type = "text", min?: string) => (
+    <label className="block text-sm font-medium text-slate-800">
+      {tr(label)}
+      <input
+        className={input}
+        type={type}
+        min={min}
+        value={editor?.values[key] ?? ""}
+        onChange={(e) => change(key, e.target.value)}
+        required={type !== "color" && key !== "level" && key !== "end"}
+      />
+    </label>
+  );
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="font-serif text-3xl text-slate-900">{tr("My cohorts")}</h1>
+          <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">
+            {tr("Create a cohort, set your timetable, and manage enrolled students.")}
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            className={secondary}
+            disabled={loading || busy}
+            onClick={() => void refresh()}
+            aria-label={tr("Refresh cohorts")}
+          >
+            <RefreshCw size={17} />
+          </button>
+          <button
+            className={primary}
+            disabled={!snapshot || loading}
+            onClick={() => {
+              setError("");
+              setCreating(true);
+            }}
+          >
+            <Plus size={17} />
+            {tr("New cohort")}
+          </button>
+        </div>
+      </div>
+      {!editor && error && (
+        <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">
+          {tr(error)}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="rounded-xl bg-sky-50 p-4 text-sm text-sky-900">
+          {notice}
+        </p>
+      )}
+      {loading && !snapshot ? (
+        <p role="status" className={panel}>
+          {tr("Loading cohorts…")}
+        </p>
+      ) : cohort ? (
+        <>
+          <button className={secondary} onClick={() => setSelectedId("")}>
+            <ArrowLeft size={16} />
+            {tr("Back to cohorts")}
+          </button>
+          <section className={panel}>
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <h2 className="text-xl font-semibold">{cohort.name}</h2>
+                <p className="mt-2 text-sm text-slate-600">
+                  {[
+                    cohort.level,
+                    `${cohort.start} → ${cohort.end || tr("Ongoing")}`,
+                    cohort.timezone,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              </div>
+              <button
+                className={secondary}
+                onClick={() =>
+                  openEditor({
+                    kind: "details",
+                    values: {
+                      name: cohort.name,
+                      level: cohort.level ?? "",
+                      color: cohort.color ?? "#74a9d8",
+                    },
+                  })
+                }
+              >
+                {tr("Edit details")}
+              </button>
+            </div>
+            <p className="mt-4 text-sm text-slate-600">
+              {tr(
+                "Admins assign cohort managers and teachers. After creation, only admins adjust payments or delete cohorts.",
+              )}
+            </p>
+            {cohort.status === "draft" && cohort.createdBy === user.id && (
+              <button
+                className={`${secondary} mt-4`}
+                disabled={busy}
+                onClick={() => openEditor({ kind: "activate", values: {} })}
+              >
+                {tr("Activate cohort")}
+              </button>
+            )}
+          </section>
+          <section className={panel}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="flex items-center gap-2 font-semibold">
+                <CalendarDays size={19} />
+                {tr("Cohort timetables")}
+              </h2>
+              {cohort.status !== "archived" && (
+                <button
+                  className={secondary}
+                  onClick={() =>
+                    openEditor({
+                      kind: "plan",
+                      values: {
+                        subjectId: cohort.subjects[0]?.id ?? "",
+                        from: today > cohort.start ? today : cohort.start,
+                        end: cohort.end ?? "",
+                        days: "",
+                        time: "17:00",
+                        minutes: "60",
+                        every: "1",
+                      },
+                    })
+                  }
+                >
+                  <Plus size={16} />
+                  {tr("Add timetable")}
+                </button>
+              )}
+            </div>
+            {plans.map((p) => (
+              <div
+                key={p.id}
+                className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4"
+              >
+                <div>
+                  <p className="text-sm font-medium">
+                    {cohort.subjects.find((s) => s.id === p.subjectId)?.name}
+                  </p>
+                  <p className="mt-1 text-sm text-slate-600">
+                    {p.days
+                      .map((d) =>
+                        new Intl.DateTimeFormat(intlLocale, {
+                          weekday: "short",
+                          timeZone: "UTC",
+                        }).format(new Date(Date.UTC(2026, 0, 4 + d))),
+                      )
+                      .join(", ")}{" "}
+                    · {p.time} · {p.minutes} {tr("min")} · {cohort.timezone}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-600">
+                    {tr("Effective from")}: {p.from} →{" "}
+                    {p.until ? addDays(p.until, -1) : tr("Ongoing")}
+                  </p>
+                </div>
+                {cohort.status !== "archived" && !p.temporary && !p.paused && (
+                  <button
+                    className={secondary}
+                    onClick={() =>
+                      openEditor({
+                        kind: "plan",
+                        plan: p,
+                        values: {
+                          subjectId: p.subjectId,
+                          from: p.from > today ? p.from : today,
+                          end: p.until ? addDays(p.until, -1) : "",
+                          days: p.days.join(","),
+                          time: p.time,
+                          minutes: String(p.minutes),
+                          every: String(p.every),
+                        },
+                      })
+                    }
+                  >
+                    {tr("Edit timetable")}
+                  </button>
+                )}
+              </div>
+            ))}
+            {!plans.length && (
+              <p className="mt-4 text-sm text-slate-600">
+                {tr("No timetables yet. Add your first recurring lesson.")}
+              </p>
+            )}
+          </section>
+          <section className={panel}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="flex items-center gap-2 font-semibold">
+                <Users size={19} />
+                {tr("Students")} · {enrollments.length}
+              </h2>
+              {cohort.status !== "archived" && (
+                <button
+                  className={secondary}
+                  onClick={() =>
+                    openEditor({
+                      kind: "enroll",
+                      values: { studentId: "", from: today > cohort.start ? today : cohort.start },
+                    })
+                  }
+                >
+                  <Plus size={16} />
+                  {tr("Add student")}
+                </button>
+              )}
+            </div>
+            {enrollments.map((e) => (
+              <div
+                key={e.id}
+                className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4"
+              >
+                <div>
+                  <p className="text-sm font-medium">{name(e.studentId)}</p>
+                  <p className="mt-1 text-sm text-slate-600">
+                    {tr("Joining date")}: {e.from}
+                    {e.until ? ` · ${tr("Leaving date")}: ${e.until}` : ""}
+                  </p>
+                </div>
+                {cohort.status !== "archived" && (
+                  <button
+                    className={secondary}
+                    onClick={() =>
+                      openEditor({
+                        kind: "end",
+                        enrollmentId: e.id,
+                        values: { until: addDays(today > e.from ? today : e.from, 1) },
+                      })
+                    }
+                  >
+                    {tr("End enrollment")}
+                  </button>
+                )}
+              </div>
+            ))}
+            {!enrollments.length && (
+              <p className="mt-4 text-sm text-slate-600">
+                {tr("No students yet. Add an existing student to get started.")}
+              </p>
+            )}
+          </section>
+        </>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {courses.map((c) => (
+            <button
+              key={c.id}
+              className={`${panel} text-left hover:border-sky-400 focus-visible:ring-2 focus-visible:ring-sky-600`}
+              onClick={() => {
+                setSelectedId(c.id);
+                setNotice("");
+              }}
+            >
+              <span className="text-xs font-semibold text-sky-800">
+                {c.createdBy === user.id
+                  ? tr("Created by you")
+                  : tr("Assigned to manage by an admin")}{" "}
+                · {tr(c.status)}
+              </span>
+              <h2 className="mt-2 text-lg font-semibold text-slate-900">{c.name}</h2>
+              <p className="mt-2 text-sm text-slate-600">{c.level || c.timezone}</p>
+              <span className="mt-4 block text-sm font-semibold text-sky-900">
+                {tr("Manage cohort")} →
+              </span>
+            </button>
+          ))}
+          {!courses.length && snapshot && (
+            <div className={`${panel} sm:col-span-2`}>
+              <h2 className="font-semibold">{tr("Your cohorts start here")}</h2>
+              <p className="mt-2 text-sm text-slate-600">
+                {tr("Create your first cohort, or ask an admin to assign you to one.")}
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+      <Dialog
+        open={!!editor}
+        onOpenChange={(open) => {
+          if (!open && !busy) {
+            setEditor(null);
+            setError("");
+          }
+        }}
+      >
+        <DialogContent
+          className="max-h-[90dvh] overflow-y-auto sm:max-w-xl"
+          closeLabel={tr("Close")}
+        >
+          <DialogHeader>
+            <DialogTitle>{review ? tr("Review cohort changes") : title}</DialogTitle>
+            <DialogDescription>
+              {tr("Check the teaching plan before saving. Enrollment history is preserved.")}
+            </DialogDescription>
+          </DialogHeader>
+          {error && (
+            <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">
+              {tr(error)}
+            </p>
+          )}
+          {editor && (
+            <fieldset disabled={busy} className="space-y-4">
+              {!review && (
+                <form
+                  className="space-y-4"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void prepare();
+                  }}
+                >
+                  {editor.kind === "details" && (
+                    <>
+                      {field("Cohort name", "name")}
+                      {field("Level (optional)", "level")}
+                      {field("Cohort color", "color", "color")}
+                    </>
+                  )}
+                  {editor.kind === "plan" && (
+                    <>
+                      <p className="text-sm text-slate-600">
+                        {tr(
+                          "Changes apply from the chosen date. Earlier lessons keep their history.",
+                        )}{" "}
+                        · {cohort?.timezone}
+                      </p>
+                      <div>
+                        <label
+                          htmlFor="teacher-timetable-subject"
+                          className="block text-sm font-medium"
+                        >
+                          {tr("Subject")}
+                        </label>
+                        <select
+                          id="teacher-timetable-subject"
+                          className={input}
+                          required
+                          disabled={!!editor.plan}
+                          value={editor.values.subjectId}
+                          onChange={(e) => change("subjectId", e.target.value)}
+                        >
+                          <option value="">{tr("Choose a subject")}</option>
+                          {cohort?.subjects.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      {field("Effective from", "from", "date", today)}
+                      {field("Timetable ends (optional)", "end", "date", editor.values.from)}
+                      <fieldset>
+                        <legend className="text-sm font-medium">{tr("Weekdays")}</legend>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+                            <label
+                              key={d}
+                              className="flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={editor.values.days.split(",").includes(String(d))}
+                                onChange={(e) => {
+                                  const days = editor.values.days.split(",").filter(Boolean);
+                                  change(
+                                    "days",
+                                    (e.target.checked
+                                      ? [...days, String(d)]
+                                      : days.filter((v) => v !== String(d))
+                                    ).join(","),
+                                  );
+                                }}
+                              />
+                              {new Intl.DateTimeFormat(intlLocale, {
+                                weekday: "short",
+                                timeZone: "UTC",
+                              }).format(new Date(Date.UTC(2026, 0, 4 + d)))}
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        {field("Lesson time", "time", "time")}
+                        {field("Duration (minutes)", "minutes", "number", "15")}
+                        {field("Repeat every (weeks)", "every", "number", "1")}
+                      </div>
+                    </>
+                  )}
+                  {editor.kind === "enroll" && (
+                    <>
+                      <label className="block text-sm font-medium">
+                        {tr("Find an existing student")}
+                        <input
+                          className={input}
+                          type="search"
+                          value={query}
+                          onChange={(e) => setQuery(e.target.value)}
+                          placeholder={tr("Search by name")}
+                        />
+                      </label>
+                      {searching && (
+                        <p role="status" className="text-sm text-slate-600">
+                          {tr("Finding students…")}
+                        </p>
+                      )}
+                      {searchError && (
+                        <p role="alert" className="text-sm text-red-800">
+                          {tr(searchError)}
+                        </p>
+                      )}
+                      <div>
+                        <label
+                          htmlFor="teacher-enrollment-student"
+                          className="block text-sm font-medium"
+                        >
+                          {tr("Student")}
+                        </label>
+                        <select
+                          id="teacher-enrollment-student"
+                          className={input}
+                          required
+                          value={editor.values.studentId}
+                          onChange={(e) => change("studentId", e.target.value)}
+                        >
+                          <option value="">{tr("Choose a student")}</option>
+                          {found
+                            .filter((s) => !enrollments.some((e) => e.studentId === s.id))
+                            .map((s) => (
+                              <option key={s.id} value={s.id}>
+                                {s.name}
+                              </option>
+                            ))}
+                        </select>
+                      </div>
+                      {!searching && !searchError && !found.length && (
+                        <p className="text-sm text-slate-600">
+                          {tr("No matching students. Try another name.")}
+                        </p>
+                      )}
+                      {field("Joining date", "from", "date", today)}
+                    </>
+                  )}
+                  {editor.kind === "end" && (
+                    <>
+                      <p className="text-sm text-slate-600">
+                        {tr(
+                          "The student will stop attending from this date. Previous lessons and payments stay in their history.",
+                        )}
+                      </p>
+                      {field("Leaving date", "until", "date", today)}
+                    </>
+                  )}
+                  <button className={primary} type="submit">
+                    {busy ? tr("Preparing review…") : tr("Review changes")}
+                  </button>
+                </form>
+              )}
+              {review && (
+                <div className="space-y-4">
+                  <p className="text-sm font-medium">
+                    {commands[0]?.type === "course.status" ? tr("Activate cohort") : title} ·{" "}
+                    {cohort?.name}
+                  </p>
+                  {editor.kind === "details" && commands[0]?.type !== "course.status" && (
+                    <p className="text-sm">
+                      {editor.values.name} · {editor.values.level}
+                    </p>
+                  )}
+                  {editor.kind === "enroll" && (
+                    <p className="text-sm">
+                      {found.find((s) => s.id === editor.values.studentId)?.name} ·{" "}
+                      {tr("Joining date")}: {editor.values.from}
+                    </p>
+                  )}
+                  {editor.kind === "end" && (
+                    <p className="text-sm">
+                      {name(enrollments.find((e) => e.id === editor.enrollmentId)?.studentId ?? "")}{" "}
+                      · {tr("Leaving date")}: {editor.values.until}
+                    </p>
+                  )}
+                  {editor.kind === "plan" && (
+                    <p className="text-sm">
+                      {tr("Effective from")}: {editor.values.from} · {editor.values.time} ·{" "}
+                      {cohort?.timezone}
+                    </p>
+                  )}
+                  <p className="text-sm text-slate-600">
+                    {tr("{value0} lessons affected", { value0: review.lessons.length })}
+                  </p>
+                  <ul className="max-h-48 space-y-2 overflow-y-auto text-sm">
+                    {review.lessons.slice(0, 10).map((l) => (
+                      <li key={l.id} className="rounded-xl bg-sky-50 p-3">
+                        {localTime(l.after.startsAt, cohort?.timezone ?? zone)} · {l.after.minutes}{" "}
+                        {tr("min")}
+                      </li>
+                    ))}
+                  </ul>
+                  {review.issues.length > 0 && (
+                    <label className="block rounded-xl bg-amber-50 p-3 text-sm">
+                      <ul className="mb-3 list-disc pl-5">
+                        {review.issues.map((issue) => (
+                          <li key={issue}>{tr(issue)}</li>
+                        ))}
+                      </ul>
+                      <input
+                        type="checkbox"
+                        checked={acknowledged}
+                        onChange={(e) => setAcknowledged(e.target.checked)}
+                      />{" "}
+                      {tr("I have reviewed these warnings.")}
+                    </label>
+                  )}
+                  <div className="flex flex-wrap gap-3">
+                    <button
+                      className={primary}
+                      disabled={review.issues.length > 0 && !acknowledged}
+                      onClick={async () => {
+                        setBusy(true);
+                        setError("");
+                        try {
+                          await applyChanges(commands, review.token, acknowledged);
+                          setEditor(null);
+                          setReview(null);
+                          await saved();
+                        } catch (failure) {
+                          setError(
+                            failure instanceof Error ? failure.message : "Could not save changes",
+                          );
+                          setReview(null);
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                    >
+                      {busy ? tr("Saving…") : tr("Save changes")}
+                    </button>
+                    <button
+                      className={secondary}
+                      onClick={() => {
+                        setReview(null);
+                        setCommands([]);
+                      }}
+                    >
+                      {tr("Back")}
+                    </button>
+                  </div>
+                </div>
+              )}
+              <button
+                className={secondary}
+                onClick={() => {
+                  setEditor(null);
+                  setError("");
+                }}
+              >
+                {tr("Cancel")}
+              </button>
+            </fieldset>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

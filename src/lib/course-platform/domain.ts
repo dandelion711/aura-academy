@@ -1,9 +1,13 @@
 import { discountFromPrices } from "../billing.ts";
 /** Shared by the authenticated server and its acceptance tests. Money is in minor units. */
 import { validCourseLanguage } from "./languages.ts";
+import { assertTeacherCommand } from "./teacher-access.ts";
 export type Money = { amount: number; currency: string };
 export type Period = { from: string; until: string | null; followsCourseStart?: boolean };
 export type Course = {
+  createdBy?: string;
+  /** Explicit admin-controlled management access, separate from teaching assignments. */
+  managerIds?: string[];
   /** Optional for historical courses; new guided setups require an explicit choice. */
   languageCode?: string;
   level?: string;
@@ -1468,6 +1472,8 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
   switch (cmd.type) {
     case "course.create": {
       const entry: Course = {
+        createdBy: actor,
+        managerIds: [],
         id: d.id ?? cmd.id,
         name: d.name,
         ...(d.languageCode !== undefined ? { languageCode: d.languageCode } : {}),
@@ -1484,6 +1490,16 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
       unique(s.courses, entry);
       break;
     }
+    case "course.managers":
+      requireValue(c, "Choose a cohort");
+      requireValue(
+        Array.isArray(d.teacherIds) &&
+          d.teacherIds.every((id: unknown) => typeof id === "string" && id.length > 0) &&
+          new Set(d.teacherIds).size === d.teacherIds.length,
+        "Choose distinct teacher accounts to manage this cohort",
+      );
+      c.managerIds = [...d.teacherIds];
+      break;
     case "course.edit":
       requireValue(c, "Choose a cohort");
       if (d.start && d.start !== c.start) {
@@ -1540,6 +1556,8 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
         delta = distance(d.start, c.start);
       unique(s.courses, {
         ...structuredClone(c),
+        createdBy: actor,
+        managerIds: [],
         id,
         name: d.name,
         start: d.start,
@@ -1720,6 +1738,20 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
       );
       s.enrollments = s.enrollments.filter((x) => x.id !== e.id);
       s.enrollments.push(e);
+      break;
+    }
+    case "enrollment.end": {
+      const e = byId(s.enrollments, d.id);
+      requireValue(e.courseId === c?.id, "Choose an enrollment in this cohort");
+      checkPast(d.until);
+      requireValue(
+        validDate(d.until) && d.until > e.from && (!e.until || d.until <= e.until),
+        "Choose a leaving date after the joining date and within the enrollment",
+      );
+      e.until = d.until;
+      e.pauses = e.pauses
+        .filter((p) => p.from < d.until)
+        .map((p) => ({ ...p, until: !p.until || p.until > d.until ? d.until : p.until }));
       break;
     }
     case "enrollment.pause": {
@@ -2764,26 +2796,8 @@ export function execute(
   expectedRevision: number,
 ): State {
   requireValue(
-    actor.active &&
-      (actor.role === "admin" ||
-        (actor.role === "teacher" &&
-          commands.every(
-            (c) =>
-              ((c.type === "session.attendance" &&
-                (c.data.charge === undefined || c.data.charge === (c.data.status !== "excused"))) ||
-                (["session.cancel_replace", "session.cancel"].includes(c.type) &&
-                  Object.keys(c.data).every(
-                    (key) => key === "id" || (key === "historical" && c.data.historical === true),
-                  )) ||
-                (c.type === "session.reschedule" &&
-                  Object.keys(c.data).every(
-                    (key) =>
-                      ["id", "date", "time"].includes(key) ||
-                      (key === "historical" && c.data.historical === true),
-                  ))) &&
-              state.sessions.some((l) => l.id === c.data.id && l.teachers.includes(actor.id)),
-          ))),
-    "Active administrator access required",
+    actor.active && ["admin", "teacher"].includes(actor.role),
+    "Active administrator or teacher access required",
   );
   requireValue(
     Array.isArray(commands) && commands.length > 0 && commands.length <= 250,
@@ -2791,6 +2805,10 @@ export function execute(
   );
   const existing = commands.map((c) => state.audit.find((a) => a.id === c.id));
   if (existing.every(Boolean)) {
+    requireValue(
+      actor.role === "admin" || existing.every((a) => a!.actor === actor.id),
+      "This request belongs to another account",
+    );
     requireValue(
       existing.every((a, i) => canonical(a!.command) === canonical(commands[i])),
       "Request ID was already used for a different change",
@@ -2813,12 +2831,14 @@ export function execute(
     "Duplicate command request identity",
   );
   const historicalCourses = new Set<string>();
+  const creating = new Set<string>();
   const refresh = () => {
     validate(s);
     regenerate(s, now, historicalCourses);
     reconcile(s, now);
   };
   for (const command of commands) {
+    if (actor.role === "teacher") assertTeacherCommand(s, command, actor.id, now, creating);
     if (command.data.historical && command.courseId) historicalCourses.add(command.courseId);
     // Read-dependent financial operations see preceding edits. Plain bulk dated
     // configuration changes share a single generation and account refresh.
@@ -2829,6 +2849,7 @@ export function execute(
     )
       refresh();
     applyOne(s, command, now, actor.id, true);
+    if (command.type === "course.create") creating.add(command.data.id ?? command.id);
     if (/^(receipt\.|obligation\.invoice$|session\.outcome$)/.test(command.type)) reconcile(s, now);
     s.audit.push({ id: command.id, actor: actor.id, at: now, command: structuredClone(command) });
   }

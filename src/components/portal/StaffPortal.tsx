@@ -25,6 +25,7 @@ import {
   type AttendanceMark,
 } from "@/lib/course-platform/attendance-save-queue";
 import { CoursePlatform } from "./CoursePlatform";
+import { TeacherCohorts } from "./TeacherCohorts";
 import { StudentLoginLinkDialog } from "./StudentLoginLinkDialog";
 import { CohortSetup } from "./CohortSetup";
 import { emptyState, execute, preview } from "@/lib/course-platform/domain";
@@ -54,8 +55,8 @@ import {
   PowerOff,
   Save,
   Search,
-  ShieldCheck,
   Settings2,
+  ShieldCheck,
   Trash2,
   UserPlus,
   Users,
@@ -1753,7 +1754,7 @@ export function StaffPortal() {
             ...baseNav.slice(2),
             { id: "cohorts", label: tr("Cohort management"), icon: Settings2 },
           ]
-        : baseNav,
+        : [...baseNav, { id: "cohorts", label: tr("My cohorts"), icon: Settings2 }],
     [role, tr],
   );
   const visibleClasses = useMemo(() => {
@@ -2503,6 +2504,13 @@ export function StaffPortal() {
           toast.success("Cohort created in preview mode");
         }}
       />
+    ) : role === "teacher" && active === "cohorts" ? (
+      <TeacherCohorts
+        key={user?.id}
+        demoMode={demoMode}
+        demoStudents={students}
+        onChanged={() => setRefreshVersion((value) => value + 1)}
+      />
     ) : !demoMode && role === "admin" && active === "cohorts" ? (
       <CoursePlatform view={active} students={students} teachers={teachers} />
     ) : active === "overview" ? (
@@ -2536,9 +2544,9 @@ export function StaffPortal() {
     ) : active === "classes" || (active === "cohorts" && role === "admin" && !demoCohortEditing) ? (
       <CohortsView
         role={role}
+        canManage={role === "admin" && active === "cohorts"}
         classes={visibleClasses}
         teachers={teachers}
-        canManage={role === "admin" && active === "cohorts"}
         onCreate={createClass}
         onSetup={() => setDemoCohortSetup(true)}
         onOpen={(cohort) => {
@@ -2631,9 +2639,9 @@ export function StaffPortal() {
       selectedClass ? (
       <CohortWorkspace
         role={role}
+        canManage={role === "admin" && active === "cohorts"}
         cohort={selectedClass}
         teachers={teachers}
-        canManage={role === "admin" && active === "cohorts"}
         students={role === "admin" ? students : visibleStudents}
         tab={classTab}
         onTab={setClassTab}

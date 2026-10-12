@@ -287,6 +287,7 @@ export function CoursePlatform({
       ]),
     );
     if (type === "course.edit" && cohort) Object.assign(defaults, cohort);
+    if (type === "course.managers" && cohort) defaults.teacherIds = cohort.managerIds ?? [];
     if (type === "course.timezone") defaults.timezone = cohort?.timezone ?? deviceZone;
     const today = localTime(new Date().toISOString(), cohort?.timezone ?? deviceZone).slice(0, 10);
     for (const f of next?.fields ?? [])
@@ -527,6 +528,7 @@ export function CoursePlatform({
       ];
     }
     if (op.type === "course.merge") data.id = crypto.randomUUID();
+    if (op.type === "course.managers") data.teacherIds ??= [];
     if (op.type === "receipt.shared" || data.allocations?.length)
       data.legs = data.allocations.map((a: any) => ({
         ...a,

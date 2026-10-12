@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "test": "node --experimental-strip-types --test src/lib/pwa.test.ts src/lib/pwa-install.test.ts src/lib/auth-session.test.ts src/lib/profile.test.ts src/lib/authenticated-read.test.ts src/lib/refresh-queue.test.ts src/lib/request-error.test.ts src/lib/billing.test.ts src/lib/notification-schema.test.ts src/lib/notification-presentation.test.ts src/lib/portal-workflows.test.ts src/lib/schedule.test.ts src/lib/date-time.test.ts src/lib/student-performance.test.ts src/lib/student-overview.test.ts src/lib/performance.test.ts src/lib/pagination.test.ts src/lib/course-platform/*.test.ts src/lib/certificates/*.test.ts src/i18n/*.test.ts scripts/test-pwa-worker.mjs",
+    "test": "node --experimental-strip-types --test src/lib/pwa.test.ts src/lib/pwa-install.test.ts src/lib/domain-redirect.test.ts src/lib/auth-session.test.ts src/lib/profile.test.ts src/lib/authenticated-read.test.ts src/lib/refresh-queue.test.ts src/lib/request-error.test.ts src/lib/billing.test.ts src/lib/notification-schema.test.ts src/lib/notification-presentation.test.ts src/lib/portal-workflows.test.ts src/lib/schedule.test.ts src/lib/date-time.test.ts src/lib/student-performance.test.ts src/lib/student-overview.test.ts src/lib/performance.test.ts src/lib/pagination.test.ts src/lib/course-platform/*.test.ts src/lib/certificates/*.test.ts src/i18n/*.test.ts scripts/test-pwa-worker.mjs",
     "test:profile": "node --experimental-strip-types --test src/lib/profile.test.ts",
     "test:profile:browser": "node scripts/test-profile-settings.mjs",
     "test:auth:browser": "node scripts/test-auth-browser.mjs",
@@ -37,12 +37,15 @@
     "test:pwa:experience": "node scripts/test-pwa-experience.mjs",
     "pwa:keys": "node scripts/pwa/generate-keys.mjs",
     "test:pwa:worker": "node --test scripts/test-pwa-worker.mjs",
-    "test:pwa:push": "node --test scripts/test-web-push-client.mjs"
+    "test:pwa:push": "node --test scripts/test-web-push-client.mjs",
+    "test:teacher-cohorts": "node --experimental-strip-types --test src/lib/course-platform/teacher-access.test.ts scripts/test-teacher-cohorts-edge.mjs && node --experimental-strip-types scripts/test-teacher-cohorts-database.mjs",
+    "test:teacher-cohorts:browser": "node --experimental-strip-types scripts/test-teacher-cohorts-browser.mjs"
   },
   "dependencies": {
     "@cloudflare/vite-plugin": "^1.25.5",
     "@gsap/react": "^2.1.2",
     "@hookform/resolvers": "^5.2.2",
+    "@khmyznikov/pwa-install": "^0.7.0",
     "@radix-ui/react-accordion": "^1.2.12",
     "@radix-ui/react-alert-dialog": "^1.1.15",
     "@radix-ui/react-aspect-ratio": "^1.1.8",

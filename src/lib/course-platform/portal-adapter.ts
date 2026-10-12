@@ -45,7 +45,12 @@ export function portalClasses(snapshot: CoursePortalSnapshot): ClassRecord[] {
       studentIds: [
         ...new Set(state.enrollments.filter((e) => e.courseId === c.id).map((e) => e.studentId)),
       ],
-      teacherIds: [...new Set(sessions.flatMap((l) => l.teachers))],
+      teacherIds: [
+        ...new Set([
+          ...sessions.flatMap((l) => l.teachers),
+          ...state.plans.filter((p) => p.courseId === c.id).flatMap((p) => p.teachers),
+        ]),
+      ],
       subjects: c.subjects.map((sub) => ({
         id: portalId(snapshot, `${c.id}/${sub.id}`),
         name: sub.name,

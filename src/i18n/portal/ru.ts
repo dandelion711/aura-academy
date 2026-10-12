@@ -1,6 +1,8 @@
+import { teacherCohortRussian } from "./teacher-cohorts.ts";
 import type { PortalCatalog } from "../portal-messages.ts";
 import { loginLinkRussian } from "./login-links.ts";
 const messages = {
+  ...teacherCohortRussian,
   "This time overlaps another lesson for the cohort, teacher, or room":
     "В это время у группы или преподавателя уже есть другое занятие либо аудитория занята",
   ...loginLinkRussian,
@@ -17,7 +19,8 @@ const messages = {
   "The lesson stays in your history as cancelled. No replacement will be added. Billing and teacher pay follow the existing rules.":
     "Занятие сохранится в истории как отменённое. Замена не назначается. Оплата обучения и работа преподавателя рассчитываются по действующим правилам.",
   "Briefly explain this change": "Кратко объясните причину изменения",
-  "Choose a new date or cancel the lesson.": "Выберите новую дату или отмените занятие.",
+  "Choose a new date or cancel the lesson.":
+    "Выберите новую дату или отмените занятие.",
   "Keep lesson": "Оставить занятие",
   "Review cancellation": "Проверить отмену",
   "Review date change": "Проверить перенос",

@@ -539,6 +539,17 @@ export function AdminCohortWorkspace({
                       </dd>
                     </div>
                     <div>
+                      <dt className="text-xs text-slate-600">Cohort managers</dt>
+                      <dd className="mt-1">
+                        {courseMap.get(courseId)?.managerIds?.map(name).join(", ") ||
+                          "No managers assigned"}
+                      </dd>
+                      <p className={muted}>
+                        Management access is separate from teaching. The cohort creator keeps
+                        access.
+                      </p>
+                    </div>
+                    <div>
                       <dt className="text-xs text-slate-600">Completion rule</dt>
                       <dd className="mt-1">
                         {selected
@@ -556,6 +567,11 @@ export function AdminCohortWorkspace({
                     {selected && (
                       <button className={action} onClick={() => edit("course.subject")}>
                         Manage subjects
+                      </button>
+                    )}
+                    {selected && (
+                      <button className={action} onClick={() => edit("course.managers")}>
+                        Manage cohort managers
                       </button>
                     )}
                   </div>

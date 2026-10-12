@@ -18,6 +18,7 @@ import { Route as HowItWorksRouteImport } from './routes/how-it-works'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as PortalRouteImport } from './routes/portal'
 import { Route as SignInRouteImport } from './routes/sign-in'
+import { Route as SignInBrowserRouteImport } from './routes/sign-in_.browser'
 import { Route as VerifyTokenRouteImport } from './routes/verify.$token'
 
 const IndexRoute = IndexRouteImport.update({
@@ -65,6 +66,11 @@ const SignInRoute = SignInRouteImport.update({
   path: '/sign-in',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SignInBrowserRoute = SignInBrowserRouteImport.update({
+  id: '/sign-in_/browser',
+  path: '/sign-in/browser',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VerifyTokenRoute = VerifyTokenRouteImport.update({
   id: '/verify/$token',
   path: '/verify/$token',
@@ -81,6 +87,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/portal': typeof PortalRoute
   '/sign-in': typeof SignInRoute
+  '/sign-in/browser': typeof SignInBrowserRoute
   '/verify/$token': typeof VerifyTokenRoute
 }
 export interface FileRoutesByTo {
@@ -93,6 +100,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/portal': typeof PortalRoute
   '/sign-in': typeof SignInRoute
+  '/sign-in/browser': typeof SignInBrowserRoute
   '/verify/$token': typeof VerifyTokenRoute
 }
 export interface FileRoutesById {
@@ -106,6 +114,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/portal': typeof PortalRoute
   '/sign-in': typeof SignInRoute
+  '/sign-in_/browser': typeof SignInBrowserRoute
   '/verify/$token': typeof VerifyTokenRoute
 }
 export interface FileRouteTypes {
@@ -120,6 +129,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/portal'
     | '/sign-in'
+    | '/sign-in/browser'
     | '/verify/$token'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -132,6 +142,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/portal'
     | '/sign-in'
+    | '/sign-in/browser'
     | '/verify/$token'
   id:
     | '__root__'
@@ -144,6 +155,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/portal'
     | '/sign-in'
+    | '/sign-in_/browser'
     | '/verify/$token'
   fileRoutesById: FileRoutesById
 }
@@ -157,6 +169,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   PortalRoute: typeof PortalRoute
   SignInRoute: typeof SignInRoute
+  SignInBrowserRoute: typeof SignInBrowserRoute
   VerifyTokenRoute: typeof VerifyTokenRoute
 }
 
@@ -225,6 +238,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignInRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sign-in_/browser': {
+      id: '/sign-in_/browser'
+      path: '/sign-in/browser'
+      fullPath: '/sign-in/browser'
+      preLoaderRoute: typeof SignInBrowserRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/verify/$token': {
       id: '/verify/$token'
       path: '/verify/$token'
@@ -245,6 +265,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   PortalRoute: PortalRoute,
   SignInRoute: SignInRoute,
+  SignInBrowserRoute: SignInBrowserRoute,
   VerifyTokenRoute: VerifyTokenRoute,
 }
 export const routeTree = rootRouteImport

@@ -3,24 +3,31 @@ import { ArrowRight, Check, Compass, Copy, ExternalLink, MoreHorizontal } from "
 import { Button } from "@/components/ui/button";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { gsap, useGSAP } from "@/lib/motion";
-import { externalBrowserUrl, type InAppBrowserContext } from "@/lib/in-app-browser";
+import {
+  externalBrowserUrl,
+  launchExternalBrowser,
+  type InAppBrowserContext,
+} from "@/lib/in-app-browser";
 
 export function InAppBrowserGuide({
   context,
   url,
   busy,
+  manualFallback,
+  onHandoff,
   switchingAccount,
   onContinue,
 }: {
   context: InAppBrowserContext;
   url: string;
   busy: boolean;
+  manualFallback: boolean;
+  onHandoff: () => void;
   switchingAccount: boolean;
   onContinue: () => void;
 }) {
   const { tr } = usePortalI18n();
   const root = useRef<HTMLDivElement>(null);
-  const [attempted, setAttempted] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
   const launch = externalBrowserUrl(url, context);
@@ -41,15 +48,16 @@ export function InAppBrowserGuide({
       });
       return () => media.revert();
     },
-    { scope: root },
+    { scope: root, dependencies: [manualFallback], revertOnUpdate: true },
   );
   const open = () => {
-    setAttempted(true);
+    if (busy || manualFallback) return;
+    onHandoff();
     if (launch) {
       // A synchronous click preserves native user activation. The app may
       // block the scheme; neither a timer nor a redirect consumes the token.
       try {
-        window.location.assign(launch);
+        launchExternalBrowser(launch);
       } catch {
         /* The visual guide stays available. */
       }
@@ -61,6 +69,7 @@ export function InAppBrowserGuide({
       setCopied(true);
       setCopyFailed(false);
     } catch {
+      setCopied(false);
       setCopyFailed(true);
     }
   };
@@ -79,33 +88,44 @@ export function InAppBrowserGuide({
         {tr("Open in your browser")}
       </h2>
       <p data-browser-guide className="mt-4 text-base leading-7 text-slate-600">
-        {tr("Keep your sign-in for next time.")}
+        {tr(
+          manualFallback
+            ? safari
+              ? "Open Safari and paste the link into the address bar."
+              : "Open your usual browser and paste the link into the address bar."
+            : "Keep your sign-in for next time.",
+        )}
       </p>
-      <div data-browser-guide className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-        <div aria-hidden="true" className="mb-3 flex items-center gap-3 text-[#173c5a]">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white">
-            {toolbar ? <Compass className="h-6 w-6" /> : <MoreHorizontal className="h-6 w-6" />}
-          </span>
-          {!toolbar && (
-            <>
-              <ArrowRight className="h-4 w-4 shrink-0 text-slate-400" />
-              <span className="inline-flex min-w-0 items-center gap-2 text-sm font-semibold">
-                <ExternalLink className="h-4 w-4 shrink-0" />
-                <span>{tr("Open in browser")}</span>
-              </span>
-            </>
-          )}
-          {toolbar && <span className="text-sm font-semibold">{tr("Safari")}</span>}
+      {!manualFallback && (
+        <div
+          data-browser-guide
+          className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-4"
+        >
+          <div aria-hidden="true" className="mb-3 flex items-center gap-3 text-[#173c5a]">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white">
+              {toolbar ? <Compass className="h-6 w-6" /> : <MoreHorizontal className="h-6 w-6" />}
+            </span>
+            {!toolbar && (
+              <>
+                <ArrowRight className="h-4 w-4 shrink-0 text-slate-400" />
+                <span className="inline-flex min-w-0 items-center gap-2 text-sm font-semibold">
+                  <ExternalLink className="h-4 w-4 shrink-0" />
+                  <span>{tr("Open in browser")}</span>
+                </span>
+              </>
+            )}
+            {toolbar && <span className="text-sm font-semibold">{tr("Safari")}</span>}
+          </div>
+          <p className="text-sm leading-6 text-slate-700">
+            {tr(
+              toolbar
+                ? "Tap the Safari icon in the app's browser toolbar."
+                : "Tap the app's menu (⋯ or ⋮), then Open in browser.",
+            )}
+          </p>
         </div>
-        <p className="text-sm leading-6 text-slate-700">
-          {tr(
-            toolbar
-              ? "Tap the Safari icon in the app's browser toolbar."
-              : "Tap the app's menu (⋯ or ⋮), then Open in browser.",
-          )}
-        </p>
-      </div>
-      {launch && (
+      )}
+      {launch && !manualFallback && (
         <Button
           data-browser-guide
           onClick={open}
@@ -116,11 +136,43 @@ export function InAppBrowserGuide({
           {tr(safari ? "Open Safari" : "Open browser")}
         </Button>
       )}
-      {(!launch || attempted || copyFailed) && (
+      {manualFallback && (
+        <div data-browser-guide className="mt-6">
+          <Button
+            onClick={() => void copy()}
+            disabled={busy}
+            className="min-h-12 w-full rounded-xl bg-[#173c5a] text-base text-white hover:bg-[#244d6b]"
+          >
+            {copied ? <Check /> : <Copy />}
+            {tr(copied ? "Link copied" : "Copy sign-in link")}
+          </Button>
+          {copied && (
+            <span role="status" className="sr-only">
+              {tr("Link copied")}
+            </span>
+          )}
+          {copyFailed && (
+            <label className="mt-4 block">
+              <span className="mb-2 block text-sm text-slate-600">
+                {tr("Select and copy the sign-in link below.")}
+              </span>
+              <span className="sr-only">{tr("Sign-in link")}</span>
+              <input
+                aria-label={tr("Sign-in link")}
+                readOnly
+                value={url}
+                onFocus={(event) => event.target.select()}
+                className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+              />
+            </label>
+          )}
+        </div>
+      )}
+      {!manualFallback && (!launch || copyFailed) && (
         <details
           data-browser-guide
           className="mt-3 text-sm text-slate-600"
-          open={attempted || copyFailed ? true : undefined}
+          open={copyFailed ? true : undefined}
         >
           <summary className="flex min-h-11 cursor-pointer items-center font-medium text-[#173c5a] underline-offset-4 hover:underline">
             {tr("Can't open it?")}

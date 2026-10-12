@@ -2,7 +2,12 @@ import {
   filterCourseState,
   visibleCourseBalances,
 } from "../../../src/lib/course-platform/access.ts";
+import {
+  teacherCanManage,
+  teacherCommandTypes,
+} from "../../../src/lib/course-platform/teacher-access.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.114.0";
+import { teacherReview } from "../../../src/lib/course-platform/teacher-review.ts";
 import {
   execute,
   preview,
@@ -64,6 +69,32 @@ Deno.serve(async (request) => {
     if (error) throw error;
     const now = new Date().toISOString();
     const state = normalizeCohortTimezones(data as State, now);
+    if (body.action === "students") {
+      if (
+        !["admin", "teacher"].includes(profile.role) ||
+        (profile.role === "teacher" &&
+          body.courseId &&
+          !teacherCanManage(state, profile.id, body.courseId))
+      )
+        return response(
+          { error: "You can only enroll students in your own or assigned cohorts" },
+          403,
+        );
+      const query = typeof body.query === "string" ? body.query.trim().slice(0, 80) : "";
+      const found = await admin
+        .from("profiles")
+        .select("id,full_name,status")
+        .eq("role", "student")
+        .eq("status", "active")
+        .ilike("full_name", `%${query.replace(/[\\%_]/g, "\\$&")}%`)
+        .order("full_name")
+        .order("id")
+        .limit(20);
+      if (found.error) throw found.error;
+      return response({
+        students: found.data.map((p) => ({ id: p.id, name: p.full_name, status: p.status })),
+      });
+    }
     if (body.action === "load") {
       const safe = filterCourseState(state, profile.id, profile.role);
       let people: { id: string; full_name: string; role: string }[] = [];
@@ -84,6 +115,7 @@ Deno.serve(async (request) => {
             profile.id,
             ...safe.enrollments.map((e) => e.studentId),
             ...safe.sessions.flatMap((l) => l.teachers),
+            ...safe.plans.flatMap((p) => p.teachers),
           ]),
         ];
         if (ids.length) {
@@ -128,16 +160,9 @@ Deno.serve(async (request) => {
     if (
       profile.role !== "admin" &&
       (profile.role !== "teacher" ||
+        !["preview", "apply"].includes(body.action) ||
         !Array.isArray(body.commands) ||
-        body.commands.some(
-          (c: Command) =>
-            ![
-              "session.attendance",
-              "session.cancel_replace",
-              "session.cancel",
-              "session.reschedule",
-            ].includes(c.type),
-        ))
+        body.commands.some((c: Command) => !teacherCommandTypes.includes(c.type)))
     )
       return response({ error: "Administrator access required" }, 403);
     const actor = { id: profile.id, role: profile.role, active: true };
@@ -182,6 +207,31 @@ Deno.serve(async (request) => {
     const result = preview(state, commands, actor, now);
     const students = new Set(people.filter((p) => p.role === "student").map((p) => p.id));
     const teachers = new Set(people.filter((p) => p.role === "teacher").map((p) => p.id));
+    const activeTeachers = new Set(
+      people.filter((p) => p.role === "teacher" && p.status === "active").map((p) => p.id),
+    );
+    if (
+      commands.some(
+        (c) =>
+          c.type === "course.managers" &&
+          (!Array.isArray(c.data.teacherIds) ||
+            c.data.teacherIds.some((id: string) => !activeTeachers.has(id))),
+      )
+    )
+      return response({ error: "Choose active teacher accounts as cohort managers" }, 400);
+    const activeStudents = new Set(
+      people.filter((p) => p.role === "student" && p.status === "active").map((p) => p.id),
+    );
+    if (
+      profile.role === "teacher" &&
+      commands.some(
+        (c) =>
+          c.type === "enrollment.set" &&
+          !activeStudents.has(c.data.studentId) &&
+          !state.audit.some((a) => a.id === c.id),
+      )
+    )
+      return response({ error: "Choose an active existing student account" }, 400);
     if (
       result.next.enrollments.some((e) => !students.has(e.studentId)) ||
       result.next.sessions.some((l) => l.teachers.some((t) => !teachers.has(t)))
@@ -201,32 +251,12 @@ Deno.serve(async (request) => {
       commands,
       financial,
     });
-    if (body.action === "preview")
-      return response(
-        profile.role === "admin"
-          ? { ...result, next: undefined, token }
-          : {
-              revision: result.revision,
-              at: result.at,
-              lessons: result.lessons
-                .filter(
-                  (x) =>
-                    x.after.teachers.includes(profile.id) ||
-                    x.before?.teachers.includes(profile.id),
-                )
-                .map((x) => ({
-                  ...x,
-                  before: x.before ? { ...x.before, attendance: undefined, reason: "" } : null,
-                  after: { ...x.after, attendance: undefined, reason: "" },
-                })),
-              before: [],
-              after: [],
-              teacherBefore: [],
-              teacherAfter: [],
-              issues: [],
-              token,
-            },
-      );
+    const reviewed =
+      profile.role === "admin"
+        ? { ...result, next: undefined }
+        : teacherReview(result, commands, profile.id);
+    const visibleIssues = reviewed.issues;
+    if (body.action === "preview") return response({ ...reviewed, token });
     if (body.action !== "apply") return response({ error: "Unknown operation" }, 400);
     const retry = commands.every((c) => state.audit.some((a) => a.id === c.id));
     if (!retry && body.token !== token)
@@ -242,11 +272,11 @@ Deno.serve(async (request) => {
         replayed: true,
       });
     }
-    if (profile.role === "admin" && result.issues.length && !body.acknowledgeIssues)
+    if (visibleIssues.length && !body.acknowledgeIssues)
       return response(
         {
           error: "Review the timetable and missing-setup warnings before saving",
-          issues: result.issues,
+          issues: visibleIssues,
         },
         409,
       );
