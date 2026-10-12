@@ -192,11 +192,29 @@ try {
   await page.getByRole("button", { name: "Continue to timetables" }).click();
   const first = page.getByRole("region", { name: "Timetable 1", exact: true });
   await first.getByLabel("Subject", { exact: true }).fill("Speaking");
+  const firstSubjects = page.locator(
+    `#${await first.getByLabel("Subject", { exact: true }).getAttribute("list")} option`,
+  );
+  assert.deepEqual(
+    await firstSubjects.evaluateAll((options) => options.map((option) => option.value)),
+    [],
+  );
   await first.getByRole("button", { name: "Monday", exact: true }).click();
   await first.getByLabel("Test Teacher", { exact: true }).check();
   await page.getByRole("button", { name: "Add timetable" }).click();
   const second = page.getByRole("region", { name: "Timetable 2", exact: true });
+  const secondSubjects = page.locator(
+    `#${await second.getByLabel("Subject", { exact: true }).getAttribute("list")} option`,
+  );
+  assert.deepEqual(
+    await secondSubjects.evaluateAll((options) => options.map((option) => option.value)),
+    ["Speaking"],
+  );
   await second.getByLabel("Subject", { exact: true }).fill("Writing");
+  assert.deepEqual(
+    await secondSubjects.evaluateAll((options) => options.map((option) => option.value)),
+    ["Speaking"],
+  );
   await second.getByRole("button", { name: "Wednesday", exact: true }).click();
   await second.getByLabel("Lesson time (Asia/Shanghai)", { exact: true }).fill("18:00");
   await second.getByLabel("Test Teacher", { exact: true }).check();
@@ -218,6 +236,21 @@ try {
   assert.equal(accountCalls, 2);
   await page.getByRole("button", { name: "Continue to payments" }).click();
   await page.getByLabel("Full cohort price", { exact: true }).fill("100");
+  await page.getByRole("button", { name: "Currency", exact: true }).click();
+  await page.getByLabel("Search currencies", { exact: true }).fill("russian");
+  await page.getByRole("option", { name: "Russian Ruble (RUB)", exact: true }).click();
+  assert.equal(
+    await page.getByRole("button", { name: "Currency", exact: true }).textContent(),
+    "Russian Ruble (RUB)",
+  );
+  await page.getByRole("button", { name: "Currency", exact: true }).click();
+  await page.getByLabel("Search currencies", { exact: true }).fill("AED");
+  await page.locator('[cmdk-item][data-value="AED"][data-selected="true"]').waitFor();
+  await page.getByLabel("Search currencies", { exact: true }).press("Enter");
+  assert.match(
+    await page.getByRole("button", { name: "Currency", exact: true }).textContent(),
+    /\(AED\)/,
+  );
   assert.equal(
     await page.getByLabel("Discount for Existing Student (%)", { exact: true }).count(),
     0,

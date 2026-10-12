@@ -5,6 +5,19 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Safari date controls have an intrinsic width that can exceed compact form columns. */
+.cohort-setup-input:is([type="date"], [type="time"]) {
+  display: block;
+  appearance: none;
+  -webkit-appearance: none;
+  min-inline-size: 0;
+}
+
+.cohort-setup-input::-webkit-date-and-time-value {
+  min-width: 0;
+  text-align: left;
+}
+
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);

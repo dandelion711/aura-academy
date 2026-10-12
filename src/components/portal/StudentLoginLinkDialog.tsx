@@ -22,8 +22,10 @@ import { gsap, useGSAP } from "@/lib/motion";
 
 export function StudentLoginLinkDialog({
   student,
+  showLabel = false,
 }: {
   student: { id: string; name: string; status: string };
+  showLabel?: boolean;
 }) {
   const { tr, intlLocale } = usePortalI18n();
   const { demoMode } = useAuth();
@@ -111,14 +113,19 @@ export function StudentLoginLinkDialog({
       <DialogTrigger asChild>
         <Button
           type="button"
-          variant="ghost"
-          size="icon"
-          className="h-11 w-11 rounded-xl"
+          variant={showLabel ? "outline" : "ghost"}
+          size={showLabel ? "default" : "icon"}
+          className={
+            showLabel
+              ? "mt-3 min-h-11 h-auto max-w-full whitespace-normal rounded-xl border-slate-300 bg-white px-4 py-2 text-[#173c5a]"
+              : "h-11 w-11 rounded-xl"
+          }
           disabled={student.status !== "active"}
           aria-label={tr("Create sign-in link for {value0}", { value0: student.name })}
           title={tr("Create sign-in link")}
         >
-          <Link2 className="h-4 w-4" />
+          <Link2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {showLabel && tr("Create sign-in link")}
         </Button>
       </DialogTrigger>
       <DialogContent closeLabel={tr("Close")}>

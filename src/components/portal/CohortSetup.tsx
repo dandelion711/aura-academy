@@ -42,6 +42,7 @@ import {
   type SetupStudent,
 } from "@/lib/course-platform/cohort-setup";
 import { TimezoneSelect } from "./TimezoneSelect";
+import { CurrencySelect } from "./CurrencySelect";
 import { courseLanguages, courseLanguageName } from "@/lib/course-platform/languages";
 import {
   AlertDialog,
@@ -55,7 +56,7 @@ import {
 } from "@/components/ui/alert-dialog";
 
 const input =
-  "mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600";
+  "cohort-setup-input mt-2 box-border min-h-11 w-full min-w-0 max-w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600";
 const primary =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#173c5a] px-5 py-2 text-sm font-semibold text-white hover:bg-[#245577] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:opacity-50";
 const secondary =
@@ -103,9 +104,10 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   const { tr } = usePortalI18n();
   const id = useId();
   const directControl =
-    isValidElement(children) && (children.type === "input" || children.type === "select");
+    isValidElement(children) &&
+    (children.type === "input" || children.type === "select" || children.type === CurrencySelect);
   return (
-    <div>
+    <div className="min-w-0">
       <label
         htmlFor={directControl ? id : undefined}
         className="block text-sm font-medium text-slate-800"
@@ -457,21 +459,19 @@ export function CohortSetup({
                     onChange={(e) => update({ end: e.target.value })}
                   />
                 </Field>
-                {!teacherId && (
-                  <Field label="Course finishes by">
-                    <select
-                      className={input}
-                      value={draft.endRule}
-                      onChange={(e) =>
-                        update({ endRule: e.target.value as CohortSetupDraft["endRule"] })
-                      }
-                    >
-                      <option value="date">Date or ongoing</option>
-                      <option value="sessions">Number of lessons</option>
-                      <option value="minutes">Teaching minutes</option>
-                    </select>
-                  </Field>
-                )}
+                <Field label="Course finishes by">
+                  <select
+                    className={input}
+                    value={draft.endRule}
+                    onChange={(e) =>
+                      update({ endRule: e.target.value as CohortSetupDraft["endRule"] })
+                    }
+                  >
+                    <option value="date">Date or ongoing</option>
+                    <option value="sessions">Number of lessons</option>
+                    <option value="minutes">Teaching minutes</option>
+                  </select>
+                </Field>
                 {draft.endRule !== "date" && (
                   <Field
                     label={
@@ -584,10 +584,23 @@ export function CohortSetup({
                           value={timetable.subject}
                           onChange={(e) => change({ subject: e.target.value })}
                           placeholder="Speaking & pronunciation"
-                          list="cohort-setup-subjects"
+                          autoComplete="off"
+                          list={`cohort-setup-subjects-${timetable.id}`}
                           required
                         />
                       </Field>
+                      <datalist id={`cohort-setup-subjects-${timetable.id}`}>
+                        {[
+                          ...new Set(
+                            draft.timetables
+                              .filter((t) => t.id !== timetable.id)
+                              .map((t) => t.subject.trim())
+                              .filter(Boolean),
+                          ),
+                        ].map((subject) => (
+                          <option key={subject} value={subject} />
+                        ))}
+                      </datalist>
                       <fieldset>
                         <legend className="text-sm font-medium text-slate-800">
                           {tr("Teaching days")}
@@ -717,13 +730,6 @@ export function CohortSetup({
                     </section>
                   );
                 })}
-                <datalist id="cohort-setup-subjects">
-                  {[...new Set(draft.timetables.map((t) => t.subject.trim()).filter(Boolean))].map(
-                    (subject) => (
-                      <option key={subject} value={subject} />
-                    ),
-                  )}
-                </datalist>
                 {!draft.timetables.length && (
                   <p className={`${panel} text-sm text-slate-600`}>
                     Add a timetable, or continue and save the cohort as a draft to finish later.
@@ -955,10 +961,11 @@ export function CohortSetup({
                         {teacherId && created.some((s) => s.id === student.id) && (
                           <StudentLoginLinkDialog
                             student={{ id: student.id, name: student.name, status: "active" }}
+                            showLabel
                           />
                         )}
                       </div>
-                      <div className="w-full sm:w-44">
+                      <div className="w-full min-w-0 sm:w-44">
                         <Field
                           label={`Joining date for ${student.name}`}
                           hint={`Default: ${draft.start}`}
@@ -1008,12 +1015,11 @@ export function CohortSetup({
                       />
                     </Field>
                     <Field label="Currency">
-                      <input
+                      <CurrencySelect
                         className={input}
-                        maxLength={3}
+                        label="Currency"
                         value={draft.currency}
-                        onChange={(e) => update({ currency: e.target.value.toUpperCase() })}
-                        placeholder="AED"
+                        onChange={(currency) => update({ currency })}
                       />
                     </Field>
                     <Field label="Price applies">
@@ -1164,7 +1170,7 @@ export function CohortSetup({
                       const rate = draft.rates[id] ?? {
                         amount: "",
                         currency: draft.currency,
-                        basis: "hour" as const,
+                        basis: "lesson" as const,
                       };
                       const change = (values: Partial<typeof rate>) =>
                         update({ rates: { ...draft.rates, [id]: { ...rate, ...values } } });
@@ -1184,11 +1190,11 @@ export function CohortSetup({
                               />
                             </Field>
                             <Field label={`Currency for ${personName(id)}`}>
-                              <input
+                              <CurrencySelect
                                 className={input}
-                                maxLength={3}
+                                label={`Currency for ${personName(id)}`}
                                 value={rate.currency}
-                                onChange={(e) => change({ currency: e.target.value.toUpperCase() })}
+                                onChange={(currency) => change({ currency })}
                               />
                             </Field>
                             <Field label={`Rate basis for ${personName(id)}`}>
