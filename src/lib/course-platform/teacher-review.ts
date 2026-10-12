@@ -12,7 +12,7 @@ export function teacherReview(
   );
   const visible = new Set(
     result.next.courses
-      .filter((c) => teacherCanManage(result.next, teacherId, c.id))
+      .filter((c) => setup.has(c.id) || teacherCanManage(result.next, teacherId, c.id))
       .map((c) => c.id),
   );
   const issues = result.issues.filter((issue) =>

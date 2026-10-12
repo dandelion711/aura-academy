@@ -220,6 +220,7 @@ test("Edge handler permits full initial teacher payments and blocks every later 
 });
 
 test("Edge handler permits all teacher management actions and rejects unrelated cohorts", async () => {
+  assert.deepEqual(state.courses.find((c) => c.id === "new").managerIds, [T]);
   const course = state.courses.find((c) => c.id === "new");
   await allowed([
     command("course.edit", "new", { name: "Renamed", level: "B2", color: "#74a9d8" }),

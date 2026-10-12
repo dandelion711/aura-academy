@@ -1,10 +1,10 @@
 # Limited teacher cohort management
 
-Teachers have a **My cohorts** workspace for basic details, cohort timetables, and student enrollment. Access comes from creating a cohort or an **explicit admin assignment as a cohort manager**. Teaching assignments, timetable membership, lesson assignments, and management assignments are independent: teaching does not grant management, and management does not grant lesson teaching.
+Teachers have a **My cohorts** workspace for basic details, cohort timetables, student enrollment, account creation, and student sign-in links. A teacher creating a cohort is automatically assigned as its manager and can finish its initial setup in one save. Teachers can also manage cohorts explicitly assigned to them by an admin. Teaching assignments and management assignments are independent: teaching does not grant management, and management does not grant lesson teaching.
 
-Admins use **Manage cohort managers** in a cohort's teaching-plan panel, or the **Assign cohort managers** action. They can grant or revoke management for active teachers without changing the teaching roster. The creator keeps their original management access.
+Admins use **Manage cohort managers** in a cohort's teaching-plan panel, or the **Assign cohort managers** action. They can grant or revoke management for active teachers without changing the teaching roster. Teacher creators automatically receive manager access. Admins can subsequently revoke or change that assignment.
 
-Creation reuses five guided steps: **Details → Timetables → Students → Payments → Review**. Teachers can set full tuition, individual student prices, payment lead time, received payments and receipt references, and their teacher compensation rate. The teacher is assigned automatically to new timetables. Student account creation and staffing remain admin-only.
+Creation reuses five guided steps: **Details → Timetables → Students → Payments → Review**. Teachers can set full tuition, individual student prices, payment lead time, received payments and receipt references, and their teacher compensation rate. The teacher is assigned automatically to new timetables. Teachers can create a student account in setup or while enrolling a student into a managed cohort, then create and copy a one-time sign-in link. Admins retain staffing changes.
 
 ## Payment boundary
 
@@ -15,32 +15,36 @@ Adding a new cohort to a batch cannot authorize financial changes in a different
 ## Allowed teacher actions
 
 - Create and activate a cohort, with initial tuition, student prices, received payments, and compensation.
-- Edit the name, level, and color of a created or explicitly managed cohort.
+- Edit the name, level, and color of cohorts they created or were assigned to manage by an admin.
 - Add a personal timetable or edit the permanent timetables of a managed cohort while preserving teacher assignments, subject identity, room assignment, and earlier lessons. Teachers cannot resume admin-paused timetables or make temporary teaching assignments permanent.
 - Search existing active students and add or end dated enrollments in a managed cohort.
-- Activate their own draft after review.
+- Activate a draft cohort they manage after review.
+- Create student accounts, with server-generated passwords that teachers never receive; they cannot change or delete student accounts.
+- Create sign-in links for active students they created or who are enrolled in a cohort they manage. Teachers may revoke only links they issued.
 - Record attendance and change individual lessons only when assigned to those lessons, including teaching-only cohorts they cannot manage.
 
-Admins retain manager assignment, staffing, student account creation, subject catalog changes, cohort dates/timezone and later course-language changes, all subsequent financial adjustments, archiving, and deletion. Routine timetable and enrollment changes still use the existing billing rules.
+Admins retain manager assignment, staffing, student account editing and deletion, subject catalog changes, cohort dates/timezone and later course-language changes, all subsequent financial adjustments, archiving, and deletion. Routine timetable and enrollment changes still use the existing billing rules.
 
 ## Backend enforcement
 
-`Course.createdBy` is assigned by the authenticated command engine. `Course.managerIds` is written only through the admin-only `course.managers` command. Teaching membership is projected separately into `class_teachers` and never supplies management permission.
+`Course.createdBy` is assigned by the authenticated command engine. When an authenticated teacher creates a cohort, the engine automatically sets `Course.managerIds` to that teacher. Later assignment changes use the admin-only `course.managers` command. PostgreSQL requires a new teacher-created cohort to have exactly its creator as manager, rejects arbitrary assignments, and protects existing manager lists from teacher changes. Teaching membership is projected separately into `class_teachers` and never supplies management permission.
 
-The shared domain enforces the teacher allowlist and fields for every command, tracking which cohorts were created earlier in that batch. The Edge Function authenticates the authoritative active profile, validates referenced account roles, filters snapshots and reviews, and requires warning acknowledgement. PostgreSQL independently checks the active actor, audit ownership, management grants, command fields, fresh creation, immutable creator provenance, manager-assignment privilege, and optimistic revision. Privileged snapshot/commit RPCs remain unavailable to browser roles.
+The shared domain enforces the teacher allowlist and fields for every command, tracking which cohorts were created earlier in that batch. The Edge Function authenticates the authoritative active profile, validates referenced account roles, filters snapshots and reviews, and requires warning acknowledgement. PostgreSQL independently checks the active actor, audit ownership, management grants, command fields, fresh creation, immutable creator provenance, manager-assignment privilege, and optimistic revision. The account Edge Function grants teachers only student creation and records account provenance in a private table. Login-link issuance checks that provenance or an active enrollment in a managed cohort. Privileged account/link and snapshot/commit RPCs remain unavailable to browser roles.
 
 ## Deployment and verification
 
-The hosted Aura University backend has both migrations applied:
+The hosted Aura University backend has these migrations applied:
 
 - `20261012035404_teacher_cohort_management.sql`
 - `20261012043434_separate_cohort_management_and_initial_payments.sql`
+- `20261012091401_teacher_student_accounts_and_manager_only_cohorts.sql`
+- `20261012094424_automatically_assign_teacher_cohort_creator.sql`
 
-`course-platform` Edge Function version **17** is deployed with the updated domain, management guard, and scoped initial-payment review. The frontend implementation is in this workspace; this task did not publish a frontend release.
+`course-platform` Edge Function version **19** and `manage-user` version **4** are deployed. The existing `student-login-link` Edge Function uses the updated database permission rules. The frontend implementation is in this workspace; this task did not publish a frontend release.
 
-Hosted verification ran 25 command/grant permission checks in a rolled-back transaction. They cover all allowed teacher command types, initial standard/discounted tuition, initial compensation and receipts, denied later financial writes, teaching-only and management-only access, denied self-assignment, assigned lesson actions, and privileged RPC grants. Production remained at revision 259 with seven cohorts; no scratch records remained. Two additional hosted checks confirmed that the legacy cohort-price and teacher-payroll RPCs also reject teacher adjustments.
+Hosted verification ran 28 command/grant permission checks in a rolled-back transaction. They cover initial payments, denied later financial writes, automatic creator management, teaching-only denial, admin-assigned manager access and revocation, assigned lesson actions, and privileged RPC grants. A separate rolled-back check verified teacher-created and managed-student links, unrelated and paused teacher denial, revocation, and account-provenance RPC isolation. No scratch users, links, or cohorts remained.
 
-Local checks passed the full 396-test suite, 17 focused domain/Edge-handler tests, 31 focused PostgreSQL assertions, the complete SQL suite, the teacher and existing admin browser flows, TypeScript, Deno, targeted lint, and the production build. Browser tests intercept all Supabase requests and cover initial payments, lost-response retry, explicit manager access, teaching-only exclusion, management actions, mobile layout, and Russian navigation/creation labels.
+Local checks passed the full 396-test suite, 20 focused domain/Edge-handler tests, 35 focused PostgreSQL assertions, 34 login-link SQL assertions, the complete SQL suite, the teacher browser flow, TypeScript, Deno, targeted lint, and the production build. Browser tests intercept all Supabase requests and cover student creation and link sharing, initial payments, lost-response retry, automatic creator access, explicit manager access, teaching-only exclusion, management actions, mobile layout, and Russian navigation/creation labels.
 
 Commands:
 

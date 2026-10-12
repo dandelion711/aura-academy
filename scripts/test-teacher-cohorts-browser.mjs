@@ -51,6 +51,7 @@ const teacher = {
   class_teachers: [],
 };
 const createdId = "10000000-0000-4000-8000-000000000002";
+const secondCreatedId = "10000000-0000-4000-8000-000000000003";
 const actor = { id: admin.id, role: "teacher", active: true };
 const user = {
   id: admin.id,
@@ -205,8 +206,8 @@ let state = execute(
   ),
   profiles = [admin, student, teacher],
   accountCalls = 0,
+  linkCalls = 0,
   saveCalls = 0,
-  failAccount = true,
   loseSaveResponse = true;
 try {
   const context = await browser.newContext({
@@ -240,8 +241,35 @@ try {
         ),
       );
     }
-    if (url.pathname.includes("/functions/v1/manage-user"))
-      throw new Error("Teacher setup must not create accounts");
+    if (url.pathname.includes("/functions/v1/manage-user")) {
+      const body = request.postDataJSON();
+      assert.equal(body.action, "create");
+      assert.equal(body.role, "student");
+      accountCalls++;
+      const id = accountCalls === 1 ? createdId : secondCreatedId;
+      profiles.push({
+        id,
+        role: "student",
+        full_name: body.fullName,
+        email: body.email,
+        status: "active",
+      });
+      return send({ user: { id, email: body.email } }, 201);
+    }
+    if (url.pathname.includes("/functions/v1/student-login-link")) {
+      const body = request.postDataJSON();
+      assert.equal(body.action, "create");
+      assert.ok([createdId, secondCreatedId].includes(body.studentId));
+      linkCalls++;
+      return send(
+        {
+          id: crypto.randomUUID(),
+          token: "a".repeat(43),
+          expires_at: new Date(Date.now() + 86400000).toISOString(),
+        },
+        201,
+      );
+    }
     if (url.pathname.includes("/functions/v1/course-platform")) {
       const body = request.postDataJSON();
       if (body.action === "students")
@@ -327,10 +355,18 @@ try {
   );
   await page.getByRole("button", { name: "Continue to students" }).click();
   await page.getByRole("button", { name: "Add Existing Student", exact: true }).click();
-  assert.equal(
-    await page.getByRole("button", { name: "Create new student", exact: true }).count(),
-    0,
-  );
+  await page.getByRole("button", { name: "Create new student", exact: true }).click();
+  await page.getByLabel("Full name", { exact: true }).fill("New Student");
+  await page.getByLabel("Email", { exact: true }).fill("new@example.invalid");
+  assert.equal(await page.getByLabel("Password", { exact: true }).count(), 0);
+  await page.getByRole("button", { name: "Create account & add", exact: true }).click();
+  await page.getByRole("button", { name: "Create sign-in link for New Student" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Create sign-in link", exact: true })
+    .click();
+  await page.getByRole("dialog").getByLabel("Sign-in link").waitFor();
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
   await page.getByRole("button", { name: "Continue to payments", exact: true }).click();
   await page.getByLabel("Full cohort price", { exact: true }).fill("100");
   await page.getByLabel("Discounted price for Existing Student (AED)", { exact: true }).fill("80");
@@ -358,6 +394,7 @@ try {
     state.plans.filter((p) => p.courseId === created.id).flatMap((p) => p.teachers),
     [admin.id],
   );
+  assert.deepEqual(created.managerIds, [admin.id]);
   await page.getByRole("button", { name: "Edit details", exact: true }).click();
   await page.getByLabel("Cohort name", { exact: true }).fill("Renamed teacher cohort");
   await page.getByRole("button", { name: "Review changes", exact: true }).click();
@@ -370,7 +407,7 @@ try {
   await page.getByRole("button", { name: "Review changes", exact: true }).click();
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await page.getByText(/Mon.*18:30/).waitFor();
-  await page.getByRole("button", { name: "End enrollment", exact: true }).click();
+  await page.getByRole("button", { name: "End enrollment", exact: true }).first().click();
   await page.getByLabel("Leaving date", { exact: true }).fill(addDays(start, 7));
   await page.getByRole("button", { name: "Review changes", exact: true }).click();
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
@@ -388,6 +425,26 @@ try {
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await page.getByText("Existing Student", { exact: true }).waitFor();
   await page.locator('[role="dialog"]').waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "Add student", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Create new student" }).click();
+  await page.getByRole("dialog").getByLabel("Full name").fill("Another Student");
+  await page.getByRole("dialog").getByLabel("Email").fill("another@example.invalid");
+  await page.getByRole("dialog").getByRole("button", { name: "Create student account" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Create sign-in link for Another Student" })
+    .click();
+  await page
+    .getByRole("dialog")
+    .last()
+    .getByRole("button", { name: "Create sign-in link", exact: true })
+    .click();
+  await page.getByRole("dialog").last().getByLabel("Sign-in link").waitFor();
+  await page.getByRole("dialog").last().getByRole("button", { name: "Close" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Review changes" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Save changes" }).click();
+  await page.locator('[role="dialog"]').waitFor({ state: "detached" });
+  await page.getByText("Another Student", { exact: true }).waitFor();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: `${output}/management-mobile.png`, fullPage: true });
   assert.ok(
@@ -406,7 +463,8 @@ try {
   await page.getByRole("button", { name: "Перейти к расписанию", exact: true }).waitFor();
   await page.screenshot({ path: `${output}/creation-russian.png`, fullPage: true });
   assert.deepEqual(errors, []);
-  assert.equal(accountCalls, 0);
+  assert.equal(accountCalls, 2);
+  assert.equal(linkCalls, 2);
   console.log(
     "Teacher browser flow passed: assigned scope, five-step creation with initial payments, idempotent retry, details, timetable, enrollment, and mobile layout.",
   );

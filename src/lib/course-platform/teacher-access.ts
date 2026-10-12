@@ -8,7 +8,7 @@ export function teacherCanManage(
   _now = new Date().toISOString(),
 ) {
   const course = state.courses.find((c) => c.id === courseId);
-  return !!course && (course.createdBy === teacherId || !!course.managerIds?.includes(teacherId));
+  return !!course?.managerIds?.includes(teacherId);
 }
 
 export const teacherCommandTypes = [
@@ -38,7 +38,7 @@ export function assertTeacherCommand(
   const only = (...fields: string[]) => Object.keys(d).every((key) => fields.includes(key));
   const deny = () => {
     throw new Error(
-      "Active administrator access required for this action. Teachers can only manage their own or assigned cohorts using teacher actions",
+      "Active administrator access required for this action. Teachers can edit only cohorts they manage. Creating a cohort automatically assigns its teacher creator as a manager",
     );
   };
   if (command.type === "course.create") {
@@ -62,7 +62,13 @@ export function assertTeacherCommand(
   }
   const course = state.courses.find((c) => c.id === command.courseId);
   const sessionAction = command.type.startsWith("session.");
-  if (!course || (!sessionAction && !teacherCanManage(state, teacherId, course.id, now))) deny();
+  if (
+    !course ||
+    (!sessionAction &&
+      !creating.has(course.id) &&
+      !teacherCanManage(state, teacherId, course.id, now))
+  )
+    deny();
   switch (command.type) {
     case "course.edit":
       if (!only("name", "level", "color")) deny();
@@ -72,7 +78,7 @@ export function assertTeacherCommand(
         !only("status") ||
         d.status !== "active" ||
         course!.status !== "draft" ||
-        course!.createdBy !== teacherId
+        (!creating.has(course!.id) && !teacherCanManage(state, teacherId, course!.id, now))
       )
         deny();
       return;

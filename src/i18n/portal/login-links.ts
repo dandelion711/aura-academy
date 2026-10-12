@@ -82,6 +82,8 @@ export const loginLinkEnglish = {
   "Select and copy the sign-in link below.": "Select and copy the sign-in link below.",
   "Only active administrators can create sign-in links.":
     "Only active administrators can create sign-in links.",
+  "Only active administrators and authorized teachers can manage sign-in links.":
+    "Only active administrators and authorized teachers can manage sign-in links.",
   "Sign in again to manage sign-in links.": "Sign in again to manage sign-in links.",
   "Sign-in links are available for active students only.":
     "Sign-in links are available for active students only.",
@@ -175,6 +177,8 @@ export const loginLinkRussian: Record<keyof typeof loginLinkEnglish, string> = {
   "Select and copy the sign-in link below.": "Выделите и скопируйте ссылку для входа ниже.",
   "Only active administrators can create sign-in links.":
     "Создавать ссылки для входа могут только активные администраторы.",
+  "Only active administrators and authorized teachers can manage sign-in links.":
+    "Управлять ссылками для входа могут только активные администраторы и уполномоченные преподаватели.",
   "Sign in again to manage sign-in links.": "Войдите снова, чтобы управлять ссылками для входа.",
   "Sign-in links are available for active students only.":
     "Ссылки для входа доступны только активным студентам.",

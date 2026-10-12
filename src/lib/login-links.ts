@@ -9,7 +9,7 @@ export class LoginLinkError extends Error {
   }
 }
 const messages: Record<string, string> = {
-  admin_required: "Only active administrators can create sign-in links.",
+  admin_required: "Only active administrators and authorized teachers can manage sign-in links.",
   authentication_required: "Sign in again to manage sign-in links.",
   student_unavailable: "Sign-in links are available for active students only.",
   issuance_rate_limited: "Too many links were created. Try again later.",

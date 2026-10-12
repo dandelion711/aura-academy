@@ -3,7 +3,9 @@ select no_plan();
 insert into auth.users(id,email,email_confirmed_at,raw_app_meta_data,raw_user_meta_data) values
 ('aa110000-0000-4000-8000-000000000001','link-admin@example.invalid',now(),'{"role":"admin"}','{"full_name":"Link Admin"}'),
 ('aa110000-0000-4000-8000-000000000002','link-student@example.invalid',now(),'{"role":"student"}','{"full_name":"Link Student"}'),
-('aa110000-0000-4000-8000-000000000003','link-teacher@example.invalid',now(),'{"role":"teacher"}','{"full_name":"Link Teacher"}');
+('aa110000-0000-4000-8000-000000000003','link-teacher@example.invalid',now(),'{"role":"teacher"}','{"full_name":"Link Teacher"}'),
+('aa110000-0000-4000-8000-000000000004','link-student-two@example.invalid',now(),'{"role":"student"}','{"full_name":"Link Student Two"}'),
+('aa110000-0000-4000-8000-000000000005','link-teacher-two@example.invalid',now(),'{"role":"teacher"}','{"full_name":"Link Teacher Two"}');
 
 select ok(not has_table_privilege('anon','private.student_login_links','SELECT'), 'anonymous clients cannot read stored link hashes');
 select ok(not has_table_privilege('authenticated','private.student_login_links','SELECT'), 'authenticated clients cannot read stored link hashes');
@@ -12,8 +14,20 @@ select ok(not has_function_privilege('authenticated','public.issue_student_login
 select ok(not has_function_privilege('authenticated','public.revoke_student_login_link(uuid,uuid)','EXECUTE'), 'authenticated clients cannot revoke links directly');
 
 set local role service_role;
-select throws_ok($$select public.issue_student_login_link('aa110000-0000-4000-8000-000000000003','aa110000-0000-4000-8000-000000000002',repeat('1',64))$$,
-  '42501','admin_required','teachers cannot create login links');
+select throws_ok($$select public.issue_student_login_link('aa110000-0000-4000-8000-000000000003','aa110000-0000-4000-8000-000000000002',repeat('a',64))$$,
+  '42501','admin_required','unassigned teachers cannot create login links');
+select public.record_teacher_created_student('aa110000-0000-4000-8000-000000000003','aa110000-0000-4000-8000-000000000002');
+select public.issue_student_login_link('aa110000-0000-4000-8000-000000000003','aa110000-0000-4000-8000-000000000002',repeat('a',64));
+select ok(public.revoke_student_login_link('aa110000-0000-4000-8000-000000000003',(select id from private.student_login_links where token_hash=repeat('a',64))),'account creator can revoke their link');
+select ok(not public.revoke_student_login_link('aa110000-0000-4000-8000-000000000005',(select id from private.student_login_links where token_hash=repeat('a',64))),'other teachers cannot revoke the link');
+reset role;
+insert into private.course_platform_records(kind,id,course_id,data) values
+  ('courses','link-managed','link-managed','{"id":"link-managed","managerIds":["aa110000-0000-4000-8000-000000000003"]}'),
+  ('enrollments','link-enrollment','link-managed','{"id":"link-enrollment","courseId":"link-managed","studentId":"aa110000-0000-4000-8000-000000000004","from":"2026-10-01","until":null}');
+set local role service_role;
+select public.issue_student_login_link('aa110000-0000-4000-8000-000000000003','aa110000-0000-4000-8000-000000000004',repeat('b',64));
+select throws_ok($$select public.issue_student_login_link('aa110000-0000-4000-8000-000000000005','aa110000-0000-4000-8000-000000000004',repeat('c',64))$$,
+  '42501','admin_required','unassigned teacher cannot link another student');
 select throws_ok($$select public.issue_student_login_link('aa110000-0000-4000-8000-000000000002','aa110000-0000-4000-8000-000000000002',repeat('1',64))$$,
   '42501','admin_required','students cannot create login links');
 select throws_ok($$select public.issue_student_login_link('aa110000-0000-4000-8000-000000000001','aa110000-0000-4000-8000-000000000003',repeat('1',64))$$,
@@ -67,5 +81,6 @@ select throws_ok($$select public.issue_student_login_link('aa110000-0000-4000-80
 reset role;
 select ok((select relrowsecurity from pg_class where oid='private.student_login_links'::regclass),'link records have RLS enabled');
 select ok(not exists(select 1 from pg_proc where oid in ('public.issue_student_login_link(uuid,uuid,text)'::regprocedure,'public.consume_student_login_link(text)'::regprocedure) and prosecdef),'link operations never use security definer');
+select ok(not has_function_privilege('authenticated','public.record_teacher_created_student(uuid,uuid)','EXECUTE'),'browser clients cannot claim account creation');
 select finish();
 rollback;

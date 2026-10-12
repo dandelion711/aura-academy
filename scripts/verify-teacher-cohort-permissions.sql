@@ -13,7 +13,7 @@ begin
   if t is null or a is null or s is null then raise exception 'Active teacher, admin, and student profiles are needed for verification'; end if;
   owned:=base||'/owned'; teaching:=base||'/teaching'; managed:=base||'/managed'; fresh:=base||'/fresh';
   insert into private.course_platform_records(kind,id,course_id,data) values
-    ('courses',owned,owned,jsonb_build_object('id',owned,'createdBy',t,'managerIds','[]'::jsonb,'status','draft','timezone','UTC')),
+    ('courses',owned,owned,jsonb_build_object('id',owned,'createdBy',t,'managerIds',jsonb_build_array(t),'status','draft','timezone','UTC')),
     ('courses',teaching,teaching,jsonb_build_object('id',teaching,'createdBy',a,'managerIds','[]'::jsonb,'status','active','timezone','UTC')),
     ('courses',managed,managed,jsonb_build_object('id',managed,'createdBy',a,'managerIds',jsonb_build_array(t),'status','active','timezone','UTC')),
     ('plans',base||'/plan',teaching,jsonb_build_object('id',base||'/plan','courseId',teaching,'series',base||'/series','subjectId','subject','teachers',jsonb_build_array(t),'from',current_date::text,'until',null,'temporary',false,'paused',false,'resourceId',null)),
@@ -38,6 +38,7 @@ begin
     ('receipt.record',owned,jsonb_build_object('studentId',s,'amount',15000,'currency','AED','date',current_date::text,'reference','LATER','status','settled'),'[]'::jsonb,false),
     ('course.edit',teaching,'{"name":"Denied"}'::jsonb,'[]'::jsonb,false),
     ('course.edit',managed,'{"name":"Allowed"}'::jsonb,'[]'::jsonb,true),
+    ('enrollment.set',managed,jsonb_build_object('studentId',s,'from',current_date::text),'[]'::jsonb,true),
     ('course.managers',owned,jsonb_build_object('teacherIds',jsonb_build_array(t)),'[]'::jsonb,false),
     ('session.attendance',teaching,jsonb_build_object('id',base||'/lesson','studentId',s,'status','present'),'[]'::jsonb,true),
     ('session.cancel',teaching,jsonb_build_object('id',base||'/lesson'),'[]'::jsonb,true),
@@ -52,6 +53,9 @@ begin
     if not ok then raise exception 'Hosted permission mismatch for %',item.operation; end if;
     insert into teacher_permission_results values(item.operation||case when item.expected then ' allowed' else ' denied' end,true);
   end loop;
+  update private.course_platform_records set data=jsonb_set(data,'{managerIds}','[]'::jsonb) where kind='courses' and id=owned;
+  insert into teacher_permission_results values('Automatic creator assignment can be revoked',not coalesce(private.teacher_cohort_command_allowed(t,jsonb_build_object('type','course.edit','courseId',owned,'data',jsonb_build_object('name','Denied')),'[]'::jsonb),false));
+  insert into teacher_permission_results values('New teacher cohort requires exactly its creator as manager',strpos(pg_get_functiondef('public.course_platform_commit(uuid,bigint,jsonb)'::regprocedure),$check$and coalesce(c->'managerIds','[]'::jsonb)<>jsonb_build_array(p_actor::text))$check$)>0);
   insert into teacher_permission_results values('Browser cannot invoke privileged commit',not has_function_privilege('authenticated','public.course_platform_commit(uuid,bigint,jsonb)','execute'));
   insert into teacher_permission_results values('Anonymous callers cannot read private snapshot',not has_function_privilege('anon','public.course_platform_snapshot()','execute'));
 end $$;

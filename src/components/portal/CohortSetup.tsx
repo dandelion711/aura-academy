@@ -25,6 +25,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { createManagedAccount } from "@/lib/portal-api";
+import { StudentLoginLinkDialog } from "./StudentLoginLinkDialog";
 import { reviewCourses, type Review } from "@/lib/course-platform/api";
 import { localTime, type Command } from "@/lib/course-platform/domain";
 import {
@@ -759,21 +760,19 @@ export function CohortSetup({
                 <div className={`${panel} space-y-4`}>
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <h3 className="font-semibold">{tr("Add students")}</h3>
-                    {!teacherId && (
-                      <button
-                        className={secondary}
-                        onClick={() => {
-                          setAccountOpen(!accountOpen);
-                          setAccountError("");
-                          if (accountOpen) setAccount({ name: "", email: "", password: "" });
-                        }}
-                      >
-                        <UserPlus size={16} />{" "}
-                        {accountOpen ? "Cancel new account" : "Create new student"}
-                      </button>
-                    )}
+                    <button
+                      className={secondary}
+                      onClick={() => {
+                        setAccountOpen(!accountOpen);
+                        setAccountError("");
+                        if (accountOpen) setAccount({ name: "", email: "", password: "" });
+                      }}
+                    >
+                      <UserPlus size={16} />{" "}
+                      {accountOpen ? "Cancel new account" : "Create new student"}
+                    </button>
                   </div>
-                  {!teacherId && accountOpen && (
+                  {accountOpen && (
                     <form
                       ref={accountForm}
                       className="space-y-4 rounded-xl border border-sky-200 bg-sky-50 p-4"
@@ -828,7 +827,10 @@ export function CohortSetup({
                       <h4 className="font-semibold text-sky-950">New student account</h4>
                       <p className="text-sm leading-6 text-slate-600">
                         The account is saved when you add it here. Enrollment and payments are saved
-                        with the cohort. Share the login details with the student separately.
+                        with the cohort.{" "}
+                        {teacherId
+                          ? "Create a one-time sign-in link below and share it privately with the student."
+                          : "Share the login details with the student separately."}
                       </p>
                       {accountError && (
                         <p role="alert" className="text-sm text-red-800">
@@ -854,17 +856,19 @@ export function CohortSetup({
                           onChange={(e) => setAccount({ ...account, email: e.target.value })}
                         />
                       </Field>
-                      <Field label="Password" hint="At least 8 characters.">
-                        <input
-                          className={input}
-                          type="password"
-                          autoComplete="new-password"
-                          minLength={8}
-                          required
-                          value={account.password}
-                          onChange={(e) => setAccount({ ...account, password: e.target.value })}
-                        />
-                      </Field>
+                      {!teacherId && (
+                        <Field label="Password" hint="At least 8 characters.">
+                          <input
+                            className={input}
+                            type="password"
+                            autoComplete="new-password"
+                            minLength={8}
+                            required
+                            value={account.password}
+                            onChange={(e) => setAccount({ ...account, password: e.target.value })}
+                          />
+                        </Field>
+                      )}
                       <button type="submit" className={primary}>
                         {busy ? "Creating account…" : "Create account & add"}
                       </button>
@@ -947,6 +951,11 @@ export function CohortSetup({
                             <Check size={13} />
                             {tr("Account created")}
                           </p>
+                        )}
+                        {teacherId && created.some((s) => s.id === student.id) && (
+                          <StudentLoginLinkDialog
+                            student={{ id: student.id, name: student.name, status: "active" }}
+                          />
                         )}
                       </div>
                       <div className="w-full sm:w-44">

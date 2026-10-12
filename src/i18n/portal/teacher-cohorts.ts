@@ -9,6 +9,17 @@ export const teacherCohortEnglish = {
     "You teach this timetable. Admins manage teaching and cohort-management assignments.",
   "Cohort timetables": "Cohort timetables",
   "Assigned to manage by an admin": "Assigned to manage by an admin",
+  "Created by you · Awaiting manager assignment": "Created by you · Awaiting manager assignment",
+  "Ask an admin to restore your manager access to edit this cohort.":
+    "Ask an admin to restore your manager access to edit this cohort.",
+  "View cohort": "View cohort",
+  "Create new student": "Create new student",
+  Email: "Email",
+  "Cancel new account": "Cancel new account",
+  "Create student account": "Create student account",
+  "Creating account…": "Creating account…",
+  "Create the account, then get a one-time sign-in link to share privately.":
+    "Create the account, then get a one-time sign-in link to share privately.",
   "Admins assign cohort managers and teachers. After creation, only admins adjust payments or delete cohorts.":
     "Admins assign cohort managers and teachers. After creation, only admins adjust payments or delete cohorts.",
   "Full cohort price": "Full cohort price",
@@ -181,6 +192,17 @@ export const teacherCohortRussian = {
     "Вы ведёте занятия по этому расписанию. Администраторы отдельно назначают преподавателей и управляющих группой.",
   "Cohort timetables": "Расписание группы",
   "Assigned to manage by an admin": "Назначены администратором для управления",
+  "Created by you · Awaiting manager assignment": "Создана вами · Ожидает назначения управляющим",
+  "Ask an admin to restore your manager access to edit this cohort.":
+    "Попросите администратора восстановить доступ к управлению, чтобы изменить эту группу.",
+  "View cohort": "Посмотреть группу",
+  "Create new student": "Создать студента",
+  Email: "Электронная почта",
+  "Cancel new account": "Отменить создание",
+  "Create student account": "Создать учётную запись студента",
+  "Creating account…": "Создание учётной записи…",
+  "Create the account, then get a one-time sign-in link to share privately.":
+    "Создайте учётную запись, затем получите одноразовую ссылку и отправьте её студенту лично.",
   "Admins assign cohort managers and teachers. After creation, only admins adjust payments or delete cohorts.":
     "Администраторы назначают управляющих и преподавателей. После создания менять оплату или удалять группы могут только администраторы.",
   "Full cohort price": "Полная стоимость обучения в группе",

@@ -9,6 +9,7 @@ export function filterCourseState(state: State, id: string, role: string): State
       : role === "teacher"
         ? [
             ...state.courses.filter((c) => teacherCanManage(state, id, c.id)).map((c) => c.id),
+            ...state.courses.filter((c) => c.createdBy === id).map((c) => c.id),
             ...state.plans
               .filter(
                 (p) =>

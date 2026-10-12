@@ -22,7 +22,9 @@ import {
 import { teacherCanManage } from "@/lib/course-platform/teacher-access";
 import { teacherReview } from "@/lib/course-platform/teacher-review";
 import { browserTimezone } from "@/lib/course-platform/timezones";
+import { createManagedAccount } from "@/lib/portal-api";
 import { CohortSetup } from "./CohortSetup";
+import { StudentLoginLinkDialog } from "./StudentLoginLinkDialog";
 import {
   Dialog,
   DialogContent,
@@ -84,6 +86,10 @@ export function TeacherCohorts({
   const [found, setFound] = useState<Student[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState("");
+  const [newStudentOpen, setNewStudentOpen] = useState(false);
+  const [newStudent, setNewStudent] = useState({ name: "", email: "" });
+  const [newStudentError, setNewStudentError] = useState("");
+  const [createdStudent, setCreatedStudent] = useState<Student | null>(null);
   const refresh = useCallback(async () => {
     if (demoMode) {
       setLoading(false);
@@ -142,8 +148,12 @@ export function TeacherCohorts({
   }, [editor?.kind, selectedId, query, findStudents]);
   if (!user || user.role !== "teacher") return null;
   const state = snapshot?.state;
-  const courses = state?.courses.filter((c) => teacherCanManage(state, user.id, c.id)) ?? [];
+  const courses =
+    state?.courses.filter(
+      (c) => c.createdBy === user.id || teacherCanManage(state, user.id, c.id),
+    ) ?? [];
   const cohort = courses.find((c) => c.id === selectedId);
+  const canManage = !!state && !!cohort && teacherCanManage(state, user.id, cohort.id);
   const today = localTime(new Date().toISOString(), cohort?.timezone ?? zone).slice(0, 10);
   const enrollments =
     state?.enrollments.filter((e) => e.courseId === cohort?.id && (!e.until || e.until > today)) ??
@@ -152,6 +162,7 @@ export function TeacherCohorts({
     state?.plans.filter((p) => p.courseId === cohort?.id && (!p.until || p.until > today)) ?? [];
   const name = (id: string) => snapshot?.people?.find((p) => p.id === id)?.name ?? tr("Student");
   const openEditor = (value: Omit<Editor, "requestId">) => {
+    if (!canManage) return;
     setEditor({ ...value, requestId: crypto.randomUUID() });
     setReview(null);
     setCommands([]);
@@ -159,6 +170,8 @@ export function TeacherCohorts({
     setError("");
     setNotice("");
     setQuery("");
+    setCreatedStudent(null);
+    setNewStudentOpen(false);
   };
   const change = (key: string, value: string) => {
     setEditor((current) =>
@@ -167,6 +180,31 @@ export function TeacherCohorts({
     setReview(null);
     setCommands([]);
     setAcknowledged(false);
+  };
+  const createStudent = async () => {
+    if (!canManage || !newStudent.name.trim() || !newStudent.email.trim()) return;
+    setBusy(true);
+    setNewStudentError("");
+    try {
+      const result = await createManagedAccount({
+        role: "student",
+        fullName: newStudent.name.trim(),
+        email: newStudent.email.trim().toLowerCase(),
+        password: "",
+      });
+      const student = { id: result.id, name: newStudent.name.trim(), status: "active" };
+      setCreatedStudent(student);
+      setFound((current) => [student, ...current]);
+      change("studentId", student.id);
+      setNewStudentOpen(false);
+      setNewStudent({ name: "", email: "" });
+    } catch (failure) {
+      setNewStudentError(
+        failure instanceof Error ? failure.message : "Could not create the student account",
+      );
+    } finally {
+      setBusy(false);
+    }
   };
   const reviewChanges = async (next: Command[]): Promise<Review> => {
     if (!demoMode) return reviewCourses(next);
@@ -372,28 +410,32 @@ export function TeacherCohorts({
                     .join(" · ")}
                 </p>
               </div>
-              <button
-                className={secondary}
-                onClick={() =>
-                  openEditor({
-                    kind: "details",
-                    values: {
-                      name: cohort.name,
-                      level: cohort.level ?? "",
-                      color: cohort.color ?? "#74a9d8",
-                    },
-                  })
-                }
-              >
-                {tr("Edit details")}
-              </button>
+              {canManage && (
+                <button
+                  className={secondary}
+                  onClick={() =>
+                    openEditor({
+                      kind: "details",
+                      values: {
+                        name: cohort.name,
+                        level: cohort.level ?? "",
+                        color: cohort.color ?? "#74a9d8",
+                      },
+                    })
+                  }
+                >
+                  {tr("Edit details")}
+                </button>
+              )}
             </div>
             <p className="mt-4 text-sm text-slate-600">
               {tr(
-                "Admins assign cohort managers and teachers. After creation, only admins adjust payments or delete cohorts.",
+                canManage
+                  ? "Admins assign cohort managers and teachers. After creation, only admins adjust payments or delete cohorts."
+                  : "Ask an admin to restore your manager access to edit this cohort.",
               )}
             </p>
-            {cohort.status === "draft" && cohort.createdBy === user.id && (
+            {cohort.status === "draft" && canManage && (
               <button
                 className={`${secondary} mt-4`}
                 disabled={busy}
@@ -409,7 +451,7 @@ export function TeacherCohorts({
                 <CalendarDays size={19} />
                 {tr("Cohort timetables")}
               </h2>
-              {cohort.status !== "archived" && (
+              {canManage && cohort.status !== "archived" && (
                 <button
                   className={secondary}
                   onClick={() =>
@@ -457,7 +499,7 @@ export function TeacherCohorts({
                     {p.until ? addDays(p.until, -1) : tr("Ongoing")}
                   </p>
                 </div>
-                {cohort.status !== "archived" && !p.temporary && !p.paused && (
+                {canManage && cohort.status !== "archived" && !p.temporary && !p.paused && (
                   <button
                     className={secondary}
                     onClick={() =>
@@ -493,7 +535,7 @@ export function TeacherCohorts({
                 <Users size={19} />
                 {tr("Students")} · {enrollments.length}
               </h2>
-              {cohort.status !== "archived" && (
+              {canManage && cohort.status !== "archived" && (
                 <button
                   className={secondary}
                   onClick={() =>
@@ -520,7 +562,7 @@ export function TeacherCohorts({
                     {e.until ? ` · ${tr("Leaving date")}: ${e.until}` : ""}
                   </p>
                 </div>
-                {cohort.status !== "archived" && (
+                {canManage && cohort.status !== "archived" && (
                   <button
                     className={secondary}
                     onClick={() =>
@@ -533,6 +575,11 @@ export function TeacherCohorts({
                   >
                     {tr("End enrollment")}
                   </button>
+                )}
+                {canManage && (
+                  <StudentLoginLinkDialog
+                    student={{ id: e.studentId, name: name(e.studentId), status: "active" }}
+                  />
                 )}
               </div>
             ))}
@@ -563,7 +610,7 @@ export function TeacherCohorts({
               <h2 className="mt-2 text-lg font-semibold text-slate-900">{c.name}</h2>
               <p className="mt-2 text-sm text-slate-600">{c.level || c.timezone}</p>
               <span className="mt-4 block text-sm font-semibold text-sky-900">
-                {tr("Manage cohort")} →
+                {tr(teacherCanManage(state!, user.id, c.id) ? "Manage cohort" : "View cohort")} →
               </span>
             </button>
           ))}
@@ -690,6 +737,64 @@ export function TeacherCohorts({
                   )}
                   {editor.kind === "enroll" && (
                     <>
+                      <div className="rounded-xl border border-sky-200 bg-sky-50 p-4">
+                        <button
+                          type="button"
+                          className={secondary}
+                          onClick={() => setNewStudentOpen((open) => !open)}
+                        >
+                          {tr(newStudentOpen ? "Cancel new account" : "Create new student")}
+                        </button>
+                        {newStudentOpen && (
+                          <div className="mt-4 space-y-3">
+                            <p className="text-sm text-slate-600">
+                              {tr(
+                                "Create the account, then get a one-time sign-in link to share privately.",
+                              )}
+                            </p>
+                            <label className="block text-sm font-medium">
+                              {tr("Full name")}
+                              <input
+                                className={input}
+                                value={newStudent.name}
+                                onChange={(e) =>
+                                  setNewStudent({ ...newStudent, name: e.target.value })
+                                }
+                              />
+                            </label>
+                            <label className="block text-sm font-medium">
+                              {tr("Email")}
+                              <input
+                                className={input}
+                                type="email"
+                                value={newStudent.email}
+                                onChange={(e) =>
+                                  setNewStudent({ ...newStudent, email: e.target.value })
+                                }
+                              />
+                            </label>
+                            {newStudentError && (
+                              <p role="alert" className="text-sm text-red-800">
+                                {newStudentError}
+                              </p>
+                            )}
+                            <button
+                              type="button"
+                              className={primary}
+                              disabled={busy || !newStudent.name.trim() || !newStudent.email.trim()}
+                              onClick={() => void createStudent()}
+                            >
+                              {tr(busy ? "Creating account…" : "Create student account")}
+                            </button>
+                          </div>
+                        )}
+                        {createdStudent && (
+                          <div className="mt-3 flex items-center gap-2 text-sm text-sky-950">
+                            {tr("Account created")}: {createdStudent.name}
+                            <StudentLoginLinkDialog student={createdStudent} />
+                          </div>
+                        )}
+                      </div>
                       <label className="block text-sm font-medium">
                         {tr("Find an existing student")}
                         <input

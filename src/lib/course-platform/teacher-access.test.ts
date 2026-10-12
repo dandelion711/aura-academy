@@ -39,6 +39,7 @@ function fixture(actor = teacher): State {
 }
 const save = (state: State, next: Command[], actor = teacher) =>
   execute(state, next, actor, now, state.revision);
+const managedFixture = () => fixture();
 
 test("teacher setup assigns self and saves initial tuition in the creation batch", () => {
   const commands = buildCohortSetupCommands(setup(), now, teacher.id);
@@ -54,6 +55,7 @@ test("teacher setup assigns self and saves initial tuition in the creation batch
   assert.equal(state.terms.length, 1);
   assert.equal(state.events.length, 0);
   assert.equal(state.rates.length, 0);
+  assert.deepEqual(state.courses[0].managerIds, [teacher.id]);
   assert.equal(teacherCanManage(state, teacher.id, "cohort", now), true);
   assert.equal(teacherCanManage(state, "other", "cohort", now), false);
 });
@@ -65,7 +67,7 @@ test("teacher creation retries are idempotent and another teacher cannot replay 
   assert.throws(() => save(state, next, { ...teacher, id: "other" }), /another account/);
 });
 
-test("creator can manage a draft without timetables or generated lessons", () => {
+test("teacher creator automatically manages a draft and an admin can revoke that assignment", () => {
   const draft = setup();
   draft.status = "draft";
   draft.timetables = [];
@@ -74,14 +76,18 @@ test("creator can manage a draft without timetables or generated lessons", () =>
   assert.equal(state.sessions.length, 0);
   assert.equal(filterCourseState(state, teacher.id, "teacher").courses.length, 1);
   assert.equal(filterCourseState(state, "other", "teacher").courses.length, 0);
+  assert.deepEqual(state.courses[0].managerIds, [teacher.id]);
   assert.equal(
     save(state, [command("course.status", { status: "active" })]).courses[0].status,
     "active",
   );
+  const revoked = save(state, [command("course.managers", { teacherIds: [] })], admin);
+  assert.throws(() => save(revoked, [command("course.edit", { name: "Denied" })]), /administrator/);
 });
 
 test("teaching does not grant management; only an explicit admin assignment does", () => {
   const teaching = fixture(admin);
+  assert.deepEqual(teaching.courses[0].managerIds, []);
   assert.equal(teacherCanManage(teaching, teacher.id, "cohort"), false);
   assert.throws(
     () => save(teaching, [command("course.edit", { name: "Denied" })]),
@@ -151,7 +157,7 @@ test("teachers cannot alter finances, staff, provenance, dates, language, or lif
 });
 
 test("teacher timetable edits preserve all assigned teachers, subject and resource", () => {
-  const state = fixture();
+  const state = managedFixture();
   state.plans[0].teachers.push("co-teacher");
   state.plans[0].resourceId = "room";
   const plan = state.plans[0];
@@ -195,7 +201,7 @@ test("expired assignments do not grant cohort management through historical less
 });
 
 test("ending enrollment preserves past membership and does not rewrite financial history", () => {
-  const state = fixture();
+  const state = managedFixture();
   const result = save(state, [
     command("enrollment.end", { id: state.enrollments[0].id, until: "2026-10-21" }),
   ]);

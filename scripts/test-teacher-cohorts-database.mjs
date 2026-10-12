@@ -40,6 +40,10 @@ draft.students[0].reference = "INITIAL-1";
 draft.rates[teacher] = { amount: "50", currency: "AED", basis: "hour" };
 const commands = buildCohortSetupCommands(draft, now, teacher);
 const created = execute(emptyState(), commands, actor, now, 0);
+const extraInitialManager = structuredClone(created);
+extraInitialManager.courses[0].managerIds.push(other);
+const missingInitialManager = structuredClone(created);
+missingInitialManager.courses[0].managerIds = [];
 const rename = {
   id: "rename-db",
   type: "course.edit",
@@ -140,6 +144,8 @@ insert into auth.users(id,email,raw_app_meta_data,raw_user_meta_data) values
 ('${student}','teacher-db-student@example.invalid','{"role":"student"}','{}'),
 ('${other}','teacher-db-other@example.invalid','{"role":"teacher"}','{}');
 update public.profiles set status='active' where id::text like 'fb000000-%';
+${badCommit(extraInitialManager, "Teacher cannot assign another manager during creation", "Administrator access required to assign cohort managers", teacher, 0)}
+${badCommit(missingInitialManager, "Teacher creation must retain automatic self-assignment", "Administrator access required to assign cohort managers", teacher, 0)}
 select is(public.course_platform_commit('${teacher}',0,${json(created)}),1::bigint,'Teacher creates a cohort, timetable and enrollments atomically');
 select is((select data->>'createdBy' from private.course_platform_records where kind='courses' and id='teacher-db'),'${teacher}','Authoritative creator persists');
 select ok(exists(select 1 from public.class_teachers where class_id=private.course_platform_uuid('teacher-db') and teacher_id='${teacher}'),'Teacher receives relational cohort membership');
@@ -148,13 +154,15 @@ select is((select count(*)::integer from private.course_platform_records where k
 select is((select count(*)::integer from private.course_platform_records where kind='events'),1,'Initial receipt persists');
 select is((select count(*)::integer from private.course_platform_records where kind='rates'),1,'Initial teacher rate persists');
 ${badCommit(renamed, "Unassigned teacher cannot manage another cohort", undefined, other)}
+select is((select data->'managerIds' from private.course_platform_records where kind='courses' and id='teacher-db'),jsonb_build_array('${teacher}'::text),'Teacher creator is automatically assigned as a manager');
+select ok(private.teacher_cohort_command_allowed('${teacher}',${json(rename)},'[]'::jsonb),'Automatically assigned creator may edit immediately');
 ${badCommit(forbidden, "Teacher cannot submit financial operations")}
 ${badCommit(forgedActor, "Teacher cannot forge the audit actor")}
 ${badCommit(spoof, "Creator provenance is immutable", "Cohort creator cannot be changed")}
 update public.profiles set status='paused' where id='${teacher}';
 ${badCommit(paused, "Paused teacher cannot manage a cohort")}
 update public.profiles set status='active' where id='${teacher}';
-select is(public.course_platform_commit('${teacher}',1,${json(renamed)}),2::bigint,'Creator can rename the cohort');
+select is(public.course_platform_commit('${teacher}',1,${json(renamed)}),2::bigint,'Teacher creator can rename the cohort immediately');
 select is(public.course_platform_commit('${teacher}',2,${json(ended)}),3::bigint,'Teacher can end an enrollment with a dated change');
 select is((select data->>'from' from private.course_platform_records where kind='enrollments' and course_id='teacher-db'),${q(draft.start)},'Joining history remains intact');
 select is((select data->>'until' from private.course_platform_records where kind='enrollments' and course_id='teacher-db'),${q(addDays(today, 15))},'Leaving date persists');

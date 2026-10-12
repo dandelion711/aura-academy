@@ -46,10 +46,11 @@ Deno.serve(async (request) => {
 
   const { data: caller, error: callerError } = await adminClient
     .from("profiles")
-    .select("role")
+    .select("role,status")
     .eq("id", authData.user.id)
     .single();
-  if (callerError || !caller) return response({ error: "Caller profile not found" }, 403);
+  if (callerError || !caller || caller.status !== "active")
+    return response({ error: "An active portal account is required" }, 403);
 
   let body: RequestBody;
   try {
@@ -62,16 +63,21 @@ Deno.serve(async (request) => {
     caller.role === "admin" && (targetRole === "student" || targetRole === "teacher");
 
   if (body.action === "create") {
-    if (!body.role || !canManageRole(body.role))
+    if (
+      !body.role ||
+      !(canManageRole(body.role) || (caller.role === "teacher" && body.role === "student"))
+    )
       return response({ error: "You cannot create this account type" }, 403);
     if (!body.fullName?.trim() || !body.email?.trim())
       return response({ error: "Full name and email are required" }, 400);
-    if (!body.password || body.password.length < 8)
+    if (caller.role === "admin" && (!body.password || body.password.length < 8))
       return response({ error: "Password must contain at least 8 characters" }, 400);
 
     const { data, error } = await adminClient.auth.admin.createUser({
       email: body.email.trim().toLowerCase(),
-      password: body.password,
+      // Teachers share a one-time link. They never choose or learn the account password.
+      password:
+        caller.role === "teacher" ? `${crypto.randomUUID()}${crypto.randomUUID()}` : body.password,
       email_confirm: true,
       app_metadata: { role: body.role },
       user_metadata: { full_name: body.fullName.trim() },
@@ -101,6 +107,17 @@ Deno.serve(async (request) => {
         { error: profileError?.message ?? "Could not assign the requested account role" },
         500,
       );
+    }
+
+    if (caller.role === "teacher") {
+      const { error: ownerError } = await adminClient.rpc("record_teacher_created_student", {
+        p_teacher: authData.user.id,
+        p_student: data.user.id,
+      });
+      if (ownerError) {
+        await adminClient.auth.admin.deleteUser(data.user.id);
+        return response({ error: "Could not record student account creator" }, 500);
+      }
     }
 
     if (body.role === "student") {

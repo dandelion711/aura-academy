@@ -38,7 +38,7 @@
     "pwa:keys": "node scripts/pwa/generate-keys.mjs",
     "test:pwa:worker": "node --test scripts/test-pwa-worker.mjs",
     "test:pwa:push": "node --test scripts/test-web-push-client.mjs",
-    "test:teacher-cohorts": "node --experimental-strip-types --test src/lib/course-platform/teacher-access.test.ts scripts/test-teacher-cohorts-edge.mjs && node --experimental-strip-types scripts/test-teacher-cohorts-database.mjs",
+    "test:teacher-cohorts": "node --experimental-strip-types --test src/lib/course-platform/teacher-access.test.ts scripts/test-teacher-cohorts-edge.mjs scripts/test-teacher-student-accounts.mjs && node --experimental-strip-types scripts/test-teacher-cohorts-database.mjs",
     "test:teacher-cohorts:browser": "node --experimental-strip-types scripts/test-teacher-cohorts-browser.mjs"
   },
   "dependencies": {

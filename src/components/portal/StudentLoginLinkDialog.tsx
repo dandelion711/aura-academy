@@ -110,6 +110,7 @@ export function StudentLoginLinkDialog({
     >
       <DialogTrigger asChild>
         <Button
+          type="button"
           variant="ghost"
           size="icon"
           className="h-11 w-11 rounded-xl"

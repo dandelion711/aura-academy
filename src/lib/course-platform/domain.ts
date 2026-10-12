@@ -2849,7 +2849,11 @@ export function execute(
     )
       refresh();
     applyOne(s, command, now, actor.id, true);
-    if (command.type === "course.create") creating.add(command.data.id ?? command.id);
+    if (command.type === "course.create") {
+      const courseId = command.data.id ?? command.id;
+      creating.add(courseId);
+      if (actor.role === "teacher") byId(s.courses, courseId).managerIds = [actor.id];
+    }
     if (/^(receipt\.|obligation\.invoice$|session\.outcome$)/.test(command.type)) reconcile(s, now);
     s.audit.push({ id: command.id, actor: actor.id, at: now, command: structuredClone(command) });
   }
