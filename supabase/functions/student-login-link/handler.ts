@@ -21,6 +21,7 @@ export type LoginLinkServices = {
     student: string,
     hash: string,
   ) => Promise<{ id: string; expires_at: string }>;
+  issueTeacher?: LoginLinkServices["issue"];
   inspect: (hash: string) => Promise<LinkResult>;
   consume: (hash: string) => Promise<LinkResult>;
   revoke: (actor: string, id: string) => Promise<boolean>;
@@ -65,17 +66,24 @@ export function createLoginLinkHandler(services: LoginLinkServices) {
       }
       if (!body || typeof body !== "object" || Array.isArray(body))
         return respond({ error: "invalid_request" }, 400);
-      if (body.action === "create" || body.action === "revoke") {
+      if (body.action === "create" || body.action === "createTeacher" || body.action === "revoke") {
         const authorization = request.headers.get("Authorization");
         const actor = authorization ? await services.authenticate(authorization) : null;
         if (!actor) return respond({ error: "authentication_required" }, 401);
-        const target = body.action === "create" ? body.studentId : body.id;
+        const target =
+          body.action === "create"
+            ? body.studentId
+            : body.action === "createTeacher"
+              ? body.teacherId
+              : body.id;
         if (typeof target !== "string" || !uuid.test(target))
           return respond({ error: "invalid_request" }, 400);
         if (body.action === "revoke")
           return respond({ revoked: await services.revoke(actor, target) });
         const token = newToken();
-        const link = await services.issue(actor, target, await hashToken(token));
+        const issue = body.action === "createTeacher" ? services.issueTeacher : services.issue;
+        if (!issue) return respond({ error: "temporarily_unavailable" }, 503);
+        const link = await issue(actor, target, await hashToken(token));
         return respond({ ...link, token }, 201);
       }
       if (body.action !== "inspect" && body.action !== "redeem")

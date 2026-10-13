@@ -32,6 +32,40 @@ select throws_ok($$select public.issue_student_login_link('aa110000-0000-4000-80
   '42501','admin_required','students cannot create login links');
 select throws_ok($$select public.issue_student_login_link('aa110000-0000-4000-8000-000000000001','aa110000-0000-4000-8000-000000000003',repeat('1',64))$$,
   '22023','student_unavailable','links cannot target teacher accounts');
+
+select throws_ok($$select public.issue_teacher_login_link('aa110000-0000-4000-8000-000000000003','aa110000-0000-4000-8000-000000000005',repeat('d',64))$$,
+  '42501','admin_required','teachers cannot issue links for other teachers');
+select throws_ok($$select public.issue_teacher_login_link('aa110000-0000-4000-8000-000000000002','aa110000-0000-4000-8000-000000000003',repeat('d',64))$$,
+  '42501','admin_required','students cannot issue teacher links');
+select throws_ok($$select public.issue_teacher_login_link('aa110000-0000-4000-8000-000000000001','aa110000-0000-4000-8000-000000000002',repeat('d',64))$$,
+  '22023','teacher_unavailable','teacher issuance cannot target a student');
+select throws_ok($$select public.issue_teacher_login_link('aa110000-0000-4000-8000-000000000001','aa110000-0000-4000-8000-000000000001',repeat('d',64))$$,
+  '22023','teacher_unavailable','teacher issuance cannot target an admin');
+select public.issue_teacher_login_link('aa110000-0000-4000-8000-000000000001','aa110000-0000-4000-8000-000000000003',repeat('d',64));
+select is(public.inspect_student_login_link(repeat('d',64))->>'display_name','Link Teacher','teacher credential shows the bound name');
+select is((select expires_at-created_at from private.student_login_links where token_hash=repeat('d',64)),interval '7 days','teacher link lasts seven days');
+select public.issue_teacher_login_link('aa110000-0000-4000-8000-000000000001','aa110000-0000-4000-8000-000000000003',repeat('e',64));
+select is(public.consume_student_login_link(repeat('d',64))->>'state','revoked','replacement invalidates previous teacher link');
+select is(public.consume_student_login_link(repeat('e',64))->>'student_id','aa110000-0000-4000-8000-000000000003','redemption returns the bound teacher');
+select is(public.consume_student_login_link(repeat('e',64))->>'state','used','teacher link cannot be replayed');
+select public.issue_teacher_login_link('aa110000-0000-4000-8000-000000000001','aa110000-0000-4000-8000-000000000003',repeat('f',64));
+select ok(not public.revoke_student_login_link('aa110000-0000-4000-8000-000000000003',(select id from private.student_login_links where token_hash=repeat('f',64))),'teacher cannot revoke admin-issued teacher credentials');
+select ok(public.revoke_student_login_link('aa110000-0000-4000-8000-000000000001',(select id from private.student_login_links where token_hash=repeat('f',64))),'admin can revoke teacher credential');
+select is(public.consume_student_login_link(repeat('f',64))->>'state','revoked','revoked teacher link cannot be redeemed');
+select public.issue_teacher_login_link('aa110000-0000-4000-8000-000000000001','aa110000-0000-4000-8000-000000000003',repeat('9',64));
+reset role;
+update public.profiles set role='student' where id='aa110000-0000-4000-8000-000000000003';
+set local role service_role;
+select is(public.consume_student_login_link(repeat('9',64))->>'state','unavailable','teacher credential cannot sign into a changed account role');
+reset role;
+update public.profiles set role='teacher',status='paused' where id='aa110000-0000-4000-8000-000000000003';
+set local role service_role;
+select is(public.consume_student_login_link(repeat('9',64))->>'state','unavailable','paused teacher cannot redeem a link');
+select throws_ok($$select public.issue_teacher_login_link('aa110000-0000-4000-8000-000000000001','aa110000-0000-4000-8000-000000000003',repeat('8',64))$$,
+  '22023','teacher_unavailable','paused teacher cannot receive a new link');
+reset role;
+update public.profiles set status='active' where id='aa110000-0000-4000-8000-000000000003';
+set local role service_role;
 select public.issue_student_login_link('aa110000-0000-4000-8000-000000000001','aa110000-0000-4000-8000-000000000002',repeat('1',64));
 select is((select expires_at-created_at from private.student_login_links where token_hash=repeat('1',64)),interval '7 days','new links last seven days');
 select is(public.inspect_student_login_link(repeat('1',64))->>'state','valid','a new token is valid');
@@ -82,5 +116,8 @@ reset role;
 select ok((select relrowsecurity from pg_class where oid='private.student_login_links'::regclass),'link records have RLS enabled');
 select ok(not exists(select 1 from pg_proc where oid in ('public.issue_student_login_link(uuid,uuid,text)'::regprocedure,'public.consume_student_login_link(text)'::regprocedure) and prosecdef),'link operations never use security definer');
 select ok(not has_function_privilege('authenticated','public.record_teacher_created_student(uuid,uuid)','EXECUTE'),'browser clients cannot claim account creation');
+select ok(not has_function_privilege('anon','public.issue_teacher_login_link(uuid,uuid,text)','EXECUTE'),'anonymous clients cannot issue teacher links');
+select ok(not has_function_privilege('authenticated','public.issue_teacher_login_link(uuid,uuid,text)','EXECUTE'),'authenticated clients cannot directly issue teacher links');
+select ok(not (select prosecdef from pg_proc where oid='public.issue_teacher_login_link(uuid,uuid,text)'::regprocedure),'teacher issuance uses invoker permissions');
 select finish();
 rollback;

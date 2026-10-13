@@ -39,7 +39,14 @@ const student = {
   billing_accounts: null,
   cohort_student_billing: [],
 };
-const profiles = [admin, student];
+const teacher = {
+  ...student,
+  id: "aa110000-0000-4000-8000-000000000003",
+  role: "teacher",
+  full_name: "Link Test Teacher",
+  email: "teacher@example.invalid",
+};
+const profiles = [admin, student, teacher];
 function sessionFor(profile) {
   const exp = Math.floor(Date.now() / 1000) + 3600;
   const user = {
@@ -83,6 +90,11 @@ const greetingMigration = readdirSync("supabase/migrations").find((name) =>
 );
 assert.ok(greetingMigration);
 await db.exec(readFileSync(`supabase/migrations/${greetingMigration}`, "utf8"));
+const teacherMigration = readdirSync("supabase/migrations").find((name) =>
+  name.endsWith("_admin_teacher_login_links.sql"),
+);
+assert.ok(teacherMigration);
+await db.exec(readFileSync(`supabase/migrations/${teacherMigration}`, "utf8"));
 for (const profile of profiles)
   await db.query("insert into profiles values($1,$2,$3,$4)", [
     profile.id,
@@ -113,6 +125,7 @@ const handler = createLoginLinkHandler({
     issued++;
     return rpc("issue_student_login_link", [actor, target, hash]);
   },
+  issueTeacher: (actor, target, hash) => rpc("issue_teacher_login_link", [actor, target, hash]),
   inspect: (hash) => rpc("inspect_student_login_link", [hash]),
   consume: (hash) => {
     redemptions++;
@@ -214,6 +227,58 @@ try {
   );
   const page = await adminContext.newPage();
   page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(`${origin}/portal?view=teachers`);
+  const teacherButton = page.getByRole("button", {
+    name: "Create sign-in link for Link Test Teacher",
+    exact: true,
+  });
+  await teacherButton.waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await teacherButton.scrollIntoViewIfNeeded();
+  const teacherBounds = await teacherButton.boundingBox();
+  assert.ok(
+    teacherBounds.height >= 44 &&
+      teacherBounds.x >= 0 &&
+      teacherBounds.x + teacherBounds.width <= 390,
+  );
+  await teacherButton.click();
+  const teacherDialog = page.getByRole("dialog");
+  await teacherDialog.getByRole("heading", { name: "Teacher sign-in link", exact: true }).waitFor();
+  await teacherDialog.getByRole("button", { name: "Create sign-in link", exact: true }).click();
+  const teacherField = teacherDialog.getByLabel("Sign-in link", { exact: true });
+  await teacherField.waitFor();
+  const teacherLink = await teacherField.inputValue();
+  await teacherDialog.getByRole("button", { name: "Copy sign-in link", exact: true }).click();
+  await teacherDialog
+    .getByText("Link copied. Send it privately to the teacher.", { exact: true })
+    .waitFor();
+  await page.screenshot({ path: `${output}/teacher-login-link-mobile.png`, fullPage: true });
+  await teacherDialog.getByRole("button", { name: "Create replacement link", exact: true }).click();
+  await page.waitForFunction(
+    (previous) => document.querySelector('input[id^="student-link-"]')?.value !== previous,
+    teacherLink,
+  );
+  assert.equal(
+    (
+      await rpc("inspect_student_login_link", [
+        await hashToken(new URL(teacherLink).hash.split("token=")[1]),
+      ])
+    ).state,
+    "revoked",
+  );
+  const teacherReplacement = await teacherField.inputValue();
+  await teacherDialog.getByRole("button", { name: "Revoke link", exact: true }).click();
+  await teacherField.waitFor({ state: "detached" });
+  assert.equal(
+    (
+      await rpc("consume_student_login_link", [
+        await hashToken(new URL(teacherReplacement).hash.split("token=")[1]),
+      ])
+    ).state,
+    "revoked",
+  );
+  await teacherDialog.getByRole("button", { name: "Close", exact: true }).click();
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`${origin}/portal?view=students`);
   const loginButton = page.getByRole("button", {
     name: "Create sign-in link for Link Test Student",
@@ -251,6 +316,16 @@ try {
   );
   await page.screenshot({ path: `${output}/admin-link.png`, fullPage: true });
   assert.equal(issued, 1);
+  if (process.env.AURA_LOGIN_LINK_ADMIN_ONLY === "1") {
+    assert.deepEqual(errors, []);
+    console.log(
+      "PASS: deployed admin student and teacher login-link workflows, mobile teacher dialog, copy, replacement and revocation (synthetic Auth and SQL fixture)",
+    );
+    await adminContext.close();
+    await browser.close();
+    await db.close();
+    process.exit(0);
+  }
 
   const phone = await browser.newContext({
     viewport: { width: 390, height: 844 },
@@ -899,7 +974,7 @@ try {
   await switching.goto(browserHandoffUrl(`${origin}/sign-in#token=${switchLink.token}`));
   await switching
     .getByText(
-      "You're signed in as Link Test Admin. Continuing will switch to the student account for this link.",
+      "You're signed in as Link Test Admin. Continuing will switch to the account for this link.",
       { exact: true },
     )
     .waitFor();
@@ -933,7 +1008,7 @@ try {
   await failedDestination.close();
   assert.deepEqual(errors, []);
   console.log(
-    "PASS: admin creation/copy/replacement/revocation, non-consuming browser guidance, blocked native handoff, persistent copy fallback, clipboard rejection, browser-destination sign-in/session restoration, real SQL redemption/replay/expiry, translations, reduced motion and mobile width",
+    "PASS: admin student/teacher creation/copy/replacement/revocation, non-consuming browser guidance, blocked native handoff, persistent copy fallback, clipboard rejection, browser-destination sign-in/session restoration, real SQL redemption/replay/expiry, translations, reduced motion and mobile width",
   );
   await anonymous.close();
   await adminContext.close();

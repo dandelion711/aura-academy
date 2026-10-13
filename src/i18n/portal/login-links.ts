@@ -1,4 +1,18 @@
 export const loginLinkEnglish = {
+  "Teacher sign-in link": "Teacher sign-in link",
+  "Creating a new link replaces this teacher's previous unused link. Their existing sign-ins stay active.":
+    "Creating a new link replaces this teacher's previous unused link. Their existing sign-ins stay active.",
+  "Anyone with this unused link can sign in as this teacher. Share it privately with them.":
+    "Anyone with this unused link can sign in as this teacher. Share it privately with them.",
+  "Link copied. Send it privately to the teacher.":
+    "Link copied. Send it privately to the teacher.",
+  "Sign-in links are available for active teachers only.":
+    "Sign-in links are available for active teachers only.",
+  "Continue to your portal.": "Continue to your portal.",
+  "Continue to your portal. We'll keep you signed in on this browser.":
+    "Continue to your portal. We'll keep you signed in on this browser.",
+  "You're signed in as {value0}. Continuing will switch to the account for this link.":
+    "You're signed in as {value0}. Continuing will switch to the account for this link.",
   "Open this page in your browser to keep your sign-in for next time.":
     "Open this page in your browser to keep your sign-in for next time.",
   "Open from {value0}": "Open from {value0}",
@@ -156,6 +170,20 @@ export const loginLinkEnglish = {
     "Unable to save your sign-in. Use your email and password or request a new link.",
 };
 export const loginLinkRussian: Record<keyof typeof loginLinkEnglish, string> = {
+  "Teacher sign-in link": "Ссылка для входа преподавателя",
+  "Creating a new link replaces this teacher's previous unused link. Their existing sign-ins stay active.":
+    "Новая ссылка заменит предыдущую неиспользованную ссылку преподавателя. Текущие сеансы входа сохранятся.",
+  "Anyone with this unused link can sign in as this teacher. Share it privately with them.":
+    "Любой, у кого есть эта неиспользованная ссылка, сможет войти как этот преподаватель. Передайте её лично.",
+  "Link copied. Send it privately to the teacher.":
+    "Ссылка скопирована. Передайте её преподавателю лично.",
+  "Sign-in links are available for active teachers only.":
+    "Ссылки для входа доступны только для активных преподавателей.",
+  "Continue to your portal.": "Перейдите в личный кабинет.",
+  "Continue to your portal. We'll keep you signed in on this browser.":
+    "Перейдите в личный кабинет. В этом браузере вход сохранится.",
+  "You're signed in as {value0}. Continuing will switch to the account for this link.":
+    "Вы вошли как {value0}. Продолжение переключит вас на аккаунт, которому принадлежит эта ссылка.",
   "Open this page in your browser to keep your sign-in for next time.":
     "Откройте эту страницу в браузере, чтобы сохранить вход для следующего раза.",
   "Open from {value0}": "Открыть из {value0}",

@@ -12,6 +12,7 @@ async function rpc(name: string, args: Record<string, unknown>) {
   const { data, error } = await admin.rpc(name, args);
   if (error) {
     if (error.message === "admin_required") throw new LinkFailure("admin_required", 403);
+    if (error.message === "teacher_unavailable") throw new LinkFailure("teacher_unavailable", 409);
     if (error.message === "student_unavailable") throw new LinkFailure("student_unavailable", 409);
     if (error.message === "issuance_rate_limited")
       throw new LinkFailure("issuance_rate_limited", 429);
@@ -28,6 +29,8 @@ Deno.serve(
     },
     issue: (actor, student, hash) =>
       rpc("issue_student_login_link", { p_actor: actor, p_student: student, p_hash: hash }),
+    issueTeacher: (actor, teacher, hash) =>
+      rpc("issue_teacher_login_link", { p_actor: actor, p_teacher: teacher, p_hash: hash }),
     inspect: (hash) => rpc("inspect_student_login_link", { p_hash: hash }),
     consume: (hash) => rpc("consume_student_login_link", { p_hash: hash }),
     revoke: (actor, id) => rpc("revoke_student_login_link", { p_actor: actor, p_id: id }),

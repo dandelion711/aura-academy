@@ -194,3 +194,49 @@ test("revocation requires authenticated admin and never returns a session", asyn
   });
   assert.equal(h.sessions(), 0);
 });
+
+const teacher = "aa110000-0000-4000-8000-000000000003";
+test("teacher creation validates authentication and target before issuing", async () => {
+  let calls = 0;
+  const api = setup({
+    issueTeacher: async (actor, target, hash) => {
+      calls++;
+      assert.equal(actor, admin);
+      assert.equal(target, teacher);
+      assert.match(hash, /^[a-f0-9]{64}$/);
+      return { id: teacher, expires_at: "2026-10-19T00:00:00Z" };
+    },
+  });
+  assert.equal((await api.request({ action: "createTeacher", teacherId: teacher })).status, 401);
+  assert.equal(
+    (await api.request({ action: "createTeacher", teacherId: "bad" }, "Bearer synthetic-admin"))
+      .status,
+    400,
+  );
+  assert.equal(calls, 0);
+  const response = await api.request(
+    { action: "createTeacher", teacherId: teacher },
+    "Bearer synthetic-admin",
+  );
+  assert.equal(response.status, 201);
+  assert.match((await response.json()).token, tokenPattern);
+  assert.equal(calls, 1);
+});
+test("teacher creation surfaces the database authorization and inactive target errors", async () => {
+  for (const [code, status] of [
+    ["admin_required", 403],
+    ["teacher_unavailable", 409],
+  ] as const) {
+    const api = setup({
+      issueTeacher: async () => {
+        throw new LinkFailure(code, status);
+      },
+    });
+    const response = await api.request(
+      { action: "createTeacher", teacherId: teacher },
+      "Bearer synthetic-admin",
+    );
+    assert.equal(response.status, status);
+    assert.equal((await response.json()).error, code);
+  }
+});

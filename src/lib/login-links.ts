@@ -12,6 +12,7 @@ export class LoginLinkError extends Error {
 const messages: Record<string, string> = {
   admin_required: "Only active administrators and authorized teachers can manage sign-in links.",
   authentication_required: "Sign in again to manage sign-in links.",
+  teacher_unavailable: "Sign-in links are available for active teachers only.",
   student_unavailable: "Sign-in links are available for active students only.",
   issuance_rate_limited: "Too many links were created. Try again later.",
 };
@@ -83,6 +84,10 @@ export async function createStudentLoginLink(studentId: string): Promise<Created
     expires_at: data.expires_at,
     url: studentSignInUrl(data.token),
   };
+}
+export async function createTeacherLoginLink(teacherId: string): Promise<CreatedLoginLink> {
+  const data = await adminRequest({ action: "createTeacher", teacherId });
+  return { id: data.id, expires_at: data.expires_at, url: studentSignInUrl(data.token) };
 }
 export async function revokeStudentLoginLink(id: string) {
   await adminRequest({ action: "revoke", id });

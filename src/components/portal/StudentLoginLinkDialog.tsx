@@ -14,6 +14,7 @@ import { useAuth } from "@/context/AuthProvider";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import {
   createStudentLoginLink,
+  createTeacherLoginLink,
   loginLinkErrorMessage,
   revokeStudentLoginLink,
   type CreatedLoginLink,
@@ -34,7 +35,14 @@ export function StudentLoginLinkDialog(props: Props) {
   );
 }
 
-function SignInLinkDialog({ student }: Props) {
+export function TeacherLoginLinkDialog({ teacher }: { teacher: Props["student"] }) {
+  return <SignInLinkDialog student={teacher} accountRole="teacher" />;
+}
+
+function SignInLinkDialog({
+  student,
+  accountRole = "student",
+}: Props & { accountRole?: "student" | "teacher" }) {
   const { tr, intlLocale } = usePortalI18n();
   const { demoMode } = useAuth();
   const [open, setOpen] = useState(false);
@@ -70,7 +78,9 @@ function SignInLinkDialog({ student }: Props) {
     setError("");
     setCopied(false);
     try {
-      const next = await createStudentLoginLink(student.id);
+      const next = await (
+        accountRole === "teacher" ? createTeacherLoginLink : createStudentLoginLink
+      )(student.id);
       if (request === revision.current) setLink(next);
     } catch (caught) {
       if (request === revision.current) setError(loginLinkErrorMessage(caught));
@@ -137,7 +147,9 @@ function SignInLinkDialog({ student }: Props) {
       <DialogContent closeLabel={tr("Close")} className="max-h-[85dvh] overflow-y-auto">
         <div ref={content}>
           <DialogHeader>
-            <DialogTitle>{tr("Student sign-in link")}</DialogTitle>
+            <DialogTitle>
+              {tr(accountRole === "teacher" ? "Teacher sign-in link" : "Student sign-in link")}
+            </DialogTitle>
             <DialogDescription>
               {tr("Give {value0} a simple way to sign in without entering a password.", {
                 value0: student.name,
@@ -155,7 +167,9 @@ function SignInLinkDialog({ student }: Props) {
           </div>
           <p className="mt-4 text-sm leading-6 text-slate-600">
             {tr(
-              "Creating a new link replaces this student's previous unused link. Their existing sign-ins stay active.",
+              accountRole === "teacher"
+                ? "Creating a new link replaces this teacher's previous unused link. Their existing sign-ins stay active."
+                : "Creating a new link replaces this student's previous unused link. Their existing sign-ins stay active.",
             )}
           </p>
           {demoMode && (
@@ -197,7 +211,9 @@ function SignInLinkDialog({ student }: Props) {
               >
                 <ShieldCheck className="mt-1 h-4 w-4 shrink-0" />
                 {tr(
-                  "Anyone with this unused link can sign in as this student. Share it privately with them.",
+                  accountRole === "teacher"
+                    ? "Anyone with this unused link can sign in as this teacher. Share it privately with them."
+                    : "Anyone with this unused link can sign in as this student. Share it privately with them.",
                 )}
               </p>
               <Button
@@ -211,7 +227,11 @@ function SignInLinkDialog({ student }: Props) {
               </Button>
               {copied && (
                 <p role="status" className="text-sm text-emerald-800">
-                  {tr("Link copied. Send it privately to the student.")}
+                  {tr(
+                    accountRole === "teacher"
+                      ? "Link copied. Send it privately to the teacher."
+                      : "Link copied. Send it privately to the student.",
+                  )}
                 </p>
               )}
             </div>

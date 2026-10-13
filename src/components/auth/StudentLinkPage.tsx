@@ -385,7 +385,7 @@ export function StudentLinkPage({ browserDestination = false }: { browserDestina
                   <p className="mt-4 text-base leading-7 text-slate-600">
                     {tr(
                       ready
-                        ? "Continue to your student portal."
+                        ? "Continue to your portal."
                         : state === "checking"
                           ? "Your link stays unused until you choose to sign in."
                           : state === "error"
@@ -400,7 +400,7 @@ export function StudentLinkPage({ browserDestination = false }: { browserDestina
               {ready && user && !busy && !showGuide && (
                 <p className="mt-5 rounded-xl border border-sky-100 bg-sky-50 p-4 text-sm leading-6 text-slate-700">
                   {tr(
-                    "You're signed in as {value0}. Continuing will switch to the student account for this link.",
+                    "You're signed in as {value0}. Continuing will switch to the account for this link.",
                     { value0: user.name },
                   )}
                 </p>

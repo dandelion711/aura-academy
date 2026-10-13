@@ -1,6 +1,8 @@
 # Student sign-in links
 
-Implemented 12 October 2026. Administrators open **People → Students**, choose the link icon beside an active student, then create and copy a sign-in link. Links last exactly **168 hours (7 days)** and allow one sign-in. Creating a replacement invalidates the previous unused link; the dialog can also revoke its displayed link. Existing sessions keep working.
+Implemented 12 October 2026. Administrators open **People → Students**, choose the link icon beside an active student, then create and copy a sign-in link. Administrators can also open **People → Teachers** and choose **Create sign-in link** on an active teacher’s card. Teacher links use the same create, copy, replace and revoke flow, and only active administrators may issue them.
+
+Links last exactly **168 hours (7 days)** and allow one sign-in. Creating a replacement invalidates the previous unused link; the dialog can also revoke its displayed link. Existing sessions keep working.
 
 The student opens `/sign-in#token=…`, chooses a browser, then confirms **Sign in as [profile name]** (or **Sign in** when no name is available). Merely opening, previewing, checking, displaying the name, or copying the link does not consume it. Expired, used, revoked/replaced, invalid and unavailable-account states have distinct messages. Every terminal state offers an administrator/new-link explanation and the normal email/password sign-in. A browser already signed in shows an explicit account-switch explanation with the target student's name on the sign-in action.
 
@@ -51,7 +53,7 @@ Applied to the configured **Aura University** Supabase project (`vwazzlonsewdakx
 - Edge Function `student-login-link`, version 2. Gateway JWT verification is disabled because inspection/redemption authenticate through the token; administrative actions perform their own verified-user and database-role checks.
 - No new secrets or email-provider configuration are needed. The function uses the existing Supabase URL, public key and server-only privileged key.
 
-The frontend source and generated route tree are ready for the next website deployment. The website release has not been published by this change.
+The frontend was published to the existing Cloudflare Worker on 13 October 2026, version `4e237d82-287e-43c8-a29d-116bf541a436`, and is live at `https://aura-academy.uk`. The release was built from the committed baseline plus this feature, excluding unrelated workspace changes.
 
 ## Verification
 
@@ -63,3 +65,7 @@ The frontend source and generated route tree are ready for the next website depl
 - Live endpoint checks passed: GET rejected without consumption, unknown-token inspection returns `invalid`, unauthenticated issuance is rejected. Hosted RLS and RPC privileges were verified.
 
 Browser checks require Vite on port 8080 and Playwright. Set `AURA_PLAYWRIGHT_PATH` if using a shared package; `AURA_TEST_URL`, `AURA_CHROME_PATH` and `AURA_TEST_OUTPUT` are optional. Screenshots are written to `/tmp/aura-student-login-links` by default. Synthetic Auth tests do not validate a real hosted session exchange or real device browser handoff.
+
+Teacher support was deployed on 13 October 2026 with migration `20261013101558_admin_teacher_login_links.sql` and `student-login-link` Edge Function version 3. The shared sign-in page routes authenticated users to their own role’s portal. Local verification passed 41 authentication/handler tests, 52 SQL assertions, TypeScript, production build, and the browser login-link suite including teacher creation/copy/replacement/revocation.
+
+Production verification: the active Cloudflare version matches the release, and the live staff/shared bundles match the isolated build byte for byte. Login, portal, sign-in, browser destination and service-worker routes returned 200. `AURA_LOGIN_LINK_ADMIN_ONLY=1` passed against the deployed site for student and teacher admin controls, copying, replacement and revocation with synthetic Auth and isolated SQL fixtures. Hosted rollback fixtures separately passed the teacher-link lifecycle, and no test accounts remain. Security advisor categories/counts are unchanged from the pre-rollout baseline. The full local browser regression suite passed; the broader live run timed out during mobile browser-handoff navigation, so that live handoff scenario is not claimed as verified by this release.

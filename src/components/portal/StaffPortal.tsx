@@ -26,7 +26,7 @@ import {
 } from "@/lib/course-platform/attendance-save-queue";
 import { CoursePlatform } from "./CoursePlatform";
 import { TeacherCohorts } from "./TeacherCohorts";
-import { StudentLoginLinkDialog } from "./StudentLoginLinkDialog";
+import { StudentLoginLinkDialog, TeacherLoginLinkDialog } from "./StudentLoginLinkDialog";
 import { CohortSetup } from "./CohortSetup";
 import { emptyState, execute, preview } from "@/lib/course-platform/domain";
 import { browserTimezone } from "@/lib/course-platform/timezones";
@@ -1272,6 +1272,9 @@ function TeachersView({
                       {tr("No subject assignments yet")}
                     </p>
                   )}
+                </div>
+                <div className="mt-4">
+                  <TeacherLoginLinkDialog teacher={teacher} />
                 </div>
                 <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4">
                   <span className="text-xs text-slate-500">
@@ -2586,7 +2589,7 @@ export function StaffPortal() {
         onEdit={editStudent}
         onDelete={deleteStudent}
       />
-    ) : active === "teachers" ? (
+    ) : active === "teachers" && role === "admin" ? (
       <TeachersView
         teachers={teachers}
         classes={classes}
