@@ -432,3 +432,12 @@ on-device check using the button above.
 ## CIS browser compatibility (October 13, 2026)
 
 See [the verified market and compatibility review](./pwa-cis-android-compatibility-2026-10-13.md) and [saved September market data](./pwa-cis-market-snapshot-2026-09.json). Yandex Browser/app and Mi Browser have dedicated Android guides; desktop Yandex uses its side-panel guide. Huawei Browser recommends a bookmark in the signed-in browser and does not receive Aura’s automatic/native install invitation, because Quick App session transfer has not been established. Shared-storage login and expired-token rotation are tested with the real Auth SDK; physical OEM installation remains a device check.
+
+## Verify the website handoff release
+
+Run `npm run verify:pwa:deployment -- https://aura-academy.uk` after a website
+release. It checks both the same-origin cookie route and the browser entry bundle,
+plus Auth rejection and cross-origin protection, without account credentials.
+A backend-only release cannot preserve Safari login after Add to Dock. See the
+[October 14 macOS failure diagnosis](./pwa-macos-login-transfer-failure-2026-10-14.md)
+for the confirmed outdated-live-release failure and fresh-install retest steps.

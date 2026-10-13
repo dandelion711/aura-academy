@@ -42,7 +42,8 @@
     "test:pwa:push": "node --test scripts/test-web-push-client.mjs",
     "test:pwa:auth": "node --experimental-strip-types --test src/lib/in-app-browser.test.ts src/lib/pwa-install.test.ts src/lib/pwa-android.test.ts src/lib/auth-session.test.ts src/lib/pwa-handoff.test.ts supabase/functions/pwa-session-handoff/handler.test.ts && node scripts/test-database.mjs supabase/tests/pwa_session_handoffs_test.sql && node --experimental-strip-types scripts/test-auth-restoration.mjs",
     "test:teacher-cohorts": "node --experimental-strip-types --test src/lib/course-platform/teacher-access.test.ts scripts/test-teacher-cohorts-edge.mjs scripts/test-teacher-student-accounts.mjs && node --experimental-strip-types scripts/test-teacher-cohorts-database.mjs",
-    "test:teacher-cohorts:browser": "node --experimental-strip-types scripts/test-teacher-cohorts-browser.mjs"
+    "test:teacher-cohorts:browser": "node --experimental-strip-types scripts/test-teacher-cohorts-browser.mjs",
+    "verify:pwa:deployment": "node scripts/verify-pwa-handoff-deployment.mjs"
   },
   "dependencies": {
     "@cloudflare/vite-plugin": "^1.25.5",
