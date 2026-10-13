@@ -460,6 +460,99 @@ export function TeacherCohorts({
             <ArrowLeft size={16} />
             {tr("Back to cohorts")}
           </button>
+          <section className={panel}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="flex items-center gap-2 font-semibold">
+                <Users size={19} />
+                {tr("Students")} · {enrollments.length}
+              </h2>
+              {canManage && cohort.status !== "archived" && (
+                <button
+                  className={secondary}
+                  onClick={() =>
+                    openEditor({
+                      kind: "enroll",
+                      values: { studentId: "", from: today > cohort.start ? today : cohort.start },
+                    })
+                  }
+                >
+                  <Plus size={16} />
+                  {tr("Add student")}
+                </button>
+              )}
+            </div>
+            {enrollments.map((e) => (
+              <div
+                key={e.id}
+                className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4"
+              >
+                <div>
+                  <p className="text-sm font-medium">{name(e.studentId)}</p>
+                  {state?.events
+                    .filter((payment) =>
+                      payment.legs.some(
+                        (leg) => leg.courseId === cohort.id && leg.studentId === e.studentId,
+                      ),
+                    )
+                    .map((payment) => (
+                      <p key={payment.id} className="mt-1 text-sm text-slate-600">
+                        {tr("Payment recorded")}: {setupPrice(payment.amount, payment.currency)} ·{" "}
+                        {date(payment.date)} · {payment.reference}
+                      </p>
+                    ))}
+                  <p className="mt-1 text-sm text-slate-600">
+                    {tr("Joining date")}: {date(e.from)}
+                    {e.until ? ` · ${tr("Leaving date")}: ${date(e.until)}` : ""}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+                  {state && teacherCanRecordPayment(state, user.id, cohort.id) && (
+                    <button
+                      className={secondary}
+                      onClick={() =>
+                        openEditor({
+                          kind: "payment",
+                          values: {
+                            studentId: e.studentId,
+                            amount: "",
+                            currency: "AED",
+                            date: today,
+                            reference: "",
+                          },
+                        })
+                      }
+                    >
+                      {tr("Record payment")}
+                    </button>
+                  )}
+                  {canManage && (
+                    <StudentLoginLinkDialog
+                      student={{ id: e.studentId, name: name(e.studentId), status: "active" }}
+                    />
+                  )}
+                  {canManage && cohort.status !== "archived" && (
+                    <button
+                      className={portalDestructiveAction}
+                      onClick={() =>
+                        openEditor({
+                          kind: "end",
+                          enrollmentId: e.id,
+                          values: { until: addDays(today > e.from ? today : e.from, 1) },
+                        })
+                      }
+                    >
+                      {tr("End enrollment")}
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+            {!enrollments.length && (
+              <p className="mt-4 text-sm text-slate-600">
+                {tr("No students yet. Add an existing student to get started.")}
+              </p>
+            )}
+          </section>
           <section aria-label={tr("Cohort details")} className={panel}>
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
@@ -612,99 +705,6 @@ export function TeacherCohorts({
             {!plans.length && (
               <p className="mt-4 text-sm text-slate-600">
                 {tr("No timetables yet. Add your first recurring lesson.")}
-              </p>
-            )}
-          </section>
-          <section className={panel}>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="flex items-center gap-2 font-semibold">
-                <Users size={19} />
-                {tr("Students")} · {enrollments.length}
-              </h2>
-              {canManage && cohort.status !== "archived" && (
-                <button
-                  className={secondary}
-                  onClick={() =>
-                    openEditor({
-                      kind: "enroll",
-                      values: { studentId: "", from: today > cohort.start ? today : cohort.start },
-                    })
-                  }
-                >
-                  <Plus size={16} />
-                  {tr("Add student")}
-                </button>
-              )}
-            </div>
-            {enrollments.map((e) => (
-              <div
-                key={e.id}
-                className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4"
-              >
-                <div>
-                  <p className="text-sm font-medium">{name(e.studentId)}</p>
-                  {state?.events
-                    .filter((payment) =>
-                      payment.legs.some(
-                        (leg) => leg.courseId === cohort.id && leg.studentId === e.studentId,
-                      ),
-                    )
-                    .map((payment) => (
-                      <p key={payment.id} className="mt-1 text-sm text-slate-600">
-                        {tr("Payment recorded")}: {setupPrice(payment.amount, payment.currency)} ·{" "}
-                        {date(payment.date)} · {payment.reference}
-                      </p>
-                    ))}
-                  <p className="mt-1 text-sm text-slate-600">
-                    {tr("Joining date")}: {date(e.from)}
-                    {e.until ? ` · ${tr("Leaving date")}: ${date(e.until)}` : ""}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-                  {state && teacherCanRecordPayment(state, user.id, cohort.id) && (
-                    <button
-                      className={secondary}
-                      onClick={() =>
-                        openEditor({
-                          kind: "payment",
-                          values: {
-                            studentId: e.studentId,
-                            amount: "",
-                            currency: "AED",
-                            date: today,
-                            reference: "",
-                          },
-                        })
-                      }
-                    >
-                      {tr("Record payment")}
-                    </button>
-                  )}
-                  {canManage && (
-                    <StudentLoginLinkDialog
-                      student={{ id: e.studentId, name: name(e.studentId), status: "active" }}
-                    />
-                  )}
-                  {canManage && cohort.status !== "archived" && (
-                    <button
-                      className={portalDestructiveAction}
-                      onClick={() =>
-                        openEditor({
-                          kind: "end",
-                          enrollmentId: e.id,
-                          values: { until: addDays(today > e.from ? today : e.from, 1) },
-                        })
-                      }
-                    >
-                      {tr("End enrollment")}
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-            {!enrollments.length && (
-              <p className="mt-4 text-sm text-slate-600">
-                {tr("No students yet. Add an existing student to get started.")}
               </p>
             )}
           </section>
