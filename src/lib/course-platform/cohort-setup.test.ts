@@ -504,3 +504,49 @@ test("guided setup rejects timetable timezone overrides", () => {
   draft.timetables[0].timezone = "Asia/Dubai";
   assert.throws(() => buildCohortSetupCommands(draft, now), /cohort timezone/i);
 });
+
+test("admin and teacher setup persist every combination of scoring choices without altering billing", () => {
+  for (const role of ["admin", "teacher"])
+    for (let mask = 0; mask < 16; mask++) {
+      const draft = fixture();
+      draft.learningFeatures = {
+        classwork: !!(mask & 1),
+        homework: !!(mask & 2),
+        attendance: !!(mask & 4),
+        exams: !!(mask & 8),
+      };
+      const teacherId = role === "teacher" ? "teacher" : undefined;
+      const commands = buildCohortSetupCommands(draft, now, teacherId);
+      const actor = { id: role, role, active: true };
+      const reviewed = preview(emptyState(), commands, actor, now);
+      const saved = execute(emptyState(), commands, actor, now, 0);
+      assert.deepEqual(saved.courses[0].learningFeatures, draft.learningFeatures);
+      assert.deepEqual(
+        JSON.parse(JSON.stringify(saved)).courses[0].learningFeatures,
+        draft.learningFeatures,
+      );
+      assert.deepEqual(saved, reviewed.next);
+      assert.equal(saved.sessions.length, 5);
+      assert.equal(saved.events[0].amount, 15000);
+      const replayed = execute(saved, commands, actor, now, 1);
+      assert.equal(replayed.courses.length, 1);
+      assert.deepEqual(replayed.courses[0].learningFeatures, draft.learningFeatures);
+    }
+});
+
+test("malformed cohort scoring choices cannot enter creation state", () => {
+  for (const invalid of [
+    null,
+    [],
+    {},
+    { attendance: true },
+    { classwork: true, homework: true, attendance: true, exams: "false" },
+  ]) {
+    const commands = buildCohortSetupCommands(fixture(), now);
+    commands[0].data.learningFeatures = invalid;
+    assert.throws(
+      () => execute(emptyState(), commands, actor, now, 0),
+      /valid cohort scoring options/,
+    );
+  }
+});

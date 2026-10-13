@@ -121,6 +121,38 @@ online HTTP error preserves its status instead of masquerading as offline mode.
 
 ## Long-lived installed sessions
 
+### Authentication during installation
+
+On supported Apple installations, Aura prepares a first-party HttpOnly cookie
+before offering installation and verifies that the browser saved it. The installed
+app exchanges the copied credential at `/api/pwa-handoff` for a separate Supabase
+session before declaring the account signed out. It does not redeem the original
+one-time sign-in link again or share a rotating refresh-token chain with Safari.
+The installation credential expires after 24 hours; that is separate from the
+installed session lifetime. A lost response can recover the same session through
+a client-bound, encrypted receipt for 15 minutes. Normal browser windows and
+already authenticated installed windows keep their current session.
+
+The same-origin server route uses the configured Supabase URL/publishable key;
+no additional privileged secret is needed in Cloudflare or Yandex. Its backend is
+the deployed `pwa-session-handoff` function and the two `pwa_*handoff*` migrations.
+POST/origin checks and `Cache-Control: no-store` protect cookie exchanges. The
+service worker already bypasses non-GET requests; credentials never enter its cache.
+
+For deployment, publish the frontend/server build together so the route and client
+are present on the same HTTPS origin. The Supabase migrations and function are
+already deployed. `npm run test:pwa:auth` checks auth/cookie behavior, database
+authorization and claims, and real-SDK recovery after an outage and cooldown.
+Validate native Safari Home Screen/Dock copying on supported devices before
+promising seamless installation. Empty pre-existing installations, older browsers
+without cookie copying, and accounts with verified MFA need an initial sign-in.
+
+Startup now keeps a recoverable screen if token refresh is temporarily unavailable
+instead of navigating to the login form. Reconnection and a bounded delayed retry
+recover the saved session; missing/revoked credentials still require sign-in.
+
+### Persistence after installation
+
 Supabase Auth already persists its rotating refresh token in localStorage, with
 `persistSession` and `autoRefreshToken` enabled. It imposes no client-side lifetime
 limit. Returning to a visible app, restoring a page, or reconnecting checks the
@@ -396,3 +428,7 @@ from Supabase. The hosted test function rejects anonymous requests with HTTP 401
 39 database assertions and five isolated delayed-sender tests verify the permission,
 ownership, throttling and cancellation boundaries. Physical OS display remains an
 on-device check using the button above.
+
+## CIS browser compatibility (October 13, 2026)
+
+See [the verified market and compatibility review](./pwa-cis-android-compatibility-2026-10-13.md) and [saved September market data](./pwa-cis-market-snapshot-2026-09.json). Yandex Browser/app and Mi Browser have dedicated Android guides; desktop Yandex uses its side-panel guide. Huawei Browser recommends a bookmark in the signed-in browser and does not receive Aura’s automatic/native install invitation, because Quick App session transfer has not been established. Shared-storage login and expired-token rotation are tested with the real Auth SDK; physical OEM installation remains a device check.

@@ -14,6 +14,61 @@ const student: PortalUser = {
 const session = (id = student.id, token = id) => ({ user: { id }, access_token: token }) as Session;
 const unavailable = () => new ProfileLoadError("Temporary profile failure", true);
 const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+test("an unavailable initial refresh stays recoverable and a reconnect restores the account", async () => {
+  let unavailable = true;
+  const h = setup({
+    restore: async () => {
+      if (unavailable) throw new Error("Temporary Auth failure");
+      return session();
+    },
+  });
+  h.auth.handleEvent("INITIAL_SESSION", null);
+  assert.equal(h.state().loading, true, "the null event alone does not declare a logout");
+  await h.auth.restore();
+  assert.equal(h.state().user, null);
+  assert.equal(h.state().canRetry, true);
+  unavailable = false;
+  await h.auth.retry();
+  assert.equal(h.state().user, student);
+  assert.equal(h.state().canRetry, false);
+  assert.equal(h.passwordCalls(), 0);
+});
+
+test("genuinely missing credentials finish restoration signed out", async () => {
+  const h = setup({ restore: async () => null });
+  await h.auth.restore();
+  assert.deepEqual(h.state(), { user: null, loading: false, error: null, canRetry: false });
+});
+
+test("late restoration and failure cannot undo logout, preview, or another login", async () => {
+  for (const action of ["logout", "preview", "login"] as const) {
+    const pending = deferred<Session | null>();
+    const h = setup({ restore: () => pending.promise });
+    const restoring = h.auth.restore();
+    if (action === "logout") h.auth.handleEvent("SIGNED_OUT", null);
+    if (action === "preview") h.auth.clear(student);
+    if (action === "login") await h.auth.signIn("test@example.invalid", "password");
+    pending.reject(new Error("Late failure"));
+    await restoring;
+    assert.equal(h.state().user, action === "logout" ? null : student);
+    assert.equal(h.state().canRetry, false);
+  }
+});
+
+test("remount starts new restoration even while a disposed read is pending", async () => {
+  const old = deferred<Session | null>();
+  let calls = 0;
+  const h = setup({ restore: () => (++calls === 1 ? old.promise : Promise.resolve(session())) });
+  const prior = h.auth.restore();
+  h.auth.dispose();
+  h.auth.activate(null);
+  await h.auth.restore();
+  old.resolve(null);
+  await prior;
+  assert.equal(h.state().user, student);
+  assert.equal(calls, 2);
+});
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (error: Error) => void;

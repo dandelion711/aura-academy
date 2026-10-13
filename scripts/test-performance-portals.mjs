@@ -570,9 +570,7 @@ try {
       await page.getByText("Evaluation withdrawn", { exact: false }).waitFor();
       assert.equal(await page.getByText("10%", { exact: true }).count(), 0);
       await page
-        .getByText(
-          "Overall performance appears when attendance, homework, and a published classwork score are available.",
-        )
+        .getByText("Overall performance appears when every enabled score is available.")
         .waitFor();
       await page.getByRole("button", { name: /performance report/ }).click();
       await page
@@ -649,6 +647,44 @@ try {
       );
       await page.getByText("0%", { exact: true }).waitFor();
       assert.equal(await page.getByRole("dialog").count(), 0);
+
+      // Creation choices hide scoring widgets without removing attendance or homework activities.
+      state.courses[0].learningFeatures = {
+        classwork: false,
+        homework: true,
+        attendance: true,
+        exams: false,
+      };
+      await page.goto(`${origin}/portal?view=performance&cohort=${id(courseId)}`);
+      await page.getByText("100%", { exact: true }).first().waitFor();
+      assert.equal(await page.getByText("Classwork", { exact: true }).count(), 0);
+      assert.equal(await page.getByText("Exam results", { exact: true }).count(), 0);
+      assert.equal(await page.getByRole("button", { name: /performance report/ }).count(), 0);
+      await page.screenshot({
+        path: `${output}/disabled-classwork-exams-mobile.png`,
+        fullPage: true,
+      });
+      state.courses[0].learningFeatures = {
+        classwork: false,
+        homework: false,
+        attendance: false,
+        exams: false,
+      };
+      await page.reload();
+      await page
+        .getByText("Performance scores are disabled for this cohort.", { exact: true })
+        .waitFor();
+      assert.equal(await page.getByText("100%", { exact: true }).count(), 0);
+      await page.goto(`${origin}/portal?view=attendance`);
+      await page.getByText("Attendance calendar", { exact: true }).waitFor();
+      await page.goto(`${origin}/portal?view=assignments`);
+      await page.getByRole("heading", { name: "Homework history", exact: true }).waitFor();
+      state.courses[0].learningFeatures = {
+        classwork: true,
+        homework: true,
+        attendance: true,
+        exams: true,
+      };
     } else {
       await page
         .getByRole("heading", { name: "Monthly evaluations", exact: true })

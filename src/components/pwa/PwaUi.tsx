@@ -6,7 +6,7 @@ import { useAuth } from "@/context/AuthProvider";
 import { useI18n } from "@/i18n/I18nProvider";
 import { translatePortal } from "@/i18n/portal-messages";
 import { disablePush, enablePush, pushPublicKey } from "@/lib/web-push";
-import { installGuide } from "@/lib/pwa-install";
+import { canOfferInstallation, installGuide } from "@/lib/pwa-install";
 import { applicationServerKey } from "@/lib/pwa";
 import type { PortalLocation } from "@/lib/notifications";
 import { Button } from "@/components/ui/button";
@@ -74,8 +74,7 @@ export function PwaUi() {
     typeof navigator === "undefined"
       ? "unsupported"
       : installGuide(navigator.userAgent, navigator.platform, navigator.maxTouchPoints);
-  const canOfferInstall =
-    pwa.canInstall || (installationGuide !== "unsupported" && installationGuide !== "in-app");
+  const canOfferInstall = canOfferInstallation(installationGuide, pwa.canInstall);
   const notificationStatus = !pwa.secureContext
     ? "Notifications need a secure HTTPS address. Open Aura over HTTPS; a local network HTTP address cannot receive push notifications."
     : needsAppleInstall
@@ -157,6 +156,7 @@ export function PwaUi() {
         pwa.online &&
         pwa.secureContext &&
         canOfferInstall &&
+        pwa.installationReady &&
         user &&
         !demoMode &&
         !pwa.settingsOpen &&

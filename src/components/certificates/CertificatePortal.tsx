@@ -29,6 +29,8 @@ import {
 } from "@/components/ui/dialog";
 import {
   components,
+  enabledComponents,
+  effectiveWeights,
   labels,
   defaultWeights,
   finalScore,
@@ -163,8 +165,11 @@ export function CertificatePortal() {
   const completed =
     data?.assessments.filter(
       (a) =>
-        finalScore(a, data.grading.find((g) => g.class_id === a.class_id) ?? defaultWeights) !==
-          null &&
+        finalScore(
+          a,
+          data.grading.find((g) => g.class_id === a.class_id) ?? defaultWeights,
+          data.courses.find((c) => c.id === a.class_id)?.learning_features,
+        ) !== null &&
         data.enrollments.some((e) => e.class_id === a.class_id && e.student_id === a.student_id),
     ).length ?? 0;
   const verification = (
@@ -475,9 +480,13 @@ export function CertificatePortal() {
                         a = data.assessments.find(
                           (a) => a.class_id === e.class_id && a.student_id === e.student_id,
                         ),
-                        w = data.grading.find((w) => w.class_id === e.class_id) ?? defaultWeights,
-                        score = finalScore(a, w),
-                        count = components.filter((k) => a?.[`${k}_score`] != null).length;
+                        w = effectiveWeights(
+                          data.grading.find((w) => w.class_id === e.class_id) ?? defaultWeights,
+                          c?.learning_features,
+                        ),
+                        enabled = enabledComponents(c?.learning_features),
+                        score = finalScore(a, w, c?.learning_features),
+                        count = enabled.filter((k) => a?.[`${k}_score`] != null).length;
                       return (
                         <article
                           key={`${e.class_id}:${e.student_id}`}
@@ -502,30 +511,48 @@ export function CertificatePortal() {
                             <span
                               className={`whitespace-nowrap rounded-full px-3 py-1 text-xs ${score === null ? "bg-sky-50 text-sky-700" : "bg-emerald-50 text-emerald-700"}`}
                             >
-                              {score === null ? tr("In progress") : tr("Graded")}
+                              {!enabled.length
+                                ? tr("Ungraded")
+                                : score === null
+                                  ? tr("In progress")
+                                  : tr("Graded")}
                             </span>
                           </div>
-                          <div className="my-6 flex flex-wrap items-end justify-between gap-3">
-                            <div>
-                              <p className="text-xs text-slate-500">{tr("Final course score")}</p>
-                              <p className="mt-1 whitespace-nowrap font-serif text-4xl">
-                                {score ?? "—"}
-                                <span className="text-lg text-slate-400"> / 100</span>
+                          {!enabled.length && (
+                            <p className="my-6 text-sm text-slate-500">
+                              {tr(
+                                "Scores and exams are disabled for this cohort. Certificates can be issued without grades.",
+                              )}
+                            </p>
+                          )}
+                          {!!enabled.length && (
+                            <div className="my-6 flex flex-wrap items-end justify-between gap-3">
+                              <div>
+                                <p className="text-xs text-slate-500">{tr("Final course score")}</p>
+                                <p className="mt-1 whitespace-nowrap font-serif text-4xl">
+                                  {score ?? "—"}
+                                  <span className="text-lg text-slate-400"> / 100</span>
+                                </p>
+                              </div>
+                              <p className="text-xs text-slate-500">
+                                {tr("{value0} of {value1} components graded", {
+                                  value0: count,
+                                  value1: enabled.length,
+                                })}
                               </p>
                             </div>
-                            <p className="text-xs text-slate-500">
-                              {tr("{value0} of 3 components graded", { value0: count })}
-                            </p>
-                          </div>
+                          )}
                           <div className="mb-5 h-1.5 rounded-full bg-slate-100">
                             <div
                               data-motion-progress
                               className="h-full rounded-full bg-sky-700"
-                              style={{ width: `${(count / 3) * 100}%` }}
+                              style={{
+                                width: `${enabled.length ? (count / enabled.length) * 100 : 0}%`,
+                              }}
                             />
                           </div>
                           <div className="space-y-3">
-                            {components.map((k) => {
+                            {enabled.map((k) => {
                               const locked =
                                 !staff && k !== "performance" && evaluationLocked(a, k);
                               const available =

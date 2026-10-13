@@ -4,6 +4,7 @@ import { useI18n } from "@/i18n/I18nProvider";
 import { isAppleMobile, notificationPath } from "@/lib/pwa";
 import {
   createInstallController,
+  installGuide,
   type InstallNavigator,
   type InstallResult,
 } from "@/lib/pwa-install";
@@ -31,11 +32,14 @@ type PwaContextValue = {
   pushEnabled: boolean;
   pushConfigurationLoaded: boolean;
   refreshPush: () => void;
+  installationReady: boolean;
+  installationError: string | null;
+  retryInstallationPreparation: () => void;
 };
 const Context = createContext<PwaContextValue | null>(null);
 
 export function PwaProvider({ children }: { children: ReactNode }) {
-  const { user, demoMode, loading } = useAuth();
+  const { user, demoMode, loading, preparePwaInstallation } = useAuth();
   const { locale } = useI18n();
   const userId = user?.id;
   const [online, setOnline] = useState(true);
@@ -57,6 +61,86 @@ export function PwaProvider({ children }: { children: ReactNode }) {
   const acceptedUpdate = useRef(false);
   const installedMode = useRef(false);
   const installationConfirmed = useRef(false);
+  const [requiresHandoff, setRequiresHandoff] = useState(false);
+  const [handoffState, setHandoffState] = useState<{
+    userId: string;
+    ready: boolean;
+    error: string | null;
+  } | null>(null);
+  const [preparationVersion, setPreparationVersion] = useState(0);
+  const installationReady =
+    !requiresHandoff ||
+    !userId ||
+    demoMode ||
+    Boolean(handoffState?.userId === userId && handoffState.ready);
+  const installationError = handoffState?.userId === userId ? (handoffState?.error ?? null) : null;
+
+  useEffect(() => {
+    const guide = installGuide(navigator.userAgent, navigator.platform, navigator.maxTouchPoints);
+    setRequiresHandoff(guide === "ios" || guide === "ios-browser" || guide === "mac-safari");
+  }, []);
+
+  useEffect(() => {
+    if (!requiresHandoff || installed || !userId || demoMode || loading || !secureContext) return;
+    let disposed = false;
+    let preparing = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const prepare = async () => {
+      if (preparing || disposed) return;
+      preparing = true;
+      clearTimeout(timer);
+      setHandoffState({ userId, ready: false, error: null });
+      if (!online) {
+        preparing = false;
+        return;
+      }
+      try {
+        const expires = await preparePwaInstallation();
+        if (disposed) return;
+        setHandoffState({ userId, ready: true, error: null });
+        // Renew before the cookie expires, including if the user leaves settings open.
+        timer = setTimeout(
+          () => void prepare(),
+          Math.max(1000, Date.parse(expires) - Date.now() - 4 * 60 * 1000),
+        );
+      } catch (error) {
+        if (!disposed)
+          setHandoffState({
+            userId,
+            ready: false,
+            error:
+              error instanceof Error
+                ? error.message
+                : "Your sign-in could not be prepared for installation. Try again.",
+          });
+      } finally {
+        preparing = false;
+      }
+    };
+    const resume = () => {
+      if (document.visibilityState === "visible") void prepare();
+    };
+    void prepare();
+    window.addEventListener("pageshow", resume);
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      disposed = true;
+      clearTimeout(timer);
+      window.removeEventListener("pageshow", resume);
+      document.removeEventListener("visibilitychange", resume);
+    };
+  }, [
+    requiresHandoff,
+    installed,
+    userId,
+    demoMode,
+    loading,
+    secureContext,
+    online,
+    preparePwaInstallation,
+    preparationVersion,
+    settingsOpen,
+  ]);
 
   useEffect(() => {
     if (!online || configuredPushKey) return;
@@ -306,8 +390,13 @@ export function PwaProvider({ children }: { children: ReactNode }) {
           );
           setPushVersion((value) => value + 1);
         },
+        installationReady,
+        installationError,
+        retryInstallationPreparation: () => setPreparationVersion((value) => value + 1),
         install: async () => {
           if (!window.isSecureContext || !navigator.onLine) return "unavailable";
+          if (!installationReady)
+            throw new Error("Your sign-in is still being prepared for installation.");
           const result = (await installer.current?.install()) ?? "unavailable";
           if (result === "accepted") {
             setSettingsOpen(false);

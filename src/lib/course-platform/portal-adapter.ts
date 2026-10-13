@@ -32,6 +32,7 @@ export function portalClasses(snapshot: CoursePortalSnapshot): ClassRecord[] {
     return {
       id: portalId(snapshot, c.id),
       engineId: c.id,
+      learningFeatures: c.learningFeatures,
       hasSchedulePlan: sessions.length > 0,
       nextLessonAt: next?.startsAt,
       name: c.name,

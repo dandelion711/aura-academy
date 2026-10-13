@@ -1,3 +1,8 @@
+import { useAuth } from "@/context/AuthProvider";
+import { canUseSupabase } from "@/lib/supabase";
+import { useCohortSetupSave } from "@/hooks/use-cohort-setup-save";
+import { setupSnapshot, type SavedSetupDraft } from "@/lib/course-platform/setup-draft";
+import { listSetupDrafts, discardSetupDraft } from "@/lib/course-platform/setup-draft-api";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { formatDisplayDate } from "@/lib/date-time";
 import { discountFromPrices } from "@/lib/billing";
@@ -63,6 +68,10 @@ import {
 import { TimezoneSelect } from "./TimezoneSelect";
 import { CurrencySelect } from "./CurrencySelect";
 import { courseLanguages, courseLanguageName } from "@/lib/course-platform/languages";
+import {
+  learningFeatureKeys,
+  learningFeatureLabels,
+} from "@/lib/course-platform/learning-features";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -146,7 +155,9 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
-export function CohortSetup({
+function CohortSetupForm({
+  initial,
+  ownerId,
   students,
   teachers,
   timezone,
@@ -164,6 +175,8 @@ export function CohortSetup({
       password: person.password,
     }),
 }: {
+  initial?: SavedSetupDraft;
+  ownerId?: string;
   students: SetupPerson[];
   teachers: SetupPerson[];
   timezone: string;
@@ -187,12 +200,14 @@ export function CohortSetup({
   const { tr, count, intlLocale } = usePortalI18n();
   const date = (value: string) => formatDisplayDate(value, intlLocale);
   const [draft, setDraft] = useState(() => {
-    const initial = newCohortSetup(timezone);
-    if (teacherId) initial.timetables[0].teachers = [teacherId];
-    return initial;
+    if (initial) return initial.payload.draft;
+    const fresh = newCohortSetup(timezone);
+    if (teacherId) fresh.timetables[0].teachers = [teacherId];
+    return fresh;
   });
   const visibleSteps = steps.map((item, index) => ({ ...item, index }));
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(initial?.step ?? 0);
+  const [reviewedAt, setReviewedAt] = useState<string | null>(initial?.payload.reviewedAt ?? null);
   const stepPosition = visibleSteps.findIndex((item) => item.index === step);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -201,7 +216,16 @@ export function CohortSetup({
   const [acknowledged, setAcknowledged] = useState(false);
   const [search, setSearch] = useState("");
   const [accountOpen, setAccountOpen] = useState(false);
-  const [account, setAccount] = useState({ name: "", email: "", password: "" });
+  const [account, setAccount] = useState({
+    name: initial?.payload.studentAccount.name ?? "",
+    email: initial?.payload.studentAccount.email ?? "",
+    password: "",
+  });
+  const persistence = useCohortSetupSave(
+    ownerId,
+    initial?.version ?? 0,
+    setupSnapshot(draft, step, reviewedAt, account),
+  );
   const [accountError, setAccountError] = useState("");
   const [created, setCreated] = useState<SetupPerson[]>([]);
   // Credentials are kept only for this setup session, never in the saved cohort draft.
@@ -255,6 +279,7 @@ export function CohortSetup({
   }, [error]);
   const update = (values: Partial<CohortSetupDraft>) => {
     setDraft((current) => updateCohortSetup(current, values));
+    setReviewedAt(null);
     setReview(null);
     setCommands([]);
     setAcknowledged(false);
@@ -291,9 +316,12 @@ export function CohortSetup({
     setAcknowledged(false);
     try {
       // Reuse the exact reviewed request for retries, including across midnight.
+      const timestamp = reviewedAt ?? new Date().toISOString();
       const next = commands.length
         ? commands
-        : buildCohortSetupCommands(draft, new Date().toISOString(), teacherId);
+        : buildCohortSetupCommands(draft, timestamp, teacherId);
+      await persistence.persist(setupSnapshot(draft, 4, timestamp, account));
+      setReviewedAt(timestamp);
       setCommands(next);
       setStep(4);
       setReview(await onReview(next));
@@ -310,7 +338,9 @@ export function CohortSetup({
     setBusy(true);
     setError("");
     try {
+      await persistence.persist();
       await onSave(commands, review, acknowledged, draft);
+      persistence.stop();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Could not save the cohort");
       setReview(null);
@@ -319,17 +349,21 @@ export function CohortSetup({
       setBusy(false);
     }
   };
-  const next = () => {
+  const next = async () => {
     try {
       validateSetupStep(draft, step);
       if (step === 3) {
-        void prepare();
+        await prepare();
         return;
       }
+      setBusy(true);
+      await persistence.persist(setupSnapshot(draft, step + 1, reviewedAt, account));
       setError("");
       setStep(step + 1);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Check the highlighted step");
+    } finally {
+      setBusy(false);
     }
   };
   const edit = (index: number) => {
@@ -380,6 +414,42 @@ export function CohortSetup({
           )}
         </p>
       </div>
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
+        <p
+          role="status"
+          className={persistence.status === "error" ? "text-red-700" : "text-slate-600"}
+        >
+          {tr(
+            !ownerId
+              ? "Preview mode: setup is not saved to the server."
+              : persistence.status === "saving"
+                ? "Saving setup…"
+                : persistence.status === "error"
+                  ? "Setup could not be saved. Keep this page open and retry."
+                  : persistence.status === "saved"
+                    ? "Setup saved to your account."
+                    : "Your edits will be saved to your account automatically.",
+          )}
+        </p>
+        {persistence.status === "error" && (
+          <>
+            <button
+              className={secondary}
+              onClick={() => void persistence.persist().catch(() => {})}
+            >
+              {tr("Retry saving")}
+            </button>
+            <p className="w-full text-xs text-red-700">{persistence.saveError}</p>
+          </>
+        )}
+      </div>
+      {initial && (
+        <p className="text-sm text-slate-600">
+          {tr(
+            "Recovered your saved setup. Review it before creating the cohort. Student passwords and sign-in links must be shared again if needed.",
+          )}
+        </p>
+      )}
       <nav aria-label="Cohort setup progress" className="grid grid-cols-5 gap-1 sm:gap-3">
         {visibleSteps.map(({ title, icon: Icon, index }) => (
           <button
@@ -572,6 +642,42 @@ export function CohortSetup({
                     onChange={(e) => update({ color: e.target.value })}
                   />
                 </Field>
+                <fieldset className="space-y-3 rounded-xl border border-slate-200 p-4 sm:col-span-2">
+                  <legend className="px-2 text-sm font-semibold">{tr("Scores and exams")}</legend>
+                  <p className="text-sm leading-6 text-slate-600">
+                    {tr(
+                      "Choose which scores and exams this cohort uses. Only enabled scores contribute to overall performance. These choices are fixed when the cohort is created.",
+                    )}
+                  </p>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {learningFeatureKeys.map((key) => (
+                      <label
+                        key={key}
+                        className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg bg-slate-50 px-3 py-2 text-sm"
+                      >
+                        <input
+                          type="checkbox"
+                          className="size-4 accent-sky-700"
+                          checked={draft.learningFeatures[key]}
+                          onChange={(event) =>
+                            update({
+                              learningFeatures: {
+                                ...draft.learningFeatures,
+                                [key]: event.target.checked,
+                              },
+                            })
+                          }
+                        />
+                        {tr(learningFeatureLabels[key])}
+                      </label>
+                    ))}
+                  </div>
+                  <p className="text-xs leading-5 text-slate-500">
+                    {tr(
+                      "Attendance tracking and homework activities remain available when their scores are disabled.",
+                    )}
+                  </p>
+                </fieldset>
                 {!teacherId && (
                   <Field label="After creation">
                     <select
@@ -1297,6 +1403,19 @@ export function CohortSetup({
                           : " · Teacher pay adjusts for excused students")}
                     </p>
                   )}
+                  <dl className="grid gap-2 text-sm sm:grid-cols-2">
+                    {learningFeatureKeys.map((key) => (
+                      <div
+                        key={key}
+                        className="flex justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2"
+                      >
+                        <dt>{tr(learningFeatureLabels[key])}</dt>
+                        <dd className="font-medium">
+                          {tr(draft.learningFeatures[key] ? "Enabled" : "Disabled")}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
                   <div className="space-y-3 border-t border-slate-100 pt-4">
                     {draft.timetables.map((t) => (
                       <div key={t.id} className="rounded-xl bg-slate-50 p-3 text-sm">
@@ -1538,7 +1657,7 @@ export function CohortSetup({
                 accountForm.current?.scrollIntoView({ block: "center" });
                 return;
               }
-              next();
+              void next();
             }}
           >
             {busy
@@ -1644,7 +1763,11 @@ export function CohortSetup({
           <AlertDialogHeader>
             <AlertDialogTitle>{tr("Leave cohort setup?")}</AlertDialogTitle>
             <AlertDialogDescription>
-              {tr("Your unsaved cohort plan will be discarded.")}{" "}
+              {tr(
+                ownerId
+                  ? "Your setup will be saved to your account. Choose New cohort to resume it later."
+                  : "Your unsaved cohort plan will be discarded.",
+              )}{" "}
               {created.length > 0
                 ? "Student accounts you created will remain in the directory."
                 : "You can start again from New cohort."}
@@ -1652,10 +1775,125 @@ export function CohortSetup({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Continue setup</AlertDialogCancel>
-            <AlertDialogAction onClick={onClose}>Leave setup</AlertDialogAction>
+            <AlertDialogAction
+              disabled={busy}
+              onClick={(event) => {
+                event.preventDefault();
+                setBusy(true);
+                void persistence
+                  .persist()
+                  .then(() => {
+                    persistence.stop();
+                    onClose();
+                  })
+                  .catch((failure) => {
+                    setDiscardOpen(false);
+                    setError(failure instanceof Error ? failure.message : "Could not save setup");
+                  })
+                  .finally(() => setBusy(false));
+              }}
+            >
+              {tr(ownerId ? "Save & leave setup" : "Leave setup")}
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </div>
+  );
+}
+
+type CohortSetupProps = Omit<Parameters<typeof CohortSetupForm>[0], "initial" | "ownerId">;
+export function CohortSetup(props: CohortSetupProps) {
+  const { user, demoMode } = useAuth();
+  const ownerId = !demoMode && canUseSupabase() ? user?.id : undefined;
+  return <CohortSetupRecovery key={`${user?.id}:${demoMode}`} {...props} ownerId={ownerId} />;
+}
+function CohortSetupRecovery({ ownerId, ...props }: CohortSetupProps & { ownerId?: string }) {
+  const { tr, intlLocale } = usePortalI18n();
+  const [saved, setSaved] = useState<SavedSetupDraft[] | null>(ownerId ? null : []);
+  const [chosen, setChosen] = useState<SavedSetupDraft | "new" | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  usePortalDetail(chosen || saved?.length === 0 ? undefined : tr("Create a cohort"), props.onClose);
+  useEffect(() => {
+    if (!ownerId) return;
+    let alive = true;
+    setError("");
+    listSetupDrafts(ownerId)
+      .then((rows) => {
+        if (alive) setSaved(rows);
+      })
+      .catch((failure) => {
+        if (alive)
+          setError(failure instanceof Error ? failure.message : "Could not load saved setups");
+      });
+    return () => {
+      alive = false;
+    };
+  }, [ownerId, attempt]);
+  if (chosen || saved?.length === 0)
+    return (
+      <CohortSetupForm
+        key={chosen && chosen !== "new" ? chosen.id : "new"}
+        {...props}
+        ownerId={ownerId}
+        initial={chosen && chosen !== "new" ? chosen : undefined}
+      />
+    );
+  return (
+    <div className="space-y-5">
+      <button className={secondary} onClick={props.onClose}>
+        {tr("Back to cohorts")}
+      </button>
+      <h1 className="text-2xl font-semibold">{tr("Saved cohort setups")}</h1>
+      <p className="text-sm text-slate-600">
+        {tr("Resume a setup saved to your account, or start a new cohort.")}
+      </p>
+      {error ? (
+        <div role="alert" className="space-y-3 text-sm text-red-700">
+          <p>{error}</p>
+          <button className={secondary} onClick={() => setAttempt((value) => value + 1)}>
+            {tr("Try again")}
+          </button>
+        </div>
+      ) : saved === null ? (
+        <p role="status">{tr("Loading saved setups…")}</p>
+      ) : (
+        <>
+          {saved.map((row) => (
+            <div key={row.id} className={`${panel} space-y-3`}>
+              <h2 className="font-semibold">{row.payload.draft.name || tr("Untitled cohort")}</h2>
+              <p className="text-sm text-slate-600">
+                {tr(steps[row.step].title)} · {new Date(row.updated_at).toLocaleString(intlLocale)}
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <button className={primary} disabled={busy} onClick={() => setChosen(row)}>
+                  {tr("Resume setup")}
+                </button>
+                <button
+                  className={secondary}
+                  disabled={busy}
+                  onClick={() => {
+                    setBusy(true);
+                    void discardSetupDraft(ownerId!, row.id)
+                      .then(() =>
+                        setSaved((current) => current!.filter((item) => item.id !== row.id)),
+                      )
+                      .catch((failure) => setError(failure.message))
+                      .finally(() => setBusy(false));
+                  }}
+                >
+                  {tr("Discard saved setup")}
+                </button>
+              </div>
+            </div>
+          ))}
+          <button className={secondary} disabled={busy} onClick={() => setChosen("new")}>
+            {tr("Start a new cohort")}
+          </button>
+        </>
+      )}
     </div>
   );
 }

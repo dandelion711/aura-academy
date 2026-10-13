@@ -1,4 +1,4 @@
-import type { Command, State } from "./domain.ts";
+import { localTime, type Command, type State } from "./domain.ts";
 
 /** Membership comes from the authoritative course state, never browser claims. */
 export function teacherCanManage(
@@ -9,6 +9,36 @@ export function teacherCanManage(
 ) {
   const course = state.courses.find((c) => c.id === courseId);
   return !!course?.managerIds?.includes(teacherId);
+}
+
+/** Receipt access does not grant pricing or cohort management permissions. */
+export function teacherCanRecordPayment(
+  state: State,
+  teacherId: string,
+  courseId: string,
+  now = new Date().toISOString(),
+) {
+  const course = state.courses.find((c) => c.id === courseId);
+  if (!course || course.status === "archived") return false;
+  const today = localTime(now, course.timezone).slice(0, 10);
+  return (
+    teacherCanManage(state, teacherId, courseId) ||
+    (course.status !== "draft" &&
+      (state.plans.some(
+        (p) =>
+          p.courseId === courseId &&
+          p.teachers.includes(teacherId) &&
+          !p.paused &&
+          (!p.until || p.until > today),
+      ) ||
+        state.sessions.some(
+          (l) =>
+            l.courseId === courseId &&
+            l.teachers.includes(teacherId) &&
+            l.date >= today &&
+            l.status !== "cancelled",
+        )))
+  );
 }
 
 export const teacherCommandTypes = [
@@ -55,6 +85,7 @@ export function assertTeacherCommand(
         "subjects",
         "dueDays",
         "payExcusedStudents",
+        "learningFeatures",
       )
     )
       deny();
@@ -65,6 +96,10 @@ export function assertTeacherCommand(
   if (
     !course ||
     (!sessionAction &&
+      !(
+        command.type === "receipt.record" &&
+        teacherCanRecordPayment(state, teacherId, course.id, now)
+      ) &&
       !creating.has(course.id) &&
       !teacherCanManage(state, teacherId, course.id, now))
   )
@@ -147,7 +182,8 @@ export function assertTeacherCommand(
       return;
     case "receipt.record":
       if (
-        !creating.has(course!.id) ||
+        (!creating.has(course!.id) &&
+          !teacherCanRecordPayment(state, teacherId, course!.id, now)) ||
         !only("studentId", "amount", "currency", "date", "reference", "payer", "status") ||
         d.status !== "settled" ||
         !d.reference?.trim() ||

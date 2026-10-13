@@ -7,6 +7,11 @@ import {
   type Tuition,
 } from "./domain.ts";
 import { validCourseLanguage } from "./languages.ts";
+import {
+  learningFeatures,
+  validLearningFeatures,
+  type LearningFeatures,
+} from "./learning-features.ts";
 
 export type SetupPerson = { id: string; name: string; email?: string; status?: string };
 export type SetupTimetable = {
@@ -29,6 +34,7 @@ export type SetupStudent = SetupPerson & {
   reference: string;
 };
 export type CohortSetupDraft = {
+  learningFeatures: LearningFeatures;
   id: string;
   name: string;
   level: string;
@@ -102,6 +108,7 @@ export function newCohortSetup(timezone: string, now = new Date().toISOString())
   return {
     id: crypto.randomUUID(),
     name: "",
+    learningFeatures: learningFeatures(),
     level: "",
     languageCode: "",
     color: "#74a9d8",
@@ -176,6 +183,8 @@ export function validateSetupStep(
   now = new Date().toISOString(),
 ) {
   if (step === 0) {
+    if (!validLearningFeatures(draft.learningFeatures))
+      throw new Error("Choose valid cohort scoring options");
     if (!draft.name.trim()) throw new Error("Enter a cohort name");
     if (!validCourseLanguage(draft.languageCode)) throw new Error("Choose a course language");
     new Intl.DateTimeFormat("en", { timeZone: draft.timezone });
@@ -293,6 +302,7 @@ export function buildCohortSetupCommands(
     {
       id: draft.id,
       name: draft.name.trim(),
+      learningFeatures: { ...draft.learningFeatures },
       languageCode: draft.languageCode,
       start: draft.start,
       end: draft.end || null,

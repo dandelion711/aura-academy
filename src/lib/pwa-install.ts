@@ -8,8 +8,13 @@ export type InstallGuide =
   | "android"
   | "android-samsung"
   | "android-firefox"
+  | "android-yandex"
+  | "android-yandex-app"
+  | "android-mi"
+  | "android-huawei"
   | "desktop"
   | "desktop-edge"
+  | "desktop-yandex"
   | "windows-firefox"
   | "unsupported"
   | "in-app";
@@ -50,6 +55,11 @@ export function installGuide(
   if (/Android/i.test(userAgent)) {
     if (/SamsungBrowser\//i.test(userAgent)) return "android-samsung";
     if (/Firefox\//i.test(userAgent)) return "android-firefox";
+    if (/YaApp_Android\/|YaSearchApp\/|YaSearchBrowser\//i.test(userAgent))
+      return "android-yandex-app";
+    if (/YaBrowser\//i.test(userAgent)) return "android-yandex";
+    if (/MiuiBrowser\/|MiBrowser\//i.test(userAgent)) return "android-mi";
+    if (/HuaweiBrowser\//i.test(userAgent)) return "android-huawei";
     return "android";
   }
   if (/Macintosh|MacIntel/i.test(userAgent + platform) && safari) return "mac-safari";
@@ -57,8 +67,15 @@ export function installGuide(
   if (/Windows|Win32|Win64/i.test(userAgent + platform) && firefox && Number(firefox[1]) >= 143)
     return "windows-firefox";
   if (/Edg\//i.test(userAgent)) return "desktop-edge";
+  if (/YaBrowser\//i.test(userAgent)) return "desktop-yandex";
   if (/Chrome|Chromium|OPR\/|YaBrowser/i.test(userAgent)) return "desktop";
   return "unsupported";
+}
+
+/** Huawei may package this site in an isolated Quick App. Prefer its browser bookmark. */
+export function canOfferInstallation(guide: InstallGuide, nativeAvailable: boolean): boolean {
+  if (guide === "android-huawei") return false;
+  return nativeAvailable || (guide !== "unsupported" && guide !== "in-app");
 }
 
 export type InstallResult = "accepted" | "dismissed" | "unavailable";

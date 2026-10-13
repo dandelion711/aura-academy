@@ -35,6 +35,7 @@ import { StudentLoginLinkDialog } from "../StudentLoginLinkDialog";
 import { TimetablePattern, TimetablePeriod } from "../TimetableSummary";
 import { formatDisplayDate } from "@/lib/date-time";
 import { usePortalI18n } from "@/i18n/PortalI18n";
+import { LearningFeaturesSummary } from "../LearningFeaturesSummary";
 
 const money = (amount: number, currency: string) => {
   const format = new Intl.NumberFormat("en", { style: "currency", currency });
@@ -481,6 +482,9 @@ export function AdminCohortWorkspace({
           </nav>
           {tab === "overview" && (
             <div className="space-y-4">
+              {selected && (
+                <LearningFeaturesSummary value={courseMap.get(selected.id)?.learningFeatures} />
+              )}
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 {[
                   {

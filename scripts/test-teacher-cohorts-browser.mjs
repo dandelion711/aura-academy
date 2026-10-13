@@ -238,6 +238,13 @@ let state = execute(
         },
       },
       {
+        id: "seed-teaching-enrollment",
+        type: "enrollment.set",
+        courseId: "teaching-only",
+        reason: "Student in teaching-only cohort",
+        data: { studentId: student.id, from: start },
+      },
+      {
         id: "seed-teaching-3",
         type: "course.status",
         courseId: "teaching-only",
@@ -257,6 +264,7 @@ let state = execute(
   loseSaveResponse = true;
 const accountPasswords = new Map();
 const studentLinkCalls = new Map();
+const setupDrafts = new Map();
 try {
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1050 },
@@ -292,6 +300,32 @@ try {
     if (request.method() === "OPTIONS") return send({});
     if (url.pathname === "/auth/v1/token") return send(session);
     if (url.pathname === "/auth/v1/user") return send(user);
+    if (url.pathname === "/rest/v1/rpc/save_cohort_setup_draft") {
+      const body = request.postDataJSON();
+      assert.equal(body.p_owner, admin.id);
+      assert.ok(!JSON.stringify(body).includes("new-student-password"));
+      const previous = setupDrafts.get(body.p_id);
+      assert.equal(body.p_version, previous?.version ?? 0);
+      const version = (previous?.version ?? 0) + 1;
+      setupDrafts.set(body.p_id, {
+        id: body.p_id,
+        owner_id: admin.id,
+        payload: body.p_payload,
+        step: body.p_step,
+        version,
+        updated_at: new Date().toISOString(),
+      });
+      return send(version);
+    }
+    if (url.pathname === "/rest/v1/cohort_setup_drafts") {
+      assert.equal(url.searchParams.get("owner_id"), `eq.${admin.id}`);
+      const id = url.searchParams.get("id")?.replace("eq.", "");
+      if (request.method() === "DELETE") {
+        setupDrafts.delete(id);
+        return send(null);
+      }
+      return send(id ? (setupDrafts.get(id) ?? null) : [...setupDrafts.values()]);
+    }
     if (url.pathname === "/rest/v1/profiles") {
       if (url.searchParams.has("id")) return send(admin);
       return send(
@@ -374,6 +408,7 @@ try {
         assert.equal(body.action, "apply");
         saveCalls++;
         state = execute(state, body.commands, actor, now, state.revision);
+        for (const course of state.courses) setupDrafts.delete(course.id);
         if (loseSaveResponse) {
           loseSaveResponse = false;
           return send({ error: "Save response was interrupted. Review and retry." }, 503);
@@ -398,9 +433,54 @@ try {
   assert.equal(await page.getByText("Unrelated cohort", { exact: true }).count(), 0);
   assert.equal(
     await page.getByRole("heading", { name: "Teaching-only cohort", exact: true }).count(),
+    1,
+  );
+  const managedGroup = page.getByRole("region", { name: "Cohorts you manage", exact: true });
+  const viewGroup = page.getByRole("region", { name: "Cohorts you can view", exact: true });
+  assert.equal(
+    await managedGroup.getByRole("heading", { name: "Assigned cohort", exact: true }).count(),
+    1,
+  );
+  assert.equal(
+    await managedGroup.getByRole("heading", { name: "Teaching-only cohort", exact: true }).count(),
     0,
   );
+  assert.equal(
+    await viewGroup.getByRole("heading", { name: "Teaching-only cohort", exact: true }).count(),
+    1,
+  );
+  assert.equal(await viewGroup.getByText("Manage cohort →", { exact: true }).count(), 0);
+  await page.screenshot({ path: `${output}/cohort-access-groups.png`, fullPage: true });
+  await viewGroup.getByRole("button", { name: /Teaching-only cohort/ }).click();
+  await page
+    .getByRole("heading", { name: "Teaching-only cohort", exact: true, level: 1 })
+    .waitFor();
+  for (const action of [
+    "Edit details",
+    "Edit timetable",
+    "Add timetable",
+    "Add student",
+    "End enrollment",
+  ])
+    assert.equal(
+      await page.getByRole("button", { name: action, exact: true }).count(),
+      0,
+      `${action} requires manager assignment`,
+    );
+  await page.getByRole("button", { name: "Record payment", exact: true }).click();
+  await page.getByLabel("Amount", { exact: true }).fill("20");
+  await page
+    .getByLabel("Payment reference or note", { exact: true })
+    .fill("Teaching-only direct receipt");
+  await page.getByRole("button", { name: "Review changes", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByText("Teaching-only direct receipt", { exact: false })
+    .waitFor();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.getByRole("button", { name: "Back to cohorts", exact: true }).click();
   await page.getByRole("button", { name: "New cohort", exact: true }).click();
+  await page.getByLabel("Course finishes by", { exact: true }).waitFor();
   assert.equal(
     await page.getByText("Payments", { exact: true }).count(),
     2,
@@ -410,6 +490,9 @@ try {
   await page.getByLabel("Course finishes by", { exact: true }).selectOption("sessions");
   await page.getByLabel("Target lessons", { exact: true }).fill("3");
   await page.getByLabel("Cohort name", { exact: true }).fill("Streamlined teacher cohort");
+  await page.getByRole("checkbox", { name: "Attendance scores", exact: true }).uncheck();
+  await page.getByRole("checkbox", { name: "Homework scores", exact: true }).uncheck();
+  await page.getByRole("checkbox", { name: "Exams", exact: true }).uncheck();
   await page.getByLabel("Course language", { exact: true }).selectOption("ENG");
   await page.getByLabel("Beginning date", { exact: true }).fill(start);
   await page.getByLabel("Regular teaching ends (optional)", { exact: true }).fill(end);
@@ -665,6 +748,7 @@ try {
   assert.equal(await page.getByText("Timezone: Asia/Shanghai", { exact: true }).count(), 1);
   assert.equal(state.courses.length, 4);
   const created = state.courses.find((c) => c.name === "Streamlined teacher cohort");
+  assert.deepEqual(created.learningFeatures, { classwork: true, homework: false, attendance: false, exams: false });
   assert.equal(created.createdBy, admin.id);
   assert.equal(created.endRule, "sessions");
   assert.equal(created.target, 3);
@@ -679,6 +763,23 @@ try {
     [admin.id],
   );
   assert.deepEqual(created.managerIds, [admin.id]);
+  await page.getByRole("button", { name: "Record payment", exact: true }).first().click();
+  await page.getByLabel("Amount", { exact: true }).fill("25.50");
+  await page
+    .getByLabel("Payment reference or note", { exact: true })
+    .fill("Cash paid directly to teacher");
+  await page.getByRole("button", { name: "Review changes", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByText("Cash paid directly to teacher", { exact: false })
+    .waitFor();
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await page.getByText("Payment recorded").first().waitFor();
+  const directPayment = state.events.find((e) => e.reference === "Cash paid directly to teacher");
+  assert.equal(directPayment.amount, 2550);
+  assert.equal(directPayment.status, "settled");
+  assert.equal(state.audit.find((a) => a.id === directPayment.id).actor, admin.id);
+  await page.getByText(/Payment recorded.*25.*Cash paid directly to teacher/).waitFor();
   await page.getByRole("button", { name: "Edit details", exact: true }).click();
   await page.getByLabel("Cohort name", { exact: true }).fill("Renamed teacher cohort");
   await page.getByRole("button", { name: "Review changes", exact: true }).click();

@@ -1,3 +1,4 @@
+import { LearningFeaturesSummary } from "./LearningFeaturesSummary";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, CalendarDays, ChevronDown, Plus, RefreshCw, Users } from "lucide-react";
 import { useAuth } from "@/context/AuthProvider";
@@ -19,10 +20,12 @@ import {
   type Command,
   type Plan,
 } from "@/lib/course-platform/domain";
-import { teacherCanManage } from "@/lib/course-platform/teacher-access";
+import { setupMoney, setupPrice } from "@/lib/course-platform/cohort-setup";
+import { teacherCanManage, teacherCanRecordPayment } from "@/lib/course-platform/teacher-access";
 import { teacherReview } from "@/lib/course-platform/teacher-review";
 import { browserTimezone } from "@/lib/course-platform/timezones";
 import { createManagedAccount } from "@/lib/portal-api";
+import { CurrencySelect } from "./CurrencySelect";
 import { CohortSetup } from "./CohortSetup";
 import { StudentLoginLinkDialog } from "./StudentLoginLinkDialog";
 import { TimetablePattern, TimetablePeriod } from "./TimetableSummary";
@@ -53,7 +56,7 @@ const secondary = portalSecondaryAction;
 const input =
   "mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600";
 type Editor = {
-  kind: "details" | "plan" | "enroll" | "end" | "activate";
+  kind: "details" | "plan" | "enroll" | "end" | "activate" | "payment";
   requestId: string;
   values: Record<string, string>;
   plan?: Plan;
@@ -166,7 +169,10 @@ export function TeacherCohorts({
   const state = snapshot?.state;
   const courses =
     state?.courses.filter(
-      (c) => c.createdBy === user.id || teacherCanManage(state, user.id, c.id),
+      (c) =>
+        c.createdBy === user.id ||
+        teacherCanManage(state, user.id, c.id) ||
+        teacherCanRecordPayment(state, user.id, c.id),
     ) ?? [];
   const cohort = courses.find((c) => c.id === selectedId);
   const canManage = !!state && !!cohort && teacherCanManage(state, user.id, cohort.id);
@@ -179,7 +185,16 @@ export function TeacherCohorts({
   const name = (id: string) => snapshot?.people?.find((p) => p.id === id)?.name ?? tr("Student");
   const date = (value: string) => formatDisplayDate(value, intlLocale);
   const openEditor = (value: Omit<Editor, "requestId">) => {
-    if (!canManage) return;
+    if (
+      !canManage &&
+      !(
+        value.kind === "payment" &&
+        state &&
+        cohort &&
+        teacherCanRecordPayment(state, user.id, cohort.id)
+      )
+    )
+      return;
     setEditor({ ...value, requestId: crypto.randomUUID() });
     setReview(null);
     setCommands([]);
@@ -254,7 +269,7 @@ export function TeacherCohorts({
   const saved = async () => {
     await refresh();
     onChanged();
-    setNotice(tr("Cohort updated"));
+    setNotice(tr(commands[0]?.type === "receipt.record" ? "Payment recorded" : "Cohort updated"));
   };
   const prepare = async () => {
     if (!editor || !cohort) return;
@@ -298,6 +313,18 @@ export function TeacherCohorts({
           studentId: v.studentId,
           from: v.from,
           until: cohort.end ? addDays(cohort.end, 1) : null,
+        };
+      } else if (editor.kind === "payment") {
+        type = "receipt.record";
+        const currency = v.currency.trim().toUpperCase();
+        data = {
+          studentId: v.studentId,
+          amount: setupMoney(v.amount, currency),
+          currency,
+          date: v.date,
+          reference: v.reference.trim(),
+          payer: v.studentId,
+          status: "settled",
         };
       } else if (editor.kind === "activate") {
         type = "course.status";
@@ -344,15 +371,17 @@ export function TeacherCohorts({
       />
     );
   const title =
-    editor?.kind === "activate"
-      ? tr("Activate cohort")
-      : editor?.kind === "details"
-        ? tr("Edit details")
-        : editor?.kind === "plan"
-          ? tr("Edit timetable")
-          : editor?.kind === "enroll"
-            ? tr("Add student")
-            : tr("End enrollment");
+    editor?.kind === "payment"
+      ? tr("Record payment")
+      : editor?.kind === "activate"
+        ? tr("Activate cohort")
+        : editor?.kind === "details"
+          ? tr("Edit details")
+          : editor?.kind === "plan"
+            ? tr("Edit timetable")
+            : editor?.kind === "enroll"
+              ? tr("Add student")
+              : tr("End enrollment");
   const field = (label: string, key: string, type = "text", min?: string) => (
     <label className="block text-sm font-medium text-slate-800">
       {tr(label)}
@@ -360,6 +389,8 @@ export function TeacherCohorts({
         className={input}
         type={type}
         min={min}
+        max={editor?.kind === "payment" && type === "date" ? today : undefined}
+        inputMode={key === "amount" ? "decimal" : undefined}
         value={editor?.values[key] ?? ""}
         onChange={(e) => change(key, e.target.value)}
         required={type !== "color" && key !== "level" && key !== "end"}
@@ -455,6 +486,9 @@ export function TeacherCohorts({
                 </button>
               )}
             </div>
+            <div className="mt-4">
+              <LearningFeaturesSummary value={cohort.learningFeatures} />
+            </div>
             {canManage ? (
               <details className="group mt-3 text-sm text-slate-600">
                 <summary className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 font-medium text-slate-700">
@@ -463,13 +497,13 @@ export function TeacherCohorts({
                 </summary>
                 <p className="mt-1 max-w-2xl leading-6">
                   {tr(
-                    "Admins assign cohort managers and teachers. After creation, only admins adjust payments or delete cohorts.",
+                    "Admins manage pricing, teacher assignments, refunds, and cohort deletion. Teachers can record payments received directly.",
                   )}
                 </p>
               </details>
             ) : (
               <p className="mt-4 text-sm text-slate-600">
-                {tr("Ask an admin to restore your manager access to edit this cohort.")}
+                {tr("An admin must assign you as a cohort manager to edit this cohort.")}
               </p>
             )}
             {cohort.status === "draft" && canManage && (
@@ -609,12 +643,43 @@ export function TeacherCohorts({
               >
                 <div>
                   <p className="text-sm font-medium">{name(e.studentId)}</p>
+                  {state?.events
+                    .filter((payment) =>
+                      payment.legs.some(
+                        (leg) => leg.courseId === cohort.id && leg.studentId === e.studentId,
+                      ),
+                    )
+                    .map((payment) => (
+                      <p key={payment.id} className="mt-1 text-sm text-slate-600">
+                        {tr("Payment recorded")}: {setupPrice(payment.amount, payment.currency)} ·{" "}
+                        {date(payment.date)} · {payment.reference}
+                      </p>
+                    ))}
                   <p className="mt-1 text-sm text-slate-600">
                     {tr("Joining date")}: {date(e.from)}
                     {e.until ? ` · ${tr("Leaving date")}: ${date(e.until)}` : ""}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+                  {state && teacherCanRecordPayment(state, user.id, cohort.id) && (
+                    <button
+                      className={secondary}
+                      onClick={() =>
+                        openEditor({
+                          kind: "payment",
+                          values: {
+                            studentId: e.studentId,
+                            amount: "",
+                            currency: "AED",
+                            date: today,
+                            reference: "",
+                          },
+                        })
+                      }
+                    >
+                      {tr("Record payment")}
+                    </button>
+                  )}
                   {canManage && (
                     <StudentLoginLinkDialog
                       student={{ id: e.studentId, name: name(e.studentId), status: "active" }}
@@ -645,29 +710,63 @@ export function TeacherCohorts({
           </section>
         </>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {courses.map((c) => (
-            <button
-              key={c.id}
-              className={`${panel} text-left hover:border-sky-400 focus-visible:ring-2 focus-visible:ring-sky-600`}
-              onClick={() => {
-                setSelectedId(c.id);
-                setNotice("");
-              }}
-            >
-              <span className="text-xs font-semibold text-sky-800">
-                {c.createdBy === user.id
-                  ? tr("Created by you")
-                  : tr("Assigned to manage by an admin")}{" "}
-                · {tr(c.status)}
-              </span>
-              <h2 className="mt-2 text-lg font-semibold text-slate-900">{c.name}</h2>
-              <p className="mt-2 text-sm text-slate-600">{c.level || c.timezone}</p>
-              <span className="mt-4 block text-sm font-semibold text-sky-900">
-                {tr(teacherCanManage(state!, user.id, c.id) ? "Manage cohort" : "View cohort")} →
-              </span>
-            </button>
-          ))}
+        <div className="space-y-8">
+          {[
+            {
+              title: "Cohorts you manage",
+              description:
+                "You are a cohort manager. You can edit the cohort details, timetable, and enrollments.",
+              managed: true,
+            },
+            {
+              title: "Cohorts you can view",
+              description:
+                "You can view these cohorts and record direct payments. Editing requires a separate cohort manager assignment from an admin.",
+              managed: false,
+            },
+          ].map((group) => {
+            const groupedCourses = courses.filter(
+              (c) => teacherCanManage(state!, user.id, c.id) === group.managed,
+            );
+            if (!groupedCourses.length) return null;
+            return (
+              <section key={group.title} aria-label={tr(group.title)}>
+                <h2 className="text-lg font-semibold text-slate-900">{tr(group.title)}</h2>
+                <p className="mt-1 mb-4 max-w-2xl text-sm leading-6 text-slate-600">
+                  {tr(group.description)}
+                </p>
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  {groupedCourses.map((c) => (
+                    <button
+                      key={c.id}
+                      className={`${panel} text-left hover:border-sky-400 focus-visible:ring-2 focus-visible:ring-sky-600`}
+                      onClick={() => {
+                        setSelectedId(c.id);
+                        setNotice("");
+                      }}
+                    >
+                      <span className="text-xs font-semibold text-sky-800">
+                        {c.createdBy === user.id
+                          ? tr("Created by you")
+                          : teacherCanManage(state!, user.id, c.id)
+                            ? tr("Assigned to manage by an admin")
+                            : tr("Assigned to teach")}{" "}
+                        · {tr(c.status)}
+                      </span>
+                      <h3 className="mt-2 text-lg font-semibold text-slate-900">{c.name}</h3>
+                      <p className="mt-2 text-sm text-slate-600">{c.level || c.timezone}</p>
+                      <span className="mt-4 block text-sm font-semibold text-sky-900">
+                        {tr(
+                          teacherCanManage(state!, user.id, c.id) ? "Manage cohort" : "View cohort",
+                        )}{" "}
+                        →
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            );
+          })}
           {!courses.length && snapshot && (
             <div className={`${panel} sm:col-span-2`}>
               <h2 className="font-semibold">{tr("Your cohorts start here")}</h2>
@@ -694,7 +793,11 @@ export function TeacherCohorts({
           <DialogHeader>
             <DialogTitle>{review ? tr("Review cohort changes") : title}</DialogTitle>
             <DialogDescription>
-              {tr("Check the teaching plan before saving. Enrollment history is preserved.")}
+              {tr(
+                editor?.kind === "payment"
+                  ? "Review the payment details before saving. The receipt will update the student’s payment credit."
+                  : "Check the teaching plan before saving. Enrollment history is preserved.",
+              )}
             </DialogDescription>
           </DialogHeader>
           {error && (
@@ -712,6 +815,32 @@ export function TeacherCohorts({
                     void prepare();
                   }}
                 >
+                  {editor.kind === "payment" && (
+                    <>
+                      <p className="text-sm text-slate-600">
+                        {name(editor.values.studentId)} ·{" "}
+                        {tr("Record money received directly from this student.")}
+                      </p>
+                      {field("Amount", "amount")}
+                      <div>
+                        <label
+                          htmlFor="teacher-payment-currency"
+                          className="block text-sm font-medium"
+                        >
+                          {tr("Currency")}
+                        </label>
+                        <CurrencySelect
+                          id="teacher-payment-currency"
+                          label="Currency"
+                          value={editor.values.currency}
+                          onChange={(value) => change("currency", value)}
+                          className={input}
+                        />
+                      </div>
+                      {field("Payment date", "date", "date")}
+                      {field("Payment reference or note", "reference")}
+                    </>
+                  )}
                   {editor.kind === "details" && (
                     <>
                       {field("Cohort name", "name")}
@@ -944,6 +1073,13 @@ export function TeacherCohorts({
                   {editor.kind === "details" && commands[0]?.type !== "course.status" && (
                     <p className="text-sm">
                       {editor.values.name} · {editor.values.level}
+                    </p>
+                  )}
+                  {editor.kind === "payment" && commands[0] && (
+                    <p className="rounded-xl bg-sky-50 p-3 text-sm">
+                      {name(editor.values.studentId)} ·{" "}
+                      {setupPrice(commands[0].data.amount, commands[0].data.currency)} ·{" "}
+                      {date(editor.values.date)} · {editor.values.reference}
                     </p>
                   )}
                   {editor.kind === "enroll" && (

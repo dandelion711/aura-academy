@@ -6,6 +6,11 @@ verify_jwt = true
 [functions.student-login-link]
 verify_jwt = false
 
+# Issuance validates Auth getUser; redemption requires a hashed, single-client
+# installation credential. The same-origin app server owns its HttpOnly cookie.
+[functions.pwa-session-handoff]
+verify_jwt = false
+
 
 [functions.course-platform]
 verify_jwt = true

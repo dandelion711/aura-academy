@@ -400,10 +400,7 @@ try {
         );
         assert.equal(bytes.subarray(0, 5).toString(), "%PDF-");
         assert.match(bytes.toString("latin1"), /\/Count 1\b/);
-        assert.match(
-          bytes.toString("latin1"),
-          /https:\/\/aura-academy\.uk\/verify\//,
-        );
+        assert.match(bytes.toString("latin1"), /https:\/\/aura-academy\.uk\/verify\//);
       }
       // Exercise Chinese artwork through the same public verification workflow.
       certificates[0].language_code = "zh";
@@ -708,16 +705,22 @@ try {
       const fields = dialog.getByRole("spinbutton");
       assert.equal(await fields.count(), 4);
       assert.equal(await dialog.locator("textarea").count(), 2);
-      await dialog.getByRole("button", { name: "Submit evaluation and view results" }).click();
+      await dialog
+        .getByRole("button", { name: "Submit evaluation and view results" })
+        .click({ noWaitAfter: true });
       assert.equal(evaluations.length, 0, "Empty required fields cannot submit");
       await dialog.getByLabel("Teaching attitude", { exact: true }).fill("1.5");
       await dialog.getByLabel("Course content", { exact: true }).fill("20");
       await dialog.getByLabel("Teaching methodology", { exact: true }).fill("40");
       await dialog.getByLabel("Learning outcomes", { exact: true }).fill("20");
-      await dialog.getByRole("button", { name: "Submit evaluation and view results" }).click();
+      await dialog
+        .getByRole("button", { name: "Submit evaluation and view results" })
+        .click({ noWaitAfter: true });
       assert.equal(evaluations.length, 0, "Fractional values cannot submit");
       await dialog.getByLabel("Teaching attitude", { exact: true }).fill("21");
-      await dialog.getByRole("button", { name: "Submit evaluation and view results" }).click();
+      await dialog
+        .getByRole("button", { name: "Submit evaluation and view results" })
+        .click({ noWaitAfter: true });
       assert.equal(evaluations.length, 0, "Out-of-range values cannot submit");
       await dialog.getByLabel("Teaching attitude", { exact: true }).fill("0");
       await page.setViewportSize({ width: 390, height: 844 });
@@ -727,11 +730,15 @@ try {
       );
       await page.screenshot({ path: `${output}/evaluation-en-mobile.png`, fullPage: true });
       failEvaluation = true;
-      await dialog.getByRole("button", { name: "Submit evaluation and view results" }).click();
+      await dialog
+        .getByRole("button", { name: "Submit evaluation and view results" })
+        .click({ noWaitAfter: true });
       await dialog.getByRole("alert").waitFor();
       assert.equal(await dialog.getByLabel("Teaching attitude", { exact: true }).inputValue(), "0");
       assert.equal(evaluations.length, 0, "Failed save must keep exam locked");
-      await dialog.getByRole("button", { name: "Submit evaluation and view results" }).click();
+      await dialog
+        .getByRole("button", { name: "Submit evaluation and view results" })
+        .click({ noWaitAfter: true });
       await dialog.waitFor({ state: "hidden" });
       await page.getByRole("link", { name: "Midterm exam", exact: true }).waitFor();
       assert.deepEqual(submittedPayloads.at(-1), {

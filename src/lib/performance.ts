@@ -1,12 +1,21 @@
 import type { StudentPortalData } from "./portal-api";
 import type { MonthlyReportVersion } from "./notifications";
 import { weightedAttendanceRate } from "./student-performance.ts";
+import { learningFeatures } from "./course-platform/learning-features.ts";
 
 type PerformanceData = Pick<
   StudentPortalData,
   "attendanceRecords" | "homeworkRecords" | "performanceRecords"
 > &
-  Partial<Pick<StudentPortalData, "lessons">>;
+  Partial<Pick<StudentPortalData, "lessons" | "classes" | "courses">>;
+
+export function cohortLearningFeatures(data: PerformanceData, classId: string) {
+  const cohort = data.classes?.find((c) => c.id === classId);
+  const course = data.courses?.state.courses.find(
+    (c) => c.id === (cohort?.engineId ?? classId) || data.courses?.identities[c.id] === classId,
+  );
+  return learningFeatures(course?.learningFeatures ?? cohort?.learningFeatures);
+}
 
 /** Fill percentage defaults from the schedule without changing saved markings. */
 export function performanceAttendanceRecords(data: PerformanceData) {
@@ -45,6 +54,7 @@ export function latestPerformanceReports(reports: MonthlyReportVersion[]) {
 }
 
 export function cohortPerformance(data: PerformanceData, classId: string, now = Date.now()) {
+  const enabled = cohortLearningFeatures(data, classId);
   const attendance = performanceAttendanceRecords(data).filter((r) => r.classId === classId);
   const cancelled = new Set(
     data.lessons?.filter((lesson) => lesson.status === "cancelled").map((lesson) => lesson.id),
@@ -63,22 +73,30 @@ export function cohortPerformance(data: PerformanceData, classId: string, now = 
   ).length;
   const classwork = data.performanceRecords.filter((r) => r.classId === classId);
   const scores = {
-    attendance: attendance.length ? weightedAttendanceRate(attendance, now) : null,
-    homework: homework.size
-      ? Math.round((100 * (homework.size - incomplete)) / homework.size)
-      : null,
-    classwork: classwork.length
-      ? Math.round(classwork.reduce((sum, r) => sum + r.score, 0) / classwork.length)
-      : null,
+    attendance:
+      enabled.attendance && attendance.length ? weightedAttendanceRate(attendance, now) : null,
+    homework:
+      enabled.homework && homework.size
+        ? Math.round((100 * (homework.size - incomplete)) / homework.size)
+        : null,
+    classwork:
+      enabled.classwork && classwork.length
+        ? Math.round(classwork.reduce((sum, r) => sum + r.score, 0) / classwork.length)
+        : null,
   };
+  const included = (["attendance", "homework", "classwork"] as const)
+    .filter((key) => enabled[key])
+    .map((key) => scores[key]);
   return {
     ...scores,
-    overall: Object.values(scores).every((v) => v !== null)
-      ? Math.round((scores.attendance! + scores.homework! + scores.classwork!) / 3)
-      : null,
-    attendanceCount: attendance.length,
-    homeworkCount: homework.size,
-    classworkCount: classwork.length,
+    enabled,
+    overall:
+      included.length && included.every((v) => v !== null)
+        ? Math.round(included.reduce<number>((sum, value) => sum + value!, 0) / included.length)
+        : null,
+    attendanceCount: enabled.attendance ? attendance.length : 0,
+    homeworkCount: enabled.homework ? homework.size : 0,
+    classworkCount: enabled.classwork ? classwork.length : 0,
   };
 }
 

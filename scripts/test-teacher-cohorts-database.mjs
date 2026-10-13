@@ -132,6 +132,21 @@ const assignedEdit = {
   data: { name: "Renamed assigned draft" },
 };
 const assignedRenamed = execute(assignedState, [assignedEdit], actor, now, 5);
+const directReceipt = {
+  id: "teacher-direct-receipt",
+  type: "receipt.record",
+  courseId: draft.id,
+  data: {
+    studentId: student,
+    amount: 2500,
+    currency: "AED",
+    date: today,
+    reference: "Cash received directly",
+    status: "settled",
+  },
+  reason: "Student paid teacher directly",
+};
+const directPaid = execute(assignedRenamed, [directReceipt], actor, now, 6);
 const folder = mkdtempSync(join(tmpdir(), "aura-teacher-cohorts-"));
 try {
   const file = join(folder, "teacher-cohorts.sql");
@@ -184,6 +199,20 @@ update private.course_platform_records set data=jsonb_set(data,'{managerIds}','[
 select ok(not private.teacher_cohort_command_allowed('${teacher}',${json(assignedEdit)},'[]'::jsonb),'Teaching membership alone cannot manage a cohort');
 rollback to teaching_only;
 select is(public.course_platform_commit('${teacher}',5,${json(assignedRenamed)}),6::bigint,'Explicitly assigned manager can manage the admin-created draft');
+select ok(private.teacher_cohort_command_allowed('${teacher}',${json(directReceipt)},'[]'::jsonb),'Manager can record a direct settled receipt');
+select ok(not private.teacher_cohort_command_allowed('${other}',${json(directReceipt)},'[]'::jsonb),'Unrelated teacher cannot record a receipt');
+select ok(not private.teacher_cohort_command_allowed('${teacher}',${json({ ...directReceipt, data: { ...directReceipt.data, studentId: other } })},'[]'::jsonb),'Receipt requires an enrolled student');
+select ok(not private.teacher_cohort_command_allowed('${teacher}',${json({ ...directReceipt, data: { ...directReceipt.data, status: "pending" } })},'[]'::jsonb),'Teacher cannot record a pending receipt');
+select ok(not private.teacher_cohort_command_allowed('${teacher}',${json({ ...directReceipt, data: { ...directReceipt.data, legs: [] } })},'[]'::jsonb),'Teacher cannot spoof payment allocations');
+savepoint direct_teaching;
+update private.course_platform_records set data=jsonb_set(data,'{managerIds}','[]'::jsonb) where kind='courses' and id='teacher-db';
+select ok(private.teacher_cohort_command_allowed('${teacher}',${json(directReceipt)},'[]'::jsonb),'Current teaching assignment can record direct payments without management');
+update private.course_platform_records set data=jsonb_set(data,'{status}','"archived"'::jsonb) where kind='courses' and id='teacher-db';
+select ok(not private.teacher_cohort_command_allowed('${teacher}',${json(directReceipt)},'[]'::jsonb),'Archived cohort cannot receive a teacher receipt');
+rollback to direct_teaching;
+select is(public.course_platform_commit('${teacher}',6,${json(directPaid)}),7::bigint,'Teacher direct payment persists through the authoritative commit');
+select is((select data->>'amount' from private.course_platform_records where kind='events' and id='teacher-direct-receipt'),'2500','Received amount persists');
+select is((select data->>'actor' from private.course_platform_records where kind='audit' and id='teacher-direct-receipt'),'${teacher}','Receipt recorder is auditable');
 select * from finish(); rollback;`,
   );
   const result = spawnSync(process.execPath, ["scripts/test-database.mjs", file], {

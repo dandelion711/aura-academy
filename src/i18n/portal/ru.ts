@@ -1,7 +1,39 @@
+import { learningFeatureRussian } from "./learning-features.ts";
+import { pwaBrowserRussian } from "./pwa-browser-compat.ts";
 import { teacherCohortRussian } from "./teacher-cohorts.ts";
 import type { PortalCatalog } from "../portal-messages.ts";
 import { loginLinkRussian } from "./login-links.ts";
 const messages = {
+  ...pwaBrowserRussian,
+  ...learningFeatureRussian,
+  "An admin must assign you as a cohort manager to edit this cohort.":
+    "Чтобы редактировать эту группу, администратор должен назначить вас её управляющим.",
+  "You can view these cohorts and record direct payments. Editing requires a separate cohort manager assignment from an admin.":
+    "Вы можете просматривать эти группы и записывать полученные напрямую платежи. Для редактирования администратор должен отдельно назначить вас управляющим группы.",
+  "You are a cohort manager. You can edit the cohort details, timetable, and enrollments.":
+    "Вы назначены управляющим группы. Вы можете изменять данные группы, расписание и состав студентов.",
+  "Cohorts you can view": "Группы, доступные для просмотра",
+  "Cohorts you manage": "Группы, которыми вы управляете",
+  "Record payments received directly from students. Cohort management requires a separate admin assignment.":
+    "Записывайте платежи, полученные напрямую от студентов. Для управления группой необходимо отдельное назначение администратором.",
+  Currency: "Валюта",
+  "Try again": "Попробовать снова",
+  "Preparing your sign-in for installation…": "Подготавливаем вход для установки…",
+  "Your sign-in could not be prepared for installation. Try again.":
+    "Не удалось подготовить вход для установки. Повторите попытку.",
+  "Allow cookies to keep your sign-in when installing Aura.":
+    "Разрешите cookie, чтобы сохранить вход при установке Aura.",
+  "Your sign-in could not be restored. Reconnect and try again.":
+    "Не удалось восстановить вход. Подключитесь к интернету и повторите попытку.",
+  "Assigned to teach": "Назначены преподавателем",
+  "Review the payment details before saving. The receipt will update the student’s payment credit.":
+    "Проверьте платёж перед сохранением. Он будет зачислен на баланс студента.",
+  "Record money received directly from this student.":
+    "Запишите оплату, полученную напрямую от этого студента.",
+  "Payment reference or note": "Номер платежа или примечание",
+  "Admins manage pricing, teacher assignments, refunds, and cohort deletion. Teachers can record payments received directly.":
+    "Администраторы управляют ценами, назначением преподавателей, возвратами и удалением групп. Преподаватели могут записывать полученные напрямую платежи.",
+
   ...teacherCohortRussian,
   "This time overlaps another lesson for the cohort, teacher, or room":
     "В это время у группы или преподавателя уже есть другое занятие либо аудитория занята",
@@ -19,8 +51,7 @@ const messages = {
   "The lesson stays in your history as cancelled. No replacement will be added. Billing and teacher pay follow the existing rules.":
     "Занятие сохранится в истории как отменённое. Замена не назначается. Оплата обучения и работа преподавателя рассчитываются по действующим правилам.",
   "Briefly explain this change": "Кратко объясните причину изменения",
-  "Choose a new date or cancel the lesson.":
-    "Выберите новую дату или отмените занятие.",
+  "Choose a new date or cancel the lesson.": "Выберите новую дату или отмените занятие.",
   "Keep lesson": "Оставить занятие",
   "Review cancellation": "Проверить отмену",
   "Review date change": "Проверить перенос",

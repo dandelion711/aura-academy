@@ -1,6 +1,38 @@
+import { learningFeatureEnglish } from "./learning-features.ts";
+import { pwaBrowserEnglish } from "./pwa-browser-compat.ts";
 import { teacherCohortEnglish } from "./teacher-cohorts.ts";
 import { loginLinkEnglish } from "./login-links.ts";
 const messages = {
+  ...pwaBrowserEnglish,
+  ...learningFeatureEnglish,
+  "An admin must assign you as a cohort manager to edit this cohort.":
+    "An admin must assign you as a cohort manager to edit this cohort.",
+  "You can view these cohorts and record direct payments. Editing requires a separate cohort manager assignment from an admin.":
+    "You can view these cohorts and record direct payments. Editing requires a separate cohort manager assignment from an admin.",
+  "You are a cohort manager. You can edit the cohort details, timetable, and enrollments.":
+    "You are a cohort manager. You can edit the cohort details, timetable, and enrollments.",
+  "Cohorts you can view": "Cohorts you can view",
+  "Cohorts you manage": "Cohorts you manage",
+  "Record payments received directly from students. Cohort management requires a separate admin assignment.":
+    "Record payments received directly from students. Cohort management requires a separate admin assignment.",
+  Currency: "Currency",
+  "Try again": "Try again",
+  "Preparing your sign-in for installation…": "Preparing your sign-in for installation…",
+  "Your sign-in could not be prepared for installation. Try again.":
+    "Your sign-in could not be prepared for installation. Try again.",
+  "Allow cookies to keep your sign-in when installing Aura.":
+    "Allow cookies to keep your sign-in when installing Aura.",
+  "Your sign-in could not be restored. Reconnect and try again.":
+    "Your sign-in could not be restored. Reconnect and try again.",
+  "Assigned to teach": "Assigned to teach",
+  "Review the payment details before saving. The receipt will update the student’s payment credit.":
+    "Review the payment details before saving. The receipt will update the student’s payment credit.",
+  "Record money received directly from this student.":
+    "Record money received directly from this student.",
+  "Payment reference or note": "Payment reference or note",
+  "Admins manage pricing, teacher assignments, refunds, and cohort deletion. Teachers can record payments received directly.":
+    "Admins manage pricing, teacher assignments, refunds, and cohort deletion. Teachers can record payments received directly.",
+
   ...teacherCohortEnglish,
   "This time overlaps another lesson for the cohort, teacher, or room":
     "This time overlaps another lesson for the cohort, teacher, or room",
@@ -19,8 +51,7 @@ const messages = {
   "The lesson stays in your history as cancelled. No replacement will be added. Billing and teacher pay follow the existing rules.":
     "The lesson stays in your history as cancelled. No replacement will be added. Billing and teacher pay follow the existing rules.",
   "Briefly explain this change": "Briefly explain this change",
-  "Choose a new date or cancel the lesson.":
-    "Choose a new date or cancel the lesson.",
+  "Choose a new date or cancel the lesson.": "Choose a new date or cancel the lesson.",
   "Keep lesson": "Keep lesson",
   "Review cancellation": "Review cancellation",
   "Review date change": "Review date change",

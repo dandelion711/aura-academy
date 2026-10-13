@@ -182,7 +182,7 @@ async function allowed(next) {
   return { checked: checked.data, saved: saved.data };
 }
 
-test("Edge handler permits full initial teacher payments and blocks every later payment adjustment", async () => {
+test("Edge handler permits initial setup and direct receipts while blocking other financial adjustments", async () => {
   actor = profiles[0];
   state = emptyState();
   commits = 0;
@@ -194,9 +194,9 @@ test("Edge handler permits full initial teacher payments and blocks every later 
   assert.equal(state.events.length, 1);
   assert.equal(state.rates.length, 1);
   assert.deepEqual(saved.state.terms, []);
-  assert.deepEqual(saved.state.events, []);
+  assert.equal(saved.state.events.length, 1);
   assert.deepEqual(saved.balances, []);
-  for (const type of ["tuition.set", "receipt.record", "rate.set"]) {
+  for (const type of ["tuition.set", "rate.set"]) {
     const previous = next.find((c) => c.type === type);
     const result = await call({
       action: "preview",
@@ -217,6 +217,9 @@ test("Edge handler permits full initial teacher payments and blocks every later 
   }
   await allowed(next);
   assert.equal(commits, 1, "A lost-response retry cannot duplicate payments");
+  const receipt = next.find((c) => c.type === "receipt.record");
+  await allowed([{ ...receipt, id: crypto.randomUUID() }]);
+  assert.equal(state.events.length, 2, "Teacher records a later direct receipt");
 });
 
 test("Edge handler permits all teacher management actions and rejects unrelated cohorts", async () => {

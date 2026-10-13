@@ -6,6 +6,7 @@ import { isSupabaseConfigured, PREVIEW_SESSION_KEY, supabase } from "@/lib/supab
 import { disablePush } from "@/lib/web-push";
 import { normalizeProfileInput } from "@/lib/profile";
 import { redeemLoginLink } from "@/lib/login-links";
+import { createPwaHandoffClient } from "@/lib/pwa-handoff";
 
 type AuthContextValue = {
   user: PortalUser | null;
@@ -14,6 +15,7 @@ type AuthContextValue = {
   authError: string | null;
   canRetryProfile: boolean;
   retryProfile: () => Promise<void>;
+  preparePwaInstallation: () => Promise<string>;
   supabaseConfigured: boolean;
   signIn: (email: string, password: string) => Promise<PortalUser>;
   signInWithLink: (token: string) => Promise<PortalUser>;
@@ -69,13 +71,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [authState, setAuthState] = useState(initialAuthState);
   const { user, loading } = authState;
   const [demoMode, setDemoMode] = useState(false);
+  const [handoff] = useState(() =>
+    supabase ? createPwaHandoffClient({ auth: supabase.auth }) : null,
+  );
   const [authSession] = useState(() =>
     createAuthSession({
       loadProfile: profileFromSession,
       publish: setAuthState,
+      restore: handoff?.restore,
       authenticate: async (email, password) => {
         if (!supabase)
           throw new Error("Live login is not configured yet. Use the preview options below.");
+        await handoff?.cancel();
+        await handoff?.revoke().catch(() => {});
         const { data, error } = await supabase.auth.signInWithPassword({ email, password });
         if (error || !data.session) throw new Error(error?.message ?? "Unable to sign in.");
         return data.session;
@@ -93,28 +101,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return () => authSession.dispose();
     }
 
-    // INITIAL_SESSION is the sole restoration path. Keep this subscription even
-    // when starting in preview, so switching to a live account works correctly.
+    // The SDK's null INITIAL_SESSION can also mean temporarily failed refresh.
+    // Explicit restoration distinguishes that case and restores installation cookies.
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       authSession.handleEvent(event, session);
     });
+    void authSession.restore();
     let disposed = false;
     let recovering = false;
     const resume = () => {
       if (disposed || recovering || !navigator.onLine || document.visibilityState !== "visible")
         return;
       recovering = true;
-      // getSession refreshes an expired token under Supabase's own lock. Never
-      // turn an offline/transient recovery failure into an application logout.
-      void supabase!.auth
-        .getSession()
-        .then(async ({ data: recovered, error }) => {
-          if (!disposed && !error && recovered.session) await authSession.retry();
-        })
-        .catch(() => {})
-        .finally(() => {
-          recovering = false;
-        });
+      void authSession.restore().finally(() => {
+        recovering = false;
+      });
     };
     window.addEventListener("online", resume);
     window.addEventListener("pageshow", resume);
@@ -125,9 +126,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("pageshow", resume);
       document.removeEventListener("visibilitychange", resume);
       authSession.dispose();
+      void handoff?.cancel();
       data.subscription.unsubscribe();
     };
-  }, [authSession]);
+  }, [authSession, handoff]);
+
+  useEffect(() => {
+    if (!authState.canRetry || demoMode) return;
+    // A reconnect can fall inside the SDK's refresh-failure cooldown. Retry
+    // afterward even if no further visibility/online event arrives.
+    const timer = window.setTimeout(() => {
+      if (navigator.onLine && document.visibilityState === "visible") void authSession.restore();
+    }, 60000);
+    return () => window.clearTimeout(timer);
+  }, [authState.canRetry, authSession, demoMode]);
 
   const signIn = async (email: string, password: string) => {
     localStorage.removeItem(PREVIEW_SESSION_KEY);
@@ -141,6 +153,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem(PREVIEW_SESSION_KEY);
     setDemoMode(false);
     return authSession.signInWith(async () => {
+      await handoff?.cancel();
+      await handoff?.revoke().catch(() => {});
       const tokens = await redeemLoginLink(token);
       const { data, error } = await client.auth.setSession(tokens);
       if (error || !data.session)
@@ -152,6 +166,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signInPreview = async (role: UserRole) => {
+    await handoff?.cancel();
+    await handoff?.revoke().catch(() => {});
     await disablePush().catch(() => {});
     localStorage.setItem(PREVIEW_SESSION_KEY, role);
     setDemoMode(true);
@@ -206,6 +222,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Remove this device while the current session can still authorize deletion.
     await disablePush().catch(() => {});
     authSession.clear();
+    await handoff?.cancel();
+    await handoff?.revoke().catch(() => {});
     localStorage.removeItem(PREVIEW_SESSION_KEY);
     setDemoMode(false);
     if (supabase && !demoMode) await supabase.auth.signOut({ scope: "local" });
@@ -238,6 +256,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         authError: authState.error,
         canRetryProfile: authState.canRetry,
         retryProfile: authSession.retry,
+        preparePwaInstallation:
+          handoff?.prepare ?? (() => Promise.reject(new Error("Sign-in is unavailable."))),
         supabaseConfigured: isSupabaseConfigured,
         signIn,
         signInWithLink,

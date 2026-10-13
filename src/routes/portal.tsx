@@ -2,10 +2,11 @@ import { PortalLanguageScope } from "@/i18n/PortalI18n";
 import { NotificationProvider } from "@/context/NotificationProvider";
 import type { PortalLocation } from "@/lib/notifications";
 import { lazy, Suspense, useEffect } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useAuth } from "@/context/AuthProvider";
 import { PortalStartup } from "@/components/pwa/PortalStartup";
 import { useI18n } from "@/i18n/I18nProvider";
+import { Button } from "@/components/ui/button";
 
 // Paint the startup screen and restore the account before loading its dashboard.
 const StudentPortal = lazy(() =>
@@ -48,7 +49,7 @@ export const Route = createFileRoute("/portal")({
 
 function PortalPage() {
   const navigate = useNavigate();
-  const { user, loading } = useAuth();
+  const { user, loading, authError, canRetryProfile, retryProfile } = useAuth();
   const { locale } = useI18n();
   const startup = (
     <PortalStartup
@@ -57,8 +58,26 @@ function PortalPage() {
   );
 
   useEffect(() => {
-    if (!loading && !user) void navigate({ to: "/login" });
-  }, [loading, navigate, user]);
+    if (!loading && !user && !canRetryProfile) void navigate({ to: "/login" });
+  }, [loading, navigate, user, canRetryProfile]);
+
+  if (!loading && !user && canRetryProfile) {
+    return (
+      <div className="aura-startup" role="status" aria-live="polite">
+        <p>
+          {locale === "ru"
+            ? "Не удалось восстановить вход. Подключитесь к интернету и повторите попытку."
+            : authError}
+        </p>
+        <Button onClick={() => void retryProfile()} className="mt-4 min-h-11">
+          {locale === "ru" ? "Повторить попытку" : "Try again"}
+        </Button>
+        <Link to="/login" className="mt-3 inline-flex min-h-11 items-center text-sm underline">
+          {locale === "ru" ? "Войти другим способом" : "Sign in another way"}
+        </Link>
+      </div>
+    );
+  }
 
   if (loading || !user) {
     return startup;

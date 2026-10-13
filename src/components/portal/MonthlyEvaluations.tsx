@@ -18,6 +18,7 @@ import { loadReportProgress, reconcileReport, type ReportProgress } from "@/lib/
 import { canUseSupabase, supabase } from "@/lib/supabase";
 import { latestCompletedSchoolMonth } from "@/lib/billing";
 import type { ClassRecord, MonthlyClassworkRecord, StudentRecord } from "@/lib/portal-data";
+import { learningFeatures } from "@/lib/course-platform/learning-features";
 
 type SaveEvaluation = (
   subject: string,
@@ -209,6 +210,15 @@ export function PerformanceEditor({
         )
         .map((item) => ({ id: item.student_id, name: item.student_name }));
   const loading = !demoMode && validMonth && loadedMonth !== month && !error;
+  if (!learningFeatures(classRecord.learningFeatures).classwork)
+    return (
+      <section className="portal-card rounded-[26px] p-5 sm:p-6">
+        <h2 className="font-serif text-2xl">{tr("Monthly evaluations")}</h2>
+        <p className="mt-3 text-sm text-slate-500">
+          {tr("Classwork scores are disabled for this cohort.")}
+        </p>
+      </section>
+    );
   return (
     <section className="portal-card rounded-[26px] p-5 sm:p-6">
       <h2 className="font-serif text-2xl">{tr("Monthly evaluations")}</h2>

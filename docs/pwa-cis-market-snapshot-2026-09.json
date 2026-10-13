@@ -1,0 +1,742 @@
+{
+  "verified_on": "2026-10-13",
+  "method": "Live Statcounter country page stats-snapshot, headline verified September 2026; six leading categories only. Traffic share, not shipments, people or Android-only share.",
+  "snapshots": [
+    {
+      "country": "russian-federation",
+      "stat": "browser",
+      "period": "Mobile Browser Market Share in Russian Federation - September 2026",
+      "entries": [
+        [
+          "Chrome",
+          "54.99"
+        ],
+        [
+          "Yandex Browser",
+          "22.82"
+        ],
+        [
+          "Safari",
+          "16.53"
+        ],
+        [
+          "Opera",
+          "2.36"
+        ],
+        [
+          "Samsung Internet",
+          "1.9"
+        ],
+        [
+          "Firefox",
+          "1.02"
+        ]
+      ],
+      "url": "https://gs.statcounter.com/browser-market-share/mobile/russian-federation/#monthly-202609-202609-bar"
+    },
+    {
+      "country": "russian-federation",
+      "stat": "vendor",
+      "period": "Mobile Vendor Market Share in Russian Federation - September 2026",
+      "entries": [
+        [
+          "Apple",
+          "26.41"
+        ],
+        [
+          "Xiaomi",
+          "21.86"
+        ],
+        [
+          "Samsung",
+          "18.73"
+        ],
+        [
+          "Honor",
+          "6.43"
+        ],
+        [
+          "Tecno",
+          "5.88"
+        ],
+        [
+          "Huawei",
+          "4.36"
+        ]
+      ],
+      "url": "https://gs.statcounter.com/vendor-market-share/mobile/russian-federation/#monthly-202609-202609-bar"
+    },
+    {
+      "country": "belarus",
+      "stat": "browser",
+      "period": "Mobile Browser Market Share in Belarus - September 2026",
+      "entries": [
+        [
+          "Chrome",
+          "61.94"
+        ],
+        [
+          "Safari",
+          "19.7"
+        ],
+        [
+          "Yandex Browser",
+          "10.4"
+        ],
+        [
+          "Opera",
+          "3.42"
+        ],
+        [
+          "Samsung Internet",
+          "2.67"
+        ],
+        [
+          "UC Browser",
+          "0.67"
+        ]
+      ],
+      "url": "https://gs.statcounter.com/browser-market-share/mobile/belarus/#monthly-202609-202609-bar"
+    },
+    {
+      "country": "belarus",
+      "stat": "vendor",
+      "period": "Mobile Vendor Market Share in Belarus - September 2026",
+      "entries": [
+        [
+          "Xiaomi",
+          "28.17"
+        ],
+        [
+          "Apple",
+          "27.65"
+        ],
+        [
+          "Samsung",
+          "17.2"
+        ],
+        [
+          "Honor",
+          "8.29"
+        ],
+        [
+          "Huawei",
+          "4.74"
+        ],
+        [
+          "Vivo",
+          "3.13"
+        ]
+      ],
+      "url": "https://gs.statcounter.com/vendor-market-share/mobile/belarus/#monthly-202609-202609-bar"
+    },
+    {
+      "country": "kazakhstan",
+      "stat": "browser",
+      "period": "Mobile Browser Market Share in Kazakhstan - September 2026",
+      "entries": [
+        [
+          "Chrome",
+          "65.27"
+        ],
+        [
+          "Safari",
+          "24.23"
+        ],
+        [
+          "Yandex Browser",
+          "5.54"
+        ],
+        [
+          "Samsung Internet",
+          "2.49"
+        ],
+        [
+          "Opera",
+          "1.01"
+        ],
+        [
+          "UC Browser",
+          "0.81"
+        ]
+      ],
+      "url": "https://gs.statcounter.com/browser-market-share/mobile/kazakhstan/#monthly-202609-202609-bar"
+    },
+    {
+      "country": "kazakhstan",
+      "stat": "vendor",
+      "period": "Mobile Vendor Market Share in Kazakhstan - September 2026",
+      "entries": [
+        [
+          "Apple",
+          "30.77"
+        ],
+        [
+          "Samsung",
+          "23.9"
+        ],
+        [
+          "Xiaomi",
+          "21.24"
+        ],
+        [
+          "Oppo",
+          "4.15"
+        ],
+        [
+          "Vivo",
+          "3.99"
+        ],
+        [
+          "Honor",
+          "3.29"
+        ]
+      ],
+      "url": "https://gs.statcounter.com/vendor-market-share/mobile/kazakhstan/#monthly-202609-202609-bar"
+    },
+    {
+      "country": "uzbekistan",
+      "stat": "browser",
+      "period": "Mobile Browser Market Share in Uzbekistan - September 2026",
+      "entries": [
+        [
+          "Chrome",
+          "75.37"
+        ],
+        [
+          "Safari",
+          "12.06"
+        ],
+        [
+          "Yandex Browser",
+          "5.89"
+        ],
+        [
+          "UC Browser",
+          "3.04"
+        ],
+        [
+          "Samsung Internet",
+          "2.58"
+        ],
+        [
+          "Opera",
+          "0.64"
+        ]
+      ],
+      "url": "https://gs.statcounter.com/browser-market-share/mobile/uzbekistan/#monthly-202609-202609-bar"
+    },
+    {
+      "country": "uzbekistan",
+      "stat": "vendor",
+      "period": "Mobile Vendor Market Share in Uzbekistan - September 2026",
+      "entries": [
+        [
+          "Xiaomi",
+          "28.41"
+        ],
+        [
+          "Samsung",
+          "27.07"
+        ],
+        [
+          "Apple",
+          "17.71"
+        ],
+        [
+          "Honor",
+          "6.28"
+        ],
+        [
+          "Tecno",
+          "5.85"
+        ],
+        [
+          "Infinix",
+          "3.57"
+        ]
+      ],
+      "url": "https://gs.statcounter.com/vendor-market-share/mobile/uzbekistan/#monthly-202609-202609-bar"
+    },
+    {
+      "country": "azerbaijan",
+      "stat": "browser",
+      "period": "Mobile Browser Market Share in Azerbaijan - September 2026",
+      "entries": [
+        [
+          "Chrome",
+          "79.56"
+        ],
+        [
+          "Safari",
+          "12.06"
+        ],
+        [
+          "Samsung Internet",
+          "5.68"
+        ],
+        [
+          "Firefox",
+          "1.25"
+        ],
+        [
+          "Opera",
+          "0.8"
+        ],
+        [
+          "Yandex Browser",
+          "0.46"
+        ]
+      ],
+      "url": "https://gs.statcounter.com/browser-market-share/mobile/azerbaijan/#monthly-202609-202609-bar"
+    },
+    {
+      "country": "azerbaijan",
+      "stat": "vendor",
+      "period": "Mobile Vendor Market Share in Azerbaijan - September 2026",
+      "entries": [
+        [
+          "Samsung",
+          "40.95"
+        ],
+        [
+          "Xiaomi",
+          "28.71"
+        ],
+        [
+          "Apple",
+          "15.66"
+        ],
+        [
+          "Unknown",
+          "7.5"
+        ],
+        [
+          "Honor",
+          "2.52"
+        ],
+        [
+          "Huawei",
+          "2.2"
+        ]
+      ],
+      "url": "https://gs.statcounter.com/vendor-market-share/mobile/azerbaijan/#monthly-202609-202609-bar"
+    },
+    {
+      "country": "armenia",
+      "stat": "browser",
+      "period": "Mobile Browser Market Share in Armenia - September 2026",
+      "entries": [
+        [
+          "Chrome",
+          "67.9"
+        ],
+        [
+          "Safari",
+          "22.97"
+        ],
+        [
+          "Samsung Internet",
+          "4.23"
+        ],
+        [
+          "Yandex Browser",
+          "2.04"
+        ],
+        [
+          "Opera",
+          "1.27"
+        ],
+        [
+          "Firefox",
+          "0.88"
+        ]
+      ],
+      "url": "https://gs.statcounter.com/browser-market-share/mobile/armenia/#monthly-202609-202609-bar"
+    },
+    {
+      "country": "armenia",
+      "stat": "vendor",
+      "period": "Mobile Vendor Market Share in Armenia - September 2026",
+      "entries": [
+        [
+          "Samsung",
+          "35.26"
+        ],
+        [
+          "Apple",
+          "32.03"
+        ],
+        [
+          "Xiaomi",
+          "19.17"
+        ],
+        [
+          "Unknown",
+          "3.33"
+        ],
+        [
+          "Honor",
+          "1.97"
+        ],
+        [
+          "Huawei",
+          "1.41"
+        ]
+      ],
+      "url": "https://gs.statcounter.com/vendor-market-share/mobile/armenia/#monthly-202609-202609-bar"
+    },
+    {
+      "country": "kyrgyzstan",
+      "stat": "browser",
+      "period": "Mobile Browser Market Share in Kyrgyzstan - September 2026",
+      "entries": [
+        [
+          "Chrome",
+          "83.55"
+        ],
+        [
+          "Safari",
+          "10.22"
+        ],
+        [
+          "Yandex Browser",
+          "3.17"
+        ],
+        [
+          "Samsung Internet",
+          "1.21"
+        ],
+        [
+          "Opera",
+          "0.83"
+        ],
+        [
+          "UC Browser",
+          "0.41"
+        ]
+      ],
+      "url": "https://gs.statcounter.com/browser-market-share/mobile/kyrgyzstan/#monthly-202609-202609-bar"
+    },
+    {
+      "country": "kyrgyzstan",
+      "stat": "vendor",
+      "period": "Mobile Vendor Market Share in Kyrgyzstan - September 2026",
+      "entries": [
+        [
+          "Xiaomi",
+          "40.28"
+        ],
+        [
+          "Samsung",
+          "18.96"
+        ],
+        [
+          "Apple",
+          "15.55"
+        ],
+        [
+          "Tecno",
+          "8.51"
+        ],
+        [
+          "Infinix",
+          "3.11"
+        ],
+        [
+          "Honor",
+          "2.81"
+        ]
+      ],
+      "url": "https://gs.statcounter.com/vendor-market-share/mobile/kyrgyzstan/#monthly-202609-202609-bar"
+    },
+    {
+      "country": "tajikistan",
+      "stat": "browser",
+      "period": "Mobile Browser Market Share in Tajikistan - September 2026",
+      "entries": [
+        [
+          "Chrome",
+          "81.48"
+        ],
+        [
+          "Safari",
+          "9.36"
+        ],
+        [
+          "Samsung Internet",
+          "3.08"
+        ],
+        [
+          "Yandex Browser",
+          "2.96"
+        ],
+        [
+          "Opera",
+          "1.24"
+        ],
+        [
+          "UC Browser",
+          "1.07"
+        ]
+      ],
+      "url": "https://gs.statcounter.com/browser-market-share/mobile/tajikistan/#monthly-202609-202609-bar"
+    },
+    {
+      "country": "tajikistan",
+      "stat": "vendor",
+      "period": "Mobile Vendor Market Share in Tajikistan - September 2026",
+      "entries": [
+        [
+          "Samsung",
+          "41.15"
+        ],
+        [
+          "Xiaomi",
+          "23.68"
+        ],
+        [
+          "Apple",
+          "12.14"
+        ],
+        [
+          "Tecno",
+          "4.28"
+        ],
+        [
+          "Honor",
+          "4.22"
+        ],
+        [
+          "Infinix",
+          "3.38"
+        ]
+      ],
+      "url": "https://gs.statcounter.com/vendor-market-share/mobile/tajikistan/#monthly-202609-202609-bar"
+    },
+    {
+      "country": "moldova",
+      "stat": "browser",
+      "period": "Mobile Browser Market Share in Republic Of Moldova - September 2026",
+      "entries": [
+        [
+          "Chrome",
+          "68.49"
+        ],
+        [
+          "Safari",
+          "22.93"
+        ],
+        [
+          "Samsung Internet",
+          "4.75"
+        ],
+        [
+          "Yandex Browser",
+          "1.49"
+        ],
+        [
+          "Opera",
+          "1.16"
+        ],
+        [
+          "Firefox",
+          "0.72"
+        ]
+      ],
+      "url": "https://gs.statcounter.com/browser-market-share/mobile/moldova/#monthly-202609-202609-bar"
+    },
+    {
+      "country": "moldova",
+      "stat": "vendor",
+      "period": "Mobile Vendor Market Share in Republic Of Moldova - September 2026",
+      "entries": [
+        [
+          "Samsung",
+          "33.02"
+        ],
+        [
+          "Apple",
+          "29.16"
+        ],
+        [
+          "Xiaomi",
+          "25.56"
+        ],
+        [
+          "Unknown",
+          "2.83"
+        ],
+        [
+          "Oppo",
+          "2.12"
+        ],
+        [
+          "Motorola",
+          "1.19"
+        ]
+      ],
+      "url": "https://gs.statcounter.com/vendor-market-share/mobile/moldova/#monthly-202609-202609-bar"
+    },
+    {
+      "country": "turkmenistan",
+      "stat": "browser",
+      "period": "Mobile Browser Market Share in Turkmenistan - September 2026",
+      "entries": [
+        [
+          "Chrome",
+          "65.35"
+        ],
+        [
+          "Safari",
+          "17.36"
+        ],
+        [
+          "Samsung Internet",
+          "7.81"
+        ],
+        [
+          "Opera",
+          "2.7"
+        ],
+        [
+          "UC Browser",
+          "2.65"
+        ],
+        [
+          "Coc Coc",
+          "0.95"
+        ]
+      ],
+      "url": "https://gs.statcounter.com/browser-market-share/mobile/turkmenistan/#monthly-202609-202609-bar"
+    },
+    {
+      "country": "turkmenistan",
+      "stat": "vendor",
+      "period": "Mobile Vendor Market Share in Turkmenistan - September 2026",
+      "entries": [
+        [
+          "Samsung",
+          "33.67"
+        ],
+        [
+          "Xiaomi",
+          "23.48"
+        ],
+        [
+          "Apple",
+          "19.53"
+        ],
+        [
+          "Vivo",
+          "7.49"
+        ],
+        [
+          "Unknown",
+          "5.37"
+        ],
+        [
+          "Realme",
+          "2.09"
+        ]
+      ],
+      "url": "https://gs.statcounter.com/vendor-market-share/mobile/turkmenistan/#monthly-202609-202609-bar"
+    },
+    {
+      "country": "russian-federation",
+      "stat": "desktop-browser",
+      "period": "Desktop Browser Market Share in Russian Federation - September 2026",
+      "entries": [
+        [
+          "Chrome",
+          "43.16"
+        ],
+        [
+          "Yandex Browser",
+          "32.62"
+        ],
+        [
+          "Opera",
+          "8.19"
+        ],
+        [
+          "Edge",
+          "7.8"
+        ],
+        [
+          "Firefox",
+          "5.6"
+        ],
+        [
+          "Safari",
+          "1.95"
+        ]
+      ],
+      "url": "https://gs.statcounter.com/browser-market-share/desktop/russian-federation/#monthly-202609-202609-bar"
+    },
+    {
+      "country": "belarus",
+      "stat": "desktop-browser",
+      "period": "Desktop Browser Market Share in Belarus - September 2026",
+      "entries": [
+        [
+          "Chrome",
+          "60.07"
+        ],
+        [
+          "Yandex Browser",
+          "11.4"
+        ],
+        [
+          "Opera",
+          "10.42"
+        ],
+        [
+          "Edge",
+          "7.92"
+        ],
+        [
+          "Firefox",
+          "7.37"
+        ],
+        [
+          "Safari",
+          "1.66"
+        ]
+      ],
+      "url": "https://gs.statcounter.com/browser-market-share/desktop/belarus/#monthly-202609-202609-bar"
+    },
+    {
+      "country": "kazakhstan",
+      "stat": "desktop-browser",
+      "period": "Desktop Browser Market Share in Kazakhstan - September 2026",
+      "entries": [
+        [
+          "Chrome",
+          "71.12"
+        ],
+        [
+          "Edge",
+          "7.99"
+        ],
+        [
+          "Firefox",
+          "7.72"
+        ],
+        [
+          "Yandex Browser",
+          "7.04"
+        ],
+        [
+          "Opera",
+          "3.1"
+        ],
+        [
+          "Safari",
+          "1.91"
+        ]
+      ],
+      "url": "https://gs.statcounter.com/browser-market-share/desktop/kazakhstan/#monthly-202609-202609-bar"
+    }
+  ]
+}

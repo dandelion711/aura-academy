@@ -81,3 +81,46 @@ test("Certificates from multiple cohorts are newest first without mutating API d
   );
   assert.equal(certificates[0].credential_code, "OLD");
 });
+
+test("cohort choices control certificate readiness and renormalize only enabled grades", async () => {
+  const { enabledComponents, effectiveWeights, assessmentsReady } = await import("./domain.ts");
+  for (let mask = 0; mask < 16; mask++) {
+    const features = {
+      classwork: !!(mask & 1),
+      homework: !!(mask & 2),
+      attendance: !!(mask & 4),
+      exams: !!(mask & 8),
+    };
+    const performance = features.classwork || features.homework || features.attendance;
+    const enabled = enabledComponents(features);
+    const assessment = {
+      ...a,
+      ...(!features.exams ? { midterm_score: null, final_score: null } : {}),
+      ...(!performance ? { performance_score: null } : {}),
+    };
+    assert.equal(assessmentsReady(assessment, features), true);
+    assert.equal(assessmentsReady(undefined, features), !enabled.length);
+    assert.equal(
+      finalScore(assessment, defaultWeights, features),
+      !enabled.length ? null : !features.exams ? 100 : performance ? 92 : 87,
+    );
+    const weights = effectiveWeights(defaultWeights, features);
+    assert.equal(
+      weights.midterm_weight + weights.final_weight + weights.performance_weight,
+      enabled.length ? 100 : 0,
+    );
+    for (const key of enabled) {
+      assert.equal(assessmentsReady({ ...assessment, [`${key}_score`]: null }, features), false);
+      assert.equal(
+        finalScore({ ...assessment, [`${key}_score`]: 0 }, defaultWeights, features) !== null,
+        true,
+      );
+    }
+  }
+  const performanceOnly = { classwork: true, homework: false, attendance: false, exams: false };
+  assert.equal(
+    finalScore(a, { midterm_weight: 100, final_weight: 0, performance_weight: 0 }, performanceOnly),
+    100,
+  );
+  assert.equal(finalScore({ ...a, performance_score: 0 }, defaultWeights, performanceOnly), 0);
+});

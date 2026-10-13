@@ -57,6 +57,7 @@ import { BackgroundRefreshNotice } from "./BackgroundRefreshNotice";
 import { portalRequestError } from "@/lib/request-error";
 import {
   cohortPerformance,
+  cohortLearningFeatures,
   performanceAttendanceRecords,
   performanceClasses,
 } from "@/lib/performance";
@@ -167,8 +168,10 @@ function formatDate(intlLocale: string, value: string, options?: Intl.DateTimeFo
   return formatDisplayDate(value, intlLocale, options);
 }
 
-function attendanceRate(data: StudentPortalData) {
-  return weightedAttendanceRate(performanceAttendanceRecords(data));
+function attendanceScoreRecords(data: StudentPortalData) {
+  return performanceAttendanceRecords(data).filter(
+    (row) => cohortLearningFeatures(data, row.classId).attendance,
+  );
 }
 
 function nextScheduledLesson(lessons: StudentLesson[]) {
@@ -207,7 +210,11 @@ function StudentOverview({
         currency: account.currency,
         paidThrough: account.paidThrough,
       }));
-  const attendance = performanceAttendanceRecords(data).length ? attendanceRate(data) : null;
+  const attendanceEnabled = data.classes.some(
+    (cohort) => cohortLearningFeatures(data, cohort.id).attendance,
+  );
+  const scoredAttendance = attendanceScoreRecords(data);
+  const attendance = scoredAttendance.length ? weightedAttendanceRate(scoredAttendance) : null;
   const { open } = usePortalLocation();
   const performanceCohorts = performanceClasses(data, user?.id ?? "").filter((cohort) =>
     data.classes.some((activeCohort) => activeCohort.id === cohort.id),
@@ -329,10 +336,20 @@ function StudentOverview({
             <CheckCircle2 className="h-5 w-5" />
           </span>
           <p className="mt-7 text-4xl font-light tracking-tight text-slate-900">
-            {attendance === null ? "—" : `${attendance}%`}
+            {attendanceEnabled
+              ? attendance === null
+                ? "—"
+                : `${attendance}%`
+              : tr("View attendance")}
           </p>
-          <p className="mt-1 text-sm text-slate-500">{tr("Attendance rate")}</p>
-          {attendance === null ? (
+          <p className="mt-1 text-sm text-slate-500">
+            {tr(attendanceEnabled ? "Attendance rate" : "Attendance")}
+          </p>
+          {!attendanceEnabled ? (
+            <p className="mt-5 text-xs text-slate-400">
+              {tr("Attendance scores are disabled for your current cohorts.")}
+            </p>
+          ) : attendance === null ? (
             <p className="mt-5 text-xs text-slate-400">{tr("No attendance yet")}</p>
           ) : (
             <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-slate-100">
@@ -778,7 +795,9 @@ function PerformanceView({ data, onUpdated }: { data: StudentPortalData; onUpdat
   const cohorts = performanceClasses(data, user?.id ?? "");
   const selected = cohorts.find((c) => c.id === location.cohort) ?? cohorts[0];
   const score = cohortPerformance(data, selected?.id ?? "");
-  const exams = data.exams.filter((exam) => exam.classId === selected?.id);
+  const features = score.enabled;
+  const scored = features.attendance || features.homework || features.classwork;
+  const exams = features.exams ? data.exams.filter((exam) => exam.classId === selected?.id) : [];
   const evaluationExam =
     selected?.id === location.cohort
       ? exams.find((exam) => exam.component === location.evaluation && exam.evaluationRequired)
@@ -811,7 +830,7 @@ function PerformanceView({ data, onUpdated }: { data: StudentPortalData; onUpdat
       <Header
         eyebrow={tr("Learning profile")}
         title={tr("Performance & certificates")}
-        body={tr("Your progress combines attendance, homework, and work completed in class.")}
+        body={tr("Follow the scores and assessments enabled for each cohort.")}
       />
       {!selected ? (
         <Tile>
@@ -851,19 +870,29 @@ function PerformanceView({ data, onUpdated }: { data: StudentPortalData; onUpdat
               </div>
               <p className="mt-2 text-xs leading-5 text-slate-500">
                 {tr(
-                  "Attendance, homework, and published classwork have equal weight within this class.",
+                  scored
+                    ? "Enabled scores have equal weight within this class."
+                    : "Performance scores are disabled for this cohort.",
                 )}
               </p>
-              <div className="mt-7 grid grid-cols-3 gap-3">
-                <CircularScore value={score.attendance} label={tr("Attendance")} color="#52a982" />
-                <CircularScore value={score.homework} label={tr("Homework")} color="#69a3ce" />
-                <CircularScore value={score.classwork} label={tr("Classwork")} color="#a67bb8" />
+              <div className="mt-7 flex flex-wrap justify-around gap-3">
+                {features.attendance && (
+                  <CircularScore
+                    value={score.attendance}
+                    label={tr("Attendance")}
+                    color="#52a982"
+                  />
+                )}
+                {features.homework && (
+                  <CircularScore value={score.homework} label={tr("Homework")} color="#69a3ce" />
+                )}
+                {features.classwork && (
+                  <CircularScore value={score.classwork} label={tr("Classwork")} color="#a67bb8" />
+                )}
               </div>
-              {score.overall === null && (
+              {scored && score.overall === null && (
                 <p className="mt-5 text-xs leading-5 text-slate-500">
-                  {tr(
-                    "Overall performance appears when attendance, homework, and a published classwork score are available.",
-                  )}
+                  {tr("Overall performance appears when every enabled score is available.")}
                 </p>
               )}
             </Tile>
@@ -874,74 +903,82 @@ function PerformanceView({ data, onUpdated }: { data: StudentPortalData; onUpdat
               </p>
               <p className="mt-2 break-words font-serif text-2xl text-slate-900">{selected.name}</p>
               {selected.level && <p className="mt-2 text-sm text-slate-600">{selected.level}</p>}
-              <p className="mt-3 text-sm leading-6 text-slate-600">
-                {tr("Published subject scores: {value0}", { value0: score.classworkCount })}
-              </p>
-            </Tile>
-          </div>
-          <div className="mt-5">
-            <MonthlyReports
-              key={selected.id}
-              classId={selected.id}
-              reports={data.publishedReports ?? []}
-            />
-          </div>
-          <div className="mt-5 grid gap-5 lg:grid-cols-2">
-            <Tile>
-              <p className="text-sm font-semibold">{tr("Exam results")}</p>
-              {exams.length ? (
-                exams.map((exam) => (
-                  <div
-                    key={exam.id}
-                    className={`mt-4 items-center gap-3 rounded-2xl bg-white/60 p-4 ${exam.evaluationRequired ? "grid grid-cols-[20px_minmax(0,1fr)] sm:grid-cols-[20px_minmax(0,1fr)_auto]" : "flex flex-wrap"}`}
-                  >
-                    {exam.evaluationRequired ? (
-                      <LockKeyhole className="h-5 w-5 shrink-0 text-sky-700" aria-hidden="true" />
-                    ) : (
-                      <FileCheck2 className="h-5 w-5 text-sky-700" />
-                    )}
-                    <div className="flex-1">
-                      <p className="text-sm font-medium">{tr(exam.title)}</p>
-                      <p className="mt-0.5 text-xs text-slate-400">{exam.className}</p>
-                      {exam.evaluationRequired && (
-                        <p className="mt-2 text-xs text-slate-600">
-                          {tr("Complete evaluation to view result")}
-                        </p>
-                      )}
-                    </div>
-                    {exam.evaluationRequired ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          open({
-                            view: "performance",
-                            cohort: exam.classId,
-                            evaluation: exam.component,
-                          })
-                        }
-                        className="col-start-2 min-h-11 justify-self-start rounded-xl border border-sky-200 px-3 text-sm font-medium text-sky-800 sm:col-start-auto"
-                      >
-                        {tr("Evaluate teacher")}
-                      </button>
-                    ) : (
-                      <span className="text-lg font-semibold text-slate-800">{exam.score}%</span>
-                    )}
-                    {exam.fileUrl && (
-                      <a
-                        href={exam.fileUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        aria-label={tr("Download {value0}", { value0: tr(exam.title) })}
-                      >
-                        <Download className="h-4 w-4 text-slate-500" />
-                      </a>
-                    )}
-                  </div>
-                ))
-              ) : (
-                <p className="mt-5 text-sm text-slate-500">{tr("No exam results recorded yet.")}</p>
+              {features.classwork && (
+                <p className="mt-3 text-sm leading-6 text-slate-600">
+                  {tr("Published subject scores: {value0}", { value0: score.classworkCount })}
+                </p>
               )}
             </Tile>
+          </div>
+          {features.classwork && (
+            <div className="mt-5">
+              <MonthlyReports
+                key={selected.id}
+                classId={selected.id}
+                reports={data.publishedReports ?? []}
+              />
+            </div>
+          )}
+          <div className="mt-5 grid gap-5 lg:grid-cols-2">
+            {features.exams && (
+              <Tile>
+                <p className="text-sm font-semibold">{tr("Exam results")}</p>
+                {exams.length ? (
+                  exams.map((exam) => (
+                    <div
+                      key={exam.id}
+                      className={`mt-4 items-center gap-3 rounded-2xl bg-white/60 p-4 ${exam.evaluationRequired ? "grid grid-cols-[20px_minmax(0,1fr)] sm:grid-cols-[20px_minmax(0,1fr)_auto]" : "flex flex-wrap"}`}
+                    >
+                      {exam.evaluationRequired ? (
+                        <LockKeyhole className="h-5 w-5 shrink-0 text-sky-700" aria-hidden="true" />
+                      ) : (
+                        <FileCheck2 className="h-5 w-5 text-sky-700" />
+                      )}
+                      <div className="flex-1">
+                        <p className="text-sm font-medium">{tr(exam.title)}</p>
+                        <p className="mt-0.5 text-xs text-slate-400">{exam.className}</p>
+                        {exam.evaluationRequired && (
+                          <p className="mt-2 text-xs text-slate-600">
+                            {tr("Complete evaluation to view result")}
+                          </p>
+                        )}
+                      </div>
+                      {exam.evaluationRequired ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            open({
+                              view: "performance",
+                              cohort: exam.classId,
+                              evaluation: exam.component,
+                            })
+                          }
+                          className="col-start-2 min-h-11 justify-self-start rounded-xl border border-sky-200 px-3 text-sm font-medium text-sky-800 sm:col-start-auto"
+                        >
+                          {tr("Evaluate teacher")}
+                        </button>
+                      ) : (
+                        <span className="text-lg font-semibold text-slate-800">{exam.score}%</span>
+                      )}
+                      {exam.fileUrl && (
+                        <a
+                          href={exam.fileUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          aria-label={tr("Download {value0}", { value0: tr(exam.title) })}
+                        >
+                          <Download className="h-4 w-4 text-slate-500" />
+                        </a>
+                      )}
+                    </div>
+                  ))
+                ) : (
+                  <p className="mt-5 text-sm text-slate-500">
+                    {tr("No exam results recorded yet.")}
+                  </p>
+                )}
+              </Tile>
+            )}
             <Link
               to="/certificates"
               search={{ tab: "certificates" }}

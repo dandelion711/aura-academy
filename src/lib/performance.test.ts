@@ -31,6 +31,7 @@ function data(): StudentPortalData {
 }
 test("each cohort uses its own attendance, homework and published subject scores", () => {
   assert.deepEqual(cohortPerformance(data(), "a", now), {
+    enabled: { classwork: true, homework: true, attendance: true, exams: true },
     attendance: 100,
     homework: 100,
     classwork: 90,
@@ -40,6 +41,7 @@ test("each cohort uses its own attendance, homework and published subject scores
     classworkCount: 1,
   });
   assert.deepEqual(cohortPerformance(data(), "b", now), {
+    enabled: { classwork: true, homework: true, attendance: true, exams: true },
     attendance: 0,
     homework: 0,
     classwork: 30,
@@ -72,6 +74,7 @@ test("all scheduled lessons count by default, with past markings and mixes prese
   ] as StudentPortalData["lessons"];
   const before = structuredClone(d);
   assert.deepEqual(cohortPerformance(d, "a", now), {
+    enabled: { classwork: true, homework: true, attendance: true, exams: true },
     attendance: 80,
     homework: 80,
     classwork: 90,
@@ -182,4 +185,51 @@ test("a withdrawn latest revision does not resurrect an earlier score", () => {
     r.snapshot.subjects.map((subject) => ({ classId: subject.class_id, score: subject.score })),
   ) as StudentPortalData["performanceRecords"];
   assert.equal(cohortPerformance(d, "a", now).classwork, null);
+});
+
+test("all score combinations average only enabled components, including zero and no scores", () => {
+  for (let mask = 0; mask < 16; mask++) {
+    const features = {
+      classwork: !!(mask & 1),
+      homework: !!(mask & 2),
+      attendance: !!(mask & 4),
+      exams: !!(mask & 8),
+    };
+    const d = data();
+    d.classes = [{ id: "b", learningFeatures: features }] as StudentPortalData["classes"];
+    const score = cohortPerformance(d, "b", now);
+    const included = [
+      features.classwork ? 30 : null,
+      features.homework ? 0 : null,
+      features.attendance ? 0 : null,
+    ].filter((v) => v !== null);
+    assert.equal(
+      score.overall,
+      included.length
+        ? Math.round(included.reduce((sum, v) => sum + v, 0) / included.length)
+        : null,
+    );
+    assert.equal(score.classwork, features.classwork ? 30 : null);
+    assert.equal(score.homework, features.homework ? 0 : null);
+    assert.equal(score.attendance, features.attendance ? 0 : null);
+    assert.equal(
+      cohortPerformance(d, "a", now).overall,
+      97,
+      "settings do not leak to other cohorts",
+    );
+  }
+});
+
+test("disabled missing scores do not block overall; an enabled missing score still blocks it", () => {
+  const d = data();
+  d.performanceRecords = [];
+  d.classes = [
+    {
+      id: "a",
+      learningFeatures: { classwork: false, homework: true, attendance: true, exams: false },
+    },
+  ] as StudentPortalData["classes"];
+  assert.equal(cohortPerformance(d, "a", now).overall, 100);
+  d.classes[0].learningFeatures!.classwork = true;
+  assert.equal(cohortPerformance(d, "a", now).overall, null);
 });

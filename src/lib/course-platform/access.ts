@@ -101,7 +101,16 @@ export function filterCourseState(state: State, id: string, role: string): State
                 .filter((l) => l.studentId === id && ids.has(l.courseId))
                 .reduce((n, l) => n + Math.abs(l.amount), 0),
             }))
-        : [],
+        : role === "teacher"
+          ? state.events.filter(
+              (e) =>
+                e.kind === "receipt" &&
+                state.audit.some(
+                  (a) => a.id === e.id && a.actor === id && a.command.type === "receipt.record",
+                ) &&
+                e.legs.every((l) => ids.has(l.courseId)),
+            )
+          : [],
     earnings:
       role === "teacher"
         ? state.earnings.filter((e) => e.teacherId === id && ids.has(e.courseId))

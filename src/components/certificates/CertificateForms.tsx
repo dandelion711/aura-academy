@@ -10,6 +10,9 @@ import {
   finalScore,
   validWeights,
   safeUrl,
+  enabledComponents,
+  effectiveWeights,
+  assessmentsReady,
   type Workspace,
   type Assessment,
   type Weights,
@@ -24,6 +27,7 @@ import {
 } from "@/lib/certificates/api";
 import { useAuth } from "@/context/AuthProvider";
 import { courseLanguages } from "@/lib/course-platform/languages";
+import type { LearningFeatures } from "@/lib/course-platform/learning-features";
 
 export const selectClass =
   "mt-2 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm";
@@ -121,6 +125,7 @@ export function AssessmentForm({ data, onDone }: { data: Workspace; onDone: () =
           key={`${course}:${selected}`}
           assessment={a}
           weights={data.grading.find((w) => w.class_id === course) ?? defaultWeights}
+          features={courses.find((c) => c.id === course)?.learning_features}
           onDone={onDone}
         />
       ) : (
@@ -134,15 +139,19 @@ export function AssessmentForm({ data, onDone }: { data: Workspace; onDone: () =
 function AssessmentFields({
   assessment,
   weights,
+  features,
   onDone,
 }: {
   assessment: Assessment;
   weights: Weights;
+  features?: LearningFeatures;
   onDone: () => void;
 }) {
   const { tr } = usePortalI18n();
 
   const [draft, setDraft] = useState(assessment);
+  const enabled = enabledComponents(features);
+  const appliedWeights = effectiveWeights(weights, features);
   const { user } = useAuth();
   return (
     <MutationForm
@@ -151,7 +160,14 @@ function AssessmentFields({
         for (const k of components)
           if (draft[`${k}_url`] && !safeUrl(draft[`${k}_url`]))
             throw new Error("Assessment links must use HTTPS without embedded credentials.");
-        await saveAssessment(draft);
+        const sanitized = { ...draft };
+        for (const k of components)
+          if (!enabled.includes(k)) {
+            sanitized[`${k}_score`] = null;
+            sanitized[`${k}_url`] = "";
+            if (k !== "performance") sanitized[`${k}_evaluation_required`] = false;
+          }
+        await saveAssessment(sanitized);
       }}
       label={tr("Save assessment")}
     >
@@ -160,10 +176,17 @@ function AssessmentFields({
           "Scores are out of 100. Leave ungraded components blank. Link each component to its original record with an access-controlled HTTPS link when it is available. Links are optional.",
         )}
       </p>
-      {components.map((k) => (
+      {!enabled.length && (
+        <p className="text-sm text-slate-500">
+          {tr(
+            "Scores and exams are disabled for this cohort. Certificates can be issued without grades.",
+          )}
+        </p>
+      )}
+      {enabled.map((k) => (
         <fieldset key={k} className="rounded-xl border border-slate-200 p-4">
           <legend className="px-2 text-sm font-medium">
-            {tr(labels[k])} · {weights[`${k}_weight`]}%
+            {tr(labels[k])} · {Number(appliedWeights[`${k}_weight`].toFixed(2))}%
           </legend>
           <div className="grid gap-3 sm:grid-cols-[100px_1fr]">
             <label className={fieldClass}>
@@ -256,7 +279,10 @@ function AssessmentFields({
       </label>
       <p className="rounded-xl bg-sky-50 p-4 text-sm text-sky-900">
         {tr("Weighted final score:")}{" "}
-        <strong>{finalScore(draft, weights) ?? tr("Awaiting all three scores")}</strong>
+        <strong>
+          {finalScore(draft, weights, features) ??
+            tr(enabled.length ? "Awaiting enabled scores" : "Ungraded")}
+        </strong>
       </p>
     </MutationForm>
   );
@@ -283,6 +309,7 @@ export function WeightsForm({ data, onDone }: { data: Workspace; onDone: () => v
           key={course}
           course={course}
           weights={data.grading.find((g) => g.class_id === course) ?? defaultWeights}
+          features={courses.find((c) => c.id === course)?.learning_features}
           onDone={onDone}
         />
       ) : (
@@ -294,15 +321,26 @@ export function WeightsForm({ data, onDone }: { data: Workspace; onDone: () => v
 function WeightFields({
   course,
   weights,
+  features,
   onDone,
 }: {
   course: string;
   weights: Weights;
+  features?: LearningFeatures;
   onDone: () => void;
 }) {
   const { tr } = usePortalI18n();
 
-  const [draft, setDraft] = useState(weights);
+  const [draft, setDraft] = useState(() => effectiveWeights(weights, features));
+  const enabled = enabledComponents(features);
+  if (!enabled.length)
+    return (
+      <p className="text-sm text-slate-500">
+        {tr(
+          "Scores and exams are disabled for this cohort. Certificates can be issued without grades.",
+        )}
+      </p>
+    );
   return (
     <MutationForm
       onDone={onDone}
@@ -322,7 +360,7 @@ function WeightFields({
           "Applies to every student in this course. Issued certificates retain their original scores and weights.",
         )}
       </p>
-      {components.map((k) => (
+      {enabled.map((k) => (
         <label key={k} className="block text-sm">
           {tr(labels[k])} (%)
           <Input
@@ -330,7 +368,7 @@ function WeightFields({
             type="number"
             min={0}
             max={100}
-            step="1"
+            step="any"
             required
             value={draft[`${k}_weight`]}
             onChange={(e) => setDraft({ ...draft, [`${k}_weight`]: Number(e.target.value) })}
@@ -372,12 +410,15 @@ export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => voi
   const a = data.assessments.find((a) => a.class_id === course && a.student_id === selected),
     weights = data.grading.find((g) => g.class_id === course) ?? defaultWeights;
   const evaluationPending =
+    enabledComponents(c?.learning_features).includes("midterm") &&
     a &&
     (["midterm", "final"] as const).some(
       (component) =>
         a[`${component}_evaluation_required`] && !a[`${component}_evaluation_completed`],
     );
-  const ready = a && components.every((k) => a[`${k}_score`] !== null);
+  const enabled = enabledComponents(c?.learning_features);
+  const ready = assessmentsReady(a, c?.learning_features);
+  const appliedWeights = effectiveWeights(weights, c?.learning_features);
   const defaults: Record<string, string> = {
     student_name: data.people.find((p) => p.id === selected)?.full_name ?? "",
     awarding_organization: "Aura Academy",
@@ -394,7 +435,7 @@ export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => voi
       label={tr("Issue English certificate")}
       onDone={onDone}
       submit={async (f) => {
-        if (!ready) throw new Error("Save all three scores before issuing.");
+        if (!ready) throw new Error("Save all enabled scores before issuing.");
         if (evaluationPending)
           throw new Error(
             "The student must complete required teacher evaluations before certificate issuance",
@@ -482,19 +523,40 @@ export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => voi
       <p
         className={`rounded-lg p-3 text-sm ${ready ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}
       >
-        {ready
-          ? tr(
+        {!enabled.length ? (
+          tr(
+            "Scores and exams are disabled for this cohort. Certificates can be issued without grades.",
+          )
+        ) : ready ? (
+          enabled.length !== components.length ? (
+            <>
+              {tr("Final score: {value0} / 100", {
+                value0: finalScore(a, weights, c?.learning_features),
+              })}
+              {" · "}
+              {enabled
+                .map(
+                  (key) =>
+                    `${tr(labels[key])} ${Number(appliedWeights[`${key}_weight`].toFixed(2))}%`,
+                )
+                .join(" / ")}
+            </>
+          ) : (
+            tr(
               "Final score: {value0} / 100 · Midterm {value1}% / Final {value2}% / Performance {value3}%",
               {
-                value0: finalScore(a, weights),
-                value1: weights.midterm_weight,
-                value2: weights.final_weight,
-                value3: weights.performance_weight,
+                value0: finalScore(a, weights, c?.learning_features),
+                value1: Number(appliedWeights.midterm_weight.toFixed(2)),
+                value2: Number(appliedWeights.final_weight.toFixed(2)),
+                value3: Number(appliedWeights.performance_weight.toFixed(2)),
               },
             )
-          : tr(
-              "Complete all three scores in Assessments first. Original record links are optional.",
-            )}
+          )
+        ) : (
+          tr(
+            "Complete all enabled scores in Assessments first. Original record links are optional.",
+          )
+        )}
       </p>
       <div key={`${course}:${selected}`} className="grid gap-4 sm:grid-cols-2">
         {certificateFields.map(([key, label]) => (

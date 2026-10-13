@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createInstallController, installGuide, type InstallNavigator } from "./pwa-install.ts";
+import {
+  canOfferInstallation,
+  createInstallController,
+  installGuide,
+  type InstallNavigator,
+} from "./pwa-install.ts";
 import type { InstallPromptEvent } from "./pwa.ts";
 
 const cases = [
@@ -24,12 +29,21 @@ const cases = [
   ["Android Firefox/130", "Linux", 5, "android-firefox"],
   ["Android Chrome/130 SamsungBrowser/26 Safari/537.36", "Linux", 5, "android-samsung"],
   ["Android Chrome/130 EdgA/130 Safari/537.36", "Linux", 5, "android"],
+  ["Android Chrome/140 YaBrowser/26.9 Mobile Safari/537.36", "Linux", 5, "android-yandex"],
+  ["Android Chrome/140 YaApp_Android/26.9 YaSearchBrowser/26.9", "Linux", 5, "android-yandex-app"],
+  ["Android Chrome/140 YaSearchApp/26.9 YaBrowser/26.9", "Linux", 5, "android-yandex-app"],
+  ["Android Chrome/140 MiuiBrowser/18.0", "Linux", 5, "android-mi"],
+  ["Android Chrome/140 HuaweiBrowser/16.0", "Linux", 5, "android-huawei"],
+  ...["OPR/90", "UCBrowser/15", "VivoBrowser/26", "HeyTapBrowser/40", "Phoenix/18"].map(
+    (token) => [`Android Chrome/140 ${token} Mobile Safari/537.36`, "Linux", 5, "android"] as const,
+  ),
   ["Windows Firefox/130", "Win32", 0, "unsupported"],
   ["Windows Firefox/143", "Win32", 0, "windows-firefox"],
   ["Macintosh Firefox/150", "MacIntel", 0, "unsupported"],
   ["Linux Firefox/150", "Linux", 0, "unsupported"],
   ["Windows Chrome/130 Edg/130", "Win32", 0, "desktop-edge"],
   ["Windows Chrome/130 OPR/100", "Win32", 0, "desktop"],
+  ["Windows Chrome/140 YaBrowser/26.9", "Win32", 0, "desktop-yandex"],
   ["Linux Chromium/130", "Linux", 0, "desktop"],
   ["", "", 0, "unsupported"],
 ] as const;
@@ -61,6 +75,39 @@ test("embedded browsers take precedence over their underlying browser", () => {
   }
   assert.equal(installGuide("Android; wv) Chrome/130", "Linux", 5), "in-app");
   assert.equal(installGuide("iPhone AppleWebKit/605 Mobile/15E148", "iPhone", 5), "in-app");
+});
+
+test("Huawei Quick Apps are not automatically offered as a login-preserving installation", () => {
+  for (const native of [true, false]) {
+    assert.equal(canOfferInstallation("android-huawei", native), false);
+    assert.equal(canOfferInstallation("android-yandex", native), true);
+    assert.equal(canOfferInstallation("android-yandex-app", native), true);
+    assert.equal(canOfferInstallation("android-mi", native), true);
+  }
+  assert.equal(canOfferInstallation("unsupported", false), false);
+  assert.equal(canOfferInstallation("unsupported", true), true);
+});
+
+test("manufacturer name does not override the actual browser or a WebView", () => {
+  for (const device of [
+    "Xiaomi",
+    "Redmi",
+    "POCO",
+    "Samsung",
+    "HONOR",
+    "HUAWEI",
+    "TECNO",
+    "Infinix",
+    "vivo",
+    "OPPO",
+    "realme",
+  ]) {
+    const base = `Mozilla/5.0 (Linux; Android 15; ${device}) AppleWebKit/537.36 Chrome/140.0 Mobile Safari/537.36`;
+    assert.equal(installGuide(base, "Linux", 5), "android", device);
+    assert.equal(installGuide(`${base} YaBrowser/26.9`, "Linux", 5), "android-yandex", device);
+    assert.equal(installGuide(`${base} Telegram`, "Linux", 5), "in-app", device);
+  }
+  assert.equal(installGuide("Android; wv) Chrome/140 HuaweiBrowser/16", "Linux", 5), "in-app");
 });
 
 function prompt(

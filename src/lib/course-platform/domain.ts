@@ -2,9 +2,15 @@ import { discountFromPrices } from "../billing.ts";
 /** Shared by the authenticated server and its acceptance tests. Money is in minor units. */
 import { validCourseLanguage } from "./languages.ts";
 import { assertTeacherCommand } from "./teacher-access.ts";
+import {
+  learningFeatures,
+  validLearningFeatures,
+  type LearningFeatures,
+} from "./learning-features.ts";
 export type Money = { amount: number; currency: string };
 export type Period = { from: string; until: string | null; followsCourseStart?: boolean };
 export type Course = {
+  learningFeatures?: LearningFeatures;
   createdBy?: string;
   /** Explicit admin-controlled management access, separate from teaching assignments. */
   managerIds?: string[];
@@ -1471,11 +1477,16 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
     );
   switch (cmd.type) {
     case "course.create": {
+      requireValue(
+        d.learningFeatures === undefined || validLearningFeatures(d.learningFeatures),
+        "Choose valid cohort scoring options",
+      );
       const entry: Course = {
         createdBy: actor,
         managerIds: [],
         id: d.id ?? cmd.id,
         name: d.name,
+        learningFeatures: learningFeatures(d.learningFeatures),
         ...(d.languageCode !== undefined ? { languageCode: d.languageCode } : {}),
         start: d.start,
         end: d.end || null,
@@ -2647,6 +2658,10 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
 
 function validate(s: State) {
   for (const c of s.courses) {
+    requireValue(
+      c.learningFeatures === undefined || validLearningFeatures(c.learningFeatures),
+      "Choose valid cohort scoring options",
+    );
     requireValue(
       c.languageCode === undefined || validCourseLanguage(c.languageCode),
       "Choose a course language from the language list",

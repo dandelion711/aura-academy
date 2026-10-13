@@ -36,6 +36,7 @@ const builtIn = new Set([
   "midterm_weight",
   "final_weight",
   "performance_weight",
+  "learning_features",
 ]);
 export function CertificateDocument({ certificate: c }: { certificate: Certificate }) {
   const { tr } = usePortalI18n();
@@ -151,27 +152,35 @@ export function CertificateDocument({ certificate: c }: { certificate: Certifica
           <p className="mt-2 text-sm text-slate-500">
             {d.starts_on} — {d.ends_on}
           </p>
-          <div className="mx-auto my-8 max-w-lg border-y border-[#e6dfcf] py-5">
-            <p className="text-xs uppercase tracking-widest text-slate-500">Final score</p>
-            <p className="mt-1 font-serif text-4xl text-[#17324b]">
-              {Math.round(Number(d.final_score))}
-              <span className="text-xl"> / 100</span>
-            </p>
-            <div className="mt-4 grid grid-cols-3 gap-2 text-xs text-slate-600">
-              <p>
-                Midterm · {d.midterm_weight}%
-                <strong className="mt-1 block text-base">{d.midterm_score}</strong>
+          {d.final_score != null && (
+            <div className="mx-auto my-8 max-w-lg border-y border-[#e6dfcf] py-5">
+              <p className="text-xs uppercase tracking-widest text-slate-500">Final score</p>
+              <p className="mt-1 font-serif text-4xl text-[#17324b]">
+                {Math.round(Number(d.final_score))}
+                <span className="text-xl"> / 100</span>
               </p>
-              <p>
-                Final exam · {d.final_weight}%
-                <strong className="mt-1 block text-base">{d.exam_score}</strong>
-              </p>
-              <p>
-                Performance · {d.performance_weight}%
-                <strong className="mt-1 block text-base">{d.performance_score}</strong>
-              </p>
+              <div className="mt-4 grid grid-cols-3 gap-2 text-xs text-slate-600">
+                {d.midterm_score != null && (
+                  <p>
+                    Midterm · {d.midterm_weight}%
+                    <strong className="mt-1 block text-base">{d.midterm_score}</strong>
+                  </p>
+                )}
+                {d.exam_score != null && (
+                  <p>
+                    Final exam · {d.final_weight}%
+                    <strong className="mt-1 block text-base">{d.exam_score}</strong>
+                  </p>
+                )}
+                {d.performance_score != null && (
+                  <p>
+                    Performance · {d.performance_weight}%
+                    <strong className="mt-1 block text-base">{d.performance_score}</strong>
+                  </p>
+                )}
+              </div>
             </div>
-          </div>
+          )}
           {Object.entries(d)
             .filter(([key]) => !builtIn.has(key))
             .map(([key, value]) => (

@@ -1,3 +1,9 @@
+import {
+  learningFeatures,
+  hasPerformanceScores,
+  type LearningFeatures,
+} from "../course-platform/learning-features.ts";
+
 export const components = ["midterm", "final", "performance"] as const;
 export type Component = (typeof components)[number];
 export const labels: Record<Component, string> = {
@@ -36,15 +42,55 @@ export function validWeights(w: Weights) {
     Math.abs(values.reduce((a, b) => a + b, 0) - 100) < 0.000001
   );
 }
-export function finalScore(a: Assessment | undefined, w: Weights = defaultWeights): number | null {
-  if (
-    !a ||
-    !validWeights(w) ||
-    components.some((k) => a[`${k}_score`] === null || !Number.isFinite(Number(a[`${k}_score`])))
-  )
-    return null;
+export function enabledComponents(features?: LearningFeatures | null): Component[] {
+  const enabled = learningFeatures(features);
+  return components.filter((k) =>
+    k === "performance" ? hasPerformanceScores(enabled) : enabled.exams,
+  );
+}
+/** Preserve relative weights, distributing evenly if every remaining weight was zero. */
+export function effectiveWeights(w: Weights, features?: LearningFeatures | null): Weights {
+  const enabled = enabledComponents(features);
+  const total = enabled.reduce((sum, key) => sum + Number(w[`${key}_weight`]), 0);
+  const result = Object.fromEntries(
+    components.map((key) => [
+      `${key}_weight`,
+      enabled.includes(key)
+        ? total
+          ? (w[`${key}_weight`] * 100) / total
+          : 100 / enabled.length
+        : 0,
+    ]),
+  ) as Weights;
+  if (enabled.length && enabled.length !== components.length) {
+    for (const key of enabled)
+      result[`${key}_weight`] = Math.round(result[`${key}_weight`] * 100) / 100;
+    const last = enabled[enabled.length - 1];
+    result[`${last}_weight`] =
+      100 - enabled.slice(0, -1).reduce((sum, key) => sum + result[`${key}_weight`], 0);
+  }
+  return result;
+}
+export function assessmentsReady(a: Assessment | undefined, features?: LearningFeatures | null) {
+  const enabled = enabledComponents(features);
+  return (
+    !enabled.length ||
+    (!!a &&
+      enabled.every(
+        (key) => a[`${key}_score`] != null && Number.isFinite(Number(a[`${key}_score`])),
+      ))
+  );
+}
+export function finalScore(
+  a: Assessment | undefined,
+  w: Weights = defaultWeights,
+  features?: LearningFeatures | null,
+): number | null {
+  const enabled = enabledComponents(features);
+  if (!a || !enabled.length || !validWeights(w) || !assessmentsReady(a, features)) return null;
+  const weights = effectiveWeights(w, features);
   return Math.round(
-    components.reduce((sum, k) => sum + Number(a[`${k}_score`]) * Number(w[`${k}_weight`]), 0) /
+    enabled.reduce((sum, k) => sum + Number(a[`${k}_score`]) * Number(weights[`${k}_weight`]), 0) /
       100,
   );
 }
@@ -75,7 +121,7 @@ export type Certificate = {
   language_code: string;
   document_language: string;
   issued_at: string;
-  details: Record<string, string | number> | null;
+  details: Record<string, string | number | null> | null;
   issuer: { name: string; email: string; phone: string; position: string } | null;
   revoked_at: string | null;
   revocation_reason: string | null;
@@ -94,6 +140,7 @@ export type PaperRequest = {
   created_at: string;
 };
 export type Course = {
+  learning_features?: LearningFeatures;
   id: string;
   name: string;
   language: string;

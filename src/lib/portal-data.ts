@@ -71,6 +71,7 @@ export type CohortStatus = "draft" | "active" | "archived";
  * instead of being stored as one set of class-level fields.
  */
 export type ClassRecord = {
+  learningFeatures?: import("./course-platform/learning-features").LearningFeatures;
   engineId?: string;
   nextLessonAt?: string;
   id: string;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { emptyState, execute, type Command, type State } from "./domain.ts";
+import { emptyState, execute, balances, type Command, type State } from "./domain.ts";
 import { filterCourseState } from "./access.ts";
 import { teacherCanManage } from "./teacher-access.ts";
 import { buildCohortSetupCommands, newCohortSetup, setupStudent } from "./cohort-setup.ts";
@@ -264,7 +264,7 @@ test("initial tuition, discounted student price, receipts and teacher rates are 
   assert.equal(created.courses[0].dueDays, 7);
   assert.equal(created.courses[0].payExcusedStudents, true);
   assert.deepEqual(save(created, commands), created);
-  for (const type of ["tuition.set", "rate.set", "receipt.record"]) {
+  for (const type of ["tuition.set", "rate.set"]) {
     const original = commands.find((c) => c.type === type)!;
     assert.throws(() => save(created, [{ ...original, id: `adjust-${type}` }]), /administrator/);
     const allowed = save(created, [{ ...original, id: `admin-adjust-${type}` }], admin);
@@ -278,4 +278,85 @@ test("initial tuition, discounted student price, receipts and teacher rates are 
   const forged = buildCohortSetupCommands(draft, now, teacher.id);
   forged[0].data.managerIds = [teacher.id];
   assert.throws(() => save(emptyState(), forged), /administrator/);
+});
+
+test("teachers record settled direct receipts with audit attribution and idempotent retries", () => {
+  const state = fixture(admin);
+  const receipt = command("receipt.record", {
+    studentId: "student",
+    amount: 15000,
+    currency: "AED",
+    date: now.slice(0, 10),
+    reference: "Cash received",
+    status: "settled",
+  });
+  const paid = save(state, [receipt]);
+  assert.equal(paid.events[0].amount, 15000);
+  assert.equal(balances(paid, now).find((a) => a.studentId === "student")!.received, 15000);
+  assert.equal(paid.audit.at(-1)!.actor, teacher.id);
+  assert.deepEqual(save(paid, [receipt]), paid);
+  assert.equal(filterCourseState(paid, teacher.id, "teacher").events.length, 1);
+  assert.deepEqual(filterCourseState(paid, "other", "teacher").events, []);
+  for (const changes of [
+    { studentId: "unrelated" },
+    { status: "pending" },
+    { reference: " " },
+    { legs: [] },
+    { amount: -1 },
+    { date: "2027-01-01" },
+  ])
+    assert.throws(() =>
+      save(state, [{ ...receipt, id: crypto.randomUUID(), data: { ...receipt.data, ...changes } }]),
+    );
+  assert.throws(() => save(state, [receipt], { ...teacher, id: "other" }));
+  assert.throws(() => save(state, [receipt], { ...teacher, active: false }));
+  const archived = structuredClone(state);
+  archived.courses[0].status = "archived";
+  assert.throws(() => save(archived, [receipt]));
+  for (const type of [
+    "receipt.refund",
+    "receipt.reverse",
+    "receipt.status",
+    "tuition.set",
+    "rate.set",
+  ])
+    assert.throws(() => save(paid, [command(type, { id: receipt.id })]));
+});
+
+test("recording a payment never grants cohort management and admin assignment controls editing", () => {
+  const state = fixture(admin);
+  const receipt = command("receipt.record", {
+    studentId: "student",
+    amount: 1000,
+    currency: "AED",
+    date: now.slice(0, 10),
+    reference: "Direct receipt",
+    status: "settled",
+  });
+  const paid = save(state, [receipt]);
+  assert.equal(teacherCanManage(paid, teacher.id, "cohort"), false);
+  assert.deepEqual(paid.courses[0].managerIds, []);
+  const plan = paid.plans[0];
+  const edits = [
+    command("course.edit", { name: "Cannot edit" }),
+    command("course.managers", { teacherIds: [teacher.id] }),
+    command("enrollment.set", { studentId: "new-student", from: "2026-10-13" }),
+    command("enrollment.end", { id: paid.enrollments[0].id, until: "2026-10-20" }),
+    command("plan.set", {
+      series: plan.series,
+      subjectId: plan.subjectId,
+      from: plan.from,
+      days: [2],
+      time: "19:00",
+      minutes: 60,
+      teachers: plan.teachers,
+    }),
+  ];
+  for (const edit of edits) assert.throws(() => save(paid, [edit]), /administrator/);
+  const managed = save(paid, [command("course.managers", { teacherIds: [teacher.id] })], admin);
+  assert.equal(save(managed, [edits[0]]).courses[0].name, "Cannot edit");
+  const revoked = save(managed, [command("course.managers", { teacherIds: [] })], admin);
+  assert.equal(teacherCanManage(revoked, teacher.id, "cohort"), false);
+  assert.throws(() => save(revoked, [edits[0]]), /administrator/);
+  assert.equal(save(revoked, [{ ...receipt, id: "receipt-after-revocation" }]).events.length, 2);
 });

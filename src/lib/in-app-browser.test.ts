@@ -93,6 +93,18 @@ test("standalone Safari, Chrome, Firefox and Edge do not show an exit gate", () 
     false,
   );
 });
+
+test("Yandex Browser and Yandex app tabs can sign in without an unnecessary browser transfer", () => {
+  for (const marker of [
+    "YaBrowser/26.9",
+    "YaApp_Android/26.9 YaSearchBrowser/26.9",
+    "YaSearchApp/26.9",
+  ]) {
+    const ua = `Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36 ${marker}`;
+    assert.equal(detectInAppBrowser({ userAgent: ua }).isInApp, false, marker);
+    assert.equal(detectInAppBrowser({ userAgent: `${ua} Telegram` }).isInApp, true, marker);
+  }
+});
 test("iPad desktop user agents and installed apps are handled without blocking sign-in", () => {
   const context = detectInAppBrowser({
     userAgent: "Mozilla/5.0 Macintosh AppleWebKit/605.1 Version/18.0 Mobile",

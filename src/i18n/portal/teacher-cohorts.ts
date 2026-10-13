@@ -1,4 +1,26 @@
 export const teacherCohortEnglish = {
+  "Preview mode: setup is not saved to the server.":
+    "Preview mode: setup is not saved to the server.",
+  "Saving setup…": "Saving setup…",
+  "Setup could not be saved. Keep this page open and retry.":
+    "Setup could not be saved. Keep this page open and retry.",
+  "Setup saved to your account.": "Setup saved to your account.",
+  "Your edits will be saved to your account automatically.":
+    "Your edits will be saved to your account automatically.",
+  "Retry saving": "Retry saving",
+  "Recovered your saved setup. Review it before creating the cohort. Student passwords and sign-in links must be shared again if needed.":
+    "Recovered your saved setup. Review it before creating the cohort. Student passwords and sign-in links must be shared again if needed.",
+  "Your setup will be saved to your account. Choose New cohort to resume it later.":
+    "Your setup will be saved to your account. Choose New cohort to resume it later.",
+  "Save & leave setup": "Save & leave setup",
+  "Saved cohort setups": "Saved cohort setups",
+  "Resume a setup saved to your account, or start a new cohort.":
+    "Resume a setup saved to your account, or start a new cohort.",
+  "Loading saved setups…": "Loading saved setups…",
+  "Untitled cohort": "Untitled cohort",
+  "Resume setup": "Resume setup",
+  "Discard saved setup": "Discard saved setup",
+  "Start a new cohort": "Start a new cohort",
   "Set your timetable, choose students, and set up payments. You are assigned automatically.":
     "Set your timetable, choose students, and set up payments. You are assigned automatically.",
   "Check your teaching plan and initial payments, then create the cohort.":
@@ -200,6 +222,28 @@ export const teacherCohortEnglish = {
 };
 
 export const teacherCohortRussian = {
+  "Preview mode: setup is not saved to the server.":
+    "Режим предпросмотра: данные не сохраняются на сервере.",
+  "Saving setup…": "Сохраняем данные…",
+  "Setup could not be saved. Keep this page open and retry.":
+    "Не удалось сохранить данные. Оставьте страницу открытой и повторите попытку.",
+  "Setup saved to your account.": "Данные сохранены в вашей учётной записи.",
+  "Your edits will be saved to your account automatically.":
+    "Изменения будут автоматически сохраняться в вашей учётной записи.",
+  "Retry saving": "Повторить сохранение",
+  "Recovered your saved setup. Review it before creating the cohort. Student passwords and sign-in links must be shared again if needed.":
+    "Сохранённые данные восстановлены. Проверьте их перед созданием группы. При необходимости заново передайте студентам пароли и ссылки для входа.",
+  "Your setup will be saved to your account. Choose New cohort to resume it later.":
+    "Данные будут сохранены в вашей учётной записи. Выберите «Новая группа», чтобы продолжить позже.",
+  "Save & leave setup": "Сохранить и выйти",
+  "Saved cohort setups": "Сохранённые черновики групп",
+  "Resume a setup saved to your account, or start a new cohort.":
+    "Продолжите создание группы из черновика вашей учётной записи или начните новую группу.",
+  "Loading saved setups…": "Загружаем черновики…",
+  "Untitled cohort": "Группа без названия",
+  "Resume setup": "Продолжить создание",
+  "Discard saved setup": "Удалить черновик",
+  "Start a new cohort": "Начать новую группу",
   "Set your timetable, choose students, and set up payments. You are assigned automatically.":
     "Настройте расписание, выберите студентов и задайте условия оплаты. Вы будете назначены преподавателем автоматически.",
   "Check your teaching plan and initial payments, then create the cohort.":

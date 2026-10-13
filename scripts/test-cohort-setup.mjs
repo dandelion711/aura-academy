@@ -87,6 +87,10 @@ let state = emptyState(),
   saveCalls = 0,
   failAccount = true,
   loseSaveResponse = true;
+const setupDrafts = new Map();
+let setupWrites = 0,
+  loseDraftResponse = true,
+  failDraftWrite = false;
 try {
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1050 },
@@ -111,6 +115,48 @@ try {
     if (request.method() === "OPTIONS") return send({});
     if (url.pathname === "/auth/v1/token") return send(session);
     if (url.pathname === "/auth/v1/user") return send(user);
+    if (url.pathname === "/rest/v1/rpc/save_cohort_setup_draft") {
+      const body = request.postDataJSON();
+      assert.equal(body.p_owner, admin.id);
+      assert.ok(
+        !JSON.stringify(body).includes("new-student-password"),
+        "passwords must never be uploaded in setup drafts",
+      );
+      if (failDraftWrite) return send({ message: "Draft service unavailable", code: "TEST" }, 503);
+      const previous = setupDrafts.get(body.p_id);
+      if ((previous?.version ?? 0) !== body.p_version)
+        return send({ message: "This setup changed in another session", code: "TEST" }, 409);
+      if (state.courses.some((course) => course.id === body.p_id))
+        return send({ message: "This cohort has already been created", code: "TEST" }, 409);
+      setupWrites++;
+      const version = (previous?.version ?? 0) + 1;
+      setupDrafts.set(body.p_id, {
+        id: body.p_id,
+        owner_id: admin.id,
+        payload: body.p_payload,
+        step: body.p_step,
+        version,
+        updated_at: new Date().toISOString(),
+      });
+      if (loseDraftResponse) {
+        loseDraftResponse = false;
+        return send({ message: "Draft response interrupted", code: "TEST" }, 503);
+      }
+      return send(version);
+    }
+    if (url.pathname === "/rest/v1/cohort_setup_drafts") {
+      assert.equal(
+        url.searchParams.get("owner_id"),
+        `eq.${admin.id}`,
+        "all reads and deletions are account scoped",
+      );
+      const id = url.searchParams.get("id")?.replace("eq.", "");
+      if (request.method() === "DELETE") {
+        setupDrafts.delete(id);
+        return send(null);
+      }
+      return send(id ? (setupDrafts.get(id) ?? null) : [...setupDrafts.values()]);
+    }
     if (url.pathname === "/rest/v1/profiles") {
       if (url.searchParams.has("id")) return send(admin);
       return send(
@@ -154,6 +200,7 @@ try {
         assert.equal(body.action, "apply");
         saveCalls++;
         state = execute(state, body.commands, actor, now, state.revision);
+        for (const course of state.courses) setupDrafts.delete(course.id);
         if (loseSaveResponse) {
           loseSaveResponse = false;
           return send({ error: "Save response was interrupted. Review and retry." }, 503);
@@ -188,6 +235,28 @@ try {
   await page.getByLabel("Beginning date", { exact: true }).fill(start);
   await page.getByLabel("Regular teaching ends (optional)", { exact: true }).fill(end);
   await page.getByLabel("Level (optional)", { exact: true }).fill("B1");
+  await page.getByRole("checkbox", { name: "Classwork scores", exact: true }).uncheck();
+  await page.getByRole("checkbox", { name: "Exams", exact: true }).uncheck();
+  await page.getByRole("status").filter({ hasText: "Setup saved to your account." }).waitFor();
+  const interruptedId = [...setupDrafts.keys()][0];
+  await page.reload();
+  await page
+    .locator("aside")
+    .getByRole("button", { name: "Cohort management", exact: true })
+    .click();
+  await page.getByRole("button", { name: "New cohort", exact: true }).click();
+  await page.getByRole("heading", { name: "Saved cohort setups", exact: true }).waitFor();
+  await page.screenshot({ path: `${output}/recovery-desktop.png`, fullPage: true });
+  await page.getByRole("button", { name: "Resume setup", exact: true }).click();
+  assert.equal(
+    await page.getByLabel("Cohort name", { exact: true }).inputValue(),
+    "Streamlined cohort",
+  );
+  assert.equal(await page.getByLabel("Course language", { exact: true }).inputValue(), "ZHO");
+  assert.equal(await page.getByLabel("Beginning date", { exact: true }).inputValue(), start);
+  assert.equal(await page.getByRole("checkbox", { name: "Classwork scores", exact: true }).isChecked(), false);
+  assert.equal(await page.getByRole("checkbox", { name: "Exams", exact: true }).isChecked(), false);
+  assert.equal([...setupDrafts.keys()][0], interruptedId);
   await page.screenshot({ path: `${output}/details-desktop.png`, fullPage: true });
   await page.getByRole("button", { name: "Continue to timetables" }).click();
   const first = page.getByRole("region", { name: "Timetable 1", exact: true });
@@ -219,7 +288,18 @@ try {
   await second.getByLabel("Lesson time (Asia/Shanghai)", { exact: true }).fill("18:00");
   await second.getByLabel("Test Teacher", { exact: true }).check();
   await page.screenshot({ path: `${output}/timetables-desktop.png`, fullPage: true });
+  assert.equal(setupDrafts.get(interruptedId).step, 1, "step transition awaits server persistence");
+  failDraftWrite = true;
+  await first.getByLabel("Subject", { exact: true }).fill("Speaking offline");
+  await page.getByRole("button", { name: "Retry saving", exact: true }).waitFor();
   await page.getByRole("button", { name: "Continue to students" }).click();
+  await page.getByRole("alert").filter({ hasText: "Draft service unavailable" }).waitFor();
+  assert.equal(await first.getByLabel("Subject", { exact: true }).inputValue(), "Speaking offline");
+  failDraftWrite = false;
+  await first.getByLabel("Subject", { exact: true }).fill("Speaking");
+  await page.getByRole("status").filter({ hasText: "Setup saved to your account." }).waitFor();
+  await page.getByRole("button", { name: "Continue to students" }).click();
+  assert.equal(setupDrafts.get(interruptedId).step, 2);
   await page.getByRole("button", { name: "Add Existing Student", exact: true }).click();
   await page.getByRole("button", { name: "Create new student", exact: true }).click();
   await page.getByLabel("Full name", { exact: true }).fill("New Student");
@@ -299,6 +379,7 @@ try {
   await page.getByRole("button", { name: "Create & activate", exact: true }).click();
   await page.getByRole("alert").filter({ hasText: "Save response was interrupted" }).waitFor();
   assert.equal(state.courses.length, 1);
+  assert.equal(setupDrafts.size, 0, "lost apply response still clears completed setup");
   await page.getByRole("button", { name: "Update preview", exact: true }).click();
   await page.getByRole("heading", { name: "Lesson & payment preview", exact: true }).waitFor();
   if (await warnings.count()) await warnings.check();
@@ -316,6 +397,7 @@ try {
       .every((o) => o.amount === 9000),
     "The 10% setup discount reduces every AED 100 lesson charge to AED 90",
   );
+  assert.deepEqual(state.courses[0].learningFeatures, { classwork: false, homework: true, attendance: true, exams: false });
   assert.equal(state.plans.length, 2);
   assert.ok(state.plans.every((p) => p.timezone === state.courses[0].timezone));
   assert.ok(state.sessions.every((l) => l.timezone === state.courses[0].timezone));
@@ -538,8 +620,21 @@ try {
   assert.ok(await page.getByRole("button", { name: "Create & activate", exact: true }).isEnabled());
   await page.getByRole("button", { name: "Back to cohorts", exact: true }).click();
   await page.getByRole("alertdialog").waitFor();
-  await page.getByRole("button", { name: "Leave setup", exact: true }).click();
+  await page.getByRole("button", { name: "Save & leave setup", exact: true }).click();
   await page.getByRole("button", { name: "New cohort", exact: true }).waitFor();
+  assert.equal(setupDrafts.size, 1, "intentional exit preserves unfinished setup");
+  await page.getByRole("button", { name: "New cohort", exact: true }).click();
+  await page.getByRole("button", { name: "Resume setup", exact: true }).click();
+  await page.getByRole("heading", { name: "Review", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Update preview", exact: true }).click();
+  await page.getByRole("heading", { name: "Lesson & payment preview", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Back to cohorts", exact: true }).click();
+  await page.getByRole("button", { name: "Save & leave setup", exact: true }).click();
+  await page.getByRole("button", { name: "New cohort", exact: true }).click();
+  await page.getByRole("button", { name: "Discard saved setup", exact: true }).click();
+  await page.getByLabel("Cohort name", { exact: true }).waitFor();
+  assert.equal(setupDrafts.size, 0, "discard removes only the selected setup");
+  assert.ok(setupWrites > 10, "edits across all steps upload drafts");
   assert.equal(profiles.filter((p) => p.id === createdId).length, 1);
   assert.deepEqual(errors, []);
   await context.close();

@@ -29,6 +29,7 @@ export const initialAuthState: AuthState = {
 export function createAuthSession(options: {
   loadProfile: (session: Session) => Promise<PortalUser>;
   authenticate: (email: string, password: string) => Promise<Session>;
+  restore?: () => Promise<Session | null>;
   publish: (state: AuthState) => void;
   delay?: (milliseconds: number) => Promise<void>;
 }) {
@@ -41,6 +42,7 @@ export function createAuthSession(options: {
   let preview = false;
   let session: Session | null = null;
   let pending: { token: string; promise: Promise<PortalUser | null> } | null = null;
+  let restoring: Promise<void> | null = null;
 
   function publish(next: AuthState) {
     state = next;
@@ -132,6 +134,36 @@ export function createAuthSession(options: {
     }
   }
 
+  function restore(): Promise<void> {
+    if (restoring) return restoring;
+    if (!active || preview || manualSignIn || !options.restore) return Promise.resolve();
+    const request = revision;
+    publish({ ...state, loading: !state.user, error: null, canRetry: false });
+    const operation = (async () => {
+      try {
+        const next = await options.restore!();
+        if (!active || request !== revision) return;
+        if (next) await load(next);
+        else clear();
+      } catch {
+        if (!active || request !== revision) return;
+        // INITIAL_SESSION(null) can mean a retryable refresh failure. Preserve
+        // saved credentials and keep startup recoverable until an explicit read
+        // establishes that no session (or installation credential) remains.
+        publish({
+          ...state,
+          loading: false,
+          error: "Your sign-in could not be restored. Reconnect and try again.",
+          canRetry: true,
+        });
+      }
+    })().finally(() => {
+      if (restoring === operation) restoring = null;
+    });
+    restoring = operation;
+    return operation;
+  }
+
   return {
     activate(previewUser: PortalUser | null) {
       active = true;
@@ -142,8 +174,10 @@ export function createAuthSession(options: {
       active = false;
       revision++;
       pending = null;
+      restoring = null;
     },
     clear,
+    restore,
     updateEmail(email: string) {
       if (state.user) publish({ ...state, user: { ...state.user, email } });
     },
@@ -157,6 +191,9 @@ export function createAuthSession(options: {
     handleEvent(event: string, next: Session | null) {
       if (!active || preview) return;
       if (event === "INITIAL_SESSION") {
+        // Explicit restoration reports its error separately; the SDK's initial
+        // event cannot distinguish unavailable refresh from missing credentials.
+        if (!next && options.restore) return;
         if (initialHandled) return;
         initialHandled = true;
       }
@@ -178,6 +215,7 @@ export function createAuthSession(options: {
       signInWith(() => options.authenticate(email, password)),
     async retry() {
       if (active && session && state.canRetry) await load(session);
+      else if (active && state.canRetry) await restore();
     },
   };
 }

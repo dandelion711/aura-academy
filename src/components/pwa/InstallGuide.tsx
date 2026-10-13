@@ -16,6 +16,66 @@ import { installGuide, type InstallGuide as Guide } from "@/lib/pwa-install";
 import { Button } from "@/components/ui/button";
 
 const instructions = {
+  "desktop-yandex": [
+    [
+      PlusSquare,
+      "Open Yandex Browser’s side panel",
+      "Choose Add site as app from the side panel’s menu.",
+    ],
+    [
+      Smartphone,
+      "Open Aura from Yandex Browser’s side panel",
+      "Use the same browser profile where you signed in.",
+    ],
+  ],
+  "android-yandex": [
+    [Ellipsis, "Open Yandex Browser’s menu", "Use the menu beside the address bar."],
+    [
+      PlusSquare,
+      "Choose Add shortcut to desktop",
+      "Confirm Add to place Aura on your Home Screen.",
+    ],
+    [
+      Smartphone,
+      "Open Aura from your Home Screen",
+      "The shortcut opens in Yandex Browser, even if another browser is your default. Use the browser where you signed in.",
+    ],
+  ],
+  "android-yandex-app": [
+    [Ellipsis, "Open the Yandex app’s menu", "Use the menu on the current tab."],
+    [PlusSquare, "Choose Add shortcut", "Confirm Add to place Aura on your Home Screen."],
+    [
+      Smartphone,
+      "Open Aura from your Home Screen",
+      "The shortcut opens in the Yandex app where you signed in.",
+    ],
+  ],
+  "android-mi": [
+    [Ellipsis, "Open Mi Browser’s menu", "Look for the menu in the bottom toolbar."],
+    [
+      PlusSquare,
+      "Choose Add to Home screen",
+      "Your browser may offer this under Bookmarks. Confirm Add if available; otherwise keep a bookmark in this browser.",
+    ],
+    [
+      Smartphone,
+      "Open Aura in the same browser",
+      "Use the browser where you signed in to keep your saved login.",
+    ],
+  ],
+  "android-huawei": [
+    [Ellipsis, "Open Huawei Browser’s menu", "Use the menu in the bottom toolbar."],
+    [
+      PlusSquare,
+      "Save Aura as a browser bookmark",
+      "Choose Add bookmark and keep it in Huawei Browser. A Home Screen Quick App may require a separate sign-in.",
+    ],
+    [
+      Smartphone,
+      "Open Aura from your browser bookmarks",
+      "Use the browser where you signed in to keep your saved login.",
+    ],
+  ],
   ios: [
     [
       Share,
@@ -67,7 +127,7 @@ const instructions = {
     [
       PlusSquare,
       "Tap the install icon in Samsung Internet",
-      "Look for the plus or download icon beside the address bar, or open the three-line menu.",
+      "Look beside the address bar, or open the browser’s three-line or three-dot menu.",
     ],
     [
       PlusSquare,
@@ -127,7 +187,7 @@ const instructions = {
     [
       PlusSquare,
       "Choose Install app or Add to Home Screen",
-      "The wording depends on your browser. Confirm Install or Add when asked.",
+      "The wording depends on your browser. Confirm Install or Add if available; otherwise keep a bookmark in this browser.",
     ],
     [
       Smartphone,
@@ -217,9 +277,25 @@ export function InstallGuide() {
         <p role="status" className="text-sm">
           {tr("Open Aura over HTTPS to install the app.")}
         </p>
+      ) : !pwa.installationReady ? (
+        <div className="space-y-3">
+          <p role={pwa.installationError ? "alert" : "status"} className="text-sm">
+            {tr(pwa.installationError ?? "Preparing your sign-in for installation…")}
+          </p>
+          {pwa.installationError && (
+            <Button
+              variant="outline"
+              className="min-h-11"
+              onClick={pwa.retryInstallationPreparation}
+              disabled={!pwa.online}
+            >
+              {tr("Try again")}
+            </Button>
+          )}
+        </div>
       ) : (
         <>
-          {pwa.canInstall ? (
+          {pwa.canInstall && guide !== "android-huawei" ? (
             <>
               <Button
                 className="min-h-11 w-full"
