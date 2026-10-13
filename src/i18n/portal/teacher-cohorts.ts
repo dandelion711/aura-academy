@@ -25,6 +25,8 @@ export const teacherCohortEnglish = {
     "Set your timetable, choose students, and set up payments. You are assigned automatically.",
   "Check your teaching plan and initial payments, then create the cohort.":
     "Check your teaching plan and initial payments, then create the cohort.",
+  "Set shared tuition, student exceptions, and payments received.":
+    "Set shared tuition, student exceptions, and payments received.",
   "Your teaching plan, enrollments, and initial payments are saved together. After creation, only admins can adjust payment settings.":
     "Your teaching plan, enrollments, and initial payments are saved together. After creation, only admins can adjust payment settings.",
   "You teach this timetable. Admins manage teaching and cohort-management assignments.":
@@ -248,6 +250,8 @@ export const teacherCohortRussian = {
     "Настройте расписание, выберите студентов и задайте условия оплаты. Вы будете назначены преподавателем автоматически.",
   "Check your teaching plan and initial payments, then create the cohort.":
     "Проверьте учебный план и начальные платежи, затем создайте группу.",
+  "Set shared tuition, student exceptions, and payments received.":
+    "Укажите общую стоимость обучения, индивидуальные условия студентов и полученные платежи.",
   "Your teaching plan, enrollments, and initial payments are saved together. After creation, only admins can adjust payment settings.":
     "Учебный план, зачисления и начальные платежи сохранятся вместе. После создания менять условия оплаты могут только администраторы.",
   "You teach this timetable. Admins manage teaching and cohort-management assignments.":

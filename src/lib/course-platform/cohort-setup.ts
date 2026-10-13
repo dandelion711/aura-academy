@@ -181,6 +181,7 @@ export function validateSetupStep(
   draft: CohortSetupDraft,
   step: number,
   now = new Date().toISOString(),
+  teacherId?: string,
 ) {
   if (step === 0) {
     if (!validLearningFeatures(draft.learningFeatures))
@@ -256,10 +257,11 @@ export function validateSetupStep(
           throw new Error(`${student.name}: enter a receipt reference for the payment`);
       }
     }
-    for (const teacherId of new Set(draft.timetables.flatMap((t) => t.teachers))) {
-      const rate = draft.rates[teacherId];
-      if (rate?.amount.trim()) setupMoney(rate.amount, rate.currency);
-    }
+    if (!teacherId)
+      for (const rateTeacherId of new Set(draft.timetables.flatMap((t) => t.teachers))) {
+        const rate = draft.rates[rateTeacherId];
+        if (rate?.amount.trim()) setupMoney(rate.amount, rate.currency);
+      }
   }
 }
 
@@ -269,7 +271,7 @@ export function buildCohortSetupCommands(
   now = new Date().toISOString(),
   teacherId?: string,
 ): Command[] {
-  for (let step = 0; step < 4; step++) validateSetupStep(draft, step, now);
+  for (let step = 0; step < 4; step++) validateSetupStep(draft, step, now, teacherId);
   if (draft.status === "active" && !draft.timetables.length)
     throw new Error("Add at least one timetable before activating, or save the cohort as a draft");
   const commands: Command[] = [];
@@ -367,20 +369,30 @@ export function buildCohortSetupCommands(
         status: "settled",
       });
   }
-  for (const rateTeacherId of teacherId
-    ? [teacherId]
-    : new Set(draft.timetables.flatMap((t) => t.teachers))) {
-    const rate = draft.rates[rateTeacherId];
-    if (rate?.amount.trim())
-      command(`rate/${rateTeacherId}`, "rate.set", {
-        teacherId: rateTeacherId,
-        from: draft.start,
-        until,
-        amount: setupMoney(rate.amount, rate.currency),
-        currency: rate.currency.trim().toUpperCase(),
-        basis: rate.basis,
-      });
-  }
+  if (teacherId && draft.timetables.length) {
+    // Revenue share follows exact student prices for every tuition purchase model.
+    // Ignore manual rates restored from setups saved before automatic compensation.
+    command(`rate/${teacherId}`, "rate.set", {
+      teacherId,
+      from: draft.start,
+      until,
+      amount: 10000,
+      currency,
+      basis: "share",
+    });
+  } else if (!teacherId)
+    for (const rateTeacherId of new Set(draft.timetables.flatMap((t) => t.teachers))) {
+      const rate = draft.rates[rateTeacherId];
+      if (rate?.amount.trim())
+        command(`rate/${rateTeacherId}`, "rate.set", {
+          teacherId: rateTeacherId,
+          from: draft.start,
+          until,
+          amount: setupMoney(rate.amount, rate.currency),
+          currency: rate.currency.trim().toUpperCase(),
+          basis: rate.basis,
+        });
+    }
   if (draft.status === "active") command("activate", "course.status", { status: "active" });
   if (commands.length > 250)
     throw new Error(

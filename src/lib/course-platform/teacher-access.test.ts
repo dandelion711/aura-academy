@@ -45,7 +45,15 @@ test("teacher setup assigns self and saves initial tuition in the creation batch
   const commands = buildCohortSetupCommands(setup(), now, teacher.id);
   assert.deepEqual(
     [...new Set(commands.map((c) => c.type))],
-    ["course.create", "course.edit", "plan.set", "tuition.set", "enrollment.set", "course.status"],
+    [
+      "course.create",
+      "course.edit",
+      "plan.set",
+      "tuition.set",
+      "enrollment.set",
+      "rate.set",
+      "course.status",
+    ],
   );
   assert.deepEqual(commands.find((c) => c.type === "plan.set")!.data.teachers, [teacher.id]);
   const state = fixture();
@@ -54,7 +62,9 @@ test("teacher setup assigns self and saves initial tuition in the creation batch
   assert.equal(state.enrollments.length, 1);
   assert.equal(state.terms.length, 1);
   assert.equal(state.events.length, 0);
-  assert.equal(state.rates.length, 0);
+  assert.equal(state.rates.length, 1);
+  assert.equal(state.rates[0].basis, "share");
+  assert.equal(state.rates[0].amount, 10000);
   assert.deepEqual(state.courses[0].managerIds, [teacher.id]);
   assert.equal(teacherCanManage(state, teacher.id, "cohort", now), true);
   assert.equal(teacherCanManage(state, "other", "cohort", now), false);
@@ -260,7 +270,9 @@ test("initial tuition, discounted student price, receipts and teacher rates are 
   const created = save(emptyState(), commands);
   assert.equal(created.terms.length, 2);
   assert.equal(created.events[0].amount, 15000);
-  assert.equal(created.rates[0].amount, 5000);
+  assert.equal(created.rates[0].amount, 10000);
+  assert.equal(created.rates[0].basis, "share");
+  assert.ok(created.earnings.every((earning) => earning.amount === 8000));
   assert.equal(created.courses[0].dueDays, 7);
   assert.equal(created.courses[0].payExcusedStudents, true);
   assert.deepEqual(save(created, commands), created);

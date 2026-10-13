@@ -168,6 +168,9 @@ select ok(exists(select 1 from public.class_enrollments where class_id=private.c
 select is((select count(*)::integer from private.course_platform_records where kind='terms'),2,'Initial standard and discounted tuition persist');
 select is((select count(*)::integer from private.course_platform_records where kind='events'),1,'Initial receipt persists');
 select is((select count(*)::integer from private.course_platform_records where kind='rates'),1,'Initial teacher rate persists');
+select is((select data->>'basis' from private.course_platform_records where kind='rates'),'share','Automatic tuition share persists');
+select is((select (data->>'amount')::integer from private.course_platform_records where kind='rates'),10000,'Teacher receives 100 percent of tuition');
+select ok(not exists(select 1 from private.course_platform_records where kind='earnings' and (data->>'amount')::integer<>8000),'Teacher earnings match the discounted student price');
 ${badCommit(renamed, "Unassigned teacher cannot manage another cohort", undefined, other)}
 select is((select data->'managerIds' from private.course_platform_records where kind='courses' and id='teacher-db'),jsonb_build_array('${teacher}'::text),'Teacher creator is automatically assigned as a manager');
 select ok(private.teacher_cohort_command_allowed('${teacher}',${json(rename)},'[]'::jsonb),'Automatically assigned creator may edit immediately');

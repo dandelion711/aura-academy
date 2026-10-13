@@ -619,23 +619,24 @@ try {
   await page.getByLabel("Discounted price for Existing Student (AED)", { exact: true }).fill("80");
   await page.getByLabel("Already paid by Existing Student (AED)", { exact: true }).fill("150");
   await page.getByLabel("Receipt reference for Existing Student", { exact: true }).fill("START-1");
-  await page.getByLabel("Rate for Cohort Teacher", { exact: true }).fill("50");
+  assert.equal(await page.getByRole("heading", { name: "Teacher compensation" }).count(), 0);
+  assert.equal(await page.getByLabel("Rate for Cohort Teacher", { exact: true }).count(), 0);
+  assert.equal(await page.getByLabel("Rate basis for Cohort Teacher", { exact: true }).count(), 0);
   assert.equal(
-    await page.getByLabel("Rate basis for Cohort Teacher", { exact: true }).inputValue(),
-    "lesson",
-  );
-  await page.getByRole("button", { name: "Currency for Cohort Teacher", exact: true }).click();
-  await page.getByLabel("Search currencies", { exact: true }).fill("ruble");
-  await page.getByRole("option", { name: "Russian Ruble (RUB)", exact: true }).click();
-  assert.equal(
-    await page
-      .getByRole("button", { name: "Currency for Cohort Teacher", exact: true })
-      .textContent(),
-    "Russian Ruble (RUB)",
+    await page.getByRole("button", { name: "Currency for Cohort Teacher", exact: true }).count(),
+    0,
   );
   await page.getByRole("button", { name: "Review cohort", exact: true }).click();
   await page.getByRole("heading", { name: "Lesson & payment preview", exact: true }).waitFor();
   assert.equal(await page.getByText("Rate to be agreed", { exact: true }).count(), 0);
+  assert.equal(
+    await page
+      .getByText("Some teacher rates are still to be agreed. Set them before approving earnings.", {
+        exact: true,
+      })
+      .count(),
+    0,
+  );
   await page.screenshot({ path: `${output}/creation-review-desktop.png`, fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Create & activate", exact: true }).click();
@@ -748,15 +749,24 @@ try {
   assert.equal(await page.getByText("Timezone: Asia/Shanghai", { exact: true }).count(), 1);
   assert.equal(state.courses.length, 4);
   const created = state.courses.find((c) => c.name === "Streamlined teacher cohort");
-  assert.deepEqual(created.learningFeatures, { classwork: true, homework: false, attendance: false, exams: false });
+  assert.deepEqual(created.learningFeatures, {
+    classwork: true,
+    homework: false,
+    attendance: false,
+    exams: false,
+  });
   assert.equal(created.createdBy, admin.id);
   assert.equal(created.endRule, "sessions");
   assert.equal(created.target, 3);
   assert.equal(state.sessions.filter((s) => s.courseId === created.id).length, 3);
   assert.equal(state.terms.filter((t) => t.courseId === created.id).length, 2);
   assert.equal(state.rates.filter((r) => r.courseId === created.id).length, 1);
-  assert.equal(state.rates.find((r) => r.courseId === created.id).basis, "lesson");
-  assert.equal(state.rates.find((r) => r.courseId === created.id).currency, "RUB");
+  assert.equal(state.rates.find((r) => r.courseId === created.id).basis, "share");
+  assert.equal(state.rates.find((r) => r.courseId === created.id).amount, 10000);
+  assert.equal(state.rates.find((r) => r.courseId === created.id).currency, "AED");
+  assert.ok(
+    state.earnings.filter((e) => e.courseId === created.id).every((e) => e.amount === 18000),
+  );
   assert.equal(state.events.filter((e) => e.legs.some((l) => l.courseId === created.id)).length, 1);
   assert.deepEqual(
     state.plans.filter((p) => p.courseId === created.id).flatMap((p) => p.teachers),

@@ -1193,6 +1193,25 @@ function reconcile(s: State, now: string) {
                             (x) => o.sessionIds.includes(x.id) && x.status !== "cancelled",
                           );
                           const minutes = deliveries.reduce((n, x) => n + x.minutes, 0);
+                          if (rate.amount === 10000 && minutes) {
+                            // Allocate rounding remainders across lessons so a full
+                            // tuition share pays every minor unit of each purchase.
+                            deliveries.sort(
+                              (a, b) =>
+                                a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id),
+                            );
+                            const index = deliveries.findIndex((x) => x.id === l.id);
+                            if (index < 0) return a;
+                            const before = deliveries
+                              .slice(0, index)
+                              .reduce((n, x) => n + x.minutes, 0);
+                            const total = o.amount + o.adjustment;
+                            return (
+                              a +
+                              Math.round((total * (before + l.minutes)) / minutes) -
+                              Math.round((total * before) / minutes)
+                            );
+                          }
                           return (
                             a + (minutes ? ((o.amount + o.adjustment) * l.minutes) / minutes : 0)
                           );

@@ -351,7 +351,7 @@ function CohortSetupForm({
   };
   const next = async () => {
     try {
-      validateSetupStep(draft, step);
+      validateSetupStep(draft, step, undefined, teacherId);
       if (step === 3) {
         await prepare();
         return;
@@ -488,7 +488,9 @@ function CohortSetupForm({
                   ? "Choose existing students and their joining dates."
                   : teacherId && step === 4
                     ? "Check your teaching plan and initial payments, then create the cohort."
-                    : steps[step].description,
+                    : teacherId && step === 3
+                      ? "Set shared tuition, student exceptions, and payments received."
+                      : steps[step].description,
               )}
             </p>
           </div>
@@ -1319,7 +1321,7 @@ function CohortSetupForm({
                     </section>
                   ))}
                 </section>
-                {teacherIds.length > 0 && (
+                {!teacherId && teacherIds.length > 0 && (
                   <section className={`${panel} space-y-5`}>
                     <h3 className="font-semibold">Teacher compensation</h3>
                     <p className="text-sm text-slate-600">
@@ -1482,7 +1484,7 @@ function CohortSetupForm({
                         : "No students selected. Enrollment and student charges will begin when you add students."}
                     </p>
                   )}
-                  {teacherIds.some((id) => !draft.rates[id]?.amount.trim()) && (
+                  {!teacherId && teacherIds.some((id) => !draft.rates[id]?.amount.trim()) && (
                     <p className="text-sm text-amber-900">
                       Some teacher rates are still to be agreed. Set them before approving earnings.
                     </p>
@@ -1557,17 +1559,18 @@ function CohortSetupForm({
                       </div>
                     ))}
 
-                    {teacherIds.map((id) => {
-                      const rate = draft.rates[id];
-                      return (
-                        <p key={id} className="text-sm">
-                          <span className="font-semibold">{personName(id)}</span> ·{" "}
-                          {rate?.amount.trim()
-                            ? `${rate.amount} ${rate.currency} per ${rate.basis}`
-                            : "Rate to be agreed"}
-                        </p>
-                      );
-                    })}
+                    {!teacherId &&
+                      teacherIds.map((id) => {
+                        const rate = draft.rates[id];
+                        return (
+                          <p key={id} className="text-sm">
+                            <span className="font-semibold">{personName(id)}</span> ·{" "}
+                            {rate?.amount.trim()
+                              ? `${rate.amount} ${rate.currency} per ${rate.basis}`
+                              : "Rate to be agreed"}
+                          </p>
+                        );
+                      })}
                     {reviewIssues.length > 0 && (
                       <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
                         <h4 className="font-semibold">Review these warnings</h4>

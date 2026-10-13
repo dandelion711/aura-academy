@@ -102,6 +102,86 @@ test("exact student prices determine charges for every billing basis, including 
   }
 });
 
+test("teacher compensation automatically receives all exact student tuition for every purchase model", () => {
+  const teacher = { id: "teacher", role: "teacher", active: true };
+  for (const currency of ["AED", "JPY", "KWD"])
+    for (const basis of ["lesson", "hour", "month", "package", "course"] as const)
+      for (const amount of ["", currency === "JPY" ? "89" : "89.72", "0"]) {
+        const draft = fixture();
+        Object.assign(draft, {
+          currency,
+          basis,
+          units: "3",
+          amount: currency === "JPY" ? "100" : "100.25",
+        });
+        draft.students[0].amount = amount;
+        draft.students[0].paid = "0";
+        draft.students.push(setupStudent({ id: "full-price", name: "Ana" }, now));
+        // Old saved compensation must neither block creation nor override tuition.
+        draft.rates.teacher = { amount: "invalid", currency: "invalid", basis: "hour" };
+        validateSetupStep(draft, 3, now, teacher.id);
+        const commands = buildCohortSetupCommands(draft, now, teacher.id);
+        const saved = execute(emptyState(), commands, teacher, now, 0);
+        assert.equal(saved.rates.length, 1);
+        assert.equal(saved.rates[0].basis, "share");
+        assert.equal(saved.rates[0].amount, 10000);
+        assert.equal(saved.rates[0].currency, currency);
+        assert.ok(saved.earnings.length > 0);
+        assert.equal(
+          saved.earnings.reduce((sum, e) => sum + e.amount, 0),
+          saved.obligations.filter((o) => o.active).reduce((sum, o) => sum + o.amount, 0),
+          `${currency} ${basis} price '${amount}': teacher receives the full student price`,
+        );
+        assert.deepEqual(saved, preview(emptyState(), commands, teacher, now).next);
+        assert.deepEqual(execute(saved, commands, teacher, now, saved.revision), saved);
+      }
+});
+
+test("automatic compensation follows later student pricing and enrollment changes", () => {
+  const draft = fixture();
+  draft.students[0].paid = "0";
+  const teacher = { id: "teacher", role: "teacher", active: true };
+  const saved = execute(
+    emptyState(),
+    buildCohortSetupCommands(draft, now, teacher.id),
+    teacher,
+    now,
+    0,
+  );
+  const changed = execute(
+    saved,
+    [
+      {
+        id: "change-student-price",
+        courseId: draft.id,
+        type: "tuition.set",
+        reason: "Adjust student discount",
+        data: {
+          studentId: "student",
+          from: draft.start,
+          amount: 10025,
+          discountedAmount: 7501,
+          currency: "AED",
+          basis: "lesson",
+          units: 1,
+        },
+      },
+      {
+        id: "add-student",
+        courseId: draft.id,
+        type: "enrollment.set",
+        reason: "Enroll another student",
+        data: { studentId: "new", from: draft.start },
+      },
+    ],
+    actor,
+    now,
+    saved.revision,
+  );
+  assert.deepEqual(changed.rates, saved.rates);
+  assert.ok(changed.earnings.every((e) => e.amount === 7501 + 10025));
+});
+
 test("complete setup saves multiple timetables, enrollment, tuition, receipts and teacher rates in one transaction", () => {
   const draft = fixture();
   const commands = buildCohortSetupCommands(draft, now);
