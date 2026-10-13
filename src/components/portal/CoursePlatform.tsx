@@ -1,3 +1,4 @@
+import { currencyDigits, formatCurrencyAmount } from "@/lib/course-platform/currencies";
 import { discountFromPrices } from "@/lib/billing";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
@@ -71,12 +72,9 @@ const box = "rounded-2xl border border-slate-200 bg-white p-5";
 const input = "w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900";
 const button = portalPrimaryAction;
 const secondary = portalSecondaryAction;
-const minor = (currency: string) =>
-  10 **
-  new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions()
-    .maximumFractionDigits!;
+const minor = (currency: string) => 10 ** currencyDigits(currency);
 const price = (amount: number, currency: string) =>
-  new Intl.NumberFormat("en", { style: "currency", currency }).format(amount / minor(currency));
+  formatCurrencyAmount(amount / minor(currency), currency, "en");
 type AllocationInput = { studentId: string; courseId: string; amount: string | number };
 type Person = { id: string; name: string; role?: string; email?: string; status?: string };
 function EditorSurface({

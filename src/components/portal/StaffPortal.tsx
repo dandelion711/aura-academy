@@ -1688,10 +1688,13 @@ export function StaffPortal() {
   );
   useEffect(() => {
     if (demoMode) return;
+    // Navigation uses the loaded workspace. Saves and notification/focus refreshes
+    // invalidate it through dataRevision/dataVersion without refetching on every tab.
     let alive = true;
     setLoadError("");
     setPortalLoading(true);
-    Promise.all([loadStaffData(role === "teacher"), loadCourses()])
+    // Courses supply the authoritative cohorts and attendance for both staff roles.
+    Promise.all([loadStaffData(role === "teacher", { courseManaged: true }), loadCourses()])
       .then(([data, snapshot]) => {
         if (!alive) return;
         if (snapshot && data) {
@@ -1752,7 +1755,7 @@ export function StaffPortal() {
     return () => {
       alive = false;
     };
-  }, [demoMode, role, user?.id, dataVersion, dataRevision, active, selectedClassId, classTab]);
+  }, [demoMode, role, user?.id, dataVersion, dataRevision]);
   useEffect(() => {
     if (!demoMode) return;
     const generated = createHomeworkRecords(classes, students);

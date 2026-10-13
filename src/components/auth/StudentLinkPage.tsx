@@ -24,7 +24,7 @@ import {
   type InAppBrowserContext,
 } from "@/lib/in-app-browser";
 import auraUniversityLogo from "@/assets/aura-university-logo.png";
-import mascotLeanGreet from "@/assets/mascot-lean-greet.png";
+import { LoginMascot } from "@/components/auth/LoginMascot";
 
 const titles: Record<LoginLinkState, string> = {
   valid: "Welcome to Aura",
@@ -301,28 +301,22 @@ export function StudentLinkPage({ browserDestination = false }: { browserDestina
               <p data-link-entrance className="mt-7 max-w-sm text-base leading-7 text-slate-200">
                 {tr("Less time signing in. More time learning.")}
               </p>
-              <img
-                data-link-entrance
-                src={mascotLeanGreet}
-                alt=""
-                className="mt-10 h-44 w-44 object-contain"
-              />
             </div>
             <p className="relative flex items-center gap-2 text-sm text-slate-200">
               <ShieldCheck className="h-4 w-4" />
               {tr("A private link. A familiar place.")}
             </p>
           </section>
-          <section className="relative flex min-w-0 items-center justify-center px-6 pb-10 pt-24 sm:px-12 sm:pb-12 lg:py-24">
-            <div className="absolute inset-x-6 top-5 flex items-center justify-between sm:inset-x-10 sm:top-7">
+          <section className="pwa-login-form-panel relative flex min-w-0 items-center justify-center p-6 sm:p-12 lg:p-12">
+            <div className="pwa-login-tools absolute inset-x-6 top-5 z-30 flex items-center justify-between sm:inset-x-10 sm:top-7">
               <Link to="/" className="lg:hidden">
                 <img src={auraUniversityLogo} alt="Aura" className="w-24" />
               </Link>
-              <div className="ml-auto">
+              <div className="ml-auto lg:ml-0">
                 <LanguageSwitcher />
               </div>
             </div>
-            <div className="w-full max-w-md">
+            <div className="relative z-10 w-full max-w-md pt-28 sm:pt-32 lg:pt-20">
               {!showGuide && (
                 <div
                   data-link-entrance
@@ -486,6 +480,7 @@ export function StudentLinkPage({ browserDestination = false }: { browserDestina
             </div>
           </section>
         </div>
+        <LoginMascot />
       </div>
     </main>
   );

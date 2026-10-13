@@ -677,8 +677,11 @@ export async function publishAnnouncement(announcement: Announcement, authorId: 
   if (error) throw error;
 }
 
-export async function loadStaffData(teachingOnly = false) {
+export async function loadStaffData(teachingOnly = false, { courseManaged = false } = {}) {
   if (!canUseSupabase() || !supabase) return null;
+  // Managed portals obtain cohorts, attendance and finances from loadCourses().
+  // Retain the full legacy loader for callers without that authoritative snapshot.
+  const skipLegacyData = teachingOnly || courseManaged;
   const [
     classResponse,
     studentResponse,
@@ -691,7 +694,7 @@ export async function loadStaffData(teachingOnly = false) {
     announcementResponse,
     earningResponse,
   ] = await Promise.all([
-    teachingOnly
+    skipLegacyData
       ? Promise.resolve({ data: [], error: null })
       : supabase
           .from("classes")
@@ -701,7 +704,7 @@ export async function loadStaffData(teachingOnly = false) {
     supabase
       .from("profiles")
       .select(
-        teachingOnly
+        skipLegacyData
           ? "id,full_name,email,status,class_enrollments(class_id,status,classes(level))"
           : "id,full_name,email,status,class_enrollments(class_id,status,classes(level)),billing_accounts(default_lesson_price,discounted_lesson_price,discount_percent,currency,paid_through,opening_paid_through),cohort_student_billing(class_id,class_name,classes(name),default_lesson_price,discounted_lesson_price,discount_percent,currency,paid_through,opening_paid_through)",
       )
@@ -710,7 +713,7 @@ export async function loadStaffData(teachingOnly = false) {
       .from("profiles")
       .select("id,full_name,email,status,class_teachers(class_id,status)")
       .eq("role", "teacher"),
-    teachingOnly
+    skipLegacyData
       ? Promise.resolve({ data: [], error: null })
       : allRows(
           supabase
@@ -731,10 +734,10 @@ export async function loadStaffData(teachingOnly = false) {
         .order("student_id")
         .order("period_start"),
     ),
-    teachingOnly
+    skipLegacyData
       ? Promise.resolve({ data: [], error: null })
       : supabase.from("teacher_payment_profiles").select("teacher_id,next_pay_date,status"),
-    teachingOnly
+    skipLegacyData
       ? Promise.resolve({ data: [], error: null })
       : supabase
           .from("cohort_teacher_payment_rates")
@@ -753,7 +756,7 @@ export async function loadStaffData(teachingOnly = false) {
       .from("announcements")
       .select("id,audience,title,body,author_name,published_at,class_id,classes(name)")
       .order("published_at", { ascending: false }),
-    teachingOnly
+    skipLegacyData
       ? Promise.resolve({ data: [], error: null })
       : allRows(
           supabase

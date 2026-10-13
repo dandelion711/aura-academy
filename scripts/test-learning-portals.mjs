@@ -21,6 +21,7 @@ if (!backend) throw new Error("VITE_SUPABASE_URL is required for the intercepted
 const billingPricesOnly = process.argv.includes("--billing-prices");
 const cancellationOnly = process.argv.includes("--lesson-cancellation");
 const openEnded = process.argv.includes("--open-ended");
+const staffLoadingOnly = process.argv.includes("--staff-loading");
 const origin = process.env.AURA_TEST_URL || "http://127.0.0.1:8080";
 const output = process.env.AURA_TEST_OUTPUT || "/tmp/aura-portal-browser";
 mkdirSync(output, { recursive: true });
@@ -95,6 +96,12 @@ const initial = execute(
   early,
   0,
 );
+if (staffLoadingOnly) {
+  const past = initial.sessions.find((lesson) => Date.parse(lesson.startsAt) < Date.now());
+  assert.ok(past, "Loading fixture needs a past lesson");
+  while (initial.sessions.length < 503)
+    initial.sessions.push({ ...structuredClone(past), id: `loading-${initial.sessions.length}` });
+}
 function id(value) {
   const h = createHash("md5").update(`aura/course-platform/${value}`).digest("hex");
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
@@ -119,6 +126,14 @@ const profiles = [
     class_teachers: [{ class_id: id(courseId), status: "active" }],
   },
 ];
+if (staffLoadingOnly)
+  profiles.push({
+    id: "30000000-0000-4000-8000-000000000001",
+    role: "admin",
+    full_name: "Alex Admin",
+    email: "admin@example.invalid",
+    status: "active",
+  });
 const browser = await chromium.launch({
   executablePath:
     process.env.AURA_CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
@@ -127,11 +142,13 @@ const browser = await chromium.launch({
 const errors = [];
 const legacyWrites = [];
 try {
-  for (const role of billingPricesOnly
-    ? ["student"]
-    : cancellationOnly
-      ? ["teacher"]
-      : ["student", "teacher"]) {
+  for (const role of staffLoadingOnly
+    ? ["teacher", "admin"]
+    : billingPricesOnly
+      ? ["student"]
+      : cancellationOnly
+        ? ["teacher"]
+        : ["student", "teacher"]) {
     state = structuredClone(initial);
     const profile = profiles.find((p) => p.role === role);
     const context = await browser.newContext({
@@ -140,6 +157,8 @@ try {
     });
     await context.routeWebSocket("**", (socket) => socket.close());
     const page = await context.newPage();
+    const reads = [];
+    let failHomeworkPage = false;
     page.on("pageerror", (e) => errors.push(`${role}: ${e.message}`));
     await page.route(`${backend}/**`, async (route) => {
       const req = route.request(),
@@ -152,6 +171,7 @@ try {
           body: JSON.stringify(data),
         });
       if (req.method() === "OPTIONS") return send({});
+      reads.push({ path: url.pathname, select: url.searchParams.get("select") });
       if (url.pathname.includes("/functions/v1/course-platform")) {
         const body = req.postDataJSON();
         if (body.action === "load") {
@@ -245,20 +265,27 @@ try {
             class_subjects: { subject: { name: "Speaking & pronunciation" } },
           })),
         );
-      if (table === "lesson_homework_register")
-        return send(
-          state.sessions.map((l) => ({
-            lesson_id: id(l.id),
-            class_id: id(courseId),
-            class_name: "English B2 · Autumn",
-            class_subject_id: id(`${courseId}/speaking`),
-            subject_name: "Speaking & pronunciation",
-            starts_at: l.startsAt,
-            student_id: student,
-            student_name: "Maya Chen",
-            status: "completed",
-          })),
-        );
+      if (table === "lesson_homework_register") {
+        const rows = state.sessions.map((l, index) => ({
+          lesson_id: id(l.id),
+          class_id: id(courseId),
+          class_name: "English B2 · Autumn",
+          class_subject_id: id(`${courseId}/speaking`),
+          subject_name:
+            staffLoadingOnly && index === 502 ? "Boundary homework" : "Speaking & pronunciation",
+          starts_at: l.startsAt,
+          student_id: student,
+          student_name: "Maya Chen",
+          status: "completed",
+        }));
+        if (staffLoadingOnly) {
+          const offset = Number(url.searchParams.get("offset") ?? 0);
+          if (failHomeworkPage && offset > 0)
+            return send({ message: "Fixture homework page failure" }, 500);
+          return send(rows.slice(offset, offset + Number(url.searchParams.get("limit") ?? 500)));
+        }
+        return send(rows);
+      }
       return send([]);
     });
     const storageKey = `sb-${new URL(backend).hostname.split(".")[0]}-auth-token`;
@@ -298,10 +325,108 @@ try {
         name:
           role === "student"
             ? /Good (morning|afternoon|evening), Maya/
-            : /Good (morning|afternoon|evening), Elena/,
+            : role === "admin"
+              ? /Good (morning|afternoon|evening), Alex/
+              : /Good (morning|afternoon|evening), Elena/,
       })
       .waitFor({ timeout: 20000 });
     assert.equal(await page.getByText("Course workspace", { exact: true }).count(), 0);
+    if (staffLoadingOnly) {
+      const homeworkReads = () =>
+        reads.filter((r) => r.path.endsWith("/lesson_homework_register")).length;
+      const courseReads = () =>
+        reads.filter((r) => r.path.includes("/functions/v1/course-platform")).length;
+      const discarded = [
+        "classes",
+        "lesson_attendance_register",
+        "teacher_payment_profiles",
+        "cohort_teacher_payment_rates",
+        "lesson_teachers",
+      ];
+      // Vite's development entry replays mount effects through React StrictMode.
+      // Compare navigation against the settled baseline in both dev and production.
+      const initialCourses = courseReads();
+      const initialHomework = homeworkReads();
+      assert.ok(initialCourses >= 1);
+      assert.equal(initialHomework, initialCourses * 2, "Each startup reads both homework pages");
+      assert.deepEqual(
+        reads.filter((r) => discarded.includes(r.path.split("/").at(-1))),
+        [],
+        "Managed staff skip discarded legacy requests",
+      );
+      assert.ok(
+        reads
+          .filter((r) => r.select)
+          .every(
+            (r) =>
+              !r.select.includes("billing_accounts") &&
+              !r.select.includes("cohort_student_billing"),
+          ),
+        "Managed staff skip unused billing joins",
+      );
+      const nav = page.getByRole("navigation", { name: "Portal navigation", exact: true }).first();
+      for (const name of ["Homework", "Attendance", "Classes", "Overview"])
+        await nav.getByRole("button", { name, exact: true }).click();
+      await nav.getByRole("button", { name: "Classes", exact: true }).click();
+      await page.getByText("English B2 · Autumn", { exact: true }).first().click();
+      for (const name of ["homework", "attendance", "overview"])
+        await page.getByRole("button", { name, exact: true }).last().click();
+      await nav.getByRole("button", { name: "Homework", exact: true }).click();
+      await page.getByRole("heading", { name: "Homework tracker", exact: true }).waitFor();
+      await page.getByRole("button", { name: /Boundary homework/ }).click();
+      await page.getByRole("button", { name: /^Boundary homework ·/ }).click();
+      await page.getByText("Boundary homework", { exact: true }).waitFor();
+      await page.waitForTimeout(350);
+      assert.equal(
+        homeworkReads(),
+        initialHomework,
+        "Section/cohort/tab navigation reuses homework",
+      );
+      assert.equal(
+        courseReads(),
+        initialCourses,
+        "Section/cohort/tab navigation reuses the snapshot",
+      );
+      await page.getByRole("button", { name: "All completed", exact: true }).click();
+      await page.getByText("Everyone marked completed", { exact: true }).waitFor();
+      assert.equal(
+        homeworkReads(),
+        initialHomework,
+        "Homework writes update the current register without rereading history",
+      );
+      failHomeworkPage = true;
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await page.getByText(/Fixture homework page failure/).waitFor();
+      assert.equal(homeworkReads(), initialHomework + 2, "Focus refresh still reads both pages");
+      await page.getByText("Boundary homework", { exact: true }).waitFor();
+      failHomeworkPage = false;
+      const retriedPage = page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return (
+          url.pathname.endsWith("/lesson_homework_register") &&
+          url.searchParams.get("offset") === "500" &&
+          response.status() === 200
+        );
+      });
+      await page.getByRole("button", { name: "Retry", exact: true }).click();
+      await retriedPage;
+      await page.getByText(/Fixture homework page failure/).waitFor({ state: "hidden" });
+      assert.equal(
+        homeworkReads(),
+        initialHomework + 4,
+        "Explicit retry reloads the complete history",
+      );
+      assert.equal(
+        courseReads(),
+        initialCourses + 2,
+        "Focus and explicit retry each refresh the course snapshot",
+      );
+      await context.close();
+      console.log(
+        `${role}: navigation reuses data, legacy reads skipped, 503-row history and refresh/retry preserved`,
+      );
+      continue;
+    }
     if (role === "student") {
       assert.doesNotMatch(await page.locator("main").innerText(), /\bcohorts?\b/i);
       assert.equal(await page.getByRole("button", { name: "Schedule", exact: true }).count(), 0);
@@ -569,7 +694,7 @@ try {
     await context.close();
     console.log(`${role}: overview, teaching pages, finances and mobile layouts passed`);
   }
-  if (!billingPricesOnly)
+  if (!billingPricesOnly && !staffLoadingOnly)
     assert.ok(applied >= 2, "Attendance and cancellation pass through reviewed engine commands");
   assert.deepEqual(errors, []);
   assert.deepEqual(

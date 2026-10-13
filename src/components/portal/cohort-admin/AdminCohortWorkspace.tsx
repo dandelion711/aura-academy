@@ -1,3 +1,4 @@
+import { currencyDigits, formatCurrencyAmount } from "@/lib/course-platform/currencies";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
@@ -37,10 +38,8 @@ import { formatDisplayDate } from "@/lib/date-time";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { LearningFeaturesSummary } from "../LearningFeaturesSummary";
 
-const money = (amount: number, currency: string) => {
-  const format = new Intl.NumberFormat("en", { style: "currency", currency });
-  return format.format(amount / 10 ** format.resolvedOptions().maximumFractionDigits!);
-};
+const money = (amount: number, currency: string) =>
+  formatCurrencyAmount(amount / 10 ** currencyDigits(currency), currency, "en");
 const filterOptions = (values: string[]) =>
   [...new Set(values)].sort().map((value) => ({ value, label: value }));
 const muted = "mt-1 block text-xs font-normal leading-5 text-slate-600";

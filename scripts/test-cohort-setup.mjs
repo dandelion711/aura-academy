@@ -254,7 +254,10 @@ try {
   );
   assert.equal(await page.getByLabel("Course language", { exact: true }).inputValue(), "ZHO");
   assert.equal(await page.getByLabel("Beginning date", { exact: true }).inputValue(), start);
-  assert.equal(await page.getByRole("checkbox", { name: "Classwork scores", exact: true }).isChecked(), false);
+  assert.equal(
+    await page.getByRole("checkbox", { name: "Classwork scores", exact: true }).isChecked(),
+    false,
+  );
   assert.equal(await page.getByRole("checkbox", { name: "Exams", exact: true }).isChecked(), false);
   assert.equal([...setupDrafts.keys()][0], interruptedId);
   await page.screenshot({ path: `${output}/details-desktop.png`, fullPage: true });
@@ -317,19 +320,69 @@ try {
   await page.getByRole("button", { name: "Continue to payments" }).click();
   await page.getByLabel("Full cohort price", { exact: true }).fill("100");
   await page.getByRole("button", { name: "Currency", exact: true }).click();
-  await page.getByLabel("Search currencies", { exact: true }).fill("russian");
-  await page.getByRole("option", { name: "Russian Ruble (RUB)", exact: true }).click();
-  assert.equal(
-    await page.getByRole("button", { name: "Currency", exact: true }).textContent(),
-    "Russian Ruble (RUB)",
+  const currencyIcons = page.locator("[cmdk-item] [data-currency-icon]");
+  assert.equal(await currencyIcons.count(), 154);
+  assert.equal(await page.locator('[cmdk-item][data-value="XDR"]').count(), 0);
+  assert.equal(await page.locator('[cmdk-item][data-value="CLF"]').count(), 0);
+  assert.deepEqual(
+    await currencyIcons.evaluateAll((icons) =>
+      icons
+        .filter(
+          (icon) =>
+            icon.dataset.currencyIcon !== "RUP" && icon.textContent === icon.dataset.currencyIcon,
+        )
+        .map((icon) => icon.dataset.currencyIcon),
+    ),
+    [],
   );
+  await page.getByLabel("Search currencies", { exact: true }).fill("Russia");
+  await page.getByRole("option", { name: "Russian Ruble (RUB)", exact: true }).click();
+  assert.match(
+    await page.getByRole("button", { name: "Currency", exact: true }).textContent(),
+    /₽Russian Ruble \(RUB\)/,
+  );
+  await page.getByRole("button", { name: "Currency", exact: true }).click();
+  await page.getByLabel("Search currencies", { exact: true }).fill("Приднестровье");
+  const rupOption = page.getByRole("option", { name: "Transnistrian Ruble (RUP)", exact: true });
+  await rupOption.waitFor();
+  const rupMark = rupOption.locator('[data-currency-icon="RUP"] > span');
+  assert.ok(
+    await rupMark.evaluate((mark) => getComputedStyle(mark).maskImage.includes("/icons/rup.svg")),
+  );
+  const iconResponse = await page.request.get(`${origin}/icons/rup.svg`);
+  assert.equal(iconResponse.status(), 200);
+  assert.match(await iconResponse.text(), /<svg.*<path/s);
+  await page.screenshot({ path: `${output}/currency-rup-desktop.png` });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Currency", exact: true }).scrollIntoViewIfNeeded();
+  await rupOption.scrollIntoViewIfNeeded();
+  assert.ok(
+    await rupOption.evaluate((option) => {
+      const bounds = option.getBoundingClientRect();
+      return bounds.top >= 0 && bounds.bottom <= window.innerHeight;
+    }),
+  );
+  await page.screenshot({ path: `${output}/currency-rup-mobile.png` });
+  assert.equal(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    true,
+  );
+  await page.getByLabel("Search currencies", { exact: true }).press("Enter");
+  assert.equal(
+    await page
+      .getByRole("button", { name: "Currency", exact: true })
+      .locator('[data-currency-icon="RUP"]')
+      .count(),
+    1,
+  );
+  await page.setViewportSize({ width: 1440, height: 1050 });
   await page.getByRole("button", { name: "Currency", exact: true }).click();
   await page.getByLabel("Search currencies", { exact: true }).fill("AED");
   await page.locator('[cmdk-item][data-value="AED"][data-selected="true"]').waitFor();
   await page.getByLabel("Search currencies", { exact: true }).press("Enter");
   assert.match(
     await page.getByRole("button", { name: "Currency", exact: true }).textContent(),
-    /\(AED\)/,
+    /د\.إ.*\(AED\)/,
   );
   assert.equal(
     await page.getByLabel("Discount for Existing Student (%)", { exact: true }).count(),
@@ -397,7 +450,12 @@ try {
       .every((o) => o.amount === 9000),
     "The 10% setup discount reduces every AED 100 lesson charge to AED 90",
   );
-  assert.deepEqual(state.courses[0].learningFeatures, { classwork: false, homework: true, attendance: true, exams: false });
+  assert.deepEqual(state.courses[0].learningFeatures, {
+    classwork: false,
+    homework: true,
+    attendance: true,
+    exams: false,
+  });
   assert.equal(state.plans.length, 2);
   assert.ok(state.plans.every((p) => p.timezone === state.courses[0].timezone));
   assert.ok(state.sessions.every((l) => l.timezone === state.courses[0].timezone));

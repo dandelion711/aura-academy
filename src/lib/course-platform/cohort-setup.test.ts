@@ -51,6 +51,19 @@ function fixture() {
   return draft;
 }
 
+test("RUP tuition, teacher rates and receipts survive setup and shared domain validation", () => {
+  const draft = fixture();
+  draft.currency = "RUP";
+  draft.rates.teacher.currency = "RUP";
+  const saved = execute(emptyState(), buildCohortSetupCommands(draft, now), actor, now, 0);
+  assert.ok(saved.terms.length > 0);
+  assert.ok(saved.terms.every((term) => term.currency === "RUP"));
+  assert.ok(saved.rates.every((rate) => rate.currency === "RUP"));
+  assert.ok(saved.events.length > 0);
+  assert.ok(saved.events.every((receipt) => receipt.currency === "RUP"));
+  assert.deepEqual(JSON.parse(JSON.stringify(saved)), saved);
+});
+
 test("language selection is explicit and survives save, reload and later course edits", () => {
   assert.equal(newCohortSetup("Asia/Shanghai", now).languageCode, "");
   const draft = { ...fixture(), languageCode: "ZHO" };

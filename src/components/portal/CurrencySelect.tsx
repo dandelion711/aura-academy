@@ -1,7 +1,12 @@
 import { useMemo, useState } from "react";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { usePortalI18n } from "@/i18n/PortalI18n";
-import { currencyChoices } from "@/lib/course-platform/currencies";
+import {
+  currencyChoice,
+  currencyChoices,
+  isSupportedCurrency,
+} from "@/lib/course-platform/currencies";
+import { CurrencyIcon } from "./CurrencyIcon";
 import {
   Command,
   CommandEmpty,
@@ -30,7 +35,10 @@ export function CurrencySelect({
   const { tr, intlLocale } = usePortalI18n();
   const [open, setOpen] = useState(false);
   const choices = useMemo(() => currencyChoices(intlLocale), [intlLocale]);
-  const selected = choices.find((choice) => choice.code === value);
+  const code = value.trim().toUpperCase();
+  const selected =
+    choices.find((choice) => choice.code === code) ??
+    (isSupportedCurrency(code) ? currencyChoice(code, intlLocale) : undefined);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -41,7 +49,10 @@ export function CurrencySelect({
           aria-describedby={describedBy}
           className={`${className ?? ""} flex items-center justify-between gap-2 text-left`}
         >
-          <span className="min-w-0 break-words">{selected?.label ?? value}</span>
+          <span className="flex min-w-0 items-center gap-2">
+            {selected && <CurrencyIcon code={selected.code} symbol={selected.symbol} />}
+            <span className="min-w-0 break-words">{selected?.label ?? value}</span>
+          </span>
           <ChevronsUpDown size={16} className="shrink-0" aria-hidden="true" />
         </button>
       </PopoverTrigger>
@@ -61,7 +72,7 @@ export function CurrencySelect({
         >
           <CommandInput
             aria-label={tr("Search currencies")}
-            placeholder={tr("Search by currency name or code")}
+            placeholder={tr("Search by country, currency or code")}
             className="min-h-11 text-base sm:text-sm"
           />
           <CommandList>
@@ -78,8 +89,9 @@ export function CurrencySelect({
                     setOpen(false);
                   }}
                 >
+                  <CurrencyIcon code={choice.code} symbol={choice.symbol} />
                   <span className="min-w-0 flex-1">{choice.label}</span>
-                  {value === choice.code && <Check aria-hidden="true" />}
+                  {code === choice.code && <Check aria-hidden="true" />}
                 </CommandItem>
               ))}
             </CommandGroup>

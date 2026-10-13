@@ -1,3 +1,4 @@
+import { currencyDigits, formatCurrencyAmount } from "./currencies.ts";
 import type { CoursePortalSnapshot } from "./api";
 import { courseLanguageName } from "./languages.ts";
 import type { Session, State } from "./domain.ts";
@@ -159,17 +160,10 @@ export function integrateStudent(
   };
 }
 export function majorAmount(amount: number, currency: string) {
-  return (
-    amount /
-    10 **
-      new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions()
-        .maximumFractionDigits!
-  );
+  return amount / 10 ** currencyDigits(currency);
 }
 export function formatCourseMoney(amount: number, currency: string, locale = "en-GB") {
-  return new Intl.NumberFormat(locale, { style: "currency", currency }).format(
-    majorAmount(amount, currency),
-  );
+  return formatCurrencyAmount(majorAmount(amount, currency), currency, locale);
 }
 export function localDateKey(value: string) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;

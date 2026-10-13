@@ -1,4 +1,5 @@
 import { discountFromPrices } from "../billing.ts";
+import { isSupportedCurrency } from "./currencies.ts";
 /** Shared by the authenticated server and its acceptance tests. Money is in minor units. */
 import { validCourseLanguage } from "./languages.ts";
 import { assertTeacherCommand } from "./teacher-access.ts";
@@ -406,10 +407,7 @@ function money(m: Money) {
     Number.isSafeInteger(m.amount) && m.amount >= 0 && m.amount <= 100000000000,
     "Enter a nonnegative amount in minor currency units",
   );
-  requireValue(
-    /^[A-Z]{3}$/.test(m.currency) && Intl.supportedValuesOf("currency").includes(m.currency),
-    "Choose a supported ISO currency",
-  );
+  requireValue(isSupportedCurrency(m.currency), "Choose a supported currency");
 }
 function period(p: Period) {
   requireValue(

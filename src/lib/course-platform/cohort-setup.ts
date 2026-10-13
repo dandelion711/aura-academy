@@ -1,3 +1,4 @@
+import { currencyDigits, formatCurrencyAmount, isSupportedCurrency } from "./currencies.ts";
 import {
   addDays,
   instantFor,
@@ -59,14 +60,8 @@ export type CohortSetupDraft = {
 
 export function setupCurrencyDigits(currency: string) {
   const code = currency.trim().toUpperCase();
-  const intl = Intl as typeof Intl & { supportedValuesOf?: (key: string) => string[] };
-  if (
-    !/^[A-Z]{3}$/.test(code) ||
-    (intl.supportedValuesOf && !intl.supportedValuesOf("currency").includes(code))
-  )
-    throw new Error("Choose a valid three-letter currency code");
-  return new Intl.NumberFormat("en", { style: "currency", currency: code }).resolvedOptions()
-    .maximumFractionDigits!;
+  if (!isSupportedCurrency(code)) throw new Error("Choose a valid three-letter currency code");
+  return currencyDigits(code);
 }
 
 /** Reject excess precision rather than quietly rounding a payment. */
@@ -84,9 +79,7 @@ export function setupMoney(value: string, currency: string) {
 }
 
 export function setupPrice(amount: number, currency: string) {
-  return new Intl.NumberFormat("en", { style: "currency", currency }).format(
-    amount / 10 ** setupCurrencyDigits(currency),
-  );
+  return formatCurrencyAmount(amount / 10 ** setupCurrencyDigits(currency), currency, "en");
 }
 
 export function newSetupTimetable(): SetupTimetable {
