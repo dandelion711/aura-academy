@@ -7,6 +7,7 @@ export const Route = createFileRoute("/sign-in")({
       { title: "Your sign-in link — Aura Academy" },
       { name: "robots", content: "noindex, nofollow" },
       { name: "referrer", content: "no-referrer" },
+      { name: "theme-color", content: "#eef4f2" },
     ],
   }),
   component: () => <StudentLinkPage />,

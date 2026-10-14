@@ -62,6 +62,7 @@
 
 :root {
   --radius: 0.5rem;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 
   /* Warm minimalist palette */
   --background: oklch(0.98 0.008 80); /* warm off-white */
@@ -207,15 +208,18 @@
 
 .portal-card-hover {
   transition:
+    opacity 120ms var(--ease-out),
     transform 180ms ease,
     box-shadow 180ms ease,
     background-color 180ms ease;
 }
 
-.portal-card-hover:hover {
-  transform: translateY(-2px);
-  background: rgba(255, 255, 255, 0.82);
-  box-shadow: 0 22px 65px rgba(39, 62, 82, 0.12);
+@media (hover: hover) and (pointer: fine) {
+  .portal-card-hover:hover {
+    transform: translateY(-2px);
+    background: rgba(255, 255, 255, 0.82);
+    box-shadow: 0 22px 65px rgba(39, 62, 82, 0.12);
+  }
 }
 
 .portal-nav-indicator {
@@ -272,13 +276,13 @@ body:has(.learning-workspace) {
 
   .learning-workspace .portal-toolbar {
     padding-top: calc(0.75rem + env(safe-area-inset-top, 0px));
-    padding-left: max(var(--portal-mobile-gutter), env(safe-area-inset-left, 0px));
-    padding-right: max(var(--portal-mobile-gutter), env(safe-area-inset-right, 0px));
+    padding-left: max(var(--portal-mobile-gutter), var(--safe-left));
+    padding-right: max(var(--portal-mobile-gutter), var(--safe-right));
   }
 
   .learning-workspace .portal-main {
-    padding-left: max(var(--portal-mobile-gutter), env(safe-area-inset-left, 0px));
-    padding-right: max(var(--portal-mobile-gutter), env(safe-area-inset-right, 0px));
+    padding-left: max(var(--portal-mobile-gutter), var(--safe-left));
+    padding-right: max(var(--portal-mobile-gutter), var(--safe-right));
     padding-bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px));
   }
 }
@@ -296,6 +300,7 @@ body:has(.learning-workspace) {
 
 .portal-mobile-navigation {
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding-top: calc(1.5rem + env(safe-area-inset-top, 0px));
   padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
   padding-left: max(1.5rem, env(safe-area-inset-left, 0px));
@@ -334,13 +339,16 @@ body:has(.learning-workspace) {
 .portal-account {
   border: 1px solid transparent;
   transition:
+    opacity 120ms var(--ease-out),
     background-color 160ms ease,
     border-color 160ms ease;
 }
 
-.portal-account:hover {
-  border-color: var(--portal-line);
-  background: #fff;
+@media (hover: hover) and (pointer: fine) {
+  .portal-account:hover {
+    border-color: var(--portal-line);
+    background: #fff;
+  }
 }
 
 .learning-workspace .portal-nav-item {
@@ -372,15 +380,18 @@ body:has(.learning-workspace) {
 
 .learning-workspace .portal-card-hover {
   transition:
+    opacity 120ms var(--ease-out),
     transform 180ms ease,
     box-shadow 180ms ease,
     border-color 180ms ease;
 }
 
-.learning-workspace .portal-card-hover:hover {
-  border-color: #b5cbdc;
-  background: #fff;
-  box-shadow: 0 9px 24px rgba(39, 62, 82, 0.08);
+@media (hover: hover) and (pointer: fine) {
+  .learning-workspace .portal-card-hover:hover {
+    border-color: #b5cbdc;
+    background: #fff;
+    box-shadow: 0 9px 24px rgba(39, 62, 82, 0.08);
+  }
 }
 
 .portal-card-arrow {
@@ -391,23 +402,28 @@ body:has(.learning-workspace) {
   transition: translate 180ms ease;
 }
 
-.portal-card-hover:hover .portal-card-arrow {
-  translate: 3px 0;
+@media (hover: hover) and (pointer: fine) {
+  .portal-card-hover:hover .portal-card-arrow {
+    translate: 3px 0;
+  }
 }
 
 .portal-next-lesson .portal-card-arrow {
   display: none;
 }
 
-.learning-workspace .portal-next-lesson,
-.learning-workspace .portal-next-lesson:hover {
+.learning-workspace .portal-next-lesson {
   border-color: #173c5a;
   background: radial-gradient(ellipse at 100% 0%, #2c5b7b 0, transparent 65%), #173c5a;
   box-shadow: 0 10px 26px rgba(23, 60, 90, 0.12);
 }
 
-.learning-workspace .portal-next-lesson:hover {
-  border-color: #2f668e;
+@media (hover: hover) and (pointer: fine) {
+  .learning-workspace .portal-next-lesson:hover {
+    border-color: #2f668e;
+    background: radial-gradient(ellipse at 100% 0%, #2c5b7b 0, transparent 65%), #173c5a;
+    box-shadow: 0 10px 26px rgba(23, 60, 90, 0.12);
+  }
 }
 
 .portal-date-page {
@@ -452,12 +468,15 @@ body:has(.learning-workspace) {
 .portal-performance-row {
   border-radius: 10px;
   transition:
+    opacity 120ms var(--ease-out),
     color 160ms ease,
     background-color 160ms ease;
 }
 
-.portal-performance-row:hover {
-  background: #f3f7fb;
+@media (hover: hover) and (pointer: fine) {
+  .portal-performance-row:hover {
+    background: #f3f7fb;
+  }
 }
 
 .portal-support-tile {
@@ -710,8 +729,10 @@ body:has(.learning-workspace) {
     box-shadow 180ms ease;
 }
 
-.learning-workspace .portal-metric-action:hover .portal-card {
-  border-color: #b5cbdc;
+@media (hover: hover) and (pointer: fine) {
+  .learning-workspace .portal-metric-action:hover .portal-card {
+    border-color: #b5cbdc;
+  }
 }
 
 @media (max-width: 639px) {
@@ -813,9 +834,11 @@ body:has(.learning-workspace) {
     border-color 200ms ease;
 }
 
-.certificate-portal .certificate-record:hover {
-  border-color: #d7e5ee;
-  box-shadow: 0 16px 44px rgba(39, 62, 82, 0.09);
+@media (hover: hover) and (pointer: fine) {
+  .certificate-portal .certificate-record:hover {
+    border-color: #d7e5ee;
+    box-shadow: 0 16px 44px rgba(39, 62, 82, 0.09);
+  }
 }
 
 .certificate-portal .certificate-empty {
@@ -1059,6 +1082,7 @@ body:has(:is(.learning-workspace, #certificate-content, .certificate-public, .pw
   min-height: 44px;
   border-radius: 12px;
   transition:
+    opacity 120ms var(--ease-out),
     translate 160ms ease,
     box-shadow 160ms ease,
     background-color 160ms ease;
@@ -1079,7 +1103,7 @@ body:has(:is(.learning-workspace, #certificate-content, .certificate-public, .pw
     0 2px 4px rgb(23 60 90 / 6%);
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .ui-popup-surface .ui-button:not(:disabled):hover,
   .ui-popup-close:hover {
     translate: 0 -1px;
@@ -1192,10 +1216,16 @@ body:has(:is(.learning-workspace, #certificate-content, .certificate-public, .pw
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .learning-workspace .portal-next-lesson,
-  .learning-workspace .portal-next-lesson:hover {
+  .learning-workspace .portal-next-lesson {
     background: #173c5a;
     border-color: #173c5a;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .learning-workspace .portal-next-lesson:hover {
+      background: #173c5a;
+      border-color: #173c5a;
+    }
   }
 }
 
@@ -1221,22 +1251,25 @@ body:has(:is(.learning-workspace, #certificate-content, .certificate-public, .pw
   .learning-workspace
     :is(.portal-card-hover, .portal-card-arrow, .portal-metric-action .portal-card) {
     transition:
+      opacity 120ms var(--ease-out),
       background-color 140ms ease,
       border-color 140ms ease,
       box-shadow 140ms ease;
   }
 
-  .learning-workspace :is(.portal-card-hover:hover, .portal-metric-action:hover .portal-card) {
-    transform: none;
-    translate: none;
-  }
+  @media (hover: hover) and (pointer: fine) {
+    .learning-workspace :is(.portal-card-hover:hover, .portal-metric-action:hover .portal-card) {
+      transform: none;
+      translate: none;
+    }
 
-  .learning-workspace .portal-card-hover:hover .portal-card-arrow {
-    translate: none;
-  }
+    .learning-workspace .portal-card-hover:hover .portal-card-arrow {
+      translate: none;
+    }
 
-  .learning-workspace .group:hover > .lucide-chevron-right {
-    translate: none;
+    .learning-workspace .group:hover > .lucide-chevron-right {
+      translate: none;
+    }
   }
 
   /* Sheets are portalled outside the workspace. Keep their enter/exit lifecycle,
@@ -1348,6 +1381,10 @@ body:has(:is(.learning-workspace, #certificate-content, .certificate-public, .pw
 body {
   padding-inline: var(--safe-left) var(--safe-right);
 }
+/* Portal chrome owns its safe-area gutters and paints across the full screen. */
+body:has(.learning-workspace) {
+  padding-inline: 0;
+}
 .portal-surface {
   min-height: 100dvh;
 }
@@ -1389,13 +1426,37 @@ body {
   box-shadow: 0 8px 32px #17324b1a;
   pointer-events: auto;
 }
-@media (max-width: 767px) {
-  /* 16px prevents automatic input zoom on iOS while preserving user zoom. */
-  input:not([type="checkbox"]):not([type="radio"]),
-  textarea,
-  select {
-    font-size: 16px;
-  }
+/* Landscape phones and tablets need the same focus-zoom protection as narrow phones. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+textarea,
+select {
+  font-size: max(1rem, 16px);
+}
+
+a,
+button,
+[role="button"],
+summary {
+  touch-action: manipulation;
+}
+
+/* Only controls suppress selection/callouts; reading content stays copyable. */
+button,
+[role="button"],
+summary,
+.ui-button,
+.portal-nav-item,
+.portal-metric-action {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+:where(button, [role="button"], summary, .ui-button, .portal-metric-action):not(:disabled):not(
+    [aria-disabled="true"]
+  ):active,
+a:active > .portal-card-hover {
+  opacity: 0.8;
 }
 .pwa-page-header {
   padding-top: var(--safe-top);
@@ -1404,13 +1465,17 @@ body {
   padding-top: calc(2rem + var(--safe-top));
 }
 
-/* Clip decorative horizontal overflow while preserving native vertical edge elasticity. */
+/* Marketing pages retain document scrolling; app routes own their edge gestures. */
 html,
 body {
   min-width: 0;
   max-width: 100%;
   overflow-x: clip;
   overscroll-behavior-y: auto;
+}
+html:has(:is(.portal-surface, .pwa-page-header, .certificate-public, .aura-startup)),
+body:has(:is(.portal-surface, .pwa-page-header, .certificate-public, .aura-startup)) {
+  overscroll-behavior-y: none;
 }
 
 /* Radix locks scrolling with overflow: hidden. On body that creates a new
@@ -1450,6 +1515,7 @@ body:has(.pwa-login-page) {
     var(--visual-viewport-height, 100dvh) - 2rem - var(--safe-top) - var(--safe-bottom)
   );
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 1.25rem;
   border: 1px solid #d4e2ec;
   border-radius: 1.5rem;

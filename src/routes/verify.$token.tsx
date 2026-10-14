@@ -5,6 +5,7 @@ export const Route = createFileRoute("/verify/$token")({
     meta: [
       { title: "Verify a certificate — Aura Academy" },
       { name: "robots", content: "noindex, nofollow" },
+      { name: "theme-color", content: "#f4f6f8" },
     ],
   }),
   component: Page,

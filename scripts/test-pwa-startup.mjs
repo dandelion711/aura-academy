@@ -78,7 +78,7 @@ try {
   );
   assert.equal(
     await barePage.locator(".aura-startup").evaluate((el) => getComputedStyle(el).backgroundColor),
-    "rgb(238, 244, 245)",
+    "rgb(243, 246, 250)",
   );
   assert.ok(await barePage.locator("html").evaluate((el) => el.scrollWidth <= el.clientWidth));
   await barePage.screenshot({ path: `${output}/startup-without-css-or-js.png` });

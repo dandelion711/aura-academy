@@ -19,6 +19,7 @@ export const Route = createFileRoute("/certificates")({
     meta: [
       { title: "Certificate portal — Aura Academy" },
       { name: "robots", content: "noindex, nofollow" },
+      { name: "theme-color", content: "#f8faf9" },
     ],
   }),
   component: CertificatePortal,

@@ -20,6 +20,7 @@ export const Route = createFileRoute("/login")({
     meta: [
       { title: "Sign in — Aura Academy" },
       { name: "description", content: "Sign in to your Aura Academy learning center." },
+      { name: "theme-color", content: "#eef4f2" },
     ],
   }),
   component: LoginPage,
@@ -190,7 +191,7 @@ function LoginPage() {
                       type="button"
                       onClick={() => setShowPassword((value) => !value)}
                       aria-label={showPassword ? tr("Hide password") : tr("Show password")}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                      className="absolute right-0.5 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700"
                     >
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>

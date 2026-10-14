@@ -3,7 +3,7 @@ export const startupStyles = `
   html { background: #faf8f4; }
   body { margin: 0; }
   @media (display-mode: standalone) {
-    html, body { background: #eef4f5; }
+    html, body { background: #f3f6fa; }
   }
   .aura-startup {
     min-height: 100vh;
@@ -15,7 +15,7 @@ export const startupStyles = `
     justify-content: center;
     gap: 16px;
     padding: 24px;
-    background: #eef4f5;
+    background: #f3f6fa;
     color: #173c5a;
     font: 14px/1.5 system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
     text-align: center;

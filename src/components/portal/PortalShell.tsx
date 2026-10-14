@@ -127,7 +127,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
 
         <p className="mt-4 px-3 text-xs font-medium text-slate-500">{tr("Learning center")}</p>
 
-        <div className="mt-8 min-h-0 flex-1 overflow-y-auto pb-6">
+        <div className="mt-8 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6">
           <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-600">
             {tr("Workspace")}
           </p>

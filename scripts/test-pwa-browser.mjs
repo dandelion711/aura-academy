@@ -166,7 +166,7 @@ try {
   await dialog.getByRole("list", { name: "Installation steps" }).waitFor();
   assert.equal(await dialog.getByRole("button", { name: "Install Aura", exact: true }).count(), 0);
   await dialog.getByText("Don’t see an install option?", { exact: true }).click();
-  await dialog.getByText(/Aura may already be installed/).waitFor();
+  await dialog.getByText(/^Check your app icons first\./).waitFor();
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
 
   // Native install event lifecycle, with a controlled OS dialog stand-in.

@@ -60,6 +60,20 @@ const state = {
   closedThrough: null,
 };
 async function fakeAccount(context) {
+  // Guidance tests simulate Apple sign-in preparation. Cookie/security behavior
+  // belongs to the handoff tests; these synthetic tokens never reach the server.
+  await context.route(`${origin}/api/pwa-handoff`, (route) => {
+    const { action } = route.request().postDataJSON();
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(
+        action === "prepare" || action === "status"
+          ? { state: "ready", expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString() }
+          : { state: "missing" },
+      ),
+    });
+  });
   await context.routeWebSocket(`${backend.replace(/^http/, "ws")}/**`, (socket) => socket.close());
   await context.route(`${backend}/**`, (route) => {
     const url = new URL(route.request().url());
