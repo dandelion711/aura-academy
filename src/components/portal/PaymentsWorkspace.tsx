@@ -569,9 +569,9 @@ function PaymentCalendar({
                   ? `${day.toLocaleDateString(intlLocale, { month: "long", day: "numeric" })}, ${tr(tone)}`
                   : undefined
               }
-              className={`relative mx-auto flex h-10 w-10 items-center justify-center rounded-xl text-xs transition ${
+              className={`portal-record-hover relative mx-auto flex h-10 w-10 items-center justify-center rounded-xl text-xs transition-[background-color,color,box-shadow,translate] ${
                 tone
-                  ? `${calendarTone[tone]} hover:-translate-y-0.5 ${selectedDate === key ? "ring-2 ring-[#173c5a] ring-offset-2" : ""}`
+                  ? `${calendarTone[tone]} ${selectedDate === key ? "ring-2 ring-[#173c5a] ring-offset-2" : ""}`
                   : inMonth
                     ? "text-slate-600"
                     : "text-slate-300"
@@ -911,6 +911,7 @@ export function PaymentsWorkspace({
               <div>
                 {classSummaries.slice(0, visibleCount).map((summary) => (
                   <div
+                    data-record-reveal
                     key={summary.classId}
                     className="grid grid-cols-[1fr_auto] items-center gap-4 border-b border-slate-100 py-4 last:border-0"
                   >
@@ -966,6 +967,7 @@ export function PaymentsWorkspace({
                     if (!student) return null;
                     return (
                       <tr
+                        data-record-reveal
                         key={`${student.id}-${account.classId}`}
                         className="border-b border-slate-100 last:border-0"
                       >

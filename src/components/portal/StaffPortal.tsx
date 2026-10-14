@@ -152,7 +152,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   Accordion,
-  AccordionContent,
+  RetargetableAccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
@@ -258,9 +258,7 @@ function Metric({
   const { tr } = usePortalI18n();
 
   const content = (
-    <Panel
-      className={onClick ? "h-full transition hover:-translate-y-0.5 hover:shadow-lg" : "h-full"}
-    >
+    <Panel className={onClick ? "h-full hover:shadow-lg" : "h-full"}>
       <div className="flex items-start justify-between">
         <span className={`flex h-10 w-10 items-center justify-center rounded-2xl ${tone}`}>
           <Icon className="h-5 w-5" />
@@ -663,50 +661,45 @@ function Overview({
                         </span>
                       </span>
                     </AccordionTrigger>
-                    <AccordionContent>
-                      {openAttention === item.id && (
-                        <div className="space-y-2 rounded-2xl border border-white bg-white/55 p-2">
-                          {item.rows.slice(0, attentionVisible[item.id] ?? 3).map((row) => (
-                            <button
-                              type="button"
-                              key={`${item.id}-${row.classRecord.id}`}
-                              onClick={() => openClass(row.classRecord, item.tab)}
-                              className="flex w-full items-center gap-3 rounded-xl bg-white/75 px-3 py-2.5 text-left transition hover:bg-white"
-                            >
-                              <span className="min-w-0 flex-1">
-                                <span className="block truncate text-xs font-medium text-slate-700">
-                                  {row.classRecord.name}
-                                </span>
-                                <span className="mt-0.5 block text-[10px] text-slate-400">
-                                  {row.meta}
-                                </span>
+                    <RetargetableAccordionContent open={openAttention === item.id}>
+                      <div className="space-y-2 rounded-2xl border border-white bg-white/55 p-2">
+                        {item.rows.slice(0, attentionVisible[item.id] ?? 3).map((row) => (
+                          <button
+                            type="button"
+                            key={`${item.id}-${row.classRecord.id}`}
+                            onClick={() => openClass(row.classRecord, item.tab)}
+                            className="flex w-full items-center gap-3 rounded-xl bg-white/75 px-3 py-2.5 text-left transition hover:bg-white"
+                          >
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-xs font-medium text-slate-700">
+                                {row.classRecord.name}
                               </span>
-                              <span className="text-[10px] font-semibold text-sky-700">
-                                {tr("Open →")}
+                              <span className="mt-0.5 block text-[10px] text-slate-400">
+                                {row.meta}
                               </span>
-                            </button>
-                          ))}
-                          {(attentionVisible[item.id] ?? 3) < item.rows.length && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setAttentionVisible((current) => ({
-                                  ...current,
-                                  [item.id]: Math.min(
-                                    (current[item.id] ?? 3) + 3,
-                                    item.rows.length,
-                                  ),
-                                }))
-                              }
-                              className="w-full rounded-xl px-3 py-2 text-center text-[10px] font-semibold text-sky-700 transition hover:bg-white/60"
-                            >
-                              {tr("Load more ·")}{" "}
-                              {item.rows.length - (attentionVisible[item.id] ?? 3)}
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </AccordionContent>
+                            </span>
+                            <span className="text-[10px] font-semibold text-sky-700">
+                              {tr("Open →")}
+                            </span>
+                          </button>
+                        ))}
+                        {(attentionVisible[item.id] ?? 3) < item.rows.length && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setAttentionVisible((current) => ({
+                                ...current,
+                                [item.id]: Math.min((current[item.id] ?? 3) + 3, item.rows.length),
+                              }))
+                            }
+                            className="w-full rounded-xl px-3 py-2 text-center text-[10px] font-semibold text-sky-700 transition hover:bg-white/60"
+                          >
+                            {tr("Load more ·")}{" "}
+                            {item.rows.length - (attentionVisible[item.id] ?? 3)}
+                          </button>
+                        )}
+                      </div>
+                    </RetargetableAccordionContent>
                   </AccordionItem>
                 ))}
               </Accordion>
@@ -1138,6 +1131,7 @@ function StudentsView({
                 <tbody>
                   {filtered.slice(0, visibleCount).map((student) => (
                     <tr
+                      data-record-reveal
                       role="row"
                       key={student.id}
                       className="border-b border-slate-100 last:border-0"
@@ -1296,7 +1290,11 @@ function TeachersView({
         renderContent={(visibleCount) => (
           <div className="grid gap-5 py-3 md:grid-cols-2 xl:grid-cols-3">
             {filtered.slice(0, visibleCount).map((teacher) => (
-              <div key={teacher.id} className="rounded-2xl border border-white bg-white/55 p-5">
+              <div
+                data-record-reveal
+                key={teacher.id}
+                className="rounded-2xl border border-white bg-white/55 p-5"
+              >
                 <div className="flex items-start justify-between">
                   <span className="flex h-12 w-12 items-center justify-center rounded-full bg-violet-100 font-serif text-lg text-violet-700">
                     {teacher.name

@@ -208,15 +208,12 @@
 
 .portal-card-hover {
   transition:
-    opacity 120ms var(--ease-out),
-    transform 180ms ease,
     box-shadow 180ms ease,
     background-color 180ms ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .portal-card-hover:hover {
-    transform: translateY(-2px);
     background: rgba(255, 255, 255, 0.82);
     box-shadow: 0 22px 65px rgba(39, 62, 82, 0.12);
   }
@@ -380,8 +377,6 @@ body:has(.learning-workspace) {
 
 .learning-workspace .portal-card-hover {
   transition:
-    opacity 120ms var(--ease-out),
-    transform 180ms ease,
     box-shadow 180ms ease,
     border-color 180ms ease;
 }
@@ -400,6 +395,19 @@ body:has(.learning-workspace) {
   right: 22px;
   color: #64748b;
   transition: translate 180ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .portal-record-hover:not(:disabled):hover {
+    translate: 0 -2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-record-hover {
+    translate: none !important;
+    transition-property: color, background-color, border-color, box-shadow;
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1121,7 +1129,7 @@ body:has(:is(.learning-workspace, #certificate-content, .certificate-public, .pw
 }
 
 .ui-modal[data-state="closed"] {
-  animation: portal-modal-out 160ms ease-in;
+  animation: portal-modal-out 160ms var(--ease-out);
 }
 
 @keyframes portal-modal-in {
@@ -1251,7 +1259,6 @@ body:has(:is(.learning-workspace, #certificate-content, .certificate-public, .pw
   .learning-workspace
     :is(.portal-card-hover, .portal-card-arrow, .portal-metric-action .portal-card) {
     transition:
-      opacity 120ms var(--ease-out),
       background-color 140ms ease,
       border-color 140ms ease,
       box-shadow 140ms ease;
@@ -1279,7 +1286,7 @@ body:has(:is(.learning-workspace, #certificate-content, .certificate-public, .pw
   }
 
   :is(.ui-sheet-motion, .ui-popup-motion)[data-state="closed"] {
-    animation: portal-sheet-out 140ms ease-in;
+    animation: portal-sheet-out 140ms var(--ease-out);
   }
 }
 
@@ -1528,6 +1535,46 @@ body:has(.pwa-login-page) {
   background: var(--popover);
   color: var(--popover-foreground);
   animation: pwa-install-invite-enter 0.35s ease-out;
+}
+
+.pwa-notification-invite {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 250ms var(--ease-out),
+    transform 250ms var(--ease-out);
+}
+
+@starting-style {
+  .pwa-notification-invite {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+}
+
+.pwa-notification-invite[data-closing] {
+  opacity: 0;
+  transform: translateY(12px);
+  transition-duration: 180ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pwa-notification-invite {
+    transform: none;
+    transition: opacity 140ms var(--ease-out);
+  }
+
+  @starting-style {
+    .pwa-notification-invite {
+      opacity: 0;
+      transform: none;
+    }
+  }
+
+  .pwa-notification-invite[data-closing] {
+    transform: none;
+    transition-duration: 140ms;
+  }
 }
 .pwa-install-invite-image {
   display: block;

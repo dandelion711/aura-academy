@@ -517,6 +517,7 @@ export function StudentHomeworkHistory({
               const Icon = meta.icon;
               return (
                 <div
+                  data-record-reveal
                   key={record.id}
                   className="flex items-center gap-4 border-b border-slate-100 py-4 last:border-0"
                 >

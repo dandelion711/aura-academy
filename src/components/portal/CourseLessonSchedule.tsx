@@ -44,6 +44,7 @@ export function CourseLessonSchedule({
           <div>
             {rows.slice(0, count).map((l) => (
               <div
+                data-record-reveal
                 key={l.id}
                 className="flex flex-wrap justify-between gap-3 border-b border-slate-100 py-4 last:border-0"
               >

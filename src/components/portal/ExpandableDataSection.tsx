@@ -1,5 +1,6 @@
 import { usePortalI18n } from "@/i18n/PortalI18n";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRecordReveal } from "@/hooks/use-record-reveal";
 import { ChevronDown, Database, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -30,6 +31,8 @@ export function ExpandableDataSection({
   const [open, setOpen] = useState(defaultOpen);
   const [visibleCount, setVisibleCount] = useState(initialCount);
   const shown = Math.min(visibleCount, total);
+  const records = useRef<HTMLDivElement>(null);
+  const reveal = useRecordReveal(records);
 
   return (
     <Collapsible
@@ -41,7 +44,13 @@ export function ExpandableDataSection({
       className={`portal-card overflow-hidden rounded-[26px] ${className}`}
     >
       <CollapsibleTrigger asChild>
-        <button type="button" className="group flex w-full items-center gap-4 p-5 text-left sm:p-6">
+        <button
+          type="button"
+          onClick={(event) => {
+            if (!open && event.detail > 0) reveal("all");
+          }}
+          className="group flex w-full items-center gap-4 p-5 text-left sm:p-6"
+        >
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
             <Database className="h-4.5 w-4.5" />
           </span>
@@ -55,13 +64,13 @@ export function ExpandableDataSection({
             {total}
           </span>
           <ChevronDown
-            className={`h-4 w-4 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`}
+            className={`h-4 w-4 text-slate-400 transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
           />
         </button>
       </CollapsibleTrigger>
       <CollapsibleContent>
         {open && (
-          <div className="border-t border-slate-100 px-5 pb-5 sm:px-6 sm:pb-6">
+          <div ref={records} className="border-t border-slate-100 px-5 pb-5 sm:px-6 sm:pb-6">
             {total ? (
               <>
                 <div className="pt-2">{renderContent(shown)}</div>
@@ -70,7 +79,10 @@ export function ExpandableDataSection({
                     <Button
                       type="button"
                       variant="outline"
-                      onClick={() => setVisibleCount((count) => Math.min(count + pageSize, total))}
+                      onClick={(event) => {
+                        if (event.detail > 0) reveal("appended");
+                        setVisibleCount((count) => Math.min(count + pageSize, total));
+                      }}
                       className="rounded-full bg-white/70"
                     >
                       <LoaderCircle className="mr-2 h-4 w-4" /> {tr("Load more ·")} {total - shown}{" "}
@@ -114,6 +126,8 @@ export function PaginatedDataSection({
 
   const [visibleCount, setVisibleCount] = useState(initialCount);
   const shown = Math.min(visibleCount, total);
+  const records = useRef<HTMLDivElement>(null);
+  const reveal = useRecordReveal(records);
 
   useEffect(() => setVisibleCount(initialCount), [initialCount, total]);
 
@@ -131,7 +145,7 @@ export function PaginatedDataSection({
           {total}
         </span>
       </div>
-      <div className="border-t border-slate-100 px-5 pb-5 sm:px-6 sm:pb-6">
+      <div ref={records} className="border-t border-slate-100 px-5 pb-5 sm:px-6 sm:pb-6">
         {controls && <div className="pt-4">{controls}</div>}
         {total ? (
           <>
@@ -141,7 +155,10 @@ export function PaginatedDataSection({
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setVisibleCount((count) => Math.min(count + pageSize, total))}
+                  onClick={(event) => {
+                    if (event.detail > 0) reveal("appended");
+                    setVisibleCount((count) => Math.min(count + pageSize, total));
+                  }}
                   className="rounded-full bg-white/70"
                 >
                   <LoaderCircle className="mr-2 h-4 w-4" /> {tr("Load more ·")} {total - shown}{" "}

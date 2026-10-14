@@ -2,7 +2,6 @@ import { useEffect, useId, useRef, useState } from "react";
 import notificationMascot from "@/assets/mascot-notifications.png";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { Button } from "@/components/ui/button";
-import { gsap, useGSAP } from "@/lib/motion";
 
 const preferenceKey = (userId: string) => `aura-notification-invitation:${userId}`;
 
@@ -39,44 +38,13 @@ export function NotificationInvitation({
     return () => window.clearTimeout(timer);
   }, [userId]);
 
-  useGSAP(
-    () => {
-      if (!visible || !card.current) return;
-      const media = gsap.matchMedia();
-      media.add(
-        {
-          motion: "(prefers-reduced-motion: no-preference)",
-          reduced: "(prefers-reduced-motion: reduce)",
-        },
-        (context) => {
-          const reduced = Boolean(context.conditions?.reduced);
-          if (closing) {
-            gsap.to(card.current, {
-              opacity: 0,
-              ...(reduced ? {} : { y: 12 }),
-              duration: reduced ? 0 : 0.18,
-              ease: "power2.in",
-              onComplete: () => setVisible(false),
-            });
-          } else {
-            gsap.fromTo(
-              card.current,
-              { opacity: reduced ? 1 : 0, ...(reduced ? {} : { y: 20 }) },
-              {
-                opacity: 1,
-                ...(reduced ? {} : { y: 0 }),
-                duration: reduced ? 0 : 0.42,
-                ease: "power3.out",
-                clearProps: "transform,opacity",
-              },
-            );
-          }
-        },
-      );
-      return () => media.revert();
-    },
-    { scope: card, dependencies: [visible, closing], revertOnUpdate: true },
-  );
+  // CSS transitions retarget from the current frame, including dismissal during entry.
+  useEffect(() => {
+    if (!closing) return;
+    // Fallback for missing transition events (background tabs or removed styles).
+    const timer = window.setTimeout(() => setVisible(false), 200);
+    return () => window.clearTimeout(timer);
+  }, [closing]);
 
   const remember = () => {
     try {
@@ -92,6 +60,11 @@ export function NotificationInvitation({
     <aside
       ref={card}
       className="pwa-notification-invite"
+      data-closing={closing || undefined}
+      onTransitionEnd={(event) => {
+        if (closing && event.target === event.currentTarget && event.propertyName === "opacity")
+          setVisible(false);
+      }}
       aria-label={tr("Notification invitation")}
     >
       <div className="flex items-center gap-4">

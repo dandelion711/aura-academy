@@ -261,7 +261,7 @@ export function CohortsView({
                 type="button"
                 key={cohort.id}
                 onClick={() => onOpen(cohort)}
-                className="group rounded-2xl border border-white bg-white/55 p-5 text-left transition hover:-translate-y-0.5 hover:bg-white hover:shadow-lg"
+                className="group portal-record-hover rounded-2xl border border-white bg-white/55 p-5 text-left transition-[background-color,box-shadow,translate] hover:bg-white hover:shadow-lg"
               >
                 <div className="flex items-start justify-between gap-3">
                   <span

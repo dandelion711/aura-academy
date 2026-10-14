@@ -308,6 +308,7 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
               const amount = event.legs.filter(inWallet).reduce((n, l) => n + l.amount, 0);
               return (
                 <div
+                  data-record-reveal
                   key={event.id}
                   className="flex flex-wrap justify-between gap-3 border-b border-slate-100 py-4 last:border-0"
                 >
@@ -424,6 +425,7 @@ export function CourseEarnings({
                 cohort = state.courses.find((c) => c.id === e.courseId);
               return (
                 <div
+                  data-record-reveal
                   key={e.id}
                   className="flex flex-wrap justify-between gap-3 border-b border-slate-100 py-4 last:border-0"
                 >

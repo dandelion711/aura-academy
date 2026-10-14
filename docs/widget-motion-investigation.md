@@ -1,6 +1,8 @@
 # Clickable widget animation investigation
 
-Investigated 2026-10-03. Production animation code is unchanged.
+Investigated 2026-10-03. Production animation code was unchanged at the time of investigation.
+
+Resolved 2026-10-14: removed student tile transform/opacity transitions and hover lift, retaining border/background/shadow feedback. Staff metric hover lift was also removed. The expanded motion harness now covers a clickable tile and confirms its computed transform tracks GSAP directly. See `docs/portal-design-motion.md` for all audit changes and verification.
 
 ## Finding
 

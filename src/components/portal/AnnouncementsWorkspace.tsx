@@ -219,6 +219,7 @@ export function AnnouncementsWorkspace({
           <>
             {visible.slice(0, visibleCount).map((post) => (
               <article
+                data-record-reveal
                 key={post.id}
                 className="flex gap-4 border-b border-slate-100 py-5 last:border-0"
               >

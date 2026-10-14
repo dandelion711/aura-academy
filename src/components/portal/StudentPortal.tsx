@@ -630,6 +630,7 @@ function AttendanceView({ data }: { data: StudentPortalData }) {
           <div>
             {rows.slice(0, visibleCount).map((row) => (
               <div
+                data-record-reveal
                 key={row.lessonId}
                 className="grid grid-cols-[100px_1fr_auto] items-center gap-3 border-b border-slate-100 py-4 last:border-0"
               >
@@ -759,6 +760,7 @@ function BillingView({ data }: { data: StudentPortalData }) {
           <div>
             {payments.slice(0, visibleCount).map((payment) => (
               <div
+                data-record-reveal
                 key={payment.id}
                 className="grid grid-cols-[110px_1fr_auto] items-center gap-4 border-b border-slate-100 py-4 last:border-0"
               >
@@ -1071,7 +1073,11 @@ function AnnouncementsView({
         renderContent={(visibleCount) => (
           <div className="space-y-3 pt-2">
             {announcements.slice(0, visibleCount).map((post, index) => (
-              <article key={post.id} className="rounded-2xl border border-white bg-white/55 p-5">
+              <article
+                data-record-reveal
+                key={post.id}
+                className="rounded-2xl border border-white bg-white/55 p-5"
+              >
                 <div className="flex gap-4">
                   {index === 0 ? (
                     <Megaphone className="h-5 w-5 text-orange-700" />

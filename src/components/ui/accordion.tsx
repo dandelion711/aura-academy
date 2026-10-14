@@ -22,7 +22,7 @@ const AccordionTrigger = React.forwardRef<
     <AccordionPrimitive.Trigger
       ref={ref}
       className={cn(
-        "flex flex-1 items-center justify-between py-4 text-sm font-medium transition-all hover:underline text-left [&[data-state=open]>svg]:rotate-180",
+        "flex flex-1 items-center justify-between py-4 text-sm font-medium transition-colors hover:underline text-left [&[data-state=open]>svg]:rotate-180",
         className,
       )}
       {...props}
@@ -48,4 +48,78 @@ const AccordionContent = React.forwardRef<
 ));
 AccordionContent.displayName = AccordionPrimitive.Content.displayName;
 
-export { Accordion, AccordionItem, AccordionTrigger, AccordionContent };
+/** Controlled content stays mounted so reversal can start at its current height. */
+function RetargetableAccordionContent({
+  open,
+  children,
+  className,
+}: {
+  open: boolean;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  const shell = React.useRef<HTMLDivElement>(null);
+  const body = React.useRef<HTMLDivElement>(null);
+  const animation = React.useRef<Animation | null>(null);
+  const initialized = React.useRef(false);
+  const targetHeight = React.useRef<number | null>(null);
+
+  React.useLayoutEffect(() => {
+    const element = shell.current;
+    const content = body.current;
+    if (!element || !content) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const resize = () => {
+      const from = element.getBoundingClientRect().height;
+      const to = open ? content.getBoundingClientRect().height : 0;
+      if (initialized.current && targetHeight.current === to && !reduced.matches) return;
+      targetHeight.current = to;
+      animation.current?.cancel();
+      animation.current = null;
+      element.style.height = `${to}px`;
+      if (initialized.current && !reduced.matches && Math.abs(from - to) >= 1) {
+        const tween = element.animate([{ height: `${from}px` }, { height: `${to}px` }], {
+          duration: 200,
+          easing: getComputedStyle(element).getPropertyValue("--ease-out").trim(),
+        });
+        animation.current = tween;
+        tween.onfinish = () => {
+          if (animation.current === tween) animation.current = null;
+        };
+      }
+      initialized.current = true;
+    };
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(content);
+    reduced.addEventListener("change", resize);
+    return () => {
+      observer.disconnect();
+      reduced.removeEventListener("change", resize);
+    };
+  }, [open]);
+
+  React.useLayoutEffect(() => () => animation.current?.cancel(), []);
+
+  return (
+    <AccordionPrimitive.Content
+      ref={shell}
+      forceMount
+      aria-hidden={!open}
+      inert={!open}
+      className="overflow-hidden text-sm"
+    >
+      <div ref={body} className={cn("pb-4 pt-0", className)}>
+        {children}
+      </div>
+    </AccordionPrimitive.Content>
+  );
+}
+
+export {
+  Accordion,
+  AccordionItem,
+  AccordionTrigger,
+  AccordionContent,
+  RetargetableAccordionContent,
+};
