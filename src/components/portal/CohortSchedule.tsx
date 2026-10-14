@@ -1,3 +1,4 @@
+import { PortalErrorMessage } from "@/components/portal/PortalErrorMessage";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { LessonCancellation, ReplacementSummary } from "./LessonCancellation";
 import { useEffect, useState, type FormEvent } from "react";
@@ -56,7 +57,7 @@ function ScheduleEditor({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const { tr, intlLocale } = usePortalI18n();
+  const { tr, intlLocale, recurrenceLabel } = usePortalI18n();
 
   const [slotId] = useState(() => series?.id ?? crypto.randomUUID());
   const [requestId] = useState(() => crypto.randomUUID());
@@ -260,9 +261,9 @@ function ScheduleEditor({
             )}
             {series && scope !== "one" && (
               <p className="text-xs text-slate-500">
-                {tr("Dates refer to this series’ original")} {tr(WEEKDAYS[series.day_of_week])}{" "}
                 {tr(
-                  "occurrences. Moving the weekday keeps each occurrence in the same Monday–Sunday week.",
+                  "Original weekday: {weekday}. Changing the weekday keeps each lesson in its original Monday–Sunday week.",
+                  { weekday: tr(WEEKDAYS[series.day_of_week]) },
                 )}
                 {scope === "range" && tr(" The previous plan resumes after the ending date.")}
               </p>
@@ -385,7 +386,7 @@ function ScheduleEditor({
                 >
                   {Array.from({ length: 8 }, (_, index) => index + 1).map((n) => (
                     <option key={n} value={n}>
-                      {n === 1 ? tr("Every week") : tr("Every {value0} weeks", { value0: n })}
+                      {recurrenceLabel(n)}
                     </option>
                   ))}
                 </select>
@@ -422,9 +423,12 @@ function ScheduleEditor({
             </label>
           </fieldset>
           {error && (
-            <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
-              {tr(error)}
-            </p>
+            <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
+              <PortalErrorMessage
+                error={error}
+                fallback="Could not complete this action. Try again."
+              />
+            </div>
           )}
           {!review && (
             <Button
@@ -484,10 +488,15 @@ function ScheduleEditor({
             </p>
             {review.preview.billing.map((bill) => (
               <p key={bill.currency} className="text-xs text-slate-600">
-                {tr("Affected lessons currently carry")} {bill.current_charges ?? "unpriced"}{" "}
-                {bill.currency} {tr("in charges and")} {bill.allocated_payments} {bill.currency}{" "}
                 {tr(
-                  "in allocated payments. Allocations are recalculated on save; this is not a forecast of the new balance.",
+                  "Current charges: {charges}. Allocated payments: {payments}. Allocations are recalculated on save; this is not a forecast of the new balance.",
+                  {
+                    charges:
+                      bill.current_charges == null
+                        ? tr("Price not set")
+                        : `${bill.current_charges} ${bill.currency}`,
+                    payments: `${bill.allocated_payments} ${bill.currency}`,
+                  },
                 )}
               </p>
             ))}
@@ -538,7 +547,7 @@ export function CohortSchedule({
   canManage: boolean;
   onChanged: () => void;
 }) {
-  const { tr, count } = usePortalI18n();
+  const { tr, count, recurrenceLabel } = usePortalI18n();
 
   const [cancelling, setCancelling] = useState(false);
   const [series, setSeries] = useState<ScheduleSeries[]>([]);
@@ -638,12 +647,12 @@ export function CohortSchedule({
         </p>
       )}
       {error && (
-        <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
-          {tr("Could not load schedule history:")} {tr(error)}
+        <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
+          <PortalErrorMessage error={error} fallback="Could not load schedule history:" />
           <Button variant="ghost" onClick={() => setRevision((v) => v + 1)}>
             {tr("Retry")}
           </Button>
-        </p>
+        </div>
       )}
       {loading && <p className="text-sm text-slate-500">{tr("Loading schedule…")}</p>}
       {cohort.subjects.map((subject) => (
@@ -689,7 +698,7 @@ export function CohortSchedule({
                           {settings.paused || outsideCohort
                             ? tr("Inactive on this date")
                             : settings.repeat_weeks > 1
-                              ? tr("Every {value0} weeks", { value0: settings.repeat_weeks })
+                              ? recurrenceLabel(settings.repeat_weeks)
                               : tr("Every week")}{" "}
                           · {settings.duration_minutes} {tr("min")}
                         </p>

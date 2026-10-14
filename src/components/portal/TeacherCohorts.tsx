@@ -1,3 +1,4 @@
+import { PortalErrorMessage } from "@/components/portal/PortalErrorMessage";
 import { LearningFeaturesSummary } from "./LearningFeaturesSummary";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, CalendarDays, ChevronDown, Plus, RefreshCw, Users } from "lucide-react";
@@ -441,9 +442,9 @@ export function TeacherCohorts({
         </div>
       </div>
       {!editor && error && (
-        <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">
-          {tr(error)}
-        </p>
+        <div role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">
+          <PortalErrorMessage error={error} fallback="Could not load cohorts" />
+        </div>
       )}
       {notice && (
         <p role="status" className="rounded-xl bg-sky-50 p-4 text-sm text-sky-900">
@@ -801,9 +802,12 @@ export function TeacherCohorts({
             </DialogDescription>
           </DialogHeader>
           {error && (
-            <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">
-              {tr(error)}
-            </p>
+            <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">
+              <PortalErrorMessage
+                error={error}
+                fallback="Could not complete this action. Try again."
+              />
+            </div>
           )}
           {editor && (
             <fieldset disabled={busy} className="space-y-4">

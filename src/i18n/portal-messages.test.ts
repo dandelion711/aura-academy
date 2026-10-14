@@ -8,6 +8,8 @@ import {
   translatePortal,
   portalLocale,
   formatPortalNumber,
+  formatPortalRecurrence,
+  portalErrorPresentation,
 } from "./portal-messages.ts";
 import { countCatalogs, formatPortalCount } from "./portal-counts.ts";
 
@@ -31,6 +33,47 @@ test("every registered locale has complete message and plural catalogs", () => {
   }
 });
 
+test("Russian recurring lessons keep correct number agreement in the whole phrase", () => {
+  for (const [every, expected] of [
+    [1, "Каждую неделю"],
+    [2, "Интервал: 2 недели"],
+    [5, "Интервал: 5 недель"],
+    [11, "Интервал: 11 недель"],
+    [21, "Интервал: 21 неделя"],
+    [52, "Интервал: 52 недели"],
+  ] as const)
+    assert.equal(formatPortalRecurrence("ru", every), expected);
+  assert.equal(formatPortalRecurrence("en", 1), "Weekly");
+  assert.equal(formatPortalRecurrence("en", 5), "Every 5 weeks");
+});
+
+test("technical failures get a localized explanation while known validation and diagnostics survive", () => {
+  const unknown = portalErrorPresentation(
+    "ru",
+    "Homework: Failed to fetch (HTTP 503)",
+    "Could not load portal data",
+  );
+  assert.equal(unknown.message, "Не удалось загрузить данные портала");
+  assert.equal(unknown.details, "Homework: Failed to fetch (HTTP 503)");
+  assert.equal(
+    portalErrorPresentation("ru", "Courses: Choose a new lesson date and time (HTTP 400)").message,
+    "Выберите новую дату и время занятия",
+  );
+  assert.equal(
+    portalErrorPresentation("ru", "New passwords do not match.").message,
+    "Новые пароли не совпадают.",
+  );
+  assert.equal(
+    portalErrorPresentation("ru", "Новые пароли не совпадают.").message,
+    "Новые пароли не совпадают.",
+  );
+  assert.equal(
+    portalErrorPresentation("ru", "Enter a non-negative amount with up to 0 decimal places for JPY")
+      .message,
+    "Введите сумму не меньше 0 для JPY, не более 0 знаков после точки.",
+  );
+});
+
 test("portal source messages are registered, including certificate document controls", () => {
   const files = [
     ...["src/components/portal", "src/components/certificates"].flatMap((dir) =>
@@ -39,6 +82,7 @@ test("portal source messages are registered, including certificate document cont
         .map((name) => `${dir}/${name}`),
     ),
     "src/routes/login.tsx",
+    "src/components/pwa/AccountSettingsDialog.tsx",
   ];
   for (const path of files) {
     const source = ts.createSourceFile(

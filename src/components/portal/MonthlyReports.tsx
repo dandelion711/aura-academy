@@ -1,3 +1,4 @@
+import { PortalErrorMessage } from "@/components/portal/PortalErrorMessage";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { usePortalDetail } from "@/hooks/use-portal-detail";
 import { notificationErrorMessage } from "@/lib/notification-schema";
@@ -272,7 +273,9 @@ function RecordDetail() {
         <p className="py-8 text-slate-500">{tr("Loading…")}</p>
       ) : error && !data ? (
         <div>
-          <p className="text-red-700">{tr(error)}</p>
+          <div className="text-red-700">
+            <PortalErrorMessage error={error} fallback="Could not load portal data" />
+          </div>
           <Button className="mt-3" onClick={() => setRetry((value) => value + 1)}>
             {tr("Retry")}
           </Button>

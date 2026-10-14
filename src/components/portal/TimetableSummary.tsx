@@ -14,7 +14,7 @@ export function TimetablePattern({
   minutes: number;
   every: number;
 }) {
-  const { tr, intlLocale } = usePortalI18n();
+  const { tr, intlLocale, recurrenceLabel } = usePortalI18n();
   return (
     <div className="min-w-0">
       <div className="flex flex-wrap gap-1.5">
@@ -37,15 +37,13 @@ export function TimetablePattern({
           · {minutes} {tr("min")}
         </span>
       </p>
-      <p className="mt-1 text-xs text-slate-600">
-        {every === 1 ? tr("Weekly") : tr("Every {value0} weeks", { value0: every })}
-      </p>
+      <p className="mt-1 text-xs text-slate-600">{recurrenceLabel(every)}</p>
     </div>
   );
 }
 
 export function TimetablePeriod({ from, until }: { from: string; until: string | null }) {
-  const { tr, intlLocale } = usePortalI18n();
+  const { tr, intlLocale, recurrenceLabel } = usePortalI18n();
   const end = until ? addDays(until, -1) : null;
   return (
     <div className="text-sm leading-6 text-slate-700">

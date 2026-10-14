@@ -34,6 +34,7 @@ import { courseLanguageName } from "@/lib/course-platform/languages";
 import { PerformanceEditor } from "./MonthlyEvaluations";
 import { usePortalLocation } from "@/hooks/use-portal-location";
 import { useLocalGreeting } from "@/hooks/use-local-greeting";
+import { PortalErrorMessage } from "./PortalErrorMessage";
 import { useNotifications } from "@/context/NotificationProvider";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
@@ -88,6 +89,7 @@ import {
   createTeachingAssignment,
   deleteManagedAccount,
   loadStaffData,
+  loadStaffHomework,
   publishAnnouncement as publishAnnouncementRecord,
   saveAttendance,
   saveMonthlyClasswork,
@@ -111,6 +113,7 @@ import {
   loadAnnouncements,
   type Announcement,
   type HomeworkStatus,
+  type HomeworkRecord,
   type StudentBilling,
   type StudentBillingSaveOptions,
   type TeacherPaymentTerms,
@@ -118,7 +121,7 @@ import {
 import { PortalShell, type PortalNavItem } from "./PortalShell";
 import { AttendanceCalendar } from "./AttendanceCalendar";
 import { AnnouncementsWorkspace } from "./AnnouncementsWorkspace";
-import { HomeworkTracker } from "./HomeworkTracker";
+import { StaffHomework } from "./StaffHomework";
 import { PaymentsWorkspace } from "./PaymentsWorkspace";
 import { ExpandableDataSection, PaginatedDataSection } from "./ExpandableDataSection";
 import { CohortsView, CohortWorkspace } from "./CohortWorkspace";
@@ -290,6 +293,10 @@ function Overview({
   pendingPayment,
   attendanceRecords,
   classworkRecords,
+  homeworkRecords,
+  homeworkLoading,
+  homeworkError,
+  onRetryHomework,
   announcements,
   navigate,
   openClass,
@@ -303,6 +310,10 @@ function Overview({
   courseSnapshot?: CoursePortalSnapshot | null;
   attendanceRecords: LessonAttendanceRecord[];
   classworkRecords: MonthlyClassworkRecord[];
+  homeworkRecords: HomeworkRecord[];
+  homeworkLoading: boolean;
+  homeworkError: string;
+  onRetryHomework: () => void;
   announcements: Announcement[];
   navigate: (id: string) => void;
   openClass: (item: ClassRecord, tab?: string) => void;
@@ -312,8 +323,12 @@ function Overview({
 
   const { user, demoMode } = useAuth();
   const { dataVersion: reportRefresh } = useNotifications();
-  const [reportProgress, setReportProgress] = useState<ReportProgress[]>([]);
-  const [reportError, setReportError] = useState("");
+  const [reportRetry, setReportRetry] = useState(0);
+  const [reportData, setReportData] = useState<{
+    key: string | null;
+    rows: ReportProgress[];
+    error: string;
+  }>({ key: null, rows: [], error: "" });
   const [openAttention, setOpenAttention] = useState("");
   const [attentionVisible, setAttentionVisible] = useState<Record<string, number>>({});
   const [visibleClassCount, setVisibleClassCount] = useState(4);
@@ -348,23 +363,31 @@ function Overview({
         )
         .sort((a, b) => a.slot.startTime.localeCompare(b.slot.startTime));
   const evaluationMonth = latestCompletedSchoolMonth(today);
+  const reportQueryKey = `${evaluationMonth}/${reportRefresh}/${reportRetry}`;
+  const reportProgress = reportData.rows;
+  const reportError = reportData.key === reportQueryKey ? reportData.error : "";
+  const reportsReady = demoMode || (reportData.key === reportQueryKey && !reportError);
   useEffect(() => {
     if (demoMode) return;
     let alive = true;
     void loadReportProgress(evaluationMonth)
       .then((rows) => {
         if (alive) {
-          setReportProgress(rows);
-          setReportError("");
+          setReportData({ key: reportQueryKey, rows, error: "" });
         }
       })
       .catch((error) => {
-        if (alive) setReportError(error.message ?? "Could not load report progress");
+        if (alive)
+          setReportData({
+            key: reportQueryKey,
+            rows: [],
+            error: error.message ?? "Could not check evaluation progress.",
+          });
       });
     return () => {
       alive = false;
     };
-  }, [demoMode, evaluationMonth, reportRefresh]);
+  }, [demoMode, evaluationMonth, reportQueryKey]);
   const relevantClasses = classesByNextLesson(classes, today);
   const recentAnnouncements = [...announcements]
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
@@ -428,6 +451,26 @@ function Overview({
       ? [{ classRecord, count: missing, meta: tr("{value0} missing", { value0: missing }) }]
       : [];
   });
+  const homeworkReady = !homeworkLoading && !homeworkError;
+  const homeworkAttention = classes
+    .filter((cohort) => cohort.status === "active")
+    .flatMap((classRecord) => {
+      const exceptions = homeworkRecords.filter(
+        (record) =>
+          record.classId === classRecord.id &&
+          Date.parse(record.startsAt) <= Date.now() &&
+          (record.status === "incomplete" || record.status === "poor"),
+      );
+      return exceptions.length
+        ? [
+            {
+              classRecord,
+              count: exceptions.length,
+              meta: `${count("records", exceptions.length)} · ${tr("Not completed or below expectations")}`,
+            },
+          ]
+        : [];
+    });
   const attentionItems = [
     {
       id: "attendance",
@@ -445,13 +488,24 @@ function Overview({
       rows: performanceAttention,
       tab: "performance",
     },
+    {
+      id: "homework",
+      label: tr("Homework"),
+      count: homeworkAttention.reduce((sum, item) => sum + item.count, 0),
+      tone: "bg-sky-400",
+      rows: homeworkAttention,
+      tab: "homework",
+    },
   ].filter((item) => item.count > 0);
   return (
     <>
       {reportError && (
-        <p className="mb-4 text-sm text-red-700">
-          {tr("Report progress could not be loaded:")} {reportError}
-        </p>
+        <div role="status" className="mb-4 text-sm text-red-700">
+          <PortalErrorMessage error={reportError} fallback="Could not check evaluation progress." />
+          <Button variant="ghost" onClick={() => setReportRetry((value) => value + 1)}>
+            {tr("Try again")}
+          </Button>
+        </div>
       )}
       <PageHeader
         eyebrow={tr("{value0} workspace", { value0: role === "admin" ? "School" : "Teaching" })}
@@ -531,8 +585,7 @@ function Overview({
                 {tr("Today’s teaching plan")}
               </p>
               <h2 className="mt-3 font-serif text-3xl font-light">
-                {todaysClasses.length} {todaysClasses.length === 1 ? "class" : "classes"}{" "}
-                {tr("today")}
+                {count("lessons", todaysClasses.length)} {tr("today")}
               </h2>
               <p className="mt-2 text-sm text-slate-300">
                 {today.toLocaleDateString(intlLocale, {
@@ -657,10 +710,32 @@ function Overview({
                   </AccordionItem>
                 ))}
               </Accordion>
-            ) : (
+            ) : !reportsReady ? (
+              <p role="status" className="mt-4 text-sm text-slate-600">
+                {tr(
+                  reportError
+                    ? "Could not check evaluation progress."
+                    : "Checking evaluation progress…",
+                )}
+              </p>
+            ) : !homeworkReady ? null : (
               <div className="mt-4 flex items-center gap-3 rounded-2xl bg-emerald-50/80 p-4 text-emerald-700">
                 <CheckCircle2 className="h-5 w-5" />
                 <span className="font-sans text-sm font-medium">{tr("Everything is done")}</span>
+              </div>
+            )}
+            {homeworkLoading && (
+              <p role="status" className="mt-4 flex items-center gap-3 text-sm text-slate-600">
+                <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-slate-300" />
+                {tr("Checking homework…")}
+              </p>
+            )}
+            {homeworkError && (
+              <div role="status" className="mt-4 text-sm text-slate-600">
+                <p>{tr("Could not check homework.")}</p>
+                <Button variant="ghost" size="sm" className="mt-2" onClick={onRetryHomework}>
+                  {tr("Retry homework")}
+                </Button>
               </div>
             )}
           </Panel>
@@ -1647,7 +1722,10 @@ export function StaffPortal() {
   const [loadError, setLoadError] = useState("");
   const [portalLoading, setPortalLoading] = useState(!demoMode);
   const [hasLoaded, setHasLoaded] = useState(demoMode);
-  const courseReview = useCourseActionReview(() => setRefreshVersion((value) => value + 1));
+  const courseReview = useCourseActionReview(
+    () => setRefreshVersion((value) => value + 1),
+    courseSnapshot,
+  );
   const [classes, setClasses] = useState(() => (demoMode ? demoClasses : []));
   const [students, setStudents] = useState(() => (demoMode ? demoStudents : []));
   const [teachers, setTeachers] = useState(() => (demoMode ? demoTeachers : []));
@@ -1660,6 +1738,15 @@ export function StaffPortal() {
   const [homeworkRecords, setHomeworkRecords] = useState(() =>
     demoMode ? createHomeworkRecords(demoClasses, demoStudents) : [],
   );
+  const [homeworkLoading, setHomeworkLoading] = useState(!demoMode);
+  const [hasLoadedHomework, setHasLoadedHomework] = useState(demoMode);
+  const [homeworkError, setHomeworkError] = useState("");
+  const [homeworkRetry, setHomeworkRetry] = useState(0);
+  const homeworkMutationRevision = useRef(0);
+  const homeworkSavedMarks = useRef(
+    new Map<string, { revision: number; status: HomeworkStatus }>(),
+  );
+  const retryHomework = () => setHomeworkRetry((value) => value + 1);
   const [announcements, setAnnouncements] = useState<Announcement[]>(() =>
     demoMode ? loadAnnouncements() : [],
   );
@@ -1694,7 +1781,10 @@ export function StaffPortal() {
     setLoadError("");
     setPortalLoading(true);
     // Courses supply the authoritative cohorts and attendance for both staff roles.
-    Promise.all([loadStaffData(role === "teacher", { courseManaged: true }), loadCourses()])
+    Promise.all([
+      loadStaffData(role === "teacher", { courseManaged: true, includeHomework: false }),
+      loadCourses(),
+    ])
       .then(([data, snapshot]) => {
         if (!alive) return;
         if (snapshot && data) {
@@ -1716,12 +1806,6 @@ export function StaffPortal() {
           setCourseSnapshot(snapshot);
           data.classes = portalClasses(snapshot);
           data.attendanceRecords = portalAttendance(snapshot);
-          const eligible = new Set(
-            data.attendanceRecords.map((r) => `${r.lessonId}/${r.studentId}`),
-          );
-          data.homeworkRecords = data.homeworkRecords.filter((r) =>
-            eligible.has(`${r.lessonId}/${r.studentId}`),
-          );
           data.students = data.students.map((student) => ({
             ...student,
             cohortIds: data.classes
@@ -1736,7 +1820,6 @@ export function StaffPortal() {
         setAttendanceRecords(data.attendanceRecords);
         setMonthlyClasswork(data.monthlyClasswork);
         const loadedTerms = data.teacherTerms;
-        setHomeworkRecords(data.homeworkRecords);
         setStudentBilling(data.studentBilling);
         setTeacherTerms(loadedTerms);
         setLessonEarnings(data.lessonEarnings);
@@ -1756,6 +1839,46 @@ export function StaffPortal() {
       alive = false;
     };
   }, [demoMode, role, user?.id, dataVersion, dataRevision]);
+  useEffect(() => {
+    if (demoMode) return;
+    let alive = true;
+    const startedBeforeRevision = homeworkMutationRevision.current;
+    setHomeworkLoading(true);
+    setHomeworkError("");
+    void loadStaffHomework()
+      .then((records) => {
+        if (!alive) return;
+        setHomeworkRecords(
+          records.map((record) => {
+            const saved = homeworkSavedMarks.current.get(record.id);
+            return saved && saved.revision > startedBeforeRevision
+              ? { ...record, status: saved.status }
+              : record;
+          }),
+        );
+        setHasLoadedHomework(true);
+      })
+      .catch((error) => {
+        if (alive) setHomeworkError(portalRequestError(error, "Homework").message);
+      })
+      .finally(() => {
+        if (alive) setHomeworkLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [demoMode, role, user?.id, dataVersion, dataRevision, homeworkRetry]);
+  // Reconcile independently loaded history with the latest cohort snapshot.
+  // Cancellations/enrollment changes must take effect even if homework is late.
+  const workspaceHomework = useMemo(() => {
+    if (demoMode || !courseSnapshot) return homeworkRecords;
+    const eligible = new Set(
+      attendanceRecords.map((record) => `${record.lessonId}/${record.studentId}`),
+    );
+    return homeworkRecords.filter((record) =>
+      eligible.has(`${record.lessonId}/${record.studentId}`),
+    );
+  }, [demoMode, courseSnapshot, attendanceRecords, homeworkRecords]);
   useEffect(() => {
     if (!demoMode) return;
     const generated = createHomeworkRecords(classes, students);
@@ -2305,6 +2428,9 @@ export function StaffPortal() {
       .filter((record) => targets.has(record.id))
       .map((record) => ({ ...record, status }));
     await saveHomeworkStatuses(changedRecords, user!.id);
+    const revision = ++homeworkMutationRevision.current;
+    for (const record of changedRecords)
+      homeworkSavedMarks.current.set(record.id, { revision, status });
     setHomeworkRecords((records) =>
       records.map((record) => (targets.has(record.id) ? { ...record, status } : record)),
     );
@@ -2557,6 +2683,10 @@ export function StaffPortal() {
         }
         attendanceRecords={visibleAttendanceRecords}
         classworkRecords={monthlyClasswork}
+        homeworkRecords={workspaceHomework.filter((record) => visibleClassIds.has(record.classId))}
+        homeworkLoading={homeworkLoading}
+        homeworkError={homeworkError}
+        onRetryHomework={retryHomework}
         announcements={announcements}
         navigate={setActive}
         openClass={openClass}
@@ -2607,9 +2737,13 @@ export function StaffPortal() {
         renderLessonActions={renderAttendanceLessonActions}
       />
     ) : active === "assignments" ? (
-      <HomeworkTracker
+      <StaffHomework
+        loading={homeworkLoading}
+        hasLoaded={hasLoadedHomework}
+        error={homeworkError}
+        onRetry={retryHomework}
         classes={visibleClasses}
-        records={homeworkRecords.filter((record) => visibleClassIds.has(record.classId))}
+        records={workspaceHomework.filter((record) => visibleClassIds.has(record.classId))}
         onChange={changeHomework}
       />
     ) : active === "performance" ? (
@@ -2724,9 +2858,13 @@ export function StaffPortal() {
           )
         }
         homework={
-          <HomeworkTracker
+          <StaffHomework
+            loading={homeworkLoading}
+            hasLoaded={hasLoadedHomework}
+            error={homeworkError}
+            onRetry={retryHomework}
             classes={[selectedClass]}
-            records={homeworkRecords.filter((record) => record.classId === selectedClass.id)}
+            records={workspaceHomework.filter((record) => record.classId === selectedClass.id)}
             onChange={changeHomework}
             embedded
           />
@@ -2772,9 +2910,9 @@ export function StaffPortal() {
       )}
       {loadError && !hasLoaded ? (
         <Panel>
-          <p role="alert" className="text-sm text-red-700">
-            {tr(loadError)}
-          </p>
+          <div role="alert" className="text-sm text-red-700">
+            <PortalErrorMessage error={loadError} fallback="Could not load portal data" />
+          </div>
           <Button className="mt-4" onClick={() => setRefreshVersion((v) => v + 1)}>
             {tr("Retry")}
           </Button>

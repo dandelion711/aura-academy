@@ -2,7 +2,13 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { useI18n } from "./I18nProvider";
 import { classScheduleSlots, type ClassRecord } from "@/lib/portal-data";
 import { locales } from "./locales";
-import { translatePortal, pluralPortal, type MessageValues } from "./portal-messages";
+import {
+  translatePortal,
+  pluralPortal,
+  formatPortalRecurrence,
+  formatPortalNumber,
+  type MessageValues,
+} from "./portal-messages";
 
 import { formatPortalCount, type CountNoun } from "./portal-counts";
 
@@ -29,6 +35,8 @@ export function usePortalI18n() {
       intlLocale: locales[locale].intl,
       tr: (message: string | null | undefined, values?: MessageValues) =>
         translatePortal(locale, message, values),
+      recurrenceLabel: (every: number) => formatPortalRecurrence(locale, every),
+      number: (value: number) => formatPortalNumber(locale, value),
       scheduleLabel: (cohort: ClassRecord) => {
         const intlLocale = locales[locale].intl;
         const tr = (message: string, values?: MessageValues) =>

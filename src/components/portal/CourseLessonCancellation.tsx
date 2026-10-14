@@ -1,3 +1,4 @@
+import { PortalErrorMessage } from "@/components/portal/PortalErrorMessage";
 import { useState } from "react";
 import { CalendarClock } from "lucide-react";
 import { toast } from "sonner";
@@ -6,6 +7,7 @@ import { usePortalI18n } from "@/i18n/PortalI18n";
 import type { CoursePortalSnapshot } from "@/lib/course-platform/api";
 import { localTime, type Command } from "@/lib/course-platform/domain";
 import { LessonChangeFields, type LessonChangeAction } from "./LessonChangeFields";
+import { useAuth } from "@/context/AuthProvider";
 
 export function CourseLessonCancellation({
   snapshot,
@@ -21,6 +23,7 @@ export function CourseLessonCancellation({
   onClose?: () => void;
 }) {
   const { tr, intlLocale } = usePortalI18n();
+  const { user } = useAuth();
   const [reason, setReason] = useState("");
   const [selected, setSelected] = useState(lessonId ?? "");
   const [action, setAction] = useState<LessonChangeAction>("reschedule");
@@ -132,6 +135,7 @@ export function CourseLessonCancellation({
         </label>
       )}
       <LessonChangeFields
+        financialReviewAvailable={user?.role === "admin"}
         action={action}
         onActionChange={(value) => {
           setAction(value);
@@ -147,9 +151,9 @@ export function CourseLessonCancellation({
         disabled={busy}
       />
       {error && (
-        <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
-          {tr(error)}
-        </p>
+        <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
+          <PortalErrorMessage error={error} fallback="Could not save lesson changes" />
+        </div>
       )}
       <div className="flex flex-col-reverse gap-2 border-t border-slate-200 pt-4 sm:flex-row sm:justify-end">
         {onClose && (

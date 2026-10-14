@@ -1,3 +1,4 @@
+import { PortalErrorMessage } from "@/components/portal/PortalErrorMessage";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { useEffect, useState, type FormEvent } from "react";
@@ -197,9 +198,9 @@ function LoginPage() {
                 </div>
 
                 {(authError || error) && (
-                  <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
-                    {tr(authError || error)}
-                  </p>
+                  <div role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+                    <PortalErrorMessage error={authError || error} fallback="Unable to sign in." />
+                  </div>
                 )}
 
                 {canRetryProfile && (

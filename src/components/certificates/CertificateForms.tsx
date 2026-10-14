@@ -1,3 +1,4 @@
+import { PortalErrorMessage } from "@/components/portal/PortalErrorMessage";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -66,9 +67,9 @@ export function MutationForm({
     <form onSubmit={run} className="space-y-5">
       {children}
       {error && (
-        <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">
-          {tr(error)}
-        </p>
+        <div role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">
+          <PortalErrorMessage error={error} fallback="Unable to save." />
+        </div>
       )}
       <Button type="submit" disabled={busy}>
         {busy ? tr("Saving…") : tr(label)}
@@ -721,9 +722,9 @@ function LanguageCodeField({ initialCode }: { initialCode?: string | null }) {
         {tr("Choose a language. The three-letter code appears in the serial; Chinese is ZHO.")}
       </p>
       {error && (
-        <p role="alert" className="mt-2 text-xs text-red-700">
-          {tr(error)}
-        </p>
+        <div role="alert" className="mt-2 text-xs text-red-700">
+          <PortalErrorMessage error={error} fallback="Language search failed." />
+        </div>
       )}
     </div>
   );

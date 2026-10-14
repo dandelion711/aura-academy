@@ -1,3 +1,4 @@
+import { PortalErrorMessage } from "@/components/portal/PortalErrorMessage";
 import { TeacherEvaluationDialog } from "@/components/certificates/TeacherEvaluation";
 import { Link } from "@tanstack/react-router";
 import { usePortalI18n } from "@/i18n/PortalI18n";
@@ -1235,7 +1236,9 @@ export function StudentPortal() {
           <p role="alert" className="text-sm font-semibold text-red-700">
             {tr("Portal data could not be loaded")}
           </p>
-          <p className="mt-2 text-sm text-slate-500">{tr(error)}</p>
+          <div className="mt-2 text-sm text-slate-500">
+            <PortalErrorMessage error={error} fallback="Could not load portal data" />
+          </div>
           <button
             type="button"
             className="mt-4 rounded-xl bg-[#173c5a] px-5 py-3 text-sm text-white"

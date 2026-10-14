@@ -677,7 +677,35 @@ export async function publishAnnouncement(announcement: Announcement, authorId: 
   if (error) throw error;
 }
 
-export async function loadStaffData(teachingOnly = false, { courseManaged = false } = {}) {
+function mapHomeworkRows(rows: HomeworkRegisterRow[]): HomeworkRecord[] {
+  return rows.map((row) => ({
+    id: `${row.lesson_id}-${row.student_id}`,
+    lessonId: row.lesson_id,
+    classId: row.class_id,
+    className: row.class_name,
+    subjectId: row.class_subject_id,
+    subjectName: row.subject_name ?? "Lesson",
+    startsAt: row.starts_at,
+    studentId: row.student_id,
+    studentName: row.student_name,
+    status: row.status,
+  }));
+}
+
+export async function loadStaffHomework(): Promise<HomeworkRecord[]> {
+  if (!canUseSupabase() || !supabase) return [];
+  // One JSON result preserves complete history without repeating the view's
+  // RLS checks and sorting for every 500-row page.
+  const { data, error } = await supabase.rpc("staff_homework_history");
+  if (error) throw portalRequestError(error, "Homework");
+  if (!Array.isArray(data)) throw portalRequestError("Invalid homework response", "Homework");
+  return mapHomeworkRows(data as HomeworkRegisterRow[]);
+}
+
+export async function loadStaffData(
+  teachingOnly = false,
+  { courseManaged = false, includeHomework = true } = {},
+) {
   if (!canUseSupabase() || !supabase) return null;
   // Managed portals obtain cohorts, attendance and finances from loadCourses().
   // Retain the full legacy loader for callers without that authoritative snapshot.
@@ -742,16 +770,9 @@ export async function loadStaffData(teachingOnly = false, { courseManaged = fals
       : supabase
           .from("cohort_teacher_payment_rates")
           .select("class_id,teacher_id,hourly_rate,currency"),
-    allRows(
-      supabase
-        .from("lesson_homework_register")
-        .select(
-          "lesson_id,class_id,class_name,class_subject_id,subject_name,starts_at,student_id,student_name,status",
-        )
-        .order("starts_at", { ascending: false })
-        .order("lesson_id")
-        .order("student_id"),
-    ),
+    includeHomework
+      ? supabase.rpc("staff_homework_history")
+      : Promise.resolve({ data: [], error: null }),
     supabase
       .from("announcements")
       .select("id,audience,title,body,author_name,published_at,class_id,classes(name)")
@@ -866,18 +887,7 @@ export async function loadStaffData(teachingOnly = false, { courseManaged = fals
       status: paymentProfile?.status ?? (teacher.status === "active" ? "active" : "on_hold"),
     };
   });
-  const homeworkRecords: HomeworkRecord[] = homeworkRows.map((row) => ({
-    id: `${row.lesson_id}-${row.student_id}`,
-    lessonId: row.lesson_id,
-    classId: row.class_id,
-    className: row.class_name,
-    subjectId: row.class_subject_id,
-    subjectName: row.subject_name ?? "Lesson",
-    startsAt: row.starts_at,
-    studentId: row.student_id,
-    studentName: row.student_name,
-    status: row.status,
-  }));
+  const homeworkRecords = mapHomeworkRows(homeworkRows);
   const announcements: Announcement[] = announcementRows.map((row) => ({
     id: row.id,
     audience: row.audience,

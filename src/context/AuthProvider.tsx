@@ -7,6 +7,7 @@ import { disablePush } from "@/lib/web-push";
 import { normalizeProfileInput } from "@/lib/profile";
 import { redeemLoginLink } from "@/lib/login-links";
 import { createPwaHandoffClient } from "@/lib/pwa-handoff";
+import { passwordVerificationMessage } from "@/lib/auth-errors";
 
 type AuthContextValue = {
   user: PortalUser | null;
@@ -198,7 +199,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       email: currentEmail,
       password: currentPassword,
     });
-    if (verificationError) throw new Error("Your current password is incorrect.");
+    if (verificationError) throw new Error(passwordVerificationMessage(verificationError));
 
     const { data, error } = await supabase.auth.updateUser(
       {

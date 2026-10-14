@@ -49,11 +49,11 @@ export const Route = createFileRoute("/portal")({
 
 function PortalPage() {
   const navigate = useNavigate();
-  const { user, loading, authError, canRetryProfile, retryProfile } = useAuth();
+  const { user, loading, canRetryProfile, retryProfile } = useAuth();
   const { locale } = useI18n();
   const startup = (
     <PortalStartup
-      label={locale === "ru" ? "Открываем учебный центр…" : "Opening your learning center…"}
+      label={locale === "ru" ? "Открываем учебный портал…" : "Opening your learning center…"}
     />
   );
 
@@ -66,8 +66,8 @@ function PortalPage() {
       <div className="aura-startup" role="status" aria-live="polite">
         <p>
           {locale === "ru"
-            ? "Не удалось восстановить вход. Подключитесь к интернету и повторите попытку."
-            : authError}
+            ? "Не удалось загрузить учётную запись. Попробуйте ещё раз или войдите другим способом."
+            : "Could not load your account. Try again or sign in another way."}
         </p>
         <Button onClick={() => void retryProfile()} className="mt-4 min-h-11">
           {locale === "ru" ? "Повторить попытку" : "Try again"}

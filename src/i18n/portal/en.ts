@@ -1,8 +1,12 @@
+import { uxWritingEnglish } from "./ux-writing.ts";
+import { homeworkLoadingEnglish } from "./homework-loading.ts";
 import { learningFeatureEnglish } from "./learning-features.ts";
 import { pwaBrowserEnglish } from "./pwa-browser-compat.ts";
 import { teacherCohortEnglish } from "./teacher-cohorts.ts";
 import { loginLinkEnglish } from "./login-links.ts";
 const messages = {
+  ...uxWritingEnglish,
+  ...homeworkLoadingEnglish,
   ...pwaBrowserEnglish,
   ...learningFeatureEnglish,
   "An admin must assign you as a cohort manager to edit this cohort.":
@@ -247,7 +251,7 @@ const messages = {
   "Aura may already be installed. Check your app icons first. Otherwise, update your browser or open this page in Safari on iPhone, or Chrome or Edge on other devices.":
     "Aura may already be installed. Check your app icons first. Otherwise, update your browser or open this page in Safari on iPhone, or Chrome or Edge on other devices.",
   "Could not refresh. Previously loaded information is still available.":
-    "Could not refresh. Previously loaded information is still available.",
+    "Could not refresh this information. It may be out of date. Try again.",
   "Skip to content": "Skip to content",
   "Search courses": "Search courses",
   "Search courses…": "Search courses…",
@@ -263,7 +267,7 @@ const messages = {
     "No course records yet. The academy will add your enrolled courses here.",
   "No certificates match your search.": "No certificates match your search.",
   "No certificates issued yet. The academy issues certificates after reviewing your completed assessments.":
-    "No certificates issued yet. The academy issues certificates after reviewing your completed assessments.",
+    "No certificates issued yet. Your certificates will appear here when the academy issues them.",
   "Clear search": "Clear search",
   "View course progress": "View course progress",
 
@@ -540,7 +544,7 @@ const messages = {
   Cancelled: "Cancelled",
   "Certificate not found": "Certificate not found",
   "Certificate of Proficiency": "Certificate of Proficiency",
-  "Certificate portal": "Certificate portal",
+  "Certificate portal": "Certificates",
   "Certificate serial number": "Certificate serial number",
   "Certificate workspace": "Certificate workspace",
   "Certificate:": "Certificate:",
@@ -583,7 +587,7 @@ const messages = {
   "Choose when this plan applies, then review the affected lessons.":
     "Choose when this plan applies, then review the affected lessons.",
   "Choose which sign-in credential you want to change.":
-    "Choose which sign-in credential you want to change.",
+    "Choose what to change: email address or password.",
   "Choose…": "Choose…",
   Class: "Class",
   "Class schedule": "Class schedule",
@@ -616,12 +620,12 @@ const messages = {
   "Complete all three scores in Assessments first. Original record links are optional.":
     "Complete all three scores in Assessments first. Original record links are optional.",
   "Complete the confirmation email before using your new address to sign in.":
-    "Complete the confirmation email before using your new address to sign in.",
+    "Follow the instructions in the confirmation email before signing in with your new address.",
   completed: "completed",
   Completed: "Completed",
   "completed ·": "completed ·",
   "Completed assessments": "Completed assessments",
-  "Completed poorly": "Completed poorly",
+  "Completed poorly": "Completed · Below expectations",
   "Completion rate": "Completion rate",
   "Confirm changes": "Confirm changes",
   "Confirm password": "Confirm password",
@@ -638,10 +642,10 @@ const messages = {
   "Could not download the certificate. Please try again.":
     "Could not download the certificate. Please try again.",
   "Could not load billing details": "Could not load billing details",
-  "Could not load certificate records:": "Could not load certificate records:",
+  "Could not load certificate records:": "Could not load certificate records. Try again.",
   "Could not load inbox": "Could not load inbox",
   "Could not load portal data": "Could not load portal data",
-  "Could not load schedule history:": "Could not load schedule history:",
+  "Could not load schedule history:": "Could not load schedule history. Try again.",
   "Could not prepare replacement": "Could not prepare replacement",
   "Could not preview schedule": "Could not preview schedule",
   "Could not publish announcement": "Could not publish announcement",
@@ -793,7 +797,7 @@ const messages = {
   "Every step of your study.": "Every step of your study.",
   "Every week": "Every week",
   "Everything in one place": "Everything in one place",
-  "Everything is done": "Everything is done",
+  "Everything is done": "No outstanding attendance or evaluations.",
   "Exam results": "Exam results",
   "Examination-paper request": "Examination-paper request",
   Exceptions: "Exceptions",
@@ -837,7 +841,7 @@ const messages = {
   "Grading weights": "Grading weights",
   "Help for this action (opens in a new tab)": "Help for this action (opens in a new tab)",
   "Here’s everything you need for a confident week.":
-    "Here’s everything you need for a confident week.",
+    "View your next lesson, progress, and updates.",
   "Hide password": "Hide password",
   "Historical correction approved for this review. Check the past lesson, attendance, student charge, and teacher earning effects below before applying.":
     "Historical correction approved for this review. Check the past lesson, attendance, student charge, and teacher earning effects below before applying.",
@@ -920,7 +924,7 @@ const messages = {
   "Live login is not configured yet. Use the preview options below.":
     "Live login is not configured yet. Use the preview options below.",
   "Live sign-in will be available after a Supabase project is connected.":
-    "Live sign-in will be available after a Supabase project is connected.",
+    "Sign-in is not available yet. You can explore the preview portal.",
   "Load more ·": "Load more ·",
   "Load more reports": "Load more reports",
   "Load more students": "Load more students",
@@ -941,7 +945,7 @@ const messages = {
   "Manage classes": "Manage classes",
   "Manage your classes, students, attendance, and learning materials from one calm workspace.":
     "Manage your classes, students, attendance, and learning materials from one calm workspace.",
-  "Mark all read": "Mark all read",
+  "Mark all read": "Mark all notifications as read",
   Marked: "Marked",
   "marked lessons.": "marked lessons.",
   Message: "Message",
@@ -1057,7 +1061,7 @@ const messages = {
   not_set: "not_set",
   "Note / reference": "Note / reference",
   "Nothing to upload or hunt for. This is your lesson-by-lesson completion record.":
-    "Nothing to upload or hunt for. This is your lesson-by-lesson completion record.",
+    "View homework completion for each lesson. Select a date to see the details.",
   "Notification type": "Notification type",
   notifications: "notifications",
   Notifications: "Notifications",
@@ -1113,7 +1117,7 @@ const messages = {
   Password: "Password",
   "Password updated": "Password updated",
   "Passwords are handled only by Supabase Auth and are never saved in portal profile data.":
-    "Passwords are handled only by Supabase Auth and are never saved in portal profile data.",
+    "Use a unique password that you don't use on other websites.",
   "Past attendance and payment records stay attached. Charges and teacher earnings may change.":
     "Past attendance and payment records stay attached. Charges and teacher earnings may change.",
   "Pause lessons during this range": "Pause lessons during this range",
@@ -1149,8 +1153,8 @@ const messages = {
   "Permanently erase this certificate": "Permanently erase this certificate",
   "Plan effective on": "Plan effective on",
   planned: "planned",
-  poor: "poor",
-  Poor: "Poor",
+  poor: "below expectations",
+  Poor: "Below expectations",
   "Portal data could not be loaded": "Portal data could not be loaded",
   "Portal navigation": "Portal navigation",
   "Prepaid tuition for lessons that have not been delivered yet.":
@@ -1188,8 +1192,8 @@ const messages = {
   "Reason for changing required subjects": "Reason for changing required subjects",
   receipt: "receipt",
   "Recent lessons": "Recent lessons",
-  "Reconcile required subjects": "Reconcile required subjects",
-  "Reconcile subjects": "Reconcile subjects",
+  "Reconcile required subjects": "Choose required report subjects",
+  "Reconcile subjects": "Change report subjects",
   record: "record",
   "Record assessments": "Record assessments",
   "Record course assessments": "Record course assessments",
@@ -1260,7 +1264,7 @@ const messages = {
   "Save assessment": "Save assessment",
   "Save billing": "Save billing",
   "Save changes": "Save changes",
-  "Save checklist and check publication": "Save checklist and check publication",
+  "Save checklist and check publication": "Save report subjects",
   "Save course weights": "Save course weights",
   "Save dates": "Save dates",
   "Save details": "Save details",
@@ -1396,7 +1400,7 @@ const messages = {
   Sun: "Sun",
   Sunday: "Sunday",
   "Supabase may email you a confirmation link. Your original login remains saved in your protected account record.":
-    "Supabase may email you a confirmation link. Your original login remains saved in your protected account record.",
+    "You may need to confirm the change by email.",
   "Support teachers, organize classes, and keep student operations running smoothly.":
     "Support teachers, organize classes, and keep student operations running smoothly.",
   "System guide": "System guide",
@@ -1486,7 +1490,7 @@ const messages = {
   "Tuition payment": "Tuition payment",
   Type: "Type",
   "Unable to save": "Unable to save",
-  "Unable to save.": "Unable to save.",
+  "Unable to save.": "Could not save. Try again.",
   "Unable to sign in.": "Unable to sign in.",
   "Unallocated credit": "Unallocated credit",
   Unassigned: "Unassigned",
@@ -1507,7 +1511,7 @@ const messages = {
   "Updates from your teachers and the Aura team.": "Updates from your teachers and the Aura team.",
   "Updating lessons…": "Updating lessons…",
   "Use my device timezone": "Use my device timezone",
-  "Verification is unavailable:": "Verification is unavailable:",
+  "Verification is unavailable:": "Could not verify this certificate. Try again.",
   "Verified academy record": "Verified academy record",
   "Verify a certificate": "Verify a certificate",
   "Verify an achievement. Request the records behind it.":
@@ -1556,7 +1560,7 @@ const messages = {
   "Your account session is unavailable.": "Your account session is unavailable.",
   "Your classes": "Your classes",
   "Your classes are in good shape. Here’s what needs your attention today.":
-    "Your classes are in good shape. Here’s what needs your attention today.",
+    "Review your classes and tasks that need attention.",
   "Your classroom, thoughtfully organized": "Your classroom, thoughtfully organized",
   "Your compensation": "Your compensation",
   "Your current password is incorrect.": "Your current password is incorrect.",
@@ -1566,7 +1570,7 @@ const messages = {
   "Your learning, in one place": "Your learning, in one place",
   "Your lesson earnings": "Your lesson earnings",
   "Your name": "Your name",
-  "Your new email address is ready to use.": "Your new email address is ready to use.",
+  "Your new email address is ready to use.": "You can now sign in with your new address.",
   "Your new password is ready to use.": "Your new password is ready to use.",
   "Your next class will appear here": "Your next class will appear here",
   "Your performance": "Your performance",

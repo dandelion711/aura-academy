@@ -22,6 +22,7 @@ const billingPricesOnly = process.argv.includes("--billing-prices");
 const cancellationOnly = process.argv.includes("--lesson-cancellation");
 const openEnded = process.argv.includes("--open-ended");
 const staffLoadingOnly = process.argv.includes("--staff-loading");
+const financeReviewOnly = process.argv.includes("--finance-review");
 const origin = process.env.AURA_TEST_URL || "http://127.0.0.1:8080";
 const output = process.env.AURA_TEST_OUTPUT || "/tmp/aura-portal-browser";
 mkdirSync(output, { recursive: true });
@@ -101,6 +102,8 @@ if (staffLoadingOnly) {
   assert.ok(past, "Loading fixture needs a past lesson");
   while (initial.sessions.length < 503)
     initial.sessions.push({ ...structuredClone(past), id: `loading-${initial.sessions.length}` });
+  for (const lesson of initial.sessions)
+    lesson.attendance = { [student]: { status: "present", charge: true } };
 }
 function id(value) {
   const h = createHash("md5").update(`aura/course-platform/${value}`).digest("hex");
@@ -126,7 +129,7 @@ const profiles = [
     class_teachers: [{ class_id: id(courseId), status: "active" }],
   },
 ];
-if (staffLoadingOnly)
+if (staffLoadingOnly || financeReviewOnly)
   profiles.push({
     id: "30000000-0000-4000-8000-000000000001",
     role: "admin",
@@ -144,11 +147,13 @@ const legacyWrites = [];
 try {
   for (const role of staffLoadingOnly
     ? ["teacher", "admin"]
-    : billingPricesOnly
-      ? ["student"]
-      : cancellationOnly
-        ? ["teacher"]
-        : ["student", "teacher"]) {
+    : financeReviewOnly
+      ? ["admin"]
+      : billingPricesOnly
+        ? ["student"]
+        : cancellationOnly
+          ? ["teacher"]
+          : ["student", "teacher"]) {
     state = structuredClone(initial);
     const profile = profiles.find((p) => p.role === role);
     const context = await browser.newContext({
@@ -159,6 +164,13 @@ try {
     const page = await context.newPage();
     const reads = [];
     let failHomeworkPage = false;
+    let releaseHomework;
+    let homeworkGate = staffLoadingOnly
+      ? new Promise((resolve) => {
+          releaseHomework = resolve;
+        })
+      : Promise.resolve();
+    const homeworkStatuses = new Map();
     page.on("pageerror", (e) => errors.push(`${role}: ${e.message}`));
     await page.route(`${backend}/**`, async (route) => {
       const req = route.request(),
@@ -196,10 +208,9 @@ try {
             return send({
               ...result,
               next: undefined,
-              before: [],
-              after: [],
-              teacherBefore: [],
-              teacherAfter: [],
+              ...(financeReviewOnly
+                ? {}
+                : { before: [], after: [], teacherBefore: [], teacherAfter: [] }),
               issues: [],
               token: "fixture-review",
             });
@@ -219,7 +230,12 @@ try {
         if (url.searchParams.has("id")) return send(profile);
         return send(profiles.filter((p) => `eq.${p.role}` === url.searchParams.get("role")));
       }
-      if (req.method() !== "GET" && req.method() !== "HEAD") {
+      if (table === "lesson_homework" && req.method() === "POST") {
+        for (const mark of req.postDataJSON())
+          homeworkStatuses.set(`${mark.lesson_id}/${mark.student_id}`, mark.status);
+        return send([]);
+      }
+      if (req.method() !== "GET" && req.method() !== "HEAD" && table !== "staff_homework_history") {
         if (["attendance", "payments", "lessons", "cohort_student_billing"].includes(table))
           legacyWrites.push(table);
         return send([]);
@@ -265,7 +281,7 @@ try {
             class_subjects: { subject: { name: "Speaking & pronunciation" } },
           })),
         );
-      if (table === "lesson_homework_register") {
+      if (table === "lesson_homework_register" || table === "staff_homework_history") {
         const rows = state.sessions.map((l, index) => ({
           lesson_id: id(l.id),
           class_id: id(courseId),
@@ -276,8 +292,17 @@ try {
           starts_at: l.startsAt,
           student_id: student,
           student_name: "Maya Chen",
-          status: "completed",
+          status:
+            homeworkStatuses.get(`${id(l.id)}/${student}`) ??
+            (staffLoadingOnly && index === 502 ? "incomplete" : "completed"),
         }));
+        if (table === "staff_homework_history") {
+          if (failHomeworkPage) return send({ message: "Fixture homework read failure" }, 500);
+          // Capture the response before waiting, so we can simulate a stale read
+          // returning after a successful homework edit or cohort cancellation.
+          await homeworkGate;
+          return send(rows);
+        }
         if (staffLoadingOnly) {
           const offset = Number(url.searchParams.get("offset") ?? 0);
           if (failHomeworkPage && offset > 0)
@@ -333,7 +358,7 @@ try {
     assert.equal(await page.getByText("Course workspace", { exact: true }).count(), 0);
     if (staffLoadingOnly) {
       const homeworkReads = () =>
-        reads.filter((r) => r.path.endsWith("/lesson_homework_register")).length;
+        reads.filter((r) => r.path.endsWith("/staff_homework_history")).length;
       const courseReads = () =>
         reads.filter((r) => r.path.includes("/functions/v1/course-platform")).length;
       const discarded = [
@@ -348,7 +373,43 @@ try {
       const initialCourses = courseReads();
       const initialHomework = homeworkReads();
       assert.ok(initialCourses >= 1);
-      assert.equal(initialHomework, initialCourses * 2, "Each startup reads both homework pages");
+      assert.equal(initialHomework, initialCourses, "Each startup uses one homework RPC");
+      await page.getByText("Checking homework…", { exact: true }).waitFor();
+      await page.screenshot({
+        path: `${output}/${role}-homework-pending-desktop.png`,
+        fullPage: true,
+      });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.getByText("Checking homework…", { exact: true }).waitFor();
+      assert.ok(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        "Pending homework fits the mobile workspace",
+      );
+      await page.screenshot({
+        path: `${output}/${role}-homework-pending-mobile.png`,
+        fullPage: true,
+      });
+      await page.setViewportSize({ width: 1440, height: 1050 });
+      if (role === "teacher") {
+        await page.getByRole("button", { name: "Language", exact: true }).click();
+        await page.getByRole("menuitem", { name: "Русский", exact: true }).click();
+        await page.getByText("Проверяем домашние задания…", { exact: true }).waitFor();
+        await page
+          .getByRole("menuitem", { name: "Русский", exact: true })
+          .waitFor({ state: "hidden" });
+        await page.screenshot({
+          path: `${output}/teacher-homework-pending-ru.png`,
+          fullPage: true,
+        });
+        await page.getByRole("button", { name: "Язык", exact: true }).click();
+        await page.getByRole("menuitem", { name: /English/ }).click();
+        await page.getByText("Checking homework…", { exact: true }).waitFor();
+      }
+      assert.equal(
+        await page.getByText("Everything is done", { exact: true }).count(),
+        0,
+        "Pending homework cannot show an all-clear state",
+      );
       assert.deepEqual(
         reads.filter((r) => discarded.includes(r.path.split("/").at(-1))),
         [],
@@ -365,6 +426,16 @@ try {
         "Managed staff skip unused billing joins",
       );
       const nav = page.getByRole("navigation", { name: "Portal navigation", exact: true }).first();
+      await nav.getByRole("button", { name: "Homework", exact: true }).click();
+      await page.getByText("Loading homework…", { exact: true }).waitFor();
+      assert.equal(
+        await page.getByText("No scheduled lessons yet", { exact: true }).count(),
+        0,
+        "Loading history cannot look empty",
+      );
+      releaseHomework();
+      homeworkGate = Promise.resolve();
+      await page.getByRole("heading", { name: "Homework tracker", exact: true }).waitFor();
       for (const name of ["Homework", "Attendance", "Classes", "Overview"])
         await nav.getByRole("button", { name, exact: true }).click();
       await nav.getByRole("button", { name: "Classes", exact: true }).click();
@@ -396,34 +467,130 @@ try {
       );
       failHomeworkPage = true;
       await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-      await page.getByText(/Fixture homework page failure/).waitFor();
-      assert.equal(homeworkReads(), initialHomework + 2, "Focus refresh still reads both pages");
+      await page.getByRole("button", { name: "Retry", exact: true }).waitFor();
+      assert.equal(
+        homeworkReads(),
+        initialHomework + 1,
+        "Focus refresh uses one complete homework read",
+      );
       await page.getByText("Boundary homework", { exact: true }).waitFor();
       failHomeworkPage = false;
       const retriedPage = page.waitForResponse((response) => {
         const url = new URL(response.url());
-        return (
-          url.pathname.endsWith("/lesson_homework_register") &&
-          url.searchParams.get("offset") === "500" &&
-          response.status() === 200
-        );
+        return url.pathname.endsWith("/staff_homework_history") && response.status() === 200;
       });
       await page.getByRole("button", { name: "Retry", exact: true }).click();
       await retriedPage;
-      await page.getByText(/Fixture homework page failure/).waitFor({ state: "hidden" });
+      await page.getByRole("button", { name: "Retry", exact: true }).waitFor({ state: "hidden" });
       assert.equal(
         homeworkReads(),
-        initialHomework + 4,
+        initialHomework + 2,
         "Explicit retry reloads the complete history",
       );
       assert.equal(
         courseReads(),
-        initialCourses + 2,
-        "Focus and explicit retry each refresh the course snapshot",
+        initialCourses + 1,
+        "Homework retry does not redownload the workspace snapshot",
       );
+      // A refresh started before an edit must not undo the saved status.
+      homeworkGate = new Promise((resolve) => {
+        releaseHomework = resolve;
+      });
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await page.getByText("Updating homework…", { exact: true }).waitFor();
+      await page.getByRole("button", { name: "Below expectations", exact: true }).click();
+      await page
+        .locator('button[aria-pressed="true"]')
+        .filter({ hasText: /^Below expectations$/ })
+        .waitFor();
+      releaseHomework();
+      homeworkGate = Promise.resolve();
+      await page.getByText("Updating homework…", { exact: true }).waitFor({ state: "hidden" });
+      assert.equal(
+        await page
+          .getByRole("button", { name: "Below expectations", exact: true })
+          .getAttribute("aria-pressed"),
+        "true",
+        "A late response cannot undo a saved mark",
+      );
+      // The latest course snapshot must filter a cancelled lesson even while
+      // homework is still pending, and after that older history arrives.
+      homeworkGate = new Promise((resolve) => {
+        releaseHomework = resolve;
+      });
+      state.sessions[502].status = "cancelled";
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await page.getByText("Updating homework…", { exact: true }).waitFor();
+      await page.getByText("Boundary homework", { exact: true }).waitFor({ state: "hidden" });
+      releaseHomework();
+      homeworkGate = Promise.resolve();
+      await page.getByText("Updating homework…", { exact: true }).waitFor({ state: "hidden" });
+      assert.equal(
+        await page.getByText("Boundary homework", { exact: true }).count(),
+        0,
+        "Late history cannot restore a cancelled lesson",
+      );
+      // Initial homework failure leaves the overview usable and has its own retry.
+      failHomeworkPage = true;
+      await page.goto(`${origin}/portal`);
+      await page.getByText("Could not check homework.", { exact: true }).waitFor();
+      await nav.getByRole("button", { name: "Homework", exact: true }).click();
+      await page.getByRole("alert").waitFor();
+      assert.equal(await page.getByText("No scheduled lessons yet", { exact: true }).count(), 0);
+      failHomeworkPage = false;
+      await page.getByRole("button", { name: "Retry homework", exact: true }).click();
+      await page.getByRole("heading", { name: "Homework tracker", exact: true }).waitFor();
+      await page.screenshot({ path: `${output}/${role}-background-homework.png`, fullPage: true });
       await context.close();
       console.log(
-        `${role}: navigation reuses data, legacy reads skipped, 503-row history and refresh/retry preserved`,
+        `${role}: nonblocking homework, single complete RPC, navigation, initial/refresh failures, save races, cancellation and retry passed`,
+      );
+      continue;
+    }
+    if (financeReviewOnly) {
+      await page.goto(`${origin}/portal?view=attendance`);
+      await page.getByRole("heading", { name: "Attendance", exact: true }).waitFor();
+      const lesson = state.sessions.find((item) => item.date === tomorrow);
+      const dateLabel = new Date(lesson.startsAt).toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        timeZone: "Asia/Dubai",
+      });
+      await page.getByRole("button", { name: new RegExp(`^${dateLabel} ·`) }).click();
+      await page.getByRole("button", { name: "Change lesson", exact: true }).click();
+      await page.getByRole("radio", { name: "Cancel lesson", exact: true }).check();
+      await page.getByLabel("Reason", { exact: true }).fill("Review cancellation costs");
+      await page.getByRole("button", { name: "Review cancellation", exact: true }).click();
+      const review = page.getByRole("dialog");
+      await review
+        .getByRole("region", { name: "Student charges and balances", exact: true })
+        .waitFor();
+      await review.getByText("Student charges", { exact: true }).waitFor();
+      await review.getByRole("region", { name: "Teacher earnings", exact: true }).waitFor();
+      assert.equal(
+        await review.getByText("No changes to teacher earnings.", { exact: true }).count(),
+        0,
+      );
+      assert.equal(
+        state.sessions.find((item) => item.id === lesson.id).status,
+        "planned",
+        "Financial review cannot apply cancellation",
+      );
+      await page.setViewportSize({ width: 390, height: 844 });
+      assert.ok(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      );
+      await page.screenshot({
+        path: `${output}/admin-cancellation-finance-review.png`,
+        fullPage: true,
+      });
+      await review.getByRole("button", { name: "Confirm changes", exact: true }).click();
+      await review.waitFor({ state: "hidden" });
+      assert.equal(state.sessions.find((item) => item.id === lesson.id).status, "cancelled");
+      await context.close();
+      console.log(
+        "Admin financial review passed: student charges, teacher earnings, mobile fit and explicit apply",
       );
       continue;
     }
@@ -622,6 +789,16 @@ try {
       const lessonCountBeforeCancellation = state.sessions.length;
       await page.getByLabel("Reason", { exact: true }).fill("Past lesson did not take place");
       await page.getByRole("button", { name: "Review cancellation", exact: true }).click();
+      await page
+        .getByRole("dialog")
+        .getByText(/This preview does not show financial amounts/)
+        .waitFor();
+      assert.equal(
+        await page
+          .getByRole("region", { name: "Student charges and balances", exact: true })
+          .count(),
+        0,
+      );
       await page.getByRole("button", { name: "Confirm changes", exact: true }).click();
       await page.getByRole("dialog").waitFor({ state: "hidden" });
       await page.getByText("Lesson cancelled without a replacement", { exact: true }).waitFor();
@@ -694,7 +871,7 @@ try {
     await context.close();
     console.log(`${role}: overview, teaching pages, finances and mobile layouts passed`);
   }
-  if (!billingPricesOnly && !staffLoadingOnly)
+  if (!billingPricesOnly && !staffLoadingOnly && !financeReviewOnly)
     assert.ok(applied >= 2, "Attendance and cancellation pass through reviewed engine commands");
   assert.deepEqual(errors, []);
   assert.deepEqual(

@@ -3,6 +3,23 @@ import assert from "node:assert/strict";
 import type { Session } from "@supabase/supabase-js";
 import type { PortalUser } from "./portal-data.ts";
 import { createAuthSession, initialAuthState, ProfileLoadError } from "./auth-session.ts";
+import { passwordVerificationMessage } from "./auth-errors.ts";
+
+test("password verification distinguishes rejected credentials from service and rate-limit failures", () => {
+  assert.equal(
+    passwordVerificationMessage({ code: "invalid_credentials", status: 400 }),
+    "Your current password is incorrect.",
+  );
+  for (const error of [{ code: "unexpected_failure", status: 500 }, { status: 0 }, { status: 400 }])
+    assert.equal(
+      passwordVerificationMessage(error),
+      "Could not verify your current password. Try again.",
+    );
+  assert.equal(
+    passwordVerificationMessage({ code: "over_request_rate_limit", status: 429 }),
+    "Too many attempts. Try again later.",
+  );
+});
 
 const student: PortalUser = {
   id: "student",

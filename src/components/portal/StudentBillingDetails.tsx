@@ -1,3 +1,4 @@
+import { PortalErrorMessage } from "@/components/portal/PortalErrorMessage";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -329,7 +330,21 @@ export function StudentBillingDetailsDialog({
         )}
         {error && (
           <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
-            {tr(error)}
+            {pendingPayment.current ? (
+              <>
+                <p>
+                  {tr(
+                    "Could not confirm whether this payment was recorded. Retry the same payment to check.",
+                  )}
+                </p>
+                <details className="mt-2 break-words text-xs">
+                  <summary>{tr("Technical details")}</summary>
+                  {error}
+                </details>
+              </>
+            ) : (
+              <PortalErrorMessage error={error} fallback="Could not load billing details" />
+            )}
             <Button
               variant="outline"
               size="sm"

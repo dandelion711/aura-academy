@@ -1,5 +1,6 @@
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { Button } from "@/components/ui/button";
+import { PortalErrorMessage } from "./PortalErrorMessage";
 
 export function BackgroundRefreshNotice({
   error,
@@ -14,8 +15,10 @@ export function BackgroundRefreshNotice({
       role="status"
       className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950"
     >
-      <p>{tr("Could not refresh. Previously loaded information is still available.")}</p>
-      <p className="mt-1 break-words text-xs">{tr(error)}</p>
+      <PortalErrorMessage
+        error={error}
+        fallback="Could not refresh. Previously loaded information is still available."
+      />
       <Button variant="ghost" size="sm" className="mt-2" onClick={onRetry}>
         {tr("Retry")}
       </Button>

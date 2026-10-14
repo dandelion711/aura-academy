@@ -1,9 +1,13 @@
+import { uxWritingRussian } from "./ux-writing.ts";
+import { homeworkLoadingRussian } from "./homework-loading.ts";
 import { learningFeatureRussian } from "./learning-features.ts";
 import { pwaBrowserRussian } from "./pwa-browser-compat.ts";
 import { teacherCohortRussian } from "./teacher-cohorts.ts";
 import type { PortalCatalog } from "../portal-messages.ts";
 import { loginLinkRussian } from "./login-links.ts";
 const messages = {
+  ...uxWritingRussian,
+  ...homeworkLoadingRussian,
   ...pwaBrowserRussian,
   ...learningFeatureRussian,
   "An admin must assign you as a cohort manager to edit this cohort.":
@@ -235,7 +239,7 @@ const messages = {
     "Через меню этого приложения откройте страницу в Safari на iPhone или Chrome на Android. При необходимости скопируйте и вставьте адрес.",
   "Installation steps": "Шаги установки",
   "Aura is installed": "Aura установлена",
-  "Your learning center, one tap away.": "Ваш учебный центр — в одно касание.",
+  "Your learning center, one tap away.": "Ваш учебный портал — в одно касание.",
   "Aura is ready. Open it from your device’s app icons.":
     "Aura готова к работе. Откройте её с помощью значка приложения на устройстве.",
   "Open Aura over HTTPS to install the app.": "Для установки приложения откройте Aura по HTTPS.",
@@ -249,7 +253,7 @@ const messages = {
   "Aura may already be installed. Check your app icons first. Otherwise, update your browser or open this page in Safari on iPhone, or Chrome or Edge on other devices.":
     "Возможно, Aura уже установлена. Сначала проверьте значки приложений. Если её нет, обновите браузер или откройте эту страницу в Safari на iPhone либо в Chrome или Edge на других устройствах.",
   "Could not refresh. Previously loaded information is still available.":
-    "Не удалось обновить данные. Ранее загруженная информация по-прежнему доступна.",
+    "Не удалось обновить данные. Они могут быть неактуальны. Попробуйте ещё раз.",
   "Skip to content": "Перейти к содержимому",
   "Search courses": "Поиск курсов",
   "Search courses…": "Поиск курсов…",
@@ -265,7 +269,7 @@ const messages = {
     "Записей о курсах пока нет. Академия добавит сюда курсы, на которые вы записаны.",
   "No certificates match your search.": "По вашему запросу сертификатов не найдено.",
   "No certificates issued yet. The academy issues certificates after reviewing your completed assessments.":
-    "Сертификаты пока не выданы. Академия выдаёт их после проверки завершённых оцениваний.",
+    "Сертификаты пока не выданы. Они появятся здесь, когда академия их выдаст.",
   "Clear search": "Очистить поиск",
   "View course progress": "Посмотреть прогресс по курсу",
 
@@ -543,7 +547,7 @@ const messages = {
   Cancelled: "Отменено",
   "Certificate not found": "Сертификат не найден",
   "Certificate of Proficiency": "Сертификат о владении языком",
-  "Certificate portal": "Портал сертификатов",
+  "Certificate portal": "Сертификаты",
   "Certificate serial number": "Серийный номер сертификата",
   "Certificate workspace": "Работа с сертификатами",
   "Certificate:": "Сертификат:",
@@ -586,7 +590,7 @@ const messages = {
   "Choose when this plan applies, then review the affected lessons.":
     "Выберите период действия расписания, затем проверьте затронутые занятия.",
   "Choose which sign-in credential you want to change.":
-    "Выберите, какие данные для входа нужно изменить.",
+    "Выберите, что изменить: адрес электронной почты или пароль.",
   "Choose…": "Выберите…",
   Class: "Группа",
   "Class schedule": "Расписание группы",
@@ -619,12 +623,12 @@ const messages = {
   "Complete all three scores in Assessments first. Original record links are optional.":
     "Сначала укажите все три оценки. Ссылки на исходные работы необязательны.",
   "Complete the confirmation email before using your new address to sign in.":
-    "Подтвердите изменение по ссылке из письма, прежде чем входить с новым адресом.",
+    "Следуйте инструкциям в письме, прежде чем входить с новым адресом.",
   completed: "выполнено",
   Completed: "Завершено",
   "completed ·": "выполнено ·",
   "Completed assessments": "Завершённые оценивания",
-  "Completed poorly": "Выполнено плохо",
+  "Completed poorly": "Выполнено · Ниже требований",
   "Completion rate": "Доля выполненных заданий",
   "Confirm changes": "Подтвердить изменения",
   "Confirm password": "Подтвердите пароль",
@@ -641,10 +645,12 @@ const messages = {
   "Could not download the certificate. Please try again.":
     "Не удалось скачать сертификат. Попробуйте ещё раз.",
   "Could not load billing details": "Не удалось загрузить данные об оплате",
-  "Could not load certificate records:": "Не удалось загрузить данные сертификатов:",
+  "Could not load certificate records:":
+    "Не удалось загрузить данные сертификатов. Попробуйте ещё раз.",
   "Could not load inbox": "Не удалось загрузить уведомления",
   "Could not load portal data": "Не удалось загрузить данные портала",
-  "Could not load schedule history:": "Не удалось загрузить историю расписания:",
+  "Could not load schedule history:":
+    "Не удалось загрузить историю расписания. Попробуйте ещё раз.",
   "Could not prepare replacement": "Не удалось подготовить замену",
   "Could not preview schedule": "Не удалось показать предварительное расписание",
   "Could not publish announcement": "Не удалось опубликовать объявление",
@@ -791,11 +797,11 @@ const messages = {
   "Evaluation month": "Месяц оценивания",
   "Evaluation subject": "Предмет оценивания",
   "Evaluation submitted": "Оценка отправлена",
-  "Every {value0} weeks": "Каждые {value0} недели",
+  "Every {value0} weeks": "Интервал (недели): {value0}",
   "Every step of your study.": "Каждый этап вашего обучения.",
   "Every week": "Каждую неделю",
   "Everything in one place": "Всё в одном месте",
-  "Everything is done": "Всё выполнено",
+  "Everything is done": "Нет незаполненной посещаемости и неотправленных оценок.",
   "Exam results": "Результаты экзаменов",
   "Examination-paper request": "Запрос экзаменационных работ",
   Exceptions: "Исключения",
@@ -837,7 +843,8 @@ const messages = {
   Graded: "Оценено",
   "Grading weights": "Веса оценок",
   "Help for this action (opens in a new tab)": "Помощь по действию (в новой вкладке)",
-  "Here’s everything you need for a confident week.": "Всё, что нужно для успешной учебной недели.",
+  "Here’s everything you need for a confident week.":
+    "Ближайшее занятие, успеваемость и объявления.",
   "Hide password": "Скрыть пароль",
   "Historical correction approved for this review. Check the past lesson, attendance, student charge, and teacher earning effects below before applying.":
     "Исправление прошлых записей разрешено. Перед сохранением проверьте изменения занятий, посещаемости, начислений студентам и заработка преподавателей.",
@@ -921,7 +928,7 @@ const messages = {
   "Live login is not configured yet. Use the preview options below.":
     "Вход ещё не настроен. Используйте демонстрационный режим ниже.",
   "Live sign-in will be available after a Supabase project is connected.":
-    "Вход станет доступен после подключения проекта Supabase.",
+    "Вход пока недоступен. Вы можете посмотреть демонстрационный портал.",
   "Load more ·": "Загрузить ещё ·",
   "Load more reports": "Загрузить ещё отчёты",
   "Load more students": "Загрузить ещё студентов",
@@ -942,7 +949,7 @@ const messages = {
   "Manage classes": "Управление группами",
   "Manage your classes, students, attendance, and learning materials from one calm workspace.":
     "Управляйте группами, студентами, посещаемостью и учебными материалами в одном месте.",
-  "Mark all read": "Отметить всё прочитанным",
+  "Mark all read": "Отметить все уведомления прочитанными",
   Marked: "Отмечено",
   "marked lessons.": "занятий с отметками.",
   Message: "Сообщение",
@@ -1058,7 +1065,7 @@ const messages = {
   not_set: "не задано",
   "Note / reference": "Примечание / номер",
   "Nothing to upload or hunt for. This is your lesson-by-lesson completion record.":
-    "Ничего не нужно загружать или искать. Здесь отмечено выполнение заданий по каждому занятию.",
+    "Проверьте выполнение домашних заданий по занятиям. Выберите дату, чтобы посмотреть подробности.",
   "Notification type": "Тип уведомления",
   notifications: "уведомлений",
   Notifications: "Уведомления",
@@ -1114,7 +1121,7 @@ const messages = {
   Password: "Пароль",
   "Password updated": "Пароль обновлён",
   "Passwords are handled only by Supabase Auth and are never saved in portal profile data.":
-    "Пароли обрабатываются только службой Supabase Auth и не сохраняются в профиле портала.",
+    "Используйте уникальный пароль, который вы не используете на других сайтах.",
   "Past attendance and payment records stay attached. Charges and teacher earnings may change.":
     "Прошлые отметки посещаемости и платежи сохраняются. Начисления и заработок преподавателей могут измениться.",
   "Pause lessons during this range": "Приостановить занятия на этот период",
@@ -1150,8 +1157,8 @@ const messages = {
   "Permanently erase this certificate": "Удалить этот сертификат навсегда",
   "Plan effective on": "Расписание действует с",
   planned: "запланировано",
-  poor: "выполнено плохо",
-  Poor: "Плохо",
+  poor: "ниже требований",
+  Poor: "Ниже требований",
   "Portal data could not be loaded": "Не удалось загрузить данные портала",
   "Portal navigation": "Навигация портала",
   "Prepaid tuition for lessons that have not been delivered yet.":
@@ -1190,8 +1197,8 @@ const messages = {
   "Reason for changing required subjects": "Причина изменения обязательных предметов",
   receipt: "платёж",
   "Recent lessons": "Последние занятия",
-  "Reconcile required subjects": "Согласовать обязательные предметы",
-  "Reconcile subjects": "Согласовать предметы",
+  "Reconcile required subjects": "Выберите обязательные предметы отчёта",
+  "Reconcile subjects": "Изменить предметы отчёта",
   record: "работу",
   "Record assessments": "Записать оценки",
   "Record course assessments": "Записать оценки курса",
@@ -1263,7 +1270,7 @@ const messages = {
   "Save assessment": "Сохранить оценку",
   "Save billing": "Сохранить расчёты",
   "Save changes": "Сохранить изменения",
-  "Save checklist and check publication": "Сохранить список и проверить публикацию",
+  "Save checklist and check publication": "Сохранить предметы отчёта",
   "Save course weights": "Сохранить веса оценок курса",
   "Save dates": "Сохранить даты",
   "Save details": "Сохранить данные",
@@ -1397,7 +1404,7 @@ const messages = {
   Sun: "Вс",
   Sunday: "Воскресенье",
   "Supabase may email you a confirmation link. Your original login remains saved in your protected account record.":
-    "Вы можете получить письмо со ссылкой подтверждения. Исходная почта сохраняется в защищённой записи аккаунта.",
+    "Возможно, потребуется подтвердить изменение по электронной почте.",
   "Support teachers, organize classes, and keep student operations running smoothly.":
     "Поддерживайте преподавателей, организуйте группы и учебные процессы.",
   "System guide": "Руководство по системе",
@@ -1487,7 +1494,7 @@ const messages = {
   "Tuition payment": "Оплата обучения",
   Type: "Тип",
   "Unable to save": "Не удалось сохранить",
-  "Unable to save.": "Не удалось сохранить.",
+  "Unable to save.": "Не удалось сохранить. Попробуйте ещё раз.",
   "Unable to sign in.": "Не удалось войти.",
   "Unallocated credit": "Нераспределённый остаток",
   Unassigned: "Не назначено",
@@ -1508,7 +1515,7 @@ const messages = {
   "Updates from your teachers and the Aura team.": "Новости от преподавателей и команды Aura.",
   "Updating lessons…": "Обновление занятий…",
   "Use my device timezone": "Использовать часовой пояс устройства",
-  "Verification is unavailable:": "Проверка недоступна:",
+  "Verification is unavailable:": "Не удалось проверить сертификат. Попробуйте ещё раз.",
   "Verified academy record": "Подтверждённая запись академии",
   "Verify a certificate": "Проверить сертификат",
   "Verify an achievement. Request the records behind it.":
@@ -1556,7 +1563,7 @@ const messages = {
   "Your account session is unavailable.": "Сеанс аккаунта недоступен.",
   "Your classes": "Ваши группы",
   "Your classes are in good shape. Here’s what needs your attention today.":
-    "Всё готово к занятиям. Вот что требует вашего внимания сегодня.",
+    "Ваши группы и задачи, которые требуют внимания.",
   "Your classroom, thoughtfully organized": "Ваш учебный класс в одном месте",
   "Your compensation": "Ваше вознаграждение",
   "Your current password is incorrect.": "Текущий пароль неверен.",
@@ -1566,7 +1573,7 @@ const messages = {
   "Your learning, in one place": "Ваше обучение в одном месте",
   "Your lesson earnings": "Ваш заработок за занятия",
   "Your name": "Ваше имя",
-  "Your new email address is ready to use.": "Новая электронная почта готова к использованию.",
+  "Your new email address is ready to use.": "Теперь вы можете входить с новым адресом.",
   "Your new password is ready to use.": "Новый пароль готов к использованию.",
   "Your next class will appear here": "Здесь появится ваше следующее занятие",
   "Your performance": "Ваша успеваемость",

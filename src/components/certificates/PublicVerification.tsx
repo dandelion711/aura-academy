@@ -1,3 +1,4 @@
+import { PortalErrorMessage } from "@/components/portal/PortalErrorMessage";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { useEffect, useState, type FormEvent } from "react";
@@ -112,9 +113,9 @@ export function PublicVerification({ token }: { token: string }) {
           <p role="status">{tr("Checking the academy register…")}</p>
         ) : error ? (
           <div role="alert" className="rounded-xl bg-red-50 p-5 text-red-800">
-            <p>
-              {tr("Verification is unavailable:")} {tr(error)}
-            </p>
+            <div>
+              <PortalErrorMessage error={error} fallback="Verification is unavailable:" />
+            </div>
             <Button
               className="mt-4"
               variant="outline"

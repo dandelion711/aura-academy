@@ -1,6 +1,7 @@
 import en from "./portal/en.ts";
 import ru from "./portal/ru.ts";
 import { defaultLocale, locales, type Locale } from "./locales.ts";
+import { formatPortalCount } from "./portal-counts.ts";
 
 export type PortalMessage = keyof typeof en;
 export type PortalCatalog = Record<PortalMessage, string>;
@@ -31,6 +32,51 @@ export function formatPortalNumber(
   options?: Intl.NumberFormatOptions,
 ) {
   return new Intl.NumberFormat(locales[locale].intl, options).format(value);
+}
+
+/** Keep recurrence grammar together; Russian needs more than a fixed plural suffix. */
+export function formatPortalRecurrence(locale: Locale, every: number) {
+  if (every === 1) return translatePortal(locale, "Weekly");
+  if (locale === "ru") {
+    return translatePortal(locale, "Interval: {value0}", {
+      value0: formatPortalCount(locale, "weeks", every),
+    });
+  }
+  return translatePortal(locale, "Every {value0} weeks", {
+    value0: formatPortalNumber(locale, every),
+  });
+}
+
+/** Unknown technical failures must not become the task's primary explanation. */
+export function portalErrorPresentation(
+  locale: Locale,
+  error: string,
+  fallback = "Could not complete this action. Try again.",
+) {
+  const catalog = portalCatalogs[locale];
+  // Errors may already have been translated by a caller.
+  if (Object.hasOwn(catalog, error)) return { message: translatePortal(locale, error) };
+  if (Object.values(catalog).includes(error)) return { message: error };
+  // Preserve known validation instructions wrapped by PortalRequestError.
+  const unwrapped = error
+    .replace(
+      /^(?:Courses|Student portal|Staff portal|Session|Attendance|Homework|Certificates): /,
+      "",
+    )
+    .replace(/ \((?:HTTP \d{3}|[A-Z0-9_]+)\)$/, "");
+  if (Object.hasOwn(catalog, unwrapped))
+    return { message: translatePortal(locale, unwrapped), details: error };
+  const amount =
+    /^Enter a non-negative amount with up to (\d+) decimal places for ([A-Z]{3})$/.exec(unwrapped);
+  if (amount)
+    return {
+      message: translatePortal(
+        locale,
+        "Enter a non-negative amount with up to {digits} decimal places for {currency}",
+        { digits: formatPortalNumber(locale, Number(amount[1])), currency: amount[2] },
+      ),
+    };
+  return { message: translatePortal(locale, fallback), details: error };
 }
 
 export function pluralPortal(

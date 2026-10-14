@@ -1,5 +1,7 @@
 # Staff workspace loading investigation — 14 October 2026
 
+Follow-up: background homework loading and database permission caching are now implemented. See [the follow-up and final timings](homework-background-loading-2026-10-14.md). The measurements and remaining opportunities below describe the earlier investigation.
+
 Investigated the remaining teacher/admin loading delay after the homework visibility index fix. The frontend changes below are local; no website, Edge Function, or database changes were deployed during this investigation.
 
 ## Redundant work removed

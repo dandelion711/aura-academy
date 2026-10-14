@@ -323,7 +323,7 @@ try {
         { backend, profile },
       );
     await page.goto(`${origin}/certificates`);
-    await page.getByRole("heading", { name: "Certificate portal", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Certificates", exact: true }).waitFor();
     if (role === "teacher" || role === "admin") {
       await page.getByRole("button", { name: /Paper requests/ }).click();
       await page.getByRole("button", { name: "Review request" }).click();
@@ -552,7 +552,7 @@ try {
           );
           assert.equal(await page.getByText("More speaking practice", { exact: false }).count(), 0);
           await page.goto(`${origin}/certificates?tab=evaluations`);
-          await page.getByRole("heading", { name: "Certificate portal", exact: true }).waitFor();
+          await page.getByRole("heading", { name: "Certificates", exact: true }).waitFor();
           assert.equal(await page.getByText("More speaking practice", { exact: false }).count(), 0);
           assert.equal(evaluationReads, 0);
         }
@@ -759,15 +759,15 @@ try {
     console.log(`${role}: browser workflow passed`);
     // Portal chrome and requests localize; the issued document remains English.
     await page.goto(`${origin}/certificates`);
-    await page.getByRole("heading", { name: "Certificate portal", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Certificates", exact: true }).waitFor();
     await page.getByText("Loading your account…", { exact: true }).waitFor({ state: "hidden" });
     if (role !== "public")
       await page.getByRole("button", { name: "Sign out", exact: true }).waitFor();
     await page.getByRole("button", { name: "Language", exact: true }).click();
     await page.getByRole("menuitem", { name: "Русский" }).click();
-    await page.getByRole("heading", { name: "Портал сертификатов", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Сертификаты", exact: true }).waitFor();
     await page.reload();
-    await page.getByRole("heading", { name: "Портал сертификатов", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Сертификаты", exact: true }).waitFor();
     assert.equal(await page.locator("html").getAttribute("lang"), "ru-RU");
     if (role === "student") {
       assessment.final_evaluation_required = true;

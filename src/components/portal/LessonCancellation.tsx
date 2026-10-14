@@ -1,3 +1,4 @@
+import { PortalErrorMessage } from "@/components/portal/PortalErrorMessage";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -212,9 +213,9 @@ export function LessonCancellation({
               disabled={busy || loading || !lesson}
             />
             {error && (
-              <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
-                {tr(error)}
-              </p>
+              <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
+                <PortalErrorMessage error={error} fallback="Could not save lesson changes" />
+              </div>
             )}
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button
@@ -265,7 +266,7 @@ export function LessonCancellation({
             <p className="text-sm leading-relaxed text-slate-600">
               {tr(
                 review.action === "cancel"
-                  ? "The lesson stays in your history as cancelled. No replacement will be added. Billing and teacher pay follow the existing rules."
+                  ? "The lesson will remain in your history as cancelled. No replacement will be added. Student charges and teacher earnings may change. This preview does not show financial amounts. Check the payment terms before saving."
                   : "Only this lesson moves. Its attendance and history are kept; other lessons keep their dates.",
               )}
             </p>

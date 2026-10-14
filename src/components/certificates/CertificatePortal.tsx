@@ -1,3 +1,4 @@
+import { PortalErrorMessage } from "@/components/portal/PortalErrorMessage";
 import { usePwa } from "@/context/PwaProvider";
 import { usePageEntrance } from "@/hooks/use-page-entrance";
 import { useNavigationIndicator } from "@/hooks/use-navigation-indicator";
@@ -397,7 +398,7 @@ export function CertificatePortal() {
             </div>
             {error && (
               <div role="alert" className="mb-6 rounded-xl bg-red-50 p-5 text-sm text-red-800">
-                {tr("Could not load certificate records:")} {tr(error)}
+                <PortalErrorMessage error={error} fallback="Could not load certificate records:" />
                 <Button
                   variant="outline"
                   className="ml-4"

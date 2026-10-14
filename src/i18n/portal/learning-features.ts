@@ -19,7 +19,7 @@ export const learningFeatureRussian = {
   "Classwork scores are disabled for this cohort.":
     "Оценки за работу на занятиях отключены для этой группы.",
   "Follow the scores and assessments enabled for each cohort.":
-    "Следите за оценками и результатами, включёнными для каждой группы.",
+    "Следите за оценками и результатами по каждой группе.",
   "Enabled scores have equal weight within this class.":
     "Включённые оценки имеют одинаковый вес в этой группе.",
   "Performance scores are disabled for this cohort.":
@@ -41,5 +41,10 @@ export const learningFeatureRussian = {
     "Оценки успеваемости отключены для этой группы",
 };
 export const learningFeatureEnglish = Object.fromEntries(
-  Object.keys(learningFeatureRussian).map((key) => [key, key]),
-) as { [Key in keyof typeof learningFeatureRussian]: Key };
+  Object.keys(learningFeatureRussian).map((key) => [
+    key,
+    key === "Follow the scores and assessments enabled for each cohort."
+      ? "Follow your scores and assessments for each class."
+      : key,
+  ]),
+) as { [Key in keyof typeof learningFeatureRussian]: string };

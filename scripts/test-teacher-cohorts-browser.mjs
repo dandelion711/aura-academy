@@ -614,6 +614,17 @@ try {
     .getByRole("status")
     .waitFor();
   await page.setViewportSize({ width: 1440, height: 1050 });
+  // Leaving a Russian setup must explain that already-created accounts remain.
+  await page.getByRole("button", { name: "Language", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Русский", exact: true }).click();
+  await page.getByRole("button", { name: "К группам", exact: true }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByText("Созданные учётные записи студентов останутся в списке студентов.", { exact: false })
+    .waitFor();
+  await page.getByRole("button", { name: "Продолжить настройку", exact: true }).click();
+  await page.getByRole("button", { name: "Язык", exact: true }).click();
+  await page.getByRole("menuitem", { name: "English", exact: true }).click();
   await page.getByRole("button", { name: "Continue to payments", exact: true }).click();
   await page.getByLabel("Full cohort price", { exact: true }).fill("100");
   await page.getByLabel("Discounted price for Existing Student (AED)", { exact: true }).fill("80");
@@ -891,6 +902,27 @@ try {
   await page.getByLabel("Название группы", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Перейти к расписанию", exact: true }).waitFor();
   await page.screenshot({ path: `${output}/creation-russian.png`, fullPage: true });
+  await page.getByLabel("Название группы", { exact: true }).fill("Проверка текста");
+  await page.getByLabel("Язык курса", { exact: true }).selectOption("ENG");
+  await page.getByLabel("Дата начала", { exact: true }).fill(start);
+  await page.getByLabel("Окончание занятий (необязательно)", { exact: true }).fill(end);
+  await page.getByRole("button", { name: "Перейти к расписанию", exact: true }).click();
+  await page.getByLabel("Предмет", { exact: true }).fill("Разговорная практика");
+  await page.getByRole("button", { name: "Понедельник", exact: true }).click();
+  await page.getByLabel("Повторять каждые (недели)", { exact: true }).fill("5");
+  await page.getByRole("button", { name: "Перейти к студентам", exact: true }).click();
+  await page.getByRole("button", { name: "Перейти к оплате", exact: true }).click();
+  await page.getByLabel("Полная стоимость обучения в группе", { exact: true }).fill("0");
+  await page.getByRole("button", { name: "Проверить группу", exact: true }).click();
+  await page.getByText("Интервал: 5 недель", { exact: false }).waitFor();
+  assert.doesNotMatch(
+    await page.locator("main").innerText(),
+    /Every 5 weeks|Weekly|lessons in the current forecast|Joins /,
+  );
+  await page.getByRole("button", { name: "Изменить расписания", exact: true }).waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await page.screenshot({ path: `${output}/review-russian-mobile.png`, fullPage: true });
   assert.deepEqual(errors, []);
   assert.equal(accountCalls, 2);
   assert.equal(linkCalls, 4);

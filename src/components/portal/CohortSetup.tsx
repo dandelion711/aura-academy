@@ -1,3 +1,4 @@
+import { PortalErrorMessage } from "./PortalErrorMessage";
 import { useAuth } from "@/context/AuthProvider";
 import { canUseSupabase } from "@/lib/supabase";
 import { useCohortSetupSave } from "@/hooks/use-cohort-setup-save";
@@ -197,7 +198,7 @@ function CohortSetupForm({
     password: string;
   }) => Promise<{ id: string }>;
 }) {
-  const { tr, count, intlLocale } = usePortalI18n();
+  const { tr, count, intlLocale, recurrenceLabel, number } = usePortalI18n();
   const date = (value: string) => formatDisplayDate(value, intlLocale);
   const [draft, setDraft] = useState(() => {
     if (initial) return initial.payload.draft;
@@ -439,7 +440,12 @@ function CohortSetupForm({
             >
               {tr("Retry saving")}
             </button>
-            <p className="w-full text-xs text-red-700">{persistence.saveError}</p>
+            <div className="w-full text-xs text-red-700">
+              <PortalErrorMessage
+                error={persistence.saveError}
+                fallback="Setup could not be saved. Keep this page open and retry."
+              />
+            </div>
           </>
         )}
       </div>
@@ -468,9 +474,12 @@ function CohortSetupForm({
           </button>
         ))}
       </nav>
-      <p className="text-sm text-slate-600 xl:hidden" aria-label="Setup summary">
-        {countLabel(draft.timetables.length, "timetable")} ·{" "}
-        {countLabel(draft.students.length, "student")} · {countLabel(teacherIds.length, "teacher")}
+      <p className="text-sm text-slate-600 xl:hidden" aria-label={tr("Setup summary")}>
+        {tr("Timetables: {count} · Students: {students} · Teachers: {teachers}", {
+          count: number(draft.timetables.length),
+          students: number(draft.students.length),
+          teachers: number(teacherIds.length),
+        })}
       </p>
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_280px]">
         <div className="min-w-0 space-y-5">
@@ -501,7 +510,10 @@ function CohortSetupForm({
               role="alert"
               className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 outline-none"
             >
-              {error}
+              <PortalErrorMessage
+                error={error}
+                fallback="Check your setup details before continuing."
+              />
             </div>
           )}
           <fieldset disabled={busy} className="min-w-0 space-y-5">
@@ -583,9 +595,9 @@ function CohortSetupForm({
                       update({ endRule: e.target.value as CohortSetupDraft["endRule"] })
                     }
                   >
-                    <option value="date">Date or ongoing</option>
-                    <option value="sessions">Number of lessons</option>
-                    <option value="minutes">Teaching minutes</option>
+                    <option value="date">{tr("Date or ongoing")}</option>
+                    <option value="sessions">{tr("Number of lessons")}</option>
+                    <option value="minutes">{tr("Teaching minutes")}</option>
                   </select>
                 </Field>
                 {draft.endRule !== "date" && (
@@ -612,7 +624,7 @@ function CohortSetupForm({
                       checked={draft.payExcusedStudents}
                       onChange={(e) => update({ payExcusedStudents: e.target.checked })}
                     />
-                    Keep full teacher pay for excused students
+                    {tr("Keep full teacher pay for excused students")}
                   </label>
                 }
                 <Field
@@ -688,7 +700,7 @@ function CohortSetupForm({
                       onChange={(e) => update({ status: e.target.value as "draft" | "active" })}
                     >
                       <option value="active">{tr("Activate cohort")}</option>
-                      <option value="draft">Keep as draft — finish later</option>
+                      <option value="draft">{tr("Keep as draft — finish later")}</option>
                     </select>
                   </Field>
                 )}
@@ -707,7 +719,7 @@ function CohortSetupForm({
                     <section
                       key={timetable.id}
                       className={`${panel} space-y-5`}
-                      aria-label={`Timetable ${index + 1}`}
+                      aria-label={tr("Timetable {value0}", { value0: index + 1 })}
                     >
                       <div className="flex items-center justify-between gap-3">
                         <h3 className="font-semibold text-slate-900">
@@ -715,7 +727,7 @@ function CohortSetupForm({
                         </h3>
                         <button
                           className={secondary}
-                          aria-label={`Remove timetable ${index + 1}`}
+                          aria-label={tr("Remove timetable {number}", { number: index + 1 })}
                           disabled={!!teacherId && draft.timetables.length === 1}
                           onClick={() =>
                             update({
@@ -779,7 +791,7 @@ function CohortSetupForm({
                         </div>
                       </fieldset>
                       <div className="grid gap-4 sm:grid-cols-3">
-                        <Field label={`Lesson time (${draft.timezone})`}>
+                        <Field label={tr("Lesson time ({timezone})", { timezone: draft.timezone })}>
                           <input
                             type="time"
                             className={input}
@@ -811,7 +823,7 @@ function CohortSetupForm({
                       {!teacherId ? (
                         <fieldset>
                           <legend className="text-sm font-medium text-slate-800">
-                            Teachers (optional)
+                            {tr("Teachers (optional)")}
                           </legend>
                           {activeTeachers.length ? (
                             <div className="mt-2 flex flex-wrap gap-2">
@@ -838,7 +850,7 @@ function CohortSetupForm({
                             </div>
                           ) : (
                             <p className="mt-2 text-sm text-slate-600">
-                              No available teachers yet. You can assign them later.
+                              {tr("No available teachers yet. You can assign them later.")}
                             </p>
                           )}
                         </fieldset>
@@ -884,7 +896,9 @@ function CohortSetupForm({
                 })}
                 {!draft.timetables.length && (
                   <p className={`${panel} text-sm text-slate-600`}>
-                    Add a timetable, or continue and save the cohort as a draft to finish later.
+                    {tr(
+                      "Add a timetable, or continue and save the cohort as a draft to finish later.",
+                    )}
                   </p>
                 )}
                 <button
@@ -911,9 +925,12 @@ function CohortSetupForm({
                   </p>
                 )}
                 {studentSearchError && (
-                  <p role="alert" className="text-sm text-red-700">
-                    {studentSearchError}
-                  </p>
+                  <div role="alert" className="text-sm text-red-700">
+                    <PortalErrorMessage
+                      error={studentSearchError}
+                      fallback="Could not find students"
+                    />
+                  </div>
                 )}
                 <div className={`${panel} space-y-4`}>
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -992,18 +1009,22 @@ function CohortSetupForm({
                         }
                       }}
                     >
-                      <h4 className="font-semibold text-sky-950">New student account</h4>
+                      <h4 className="font-semibold text-sky-950">{tr("New student account")}</h4>
                       <p className="text-sm leading-6 text-slate-600">
-                        The account is saved when you add it here. Enrollment and payments are saved
-                        with the cohort.{" "}
+                        {tr(
+                          "The account is saved when you add it here. Enrollment and payments are saved with the cohort.",
+                        )}{" "}
                         {tr(
                           "Create the account, then copy the email, password and one-time sign-in link to share privately.",
                         )}
                       </p>
                       {accountError && (
-                        <p role="alert" className="text-sm text-red-800">
-                          {accountError}
-                        </p>
+                        <div role="alert" className="text-sm text-red-800">
+                          <PortalErrorMessage
+                            error={accountError}
+                            fallback="Could not save account"
+                          />
+                        </div>
                       )}
                       <Field label="Full name">
                         <input
@@ -1064,7 +1085,8 @@ function CohortSetupForm({
                         })
                       }
                     >
-                      <Plus size={16} /> Add all {available.length} matching students
+                      <Plus size={16} />{" "}
+                      {tr("Add all {count} matching students", { count: number(available.length) })}
                     </button>
                   )}
                   <div className="max-h-72 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100">
@@ -1159,10 +1181,11 @@ function CohortSetupForm({
             {step === 3 && (
               <>
                 <section className={`${panel} space-y-5`}>
-                  <h3 className="font-semibold">Shared tuition</h3>
+                  <h3 className="font-semibold">{tr("Shared tuition")}</h3>
                   <p className="text-sm text-slate-600">
-                    Applies to every student unless you set an individual price below. Enter 0 for
-                    free tuition.
+                    {tr(
+                      "Applies to every student unless you set an individual price below. Enter 0 for free tuition.",
+                    )}
                   </p>
                   <div className="grid gap-4 sm:grid-cols-3">
                     <Field label="Full cohort price">
@@ -1194,7 +1217,7 @@ function CohortSetupForm({
                       >
                         {Object.entries(basisLabels).map(([value, label]) => (
                           <option key={value} value={value}>
-                            {label}
+                            {tr(label)}
                           </option>
                         ))}
                       </select>
@@ -1227,32 +1250,38 @@ function CohortSetupForm({
                   </div>
                   {draft.basis === "month" && (
                     <p className="rounded-xl bg-sky-50 p-3 text-sm text-sky-950">
-                      Monthly tuition covers the whole cohort. Partial months follow the existing
-                      subscription rules.
+                      {tr(
+                        "Monthly tuition covers the whole cohort. Partial months follow the existing subscription rules.",
+                      )}
                     </p>
                   )}
                 </section>
                 <section className={`${panel} space-y-5`}>
-                  <h3 className="font-semibold">Student prices & payments</h3>
+                  <h3 className="font-semibold">{tr("Student prices & payments")}</h3>
                   <p className="text-sm leading-6 text-slate-600">
-                    Enter each student’s discounted price, or leave it blank to use the full cohort
-                    price. Record only payments already received; this records a receipt and does
-                    not collect money.
+                    {tr(
+                      "Enter each student’s discounted price, or leave it blank to use the full cohort price. Record only payments already received; this records a receipt and does not collect money.",
+                    )}
                   </p>
                   {!draft.students.length && (
                     <p className="text-sm text-slate-600">
-                      Add students in the previous step to set their prices and payments.
+                      {tr("Add students in the previous step to set their prices and payments.")}
                     </p>
                   )}
                   {draft.students.map((student) => (
                     <section
                       key={student.id}
-                      aria-label={`${student.name} payment settings`}
+                      aria-label={tr("{student} payment settings", { student: student.name })}
                       className="space-y-4 rounded-xl border border-slate-200 p-4"
                     >
                       <h4 className="text-sm font-semibold">{student.name}</h4>
                       <div className="grid gap-4 sm:grid-cols-3">
-                        <Field label={`Discounted price for ${student.name} (${draft.currency})`}>
+                        <Field
+                          label={tr("Discounted price for {student} ({currency})", {
+                            student: student.name,
+                            currency: draft.currency,
+                          })}
+                        >
                           <input
                             className={input}
                             type="number"
@@ -1268,7 +1297,9 @@ function CohortSetupForm({
                           <p className="text-sm font-medium">{tr("Calculated discount")}</p>
                           <output
                             className="block py-2 text-sm font-semibold"
-                            aria-label={`Calculated discount for ${student.name}`}
+                            aria-label={tr("Calculated discount for {student}", {
+                              student: student.name,
+                            })}
                           >
                             {discountFromPrices(
                               Number(draft.amount),
@@ -1277,7 +1308,12 @@ function CohortSetupForm({
                             %
                           </output>
                         </div>
-                        <Field label={`Already paid by ${student.name} (${draft.currency})`}>
+                        <Field
+                          label={tr("Already paid by {student} ({currency})", {
+                            student: student.name,
+                            currency: draft.currency,
+                          })}
+                        >
                           <input
                             className={input}
                             type="number"
@@ -1290,7 +1326,7 @@ function CohortSetupForm({
                         {Number(student.paid) > 0 && (
                           <>
                             <Field
-                              label={`Payment date for ${student.name}`}
+                              label={tr("Payment date for {student}", { student: student.name })}
                               hint="Receipt dates use UTC."
                             >
                               <input
@@ -1304,14 +1340,18 @@ function CohortSetupForm({
                               />
                             </Field>
                             <div className="sm:col-span-2">
-                              <Field label={`Receipt reference for ${student.name}`}>
+                              <Field
+                                label={tr("Receipt reference for {student}", {
+                                  student: student.name,
+                                })}
+                              >
                                 <input
                                   className={input}
                                   value={student.reference}
                                   onChange={(e) =>
                                     updateStudent(student.id, { reference: e.target.value })
                                   }
-                                  placeholder="Bank transfer or receipt number"
+                                  placeholder={tr("Bank transfer or receipt number")}
                                 />
                               </Field>
                             </div>
@@ -1323,10 +1363,11 @@ function CohortSetupForm({
                 </section>
                 {!teacherId && teacherIds.length > 0 && (
                   <section className={`${panel} space-y-5`}>
-                    <h3 className="font-semibold">Teacher compensation</h3>
+                    <h3 className="font-semibold">{tr("Teacher compensation")}</h3>
                     <p className="text-sm text-slate-600">
-                      One rate per teacher for this cohort. Leave blank to agree on compensation
-                      later; enter 0 for unpaid teaching.
+                      {tr(
+                        "One rate per teacher for this cohort. Leave blank to agree on compensation later; enter 0 for unpaid teaching.",
+                      )}
                     </p>
                     {teacherIds.map((id) => {
                       const rate = draft.rates[id] ?? {
@@ -1340,7 +1381,7 @@ function CohortSetupForm({
                         <div key={id} className="space-y-3 border-t border-slate-100 pt-4">
                           <h4 className="text-sm font-semibold">{personName(id)}</h4>
                           <div className="grid gap-4 sm:grid-cols-3">
-                            <Field label={`Rate for ${personName(id)}`}>
+                            <Field label={tr("Rate for {teacher}", { teacher: personName(id) })}>
                               <input
                                 className={input}
                                 type="number"
@@ -1351,15 +1392,19 @@ function CohortSetupForm({
                                 placeholder="Set later"
                               />
                             </Field>
-                            <Field label={`Currency for ${personName(id)}`}>
+                            <Field
+                              label={tr("Currency for {teacher}", { teacher: personName(id) })}
+                            >
                               <CurrencySelect
                                 className={input}
-                                label={`Currency for ${personName(id)}`}
+                                label={tr("Currency for {teacher}", { teacher: personName(id) })}
                                 value={rate.currency}
                                 onChange={(currency) => change({ currency })}
                               />
                             </Field>
-                            <Field label={`Rate basis for ${personName(id)}`}>
+                            <Field
+                              label={tr("Rate basis for {teacher}", { teacher: personName(id) })}
+                            >
                               <select
                                 className={input}
                                 value={rate.basis}
@@ -1367,8 +1412,8 @@ function CohortSetupForm({
                                   change({ basis: e.target.value as "hour" | "lesson" })
                                 }
                               >
-                                <option value="hour">Per hour</option>
-                                <option value="lesson">Per lesson</option>
+                                <option value="hour">{tr("Per hour")}</option>
+                                <option value="lesson">{tr("Per lesson")}</option>
                               </select>
                             </Field>
                           </div>
@@ -1392,7 +1437,7 @@ function CohortSetupForm({
                     {date(draft.start)} → {draft.end ? date(draft.end) : tr("Ongoing")} ·{" "}
                     {draft.timezone}
                     {draft.level ? ` · ${draft.level}` : ""}
-                    {` · ${courseLanguageName(draft.languageCode)}`}
+                    {` · ${tr(courseLanguageName(draft.languageCode))}`}
                   </p>
                   {!teacherId && (
                     <p className="text-sm text-slate-600">
@@ -1423,28 +1468,34 @@ function CohortSetupForm({
                       <div key={t.id} className="rounded-xl bg-slate-50 p-3 text-sm">
                         <p className="font-semibold">{t.subject}</p>
                         <p className="mt-1 text-slate-600">
-                          {t.days.map((d) => dayNames[d].slice(0, 3)).join(", ")} · {t.time} ·{" "}
-                          {t.minutes}
-                          {tr("min")} · {t.every === "1" ? "Weekly" : `Every ${t.every} weeks`}
+                          {t.days
+                            .map((d) =>
+                              new Intl.DateTimeFormat(intlLocale, {
+                                weekday: "short",
+                                timeZone: "UTC",
+                              }).format(new Date(Date.UTC(2026, 0, 4 + d))),
+                            )
+                            .join(", ")}{" "}
+                          · {t.time} · {t.minutes} {tr("min")} · {recurrenceLabel(Number(t.every))}
                         </p>
                         <p className="mt-1 text-slate-600">
                           {date(t.from || draft.start)} →{" "}
                           {t.end || draft.end ? date(t.end || draft.end) : tr("Ongoing")} ·{" "}
-                          {t.teachers.map(personName).join(", ") || "Teacher to be assigned"}
+                          {t.teachers.map(personName).join(", ") || tr("Teacher to be assigned")}
                         </p>
                       </div>
                     ))}
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <button className={secondary} onClick={() => edit(1)}>
-                      Edit timetables
+                      {tr("Edit timetables")}
                     </button>
                     <button className={secondary} onClick={() => edit(2)}>
                       {tr("Edit students")}
                     </button>
                     {
                       <button className={secondary} onClick={() => edit(3)}>
-                        Edit payments
+                        {tr("Edit payments")}
                       </button>
                     }
                   </div>
@@ -1479,38 +1530,47 @@ function CohortSetupForm({
                   </Field>
                   {!draft.students.length && (
                     <p className="text-sm text-amber-900">
-                      {teacherId
-                        ? "No students selected. You can add them after creating the cohort."
-                        : "No students selected. Enrollment and student charges will begin when you add students."}
+                      {tr(
+                        teacherId
+                          ? "No students selected. You can add them after creating the cohort."
+                          : "No students selected. Enrollment and student charges will begin when you add students.",
+                      )}
                     </p>
                   )}
                   {!teacherId && teacherIds.some((id) => !draft.rates[id]?.amount.trim()) && (
                     <p className="text-sm text-amber-900">
-                      Some teacher rates are still to be agreed. Set them before approving earnings.
+                      {tr(
+                        "Some teacher rates are still to be agreed. Set them before approving earnings.",
+                      )}
                     </p>
                   )}
                   {created.length > 0 && (
                     <p className="text-sm text-slate-600">
-                      {countLabel(created.length, "new account")}{" "}
-                      {created.length === 1 ? "has" : "have"} already been saved in the student
-                      directory.
+                      {tr("New student accounts already saved: {count}.", {
+                        count: number(created.length),
+                      })}
                     </p>
                   )}
                 </section>
                 {busy && !review && (
                   <p role="status" className="text-sm text-slate-600">
-                    {"Checking lessons, conflicts, and payment balances…"}
+                    {tr("Checking lessons, conflicts, and payment balances…")}
                   </p>
                 )}
                 {review && (
                   <section className={`${panel} space-y-5`}>
                     <h3 className="font-semibold">{tr("Lesson & payment preview")}</h3>
                     <p className="text-sm text-slate-600">
-                      {review.lessons.filter((l) => l.after.courseId === draft.id).length} lessons
-                      in the current forecast.{" "}
-                      {draft.end
-                        ? "Lessons follow your teaching dates."
-                        : "Ongoing cohorts use a rolling forecast, so these totals cover the current forecast only."}
+                      {tr("Lessons in the current forecast: {count}.", {
+                        count: number(
+                          review.lessons.filter((l) => l.after.courseId === draft.id).length,
+                        ),
+                      })}{" "}
+                      {tr(
+                        draft.end
+                          ? "Lessons follow your teaching dates."
+                          : "Ongoing cohorts use a rolling forecast, so these totals cover the current forecast only.",
+                      )}
                     </p>
                     <details>
                       <summary className="cursor-pointer text-sm font-semibold text-sky-900">
@@ -1523,8 +1583,7 @@ function CohortSetupForm({
                             <p key={l.id} className="py-3 text-sm">
                               {draft.timetables.find((t) => t.id === l.after.subjectId)?.subject} ·{" "}
                               {localTime(l.after.startsAt, draft.timezone)} {draft.timezone} ·{" "}
-                              {l.after.minutes}
-                              {tr("min")}
+                              {l.after.minutes} {tr("min")}
                             </p>
                           ))}
                       </div>
@@ -1533,27 +1592,35 @@ function CohortSetupForm({
                       <div key={student.id} className="rounded-xl bg-slate-50 p-4 text-sm">
                         <p className="font-semibold">{student.name}</p>
                         <p className="mt-1 text-slate-600">
-                          Joins {date(student.from || draft.start)} ·{" "}
-                          {student.amount.trim() ? student.amount : draft.amount} {draft.currency} ·{" "}
-                          {basisLabels[draft.basis]} ·{" "}
-                          {discountFromPrices(
-                            Number(draft.amount),
-                            Number(student.amount.trim() || draft.amount),
-                          )}
-                          % discount
+                          {tr("Joins {date} · {price} · {basis} · {discount}% discount", {
+                            date: date(student.from || draft.start),
+                            price: `${student.amount.trim() || draft.amount} ${draft.currency}`,
+                            basis: tr(basisLabels[draft.basis]),
+                            discount: number(
+                              discountFromPrices(
+                                Number(draft.amount),
+                                Number(student.amount.trim() || draft.amount),
+                              ),
+                            ),
+                          })}
                         </p>
                         {Number(student.paid) > 0 && (
                           <p className="mt-1 text-slate-600">
-                            Payment received: {student.paid} {draft.currency} ·{" "}
-                            {student.paymentDate} · {student.reference}
+                            {tr("Payment received: {amount} · {date} · {reference}", {
+                              amount: `${student.paid} ${draft.currency}`,
+                              date: date(student.paymentDate),
+                              reference: student.reference,
+                            })}
                           </p>
                         )}
                         {review.after
                           .filter((a) => a.courseId === draft.id && a.studentId === student.id)
                           .map((a) => (
                             <p key={a.currency} className="mt-2">
-                              Outstanding: {setupPrice(a.outstanding, a.currency)} · Credit:{" "}
-                              {setupPrice(a.credit, a.currency)}
+                              {tr("Outstanding: {outstanding} · Credit: {credit}", {
+                                outstanding: setupPrice(a.outstanding, a.currency),
+                                credit: setupPrice(a.credit, a.currency),
+                              })}
                             </p>
                           ))}
                       </div>
@@ -1573,7 +1640,7 @@ function CohortSetupForm({
                       })}
                     {reviewIssues.length > 0 && (
                       <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-                        <h4 className="font-semibold">Review these warnings</h4>
+                        <h4 className="font-semibold">{tr("Review these warnings")}</h4>
                         <ul className="list-disc space-y-2 pl-5">
                           {reviewIssues.map((issue, i) => (
                             <li key={i}>{issue}</li>
@@ -1604,7 +1671,7 @@ function CohortSetupForm({
         </div>
         <aside
           className={`${panel} hidden space-y-5 xl:sticky xl:top-6 xl:block`}
-          aria-label="Setup summary"
+          aria-label={tr("Setup summary")}
         >
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-600">
             {tr("Your cohort at a glance")}
@@ -1771,13 +1838,15 @@ function CohortSetupForm({
                   ? "Your setup will be saved to your account. Choose New cohort to resume it later."
                   : "Your unsaved cohort plan will be discarded.",
               )}{" "}
-              {created.length > 0
-                ? "Student accounts you created will remain in the directory."
-                : "You can start again from New cohort."}
+              {tr(
+                created.length > 0
+                  ? "Student accounts you created will remain in the directory."
+                  : "You can start again from New cohort.",
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Continue setup</AlertDialogCancel>
+            <AlertDialogCancel>{tr("Continue setup")}</AlertDialogCancel>
             <AlertDialogAction
               disabled={busy}
               onClick={(event) => {
@@ -1855,7 +1924,9 @@ function CohortSetupRecovery({ ownerId, ...props }: CohortSetupProps & { ownerId
       </p>
       {error ? (
         <div role="alert" className="space-y-3 text-sm text-red-700">
-          <p>{error}</p>
+          <div>
+            <PortalErrorMessage error={error} fallback="Could not load saved setups. Try again." />
+          </div>
           <button className={secondary} onClick={() => setAttempt((value) => value + 1)}>
             {tr("Try again")}
           </button>

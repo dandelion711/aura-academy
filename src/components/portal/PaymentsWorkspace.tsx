@@ -130,8 +130,9 @@ function TeacherTermsDialog({
             {tr("Teacher payment")}
           </DialogTitle>
           <DialogDescription>
-            {tr("Set")} {teacher.name}
-            {tr("’s hourly rate independently for every cohort and manage the next pay cycle.")}
+            {tr("Set hourly rates for {teacher} in each cohort and manage the next pay cycle.", {
+              teacher: teacher.name,
+            })}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="mt-3 space-y-4">

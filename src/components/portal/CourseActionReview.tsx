@@ -1,6 +1,14 @@
+import { PortalErrorMessage } from "@/components/portal/PortalErrorMessage";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { useEffect, useRef, useState } from "react";
-import { applyCourses, reviewCourses, type Review } from "@/lib/course-platform/api";
+import {
+  applyCourses,
+  reviewCourses,
+  type Review,
+  type CoursePortalSnapshot,
+} from "@/lib/course-platform/api";
+import { useAuth } from "@/context/AuthProvider";
+import { CourseReviewFinance } from "./CourseReviewFinance";
 import type { Command } from "@/lib/course-platform/domain";
 import {
   Dialog,
@@ -12,8 +20,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { isHistoricalCorrectionError } from "@/lib/course-platform/drafts";
 
-export function useCourseActionReview(onSaved: () => void) {
+export function useCourseActionReview(onSaved: () => void, snapshot?: CoursePortalSnapshot | null) {
   const { tr, intlLocale } = usePortalI18n();
+  const { user } = useAuth();
 
   const pending = useRef<{ resolve: () => void; reject: (error: Error) => void } | null>(null);
   const [commands, setCommands] = useState<Command[]>([]);
@@ -79,9 +88,12 @@ export function useCourseActionReview(onSaved: () => void) {
           <p className="text-sm text-slate-500">{tr("Preparing your review…")}</p>
         )}
         {error && (
-          <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
-            {tr(error)}
-          </p>
+          <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
+            <PortalErrorMessage
+              error={error}
+              fallback="Could not complete this action. Try again."
+            />
+          </div>
         )}
         {historical && !review && (
           <div className="space-y-3">
@@ -157,7 +169,9 @@ export function useCourseActionReview(onSaved: () => void) {
             {commands.some((c) => c.type === "session.cancel") && (
               <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">
                 {tr(
-                  "The lesson stays in your history as cancelled. No replacement will be added. Billing and teacher pay follow the existing rules.",
+                  user?.role === "admin"
+                    ? "The lesson will remain in your history as cancelled. No replacement will be added. Review the effects on student charges and teacher earnings before saving."
+                    : "The lesson will remain in your history as cancelled. No replacement will be added. Student charges and teacher earnings may change. This preview does not show financial amounts. Check the payment terms before saving.",
                 )}
               </p>
             )}
@@ -175,6 +189,7 @@ export function useCourseActionReview(onSaved: () => void) {
                   {tr("Reason")}: {command.reason}
                 </p>
               ))}
+            {user?.role === "admin" && <CourseReviewFinance review={review} snapshot={snapshot} />}
             {review.issues.length > 0 && (
               <label className="block rounded-xl bg-amber-50 p-3 text-sm">
                 {review.issues.map((issue) => (

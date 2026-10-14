@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { portalErrorPresentation } from "@/i18n/portal-messages";
 
 export function AccountSettingsContent({
   onOpenChange,
@@ -15,7 +16,7 @@ export function AccountSettingsContent({
   onOpenChange: (open: boolean) => void;
   onBack: () => void;
 }) {
-  const { tr } = usePortalI18n();
+  const { tr, locale } = usePortalI18n();
 
   const { user, demoMode, changeCredentials } = useAuth();
   const [saving, setSaving] = useState(false);
@@ -39,13 +40,26 @@ export function AccountSettingsContent({
       });
       formElement.reset();
       closeDialog();
-      toast.success(tr("Email change requested"), {
-        description: result.emailConfirmationRequired
-          ? tr("Complete the confirmation email before using your new address to sign in.")
-          : tr("Your new email address is ready to use."),
-      });
+      toast.success(
+        tr(
+          result.emailConfirmationRequired
+            ? "Confirm your new email address"
+            : "Email address changed",
+        ),
+        {
+          description: result.emailConfirmationRequired
+            ? tr("Complete the confirmation email before using your new address to sign in.")
+            : tr("Your new email address is ready to use."),
+        },
+      );
     } catch (error) {
-      toast.error(tr(error instanceof Error ? error.message : tr("Could not update your email")));
+      toast.error(
+        portalErrorPresentation(
+          locale,
+          error instanceof Error ? error.message : "",
+          "Could not update your email",
+        ).message,
+      );
     } finally {
       setSaving(false);
     }
@@ -76,7 +90,11 @@ export function AccountSettingsContent({
       });
     } catch (error) {
       toast.error(
-        tr(error instanceof Error ? error.message : tr("Could not update your password")),
+        portalErrorPresentation(
+          locale,
+          error instanceof Error ? error.message : "",
+          "Could not update your password",
+        ).message,
       );
     } finally {
       setSaving(false);

@@ -1,6 +1,7 @@
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { NotificationOperations } from "./MonthlyEvaluations";
 import { BackgroundRefreshNotice } from "./BackgroundRefreshNotice";
+import { PortalErrorMessage } from "./PortalErrorMessage";
 import { useEffect, useState } from "react";
 import { Bell, CheckCheck, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -60,7 +61,7 @@ function NotificationItem({ item, onOpen }: { item: PortalNotification; onOpen: 
 }
 
 export function NotificationBell() {
-  const { tr } = usePortalI18n();
+  const { tr, number } = usePortalI18n();
 
   const { recent, unread, error, loading, refresh, markRead } = useNotifications();
   const { open, setActive } = usePortalLocation();
@@ -68,9 +69,11 @@ export function NotificationBell() {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
-          aria-label={tr("Open notifications{value0}", {
-            value0: unread ? `, ${unread} unread` : "",
-          })}
+          aria-label={
+            unread
+              ? tr("Open notifications. Unread: {count}.", { count: number(unread) })
+              : tr("Open notifications")
+          }
           variant="ghost"
           size="icon"
           className="relative rounded-xl bg-white/40"
@@ -100,7 +103,7 @@ export function NotificationBell() {
           )}
           {error && !recent.length ? (
             <div className="p-3 text-xs text-red-700">
-              {tr(error)}
+              <PortalErrorMessage error={error} fallback="Could not load inbox" />
               <Button variant="ghost" onClick={() => void refresh()}>
                 {tr("Retry")}
               </Button>
@@ -225,12 +228,12 @@ export function NotificationInbox() {
           <BackgroundRefreshNotice error={error} onRetry={() => setRetry((v) => v + 1)} />
         )}
         {error && data.key !== queryKey ? (
-          <p className="text-red-700">
-            {tr(error)}
+          <div className="text-red-700">
+            <PortalErrorMessage error={error} fallback="Could not load inbox" />
             <Button variant="ghost" onClick={() => setRetry((v) => v + 1)}>
               {tr("Retry")}
             </Button>
-          </p>
+          </div>
         ) : data.key !== queryKey ? (
           <p className="py-8 text-slate-500">{tr("Loading notifications…")}</p>
         ) : data.items.length ? (
@@ -248,7 +251,13 @@ export function NotificationInbox() {
           </div>
         ) : (
           <p className="py-10 text-center text-slate-500">
-            {unreadOnly ? tr("You’re all caught up.") : tr("No notifications in this view.")}
+            {unreadOnly
+              ? tr(
+                  kind === "all"
+                    ? "No unread notifications."
+                    : "No unread notifications of this type.",
+                )
+              : tr("No notifications in this view.")}
           </p>
         )}
         <div className="mt-5 flex items-center justify-between border-t pt-4 text-xs text-slate-500">

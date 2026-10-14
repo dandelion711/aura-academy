@@ -1,3 +1,5 @@
+import { PortalErrorMessage } from "@/components/portal/PortalErrorMessage";
+import { portalErrorPresentation } from "@/i18n/portal-messages";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { notificationErrorMessage } from "@/lib/notification-schema";
 import { useEffect, useState, type FormEvent } from "react";
@@ -260,12 +262,12 @@ export function PerformanceEditor({
         </label>
       </div>
       {error && (
-        <p className="mb-4 text-sm text-red-700">
-          {tr("Report progress could not be loaded:")} {tr(error)}
+        <div className="mb-4 text-sm text-red-700">
+          <PortalErrorMessage error={error} fallback="Could not check evaluation progress." />
           <Button variant="ghost" onClick={() => setReload((v) => v + 1)}>
             {tr("Retry")}
           </Button>
-        </p>
+        </div>
       )}
       {!validMonth ? (
         <p className="text-sm text-slate-500">{tr("Choose a completed month.")}</p>
@@ -309,7 +311,7 @@ export function PerformanceEditor({
 }
 
 export function NotificationOperations() {
-  const { tr, intlLocale } = usePortalI18n();
+  const { tr, intlLocale, locale } = usePortalI18n();
 
   const { user, demoMode } = useAuth();
   const { dataVersion: refreshVersion } = useNotifications();
@@ -370,12 +372,15 @@ export function NotificationOperations() {
       ) : (
         <>
           {error && (
-            <p className="mt-3 text-sm text-red-700">
-              {tr(error)}
+            <div className="mt-3 text-sm text-red-700">
+              <PortalErrorMessage
+                error={error}
+                fallback="Could not load reports and notification status. Try again."
+              />
               <Button variant="ghost" onClick={() => setReload((v) => v + 1)}>
                 {tr("Retry")}
               </Button>
-            </p>
+            </div>
           )}
           {health && (
             <div className="my-4 grid gap-3 sm:grid-cols-3">
@@ -464,9 +469,9 @@ export function NotificationOperations() {
           <DialogHeader>
             <DialogTitle>{tr("Reconcile required subjects")}</DialogTitle>
             <DialogDescription>
-              {tr("Review enrollment changes for")} {editing?.student_name} · {editing?.class_name}
               {tr(
-                ". If all selected subjects are submitted, this publishes the report or its revision.",
+                "Choose the subjects required for {student}’s report in {cohort}. If every selected subject has been submitted, saving will publish the report or a new version.",
+                { student: editing?.student_name, cohort: editing?.class_name },
               )}
             </DialogDescription>
           </DialogHeader>
@@ -511,10 +516,14 @@ export function NotificationOperations() {
                 await reconcileReport(editing.report_id, selected, reason);
                 setEditing(null);
                 setReload((v) => v + 1);
-                toast.success("Report checklist reconciled");
+                toast.success(tr("Report subjects saved"));
               } catch (caught) {
                 toast.error(
-                  tr(caught instanceof Error ? caught.message : "Could not reconcile report"),
+                  portalErrorPresentation(
+                    locale,
+                    caught instanceof Error ? caught.message : "",
+                    "Could not save report subjects. Try again.",
+                  ).message,
                 );
               } finally {
                 setSaving(false);
