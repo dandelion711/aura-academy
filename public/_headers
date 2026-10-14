@@ -1,3 +1,8 @@
+# Confirm the active release without reusing a browser-cached commit marker.
+/build-info.json
+  Cache-Control: no-store
+  X-Content-Type-Options: nosniff
+
 # Vite fingerprints every file in /assets; a new release uses new URLs.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable

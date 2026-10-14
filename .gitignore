@@ -23,6 +23,10 @@ dist-ssr
 .wrangler/
 .dev.vars
 
+# Generated Lighthouse results (saved as GitHub Actions artifacts)
+.lighthouseci/
+lighthouse-reports/
+
 # Supabase local state
 supabase/.temp/
 

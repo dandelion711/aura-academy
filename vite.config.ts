@@ -7,5 +7,9 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { localHttps } from "./scripts/pwa/local-https";
 import { pwaPlugin } from "./scripts/pwa/plugin";
+import { buildInfoPlugin } from "./scripts/build-info";
 
-export default defineConfig({ plugins: [pwaPlugin()], vite: { server: localHttps() } });
+export default defineConfig({
+  plugins: [pwaPlugin(), buildInfoPlugin()],
+  vite: { server: localHttps() },
+});

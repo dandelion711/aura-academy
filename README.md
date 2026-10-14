@@ -58,6 +58,13 @@ These are not Worker runtime bindings: a Vite `VITE_` value must exist while `np
 runs, and changing it requires a redeploy. The publishable key is designed for browser use;
 never set a Supabase `service_role` or secret key as a `VITE_` variable.
 
+## Website health reports
+
+Every push runs Lighthouse CI against the live Cloudflare site, with mobile and
+desktop reports for Performance, Accessibility, Best Practices, and SEO.
+[Open the reports in GitHub Actions](https://github.com/dandelion711/aura-academy/actions/workflows/lighthouse.yml)
+or read the [Lighthouse setup and report guide](docs/lighthouse-ci.md).
+
 ## Deploy to Yandex Cloud alongside Cloudflare
 
 The project also supports Yandex Serverless Containers through a separate Nitro
