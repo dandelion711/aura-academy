@@ -1,3 +1,4 @@
+import { WidgetBoundary, type WidgetStatus } from "./WidgetBoundary";
 import { discountFromPrices } from "@/lib/billing";
 import { loadReportProgress, type ReportProgress } from "@/lib/notifications";
 import { usePortalI18n } from "@/i18n/PortalI18n";
@@ -232,7 +233,27 @@ function PageHeader({
   );
 }
 
-function Panel({ className = "", children }: { className?: string; children: React.ReactNode }) {
+function Panel({
+  className = "",
+  children,
+  status,
+  label = "Overview",
+}: {
+  className?: string;
+  children: React.ReactNode;
+  status?: WidgetStatus;
+  label?: string;
+}) {
+  if (status)
+    return (
+      <WidgetBoundary
+        {...status}
+        label={label}
+        className={`portal-card rounded-[22px] p-5 sm:p-6 ${className}`}
+      >
+        {children}
+      </WidgetBoundary>
+    );
   return (
     <div data-motion-enter className={`portal-card rounded-[22px] p-5 sm:p-6 ${className}`}>
       {children}
@@ -285,6 +306,7 @@ function Metric({
 
 function Overview({
   role,
+  status,
   students,
   classes,
   teachers,
@@ -301,6 +323,7 @@ function Overview({
   courseSnapshot,
 }: {
   role: "teacher" | "admin";
+  status: WidgetStatus;
   students: StudentRecord[];
   classes: ClassRecord[];
   teachers: TeacherRecord[];
@@ -514,7 +537,7 @@ function Overview({
             : tr("Your classes are in good shape. Here’s what needs your attention today.")
         }
       />
-      <Panel className="mb-5">
+      <Panel status={status} label="Your classes" className="mb-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-sm font-semibold text-slate-800">{tr("Your classes")}</p>
@@ -576,7 +599,11 @@ function Overview({
         )}
       </Panel>
       <div className="grid items-start gap-5 xl:grid-cols-[1.12fr_.88fr]">
-        <Panel className="!bg-[#173c5a] text-white">
+        <Panel
+          status={status}
+          label="Today’s teaching plan"
+          className="portal-next-lesson !bg-[#173c5a] text-white"
+        >
           <div className="flex items-start justify-between">
             <div>
               <p className="text-xs uppercase tracking-wider text-sky-200">
@@ -627,7 +654,7 @@ function Overview({
           </div>
         </Panel>
         <div className="space-y-5">
-          <Panel>
+          <Panel status={status} label="Needs attention">
             <div className="flex items-center justify-between">
               <p className="font-sans text-sm font-semibold leading-5 text-slate-800">
                 {tr("Needs attention")}
@@ -732,7 +759,7 @@ function Overview({
               </div>
             )}
           </Panel>
-          <Panel>
+          <Panel status={status} label="Announcements">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-orange-100 text-orange-700">
@@ -2486,6 +2513,12 @@ export function StaffPortal() {
   };
   const selectedClass =
     visibleClasses.find((item) => item.id === selectedClassId) ?? visibleClasses[0];
+  const retryWorkspace = () => setRefreshVersion((value) => value + 1);
+  const workspaceStatus: WidgetStatus = {
+    ready: hasLoaded,
+    error: portalLoading ? undefined : loadError,
+    onRetry: retryWorkspace,
+  };
   const content =
     demoMode && active === "cohorts" && demoCohortSetup && role === "admin" ? (
       <CohortSetup
@@ -2659,6 +2692,7 @@ export function StaffPortal() {
       <CoursePlatform view={active} students={students} teachers={teachers} />
     ) : active === "overview" ? (
       <Overview
+        status={workspaceStatus}
         role={role}
         courseSnapshot={courseSnapshot}
         students={visibleStudents}
@@ -2901,24 +2935,17 @@ export function StaffPortal() {
       nav={nav}
     >
       {loadError && hasLoaded && (
-        <BackgroundRefreshNotice
-          error={loadError}
-          onRetry={() => setRefreshVersion((v) => v + 1)}
-        />
+        <BackgroundRefreshNotice error={loadError} onRetry={retryWorkspace} />
       )}
-      {loadError && !hasLoaded ? (
-        <Panel>
-          <div role="alert" className="text-sm text-red-700">
-            <PortalErrorMessage error={loadError} fallback="Could not load portal data" />
-          </div>
-          <Button className="mt-4" onClick={() => setRefreshVersion((v) => v + 1)}>
-            {tr("Retry")}
-          </Button>
-        </Panel>
-      ) : portalLoading && !hasLoaded ? (
-        <p className="py-12 text-center text-sm text-slate-500">{tr("Loading your workspace…")}</p>
-      ) : (
+      {active === "overview" ? (
         content
+      ) : (
+        <WidgetBoundary
+          {...workspaceStatus}
+          label={nav.find((item) => item.id === active)?.label ?? "Classes"}
+        >
+          {content}
+        </WidgetBoundary>
       )}
       {courseReview.dialog}
     </PortalShell>

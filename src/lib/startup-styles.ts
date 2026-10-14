@@ -1,10 +1,10 @@
+import { widgetUnlockStyles } from "./widget-unlock-styles";
+
 // Sent in the server-rendered head so startup does not depend on the app stylesheet.
 export const startupStyles = `
   html { background: #faf8f4; }
   body { margin: 0; }
-  @media (display-mode: standalone) {
-    html, body { background: #f3f6fa; }
-  }
+  @media (display-mode: standalone) { html, body { background: #f3f6fa; } }
   .aura-startup {
     min-height: 100vh;
     min-height: 100dvh;
@@ -15,23 +15,14 @@ export const startupStyles = `
     justify-content: center;
     gap: 16px;
     padding: 24px;
-    background: #f3f6fa;
+    background: radial-gradient(ellipse at 50% 45%, #fcfdff, #f3f6fa 60%);
     color: #173c5a;
     font: 14px/1.5 system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
     text-align: center;
   }
-  .aura-startup-spinner {
-    width: 32px;
-    height: 32px;
-    box-sizing: border-box;
-    border: 2px solid #cbd5e1;
-    border-top-color: #0369a1;
-    border-radius: 50%;
-    animation: aura-startup-spin 0.8s linear infinite;
-  }
-  .aura-startup p { margin: 0; font: inherit; }
-  @keyframes aura-startup-spin { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) {
-    .aura-startup-spinner { animation: none; }
-  }
+  .aura-startup-loading { display: flex; flex-direction: column; align-items: center; }
+  .aura-startup-logo { display: block; width: 140px; height: auto; margin-bottom: 42px; }
+  .aura-startup-spinner { width: 128px; height: 128px; margin-bottom: 32px; }
+  .aura-startup p { margin: 0; font: inherit; color: #47657b; }
+  ${widgetUnlockStyles}
 `;

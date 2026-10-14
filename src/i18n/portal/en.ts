@@ -5,6 +5,9 @@ import { pwaBrowserEnglish } from "./pwa-browser-compat.ts";
 import { teacherCohortEnglish } from "./teacher-cohorts.ts";
 import { loginLinkEnglish } from "./login-links.ts";
 const messages = {
+  "Loading {section}…": "Loading {section}…",
+  "Could not load this section. Try again.": "Could not load this section. Try again.",
+
   ...uxWritingEnglish,
   ...homeworkLoadingEnglish,
   ...pwaBrowserEnglish,

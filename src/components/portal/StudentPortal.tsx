@@ -1,3 +1,4 @@
+import { portalRequestError } from "@/lib/request-error";
 import { PortalErrorMessage } from "@/components/portal/PortalErrorMessage";
 import { TeacherEvaluationDialog } from "@/components/certificates/TeacherEvaluation";
 import { Link } from "@tanstack/react-router";
@@ -9,6 +10,7 @@ import { browserTimezone } from "@/lib/course-platform/timezones";
 import { nextSlotInstant } from "@/lib/schedule";
 import { formatDisplayDate } from "@/lib/date-time";
 import { loadCourses } from "@/lib/course-platform/api";
+import { WidgetBoundary, type WidgetStatus } from "./WidgetBoundary";
 import { integrateStudent, localDateKey } from "@/lib/course-platform/portal-adapter";
 import { BillingTotals, LessonCoverageList } from "./StudentBillingDetails";
 import { MonthlyReports } from "./MonthlyReports";
@@ -55,7 +57,6 @@ import { StudentHomeworkHistory } from "./HomeworkTracker";
 import { ExpandableDataSection } from "./ExpandableDataSection";
 import { StatusMixChart } from "./StatusMixChart";
 import { BackgroundRefreshNotice } from "./BackgroundRefreshNotice";
-import { portalRequestError } from "@/lib/request-error";
 import {
   cohortPerformance,
   cohortLearningFeatures,
@@ -119,12 +120,29 @@ function Tile({
   className = "",
   onClick,
   children,
+  status,
+  label = "Overview",
 }: {
+  status?: WidgetStatus;
+  label?: string;
   className?: string;
   onClick?: () => void;
   children: React.ReactNode;
 }) {
-  const classes = `portal-card rounded-[22px] p-5 text-left sm:p-6 ${onClick ? "portal-card-hover cursor-pointer" : ""} ${className}`;
+  const classes = `portal-card rounded-[22px] p-5 text-left sm:p-6 ${onClick && (!status || status.ready) ? "portal-card-hover cursor-pointer" : ""} ${className}`;
+  if (status)
+    return (
+      <WidgetBoundary {...status} label={label} className={classes}>
+        {onClick ? (
+          <button type="button" className="block h-full w-full text-left" onClick={onClick}>
+            {children}
+            <ChevronRight aria-hidden="true" className="portal-card-arrow h-4 w-4" />
+          </button>
+        ) : (
+          children
+        )}
+      </WidgetBoundary>
+    );
   return onClick ? (
     <button data-motion-enter type="button" className={classes} onClick={onClick}>
       {children}
@@ -185,7 +203,9 @@ function nextScheduledLesson(lessons: StudentLesson[]) {
 function StudentOverview({
   data: portalData,
   navigate,
+  status,
 }: {
+  status: WidgetStatus;
   data: StudentPortalData;
   navigate: (id: string) => void;
 }) {
@@ -238,17 +258,25 @@ function StudentOverview({
         />
         <div className="flex w-fit shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs text-slate-600">
           <span className="h-2 w-2 rounded-full bg-emerald-500" />{" "}
-          {count("classes", data.classes.length)} · {count("subjects", subjectCount)}
+          {status.ready ? (
+            <>
+              {count("classes", data.classes.length)} · {count("subjects", subjectCount)}
+            </>
+          ) : (
+            tr("Learning center")
+          )}
         </div>
       </div>
 
       <div className="student-overview-grid">
         <Tile
+          status={status}
+          label="Up next"
           onClick={() => navigate("attendance")}
           className={`portal-next-lesson relative overflow-hidden text-white ${nextLesson ? "has-lesson" : ""}`}
         >
           <div
-            className={`relative flex h-full flex-col ${nextLesson ? "min-h-[300px]" : "min-h-[210px]"}`}
+            className={`portal-lesson-content relative flex h-full flex-col ${nextLesson ? "min-h-[300px]" : "min-h-[210px]"}`}
           >
             <div className="flex items-start justify-between">
               <div>
@@ -317,7 +345,7 @@ function StudentOverview({
           </div>
         </Tile>
 
-        <Tile onClick={() => navigate("assignments")}>
+        <Tile status={status} label="Homework" onClick={() => navigate("assignments")}>
           <span className="portal-tile-icon bg-violet-50 text-violet-700">
             <BookOpenCheck className="h-5 w-5" />
           </span>
@@ -332,7 +360,7 @@ function StudentOverview({
           </p>
         </Tile>
 
-        <Tile onClick={() => navigate("attendance")}>
+        <Tile status={status} label="Attendance" onClick={() => navigate("attendance")}>
           <span className="portal-tile-icon bg-emerald-50 text-emerald-700">
             <CheckCircle2 className="h-5 w-5" />
           </span>
@@ -363,7 +391,7 @@ function StudentOverview({
           )}
         </Tile>
 
-        <Tile className="portal-performance-tile">
+        <Tile status={status} label="Your performance" className="portal-performance-tile">
           <p className="text-sm font-semibold text-slate-800">{tr("Your performance")}</p>
           <div className="mt-4 divide-y divide-slate-100">
             {performanceCohorts.map((cohort) => {
@@ -392,7 +420,12 @@ function StudentOverview({
           </div>
         </Tile>
 
-        <Tile onClick={() => navigate("announcements")} className="portal-support-tile">
+        <Tile
+          status={status}
+          label="Announcements"
+          onClick={() => navigate("announcements")}
+          className="portal-support-tile"
+        >
           <span className="portal-tile-icon bg-orange-50 text-orange-700">
             <Megaphone className="h-5 w-5" />
           </span>
@@ -411,7 +444,12 @@ function StudentOverview({
           </div>
         </Tile>
 
-        <Tile onClick={() => navigate("billing")} className="portal-support-tile">
+        <Tile
+          status={status}
+          label="Billing"
+          onClick={() => navigate("billing")}
+          className="portal-support-tile"
+        >
           <span className="portal-tile-icon bg-sky-50 text-sky-700">
             <WalletCards className="h-5 w-5" />
           </span>
@@ -1172,6 +1210,21 @@ function previewData(studentId: string): StudentPortalData {
   };
 }
 
+const emptyStudentData: StudentPortalData = {
+  classes: [],
+  lessons: [],
+  attendanceRecords: [],
+  homeworkRecords: [],
+  performanceRecords: [],
+  announcements: [],
+  billing: null,
+  billings: [],
+  payments: [],
+  lessonCoverage: [],
+  exams: [],
+  certificates: [],
+};
+
 export function StudentPortal() {
   const { tr } = usePortalI18n();
 
@@ -1209,9 +1262,21 @@ export function StudentPortal() {
     };
   }, [demoMode, userId, dataVersion, active, retry]);
 
-  const content = useMemo(() => {
+  const widgetStatus: WidgetStatus = {
+    ready: Boolean(data),
+    error,
+    onRetry: () => setRetry((value) => value + 1),
+  };
+  const content = (() => {
+    if (studentActive === "overview")
+      return (
+        <StudentOverview
+          data={data ?? emptyStudentData}
+          navigate={setActive}
+          status={widgetStatus}
+        />
+      );
     if (!data) return null;
-    if (studentActive === "overview") return <StudentOverview data={data} navigate={setActive} />;
     if (studentActive === "attendance") return <AttendanceView data={data} />;
     if (studentActive === "billing")
       return data.courses ? <CourseBilling snapshot={data.courses} /> : <BillingView data={data} />;
@@ -1225,47 +1290,22 @@ export function StudentPortal() {
         />
       );
     return <AnnouncementsView announcements={data.announcements} />;
-  }, [data, setActive, studentActive, userId]);
+  })();
 
   return (
-    <PortalShell
-      active={studentActive}
-      onNavigate={setActive}
-      nav={nav}
-      motionKey={data ? "ready" : "loading"}
-    >
+    <PortalShell active={studentActive} onNavigate={setActive} nav={nav}>
       {error && data && (
         <BackgroundRefreshNotice error={error} onRetry={() => setRetry((value) => value + 1)} />
       )}
-      {error && !data ? (
-        <Tile>
-          <p role="alert" className="text-sm font-semibold text-red-700">
-            {tr("Portal data could not be loaded")}
-          </p>
-          <div className="mt-2 text-sm text-slate-500">
-            <PortalErrorMessage error={error} fallback="Could not load portal data" />
-          </div>
-          <button
-            type="button"
-            className="mt-4 rounded-xl bg-[#173c5a] px-5 py-3 text-sm text-white"
-            onClick={() => setRetry((value) => value + 1)}
-          >
-            {tr("Retry")}
-          </button>
-        </Tile>
-      ) : content ? (
+      {studentActive === "overview" ? (
         content
       ) : (
-        <div
-          role="status"
-          className="flex min-h-64 items-center justify-center gap-3 text-sm text-slate-600"
+        <WidgetBoundary
+          {...widgetStatus}
+          label={nav.find((item) => item.id === studentActive)?.label ?? "Overview"}
         >
-          <div
-            aria-hidden="true"
-            className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-sky-700"
-          />
-          {tr("Loading…")}
-        </div>
+          {content}
+        </WidgetBoundary>
       )}
     </PortalShell>
   );
