@@ -4,8 +4,6 @@ import { PortalErrorMessage } from "./PortalErrorMessage";
 
 export type WidgetStatus = { ready: boolean; error?: string; onRetry?: () => void };
 
-import { WidgetUnlockMark } from "@/components/ui/widget-unlock-mark";
-
 /** Never mount incomplete data or delay interaction to finish a decorative animation. */
 export function WidgetBoundary({
   ready,
@@ -46,7 +44,7 @@ export function WidgetBoundary({
           </div>
         ) : (
           <div className="widget-loading-status" role={ready ? undefined : "status"}>
-            <WidgetUnlockMark complete={ready} />
+            <span className="widget-loading-spinner" aria-hidden="true" />
             <span className="sr-only">{tr("Loading {section}…", { section: tr(label) })}</span>
           </div>
         )}

@@ -30,28 +30,6 @@ export const widgetUnlockStyles = `
   }
   .widget-unlock-artwork { position: relative; z-index: 0; display: block; width: 100%; height: 100%; }
   .widget-unlock-artwork > img { display: block; width: 100%; height: 100%; object-fit: contain; }
-  .widget-unlock-badge {
-    position: absolute;
-    right: -5px;
-    bottom: -5px;
-    display: grid;
-    place-items: center;
-    width: 26px;
-    height: 26px;
-    box-sizing: border-box;
-    border: 2px solid #fff;
-    border-radius: 50%;
-    background: #e8f6ef;
-    color: #29835e;
-    box-shadow: 0 3px 8px rgba(30,80,60,.12);
-    opacity: 0;
-    transform: scale(.9);
-    transition: opacity 120ms var(--ease-out, cubic-bezier(.23,1,.32,1)), transform 180ms var(--ease-out, cubic-bezier(.23,1,.32,1));
-  }
-  .widget-unlock-badge > svg { width: 18px; height: 18px; }
-  .widget-unlock-mark[data-variant="startup"] .widget-unlock-badge { width: 32px; height: 32px; right: -6px; bottom: -6px; }
-  .widget-unlock-mark[data-complete="true"] .widget-unlock-badge { opacity: 1; transform: scale(1); }
-
   .widget-unlock-aura {
     position: absolute;
     inset: -18px;
@@ -106,14 +84,12 @@ export const widgetUnlockStyles = `
     animation: unlock-light-sweep 2400ms cubic-bezier(.77,0,.175,1) infinite;
     pointer-events: none;
   }
-  .widget-unlock-mark[data-complete="true"] :is(.widget-unlock-aura, .widget-unlock-light-sweep, .unlock-shine-light) { animation-play-state: paused; }
-  .widget-unlock-mark[data-complete="true"] .widget-unlock-lens { transform: scale(.96); }
   @keyframes unlock-aura { 0%,100% { opacity: .45; transform: scale(.94); } 50% { opacity: .85; transform: scale(1.06); } }
   @keyframes unlock-shine { to { transform: rotate(360deg); } }
   @keyframes unlock-light-sweep { 0%,12% { transform: translateX(-80%); opacity: 0; } 35%,55% { opacity: .3; } 78%,100% { transform: translateX(80%); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) {
     .widget-unlock-mark :is(.widget-unlock-aura, .unlock-shine-light, .widget-unlock-light-sweep) { animation: none; }
-    .widget-unlock-mark :is(.widget-unlock-lens, .widget-unlock-badge) { transition: none; transform: none !important; }
+    .widget-unlock-mark .widget-unlock-lens { transition: none; transform: none !important; }
     .widget-unlock-light-sweep { display: none; }
   }
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {

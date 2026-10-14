@@ -1700,6 +1700,26 @@ body:has(.pwa-login-page) {
   font-weight: 500;
   text-align: left;
 }
+.widget-loading-status {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+}
+.widget-loading-spinner {
+  width: 24px;
+  height: 24px;
+  box-sizing: border-box;
+  border: 2px solid rgba(74, 133, 174, 0.2);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: widget-spinner 800ms linear infinite;
+}
+@keyframes widget-spinner {
+  to {
+    transform: rotate(360deg);
+  }
+}
 /* Let the completion glyph resolve before the cover recedes. Content is already interactive. */
 .widget-boundary[data-ready="true"] > .widget-cover {
   transition:
@@ -1726,11 +1746,9 @@ body:has(.pwa-login-page) {
   color: #c7e7f8;
   border-color: rgba(198, 227, 247, 0.12);
 }
-.portal-next-lesson .widget-unlock-mark {
-  --unlock-surface: linear-gradient(145deg, rgba(120, 182, 222, 0.18), rgba(160, 210, 241, 0.06));
-  --unlock-edge: rgba(194, 224, 244, 0.25);
-  --unlock-glow: rgba(121, 201, 250, 0.2);
-  --unlock-light: rgba(187, 224, 247, 0.35);
+.portal-next-lesson > .widget-cover .widget-loading-spinner {
+  border-color: rgba(198, 227, 247, 0.2);
+  border-top-color: #c7e7f8;
 }
 @media (max-width: 519px) {
   .widget-cover-label {
@@ -1740,6 +1758,10 @@ body:has(.pwa-login-page) {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .widget-loading-spinner {
+    animation: none;
+    border-top-color: currentColor;
+  }
   .widget-cover,
   .widget-boundary[data-ready="true"] > .widget-cover {
     transition: none;

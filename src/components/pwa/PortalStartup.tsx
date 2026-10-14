@@ -8,7 +8,7 @@ export function PortalStartup({ label = "Opening your learning center…" }: { l
       <div className="aura-startup-loading">
         <img src={auraLogo} alt="Aura" className="aura-startup-logo" width="140" />
         <div className="aura-startup-spinner">
-          <WidgetUnlockMark variant="startup" />
+          <WidgetUnlockMark />
         </div>
         <p>{label}</p>
       </div>
