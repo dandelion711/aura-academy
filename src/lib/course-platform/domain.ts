@@ -11,6 +11,8 @@ import {
 export type Money = { amount: number; currency: string };
 export type Period = { from: string; until: string | null; followsCourseStart?: boolean };
 export type Course = {
+  /** Read-only currency hint for payment forms when tuition terms are hidden. */
+  defaultCurrency?: string;
   learningFeatures?: LearningFeatures;
   createdBy?: string;
   /** Explicit admin-controlled management access, separate from teaching assignments. */
@@ -580,6 +582,26 @@ export function cohortTuition(
 export function tuitionDiscount(s: State, t: Tuition) {
   const full = t.studentId ? cohortTuition(s, t.courseId, t.from, t.subjectId) : t;
   return discountFromPrices(full?.amount ?? t.amount, tuitionUnitPrice(t));
+}
+
+export function cohortPaymentCurrency(s: State, courseId: string, today: string): string {
+  const course = s.courses.find((c) => c.id === courseId);
+  const effective = course && course.start > today ? course.start : today;
+  const current = cohortTuition(s, courseId, effective);
+  // Closed cohorts retain their last default currency for late payments.
+  const latest =
+    current ??
+    s.terms
+      .filter(
+        (t) =>
+          !t.retired &&
+          t.courseId === courseId &&
+          !t.studentId &&
+          !t.subjectId &&
+          t.from <= effective,
+      )
+      .sort((a, b) => b.from.localeCompare(a.from))[0];
+  return latest?.currency ?? course?.defaultCurrency ?? "AED";
 }
 
 function tuitionAmount(t: Tuition, minutes: number) {

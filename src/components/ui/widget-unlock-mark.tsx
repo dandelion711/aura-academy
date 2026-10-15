@@ -27,8 +27,8 @@ export function WidgetUnlockMark() {
           />
         </picture>
         <span className="widget-unlock-light-sweep" />
-        <LoadingShine />
       </span>
+      <LoadingShine />
     </span>
   );
 }

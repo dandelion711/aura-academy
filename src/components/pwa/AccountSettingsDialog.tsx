@@ -125,7 +125,7 @@ export function AccountSettingsContent({
             <button
               type="button"
               onClick={() => setView("email")}
-              className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 text-left transition-colors hover:border-sky-200 hover:bg-sky-50/60"
+              className="surface-hover flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 text-left hover:border-sky-200 hover:bg-sky-50/60"
             >
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-sky-700">
                 <Mail className="h-5 w-5" />
@@ -143,7 +143,7 @@ export function AccountSettingsContent({
             <button
               type="button"
               onClick={() => setView("password")}
-              className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 text-left transition-colors hover:border-sky-200 hover:bg-sky-50/60"
+              className="surface-hover flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 text-left hover:border-sky-200 hover:bg-sky-50/60"
             >
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-violet-100 text-violet-700">
                 <KeyRound className="h-5 w-5" />

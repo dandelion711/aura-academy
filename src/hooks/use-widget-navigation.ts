@@ -1,0 +1,403 @@
+import { useLayoutEffect, useRef, type MouseEvent, type RefObject } from "react";
+import type { PageEntranceMode } from "./use-page-entrance";
+import { useSpring } from "@react-spring/web";
+import {
+  mix,
+  smooth,
+  unit,
+  widgetTravelSpring,
+  widgetWindowGeometry,
+  widgetZoomSpring,
+} from "@/lib/widget-navigation-motion";
+
+let snapshotSequence = 0;
+
+type Snapshot = { element: HTMLElement; scroll: number; width: number; height: number };
+type Origin = { key: string; scroll: number; view?: string; animate: boolean };
+type Pending = {
+  direction: "open" | "close";
+  page: Snapshot;
+  card?: HTMLElement;
+  bounds?: DOMRect;
+};
+
+function snapshot(element: HTMLElement): Snapshot {
+  const copy = element.cloneNode(true) as HTMLElement;
+  copy.inert = true;
+  copy.setAttribute("aria-hidden", "true");
+  // Preserve SVG paint/clip references while giving snapshots their own ID namespace.
+  copy
+    .querySelectorAll(
+      ".portal-app-snapshots, .portal-app-source, .portal-app-elevation, .portal-app-contact-shadow",
+    )
+    .forEach((node) => node.remove());
+  const prefix = `portal-snapshot-${++snapshotSequence}`;
+  const ids = new Map<string, string>();
+  [copy, ...copy.querySelectorAll<HTMLElement>("[id]")].forEach((node) => {
+    if (node.id) {
+      ids.set(node.id, `${prefix}-${node.id}`);
+      node.id = ids.get(node.id)!;
+    }
+  });
+  copy.querySelectorAll("*").forEach((node) => {
+    for (const attr of Array.from(node.attributes)) {
+      let value = attr.value;
+      if (!value.includes("url(#") && !value.startsWith("#")) continue;
+      value = value.replace(/url\(#([^)]*)\)/g, (match, id: string) =>
+        ids.has(id) ? `url(#${ids.get(id)})` : match,
+      );
+      if (value.startsWith("#") && ids.has(value.slice(1))) value = `#${ids.get(value.slice(1))}`;
+      if (value !== attr.value) node.setAttribute(attr.name, value);
+    }
+  });
+  const computed = getComputedStyle(element);
+  copy.style.padding = computed.padding;
+  if (element.matches(".portal-card")) {
+    copy.style.background = computed.background;
+    copy.style.boxShadow = computed.boxShadow;
+    copy.style.borderRadius = computed.borderRadius;
+  }
+  // A transformed snapshot still needs to be laid out at its original, unscaled size.
+  copy.style.transform = "none";
+  copy.style.opacity = "1";
+  copy.style.clipPath = "none";
+  delete copy.dataset.widgetTransition;
+  return {
+    element: copy,
+    scroll: window.scrollY,
+    width: element.offsetWidth,
+    height: element.offsetHeight,
+  };
+}
+
+function findTrigger(root: HTMLElement, key: string) {
+  return Array.from(root.querySelectorAll<HTMLElement>("[data-widget-open]")).find(
+    (element) => element.dataset.widgetOpen === key,
+  );
+}
+function cardFor(trigger: HTMLElement) {
+  return trigger.closest<HTMLElement>(".portal-card") ?? trigger;
+}
+
+/** A source-matched, workflow window. DOM snapshots never mount another data-fetching screen. */
+export function useWidgetNavigation(
+  main: RefObject<HTMLElement | null>,
+  viewKey: string,
+  active: string,
+) {
+  const [springs, api] = useSpring(() => ({ expansion: 0, travel: 0 }), []);
+  const origin = useRef<Origin | null>(null);
+  const pending = useRef<Pending | null>(null);
+  const previous = useRef(viewKey);
+  const entrance = useRef<{ viewKey: string; mode: PageEntranceMode }>({ viewKey, mode: "normal" });
+  const entranceMode: PageEntranceMode =
+    entrance.current.viewKey === viewKey
+      ? entrance.current.mode
+      : active === "overview"
+        ? "skip"
+        : pending.current?.direction === "open"
+          ? "widget"
+          : "normal";
+  const running = useRef<{ dispose: (stop?: boolean) => void } | null>(null);
+  const pointer = useRef(false);
+
+  const onClickCapture = (event: MouseEvent<HTMLElement>) => {
+    pointer.current = event.detail > 0;
+    if (active !== "overview" || !(event.target instanceof Element)) return;
+    const trigger = event.target.closest<HTMLElement>("[data-widget-open]");
+    const root = main.current;
+    const shell = root?.closest<HTMLElement>(".portal-surface");
+    if (!trigger || !root?.contains(trigger) || !shell || trigger.closest('[data-ready="false"]'))
+      return;
+    const card = cardFor(trigger);
+    origin.current = {
+      key: trigger.dataset.widgetOpen ?? "",
+      scroll: window.scrollY,
+      animate: pointer.current,
+    };
+    pending.current = {
+      direction: "open",
+      page: snapshot(root),
+      card: snapshot(card).element,
+      bounds: card.getBoundingClientRect(),
+    };
+  };
+  const prepareNavigate = (id: string) => {
+    if (id === "overview" && active !== "overview" && origin.current && main.current) {
+      origin.current.animate = pointer.current;
+      pending.current = { direction: "close", page: snapshot(main.current) };
+      return true;
+    }
+    return false;
+  };
+
+  useLayoutEffect(() => {
+    if (previous.current === viewKey) return;
+    previous.current = viewKey;
+    entrance.current = { viewKey, mode: entranceMode };
+    const request = pending.current;
+    pending.current = null;
+    const source = origin.current;
+    const root = main.current;
+    const shell = root?.closest<HTMLElement>(".portal-surface");
+    const liveFrame = root?.closest<HTMLElement>(".portal-app-frame");
+    const reversing = Boolean(running.current);
+    running.current?.dispose(false);
+    if (!root || !shell || !liveFrame) return;
+    if (!request || !source || (request.direction === "close" && active !== "overview")) {
+      if (active !== source?.view) {
+        origin.current = null;
+      }
+      return;
+    }
+    const opening = request.direction === "open";
+    if (opening) {
+      source.view = active;
+      window.scrollTo({ top: 0, behavior: "instant" });
+    } else {
+      window.scrollTo({ top: source.scroll, behavior: "instant" });
+    }
+    const trigger = findTrigger(root, source.key);
+    const currentCard = trigger ? cardFor(trigger) : null;
+    const bounds = request.bounds ?? currentCard?.getBoundingClientRect();
+    const tile = request.card ?? (currentCard ? snapshot(currentCard).element : null);
+    if (!bounds || !tile || bounds.width <= 0 || bounds.height <= 0) {
+      origin.current = null;
+      root.focus({ preventScroll: true });
+      return;
+    }
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const spatial = source.animate && !reduced.matches;
+    const toolbar = shell.querySelector<HTMLElement>(":scope > .portal-frame > .portal-toolbar");
+    // Match the actual flow box, including any reserved native scrollbar gutter.
+    const flowBounds = liveFrame.getBoundingClientRect();
+    const left = flowBounds.left;
+    const top = toolbar?.getBoundingClientRect().bottom ?? 0;
+    const viewport = { width: flowBounds.width, height: window.innerHeight - top };
+    const localBounds = {
+      left: bounds.left - left,
+      top: bounds.top - top,
+      width: bounds.width,
+      height: bounds.height,
+    };
+    const initialScale = Math.max(bounds.width / viewport.width, bounds.height / viewport.height);
+    const radius =
+      parseFloat(
+        currentCard ? getComputedStyle(currentCard).borderRadius : tile.style.borderRadius,
+      ) || 22;
+    const host = document.createElement("div");
+    host.className = "portal-app-snapshots";
+    host.inert = true;
+    host.setAttribute("aria-hidden", "true");
+    Object.assign(host.style, {
+      left: `${left}px`,
+      top: `${top}px`,
+      width: `${viewport.width}px`,
+      height: `${viewport.height}px`,
+    });
+    shell.append(host);
+    const backdrop = document.createElement("div");
+    backdrop.className = "portal-app-backdrop";
+    const overview = opening ? request.page : snapshot(root);
+    const overviewCard = findTrigger(overview.element, source.key);
+    if (overviewCard) cardFor(overviewCard).style.visibility = "hidden";
+    Object.assign(overview.element.style, {
+      position: "absolute",
+      top: `${-overview.scroll}px`,
+      left: `${(viewport.width - overview.width) / 2}px`,
+      width: `${overview.width}px`,
+      height: `${overview.height}px`,
+      margin: "0",
+    });
+    backdrop.append(overview.element);
+    host.append(backdrop);
+    const scrim = document.createElement("div");
+    scrim.className = "portal-app-depth";
+    host.append(scrim);
+    const frame = opening ? liveFrame : document.createElement("div");
+    const mask = opening ? root.parentElement! : document.createElement("div");
+    const page = opening ? root : request.page.element;
+    if (!opening) {
+      frame.className = "portal-app-window";
+      mask.className = "portal-app-mask";
+      frame.append(mask);
+      mask.append(page);
+      host.append(frame);
+      Object.assign(page.style, {
+        position: "absolute",
+        top: `${-request.page.scroll}px`,
+        left: `${(viewport.width - request.page.width) / 2}px`,
+        width: `${request.page.width}px`,
+        maxWidth: "none",
+        margin: "0",
+      });
+    }
+    const savedFrameStyle = frame.getAttribute("style");
+    const savedRootStyle = root.getAttribute("style");
+    // Fixing the live window must not collapse the document and remove its scrollbar.
+    // Follow late content sizing outside the animation's per-frame paint function.
+    const footprint = opening ? document.createElement("div") : null;
+    const footprintObserver = opening
+      ? new ResizeObserver(([entry]) => {
+          if (footprint && entry)
+            footprint.style.height = `${entry.borderBoxSize[0]?.blockSize ?? root.offsetHeight}px`;
+        })
+      : null;
+    if (footprint) {
+      footprint.className = "portal-app-footprint";
+      footprint.setAttribute("aria-hidden", "true");
+      footprint.style.height = `${flowBounds.height}px`;
+      frame.before(footprint);
+      footprintObserver?.observe(root);
+    }
+    Object.assign(frame.style, {
+      position: opening ? "fixed" : "absolute",
+      top: opening ? `${top}px` : "0",
+      left: opening ? `${left}px` : "0",
+      width: `${viewport.width}px`,
+      height: `${viewport.height}px`,
+      minHeight: "0",
+      zIndex: "15",
+      transformOrigin: "0 0",
+      willChange: spatial ? "transform" : "opacity",
+    });
+    frame.dataset.widgetTransition = request.direction;
+    // A card's white/navy color belongs to the source layer, not the workflow gutters.
+    frame.dataset.widgetEntrance = spatial ? "waiting" : "skip";
+    const elevation = document.createElement("div");
+    elevation.className = "portal-app-elevation";
+    frame.prepend(elevation);
+    // The source lives inside the rounded clip, which also clips its outer shadow.
+    // Reconstruct that shadow outside the clip and hand it back to the real card.
+    const contactShadow = document.createElement("div");
+    contactShadow.className = "portal-app-contact-shadow";
+    Object.assign(contactShadow.style, {
+      width: `${bounds.width}px`,
+      height: `${bounds.height}px`,
+      borderRadius: `${radius}px`,
+      boxShadow: tile.style.boxShadow,
+      transformOrigin: "0 0",
+    });
+    // Keep source shadow lengths in source pixels, outside the scaled window too.
+    host.append(contactShadow);
+    tile.classList.add("portal-app-source");
+    Object.assign(tile.style, {
+      position: "absolute",
+      left: "0",
+      top: "0",
+      width: `${bounds.width}px`,
+      height: `${bounds.height}px`,
+      minHeight: "0",
+      margin: "0",
+      transformOrigin: "0 0",
+      pointerEvents: "none",
+    });
+    mask.append(tile);
+    page.style.transformOrigin = "0 0";
+    page.style.background = "var(--portal-app-canvas)";
+    let disposed = false;
+    const paint = () => {
+      if (disposed) return;
+      const p = unit(springs.expansion.get());
+      const t = unit(springs.travel.get());
+      if (opening && spatial && p >= 0.5 && frame.dataset.widgetEntrance === "waiting")
+        frame.dataset.widgetEntrance = "ready";
+      if (spatial) {
+        const geometry = widgetWindowGeometry(localBounds, viewport, p, t, radius);
+        frame.style.transform = geometry.transform;
+        frame.style.borderRadius = geometry.radius;
+        page.style.transform = geometry.contentTransform;
+        // The source and the live page share one moving window; neither text layer is squashed.
+        tile.style.transform = `scale(${geometry.scale / (geometry.sx * initialScale)}, ${geometry.scale / (geometry.sy * initialScale)})`;
+        tile.style.opacity = String(1 - smooth(0.06, 0.24, p));
+        page.style.opacity = String(smooth(0.22, 0.46, p));
+        backdrop.style.transform = `translate3d(0, 0, 0) scale(${mix(1, 0.975, p)})`;
+        scrim.style.opacity = String(0.12 * p);
+        elevation.style.opacity = String(smooth(0, 0.12, p) * (1 - smooth(0.82, 1, p)));
+        contactShadow.style.opacity = String(1 - smooth(0, 0.12, p));
+        contactShadow.style.transform = `translate3d(${geometry.x}px, ${geometry.y}px, 0) scale(${(geometry.sx * viewport.width) / bounds.width}, ${(geometry.sy * viewport.height) / bounds.height})`;
+      } else {
+        tile.style.opacity = "0";
+        frame.style.opacity = String(p);
+        page.style.opacity = "1";
+        backdrop.style.transform = "translate3d(0, 0, 0)";
+        scrim.style.opacity = "0";
+        elevation.style.opacity = "0";
+        contactShadow.style.opacity = "0";
+      }
+    };
+    const dispose = (stop = true) => {
+      if (disposed) return;
+      disposed = true;
+      if (stop) api.stop(true);
+      footprintObserver?.disconnect();
+      tile.remove();
+      elevation.remove();
+      contactShadow.remove();
+      host.remove();
+      delete frame.dataset.widgetTransition;
+      delete frame.dataset.widgetEntrance;
+      if (opening) {
+        if (savedFrameStyle === null) frame.removeAttribute("style");
+        else frame.setAttribute("style", savedFrameStyle);
+        if (savedRootStyle === null) root.removeAttribute("style");
+        else root.setAttribute("style", savedRootStyle);
+      }
+      footprint?.remove();
+      window.removeEventListener("resize", finish);
+      window.removeEventListener("scroll", onScroll);
+      reduced.removeEventListener("change", finish);
+      running.current = null;
+    };
+    const finish = () => {
+      dispose();
+      if (opening) {
+        if (document.activeElement === document.body) root.focus({ preventScroll: true });
+      } else {
+        if (document.activeElement === document.body || document.activeElement === root)
+          trigger?.focus({ preventScroll: true });
+        origin.current = null;
+      }
+    };
+    const scrollAtStart = window.scrollY;
+    const onScroll = () => {
+      if (Math.abs(window.scrollY - scrollAtStart) > 4) finish();
+    };
+    running.current = { dispose };
+    window.addEventListener("resize", finish, { once: true });
+    window.addEventListener("scroll", onScroll);
+    reduced.addEventListener("change", finish);
+    if (!reversing) api.set({ expansion: opening ? 0 : 1, travel: opening ? 0 : 1 });
+    paint();
+    api.start({
+      expansion: opening ? 1 : 0,
+      travel: opening ? 1 : 0,
+      config: (key) =>
+        spatial ? (key === "travel" ? widgetTravelSpring : widgetZoomSpring) : { duration: 140 },
+      onChange: paint,
+      onRest: (result) => {
+        if (result.finished && !disposed) {
+          // A newly mounted overview can grow a few pixels after its first layout.
+          if (!opening) window.scrollTo({ top: source.scroll, behavior: "instant" });
+          finish();
+        }
+      },
+    });
+  }, [viewKey, active, entranceMode, api, main, springs.expansion, springs.travel]);
+
+  useLayoutEffect(() => {
+    const onBack = () => {
+      pointer.current = false;
+      if (origin.current?.view && main.current) {
+        origin.current.animate = false;
+        pending.current = { direction: "close", page: snapshot(main.current) };
+      }
+    };
+    window.addEventListener("popstate", onBack);
+    return () => {
+      window.removeEventListener("popstate", onBack);
+      running.current?.dispose();
+    };
+  }, [main]);
+  return { onClickCapture, prepareNavigate, entranceMode };
+}

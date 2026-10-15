@@ -4,9 +4,69 @@ import type { StudentPortalData } from "./portal-api";
 import { emptyState } from "./course-platform/domain.ts";
 import { cohortPerformance } from "./performance.ts";
 import { weightedAttendanceRate } from "./student-performance.ts";
-import { studentOverviewData } from "./student-overview.ts";
+import { studentHomeworkSummary, studentOverviewData } from "./student-overview.ts";
 
 const now = new Date("2026-10-01T12:00:00Z");
+
+test("homework warnings include older exceptions and prioritize incomplete work", () => {
+  const records = [
+    { startsAt: "2026-10-01T10:00:00Z", status: "completed" },
+    { startsAt: "2026-09-28T10:00:00Z", status: "poor" },
+    { startsAt: "2026-09-25T10:00:00Z", status: "incomplete" },
+    { startsAt: "2026-09-24T10:00:00Z", status: "poor" },
+  ] as const;
+  assert.deepEqual(studentHomeworkSummary([...records], now.getTime()), {
+    total: 4,
+    incomplete: 1,
+    poor: 2,
+    tone: "red",
+  });
+  assert.deepEqual(
+    studentHomeworkSummary(
+      records.filter((r) => r.status !== "incomplete"),
+      now.getTime(),
+    ),
+    {
+      total: 3,
+      incomplete: 0,
+      poor: 2,
+      tone: "yellow",
+    },
+  );
+  assert.deepEqual(
+    studentHomeworkSummary(
+      records.filter((r) => r.status === "completed"),
+      now.getTime(),
+    ),
+    {
+      total: 1,
+      incomplete: 0,
+      poor: 0,
+      tone: "neutral",
+    },
+  );
+});
+
+test("upcoming, unassigned and invalid homework dates do not create warnings or completed totals", () => {
+  assert.deepEqual(
+    studentHomeworkSummary(
+      [
+        { startsAt: "2026-10-02T10:00:00Z", status: "incomplete" },
+        { startsAt: "2026-10-02T10:00:00Z", status: "poor" },
+        { startsAt: "2026-09-28T10:00:00Z", status: "not_assigned" },
+        { startsAt: "invalid", status: "incomplete" },
+      ],
+      now.getTime(),
+    ),
+    { total: 0, incomplete: 0, poor: 0, tone: "neutral" },
+  );
+  assert.deepEqual(studentHomeworkSummary([], now.getTime()), {
+    total: 0,
+    incomplete: 0,
+    poor: 0,
+    tone: "neutral",
+  });
+});
 
 function fixture(): StudentPortalData {
   const ids = ["current", "ended", "paused", "future", "archived", "draft", "other"];

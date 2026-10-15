@@ -3,12 +3,13 @@ export const widgetUnlockStyles = `
   .widget-unlock-mark {
     --unlock-surface: linear-gradient(145deg, rgba(255,255,255,.98), rgba(227,241,252,.88));
     --unlock-edge: rgba(255,255,255,.95);
-    --unlock-glow: rgba(79,163,224,.18);
-    --unlock-light: rgba(255,255,255,.85);
+    --unlock-glow: rgba(79,163,224,.28);
+    --unlock-light: #fff;
     position: relative;
     display: block;
     width: 88px;
     height: 88px;
+    border-radius: 24%;
     color: inherit;
   }
   .widget-unlock-mark[data-variant="startup"] { width: 128px; height: 128px; }
@@ -42,7 +43,7 @@ export const widgetUnlockStyles = `
     position: absolute;
     inset: 0;
     overflow: hidden;
-    padding: 1px;
+    padding: 1.5px;
     border-radius: inherit;
     mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
     -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
@@ -51,27 +52,30 @@ export const widgetUnlockStyles = `
     pointer-events: none;
   }
   .unlock-shine-border { z-index: 3; }
-  /* Blur the already-masked 1px emitter, so its light fades naturally onto the image. */
+  /* Wider masked emitters retain brightness as their light diffuses in both directions. */
+  .unlock-shine-emitter { padding: 4px; }
   .unlock-shine-projection {
     position: absolute;
     z-index: 2;
     inset: 0;
     border-radius: inherit;
     filter: blur(4px);
-    opacity: .85;
+    opacity: 1;
     pointer-events: none;
   }
+  .unlock-shine-halo { filter: blur(10px); opacity: .8; }
+  .unlock-shine-halo .unlock-shine-emitter { padding: 7px; }
   .unlock-shine-light {
     position: absolute;
     inset: -60%;
-    background: conic-gradient(from 0deg, transparent 0deg 190deg, rgba(98,181,239,.7) 245deg, var(--unlock-light) 285deg, transparent 325deg);
+    background: conic-gradient(from 0deg, transparent 0deg 190deg, var(--unlock-shine-color, #62b5ef) 245deg, var(--unlock-light) 285deg, transparent 325deg);
     animation: unlock-shine 3200ms linear infinite;
   }
   .unlock-shine-emitter > .unlock-shine-light {
     background: conic-gradient(from 0deg,
       transparent 0deg 190deg,
-      rgba(68,153,248,.95) 245deg,
-      rgba(107,203,255,.85) 285deg,
+      var(--unlock-emitter-color, #4499f8) 245deg,
+      var(--unlock-emitter-light, #6bcbff) 285deg,
       transparent 325deg);
   }
   .widget-unlock-light-sweep {

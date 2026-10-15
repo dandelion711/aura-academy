@@ -4,7 +4,7 @@
 import React, { useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { usePageEntrance } from "../src/hooks/use-page-entrance";
+import { usePageEntrance, type PageEntranceMode } from "../src/hooks/use-page-entrance";
 import { useNavigationIndicator } from "../src/hooks/use-navigation-indicator";
 import { I18nProvider } from "../src/i18n/I18nProvider";
 import {
@@ -13,6 +13,7 @@ import {
 } from "../src/components/portal/ExpandableDataSection";
 import { StatusMixChart } from "../src/components/portal/StatusMixChart";
 import { NotificationInvitation } from "../src/components/pwa/NotificationInvitation";
+import { WidgetBoundary } from "../src/components/portal/WidgetBoundary";
 import {
   Accordion,
   AccordionItem,
@@ -80,11 +81,89 @@ function Surface({ view }: { view: number }) {
   );
 }
 
+function DeferredEntranceSurface({
+  ready,
+  view,
+  mode,
+}: {
+  ready: boolean;
+  view: number;
+  mode: PageEntranceMode;
+}) {
+  const scope = useRef<HTMLDivElement>(null);
+  usePageEntrance(scope, String(view), true, mode);
+  return (
+    <div ref={scope} data-deferred-scope>
+      <WidgetBoundary ready={ready} label="Overview" className="portal-card p-6">
+        <div style={{ height: 96 }}>Workflow data {view}</div>
+      </WidgetBoundary>
+    </div>
+  );
+}
+
+function DeferredEntranceFixture() {
+  const [mode, setMode] = useState<PageEntranceMode>("normal");
+  const [midpoint, setMidpoint] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [view, setView] = useState(0);
+  const [moving, setMoving] = useState(false);
+  const [mounted, setMounted] = useState(true);
+  return (
+    <div data-deferred-fixture>
+      <button
+        data-deferred-start
+        onClick={() => {
+          setReady(false);
+          setMoving(false);
+          setMode("normal");
+          setView((value) => value + 1);
+        }}
+      >
+        Switch workflow
+      </button>
+      <button
+        data-deferred-window
+        onClick={() => {
+          setReady(false);
+          setMoving(true);
+          setMidpoint(false);
+          setMode("widget");
+          setView((value) => value + 1);
+        }}
+      >
+        Switch with window transition
+      </button>
+      <button data-deferred-ready onClick={() => setReady(true)}>
+        Complete loading
+      </button>
+      <button data-deferred-midpoint onClick={() => setMidpoint(true)}>
+        Reach zoom midpoint
+      </button>
+      <button data-deferred-finish onClick={() => setMoving(false)}>
+        Finish window transition
+      </button>
+      <button data-deferred-unmount onClick={() => setMounted(false)}>
+        Unmount workflow
+      </button>
+      <div
+        className="portal-app-frame"
+        data-widget-transition={moving ? "open" : undefined}
+        data-widget-entrance={moving ? (midpoint ? "ready" : "waiting") : undefined}
+      >
+        {mounted && <DeferredEntranceSurface ready={ready} view={view} mode={mode} />}
+      </div>
+    </div>
+  );
+}
+
 function InteractionFixtures() {
   const [attention, setAttention] = useState("");
   const [count, setCount] = useState(1);
   const [filtered, setFiltered] = useState(false);
   const [invitation, setInvitation] = useState(false);
+  const [widgetsReady, setWidgetsReady] = useState(false);
+  const [widgetsError, setWidgetsError] = useState(false);
+  const [widgetExtra, setWidgetExtra] = useState(false);
   const rows = (visible: number) => (
     <div>
       {Array.from({ length: visible }, (_, i) => (
@@ -97,6 +176,80 @@ function InteractionFixtures() {
   return (
     <I18nProvider>
       <div className="learning-workspace space-y-4 p-6" data-interaction-fixtures>
+        <div data-widget-fixtures>
+          <button
+            data-widget-toggle
+            onClick={() => {
+              setWidgetsReady((value) => !value);
+              setWidgetExtra(false);
+            }}
+          >
+            Toggle widget data
+          </button>
+          <button data-widget-error onClick={() => setWidgetsError((value) => !value)}>
+            Toggle widget error
+          </button>
+          <button data-widget-extra onClick={() => setWidgetExtra(true)}>
+            Add late records
+          </button>
+          {[96, 360].map((height) => (
+            <div key={height} data-widget-height={height}>
+              <WidgetBoundary
+                ready={widgetsReady}
+                error={widgetsError ? "Could not load this section. Try again." : undefined}
+                onRetry={() => setWidgetsError(false)}
+                label={height === 96 ? "Attendance" : "Your performance"}
+                className="portal-card p-6"
+              >
+                <button style={{ height }} className="w-full text-left">
+                  <span className="block">Loaded widget</span>
+                  <span className="block">Course records</span>
+                  <span className="block">Ready to view</span>
+                </button>
+                {height === 360 && widgetExtra && (
+                  <div style={{ height: 140 }}>More loaded records</div>
+                )}
+              </WidgetBoundary>
+            </div>
+          ))}
+          <div data-widget-cached>
+            <WidgetBoundary ready label="Overview">
+              Cached widget
+            </WidgetBoundary>
+          </div>
+          <div className="grid grid-cols-2 gap-4" data-widget-grid>
+            {[96, 160].map((height) => (
+              <WidgetBoundary
+                key={height}
+                ready={widgetsReady}
+                label={height === 96 ? "Attendance" : "Your performance"}
+                className="portal-card p-6"
+              >
+                <div style={{ height }}>Grid widget</div>
+              </WidgetBoundary>
+            ))}
+          </div>
+          <style>{`[data-widget-span-grid] > :first-child { grid-row: span 2; }`}</style>
+          <div
+            data-widget-span-grid
+            style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr", gap: 12 }}
+          >
+            {[300, 196, 96, 84].map((height, index) => (
+              <WidgetBoundary
+                key={height}
+                ready={widgetsReady}
+                label="Overview"
+                className={`portal-card p-6 ${index === 0 ? "portal-next-lesson" : ""}`}
+              >
+                <button className="block h-full w-full text-left">
+                  <span className="block" style={{ minHeight: height }}>
+                    Spanning grid record
+                  </span>
+                </button>
+              </WidgetBoundary>
+            ))}
+          </div>
+        </div>
         <div data-expandable>
           <ExpandableDataSection
             title="Expandable fixture"
@@ -148,6 +301,7 @@ function InteractionFixtures() {
             onAccept={async () => false}
           />
         )}
+        <DeferredEntranceFixture />
       </div>
     </I18nProvider>
   );
@@ -169,7 +323,11 @@ function App() {
       setResults([...checks]);
     };
     const card = () => document.querySelector<HTMLElement>("[data-motion-enter]")!;
-    const go = (value: number) => flushSync(() => setView(value));
+    const go = (value: number) => {
+      // Entrance motion deliberately skips offscreen records, including in short viewports.
+      card().scrollIntoView({ block: "center", behavior: "instant" });
+      flushSync(() => setView(value));
+    };
     try {
       await setReduced(false);
       go(2);
@@ -245,6 +403,223 @@ function App() {
         flushSync(() =>
           element.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })),
         );
+      const widgets = fixture.querySelector<HTMLElement>("[data-widget-fixtures]")!;
+      const small = widgets.querySelector<HTMLElement>('[data-widget-height="96"] > div')!;
+      const large = widgets.querySelector<HTMLElement>('[data-widget-height="360"] > div')!;
+      const toggle = widgets.querySelector("[data-widget-toggle]")!;
+      const loadingHeight = small.getBoundingClientRect().height;
+      const spanningGrid = widgets.querySelector<HTMLElement>("[data-widget-span-grid]")!;
+      const spanningCards = [...spanningGrid.children] as HTMLElement[];
+      const gridSnapshot = () => {
+        const top = spanningGrid.getBoundingClientRect().top;
+        return spanningCards.map((card) => {
+          const bounds = card.getBoundingClientRect();
+          return {
+            height: bounds.height,
+            top: bounds.top - top,
+            active: card.hasAttribute("data-resizing"),
+          };
+        });
+      };
+      const spanningFrames = [gridSnapshot()];
+      const loadingContent = small.querySelector<HTMLElement>(".widget-content")!;
+      check(
+        loadingContent.hidden && loadingContent.childElementCount === 0,
+        "Loading keeps an empty hidden content frame without mounting incomplete data",
+      );
+      const preview = small.querySelector<HTMLElement>(".widget-preview")!;
+      check(
+        preview.inert &&
+          preview.getAttribute("aria-hidden") === "true" &&
+          getComputedStyle(preview).filter === "blur(16px)" &&
+          preview.textContent!.includes("English B2"),
+        "Blurred previews contain portal demo data and remain inert and decorative",
+      );
+      check(
+        Boolean(small.querySelector(".widget-loading-ring")) &&
+          !small.querySelector(".widget-lock-badge, .widget-lock-shackle"),
+        "The loading circle remains without a lock sprite",
+      );
+      click(widgets.querySelector("[data-widget-error]")!);
+      check(
+        !small.querySelector(".widget-preview") &&
+          Boolean(small.querySelector('[role="alert"]')) &&
+          !small.querySelector(".widget-loading-ring"),
+        "Failed loads show a readable retry state without a spinner or preview",
+      );
+      click(small.querySelector("button")!);
+      await wait(40);
+      check(Boolean(small.querySelector(".widget-preview")), "Retry restores the loading preview");
+      small.scrollIntoView({ block: "center", behavior: "instant" });
+      click(toggle);
+      const captureGrid = () => {
+        const frame = gridSnapshot();
+        spanningFrames.push(frame);
+        if (frame.some((card) => card.active)) requestAnimationFrame(captureGrid);
+      };
+      captureGrid();
+      const content = small.querySelector<HTMLElement>(".widget-content")!;
+      check(
+        content === loadingContent && !content.hidden,
+        "The content frame remains mounted underneath the fading cover",
+      );
+      const coverExit = small.querySelector<HTMLElement>(".widget-cover")!.getAnimations()[0];
+      check(
+        (coverExit.effect as KeyframeEffect)
+          .getKeyframes()
+          .every((frame) => !("transform" in frame)),
+        "The loading cover fades without stretching or scaling the widget",
+      );
+      const pieces = [...content.querySelectorAll<HTMLElement>("button > span")];
+      const fog = pieces.map((piece) => piece.getAnimations()[0]);
+      const sharpen = fog[0];
+      check(
+        Boolean(sharpen) &&
+          (sharpen.effect as KeyframeEffect).getKeyframes()[0].filter === "blur(6px)",
+        "Successful loading reveals real content from a soft fog",
+      );
+      check(
+        fog.length === 3 &&
+          fog.every((animation, index) => animation?.effect?.getTiming().delay === index * 30),
+        "Content groups assemble independently with a short stagger",
+      );
+      sharpen.pause();
+      sharpen.currentTime = 0;
+      const initialBlur = parseFloat(getComputedStyle(pieces[0]).filter.replace("blur(", ""));
+      sharpen.currentTime = 140;
+      const middleBlur = parseFloat(getComputedStyle(pieces[0]).filter.replace("blur(", ""));
+      check(
+        initialBlur === 6 && middleBlur > 0 && middleBlur < 6,
+        "Content visibly unblurs through intermediate frames",
+      );
+      fog.forEach((animation) => animation.finish());
+      const resizing = (element: HTMLElement) => element.hasAttribute("data-resizing");
+      check(
+        resizing(small) && resizing(large) && Boolean(small.style.height && large.style.height),
+        "React Spring starts measured height changes for shrinking and growing widgets",
+      );
+      const landingHeights: number[] = [];
+      const captureLanding = () => {
+        landingHeights.push(large.getBoundingClientRect().height);
+        if (resizing(large)) requestAnimationFrame(captureLanding);
+      };
+      captureLanding();
+      await wait(80);
+      check(
+        small.getBoundingClientRect().height < loadingHeight - 1 &&
+          large.getBoundingClientRect().height > loadingHeight + 1,
+        "Resize includes intermediate sizes in both directions",
+      );
+      check(
+        small.getAttribute("aria-busy") === "false" &&
+          getComputedStyle(small.querySelector(".widget-cover")!).pointerEvents === "none" &&
+          !small.querySelector("button")!.disabled,
+        "Loaded controls are available while the widget resizes",
+      );
+      const beforeLateContent = large.getBoundingClientRect().height;
+      click(widgets.querySelector("[data-widget-extra]")!);
+      check(
+        Math.abs(large.getBoundingClientRect().height - beforeLateContent) < 1,
+        "Late content does not snap the currently animated shell",
+      );
+      for (let frame = 0; frame < 100 && (resizing(small) || resizing(large)); frame++)
+        await wait(16);
+      await wait(360);
+      check(
+        !small.querySelector(".widget-cover") &&
+          pieces.every(
+            (piece) =>
+              getComputedStyle(piece).filter === "none" &&
+              getComputedStyle(piece).transform === "none",
+          ) &&
+          content.getAnimations({ subtree: true }).length === 0,
+        "Fog reveal removes loading layers and releases every fragment's blur and transform",
+      );
+      check(
+        !small.hasAttribute("data-resizing") &&
+          small.style.height === "" &&
+          !large.hasAttribute("data-resizing") &&
+          large.style.height === "",
+        "Completed widget resizes return to natural layout",
+      );
+      check(
+        landingHeights.length > 3 &&
+          Math.abs(landingHeights.at(-1)! - landingHeights.at(-2)!) < 0.5,
+        "The spring settles to within half a pixel before returning to natural layout",
+      );
+      check(
+        Math.abs(large.getBoundingClientRect().height - 550) < 1,
+        "The spring follows late content to its actual final height before releasing it",
+      );
+      const gridHeights = [
+        ...widgets.querySelectorAll<HTMLElement>("[data-widget-grid] > div"),
+      ].map((element) => element.getBoundingClientRect().height);
+      check(
+        Math.abs(gridHeights[0] - gridHeights[1]) < 1,
+        "Loaded grid widgets retain equal row heights",
+      );
+      const movesOneWay = (property: "height" | "top") =>
+        spanningCards.every((_, index) => {
+          const first = spanningFrames[0][index][property];
+          const last = spanningFrames.at(-1)![index][property];
+          const direction = Math.sign(last - first);
+          return spanningFrames
+            .slice(1)
+            .every(
+              (frame, step) =>
+                (frame[index][property] - spanningFrames[step][index][property]) * direction >=
+                -0.25,
+            );
+        });
+      check(movesOneWay("height"), "Spanning-grid cards resize without reversing direction");
+      check(movesOneWay("top"), "Grid rows move into place without gliding back and forth");
+      check(
+        spanningFrames
+          .slice(1)
+          .every((frame) => frame.every((card) => card.active === frame[0].active)) &&
+          spanningCards.every(
+            (card) => !card.hasAttribute("data-resizing") && card.style.height === "",
+          ),
+        "Interdependent grid cards release their heights together and stop resizing",
+      );
+      check(
+        spanningCards.every(
+          (card, index) =>
+            Math.abs(card.getBoundingClientRect().height - [392, 246, 246, 134][index]) < 0.5,
+        ),
+        "Row-spanning cards settle at their actual automatic grid heights",
+      );
+      check(
+        !widgets.querySelector("[data-widget-cached] > div")!.getAnimations().length,
+        "Already loaded widgets do not replay the resize",
+      );
+      click(toggle);
+      await wait(40);
+      click(toggle);
+      await setReduced(true);
+      check(
+        !resizing(large) && large.style.height === "",
+        "Changing to reduced motion cancels the widget resize immediately",
+      );
+      click(toggle);
+      await wait(40);
+      click(toggle);
+      check(!resizing(large), "Reduced motion shows the loaded widget size immediately");
+      check(
+        !small.querySelector(".widget-content")!.getAnimations({ subtree: true }).length,
+        "Reduced motion skips content blur and movement",
+      );
+      await setReduced(false);
+      click(toggle);
+      await wait(40);
+      click(toggle);
+      widgets.style.width = "80%";
+      await wait(40);
+      check(
+        !resizing(large) && large.style.height === "",
+        "Width changes release widget sizing to responsive layout",
+      );
+      widgets.style.width = "";
       const expanded = fixture.querySelector<HTMLElement>("[data-expandable]")!;
       click(expanded.querySelector('[data-state="closed"] button')!);
       const firstExpanded = expanded.querySelector<HTMLElement>("[data-record-reveal]")!;
@@ -270,7 +645,9 @@ function App() {
         "Pagination fades only appended records",
       );
       check(window.scrollY === scrollBeforeAppend, "Pagination preserves scroll position");
-      await wait(180);
+      await Promise.all(
+        pageRows.flatMap((row) => row.getAnimations().map((animation) => animation.finished)),
+      );
       const keyboardLoad = [...page.querySelectorAll("button")].find((button) =>
         button.textContent?.includes("Load more"),
       )!;
@@ -341,6 +718,75 @@ function App() {
       );
       await setReduced(false);
       sessionStorage.removeItem("aura-notification-invitation:motion-fixture");
+      const deferred = fixture.querySelector<HTMLElement>("[data-deferred-fixture]")!;
+      deferred
+        .querySelector(".widget-boundary")!
+        .scrollIntoView({ block: "center", behavior: "instant" });
+      click(deferred.querySelector("[data-deferred-start]")!);
+      const deferredCard = deferred.querySelector<HTMLElement>(".widget-boundary")!;
+      check(
+        deferredCard.hasAttribute("data-motion-enter") && deferredCard.style.transform === "",
+        "Widget cards retain GSAP entrance markers without moving the loading cover",
+      );
+      click(deferred.querySelector("[data-deferred-ready]")!);
+      check(
+        deferredCard.hasAttribute("data-resizing") && deferredCard.style.transform === "",
+        "GSAP waits while the widget resize spring is active",
+      );
+      for (let frame = 0; frame < 120 && deferredCard.style.transform === ""; frame++)
+        await wait(16);
+      check(
+        !deferredCard.hasAttribute("data-resizing") &&
+          !deferredCard.querySelector(".widget-cover") &&
+          deferredCard.style.transform !== "",
+        "GSAP starts after resizing and the loading reveal finish",
+      );
+      await wait(450);
+      check(
+        deferredCard.style.transform === "" && deferredCard.style.opacity === "",
+        "Deferred GSAP entrance releases its styles",
+      );
+      click(deferred.querySelector("[data-deferred-window]")!);
+      click(deferred.querySelector("[data-deferred-ready]")!);
+      for (let frame = 0; frame < 120 && deferredCard.hasAttribute("data-resizing"); frame++)
+        await wait(16);
+      await wait(100);
+      check(
+        deferredCard.style.transform === "",
+        "The workflow window transition keeps GSAP queued after widget sizing settles",
+      );
+      click(deferred.querySelector("[data-deferred-midpoint]")!);
+      await wait(30);
+      check(
+        deferredCard.style.transform !== "" && deferred.querySelector("[data-widget-transition]"),
+        "Ready cards begin GSAP at the zoom midpoint while the window is still moving",
+      );
+      await wait(450);
+      click(deferred.querySelector("[data-deferred-finish]")!);
+      await wait(30);
+      check(
+        deferredCard.style.transform === "",
+        "Finishing the zoom never replays the card entrance",
+      );
+      click(deferred.querySelector("[data-deferred-window]")!);
+      click(deferred.querySelector("[data-deferred-midpoint]")!);
+      await wait(40);
+      click(deferred.querySelector("[data-deferred-ready]")!);
+      click(deferred.querySelector("[data-deferred-finish]")!);
+      await wait(1200);
+      check(
+        deferredCard.style.transform === "",
+        "Data arriving after the zoom midpoint skips its GSAP entrance",
+      );
+      click(deferred.querySelector("[data-deferred-start]")!);
+      click(deferred.querySelector("[data-deferred-unmount]")!);
+      deferredCard.setAttribute("aria-busy", "false");
+      deferredCard.setAttribute("data-ready", "true");
+      await wait(50);
+      check(
+        deferredCard.style.transform === "",
+        "Unmounting a waiting workflow cancels its queued GSAP work",
+      );
       localStorage.removeItem("aura-notification-invitation:motion-fixture");
       click(fixture.querySelector("[data-show-invitation]")!);
       await wait(1540);

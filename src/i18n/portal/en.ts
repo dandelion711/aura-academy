@@ -37,6 +37,12 @@ const messages = {
   "Record money received directly from this student.":
     "Record money received directly from this student.",
   "Payment reference or note": "Payment reference or note",
+  Amount: "Amount",
+  "Payment date": "Payment date",
+  "Reviewing…": "Reviewing…",
+  "Enter a payment reference or note": "Enter a payment reference or note",
+  "The request could not be confirmed. Check your connection and try again.":
+    "The request could not be confirmed. Check your connection and try again.",
   "Admins manage pricing, teacher assignments, refunds, and cohort deletion. Teachers can record payments received directly.":
     "Admins manage pricing, teacher assignments, refunds, and cohort deletion. Teachers can record payments received directly.",
 
@@ -1018,6 +1024,8 @@ const messages = {
   "No homework": "No homework",
   "No homework assigned": "No homework assigned",
   "No homework history yet": "No homework history yet",
+  "Below expectations": "Below expectations",
+  "All homework completed": "All homework completed",
   "No lesson scheduled": "No lesson scheduled",
   "No lessons covered": "No lessons covered",
   "No lessons have been fully funded yet.": "No lessons have been fully funded yet.",

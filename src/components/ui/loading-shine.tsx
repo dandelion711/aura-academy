@@ -1,7 +1,7 @@
 /**
  * Border masking adapted from Magic UI's ShineBorder (MIT):
  * https://github.com/magicuidesign/magicui
- * A thin luminous rim casts a soft, synchronized glow inward over the artwork.
+ * A luminous rim casts synchronized close and diffuse light onto its surroundings.
  *
  * Copyright (c) 2024 Magic UI
  * Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -23,6 +23,11 @@
 export function LoadingShine() {
   return (
     <>
+      <span className="unlock-shine-projection unlock-shine-halo" aria-hidden="true">
+        <span className="unlock-shine-emitter">
+          <span className="unlock-shine-light" />
+        </span>
+      </span>
       <span className="unlock-shine-projection" aria-hidden="true">
         <span className="unlock-shine-emitter">
           <span className="unlock-shine-light" />

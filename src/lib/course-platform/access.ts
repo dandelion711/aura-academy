@@ -1,4 +1,11 @@
-import { enrolled, emptyState, balances, type State } from "./domain.ts";
+import {
+  enrolled,
+  emptyState,
+  balances,
+  cohortPaymentCurrency,
+  localTime,
+  type State,
+} from "./domain.ts";
 import { teacherCanManage } from "./teacher-access.ts";
 
 export function filterCourseState(state: State, id: string, role: string): State {
@@ -45,7 +52,17 @@ export function filterCourseState(state: State, id: string, role: string): State
   return {
     ...emptyState(),
     revision: state.revision,
-    courses,
+    courses:
+      role === "teacher"
+        ? courses.map((course) => ({
+            ...course,
+            defaultCurrency: cohortPaymentCurrency(
+              state,
+              course.id,
+              localTime(new Date().toISOString(), course.timezone ?? "UTC").slice(0, 10),
+            ),
+          }))
+        : courses,
     plans:
       role === "teacher"
         ? state.plans.filter(

@@ -1,10 +1,11 @@
+import { useWidgetNavigation } from "@/hooks/use-widget-navigation";
 import { usePageEntrance } from "@/hooks/use-page-entrance";
 import { useNavigationIndicator } from "@/hooks/use-navigation-indicator";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { NotificationBell, NotificationInbox } from "./NotificationCenter";
 import { PortalRecordDetail } from "./MonthlyReports";
-import { usePortalLocation } from "@/hooks/use-portal-location";
+import { usePortalLocation, type PortalNavigationOptions } from "@/hooks/use-portal-location";
 import { PortalDetailProvider } from "./PortalDetail";
 import { usePortalDetailInfo } from "@/hooks/use-portal-detail";
 import { useRef, useState, type ReactNode } from "react";
@@ -29,7 +30,7 @@ export type PortalNavItem = { id: string; label: string; icon: LucideIcon };
 
 type PortalShellProps = {
   active: string;
-  onNavigate: (id: string) => void;
+  onNavigate: (id: string, options?: PortalNavigationOptions) => void;
   nav: PortalNavItem[];
   children: ReactNode;
   motionKey?: string;
@@ -110,11 +111,18 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
     location.cohort,
     motionKey,
   ].join(":");
-  usePageEntrance(content, viewKey);
+  const main = useRef<HTMLElement>(null);
+  const widgetNavigation = useWidgetNavigation(main, viewKey, active);
+  usePageEntrance(content, viewKey, true, widgetNavigation.entranceMode);
+  const navigate = (id: string) => {
+    const returningToWidget = widgetNavigation.prepareNavigate(id);
+    onNavigate(id, returningToWidget ? { resetScroll: false } : undefined);
+  };
   const activeLabel = tr(nav.find((item) => item.id === active)?.label ?? "Overview");
 
   return (
     <div
+      onClickCapture={widgetNavigation.onClickCapture}
       className={`portal-surface learning-workspace min-h-screen text-slate-800 ${student ? "student-workspace" : "staff-workspace"}`}
     >
       <a href="#portal-content" className="portal-skip-link">
@@ -131,7 +139,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
           <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-600">
             {tr("Workspace")}
           </p>
-          <PortalNavigation nav={nav} active={active} onNavigate={onNavigate} motionEnabled />
+          <PortalNavigation nav={nav} active={active} onNavigate={navigate} motionEnabled />
         </div>
 
         <div className="portal-sidebar-tools">
@@ -165,7 +173,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
         </div>
       </aside>
 
-      <div className="lg:pl-[248px]">
+      <div className="portal-frame lg:pl-[248px]">
         <header className="portal-toolbar sticky top-0 z-20 px-4 py-3 sm:px-7 lg:px-10">
           <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 sm:gap-4">
             <div className="flex min-w-0 items-center gap-2 lg:hidden">
@@ -198,7 +206,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
                     active={active}
                     onNavigate={(id) => {
                       setMobileNavigationOpen(false);
-                      onNavigate(id);
+                      navigate(id);
                     }}
                   />
                   <Link
@@ -296,32 +304,37 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
           </div>
         </header>
 
-        <main
-          id="portal-content"
-          tabIndex={-1}
-          className="portal-main mx-auto max-w-[1440px] px-4 pb-14 pt-7 sm:px-7 lg:px-10 lg:pt-9"
-        >
-          {active !== "overview" && !detail && (
-            <button
-              type="button"
-              onClick={() => onNavigate("overview")}
-              className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/70 bg-white/50 px-4 py-2 text-xs font-medium text-slate-600 shadow-sm backdrop-blur transition-colors hover:bg-white hover:text-slate-900"
+        <div className="portal-app-frame">
+          <div className="portal-app-mask">
+            <main
+              ref={main}
+              id="portal-content"
+              tabIndex={-1}
+              className="portal-main mx-auto max-w-[1440px] px-4 pb-14 pt-7 sm:px-7 lg:px-10 lg:pt-9"
             >
-              <ArrowLeft className="h-3.5 w-3.5" /> {tr("Back to overview")}
-            </button>
-          )}
-          <div ref={content}>
-            <div data-motion-content>
-              {active === "notifications" ? (
-                <NotificationInbox />
-              ) : location.report || location.lesson || location.announcement ? (
-                <PortalRecordDetail />
-              ) : (
-                children
+              {active !== "overview" && !detail && (
+                <button
+                  type="button"
+                  onClick={() => navigate("overview")}
+                  className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/70 bg-white/50 px-4 py-2 text-xs font-medium text-slate-600 shadow-sm backdrop-blur transition-colors hover:bg-white hover:text-slate-900"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" /> {tr("Back to overview")}
+                </button>
               )}
-            </div>
+              <div ref={content}>
+                <div data-motion-content>
+                  {active === "notifications" ? (
+                    <NotificationInbox />
+                  ) : location.report || location.lesson || location.announcement ? (
+                    <PortalRecordDetail />
+                  ) : (
+                    children
+                  )}
+                </div>
+              </div>
+            </main>
           </div>
-        </main>
+        </div>
       </div>
     </div>
   );

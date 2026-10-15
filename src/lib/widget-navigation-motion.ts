@@ -1,0 +1,42 @@
+export type WidgetRect = { left: number; top: number; width: number; height: number };
+
+export const widgetZoomSpring = { frequency: 0.4, damping: 1, precision: 0.001 };
+export const widgetTravelSpring = { frequency: 0.46, damping: 1, precision: 0.001 };
+
+export const unit = (value: number) => Math.max(0, Math.min(1, value));
+export const mix = (from: number, to: number, progress: number) => from + (to - from) * progress;
+export function smooth(from: number, to: number, value: number) {
+  const p = unit((value - from) / (to - from));
+  return p * p * (3 - 2 * p);
+}
+
+/** Scale the window's bounds, but counter-scale its contents to preserve their aspect ratio. */
+export function widgetWindowGeometry(
+  source: WidgetRect,
+  viewport: { width: number; height: number },
+  expansion: number,
+  travel: number,
+  sourceRadius = 22,
+) {
+  const p = unit(expansion);
+  const t = unit(travel);
+  const width = mix(source.width, viewport.width, p);
+  const height = mix(source.height, viewport.height, p);
+  const x = mix(source.left + source.width / 2, viewport.width / 2, t) - width / 2;
+  const y = mix(source.top + source.height / 2, viewport.height / 2, t) - height / 2;
+  const sx = width / viewport.width;
+  const sy = height / viewport.height;
+  const scale = Math.max(sx, sy);
+  // Keep a soft, physical edge until the window meets the screen's edges.
+  const radius = (sourceRadius + 8 * Math.sin(Math.PI * p)) * (1 - smooth(0.65, 1, p));
+  return {
+    x,
+    y,
+    sx,
+    sy,
+    scale,
+    transform: `translate3d(${x}px, ${y}px, 0) scale(${sx}, ${sy})`,
+    contentTransform: `scale(${scale / sx}, ${scale / sy})`,
+    radius: `${radius / sx}px / ${radius / sy}px`,
+  };
+}

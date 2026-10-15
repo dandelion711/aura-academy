@@ -1,4 +1,13 @@
 export const teacherCohortEnglish = {
+  "Due now": "Due now",
+  "Current balance": "Current balance",
+  "Unpaid tuition": "Unpaid tuition",
+  "No covered tuition": "No covered tuition",
+  "No billing activity yet.": "No billing activity yet.",
+  "Billing information is unavailable.": "Billing information is unavailable.",
+  "Student billing · {currency}": "Student billing · {currency}",
+  "Due now and unpaid tuition are for this cohort. Current balance includes prepaid tuition across all cohorts in the same currency. Amounts cover priced tuition only.":
+    "Due now and unpaid tuition are for this cohort. Current balance includes prepaid tuition across all cohorts in the same currency. Amounts cover priced tuition only.",
   "Preview mode: setup is not saved to the server.":
     "Preview mode: setup is not saved to the server.",
   "Saving setup…": "Saving setup…",
@@ -225,6 +234,15 @@ export const teacherCohortEnglish = {
 };
 
 export const teacherCohortRussian = {
+  "Due now": "К оплате сейчас",
+  "Current balance": "Текущий баланс",
+  "Unpaid tuition": "Неоплаченное обучение",
+  "No covered tuition": "Обучение ещё не оплачено",
+  "No billing activity yet.": "Начислений и платежей пока нет.",
+  "Billing information is unavailable.": "Данные об оплате недоступны.",
+  "Student billing · {currency}": "Оплата обучения · {currency}",
+  "Due now and unpaid tuition are for this cohort. Current balance includes prepaid tuition across all cohorts in the same currency. Amounts cover priced tuition only.":
+    "Суммы к оплате сейчас и за неоплаченное обучение относятся к этой группе. Текущий баланс включает предоплату за обучение во всех группах в той же валюте. Учтены только начисления с установленной стоимостью.",
   "Preview mode: setup is not saved to the server.":
     "Режим предпросмотра: данные не сохраняются на сервере.",
   "Saving setup…": "Сохраняем данные…",

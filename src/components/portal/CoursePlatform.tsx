@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { AdminCohortWorkspace } from "./cohort-admin/AdminCohortWorkspace";
+import { RecordPaymentDialog } from "./RecordPaymentDialog";
 import { usePortalDetailInfo } from "@/hooks/use-portal-detail";
 import { portalPrimaryAction, portalSecondaryAction } from "./action-styles";
 import { usePortalI18n } from "@/i18n/PortalI18n";
@@ -51,6 +52,7 @@ import {
 import {
   addDays,
   cohortTuition,
+  cohortPaymentCurrency,
   tuitionUnitPrice,
   localTime,
   type State,
@@ -162,6 +164,11 @@ export function CoursePlatform({
   const [directory, setDirectory] = useState<Person[]>([]);
   const [unpricedIds, setUnpricedIds] = useState<string[]>([]);
   const [creatingCohort, setCreatingCohort] = useState(false);
+  const [paymentTarget, setPaymentTarget] = useState<{
+    courseId: string;
+    studentId?: string;
+    currency?: string;
+  } | null>(null);
   const [draftsOpen, setDraftsOpen] = useState(false);
   const [eraseTarget, setEraseTarget] = useState<{
     id: string;
@@ -277,6 +284,19 @@ export function CoursePlatform({
     const cohort = state?.courses.find((c) => c.id === targetCourseId);
     const inputZone = cohort?.timezone ?? deviceZone;
     setCourseId(targetCourseId);
+    if (type === "receipt.record") {
+      if (!cohort) {
+        setError("Choose a cohort");
+        return;
+      }
+      setOperation("");
+      setPaymentTarget({
+        courseId: cohort.id,
+        studentId: initial.studentId,
+        currency: initial.currency,
+      });
+      return;
+    }
     if (type === "course.create") {
       setCreatingCohort(true);
       return;
@@ -292,6 +312,8 @@ export function CoursePlatform({
     if (type === "course.managers" && cohort) defaults.teacherIds = cohort.managerIds ?? [];
     if (type === "course.timezone") defaults.timezone = cohort?.timezone ?? deviceZone;
     const today = localTime(new Date().toISOString(), cohort?.timezone ?? deviceZone).slice(0, 10);
+    if (state && type === "receipt.shared")
+      defaults.currency = cohortPaymentCurrency(state, targetCourseId, today);
     for (const f of next?.fields ?? [])
       if (f.type === "date" && !f.optional && !defaults[f.key]) defaults[f.key] = today;
     if (type === "plan.set" && cohort) {
@@ -619,6 +641,31 @@ export function CoursePlatform({
   );
   return (
     <div className="min-w-0 space-y-5">
+      {paymentTarget &&
+        state &&
+        state.courses.find((course) => course.id === paymentTarget.courseId) && (
+          <RecordPaymentDialog
+            key={paymentTarget.courseId}
+            state={state}
+            cohort={state.courses.find((course) => course.id === paymentTarget.courseId)!}
+            students={people.filter((person) =>
+              state.enrollments.some(
+                (enrollment) =>
+                  enrollment.courseId === paymentTarget.courseId &&
+                  enrollment.studentId === person.id,
+              ),
+            )}
+            studentId={paymentTarget.studentId}
+            currency={paymentTarget.currency}
+            onClose={() => setPaymentTarget(null)}
+            onReview={reviewCourses}
+            onSave={applyCourses}
+            onSaved={async () => {
+              await refresh();
+              setNotice("Payment recorded");
+            }}
+          />
+        )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-widest text-sky-700">

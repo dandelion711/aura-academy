@@ -100,7 +100,7 @@ export function PwaSettingsDialog({
                 type="button"
                 disabled={!user}
                 onClick={() => setSettingsView("profile")}
-                className="flex min-h-20 items-center gap-4 rounded-2xl border border-slate-200 p-4 text-left transition-colors hover:border-sky-200 hover:bg-sky-50/60 disabled:opacity-60"
+                className="surface-hover flex min-h-20 items-center gap-4 rounded-2xl border border-slate-200 p-4 text-left hover:border-sky-200 hover:bg-sky-50/60 disabled:opacity-60"
               >
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
                   <UserRound className="h-5 w-5" />
@@ -116,7 +116,7 @@ export function PwaSettingsDialog({
               <button
                 type="button"
                 onClick={() => setSettingsView("app")}
-                className="flex min-h-20 items-center gap-4 rounded-2xl border border-slate-200 p-4 text-left transition-colors hover:border-sky-200 hover:bg-sky-50/60"
+                className="surface-hover flex min-h-20 items-center gap-4 rounded-2xl border border-slate-200 p-4 text-left hover:border-sky-200 hover:bg-sky-50/60"
               >
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-sky-700">
                   <Smartphone className="h-5 w-5" />
@@ -133,7 +133,7 @@ export function PwaSettingsDialog({
                 type="button"
                 disabled={!user}
                 onClick={() => setSettingsView("account")}
-                className="flex min-h-20 items-center gap-4 rounded-2xl border border-slate-200 p-4 text-left transition-colors hover:border-sky-200 hover:bg-sky-50/60 disabled:opacity-60"
+                className="surface-hover flex min-h-20 items-center gap-4 rounded-2xl border border-slate-200 p-4 text-left hover:border-sky-200 hover:bg-sky-50/60 disabled:opacity-60"
               >
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-violet-100 text-violet-700">
                   <KeyRound className="h-5 w-5" />

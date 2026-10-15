@@ -21,12 +21,14 @@ import {
   type Command,
   type Plan,
 } from "@/lib/course-platform/domain";
-import { setupMoney, setupPrice } from "@/lib/course-platform/cohort-setup";
+import { setupPrice } from "@/lib/course-platform/cohort-setup";
 import { teacherCanManage, teacherCanRecordPayment } from "@/lib/course-platform/teacher-access";
 import { teacherReview } from "@/lib/course-platform/teacher-review";
 import { browserTimezone } from "@/lib/course-platform/timezones";
 import { createManagedAccount } from "@/lib/portal-api";
-import { CurrencySelect } from "./CurrencySelect";
+import { RecordPaymentDialog } from "./RecordPaymentDialog";
+import { TeacherStudentBilling } from "./TeacherStudentBilling";
+import { visibleTeacherStudentBilling } from "@/lib/course-platform/teacher-billing";
 import { CohortSetup } from "./CohortSetup";
 import { StudentLoginLinkDialog } from "./StudentLoginLinkDialog";
 import { TimetablePattern, TimetablePeriod } from "./TimetableSummary";
@@ -57,7 +59,7 @@ const secondary = portalSecondaryAction;
 const input =
   "mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600";
 type Editor = {
-  kind: "details" | "plan" | "enroll" | "end" | "activate" | "payment";
+  kind: "details" | "plan" | "enroll" | "end" | "activate";
   requestId: string;
   values: Record<string, string>;
   plan?: Plan;
@@ -81,6 +83,7 @@ export function TeacherCohorts({
       ? {
           state: emptyState(),
           balances: [],
+          studentBilling: [],
           now: new Date().toISOString(),
           identities: {},
           people: demoStudents.map((s) => ({ ...s, role: "student" })),
@@ -95,6 +98,7 @@ export function TeacherCohorts({
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [editor, setEditor] = useState<Editor | null>(null);
+  const [paymentStudentId, setPaymentStudentId] = useState<string | null>(null);
   const [review, setReview] = useState<Review | null>(null);
   const [commands, setCommands] = useState<Command[]>([]);
   const [acknowledged, setAcknowledged] = useState(false);
@@ -186,16 +190,7 @@ export function TeacherCohorts({
   const name = (id: string) => snapshot?.people?.find((p) => p.id === id)?.name ?? tr("Student");
   const date = (value: string) => formatDisplayDate(value, intlLocale);
   const openEditor = (value: Omit<Editor, "requestId">) => {
-    if (
-      !canManage &&
-      !(
-        value.kind === "payment" &&
-        state &&
-        cohort &&
-        teacherCanRecordPayment(state, user.id, cohort.id)
-      )
-    )
-      return;
+    if (!canManage) return;
     setEditor({ ...value, requestId: crypto.randomUUID() });
     setReview(null);
     setCommands([]);
@@ -265,7 +260,16 @@ export function TeacherCohorts({
       new Date().toISOString(),
       snapshot!.state.revision,
     );
-    setSnapshot({ ...snapshot!, state });
+    setSnapshot({
+      ...snapshot!,
+      state,
+      studentBilling: visibleTeacherStudentBilling(
+        state,
+        user.id,
+        "teacher",
+        new Date().toISOString(),
+      ),
+    });
   };
   const saved = async () => {
     await refresh();
@@ -315,18 +319,6 @@ export function TeacherCohorts({
           from: v.from,
           until: cohort.end ? addDays(cohort.end, 1) : null,
         };
-      } else if (editor.kind === "payment") {
-        type = "receipt.record";
-        const currency = v.currency.trim().toUpperCase();
-        data = {
-          studentId: v.studentId,
-          amount: setupMoney(v.amount, currency),
-          currency,
-          date: v.date,
-          reference: v.reference.trim(),
-          payer: v.studentId,
-          status: "settled",
-        };
       } else if (editor.kind === "activate") {
         type = "course.status";
         data = { status: "active" };
@@ -372,17 +364,15 @@ export function TeacherCohorts({
       />
     );
   const title =
-    editor?.kind === "payment"
-      ? tr("Record payment")
-      : editor?.kind === "activate"
-        ? tr("Activate cohort")
-        : editor?.kind === "details"
-          ? tr("Edit details")
-          : editor?.kind === "plan"
-            ? tr("Edit timetable")
-            : editor?.kind === "enroll"
-              ? tr("Add student")
-              : tr("End enrollment");
+    editor?.kind === "activate"
+      ? tr("Activate cohort")
+      : editor?.kind === "details"
+        ? tr("Edit details")
+        : editor?.kind === "plan"
+          ? tr("Edit timetable")
+          : editor?.kind === "enroll"
+            ? tr("Add student")
+            : tr("End enrollment");
   const field = (label: string, key: string, type = "text", min?: string) => (
     <label className="block text-sm font-medium text-slate-800">
       {tr(label)}
@@ -390,7 +380,6 @@ export function TeacherCohorts({
         className={input}
         type={type}
         min={min}
-        max={editor?.kind === "payment" && type === "date" ? today : undefined}
         inputMode={key === "amount" ? "decimal" : undefined}
         value={editor?.values[key] ?? ""}
         onChange={(e) => change(key, e.target.value)}
@@ -400,6 +389,28 @@ export function TeacherCohorts({
   );
   return (
     <div className="space-y-6">
+      {paymentStudentId && state && cohort && (
+        <RecordPaymentDialog
+          key={`${cohort.id}/${paymentStudentId}`}
+          state={state}
+          cohort={cohort}
+          students={(snapshot?.people ?? []).filter((person) =>
+            state.enrollments.some(
+              (enrollment) =>
+                enrollment.courseId === cohort.id && enrollment.studentId === person.id,
+            ),
+          )}
+          studentId={paymentStudentId}
+          onClose={() => setPaymentStudentId(null)}
+          onReview={reviewChanges}
+          onSave={applyChanges}
+          onSaved={async () => {
+            await refresh();
+            onChanged();
+            setNotice(tr("Payment recorded"));
+          }}
+        />
+      )}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="break-words font-serif text-3xl text-slate-900">
@@ -482,6 +493,13 @@ export function TeacherCohorts({
                 </button>
               )}
             </div>
+            {!!enrollments.length && (
+              <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-600">
+                {tr(
+                  "Due now and unpaid tuition are for this cohort. Current balance includes prepaid tuition across all cohorts in the same currency. Amounts cover priced tuition only.",
+                )}
+              </p>
+            )}
             {enrollments.map((e) => (
               <div
                 key={e.id}
@@ -508,21 +526,7 @@ export function TeacherCohorts({
                 </div>
                 <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
                   {state && teacherCanRecordPayment(state, user.id, cohort.id) && (
-                    <button
-                      className={secondary}
-                      onClick={() =>
-                        openEditor({
-                          kind: "payment",
-                          values: {
-                            studentId: e.studentId,
-                            amount: "",
-                            currency: "AED",
-                            date: today,
-                            reference: "",
-                          },
-                        })
-                      }
-                    >
+                    <button className={secondary} onClick={() => setPaymentStudentId(e.studentId)}>
                       {tr("Record payment")}
                     </button>
                   )}
@@ -545,6 +549,14 @@ export function TeacherCohorts({
                       {tr("End enrollment")}
                     </button>
                   )}
+                </div>
+                <div className="w-full">
+                  <TeacherStudentBilling
+                    accounts={snapshot?.studentBilling?.filter(
+                      (account) =>
+                        account.courseId === cohort.id && account.studentId === e.studentId,
+                    )}
+                  />
                 </div>
               </div>
             ))}
@@ -740,7 +752,7 @@ export function TeacherCohorts({
                   {groupedCourses.map((c) => (
                     <button
                       key={c.id}
-                      className={`${panel} text-left hover:border-sky-400 focus-visible:ring-2 focus-visible:ring-sky-600`}
+                      className={`${panel} surface-hover text-left hover:border-sky-400 focus-visible:ring-2 focus-visible:ring-sky-600`}
                       onClick={() => {
                         setSelectedId(c.id);
                         setNotice("");
@@ -794,11 +806,7 @@ export function TeacherCohorts({
           <DialogHeader>
             <DialogTitle>{review ? tr("Review cohort changes") : title}</DialogTitle>
             <DialogDescription>
-              {tr(
-                editor?.kind === "payment"
-                  ? "Review the payment details before saving. The receipt will update the student’s payment credit."
-                  : "Check the teaching plan before saving. Enrollment history is preserved.",
-              )}
+              {tr("Check the teaching plan before saving. Enrollment history is preserved.")}
             </DialogDescription>
           </DialogHeader>
           {error && (
@@ -819,32 +827,6 @@ export function TeacherCohorts({
                     void prepare();
                   }}
                 >
-                  {editor.kind === "payment" && (
-                    <>
-                      <p className="text-sm text-slate-600">
-                        {name(editor.values.studentId)} ·{" "}
-                        {tr("Record money received directly from this student.")}
-                      </p>
-                      {field("Amount", "amount")}
-                      <div>
-                        <label
-                          htmlFor="teacher-payment-currency"
-                          className="block text-sm font-medium"
-                        >
-                          {tr("Currency")}
-                        </label>
-                        <CurrencySelect
-                          id="teacher-payment-currency"
-                          label="Currency"
-                          value={editor.values.currency}
-                          onChange={(value) => change("currency", value)}
-                          className={input}
-                        />
-                      </div>
-                      {field("Payment date", "date", "date")}
-                      {field("Payment reference or note", "reference")}
-                    </>
-                  )}
                   {editor.kind === "details" && (
                     <>
                       {field("Cohort name", "name")}
@@ -1077,13 +1059,6 @@ export function TeacherCohorts({
                   {editor.kind === "details" && commands[0]?.type !== "course.status" && (
                     <p className="text-sm">
                       {editor.values.name} · {editor.values.level}
-                    </p>
-                  )}
-                  {editor.kind === "payment" && commands[0] && (
-                    <p className="rounded-xl bg-sky-50 p-3 text-sm">
-                      {name(editor.values.studentId)} ·{" "}
-                      {setupPrice(commands[0].data.amount, commands[0].data.currency)} ·{" "}
-                      {date(editor.values.date)} · {editor.values.reference}
                     </p>
                   )}
                   {editor.kind === "enroll" && (

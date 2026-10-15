@@ -261,7 +261,7 @@ export function CohortsView({
                 type="button"
                 key={cohort.id}
                 onClick={() => onOpen(cohort)}
-                className="group portal-record-hover rounded-2xl border border-white bg-white/55 p-5 text-left transition-[background-color,box-shadow,translate] hover:bg-white hover:shadow-lg"
+                className="surface-hover group rounded-2xl border border-white bg-white/55 p-5 text-left hover:bg-white"
               >
                 <div className="flex items-start justify-between gap-3">
                   <span
@@ -889,7 +889,7 @@ export function CohortWorkspace({
                   type="button"
                   key={item.id}
                   onClick={() => onTab(item.tab)}
-                  className="flex w-full items-center gap-3 rounded-2xl bg-white/65 p-3 text-left transition hover:bg-white"
+                  className="surface-hover flex w-full items-center gap-3 rounded-2xl bg-white/65 p-3 text-left hover:bg-white"
                 >
                   <span
                     className={`flex h-8 w-8 items-center justify-center rounded-full ${item.done ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}

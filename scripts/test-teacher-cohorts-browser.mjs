@@ -1,6 +1,7 @@
 // Start Vite first. Every Supabase request is intercepted; these tests never create live accounts.
 import assert from "node:assert/strict";
 import { formatDisplayDate } from "../src/lib/date-time.ts";
+import { currencyDigits, formatCurrencyAmount } from "../src/lib/course-platform/currencies.ts";
 import { readFileSync, mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import {
@@ -15,6 +16,8 @@ const require = createRequire(import.meta.url);
 const { chromium, webkit } = require(process.env.AURA_PLAYWRIGHT_PATH || "playwright");
 const { filterCourseState } = await import("../src/lib/course-platform/access.ts");
 const { teacherReview } = await import("../src/lib/course-platform/teacher-review.ts");
+const { visibleTeacherStudentBilling } =
+  await import("../src/lib/course-platform/teacher-billing.ts");
 const backend = readFileSync(".env.local", "utf8").match(
   /^VITE_SUPABASE_URL=["']?([^"'\n]+)/m,
 )?.[1];
@@ -245,6 +248,13 @@ let state = execute(
         data: { studentId: student.id, from: start },
       },
       {
+        id: "seed-teaching-tuition",
+        type: "tuition.set",
+        courseId: "teaching-only",
+        reason: "Non-AED cohort payment default",
+        data: { from: start, amount: 2000, currency: "CNY" },
+      },
+      {
         id: "seed-teaching-3",
         type: "course.status",
         courseId: "teaching-only",
@@ -392,6 +402,7 @@ try {
         return send({
           state: filterCourseState(state, admin.id, "teacher"),
           balances: [],
+          studentBilling: visibleTeacherStudentBilling(state, admin.id, "teacher", now),
           now,
           identities: Object.fromEntries(keys.map((id) => [id, id])),
           people: profiles.map((p) => ({ id: p.id, name: p.full_name, role: p.role })),
@@ -413,7 +424,11 @@ try {
           loseSaveResponse = false;
           return send({ error: "Save response was interrupted. Review and retry." }, 503);
         }
-        return send({ state: filterCourseState(state, admin.id, "teacher"), balances: [] });
+        return send({
+          state: filterCourseState(state, admin.id, "teacher"),
+          balances: [],
+          studentBilling: visibleTeacherStudentBilling(state, admin.id, "teacher", now),
+        });
       } catch (failure) {
         return send({ error: failure.message }, 400);
       }
@@ -455,6 +470,20 @@ try {
   await page
     .getByRole("heading", { name: "Teaching-only cohort", exact: true, level: 1 })
     .waitFor();
+  const billingSummary = page.getByRole("definition");
+  assert.ok((await billingSummary.count()) >= 4, "Teaching cohorts show student billing totals");
+  for (const label of ["Due now", "Current balance", "Unpaid tuition", "Paid through"])
+    await page.getByText(label, { exact: true }).waitFor();
+  await page.screenshot({ path: `${output}/student-billing-desktop.png`, fullPage: true });
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    assert.ok(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      `Student billing fits at ${width}px`,
+    );
+  }
+  await page.screenshot({ path: `${output}/student-billing-mobile.png`, fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 1050 });
   for (const action of [
     "Edit details",
     "Edit timetable",
@@ -468,10 +497,28 @@ try {
       `${action} requires manager assignment`,
     );
   await page.getByRole("button", { name: "Record payment", exact: true }).click();
+  assert.match(
+    await page.getByRole("button", { name: "Currency", exact: true }).innerText(),
+    /CNY/,
+  );
+  await page.getByRole("button", { name: "Currency", exact: true }).click();
+  await page.getByLabel("Search currencies", { exact: true }).fill("EUR");
+  await page.getByRole("option").filter({ hasText: "EUR" }).click();
+  assert.match(
+    await page.getByRole("button", { name: "Currency", exact: true }).innerText(),
+    /EUR/,
+  );
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.getByRole("button", { name: "Record payment", exact: true }).click();
+  assert.match(
+    await page.getByRole("button", { name: "Currency", exact: true }).innerText(),
+    /CNY/,
+  );
   await page.getByLabel("Amount", { exact: true }).fill("20");
   await page
     .getByLabel("Payment reference or note", { exact: true })
     .fill("Teaching-only direct receipt");
+  await page.screenshot({ path: `${output}/record-payment-desktop.png`, fullPage: true });
   await page.getByRole("button", { name: "Review changes", exact: true }).click();
   await page
     .getByRole("dialog")
@@ -801,6 +848,18 @@ try {
   assert.equal(directPayment.status, "settled");
   assert.equal(state.audit.find((a) => a.id === directPayment.id).actor, admin.id);
   await page.getByText(/Payment recorded.*25.*Cash paid directly to teacher/).waitFor();
+  const updatedBilling = visibleTeacherStudentBilling(state, admin.id, "teacher", now).find(
+    (row) => row.courseId === created.id && row.studentId === directPayment.legs[0].studentId,
+  );
+  const currentBalance = formatCurrencyAmount(
+    updatedBilling.currentBalance / 10 ** currencyDigits(updatedBilling.currency),
+    updatedBilling.currency,
+    "en-GB",
+  );
+  const updatedSummary = page.locator("dl").filter({
+    has: page.getByText(currentBalance, { exact: true }),
+  });
+  assert.ok((await updatedSummary.count()) > 0, "Billing refreshes after recording a payment");
   await page.getByRole("button", { name: "Edit details", exact: true }).click();
   await page.getByLabel("Cohort name", { exact: true }).fill("Renamed teacher cohort");
   await page.getByRole("button", { name: "Review changes", exact: true }).click();

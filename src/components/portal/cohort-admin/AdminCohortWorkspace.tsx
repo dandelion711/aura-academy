@@ -525,7 +525,7 @@ export function AdminCohortWorkspace({
                     key={item.title}
                     type="button"
                     onClick={() => setTab(item.tab)}
-                    className="rounded-xl border border-slate-200 bg-white p-4 text-left hover:border-sky-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
+                    className="surface-hover rounded-xl border border-slate-200 bg-white p-4 text-left hover:border-sky-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
                   >
                     <span className="text-xs font-medium text-slate-600">{item.title}</span>
                     <strong className="mt-2 block text-2xl font-semibold tabular-nums text-slate-900">

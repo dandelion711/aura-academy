@@ -2,6 +2,7 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "./surface-hover.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -1657,7 +1658,7 @@ body:has(.pwa-login-page) {
   min-height: 100dvh;
 }
 
-/* A quiet scan resolves as each resource arrives; ready content is usable immediately. */
+/* Each loading shell eases into its content size; ready controls work immediately. */
 .widget-boundary {
   position: relative;
   isolation: isolate;
@@ -1668,6 +1669,9 @@ body:has(.pwa-login-page) {
 }
 .widget-content {
   height: 100%;
+}
+.widget-boundary[data-resizing="true"] {
+  overflow: clip;
 }
 .widget-content > button {
   min-height: inherit;
@@ -1684,14 +1688,124 @@ body:has(.pwa-login-page) {
   border-radius: inherit;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.8);
-  background: radial-gradient(ellipse at 50% 42%, #fff, #eff5fa 76%);
+  background: #f3f7fb;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
   color: #3b7baf;
   opacity: 1;
-  transition: opacity 200ms var(--ease-out);
+}
+/* Demo portal records form the preview; no arbitrary skeleton bars. */
+.widget-preview {
+  position: absolute;
+  inset: 68px 24px auto;
+  max-height: 260px;
+  overflow: hidden;
+  color: #455f77;
+  filter: blur(16px);
+  opacity: 0.5;
+  pointer-events: none;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.widget-preview-eyebrow {
+  display: block;
+  margin-top: 8px;
+  font-size: 11px;
+  opacity: 0.75;
+}
+.widget-preview-title {
+  margin: 8px 0 16px;
+  font-family: var(--font-serif);
+  font-size: 25px;
+  line-height: 1.2;
+}
+.widget-preview-rows {
+  display: grid;
+  gap: 20px;
+}
+.widget-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.widget-preview-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: #dcecf7;
+  color: #397dab;
+}
+.widget-preview-copy {
+  flex: 1;
+  min-width: 0;
+}
+.widget-preview-copy > strong,
+.widget-preview-copy > p {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.widget-preview-copy > strong {
+  font-size: 13px;
+  font-weight: 500;
+}
+.widget-preview-copy > p {
+  margin: 4px 0 0;
+  font-size: 11px;
+  opacity: 0.75;
+}
+.widget-preview-value {
+  flex-shrink: 0;
+  font-size: 17px;
+}
+.widget-preview-metric {
+  display: block;
+  margin-top: 12px;
+  font-size: 42px;
+  font-weight: 300;
+  line-height: 1.15;
+}
+.widget-preview-lesson {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 24px 0;
+}
+.widget-preview-lesson p {
+  margin: 3px 0 0;
+  opacity: 0.8;
+}
+.widget-preview-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  border-radius: 20px;
+  background: #e1edf6;
+  color: #173c5a;
+}
+.widget-preview-description {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.widget-cover-frost {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(248, 251, 254, 0.65),
+    rgba(248, 251, 254, 0.08) 80%
+  );
+  pointer-events: none;
 }
 .widget-cover-label {
   position: absolute;
+  z-index: 2;
   top: 24px;
   left: 24px;
   right: 24px;
@@ -1701,35 +1815,39 @@ body:has(.pwa-login-page) {
   text-align: left;
 }
 .widget-loading-status {
+  position: relative;
+  z-index: 2;
   display: grid;
-  width: 32px;
-  height: 32px;
+  width: 60px;
+  height: 60px;
   place-items: center;
 }
-.widget-loading-spinner {
-  width: 24px;
-  height: 24px;
-  box-sizing: border-box;
-  border: 2px solid rgba(74, 133, 174, 0.2);
-  border-top-color: currentColor;
+.widget-loading-ring {
+  width: 58px;
+  height: 58px;
+  border: 1.5px solid rgba(80, 151, 200, 0.12);
+  border-top-color: #72b5e2;
+  border-right-color: rgba(114, 181, 226, 0.4);
   border-radius: 50%;
-  animation: widget-spinner 800ms linear infinite;
+  box-shadow: 0 0 22px rgba(114, 181, 226, 0.1);
+  animation: widget-ring-orbit 1200ms linear infinite;
 }
-@keyframes widget-spinner {
+@keyframes widget-ring-orbit {
   to {
     transform: rotate(360deg);
   }
 }
-/* Let the completion glyph resolve before the cover recedes. Content is already interactive. */
+/* The reveal hook owns the brief exit and unmounts every decorative layer afterward. */
 .widget-boundary[data-ready="true"] > .widget-cover {
-  transition:
-    opacity 180ms var(--ease-out) 100ms,
-    transform 260ms var(--ease-out);
   opacity: 0;
-  transform: scale(1.015);
   pointer-events: none;
 }
+.widget-boundary[data-ready="true"] .widget-loading-ring {
+  animation: none;
+}
 .widget-load-error {
+  position: relative;
+  z-index: 2;
   padding: 64px 24px 24px;
   font-size: 13px;
   text-align: center;
@@ -1746,8 +1864,14 @@ body:has(.pwa-login-page) {
   color: #c7e7f8;
   border-color: rgba(198, 227, 247, 0.12);
 }
-.portal-next-lesson > .widget-cover .widget-loading-spinner {
-  border-color: rgba(198, 227, 247, 0.2);
+.portal-next-lesson > .widget-cover .widget-preview {
+  color: #b2d6ed;
+  opacity: 0.35;
+}
+.portal-next-lesson > .widget-cover .widget-cover-frost {
+  background: radial-gradient(ellipse at center, rgba(23, 60, 90, 0.55), transparent 85%);
+}
+.portal-next-lesson > .widget-cover .widget-loading-ring {
   border-top-color: #c7e7f8;
 }
 @media (max-width: 519px) {
@@ -1758,14 +1882,17 @@ body:has(.pwa-login-page) {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .widget-loading-spinner {
+  .widget-loading-ring {
     animation: none;
-    border-top-color: currentColor;
   }
-  .widget-cover,
-  .widget-boundary[data-ready="true"] > .widget-cover {
-    transition: none;
-    transform: none;
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .widget-preview,
+  .widget-cover-frost {
+    display: none;
+  }
+  .widget-loading-ring {
+    box-shadow: none;
   }
 }
 @media (prefers-contrast: more) {
@@ -1783,4 +1910,61 @@ body:has(.pwa-login-page) {
 }
 .widget-boundary.portal-support-tile > .widget-content {
   width: 100%;
+}
+
+/* A selected widget lifts into its workflow; the toolbar and sidebar stay in place. */
+html:has(.learning-workspace) {
+  scrollbar-gutter: stable;
+}
+.learning-workspace {
+  --portal-app-canvas: #f3f6fa;
+}
+[data-widget-transition] > .portal-app-mask {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--portal-app-canvas);
+  isolation: isolate;
+}
+.portal-app-snapshots {
+  position: fixed;
+  z-index: 14;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--portal-app-canvas);
+}
+.portal-app-backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  transform-origin: center;
+  background: var(--portal-app-canvas);
+}
+.portal-app-depth {
+  position: absolute;
+  inset: 0;
+  background: #152638;
+}
+.portal-app-snapshots *,
+.portal-app-source,
+.portal-app-source * {
+  pointer-events: none !important;
+  user-select: none;
+}
+.portal-app-source {
+  z-index: 2;
+  overflow: hidden;
+}
+.portal-app-elevation,
+.portal-app-contact-shadow {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.portal-app-elevation {
+  box-shadow:
+    0 32px 100px rgb(9 27 44 / 0.32),
+    0 8px 28px rgb(9 27 44 / 0.18);
 }

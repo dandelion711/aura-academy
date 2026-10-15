@@ -1,5 +1,28 @@
 import type { StudentPortalData } from "./portal-api";
+import type { HomeworkRecord } from "./portal-workflows";
 import { performanceClasses } from "./performance.ts";
+
+/** Match the homework history: upcoming lessons and unassigned work are not results. */
+export function studentHomeworkSummary(
+  records: Pick<HomeworkRecord, "startsAt" | "status">[],
+  now = Date.now(),
+) {
+  let total = 0;
+  let incomplete = 0;
+  let poor = 0;
+  for (const record of records) {
+    if (!(Date.parse(record.startsAt) <= now) || record.status === "not_assigned") continue;
+    total += 1;
+    if (record.status === "incomplete") incomplete += 1;
+    if (record.status === "poor") poor += 1;
+  }
+  return {
+    total,
+    incomplete,
+    poor,
+    tone: incomplete ? "red" : poor ? "yellow" : "neutral",
+  } as const;
+}
 
 /** Scope overview cards without removing history from the student's other tabs. */
 export function studentOverviewData(

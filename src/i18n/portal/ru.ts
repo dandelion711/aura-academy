@@ -38,6 +38,12 @@ const messages = {
   "Record money received directly from this student.":
     "Запишите оплату, полученную напрямую от этого студента.",
   "Payment reference or note": "Номер платежа или примечание",
+  Amount: "Сумма",
+  "Payment date": "Дата платежа",
+  "Reviewing…": "Проверяем…",
+  "Enter a payment reference or note": "Введите номер платежа или примечание",
+  "The request could not be confirmed. Check your connection and try again.":
+    "Не удалось подтвердить запрос. Проверьте подключение к интернету и повторите попытку.",
   "Admins manage pricing, teacher assignments, refunds, and cohort deletion. Teachers can record payments received directly.":
     "Администраторы управляют ценами, назначением преподавателей, возвратами и удалением групп. Преподаватели могут записывать полученные напрямую платежи.",
 
@@ -1022,6 +1028,8 @@ const messages = {
   "No homework": "Нет домашнего задания",
   "No homework assigned": "Домашнее задание не назначено",
   "No homework history yet": "Истории домашних заданий пока нет",
+  "Below expectations": "Ниже требований",
+  "All homework completed": "Все задания выполнены",
   "No lesson scheduled": "Занятие не запланировано",
   "No lessons covered": "Нет оплаченных занятий",
   "No lessons have been fully funded yet.": "Полностью оплаченных занятий пока нет.",

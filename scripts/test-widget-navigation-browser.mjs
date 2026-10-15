@@ -1,0 +1,377 @@
+// Synthetic preview accounts only; no credentials or backend writes.
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const { chromium, webkit } = require(process.env.AURA_PLAYWRIGHT_PATH || "playwright");
+const browser =
+  process.env.AURA_TEST_BROWSER === "webkit"
+    ? await webkit.launch({ headless: true })
+    : await chromium.launch({
+        executablePath:
+          process.env.AURA_CHROME_PATH ||
+          "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        headless: true,
+      });
+const url = process.env.AURA_TEST_URL || "http://127.0.0.1:8080";
+let checks = 0;
+const check = (value, message) => {
+  assert.ok(value, message);
+  checks++;
+};
+const settled = async (page) => {
+  await page.waitForFunction(() => !document.querySelector(".portal-app-snapshots"));
+  check(
+    await page.locator("#portal-content").evaluate((node) => !node.getAttribute("style")),
+    "Navigation releases inline styles and snapshot layers",
+  );
+  check(
+    (await page.locator(".portal-app-footprint, .portal-app-contact-shadow").count()) === 0,
+    "Navigation releases its flow placeholder and contact shadow",
+  );
+};
+const click = async (page, selector) => {
+  const button = page.locator(selector).first();
+  await button.scrollIntoViewIfNeeded();
+  const bounds = await button.boundingBox();
+  await page.evaluate(() =>
+    window.addEventListener(
+      "click",
+      () => {
+        window.__widgetNavigationScroll = window.scrollY;
+      },
+      { once: true, capture: true },
+    ),
+  );
+  await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  return page.evaluate(() => window.__widgetNavigationScroll);
+};
+const back = (page) => click(page, "#portal-content > button");
+try {
+  for (const viewport of [
+    { width: 1920, height: 1080 },
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+  ]) {
+    const context = await browser.newContext({ viewport });
+    await context.addInitScript(() => localStorage.setItem("aura-preview-session", "student"));
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", (error) => {
+      // Existing dev-server stylesheet HMR timestamps can differ from the SSR link.
+      if (!error.message.startsWith("Hydration failed")) errors.push(error.message);
+    });
+    await page.goto(`${url}/portal`);
+    const homework = '#portal-content [data-widget-open="homework"]';
+    await page.locator(homework).waitFor();
+    await page.waitForTimeout(500);
+    const greeting = await page.locator("#portal-content .student-overview-heading h1").innerText();
+    await page.evaluate(() => {
+      window.__widgetEntranceTrace = [];
+      const recorded = new Set();
+      new MutationObserver((records) => {
+        for (const { target } of records) {
+          if (
+            !(target instanceof HTMLElement) ||
+            !target.matches(
+              "[data-motion-enter], [data-motion-progress], [data-motion-content], .portal-card",
+            ) ||
+            !target.closest("#portal-content") ||
+            !target.style.transform
+          )
+            continue;
+          const frame = target.closest(".portal-app-frame");
+          const view = new URL(location.href).searchParams.get("view") || "overview";
+          const signature = `${view}:${frame?.dataset.widgetTransition}`;
+          if (recorded.has(signature)) continue;
+          recorded.add(signature);
+          window.__widgetEntranceTrace.push({
+            view,
+            stage: frame?.dataset.widgetTransition,
+            phase: frame?.dataset.widgetEntrance,
+          });
+        }
+      }).observe(document.querySelector(".portal-app-frame"), {
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["style"],
+      });
+    });
+    await click(page, homework);
+    await page.waitForURL(/view=assignments/);
+    check(
+      await page.locator('.portal-app-frame[data-widget-transition="open"]').count(),
+      "Homework opens from its widget",
+    );
+    check(
+      await page.evaluate(() => {
+        const ids = [...document.querySelectorAll("[id]")].map((node) => node.id);
+        return ids.length === new Set(ids).size;
+      }),
+      "Snapshots use unique IDs without breaking SVG references",
+    );
+    check(
+      await page.locator(".portal-toolbar").evaluate((node) => {
+        const r = node.getBoundingClientRect();
+        return (
+          Math.abs(r.y) < 1 &&
+          node.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+        );
+      }),
+      "The toolbar remains stationary and interactive during the transition",
+    );
+    if (viewport.width >= 1024)
+      check(
+        await page.locator(".portal-sidebar").evaluate((node) => {
+          const r = node.getBoundingClientRect();
+          return (
+            r.x === 0 && node.contains(document.elementFromPoint(r.width / 2, innerHeight / 2))
+          );
+        }),
+        "The sidebar remains above the moving workflow surface",
+      );
+    check(
+      await page
+        .locator(".portal-app-snapshots")
+        .evaluate((node) => node.inert && node.getAttribute("aria-hidden") === "true"),
+      "Snapshots are inert and hidden from assistive technology",
+    );
+    check(
+      (await page.locator(".portal-app-backdrop h1").innerText()) === greeting,
+      "The overview snapshot keeps its greeting when opening a widget",
+    );
+    check(
+      await page
+        .locator(".portal-app-mask")
+        .first()
+        .evaluate(
+          (node) =>
+            getComputedStyle(node).backgroundColor ===
+            getComputedStyle(node.closest(".portal-surface")).backgroundColor,
+        ),
+      "Wide workflow gutters match the canvas instead of exposing the white source card",
+    );
+    await page.waitForFunction(() =>
+      window.__widgetEntranceTrace.some(
+        (entry) =>
+          entry.view === "assignments" && entry.stage === "open" && entry.phase === "ready",
+      ),
+    );
+    check(true, "GSAP cards start at the zoom midpoint before the window finishes");
+    await page.getByRole("button", { name: "Your account", exact: true }).click();
+    await page.getByRole("menu").waitFor();
+    await settled(page);
+    check(
+      await page.getByRole("menu").evaluate((node) => node.contains(document.activeElement)),
+      "Completing the zoom preserves focus in toolbar menus",
+    );
+    await page.keyboard.press("Escape");
+    check(
+      await page.locator(".portal-toolbar").isVisible(),
+      "The toolbar stays visible after opening a widget",
+    );
+    if (viewport.width >= 1024)
+      check(
+        await page.locator(".portal-sidebar").isVisible(),
+        "The desktop sidebar stays visible after opening a widget",
+      );
+    await back(page);
+    await page.waitForURL(/view=overview/);
+    check(
+      (await page.locator("#portal-content .student-overview-heading h1").innerText()) === greeting,
+      "Returning reads the same greeting immediately without a fallback flash",
+    );
+    check(
+      await page.locator('.portal-app-snapshots [data-widget-transition="close"]').count(),
+      "Back collapses the outgoing page",
+    );
+    await settled(page);
+    check(
+      await page.locator(homework).evaluate((node) => document.activeElement === node),
+      "Back restores focus to the original widget",
+    );
+
+    await page.waitForTimeout(450);
+    check(
+      await page.evaluate(
+        () => !window.__widgetEntranceTrace.some((entry) => entry.view === "overview"),
+      ),
+      "Returning to overview never starts or queues GSAP entrances",
+    );
+
+    // Reverse before the opening spring has settled, then reopen during dismissal.
+    await click(page, homework);
+    await page.waitForURL(/view=assignments/);
+    // Reverse while the floating window is still expanding into the workflow.
+    await page.locator("#portal-content > button").dispatchEvent("click", { detail: 1 });
+    await page.waitForURL(/view=overview/);
+    await click(page, homework);
+    await page.waitForURL(/view=assignments/);
+    await settled(page);
+    await back(page);
+    await settled(page);
+
+    // A lower widget must return to the same scroll position, including on phones.
+    const lower = '#portal-content [data-widget-open="Announcements"]';
+    const scroll = await click(page, lower);
+    await page.waitForURL(/view=announcements/);
+    await settled(page);
+    check(await page.evaluate(() => window.scrollY < 2), "Widget pages open at the top");
+    await back(page);
+    await settled(page);
+    check(
+      await page.evaluate((value) => Math.abs(window.scrollY - value) < 1, scroll),
+      "Back restores overview scroll position",
+    );
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await click(page, homework);
+    await page.waitForURL(/view=assignments/);
+    check(
+      await page.locator("#portal-content").evaluate((node) => node.style.clipPath === ""),
+      "Reduced motion uses a fade without spatial clipping",
+    );
+    await settled(page);
+    await back(page);
+    await settled(page);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+
+    await click(page, homework);
+    await page.waitForURL(/view=assignments/);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await settled(page);
+    await page.goBack();
+    await page.waitForURL(/view=overview/);
+    await settled(page);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+
+    await page.locator(homework).focus();
+    await page.keyboard.press("Enter");
+    await page.waitForURL(/view=assignments/);
+    check(
+      await page.locator("#portal-content").evaluate((node) => node.style.clipPath === ""),
+      "Keyboard activation avoids spatial motion",
+    );
+    await settled(page);
+    await back(page);
+    await settled(page);
+    check(errors.length === 0, `No navigation errors: ${errors.join("; ")}`);
+    console.log(`Passed student viewport ${viewport.width}×${viewport.height}`);
+    await context.close();
+  }
+  for (const role of ["teacher", "admin"]) {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await context.addInitScript(
+      (value) => localStorage.setItem("aura-preview-session", value),
+      role,
+    );
+    const page = await context.newPage();
+    await page.goto(`${url}/portal`);
+    const widget = '#portal-content [data-widget-open="payments"]';
+    await page.locator(widget).waitFor();
+    await click(page, widget);
+    await page.waitForURL(/view=payments/);
+    check(
+      await page.locator('.portal-app-frame[data-widget-transition="open"]').count(),
+      `${role} widgets expand into their workspace`,
+    );
+    await settled(page);
+    await back(page);
+    await settled(page);
+    await context.close();
+  }
+  // Styled native scrollbars exercise macOS with a reserved scrollbar gutter.
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await context.addInitScript(() => localStorage.setItem("aura-preview-session", "student"));
+  const page = await context.newPage();
+  await page.goto(`${url}/portal`);
+  const homework = '#portal-content [data-widget-open="homework"]';
+  await page.locator(homework).waitFor();
+  await page.addStyleTag({
+    content: "::-webkit-scrollbar { width: 16px; } ::-webkit-scrollbar-thumb { background: #888; }",
+  });
+  await page.waitForTimeout(500);
+  check(
+    await page.evaluate(() => innerWidth - document.body.getBoundingClientRect().width >= 15),
+    "The regression fixture reserves an actual classic scrollbar gutter",
+  );
+  const traceHandoff = () =>
+    page.evaluate(() => {
+      window.__widgetHandoffFrames = [];
+      const start = performance.now();
+      const sample = () => {
+        const frame = document.querySelector("[data-widget-transition]");
+        const main = document.querySelector("#portal-content");
+        const contact = document.querySelector(".portal-app-contact-shadow");
+        window.__widgetHandoffFrames.push({
+          stage: frame?.getAttribute("data-widget-transition"),
+          bodyWidth: document.body.getBoundingClientRect().width,
+          scrollHeight: document.documentElement.scrollHeight,
+          targetWidth: frame ? parseFloat(frame.style.width) : null,
+          naturalWidth: document.querySelector(".portal-app-frame").getBoundingClientRect().width,
+          mainHeight: main.offsetHeight,
+          footprintHeight: document.querySelector(".portal-app-footprint")?.offsetHeight,
+          shadow: contact && getComputedStyle(contact).boxShadow,
+          shadowOpacity: contact ? Number(contact.style.opacity) : 0,
+          shadowWidth: contact?.getBoundingClientRect().width,
+          shadowOutsideWindow: contact && !frame.contains(contact),
+        });
+        if (performance.now() - start < 1200) requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });
+  await traceHandoff();
+  await click(page, homework);
+  await settled(page);
+  await page.waitForTimeout(500);
+  const openingFrames = await page.evaluate(() => window.__widgetHandoffFrames);
+  const expanding = openingFrames.filter((frame) => frame.stage === "open");
+  check(expanding.length > 5, "The scrollbar check samples multiple expanding frames");
+  check(
+    openingFrames.every((frame) => Math.abs(frame.bodyWidth - openingFrames[0].bodyWidth) < 0.1),
+    "The document keeps the same width before, during, and after expansion",
+  );
+  check(
+    expanding.every((frame) => Math.abs(frame.footprintHeight - frame.mainHeight) <= 1),
+    "The opening window preserves the destination's natural document height",
+  );
+  const final = openingFrames.at(-1);
+  check(
+    expanding.every((frame) => Math.abs(frame.targetWidth - final.naturalWidth) < 0.1),
+    "The moving window targets the flow width with the scrollbar gutter excluded",
+  );
+  check(
+    expanding.every((frame) => Math.abs(frame.scrollHeight - final.scrollHeight) <= 1),
+    "Finishing expansion does not suddenly restore a missing scrollbar",
+  );
+  await traceHandoff();
+  await back(page);
+  await settled(page);
+  await page.waitForTimeout(500);
+  const closingFrames = await page.evaluate(() => window.__widgetHandoffFrames);
+  const landing = closingFrames.filter(
+    (frame) => frame.stage === "close" && frame.shadowOpacity > 0.9,
+  );
+  const restingShadow = await page
+    .locator(homework)
+    .evaluate((node) => getComputedStyle(node.closest(".portal-card") || node).boxShadow);
+  check(landing.length > 2, "The contact shadow appears before the returning window is removed");
+  check(
+    landing.every((frame) => frame.shadow !== "none" && frame.shadow === restingShadow),
+    "The returning window restores the card's actual resting shadow outside its clip",
+  );
+  const restingBounds = await page
+    .locator(homework)
+    .evaluate((node) => (node.closest(".portal-card") || node).getBoundingClientRect().width);
+  check(
+    landing.every((frame) => frame.shadowOutsideWindow) &&
+      Math.abs(landing.at(-1).shadowWidth - restingBounds) < 1,
+    "The landing shadow keeps the source card's dimensions instead of inheriting window scaling",
+  );
+  await context.close();
+  console.log(
+    `Widget navigation: ${checks} assertions passed across desktop, phone, landscape, teacher, and admin previews.`,
+  );
+} finally {
+  await browser.close();
+}

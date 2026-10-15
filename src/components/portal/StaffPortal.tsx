@@ -295,6 +295,7 @@ function Metric({
     <button
       type="button"
       onClick={onClick}
+      data-widget-open={label}
       className="portal-metric-action rounded-[22px] text-left"
     >
       {content}
@@ -545,6 +546,7 @@ function Overview({
           </div>
           <Button
             variant="outline"
+            data-widget-open="classes"
             onClick={() => navigate(role === "admin" ? "cohorts" : "classes")}
             className="rounded-full border-white/80 bg-white/60"
           >
@@ -566,8 +568,9 @@ function Overview({
             <button
               type="button"
               key={item.id}
+              data-widget-open={`class:${item.id}`}
               onClick={() => openClass(item)}
-              className="group flex min-w-0 items-center gap-4 rounded-2xl border border-slate-100 bg-slate-50/70 p-4 text-left transition-colors hover:border-sky-200 hover:bg-sky-50/60"
+              className="surface-hover group flex min-w-0 items-center gap-4 rounded-2xl border border-slate-100 bg-slate-50/70 p-4 text-left transition-colors hover:border-sky-200 hover:bg-sky-50/60"
             >
               <span
                 className="h-12 w-2 shrink-0 rounded-full"
@@ -769,6 +772,7 @@ function Overview({
               </div>
               <button
                 type="button"
+                data-widget-open="announcements"
                 onClick={() => navigate("announcements")}
                 className="text-[11px] font-semibold text-sky-700"
               >
@@ -781,6 +785,7 @@ function Overview({
                   <button
                     type="button"
                     key={announcement.id}
+                    data-widget-open={`announcement:${announcement.id}`}
                     onClick={() => navigate("announcements")}
                     className="flex w-full items-center gap-3 rounded-2xl bg-white/60 px-3 py-3 text-left transition hover:bg-white"
                   >
@@ -810,6 +815,7 @@ function Overview({
           </Panel>
           <button
             type="button"
+            data-widget-open="payments"
             onClick={() => navigate("payments")}
             className="block w-full text-left"
           >
@@ -2927,10 +2933,10 @@ export function StaffPortal() {
     <PortalShell
       active={active === "class" ? "classes" : active}
       motionKey={active === "class" ? `${selectedClass?.id}:${classTab}` : undefined}
-      onNavigate={(view) => {
+      onNavigate={(view, options) => {
         setDemoCohortSetup(false);
         setDemoCohortEditing(false);
-        setActive(view);
+        setActive(view, options);
       }}
       nav={nav}
     >

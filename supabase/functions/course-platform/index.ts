@@ -8,6 +8,7 @@ import {
 } from "../../../src/lib/course-platform/teacher-access.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.114.0";
 import { teacherReview } from "../../../src/lib/course-platform/teacher-review.ts";
+import { visibleTeacherStudentBilling } from "../../../src/lib/course-platform/teacher-billing.ts";
 import {
   execute,
   preview,
@@ -149,6 +150,7 @@ Deno.serve(async (request) => {
         meetingUrls,
         state: safe,
         balances: visibleCourseBalances(state, profile.id, profile.role, now),
+        studentBilling: visibleTeacherStudentBilling(state, profile.id, profile.role, now),
         now,
         unpricedCourseIds:
           profile.role === "teacher"
@@ -178,6 +180,7 @@ Deno.serve(async (request) => {
       return response({
         state: filterCourseState(next, profile.id, profile.role),
         balances: visibleCourseBalances(next, profile.id, profile.role, now),
+        studentBilling: visibleTeacherStudentBilling(next, profile.id, profile.role, now),
       });
     }
     if (body.action === "draft") {
@@ -269,6 +272,7 @@ Deno.serve(async (request) => {
       return response({
         state: filterCourseState(state, profile.id, profile.role),
         balances: visibleCourseBalances(state, profile.id, profile.role, now),
+        studentBilling: visibleTeacherStudentBilling(state, profile.id, profile.role, now),
         replayed: true,
       });
     }
@@ -289,6 +293,7 @@ Deno.serve(async (request) => {
     return response({
       state: filterCourseState(result.next, profile.id, profile.role),
       balances: visibleCourseBalances(result.next, profile.id, profile.role, now),
+      studentBilling: visibleTeacherStudentBilling(result.next, profile.id, profile.role, now),
     });
   } catch (error) {
     return response(

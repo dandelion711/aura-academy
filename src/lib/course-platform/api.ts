@@ -1,7 +1,9 @@
 import { supabase, canUseSupabase } from "../supabase";
 import { portalRequestError } from "../request-error";
 import { authenticatedRead } from "../authenticated-read";
+import { courseFunctionError } from "./function-error";
 import type { State, Command, AccountSummary, preview } from "./domain";
+import type { TeacherStudentBilling } from "./teacher-billing";
 export type Review = Omit<ReturnType<typeof preview>, "next"> & { token: string };
 async function call(body: Record<string, unknown>) {
   if (!supabase || !canUseSupabase())
@@ -14,25 +16,14 @@ async function call(body: Record<string, unknown>) {
     "course-platform?forceFunctionRegion=eu-central-1",
     { body },
   );
-  if (error) {
-    let message = error.message;
-    try {
-      const detail = await error.context?.json();
-      if (detail?.error) message = detail.error;
-    } catch {
-      /* Preserve transport error. */
-    }
-    throw portalRequestError(
-      { message, code: error.context?.status ? `HTTP ${error.context.status}` : undefined },
-      "Courses",
-    );
-  }
+  if (error) throw await courseFunctionError(error);
   if (data?.error) throw portalRequestError(data.error, "Courses");
   return data;
 }
 export type CoursePortalSnapshot = {
   state: State;
   balances: AccountSummary[];
+  studentBilling?: TeacherStudentBilling[];
   now: string;
   unpricedCourseIds?: string[];
   people?: { id: string; name: string; role: string }[];

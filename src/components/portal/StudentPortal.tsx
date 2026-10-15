@@ -54,6 +54,7 @@ import {
 import { PortalShell, type PortalNavItem } from "./PortalShell";
 import { AttendanceCalendar } from "./AttendanceCalendar";
 import { StudentHomeworkHistory } from "./HomeworkTracker";
+import { StudentHomeworkWidget } from "./StudentHomeworkWidget";
 import { ExpandableDataSection } from "./ExpandableDataSection";
 import { StatusMixChart } from "./StatusMixChart";
 import { BackgroundRefreshNotice } from "./BackgroundRefreshNotice";
@@ -134,7 +135,12 @@ function Tile({
     return (
       <WidgetBoundary {...status} label={label} className={classes}>
         {onClick ? (
-          <button type="button" className="block h-full w-full text-left" onClick={onClick}>
+          <button
+            data-widget-open={label}
+            type="button"
+            className="block h-full w-full text-left"
+            onClick={onClick}
+          >
             {children}
             <ChevronRight aria-hidden="true" className="portal-card-arrow h-4 w-4" />
           </button>
@@ -144,7 +150,13 @@ function Tile({
       </WidgetBoundary>
     );
   return onClick ? (
-    <button data-motion-enter type="button" className={classes} onClick={onClick}>
+    <button
+      data-widget-open={label}
+      data-motion-enter
+      type="button"
+      className={classes}
+      onClick={onClick}
+    >
       {children}
       <ChevronRight aria-hidden="true" className="portal-card-arrow h-4 w-4" />
     </button>
@@ -243,7 +255,6 @@ function StudentOverview({
   const subjectCount = new Set(
     data.classes.flatMap((cohort) => cohort.subjects.map((subject) => subject.id)),
   ).size;
-  const latestHomework = data.homeworkRecords[0];
   return (
     <>
       <div className="student-overview-heading mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -345,20 +356,11 @@ function StudentOverview({
           </div>
         </Tile>
 
-        <Tile status={status} label="Homework" onClick={() => navigate("assignments")}>
-          <span className="portal-tile-icon bg-violet-50 text-violet-700">
-            <BookOpenCheck className="h-5 w-5" />
-          </span>
-          <p className="mt-7 text-sm font-semibold text-slate-800">{tr("Homework")}</p>
-          <p className="mt-1 text-xs text-slate-400">
-            {count("records", data.homeworkRecords.length)}
-          </p>
-          <p className="mt-4 text-xs font-medium text-emerald-700">
-            {latestHomework
-              ? `${latestHomework.subjectName}: ${tr(latestHomework.status)}`
-              : tr("No homework history yet")}
-          </p>
-        </Tile>
+        <StudentHomeworkWidget
+          records={data.homeworkRecords}
+          status={status}
+          onClick={() => navigate("assignments")}
+        />
 
         <Tile status={status} label="Attendance" onClick={() => navigate("attendance")}>
           <span className="portal-tile-icon bg-emerald-50 text-emerald-700">
@@ -400,6 +402,7 @@ function StudentOverview({
                 <button
                   key={cohort.id}
                   type="button"
+                  data-widget-open={`performance:${cohort.id}`}
                   onClick={() => open({ view: "performance", cohort: cohort.id })}
                   className="portal-performance-row flex w-full items-center justify-between gap-4 py-3 text-left hover:text-sky-700"
                 >

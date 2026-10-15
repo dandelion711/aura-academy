@@ -142,6 +142,20 @@ for (let i = 0; i < 300; i++) {
       reason: "Test lesson",
     });
 }
+state.terms.push({
+  id: "tuition-299",
+  courseId: "cohort-299",
+  studentId: null,
+  subjectId: null,
+  from: start,
+  until: null,
+  amount: 2000,
+  currency: "CNY",
+  basis: "lesson",
+  units: 1,
+  percentOff: 0,
+  fixedOff: 0,
+});
 const testBalances = state.enrollments.map((e, i) => ({
   studentId: e.studentId,
   courseId: e.courseId,
@@ -186,6 +200,10 @@ const browser = await chromium.launch({
 });
 const errors = [];
 const reviewed = [];
+const paymentRequests = [];
+let failPaymentPreview = true;
+let losePaymentSave = true;
+let paymentCommits = 0;
 let reviewFinancialChanges = false;
 let applies = 0;
 const erasures = [];
@@ -245,6 +263,40 @@ try {
           })),
           meetingUrls: {},
         });
+      if (
+        ["preview", "apply"].includes(body.action) &&
+        body.commands[0]?.type === "receipt.record"
+      ) {
+        assert.equal(
+          request.headers()["x-region"],
+          undefined,
+          "Payment requests must not add a CORS-blocked region header",
+        );
+        assert.equal(url.searchParams.get("forceFunctionRegion"), "eu-central-1");
+        paymentRequests.push(body);
+        if (body.action === "preview") {
+          if (failPaymentPreview) {
+            failPaymentPreview = false;
+            return route.abort("failed");
+          }
+          return send({
+            token: "payment-review",
+            lessons: [],
+            before: [],
+            after: [],
+            teacherBefore: [],
+            teacherAfter: [],
+            issues: [],
+          });
+        }
+        assert.equal(body.token, "payment-review");
+        if (losePaymentSave) {
+          paymentCommits++;
+          losePaymentSave = false;
+          return route.abort("failed");
+        }
+        return send({ state, balances: testBalances });
+      }
       if (body.action === "preview") {
         reviewed.push(body.commands);
         return send({
@@ -305,7 +357,7 @@ try {
   await page.getByRole("button", { name: /^Sign in(?: securely)?$/ }).click();
   // Everyday admin work uses the same teaching screens; cohort editing has one entry point.
   const navigation = page.locator("aside").getByRole("navigation");
-  await page.getByText("Today’s teaching plan", { exact: true }).waitFor();
+  await page.getByText("Today’s teaching plan", { exact: true }).first().waitFor();
   assert.equal(await page.getByRole("region", { name: "Cohort directory" }).count(), 0);
   assert.equal(await page.getByRole("button", { name: "New cohort", exact: true }).count(), 0);
   await page.screenshot({ path: `${output}/overview-desktop.png`, fullPage: true });
@@ -372,6 +424,74 @@ try {
     "1",
   );
   await directory.getByRole("button", { name: "Open Cohort 299", exact: true }).click();
+  await page.getByRole("button", { name: "Record payment", exact: true }).click();
+  const paymentDialog = page.getByRole("dialog");
+  assert.match(
+    await paymentDialog.getByRole("button", { name: "Currency", exact: true }).innerText(),
+    /CNY/,
+  );
+  assert.equal(await paymentDialog.getByLabel("Payment status", { exact: true }).count(), 0);
+  assert.equal(
+    await paymentDialog.getByRole("button", { name: "Add to draft", exact: true }).count(),
+    0,
+  );
+  await paymentDialog.getByRole("button", { name: "Currency", exact: true }).click();
+  await page.getByLabel("Search currencies", { exact: true }).fill("EUR");
+  await page.getByRole("option").filter({ hasText: "EUR" }).click();
+  assert.match(
+    await paymentDialog.getByRole("button", { name: "Currency", exact: true }).innerText(),
+    /EUR/,
+  );
+  await paymentDialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.getByRole("button", { name: "Record payment", exact: true }).click();
+  assert.match(
+    await paymentDialog.getByRole("button", { name: "Currency", exact: true }).innerText(),
+    /CNY/,
+  );
+  await paymentDialog.getByRole("button", { name: "Student", exact: true }).click();
+  await page.getByLabel("Search student", { exact: true }).fill("Student 2999");
+  await page.getByRole("button", { name: "Student 2999", exact: true }).click();
+  await paymentDialog.getByLabel("Amount", { exact: true }).fill("25.501");
+  await paymentDialog
+    .getByLabel("Payment reference or note", { exact: true })
+    .fill("  ADMIN-CASH-1  ");
+  await paymentDialog.getByRole("button", { name: "Review changes", exact: true }).click();
+  await paymentDialog.getByRole("alert").waitFor();
+  assert.equal(paymentRequests.length, 0, "Excess precision never reaches the server");
+  await paymentDialog.getByLabel("Amount", { exact: true }).fill("25.50");
+  await page.screenshot({ path: `${output}/record-payment-desktop.png`, fullPage: true });
+  await paymentDialog.getByRole("button", { name: "Review changes", exact: true }).click();
+  await paymentDialog
+    .getByRole("alert")
+    .getByText("The request could not be confirmed. Check your connection and try again.", {
+      exact: true,
+    })
+    .waitFor();
+  assert.equal(await paymentDialog.getByLabel("Amount", { exact: true }).inputValue(), "25.50");
+  await paymentDialog.getByRole("button", { name: "Review changes", exact: true }).click();
+  await paymentDialog.getByRole("button", { name: "Save changes", exact: true }).click();
+  await paymentDialog.getByRole("alert").waitFor();
+  assert.equal(await paymentDialog.getByLabel("Amount", { exact: true }).isDisabled(), true);
+  await paymentDialog.getByRole("button", { name: "Review changes", exact: true }).click();
+  await paymentDialog.getByRole("button", { name: "Save changes", exact: true }).click();
+  await paymentDialog.waitFor({ state: "hidden" });
+  assert.equal(paymentCommits, 1);
+  assert.equal(paymentRequests.length, 5);
+  for (const request of paymentRequests)
+    assert.deepEqual(
+      request.commands,
+      paymentRequests[0].commands,
+      "Preview, save and interrupted retries send the same receipt and ID",
+    );
+  assert.deepEqual(paymentRequests[0].commands[0].data, {
+    studentId: "student-2999",
+    amount: 2550,
+    currency: "CNY",
+    date: localTime(new Date().toISOString(), "America/New_York").slice(0, 10),
+    reference: "ADMIN-CASH-1",
+    payer: "student-2999",
+    status: "settled",
+  });
   await page
     .getByRole("navigation", { name: "Cohort sections" })
     .getByRole("button", { name: /^Timetables/ })

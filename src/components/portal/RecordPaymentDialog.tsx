@@ -1,0 +1,270 @@
+import { useId, useState } from "react";
+import { usePortalI18n } from "@/i18n/PortalI18n";
+import { formatDisplayDate } from "@/lib/date-time";
+import {
+  cohortPaymentCurrency,
+  localTime,
+  type Command,
+  type Course,
+  type State,
+} from "@/lib/course-platform/domain";
+import { paymentCommand, type PaymentInput } from "@/lib/course-platform/payment";
+import { setupPrice } from "@/lib/course-platform/cohort-setup";
+import type { Review } from "@/lib/course-platform/api";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { CurrencySelect } from "./CurrencySelect";
+import { SearchPicker } from "./cohort-admin/SearchPicker";
+import { PortalErrorMessage } from "./PortalErrorMessage";
+import { portalPrimaryAction, portalSecondaryAction } from "./action-styles";
+
+const input =
+  "mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600";
+
+export function RecordPaymentDialog({
+  state,
+  cohort,
+  students,
+  studentId = "",
+  currency,
+  onClose,
+  onReview,
+  onSave,
+  onSaved,
+}: {
+  state: State;
+  cohort: Course;
+  students: { id: string; name: string }[];
+  studentId?: string;
+  currency?: string;
+  onClose: () => void;
+  onReview: (commands: Command[]) => Promise<Review>;
+  onSave: (commands: Command[], token: string, acknowledged: boolean) => Promise<unknown>;
+  onSaved: () => Promise<void>;
+}) {
+  const { tr, intlLocale } = usePortalI18n();
+  const fieldId = useId();
+  const today = localTime(new Date().toISOString(), cohort.timezone).slice(0, 10);
+  const [requestId] = useState(() => crypto.randomUUID());
+  const [values, setValues] = useState<PaymentInput>(() => ({
+    studentId,
+    amount: "",
+    currency: currency ?? cohortPaymentCurrency(state, cohort.id, today),
+    date: today,
+    reference: "",
+  }));
+  const [command, setCommand] = useState<Command | null>(null);
+  const [review, setReview] = useState<Review | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [acknowledged, setAcknowledged] = useState(false);
+  // After any save attempt, retain the exact receipt and ID until it is confirmed.
+  const [saveAttempted, setSaveAttempted] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  const update = (key: keyof PaymentInput, value: string) => {
+    setValues((current) => ({ ...current, [key]: value }));
+    setCommand(null);
+    setReview(null);
+    setError("");
+    setAcknowledged(false);
+  };
+  const prepare = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const next = command ?? paymentCommand(requestId, cohort, values, today);
+      setCommand(next);
+      setReview(await onReview([next]));
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not review changes");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const save = async () => {
+    if (!command || !review) return;
+    setBusy(true);
+    setError("");
+    try {
+      setSaveAttempted(true);
+      await onSave([command], review.token, acknowledged);
+      setConfirmed(true);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not save changes");
+      setReview(null);
+      return;
+    } finally {
+      setBusy(false);
+    }
+    await finish();
+  };
+  const finish = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await onSaved();
+      onClose();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not load billing details");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const name =
+    students.find((student) => student.id === values.studentId)?.name ?? values.studentId;
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) onClose();
+      }}
+    >
+      <DialogContent
+        className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl"
+        closeLabel={tr("Close")}
+      >
+        <DialogHeader>
+          <DialogTitle>{tr("Record payment")}</DialogTitle>
+          <DialogDescription>
+            {tr(
+              "Review the payment details before saving. The receipt will update the student’s payment credit.",
+            )}
+          </DialogDescription>
+        </DialogHeader>
+        <p className="text-sm font-medium text-slate-800">{cohort.name}</p>
+        {error && (
+          <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">
+            <PortalErrorMessage
+              error={error}
+              fallback="Could not complete this action. Try again."
+            />
+          </div>
+        )}
+        <fieldset disabled={busy} className="space-y-4">
+          {confirmed ? (
+            <>
+              <p role="status">{tr("Payment recorded")}</p>
+              <button className={portalPrimaryAction} onClick={() => void finish()}>
+                {tr("Refresh")}
+              </button>
+            </>
+          ) : review && command ? (
+            <div className="space-y-4">
+              <h3 className="font-semibold">{tr("Review changes")}</h3>
+              <p className="text-sm">
+                {name} · {setupPrice(command.data.amount, command.data.currency)} ·{" "}
+                {formatDisplayDate(values.date, intlLocale)}
+              </p>
+              <p className="text-sm text-slate-600">{command.data.reference}</p>
+              {review.issues.length > 0 && (
+                <label className="block rounded-xl bg-amber-50 p-3 text-sm">
+                  <ul className="mb-3 list-disc pl-5">
+                    {review.issues.map((issue) => (
+                      <li key={issue}>{tr(issue)}</li>
+                    ))}
+                  </ul>
+                  <input
+                    type="checkbox"
+                    checked={acknowledged}
+                    onChange={(event) => setAcknowledged(event.target.checked)}
+                  />{" "}
+                  {tr("I have reviewed these warnings.")}
+                </label>
+              )}
+              <div className="flex flex-wrap gap-3">
+                <button
+                  className={portalPrimaryAction}
+                  disabled={busy || (review.issues.length > 0 && !acknowledged)}
+                  onClick={() => void save()}
+                >
+                  {busy ? tr("Saving…") : tr("Save changes")}
+                </button>
+                {!saveAttempted && (
+                  <button className={portalSecondaryAction} onClick={() => setReview(null)}>
+                    {tr("Back")}
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <form
+              className="space-y-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void prepare();
+              }}
+            >
+              <fieldset disabled={saveAttempted} className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium">{tr("Student")}</label>
+                  <SearchPicker
+                    label={tr("Student")}
+                    choices={students}
+                    value={values.studentId}
+                    onChange={(value) => update("studentId", String(value))}
+                  />
+                </div>
+                <p className="text-sm text-slate-600">
+                  {tr("Record money received directly from this student.")}
+                </p>
+                <label className="block text-sm font-medium">
+                  {tr("Amount")}
+                  <input
+                    className={input}
+                    inputMode="decimal"
+                    required
+                    value={values.amount}
+                    onChange={(event) => update("amount", event.target.value)}
+                  />
+                </label>
+                <div>
+                  <label htmlFor={`${fieldId}-currency`} className="block text-sm font-medium">
+                    {tr("Currency")}
+                  </label>
+                  <CurrencySelect
+                    id={`${fieldId}-currency`}
+                    label="Currency"
+                    value={values.currency}
+                    onChange={(value) => update("currency", value)}
+                    className={input}
+                  />
+                </div>
+                <label className="block text-sm font-medium">
+                  {tr("Payment date")}
+                  <input
+                    className={input}
+                    type="date"
+                    max={today}
+                    required
+                    value={values.date}
+                    onChange={(event) => update("date", event.target.value)}
+                  />
+                </label>
+                <label className="block text-sm font-medium">
+                  {tr("Payment reference or note")}
+                  <input
+                    className={input}
+                    required
+                    value={values.reference}
+                    onChange={(event) => update("reference", event.target.value)}
+                  />
+                </label>
+              </fieldset>
+              <button className={portalPrimaryAction} disabled={busy}>
+                {busy ? tr("Reviewing…") : tr("Review changes")}
+              </button>
+            </form>
+          )}
+          <button className={portalSecondaryAction} onClick={onClose}>
+            {tr("Cancel")}
+          </button>
+        </fieldset>
+      </DialogContent>
+    </Dialog>
+  );
+}

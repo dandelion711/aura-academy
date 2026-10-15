@@ -8,6 +8,7 @@ import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { emptyState, execute, addDays } from "../src/lib/course-platform/domain.ts";
+import { paymentCommand } from "../src/lib/course-platform/payment.ts";
 import {
   newCohortSetup,
   buildCohortSetupCommands,
@@ -104,7 +105,10 @@ globalThis.Deno = {
   },
 };
 const folder = mkdtempSync(join(tmpdir(), "aura-teacher-edge-"));
-const sourcePath = resolve("supabase/functions/course-platform/index.ts");
+const sourcePath = resolve(
+  process.env.AURA_COURSE_SOURCE_ROOT || ".",
+  "supabase/functions/course-platform/index.ts",
+);
 let source = readFileSync(sourcePath, "utf8")
   .replace(
     /import \{ createClient \} from "npm:[^"]+";/,
@@ -182,6 +186,42 @@ async function allowed(next) {
   return { checked: checked.data, saved: saved.data };
 }
 
+test("identical payment commands pass admin and teacher Edge preview, apply, and retry", async () => {
+  const baseline = execute(
+    emptyState(),
+    buildCohortSetupCommands(draft("payment-parity"), now, T),
+    { id: A, role: "admin", active: true },
+    now,
+    0,
+  );
+  const cohort = baseline.courses[0];
+  for (const profile of [profiles[0], profiles[1]]) {
+    actor = profile;
+    state = structuredClone(baseline);
+    commits = 0;
+    const receipt = paymentCommand(
+      "same-receipt",
+      cohort,
+      { studentId: S, amount: "25.50", currency: " cny ", date: today, reference: "  PARITY-1  " },
+      today,
+    );
+    const first = await allowed([receipt]);
+    assert.equal(commits, 1);
+    assert.equal(state.events.find((event) => event.id === receipt.id).amount, 2550);
+    assert.equal(state.events.find((event) => event.id === receipt.id).currency, "CNY");
+    assert.equal(state.audit.find((entry) => entry.id === receipt.id).actor, profile.id);
+    const retry = await call({
+      action: "apply",
+      commands: [receipt],
+      token: first.checked.token,
+      acknowledgeIssues: true,
+    });
+    assert.equal(retry.status, 200, JSON.stringify(retry.data));
+    assert.equal(commits, 1, "A retry never commits the receipt twice");
+    assert.equal(state.events.filter((event) => event.id === receipt.id).length, 1);
+  }
+});
+
 test("Edge handler permits initial setup and direct receipts while blocking other financial adjustments", async () => {
   actor = profiles[0];
   state = emptyState();
@@ -196,6 +236,12 @@ test("Edge handler permits initial setup and direct receipts while blocking othe
   assert.deepEqual(saved.state.terms, []);
   assert.equal(saved.state.events.length, 1);
   assert.deepEqual(saved.balances, []);
+  assert.ok(saved.studentBilling.length > 0, "Teacher saves return billing summaries");
+  assert.ok(saved.studentBilling.every((row) => row.courseId === "new"));
+  assert.ok(saved.studentBilling.every((row) => !("coverage" in row) && !("received" in row)));
+  const loaded = await call({ action: "load" });
+  assert.equal(loaded.status, 200);
+  assert.deepEqual(loaded.data.studentBilling, saved.studentBilling);
   for (const type of ["tuition.set", "rate.set"]) {
     const previous = next.find((c) => c.type === type);
     const result = await call({
@@ -298,6 +344,11 @@ test("Edge handler separates teaching from explicit management and permits assig
   const snapshot = await call({ action: "load" });
   assert.equal(snapshot.status, 200);
   assert.ok(snapshot.data.state.courses.some((c) => c.id === "teaching-only"));
+  assert.ok(snapshot.data.studentBilling.length > 0);
+  assert.ok(
+    snapshot.data.studentBilling.every((row) => row.courseId === "teaching-only"),
+    "A manager without teaching assignments sees only their managed cohort billing",
+  );
   assert.equal(
     snapshot.data.state.sessions.some((l) => l.courseId === "teaching-only"),
     false,

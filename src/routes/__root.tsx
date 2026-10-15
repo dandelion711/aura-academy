@@ -5,6 +5,7 @@ import { I18nProvider } from "@/i18n/I18nProvider";
 import { AuthProvider } from "@/context/AuthProvider";
 import { PwaProvider } from "@/context/PwaProvider";
 import { PwaUi } from "@/components/pwa/PwaUi";
+import { SurfaceGlow } from "@/components/SurfaceGlow";
 import auraUniversityIcon from "@/assets/aura-university-icon.png";
 import { startupStyles } from "@/lib/startup-styles";
 import { domainRedirectScript } from "@/lib/domain-redirect";
@@ -121,6 +122,7 @@ function RootComponent() {
           <Outlet />
           <PwaUi />
           <Toaster />
+          <SurfaceGlow />
         </PwaProvider>
       </AuthProvider>
     </I18nProvider>

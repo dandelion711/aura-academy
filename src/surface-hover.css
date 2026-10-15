@@ -1,0 +1,117 @@
+/* Fluent Reveal: a soft surface light and a sharper reflection at the rim.
+   One shared pointer light illuminates the hovered surface and nearby rims. */
+.surface-reveal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 80;
+  display: none;
+  overflow: clip;
+  isolation: isolate;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+.surface-reveal-wash,
+.surface-reveal-rim {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  border-radius: inherit;
+}
+
+.surface-reveal-wash {
+  inset: 1px;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+.surface-reveal[data-hovered="true"] .surface-reveal-wash {
+  opacity: 1;
+}
+
+/* Move fixed textures rather than rebuilding gradients or updating variables
+   inherited by all the card's descendants. */
+.surface-reveal-spot,
+.surface-reveal-reflection {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 360px;
+  height: 360px;
+  background: radial-gradient(
+    circle,
+    rgb(88 168 218 / 12%),
+    rgb(112 187 231 / 5%) 36%,
+    transparent 70%
+  );
+}
+
+.surface-reveal-rim {
+  padding: 1.5px;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  -webkit-mask-composite: xor;
+}
+
+.surface-reveal-reflection {
+  width: 280px;
+  height: 280px;
+  background: radial-gradient(
+    circle,
+    rgb(63 140 190 / 78%),
+    rgb(111 189 235 / 52%) 28%,
+    rgb(184 225 250 / 16%) 48%,
+    transparent 70%
+  );
+}
+
+.surface-reveal[data-dark="true"] .surface-reveal-spot {
+  background: radial-gradient(
+    circle,
+    rgb(201 233 255 / 14%),
+    rgb(126 202 249 / 6%) 36%,
+    transparent 70%
+  );
+}
+
+.surface-reveal[data-dark="true"] .surface-reveal-reflection {
+  background: radial-gradient(
+    circle,
+    rgb(243 251 255 / 95%),
+    rgb(157 216 252 / 72%) 28%,
+    rgb(110 194 246 / 22%) 48%,
+    transparent 70%
+  );
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .surface-reveal {
+    display: block;
+  }
+  .surface-reveal[data-visible="true"] {
+    opacity: 1;
+  }
+
+  @starting-style {
+    .surface-reveal[data-visible="true"] {
+      opacity: 0;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .surface-reveal,
+  .surface-reveal-wash {
+    transition-duration: 140ms;
+  }
+}
+
+@media (forced-colors: active), (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .surface-reveal {
+    display: none;
+  }
+}

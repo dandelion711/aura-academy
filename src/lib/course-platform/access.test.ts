@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { emptyState, type State } from "./domain.ts";
+import { cohortPaymentCurrency, emptyState, type State } from "./domain.ts";
 import { filterCourseState } from "./access.ts";
 function fixture(): State {
   const s = emptyState();
@@ -116,6 +116,38 @@ test("Teacher receives own assignments and earnings without student finances", (
   assert.equal(safe.obligations.length, 0);
   assert.equal(safe.events.length, 0);
   assert.equal(safe.audit.length, 0);
+});
+test("Teacher payment defaults include only the cohort currency, without tuition details", () => {
+  const state = fixture();
+  state.courses[0].start = "2026-01-01";
+  state.courses[0].timezone = "UTC";
+  state.terms = [
+    {
+      id: "default",
+      courseId: "course",
+      from: "2026-01-01",
+      until: null,
+      currency: "CNY",
+      amount: 25000,
+      studentId: null,
+      subjectId: null,
+    },
+    {
+      id: "private",
+      courseId: "course",
+      from: "2026-01-01",
+      until: null,
+      currency: "USD",
+      amount: 1000,
+      studentId: "student",
+      subjectId: null,
+    },
+  ] as State["terms"];
+  const safe = filterCourseState(state, "teacher", "teacher");
+  assert.equal(safe.courses[0].defaultCurrency, "CNY");
+  assert.equal(cohortPaymentCurrency(safe, "course", "2026-10-15"), "CNY");
+  assert.deepEqual(safe.terms, []);
+  assert.equal(state.courses[0].defaultCurrency, undefined);
 });
 test("Administrator drafts remain private to their author", () => {
   const safe = filterCourseState(fixture(), "admin", "admin");
