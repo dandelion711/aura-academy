@@ -51,7 +51,6 @@
     "test:teacher-cohorts:browser": "node --experimental-strip-types scripts/test-teacher-cohorts-browser.mjs"
   },
   "dependencies": {
-    "@cloudflare/vite-plugin": "^1.25.5",
     "@gsap/react": "^2.1.2",
     "@hookform/resolvers": "^5.2.2",
     "@khmyznikov/pwa-install": "^0.7.0",
@@ -115,6 +114,7 @@
     "zod": "^3.24.2"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.64.0",
     "@electric-sql/pglite": "0.5.8",
     "@eslint/js": "^9.32.0",
     "@lhci/cli": "^0.15.1",
@@ -133,6 +133,7 @@
     "prettier": "^3.7.3",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.56.1",
-    "vite": "^7.3.1"
+    "vite": "^7.3.7",
+    "wrangler": "^4.151.0"
   }
 }
