@@ -172,7 +172,8 @@ export function useWidgetNavigation(
     // Match the actual flow box, including any reserved native scrollbar gutter.
     const flowBounds = liveFrame.getBoundingClientRect();
     const left = flowBounds.left;
-    const top = toolbar?.getBoundingClientRect().bottom ?? 0;
+    let top = toolbar?.getBoundingClientRect().bottom ?? 0;
+    const windowWidth = window.innerWidth;
     const viewport = { width: flowBounds.width, height: window.innerHeight - top };
     const localBounds = {
       left: bounds.left - left,
@@ -180,7 +181,7 @@ export function useWidgetNavigation(
       width: bounds.width,
       height: bounds.height,
     };
-    const initialScale = Math.max(bounds.width / viewport.width, bounds.height / viewport.height);
+    let initialScale = Math.max(bounds.width / viewport.width, bounds.height / viewport.height);
     const radius =
       parseFloat(
         currentCard ? getComputedStyle(currentCard).borderRadius : tile.style.borderRadius,
@@ -344,8 +345,10 @@ export function useWidgetNavigation(
         else root.setAttribute("style", savedRootStyle);
       }
       footprint?.remove();
-      window.removeEventListener("resize", finish);
-      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("wheel", finish);
+      window.removeEventListener("touchmove", finish);
+      window.removeEventListener("keydown", onScrollKey);
       reduced.removeEventListener("change", finish);
       running.current = null;
     };
@@ -359,13 +362,46 @@ export function useWidgetNavigation(
         origin.current = null;
       }
     };
-    const scrollAtStart = window.scrollY;
-    const onScroll = () => {
-      if (Math.abs(window.scrollY - scrollAtStart) > 4) finish();
+    const onResize = () => {
+      // Safari expands its browser bars after the opening scroll reset. Keep the
+      // spring's position and velocity through height changes; a width change
+      // (rotation or a responsive breakpoint) needs the natural layout instead.
+      if (Math.abs(window.innerWidth - windowWidth) > 1) {
+        finish();
+        return;
+      }
+      const nextTop = toolbar?.getBoundingClientRect().bottom ?? 0;
+      const height = window.innerHeight - nextTop;
+      if (height <= 0 || (height === viewport.height && nextTop === top)) return;
+      localBounds.top += top - nextTop;
+      top = nextTop;
+      viewport.height = height;
+      initialScale = Math.max(bounds.width / viewport.width, bounds.height / viewport.height);
+      host.style.top = `${top}px`;
+      host.style.height = `${height}px`;
+      if (opening) frame.style.top = `${top}px`;
+      frame.style.height = `${height}px`;
+      paint();
+    };
+    const onScrollKey = (event: KeyboardEvent) => {
+      if (
+        !event.defaultPrevented &&
+        ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key) &&
+        event.target instanceof Element &&
+        !event.target.closest(
+          "input, textarea, select, button, a, [contenteditable], [role='menu']",
+        )
+      )
+        finish();
     };
     running.current = { dispose };
-    window.addEventListener("resize", finish, { once: true });
-    window.addEventListener("scroll", onScroll);
+    window.addEventListener("resize", onResize);
+    // Scroll events also come from route restoration, anchoring, and a shorter
+    // destination clamping the old offset (notably Announcements in an iOS PWA).
+    // Only an intentional scrolling gesture should interrupt the fixed window.
+    window.addEventListener("wheel", finish, { passive: true });
+    window.addEventListener("touchmove", finish, { passive: true });
+    window.addEventListener("keydown", onScrollKey);
     reduced.addEventListener("change", finish);
     if (!reversing) api.set({ expansion: opening ? 0 : 1, travel: opening ? 0 : 1 });
     paint();

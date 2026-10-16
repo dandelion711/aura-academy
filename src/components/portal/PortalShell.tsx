@@ -316,7 +316,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
                 <button
                   type="button"
                   onClick={() => navigate("overview")}
-                  className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/70 bg-white/50 px-4 py-2 text-xs font-medium text-slate-600 shadow-sm backdrop-blur transition-colors hover:bg-white hover:text-slate-900"
+                  className="sticky top-[calc(5.5rem+env(safe-area-inset-top,0px))] z-10 mb-5 inline-flex min-h-11 items-center gap-2 rounded-full border border-white/70 bg-white/95 px-4 py-2 text-xs font-medium text-slate-600 shadow-sm backdrop-blur transition-colors hover:bg-white hover:text-slate-900"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" /> {tr("Back to overview")}
                 </button>

@@ -64,6 +64,7 @@
 :root {
   --radius: 0.5rem;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 
   /* Warm minimalist palette */
   --background: oklch(0.98 0.008 80); /* warm off-white */
@@ -485,6 +486,137 @@ body:has(.learning-workspace) {
 @media (hover: hover) and (pointer: fine) {
   .portal-performance-row:hover {
     background: #f3f7fb;
+  }
+}
+
+.portal-score-group {
+  display: flex;
+  justify-content: space-around;
+  gap: 24px 12px;
+  margin-top: 28px;
+  padding-block: 4px 8px;
+}
+
+.portal-score {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.portal-score-dial {
+  position: relative;
+  width: 104px;
+  max-width: 100%;
+  aspect-ratio: 1;
+}
+
+.portal-score-dial svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.portal-score-track {
+  stroke: #edf1f4;
+}
+
+/* Only the small SVG stroke repaints; numbers and layout stay still.
+   The longer sweep makes the progression readable without a JS frame loop. */
+.portal-score-arc {
+  animation: portal-score-fill 1000ms var(--ease-in-out) both;
+}
+
+.portal-score:nth-child(2) .portal-score-arc {
+  animation-delay: 120ms;
+}
+
+.portal-score:nth-child(3) .portal-score-arc {
+  animation-delay: 240ms;
+}
+
+/* Start once the expanding workflow reveals its contents. */
+.portal-app-frame[data-widget-entrance="waiting"] .portal-score-arc {
+  animation-play-state: paused;
+}
+
+/* Navigation snapshots show the final score instead of replaying the fill. */
+.portal-app-snapshots .portal-score-arc {
+  animation: none;
+}
+
+@keyframes portal-score-fill {
+  from {
+    stroke-dashoffset: var(--score-start);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-score-arc {
+    animation: none;
+  }
+}
+
+.portal-score-face {
+  position: absolute;
+  inset: 16.35%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid color-mix(in srgb, var(--score-color) 10%, white);
+  border-radius: 50%;
+  background: linear-gradient(155deg, white 15%, color-mix(in srgb, var(--score-color) 7%, white));
+  box-shadow: 0 2px 5px color-mix(in srgb, var(--score-color) 6%, transparent);
+}
+
+.portal-score-value {
+  display: flex;
+  align-items: baseline;
+  gap: 1px;
+  color: #243c50;
+  font-size: clamp(18px, 3.5cqi, 24px);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.portal-score-unit {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.portal-score-label {
+  max-width: 100%;
+  color: #526478;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+@media (forced-colors: active) {
+  .portal-score-track {
+    stroke: GrayText;
+  }
+  .portal-score-dial circle[stroke] {
+    stroke: Highlight;
+  }
+  .portal-score-face {
+    border-color: CanvasText;
   }
 }
 
@@ -1473,7 +1605,7 @@ a:active > .portal-card-hover {
   padding-top: calc(2rem + var(--safe-top));
 }
 
-/* Marketing pages retain document scrolling; app routes own their edge gestures. */
+/* Clip decorative horizontal overflow while preserving native vertical edge elasticity. */
 html,
 body {
   min-width: 0;
@@ -1481,11 +1613,6 @@ body {
   overflow-x: clip;
   overscroll-behavior-y: auto;
 }
-html:has(:is(.portal-surface, .pwa-page-header, .certificate-public, .aura-startup)),
-body:has(:is(.portal-surface, .pwa-page-header, .certificate-public, .aura-startup)) {
-  overscroll-behavior-y: none;
-}
-
 /* Radix locks scrolling with overflow: hidden. On body that creates a new
    scroll container and pulls the sticky toolbar above the viewport. Clip
    keeps the document as the sticky ancestor; Radix still blocks scroll input. */

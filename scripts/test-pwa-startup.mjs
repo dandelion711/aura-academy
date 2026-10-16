@@ -76,11 +76,17 @@ try {
       .evaluate((el) => getComputedStyle(el).animationName),
     "none",
   );
-  assert.equal(
-    await barePage.locator(".aura-startup").evaluate((el) => getComputedStyle(el).backgroundColor),
-    "rgb(243, 246, 250)",
+  assert.match(
+    await barePage.locator(".aura-startup").evaluate((el) => getComputedStyle(el).backgroundImage),
+    /radial-gradient\(.*rgb\(243, 246, 250\)/,
   );
   assert.ok(await barePage.locator("html").evaluate((el) => el.scrollWidth <= el.clientWidth));
+  assert.ok(
+    await barePage
+      .locator(".unlock-shine-light")
+      .evaluateAll((nodes) => nodes.every((el) => getComputedStyle(el).animationName === "none")),
+    "Reduced motion keeps the glowing rim stationary",
+  );
   await barePage.screenshot({ path: `${output}/startup-without-css-or-js.png` });
   await bare.close();
 
@@ -101,12 +107,67 @@ try {
       localStorage.setItem("gou-locale", "ru");
     }, role);
     const page = await context.newPage();
+    let releaseScripts;
+    let releaseDashboard;
+    let dashboardRequested;
+    const scriptsGate = new Promise((resolve) => (releaseScripts = resolve));
+    const dashboardGate = new Promise((resolve) => (releaseDashboard = resolve));
+    const dashboardRequest = new Promise((resolve) => (dashboardRequested = resolve));
+    const dashboardName = role === "student" ? "StudentPortal" : "StaffPortal";
+    await page.route("**/assets/*.js", async (route) => {
+      if (route.request().url().includes(dashboardName)) {
+        dashboardRequested();
+        await dashboardGate;
+      } else {
+        await scriptsGate;
+      }
+      await route.continue();
+    });
     const errors = [];
     const requests = [];
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("request", (request) => requests.push(request.url()));
-    await page.goto(`${origin}/portal`);
+    await page.goto(`${origin}/portal`, { waitUntil: "commit" });
+    await page.locator(".unlock-shine-border > .unlock-shine-light").waitFor();
+    await page.evaluate(() => {
+      const nodes = Array.from(document.querySelectorAll(".aura-startup .unlock-shine-light"));
+      window.__startupGlow = nodes.map((node) => ({ node, animation: node.getAnimations()[0] }));
+    });
+    await page.waitForTimeout(250);
+    const before = await page.evaluate(() =>
+      window.__startupGlow.map(({ animation }) => animation.currentTime),
+    );
+    releaseScripts();
+    await dashboardRequest;
+    // Authentication and locale have updated, but the dashboard is still downloading.
+    await page.waitForTimeout(250);
+    const continuity = await page.evaluate(() => {
+      const nodes = Array.from(document.querySelectorAll(".aura-startup .unlock-shine-light"));
+      return window.__startupGlow.map(({ node, animation }, index) => ({
+        sameNode: nodes[index] === node && node.isConnected,
+        sameAnimation: node.getAnimations()[0] === animation,
+        time: animation.currentTime,
+        running: animation.playState === "running",
+      }));
+    });
+    assert.equal(continuity.length, 3, "All rim and halo layers are monitored");
+    continuity.forEach((layer, index) => {
+      assert.ok(layer.sameNode, "The server-rendered glow survives authentication and hydration");
+      assert.ok(layer.sameAnimation, "The glow's animation timeline is never recreated");
+      assert.ok(
+        layer.running && layer.time > before[index],
+        "The glow keeps moving during loading",
+      );
+    });
+    assert.equal(await page.locator(".aura-startup").count(), 1, "Only one startup screen exists");
+    await page.screenshot({ path: `${output}/${role}-startup-continuity.png` });
+    releaseDashboard();
     await page.getByRole("button", { name: "Ваш аккаунт", exact: true }).waitFor();
+    assert.equal(
+      await page.locator(".aura-startup").count(),
+      0,
+      "Startup clears when the dashboard commits",
+    );
     await page.evaluate(() => document.fonts.ready);
     assert.deepEqual(errors, []);
     assert.ok(!requests.some((url) => /fonts\.(googleapis|gstatic)\.com/.test(url)));
@@ -131,7 +192,7 @@ try {
     await context.close();
   }
   console.log(
-    "PWA startup passed: SSR fallback, missing CSS/JS, reduced motion, local fonts, student/staff startup.",
+    "PWA startup passed: SSR fallback, continuous glow through hydration/auth/dashboard loading, missing CSS/JS, reduced motion, local fonts, student/staff startup.",
   );
 } finally {
   await browser?.close();

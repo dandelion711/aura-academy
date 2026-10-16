@@ -17,7 +17,7 @@ import { MonthlyReports } from "./MonthlyReports";
 import { usePortalLocation } from "@/hooks/use-portal-location";
 import { useLocalGreeting } from "@/hooks/use-local-greeting";
 import { useNotifications } from "@/context/NotificationProvider";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState, type CSSProperties } from "react";
 import {
   LockKeyhole,
   Award,
@@ -177,20 +177,51 @@ function CircularScore({
   color: string;
 }) {
   const { tr } = usePortalI18n();
+  const gradientId = useId();
+  const score = value === null ? null : Math.min(100, Math.max(0, value));
 
   return (
-    <div className="flex flex-col items-center gap-2">
-      <div
-        className="relative flex h-[74px] w-[74px] items-center justify-center rounded-full"
-        style={{
-          background: `conic-gradient(${color} ${(value ?? 0) * 3.6}deg, rgba(148,163,184,.16) 0deg)`,
-        }}
-      >
-        <div className="flex h-[60px] w-[60px] items-center justify-center rounded-full bg-white/90 text-sm font-semibold text-slate-800">
-          {value === null ? "—" : `${value}%`}
+    <div className="portal-score" style={{ "--score-color": color } as CSSProperties}>
+      <div className="portal-score-dial">
+        <svg viewBox="0 0 112 112" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient
+              id={gradientId}
+              x1="8"
+              y1="8"
+              x2="104"
+              y2="104"
+              gradientUnits="userSpaceOnUse"
+            >
+              <stop stopColor={color} stopOpacity=".6" />
+              <stop offset="1" stopColor={color} />
+            </linearGradient>
+          </defs>
+          <circle className="portal-score-track" cx="56" cy="56" r="48" strokeWidth="8" />
+          {score !== null && score > 0 && (
+            <circle
+              className="portal-score-arc"
+              style={{ "--score-start": score } as CSSProperties}
+              cx="56"
+              cy="56"
+              r="48"
+              pathLength="100"
+              stroke={`url(#${gradientId})`}
+              strokeWidth="8"
+              strokeLinecap="round"
+              strokeDasharray={`${score} 100`}
+              transform="rotate(-90 56 56)"
+            />
+          )}
+        </svg>
+        <div className="portal-score-face">
+          <span className="portal-score-value">
+            {score === null ? "—" : score}
+            {score !== null && <span className="portal-score-unit">%</span>}
+          </span>
         </div>
       </div>
-      <span className="text-[11px] text-slate-500">{tr(label)}</span>
+      <span className="portal-score-label">{tr(label)}</span>
     </div>
   );
 }
@@ -919,7 +950,7 @@ function PerformanceView({ data, onUpdated }: { data: StudentPortalData; onUpdat
                     : "Performance scores are disabled for this cohort.",
                 )}
               </p>
-              <div className="mt-7 flex flex-wrap justify-around gap-3">
+              <div key={selected.id} className="portal-score-group">
                 {features.attendance && (
                   <CircularScore
                     value={score.attendance}

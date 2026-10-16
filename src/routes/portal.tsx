@@ -1,7 +1,7 @@
 import { PortalLanguageScope } from "@/i18n/PortalI18n";
 import { NotificationProvider } from "@/context/NotificationProvider";
 import type { PortalLocation } from "@/lib/notifications";
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useAuth } from "@/context/AuthProvider";
 import { PortalStartup } from "@/components/pwa/PortalStartup";
@@ -15,6 +15,12 @@ const StudentPortal = lazy(() =>
 const StaffPortal = lazy(() =>
   import("@/components/portal/StaffPortal").then((module) => ({ default: module.StaffPortal })),
 );
+
+function PortalDashboard({ student, onReady }: { student: boolean; onReady: () => void }) {
+  // This commits only once the lazy dashboard has resolved, before the next paint.
+  useLayoutEffect(onReady, [onReady]);
+  return student ? <StudentPortal /> : <StaffPortal />;
+}
 
 export const Route = createFileRoute("/portal")({
   validateSearch: (search: Record<string, unknown>): PortalLocation => {
@@ -51,6 +57,9 @@ function PortalPage() {
   const navigate = useNavigate();
   const { user, loading, canRetryProfile, retryProfile } = useAuth();
   const { locale } = useI18n();
+  const accountKey = user ? `${user.id}:${user.role}` : null;
+  const [readyAccount, setReadyAccount] = useState<string | null>(null);
+  const dashboardReady = useCallback(() => setReadyAccount(accountKey), [accountKey]);
   const startup = (
     <PortalStartup
       label={locale === "ru" ? "Открываем учебный портал…" : "Opening your learning center…"}
@@ -79,17 +88,19 @@ function PortalPage() {
     );
   }
 
-  if (loading || !user) {
-    return startup;
-  }
-
   return (
-    <PortalLanguageScope enabled={user.role === "student" || user.role === "teacher"}>
-      <NotificationProvider key={`${user.id}:${user.role}`}>
-        <Suspense fallback={startup}>
-          {user.role === "student" ? <StudentPortal /> : <StaffPortal />}
-        </Suspense>
-      </NotificationProvider>
-    </PortalLanguageScope>
+    <>
+      {/* Keep one loader mounted across account restoration and lazy dashboard loading. */}
+      {(loading || !user || readyAccount !== accountKey) && startup}
+      {!loading && user && (
+        <PortalLanguageScope enabled={user.role === "student" || user.role === "teacher"}>
+          <NotificationProvider key={accountKey}>
+            <Suspense fallback={null}>
+              <PortalDashboard student={user.role === "student"} onReady={dashboardReady} />
+            </Suspense>
+          </NotificationProvider>
+        </PortalLanguageScope>
+      )}
+    </>
   );
 }

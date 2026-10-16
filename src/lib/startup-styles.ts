@@ -21,6 +21,7 @@ export const startupStyles = `
     text-align: center;
   }
   .aura-startup-loading { display: flex; flex-direction: column; align-items: center; }
+  .aura-startup-overlay { position: fixed; inset: 0; z-index: 100; }
   .aura-startup-logo { display: block; width: 140px; height: auto; margin-bottom: 42px; }
   .aura-startup-spinner { width: 128px; height: 128px; margin-bottom: 32px; }
   .aura-startup p { margin: 0; font: inherit; color: #47657b; }
