@@ -70,7 +70,8 @@ export const startupStyles = `
   .aura-startup-logo { display: block; width: 140px; height: auto; margin-bottom: 42px; }
   .aura-startup-spinner { position: relative; isolation: isolate; width: 128px; height: 128px; margin-bottom: 32px; }
   .aura-startup p { margin: 0; font: inherit; color: #47657b; }
-  .aura-startup-mascot { position: relative; z-index: 1; transform-origin: 50% 85%; transform-style: preserve-3d; }
+  .aura-startup-leap { position: relative; z-index: 1; transform-origin: 50% 85%; transform-style: preserve-3d; }
+  .aura-startup-mascot { position: relative; z-index: 1; transform-style: preserve-3d; }
   .aura-startup-mascot::before {
     content: "";
     position: absolute;
@@ -91,6 +92,35 @@ export const startupStyles = `
     background: radial-gradient(ellipse, rgba(27, 65, 92, .3), rgba(47, 94, 126, .1) 42%, transparent 72%);
     opacity: 0;
     pointer-events: none;
+  }
+  .aura-startup-vanish-flash {
+    position: absolute;
+    z-index: 3;
+    inset: -28px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 255, 255, .98) 0%, rgba(204, 248, 255, .9) 8%, rgba(105, 195, 222, .38) 27%, transparent 62%);
+    opacity: 0;
+    transform: scale(.72);
+    pointer-events: none;
+  }
+  .aura-startup-vanish-flash::before, .aura-startup-vanish-flash::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .95) 47%, #fff 50%, rgba(255, 255, 255, .95) 53%, transparent);
+    box-shadow: 0 0 12px rgba(128, 223, 241, .75);
+  }
+  .aura-startup-vanish-flash::before {
+    width: 72%;
+    height: 3px;
+    transform: translate(-50%, -50%) rotate(-18deg);
+  }
+  .aura-startup-vanish-flash::after {
+    width: 58%;
+    height: 2px;
+    transform: translate(-50%, -50%) rotate(72deg);
   }
   .aura-startup-status { display: grid; }
   .aura-startup-status > p { grid-area: 1 / 1; }
@@ -143,8 +173,14 @@ export const startupStyles = `
   .aura-startup-overlay[data-state="ready"] .aura-startup-logo {
     animation: aura-startup-label-out 200ms var(--ease-out, cubic-bezier(.23,1,.32,1)) both;
   }
-  .aura-startup-overlay[data-state="ready"] .aura-startup-mascot {
+  .aura-startup-overlay[data-state="ready"] .aura-startup-leap {
     animation: aura-startup-jump ${STARTUP_JUMP_MS}ms var(--ease-out, cubic-bezier(.23,1,.32,1)) ${STARTUP_JUMP_DELAY_MS}ms both;
+  }
+  .aura-startup-overlay[data-state="ready"] .aura-startup-mascot {
+    animation: aura-startup-vanish ${STARTUP_JUMP_MS}ms var(--ease-out, cubic-bezier(.23,1,.32,1)) ${STARTUP_JUMP_DELAY_MS}ms both;
+  }
+  .aura-startup-overlay[data-state="ready"] .aura-startup-vanish-flash {
+    animation: aura-startup-flash ${STARTUP_JUMP_MS}ms var(--ease-out, cubic-bezier(.23,1,.32,1)) ${STARTUP_JUMP_DELAY_MS}ms both;
   }
   .aura-startup-overlay[data-state="ready"] .aura-startup-shadow {
     animation: aura-startup-shadow ${STARTUP_FINISH_MS}ms var(--ease-out, cubic-bezier(.23,1,.32,1)) both;
@@ -186,11 +222,22 @@ export const startupStyles = `
     100% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
   }
   @keyframes aura-startup-jump {
-    0% { opacity: 1; transform: perspective(700px) translate3d(0, 0, 0) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale3d(1, 1, 1); }
-    22% { opacity: 1; transform: perspective(700px) translate3d(0, 10%, -18px) rotateX(12deg) rotateY(-8deg) rotateZ(-5deg) scale3d(1.08, .86, 1); }
-    56% { opacity: 1; transform: perspective(700px) translate3d(6%, -88%, 110px) rotateX(-14deg) rotateY(20deg) rotateZ(9deg) scale3d(.97, 1.05, 1); }
-    74% { opacity: 1; transform: perspective(700px) translate3d(10%, -112%, 48px) rotateX(-8deg) rotateY(-14deg) rotateZ(5deg) scale3d(.97, .97, 1); }
-    100% { opacity: 0; transform: perspective(700px) translate3d(16%, -144%, -200px) rotateX(22deg) rotateY(-32deg) rotateZ(-9deg) scale3d(.72, .72, 1); }
+    0% { transform: perspective(700px) translate3d(0, 0, 0) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale3d(1, 1, 1); }
+    22% { transform: perspective(700px) translate3d(0, 8%, -12px) rotateX(8deg) rotateY(-5deg) rotateZ(-3deg) scale3d(1.07, .88, 1); }
+    68% { transform: perspective(700px) translate3d(4%, -82%, 70px) rotateX(-6deg) rotateY(8deg) rotateZ(4deg) scale3d(1.01, 1.04, 1); }
+    100% { transform: perspective(700px) translate3d(4%, -96%, 58px) rotateX(-4deg) rotateY(4deg) rotateZ(2deg) scale3d(1, 1, 1); }
+  }
+  @keyframes aura-startup-vanish {
+    0%, 69% { opacity: 1; clip-path: inset(0 0 0 0 round 24%); transform: scale(1); }
+    78% { opacity: 1; clip-path: inset(43% 0 43% 0 round 999px); transform: scale(1.04); }
+    85% { opacity: 1; clip-path: inset(46% 40% 46% 40% round 999px); transform: scale(.98); }
+    92%, 100% { opacity: 0; clip-path: inset(48% 48% 48% 48% round 999px); transform: scale(.92); }
+  }
+  @keyframes aura-startup-flash {
+    0%, 72% { opacity: 0; transform: scale(.72); }
+    80% { opacity: .95; transform: scale(1); }
+    91% { opacity: .48; transform: scale(1.2); }
+    100% { opacity: 0; transform: scale(1.45); }
   }
   @keyframes aura-startup-shadow {
     0% { opacity: 0; transform: scale(1); }
@@ -225,12 +272,12 @@ export const startupStyles = `
   ${widgetUnlockStyles}
   @media (prefers-reduced-motion: reduce) {
     .aura-startup-overlay[data-state="ready"] { animation-duration: ${STARTUP_FADE_MS}ms; animation-delay: 0ms; }
-    .aura-startup-overlay[data-state="ready"] :is(.aura-startup-backdrop, .aura-startup-iris-depth, .aura-startup-iris-rim, .aura-startup-logo, .aura-startup-mascot, .aura-startup-shadow, .aura-startup-ripple, .aura-startup-spark, .aura-startup-status, .aura-startup-pending-label, .aura-startup-ready-label, .widget-unlock-light-sweep) { animation: none; }
+    .aura-startup-overlay[data-state="ready"] :is(.aura-startup-backdrop, .aura-startup-iris-depth, .aura-startup-iris-rim, .aura-startup-logo, .aura-startup-leap, .aura-startup-mascot, .aura-startup-vanish-flash, .aura-startup-shadow, .aura-startup-ripple, .aura-startup-spark, .aura-startup-status, .aura-startup-pending-label, .aura-startup-ready-label, .widget-unlock-light-sweep) { animation: none; }
     .aura-startup-overlay[data-state="ready"] .aura-startup-pending-label { opacity: 0; }
     .aura-startup-overlay[data-state="ready"] .aura-startup-ready-label { opacity: 1; }
     .aura-startup-mascot::before { display: none; }
   }
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-    .aura-startup-iris-depth, .aura-startup-iris-rim, .aura-startup-shadow, .aura-startup-ripple, .aura-startup-sparks, .aura-startup-mascot::before { display: none; }
+    .aura-startup-iris-depth, .aura-startup-iris-rim, .aura-startup-shadow, .aura-startup-vanish-flash, .aura-startup-ripple, .aura-startup-sparks, .aura-startup-mascot::before { display: none; }
   }
 `;

@@ -106,20 +106,23 @@ export function PortalStartup({
           <span className="aura-startup-shadow" aria-hidden="true" />
           <span className="aura-startup-ripple" aria-hidden="true" />
           <span className="aura-startup-ripple aura-startup-ripple-echo" aria-hidden="true" />
-          <div className="aura-startup-mascot">
-            <WidgetUnlockMark />
+          <div className="aura-startup-leap">
+            <div className="aura-startup-mascot">
+              <WidgetUnlockMark />
+            </div>
+            <span className="aura-startup-vanish-flash" aria-hidden="true" />
+            <span className="aura-startup-sparks" aria-hidden="true">
+              {Array.from({ length: 6 }, (_, index) => (
+                <span
+                  className="aura-startup-spark-orbit"
+                  key={index}
+                  style={{ "--spark-angle": `${index * 60 + 15}deg` } as CSSProperties}
+                >
+                  <span className="aura-startup-spark" />
+                </span>
+              ))}
+            </span>
           </div>
-          <span className="aura-startup-sparks" aria-hidden="true">
-            {Array.from({ length: 6 }, (_, index) => (
-              <span
-                className="aura-startup-spark-orbit"
-                key={index}
-                style={{ "--spark-angle": `${index * 60 + 15}deg` } as CSSProperties}
-              >
-                <span className="aura-startup-spark" />
-              </span>
-            ))}
-          </span>
         </div>
         <div className="aura-startup-status">
           <p className="aura-startup-pending-label" aria-hidden={ready}>
