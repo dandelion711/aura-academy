@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/i18n/I18nProvider";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
-import auraUniversityLogo from "@/assets/aura-university-logo.png";
+import { AuraLogo } from "@/components/AuraLogo";
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
@@ -23,7 +23,7 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
         <Link to="/" className="flex items-center gap-2" onClick={() => setOpen(false)}>
-          <img src={auraUniversityLogo} alt="Aura" className="h-auto w-24" />
+          <AuraLogo sizes="96px" alt="Aura" className="h-auto w-24" />
         </Link>
 
         <nav className="hidden items-center gap-8 md:flex">

@@ -22,7 +22,7 @@ Object.assign(draft, {
   name: "Teacher database cohort",
   languageCode: "ENG",
   amount: "100",
-  start: addDays(today, 2),
+  start: addDays(today, -14),
   end: addDays(today, 30),
 });
 draft.timetables[0] = {

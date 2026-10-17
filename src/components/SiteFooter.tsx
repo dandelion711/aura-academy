@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useI18n } from "@/i18n/I18nProvider";
-import auraUniversityLogo from "@/assets/aura-university-logo.png";
+import { AuraLogo } from "@/components/AuraLogo";
 
 export function SiteFooter() {
   const { t } = useI18n();
@@ -9,7 +9,7 @@ export function SiteFooter() {
       <div className="mx-auto max-w-6xl px-6 py-16">
         <div className="grid gap-12 md:grid-cols-4">
           <div className="md:col-span-2">
-            <img src={auraUniversityLogo} alt="Aura" className="h-auto w-32" />
+            <AuraLogo sizes="128px" alt="Aura" className="h-auto w-32" />
             <p className="mt-3 max-w-sm text-sm text-muted-foreground">{t.footer.tagline}</p>
           </div>
 

@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
-import { WifiOff } from "lucide-react";
 import { usePwa } from "@/context/PwaProvider";
 import { useAuth } from "@/context/AuthProvider";
 import { useI18n } from "@/i18n/I18nProvider";
@@ -142,15 +141,6 @@ export function PwaUi() {
 
   return (
     <>
-      <div className="pwa-notices" aria-label={tr("App status")}>
-        {!pwa.online && (
-          <div role="status" className="pwa-notice">
-            <WifiOff aria-hidden="true" className="h-5 w-5 shrink-0" />
-            <p className="text-sm">{tr("You’re offline. Changes need a connection.")}</p>
-          </div>
-        )}
-      </div>
-
       {overview &&
         !pwa.installed &&
         pwa.online &&

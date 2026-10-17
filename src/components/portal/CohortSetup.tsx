@@ -554,22 +554,14 @@ function CohortSetupForm({
                 <Field
                   label="Beginning date"
                   hint={
-                    teacherId
-                      ? "Choose today or a future date."
-                      : draft.start <
-                          localTime(new Date().toISOString(), draft.timezone).slice(0, 10)
-                        ? "Past dates are allowed. Historical lessons and tuition will be included in the review."
-                        : undefined
+                    draft.start < localTime(new Date().toISOString(), draft.timezone).slice(0, 10)
+                      ? "Past dates are allowed. Historical lessons and tuition will be included in the review."
+                      : undefined
                   }
                 >
                   <input
                     className={input}
                     type="date"
-                    min={
-                      teacherId
-                        ? localTime(new Date().toISOString(), draft.timezone).slice(0, 10)
-                        : undefined
-                    }
                     value={draft.start}
                     onChange={(e) => update({ start: e.target.value })}
                     required

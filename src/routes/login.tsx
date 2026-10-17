@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LoginMascot } from "@/components/auth/LoginMascot";
-import auraUniversityLogo from "@/assets/aura-university-logo.png";
+import { AuraLogo } from "@/components/AuraLogo";
 
 export const Route = createFileRoute("/login")({
   validateSearch: (search: Record<string, unknown>): { returnTo?: "/certificates" } => ({
@@ -100,11 +100,7 @@ function LoginPage() {
             <div className="absolute -right-5 top-56 h-56 w-56 rounded-full border border-white/10" />
 
             <Link to="/" className="relative inline-flex w-fit items-center">
-              <img
-                src={auraUniversityLogo}
-                alt="Aura"
-                className="h-auto w-36 brightness-0 invert"
-              />
+              <AuraLogo alt="Aura" className="h-auto w-36 brightness-0 invert" />
             </Link>
 
             <div className="relative max-w-lg pb-10">
@@ -144,7 +140,7 @@ function LoginPage() {
                 <ArrowLeft className="h-4 w-4" /> {tr("Back to Aura Academy")}
               </Link>
               <div className="mb-7 lg:hidden">
-                <img src={auraUniversityLogo} alt="Aura" className="h-auto w-36" />
+                <AuraLogo alt="Aura" className="h-auto w-36" />
               </div>
 
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-sky-700">

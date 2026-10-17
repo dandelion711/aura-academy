@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { ArrowLeft, BookOpen, ExternalLink, Printer, Search, X } from "lucide-react";
+import { guideArticleIds } from "@/lib/course-platform/guide-ids";
 import {
   guideArticles,
   handbookArticles,
@@ -11,7 +12,7 @@ import {
 export const Route = createFileRoute("/guide")({
   validateSearch: (search: Record<string, unknown>) => ({
     article:
-      typeof search.article === "string" && guideArticles.some((a) => a.id === search.article)
+      typeof search.article === "string" && guideArticleIds.has(search.article)
         ? search.article
         : "start",
   }),

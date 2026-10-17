@@ -58,3 +58,31 @@ Commands:
 - `npm run build`
 
 Set `AURA_PLAYWRIGHT_PATH` if Playwright is installed outside the repository and start Vite before browser checks. The reusable hosted verification is `scripts/verify-teacher-cohort-permissions.sql` and always ends with `ROLLBACK`.
+
+## Backdated teacher creation — 17 October 2026
+
+Teachers can create cohorts whose beginning date is in the past. Guided setup
+includes historical lessons, enrollment, tuition, and the creator's compensation
+in the existing review. Closed financial periods remain protected. The historical
+flag is permitted only for `plan.set`, `enrollment.set`, `tuition.set`, and `rate.set`
+in the same atomic batch that creates the cohort; later historical configuration
+changes remain restricted.
+
+The hosted database migration `teacher_backdated_cohort_setup` is applied (local
+source: `20261017135438_teacher_backdated_cohort_setup.sql`). `course-platform`
+version **23** is active with JWT verification enabled. The release used the
+previously deployed version 22 sources with only the teacher historical-setup
+allowlist change, leaving unrelated local learning-feature changes out of this
+backend release. Downloaded version 23 sources matched the uploaded files.
+
+Validation passed 26 teacher domain/Edge/account tests, 48 isolated PostgreSQL
+assertions using a backdated creation fixture, 22 guided-setup tests, TypeScript,
+and Deno checking of the exact deployed source. That source also passed backdated
+lesson/charge generation, retry, and later-edit denial checks. Twelve read-only
+hosted permission checks covered all four historical configuration operations,
+creation-only scope, and rejection of a false historical flag. No test cohorts or
+accounts were created on the hosted database.
+
+The matching local frontend removes the beginning-date minimum and reuses the
+existing historical-review guidance for teachers. A frontend release was not
+published in this backend deployment.

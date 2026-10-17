@@ -65,7 +65,14 @@ export function assertTeacherCommand(
   creating: ReadonlySet<string> = new Set(),
 ) {
   const d = command.data;
-  const only = (...fields: string[]) => Object.keys(d).every((key) => fields.includes(key));
+  const historicalSetup =
+    creating.has(command.courseId ?? "") &&
+    ["plan.set", "enrollment.set", "tuition.set", "rate.set"].includes(command.type) &&
+    d.historical === true;
+  const only = (...fields: string[]) =>
+    Object.keys(d).every(
+      (key) => fields.includes(key) || (key === "historical" && historicalSetup),
+    );
   const deny = () => {
     throw new Error(
       "Active administrator access required for this action. Teachers can edit only cohorts they manage. Creating a cohort automatically assigns its teacher creator as a manager",

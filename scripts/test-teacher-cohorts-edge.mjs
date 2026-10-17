@@ -389,3 +389,24 @@ test("Edge handler denies inactive, student, and anonymous callers", async () =>
   assert.equal((await call({ action: "preview", commands: next })).status, 403);
   assert.equal((await call({ action: "preview", commands: next }, {})).status, 401);
 });
+
+test("teacher Edge preview and apply accept reviewed backdated cohort setup", async () => {
+  actor = profiles[0];
+  state = emptyState();
+  const d = draft("historical-teacher");
+  d.start = addDays(today, -14);
+  const commands = buildCohortSetupCommands(d, now, T);
+  await allowed(commands);
+  assert.ok(state.sessions.some((lesson) => lesson.startsAt < now));
+  assert.ok(state.obligations.some((charge) => charge.date < today));
+  const applied = structuredClone(state);
+  await allowed(commands);
+  assert.deepEqual(state, applied);
+  for (const original of commands.filter((c) => c.data.historical)) {
+    const denied = await call({
+      action: "preview",
+      commands: [{ ...original, id: `later-${original.id}` }],
+    });
+    assert.ok(denied.status >= 400, `${original.type} cannot backdate an existing cohort`);
+  }
+});

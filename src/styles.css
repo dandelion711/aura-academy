@@ -2054,6 +2054,12 @@ html:has(.learning-workspace) {
   background: var(--portal-app-canvas);
   isolation: isolate;
 }
+/* The floating window starts below the toolbar. Its clip would apply the
+   viewport's sticky inset a second time, then drop it when expansion ends. */
+.portal-app-frame[data-widget-transition="open"] .portal-overview-back {
+  position: relative;
+  top: auto;
+}
 .portal-app-snapshots {
   position: fixed;
   z-index: 14;

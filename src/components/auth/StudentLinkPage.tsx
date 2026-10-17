@@ -23,7 +23,7 @@ import {
   launchExternalBrowser,
   type InAppBrowserContext,
 } from "@/lib/in-app-browser";
-import auraUniversityLogo from "@/assets/aura-university-logo.png";
+import { AuraLogo } from "@/components/AuraLogo";
 import { LoginMascot } from "@/components/auth/LoginMascot";
 
 const titles: Record<LoginLinkState, string> = {
@@ -283,7 +283,7 @@ export function StudentLinkPage({ browserDestination = false }: { browserDestina
           <section className="relative hidden min-w-0 flex-col justify-between overflow-hidden bg-[#17324b] p-10 text-white lg:flex xl:p-14">
             <div className="absolute inset-0 opacity-50 [background:radial-gradient(circle_at_80%_18%,#477ba0_0,transparent_32%),radial-gradient(circle_at_12%_86%,#365f65_0,transparent_35%)]" />
             <Link to="/" className="relative w-fit">
-              <img src={auraUniversityLogo} alt="Aura" className="w-36 brightness-0 invert" />
+              <AuraLogo alt="Aura" className="w-36 brightness-0 invert" />
             </Link>
             <div className="relative my-10">
               <p
@@ -310,7 +310,7 @@ export function StudentLinkPage({ browserDestination = false }: { browserDestina
           <section className="pwa-login-form-panel relative flex min-w-0 items-center justify-center p-6 sm:p-12 lg:p-12">
             <div className="pwa-login-tools absolute inset-x-6 top-5 z-30 flex items-center justify-between sm:inset-x-10 sm:top-7">
               <Link to="/" className="lg:hidden">
-                <img src={auraUniversityLogo} alt="Aura" className="w-24" />
+                <AuraLogo sizes="96px" alt="Aura" className="w-24" />
               </Link>
               <div className="ml-auto lg:ml-0">
                 <LanguageSwitcher />

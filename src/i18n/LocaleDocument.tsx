@@ -2,8 +2,8 @@ import { useEffect } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { useAuth } from "@/context/AuthProvider";
 import { useI18n } from "./I18nProvider";
-import { locales } from "./locales";
-import { portalLocale, translatePortal } from "./portal-messages";
+import { locales, portalLocale } from "./locales";
+import { shellMessages } from "./shell-messages";
 
 export function LocaleDocument() {
   const { locale: preference } = useI18n();
@@ -23,7 +23,7 @@ export function LocaleDocument() {
             : path === "/login"
               ? "Sign in"
               : null;
-    if (title) document.title = `${translatePortal(locale, title)} — Aura Academy`;
+    if (title) document.title = `${shellMessages[title][locale]} — Aura Academy`;
   }, [locale, path]);
   return null;
 }

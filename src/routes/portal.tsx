@@ -62,7 +62,9 @@ function PortalPage() {
   const dashboardReady = useCallback(() => setReadyAccount(accountKey), [accountKey]);
   const startup = (
     <PortalStartup
+      ready={!loading && !!user && readyAccount === accountKey}
       label={locale === "ru" ? "Открываем учебный портал…" : "Opening your learning center…"}
+      readyLabel={locale === "ru" ? "Учебный портал открыт" : "Your learning center is open"}
     />
   );
 
@@ -90,8 +92,8 @@ function PortalPage() {
 
   return (
     <>
-      {/* Keep one loader mounted across account restoration and lazy dashboard loading. */}
-      {(loading || !user || readyAccount !== accountKey) && startup}
+      {/* The loader finishes its exit over the dashboard once it has committed. */}
+      {startup}
       {!loading && user && (
         <PortalLanguageScope enabled={user.role === "student" || user.role === "teacher"}>
           <NotificationProvider key={accountKey}>

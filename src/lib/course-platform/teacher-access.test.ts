@@ -70,6 +70,35 @@ test("teacher setup assigns self and saves initial tuition in the creation batch
   assert.equal(teacherCanManage(state, "other", "cohort", now), false);
 });
 
+test("teacher backdated creation includes historical lessons and protects later edits and closed periods", () => {
+  const draft = setup();
+  draft.start = "2026-09-22";
+  const commands = buildCohortSetupCommands(draft, now, teacher.id);
+  const state = save(emptyState(), commands);
+  assert.ok(state.sessions.some((lesson) => lesson.startsAt < now));
+  assert.ok(state.obligations.some((charge) => charge.date < now.slice(0, 10)));
+  assert.deepEqual(save(state, commands), state);
+  for (const original of commands.filter((c) => c.data.historical)) {
+    assert.throws(
+      () => save(state, [{ ...original, id: `later-${original.id}` }]),
+      /administrator/,
+    );
+    assert.throws(
+      () =>
+        save(
+          emptyState(),
+          commands.map((c) =>
+            c === original ? { ...c, data: { ...c.data, historical: false } } : c,
+          ),
+        ),
+      /administrator/,
+    );
+  }
+  const closed = emptyState();
+  closed.closedThrough = "2026-09-30";
+  assert.throws(() => save(closed, commands), /period is closed/i);
+});
+
 test("teacher creation retries are idempotent and another teacher cannot replay them", () => {
   const next = buildCohortSetupCommands(setup(), now, teacher.id);
   const state = save(emptyState(), next);

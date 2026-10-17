@@ -5,6 +5,10 @@ export const locales = {
 } as const;
 export type Locale = keyof typeof locales;
 export const defaultLocale: Locale = "en";
+export function portalLocale(locale: Locale, role?: string, learningPortal = false): Locale {
+  return learningPortal && role !== "student" && role !== "teacher" ? defaultLocale : locale;
+}
+
 export function isLocale(value: unknown): value is Locale {
   return typeof value === "string" && Object.hasOwn(locales, value);
 }

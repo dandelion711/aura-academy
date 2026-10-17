@@ -269,7 +269,6 @@ export function buildCohortSetupCommands(
     throw new Error("Add at least one timetable before activating, or save the cohort as a draft");
   const commands: Command[] = [];
   const today = localTime(now, draft.timezone).slice(0, 10);
-  if (teacherId && draft.start < today) throw new Error("Choose a beginning date today or later");
   const command = (key: string, type: string, data: Command["data"], creation = false) => {
     const startedToday =
       type === "plan.set" &&

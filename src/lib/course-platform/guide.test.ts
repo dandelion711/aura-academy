@@ -2,6 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { operations } from "./forms.ts";
 import { actionHelp, guideArticles, referenceArticles, searchGuide } from "./guide.ts";
+import { guideArticleIds } from "./guide-ids.ts";
+
+test("route validation accepts exactly the published handbook and reference articles", () => {
+  assert.deepEqual([...guideArticleIds].sort(), guideArticles.map((article) => article.id).sort());
+});
 
 test("every selectable action and field has a complete guide entry", () => {
   assert.deepEqual(referenceArticles.map((a) => a.id).sort(), operations.map((o) => o.type).sort());

@@ -62,7 +62,7 @@ import {
 } from "./CertificateForms";
 import { TeacherEvaluationDialog, AdminTeacherEvaluations } from "./TeacherEvaluation";
 import { VerificationSearch } from "./PublicVerification";
-import logo from "@/assets/aura-university-logo.png";
+import { AuraLogo } from "@/components/AuraLogo";
 
 type Tab = "progress" | "certificates" | "requests" | "templates" | "evaluations";
 type Editor = "assessment" | "weights" | "issue" | "template" | null;
@@ -202,7 +202,7 @@ export function CertificatePortal() {
       <header className="pwa-page-header border-b border-slate-200 bg-white px-5 sm:px-8">
         <div className="mx-auto flex min-h-20 max-w-7xl flex-wrap items-center justify-between gap-4 py-4">
           <Link to="/">
-            <img src={logo} alt="Aura Academy" className="w-28" />
+            <AuraLogo sizes="112px" alt="Aura Academy" className="w-28" />
           </Link>
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <LanguageSwitcher />

@@ -4,9 +4,11 @@ import { LocaleDocument } from "@/i18n/LocaleDocument";
 import { I18nProvider } from "@/i18n/I18nProvider";
 import { AuthProvider } from "@/context/AuthProvider";
 import { PwaProvider } from "@/context/PwaProvider";
-import { PwaUi } from "@/components/pwa/PwaUi";
+import { PwaUiLoader } from "@/components/pwa/PwaUiLoader";
 import { SurfaceGlow } from "@/components/SurfaceGlow";
 import auraUniversityIcon from "@/assets/aura-university-icon.png";
+import interLatin from "@/assets/fonts/inter-latin.woff2?url";
+import frauncesLatin from "@/assets/fonts/fraunces-latin.woff2?url";
 import { startupStyles } from "@/lib/startup-styles";
 import { domainRedirectScript } from "@/lib/domain-redirect";
 
@@ -79,6 +81,20 @@ export const Route = createRootRoute({
     ],
     links: [
       {
+        rel: "preload",
+        href: interLatin,
+        as: "font",
+        type: "font/woff2",
+        crossOrigin: "anonymous",
+      },
+      {
+        rel: "preload",
+        href: frauncesLatin,
+        as: "font",
+        type: "font/woff2",
+        crossOrigin: "anonymous",
+      },
+      {
         rel: "icon",
         type: "image/png",
         href: auraUniversityIcon,
@@ -120,7 +136,7 @@ function RootComponent() {
         <PwaProvider>
           <LocaleDocument />
           <Outlet />
-          <PwaUi />
+          <PwaUiLoader />
           <Toaster />
           <SurfaceGlow />
         </PwaProvider>

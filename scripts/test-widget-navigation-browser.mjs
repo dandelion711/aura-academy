@@ -68,6 +68,22 @@ try {
     const greeting = await page.locator("#portal-content .student-overview-heading h1").innerText();
     await page.evaluate(() => {
       window.__widgetEntranceTrace = [];
+      window.__widgetBackTrace = [];
+      let openingSeen = false;
+      const sampleBack = () => {
+        const button = document.querySelector("#portal-content > .portal-overview-back");
+        const opening = button?.closest('.portal-app-frame[data-widget-transition="open"]');
+        if (button && (opening || openingSeen)) {
+          openingSeen = true;
+          window.__widgetBackTrace.push({
+            opening: Boolean(opening),
+            y: button.getBoundingClientRect().y,
+          });
+          if (!opening) return;
+        }
+        requestAnimationFrame(sampleBack);
+      };
+      requestAnimationFrame(sampleBack);
       const recorded = new Set();
       new MutationObserver((records) => {
         for (const { target } of records) {
@@ -161,6 +177,16 @@ try {
     await page.getByRole("button", { name: "Your account", exact: true }).click();
     await page.getByRole("menu").waitFor();
     await settled(page);
+    await page.waitForFunction(() => window.__widgetBackTrace.some((frame) => !frame.opening));
+    check(
+      await page.evaluate(() => {
+        const frames = window.__widgetBackTrace;
+        const opening = frames.filter((frame) => frame.opening);
+        const resting = frames.find((frame) => !frame.opening);
+        return opening.length > 2 && resting && Math.abs(opening.at(-1).y - resting.y) < 1;
+      }),
+      "The back button keeps its position when the floating workflow returns to normal flow",
+    );
     check(
       await page.getByRole("menu").evaluate((node) => node.contains(document.activeElement)),
       "Completing the zoom preserves focus in toolbar menus",

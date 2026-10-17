@@ -12,7 +12,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, CheckCircle2, ChevronDown, LogOut, Menu, Settings2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import auraUniversityLogo from "@/assets/aura-university-logo.png";
+import { AuraLogo } from "@/components/AuraLogo";
 import { useAuth } from "@/context/AuthProvider";
 import { usePwa } from "@/context/PwaProvider";
 import { Button } from "@/components/ui/button";
@@ -130,7 +130,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
       </a>
       <aside className="portal-sidebar fixed inset-y-0 left-0 z-30 hidden w-[248px] px-5 py-6 lg:flex lg:flex-col">
         <Link to="/" className="portal-brand flex items-center px-2 py-1">
-          <img src={auraUniversityLogo} alt="Aura" className="h-auto w-36" />
+          <AuraLogo alt="Aura" className="h-auto w-36" />
         </Link>
 
         <p className="mt-4 px-3 text-xs font-medium text-slate-500">{tr("Learning center")}</p>
@@ -198,7 +198,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
                     <SheetTitle>{tr("Portal navigation")}</SheetTitle>
                   </SheetHeader>
                   <Link to="/" className="mb-9 flex items-center py-1">
-                    <img src={auraUniversityLogo} alt="Aura" className="h-auto w-36" />
+                    <AuraLogo alt="Aura" className="h-auto w-36" />
                   </Link>
                   <PortalNavigation
                     nav={nav}
@@ -316,7 +316,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
                 <button
                   type="button"
                   onClick={() => navigate("overview")}
-                  className="sticky top-[calc(5.5rem+env(safe-area-inset-top,0px))] z-10 mb-5 inline-flex min-h-11 items-center gap-2 rounded-full border border-white/70 bg-white/95 px-4 py-2 text-xs font-medium text-slate-600 shadow-sm backdrop-blur transition-colors hover:bg-white hover:text-slate-900"
+                  className="portal-overview-back sticky top-[calc(5.5rem+env(safe-area-inset-top,0px))] z-10 mb-5 inline-flex min-h-11 items-center gap-2 rounded-full border border-white/70 bg-white/95 px-4 py-2 text-xs font-medium text-slate-600 shadow-sm backdrop-blur transition-colors hover:bg-white hover:text-slate-900"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" /> {tr("Back to overview")}
                 </button>

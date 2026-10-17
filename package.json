@@ -34,6 +34,7 @@
     "test:all": "npm test && npm run test:db && npm run test:course:db && npm run test:course:stress",
     "test:certificates:browser": "node scripts/test-certificate-portal.mjs",
     "test:performance:browser": "node --experimental-strip-types scripts/test-performance-portals.mjs",
+    "test:performance:public": "node scripts/test-public-loading-browser.mjs",
     "test:performance:upgrade": "node scripts/test-database.mjs --performance-upgrade",
     "build:cloudflare": "vite build",
     "build:yandex": "vite build --config vite.yandex.config.ts",

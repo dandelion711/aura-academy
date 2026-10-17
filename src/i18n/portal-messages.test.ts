@@ -12,6 +12,15 @@ import {
   portalErrorPresentation,
 } from "./portal-messages.ts";
 import { countCatalogs, formatPortalCount } from "./portal-counts.ts";
+import { shellMessages } from "./shell-messages.ts";
+
+test("lightweight shell messages preserve the portal translations", () => {
+  for (const [message, titles] of Object.entries(shellMessages)) {
+    for (const locale of Object.keys(locales) as (keyof typeof locales)[]) {
+      assert.equal(titles[locale], translatePortal(locale, message));
+    }
+  }
+});
 
 test("every registered locale has complete message and plural catalogs", () => {
   const keys = Object.keys(portalCatalogs.en).sort();

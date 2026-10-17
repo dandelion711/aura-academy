@@ -22,9 +22,7 @@ export function translatePortal(
   );
 }
 
-export function portalLocale(locale: Locale, role?: string, learningPortal = false): Locale {
-  return learningPortal && role !== "student" && role !== "teacher" ? defaultLocale : locale;
-}
+export { portalLocale } from "./locales.ts";
 
 export function formatPortalNumber(
   locale: Locale,
