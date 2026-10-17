@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { AuraLogo } from "@/components/AuraLogo";
 import { WidgetUnlockMark } from "@/components/ui/widget-unlock-mark";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
@@ -10,6 +10,14 @@ type PortalStartupProps = {
   ready?: boolean;
 };
 
+// Matching path commands let CSS interpolate a circular hole in the backdrop.
+function irisPath(width: number, height: number, x: number, y: number, radius: number) {
+  return `path(evenodd, "M 0 0 H ${width} V ${height} H 0 Z
+    M ${x + radius} ${y}
+    A ${radius} ${radius} 0 1 0 ${x - radius} ${y}
+    A ${radius} ${radius} 0 1 0 ${x + radius} ${y} Z")`.replace(/\s+/g, " ");
+}
+
 /** Keep one loader through authentication, then finish over the mounted dashboard. */
 export function PortalStartup({
   label = "Opening your learning center…",
@@ -18,12 +26,47 @@ export function PortalStartup({
 }: PortalStartupProps) {
   const [dismissed, setDismissed] = useState(false);
   const reducedMotion = useReducedMotion();
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const spinnerRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (!ready || dismissed || reducedMotion) return;
+    const overlay = overlayRef.current;
+    const spinner = spinnerRef.current;
+    if (!overlay || !spinner) return;
+
+    const measure = () => {
+      const bounds = overlay.getBoundingClientRect();
+      const mascot = spinner.getBoundingClientRect();
+      const x = mascot.left + mascot.width / 2 - bounds.left;
+      const y = mascot.top + mascot.height / 2 - bounds.top;
+      const radius = Math.hypot(
+        Math.max(x, bounds.width - x),
+        Math.max(y, bounds.height - y),
+      ) + 32;
+
+      // Measure the actual icon, including logo/text height and mobile viewport changes.
+      overlay.style.setProperty("--startup-iris-closed", irisPath(bounds.width, bounds.height, x, y, 0.5));
+      overlay.style.setProperty("--startup-iris-open", irisPath(bounds.width, bounds.height, x, y, radius));
+      overlay.style.setProperty("--startup-iris-x", `${x}px`);
+      overlay.style.setProperty("--startup-iris-y", `${y}px`);
+      overlay.style.setProperty("--startup-iris-size", `${radius * 2}px`);
+      overlay.style.setProperty("--startup-iris-scale", `${0.5 / radius}`);
+    };
+
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(overlay);
+    if (spinner.parentElement) observer.observe(spinner.parentElement);
+    return () => observer.disconnect();
+  }, [ready, dismissed, reducedMotion]);
 
   useEffect(() => {
     if (!ready) {
       setDismissed(false);
       return;
     }
+    if (dismissed) return;
 
     // Also release the overlay if animationend is suppressed or interrupted.
     const timeout = window.setTimeout(
@@ -31,12 +74,13 @@ export function PortalStartup({
       (reducedMotion ? STARTUP_FADE_MS : STARTUP_FINISH_MS) + 100,
     );
     return () => window.clearTimeout(timeout);
-  }, [ready, reducedMotion]);
+  }, [ready, dismissed, reducedMotion]);
 
   if (ready && dismissed) return null;
 
   return (
     <div
+      ref={overlayRef}
       className="aura-startup aura-startup-overlay"
       data-state={ready ? "ready" : "loading"}
       role="status"
@@ -52,9 +96,14 @@ export function PortalStartup({
         }
       }}
     >
+      <div className="aura-startup-backdrop" aria-hidden="true" />
+      <span className="aura-startup-iris-depth" aria-hidden="true" />
+      <span className="aura-startup-iris-rim" aria-hidden="true" />
+      <span className="aura-startup-iris-rim aura-startup-iris-echo" aria-hidden="true" />
       <div className="aura-startup-loading">
         <AuraLogo alt="Aura" className="aura-startup-logo" sizes="140px" />
-        <div className="aura-startup-spinner">
+        <div ref={spinnerRef} className="aura-startup-spinner">
+          <span className="aura-startup-shadow" aria-hidden="true" />
           <span className="aura-startup-ripple" aria-hidden="true" />
           <span className="aura-startup-ripple aura-startup-ripple-echo" aria-hidden="true" />
           <div className="aura-startup-mascot">
@@ -70,17 +119,6 @@ export function PortalStartup({
                 <span className="aura-startup-spark" />
               </span>
             ))}
-          </span>
-          <span className="aura-startup-success" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" width="22" height="22">
-              <path
-                d="m6 12 4 4 8-8"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
           </span>
         </div>
         <div className="aura-startup-status">

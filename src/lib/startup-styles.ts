@@ -1,5 +1,11 @@
 import { widgetUnlockStyles } from "./widget-unlock-styles";
-import { STARTUP_FADE_MS, STARTUP_FINISH_MS } from "./startup-motion";
+import {
+  STARTUP_FADE_MS,
+  STARTUP_FINISH_MS,
+  STARTUP_JUMP_DELAY_MS,
+  STARTUP_JUMP_MS,
+  STARTUP_REVEAL_MS,
+} from "./startup-motion";
 
 // Sent in the server-rendered head so startup does not depend on the app stylesheet.
 export const startupStyles = `
@@ -21,12 +27,71 @@ export const startupStyles = `
     font: 14px/1.5 system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
     text-align: center;
   }
-  .aura-startup-loading { display: flex; flex-direction: column; align-items: center; }
-  .aura-startup-overlay { position: fixed; inset: 0; z-index: 100; overflow: hidden; }
+  .aura-startup-loading { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; }
+  .aura-startup-overlay { position: fixed; inset: 0; z-index: 100; isolation: isolate; overflow: hidden; background: transparent; }
+  .aura-startup-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background: radial-gradient(ellipse at 50% 45%, #fcfdff, #f3f6fa 60%);
+    pointer-events: none;
+  }
+  .aura-startup-iris-depth, .aura-startup-iris-rim {
+    position: absolute;
+    z-index: 1;
+    left: var(--startup-iris-x, 50%);
+    top: var(--startup-iris-y, 50%);
+    width: var(--startup-iris-size, 150vmax);
+    height: var(--startup-iris-size, 150vmax);
+    box-sizing: border-box;
+    border-radius: 50%;
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(var(--startup-iris-scale, .001));
+    pointer-events: none;
+  }
+  .aura-startup-iris-depth {
+    box-shadow:
+      inset 0 18px 30px rgba(24, 53, 80, .25),
+      inset 0 -10px 20px rgba(255, 255, 255, .68),
+      0 14px 32px rgba(26, 59, 85, .2);
+  }
+  .aura-startup-iris-rim {
+    border: 2px solid rgba(255, 255, 255, .95);
+    box-shadow:
+      0 -2px 8px rgba(255, 255, 255, .92),
+      0 0 24px rgba(112, 193, 227, .35),
+      inset 0 0 20px rgba(255, 255, 255, .65),
+      inset 0 0 3px rgba(77, 169, 211, .5);
+  }
+  .aura-startup-iris-echo {
+    border: 1px solid rgba(148, 210, 222, .5);
+    box-shadow: 0 0 18px rgba(129, 196, 184, .16);
+  }
   .aura-startup-logo { display: block; width: 140px; height: auto; margin-bottom: 42px; }
   .aura-startup-spinner { position: relative; isolation: isolate; width: 128px; height: 128px; margin-bottom: 32px; }
   .aura-startup p { margin: 0; font: inherit; color: #47657b; }
-  .aura-startup-mascot { position: relative; z-index: 1; }
+  .aura-startup-mascot { position: relative; z-index: 1; transform-origin: 50% 85%; transform-style: preserve-3d; }
+  .aura-startup-mascot::before {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    border-radius: 24%;
+    background: linear-gradient(145deg, #e8f4fc, #abc8da);
+    box-shadow: 0 8px 18px rgba(30, 72, 102, .14);
+    transform: translateZ(-8px);
+  }
+  .aura-startup-shadow {
+    position: absolute;
+    z-index: 0;
+    left: 12%;
+    bottom: -22px;
+    width: 76%;
+    height: 24px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse, rgba(27, 65, 92, .3), rgba(47, 94, 126, .1) 42%, transparent 72%);
+    opacity: 0;
+    pointer-events: none;
+  }
   .aura-startup-status { display: grid; }
   .aura-startup-status > p { grid-area: 1 / 1; }
   .aura-startup-ready-label { opacity: 0; }
@@ -34,7 +99,7 @@ export const startupStyles = `
     position: absolute;
     inset: -8px;
     border: 1px solid rgba(77, 169, 211, .5);
-    border-radius: 32%;
+    border-radius: 50%;
     background: radial-gradient(circle, transparent 48%, rgba(153, 221, 242, .2) 100%);
     box-shadow: 0 0 24px rgba(101, 192, 227, .15), inset 0 0 16px rgba(255, 255, 255, .8);
     opacity: 0;
@@ -59,71 +124,95 @@ export const startupStyles = `
     opacity: 0;
   }
   .aura-startup-spark-orbit:nth-child(even) .aura-startup-spark { background: #7abfae; }
-  .aura-startup-success {
-    position: absolute;
-    z-index: 3;
-    right: -10px;
-    bottom: -8px;
-    display: grid;
-    place-items: center;
-    box-sizing: border-box;
-    width: 38px;
-    height: 38px;
-    border: 3px solid #f8fbfd;
-    border-radius: 50%;
-    background: #277b70;
-    box-shadow: 0 4px 14px rgba(39, 123, 112, .2);
-    color: #fff;
-    opacity: 0;
-    pointer-events: none;
-  }
   .aura-startup-overlay[data-state="ready"] {
+    pointer-events: none;
     animation: aura-startup-dismiss ${STARTUP_FADE_MS}ms var(--ease-out, cubic-bezier(.23,1,.32,1)) ${STARTUP_FINISH_MS - STARTUP_FADE_MS}ms both;
   }
+  .aura-startup-overlay[data-state="ready"] .aura-startup-backdrop {
+    animation: aura-startup-dismiss ${STARTUP_REVEAL_MS}ms var(--ease-out, cubic-bezier(.23,1,.32,1)) both;
+  }
+  @supports (clip-path: path(evenodd, "M 0 0 H 1 V 1 H 0 Z")) {
+    .aura-startup-overlay[data-state="ready"] .aura-startup-backdrop {
+      animation: aura-startup-iris ${STARTUP_REVEAL_MS}ms var(--ease-in-out, cubic-bezier(.77,0,.175,1)) both;
+    }
+    .aura-startup-overlay[data-state="ready"] :is(.aura-startup-iris-depth, .aura-startup-iris-rim) {
+      animation: aura-startup-iris-rim ${STARTUP_REVEAL_MS}ms var(--ease-in-out, cubic-bezier(.77,0,.175,1)) both;
+    }
+    .aura-startup-overlay[data-state="ready"] .aura-startup-iris-echo { animation-delay: 60ms; }
+  }
+  .aura-startup-overlay[data-state="ready"] .aura-startup-logo {
+    animation: aura-startup-label-out 200ms var(--ease-out, cubic-bezier(.23,1,.32,1)) both;
+  }
   .aura-startup-overlay[data-state="ready"] .aura-startup-mascot {
-    animation: aura-startup-settle 360ms var(--ease-out, cubic-bezier(.23,1,.32,1)) both;
+    animation: aura-startup-jump ${STARTUP_JUMP_MS}ms var(--ease-out, cubic-bezier(.23,1,.32,1)) ${STARTUP_JUMP_DELAY_MS}ms both;
+  }
+  .aura-startup-overlay[data-state="ready"] .aura-startup-shadow {
+    animation: aura-startup-shadow ${STARTUP_FINISH_MS}ms var(--ease-out, cubic-bezier(.23,1,.32,1)) both;
   }
   .aura-startup-overlay[data-state="ready"] .aura-startup-ripple {
     animation: aura-startup-ripple 480ms var(--ease-out, cubic-bezier(.23,1,.32,1)) both;
   }
   .aura-startup-overlay[data-state="ready"] .aura-startup-ripple-echo { animation-delay: 60ms; }
   .aura-startup-overlay[data-state="ready"] .aura-startup-spark {
-    animation: aura-startup-spark 400ms var(--ease-out, cubic-bezier(.23,1,.32,1)) 40ms both;
+    animation: aura-startup-spark 300ms var(--ease-out, cubic-bezier(.23,1,.32,1)) ${STARTUP_JUMP_DELAY_MS + 180}ms both;
   }
-  .aura-startup-overlay[data-state="ready"] .aura-startup-spark-orbit:nth-child(even) .aura-startup-spark { animation-delay: 80ms; }
-  .aura-startup-overlay[data-state="ready"] .aura-startup-success {
-    animation: aura-startup-badge 240ms var(--ease-out, cubic-bezier(.23,1,.32,1)) 60ms both;
-  }
+  .aura-startup-overlay[data-state="ready"] .aura-startup-spark-orbit:nth-child(even) .aura-startup-spark { animation-delay: ${STARTUP_JUMP_DELAY_MS + 220}ms; }
   .aura-startup-overlay[data-state="ready"] .aura-startup-pending-label {
     animation: aura-startup-label-out 140ms var(--ease-out, cubic-bezier(.23,1,.32,1)) both;
   }
   .aura-startup-overlay[data-state="ready"] .aura-startup-ready-label {
     animation: aura-startup-label-in 200ms var(--ease-out, cubic-bezier(.23,1,.32,1)) 80ms both;
   }
-  .aura-startup-overlay[data-state="ready"] :is(.unlock-shine-light, .widget-unlock-aura, .widget-unlock-light-sweep) { animation-play-state: paused; }
-  .aura-startup-overlay[data-state="ready"] :is(.unlock-shine-border, .unlock-shine-projection, .widget-unlock-light-sweep) {
+  .aura-startup-overlay[data-state="ready"] .aura-startup-status {
+    animation: aura-startup-label-out 180ms var(--ease-out, cubic-bezier(.23,1,.32,1)) 200ms both;
+  }
+  .aura-startup-overlay[data-state="ready"] :is(.unlock-shine-light, .widget-unlock-aura) { animation-play-state: paused; }
+  .aura-startup-overlay[data-state="ready"] :is(.unlock-shine-border, .unlock-shine-projection) {
     opacity: 0;
     transition: opacity 180ms var(--ease-out, cubic-bezier(.23,1,.32,1));
   }
+  .aura-startup-overlay[data-state="ready"] .widget-unlock-light-sweep {
+    animation: aura-startup-glint ${STARTUP_JUMP_MS}ms var(--ease-out, cubic-bezier(.23,1,.32,1)) ${STARTUP_JUMP_DELAY_MS}ms both;
+  }
   @keyframes aura-startup-dismiss { from { opacity: 1; } to { opacity: 0; } }
-  @keyframes aura-startup-settle {
-    0% { transform: translateY(0) scale(1); }
-    40% { transform: translateY(-6px) scale(1.045); }
-    100% { transform: translateY(0) scale(1); }
+  @keyframes aura-startup-iris {
+    from { clip-path: var(--startup-iris-closed); }
+    to { clip-path: var(--startup-iris-open); }
+  }
+  @keyframes aura-startup-iris-rim {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(var(--startup-iris-scale)); }
+    12% { opacity: .9; }
+    76% { opacity: .65; }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
+  }
+  @keyframes aura-startup-jump {
+    0% { opacity: 1; transform: perspective(700px) translate3d(0, 0, 0) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale3d(1, 1, 1); }
+    22% { opacity: 1; transform: perspective(700px) translate3d(0, 10%, -18px) rotateX(12deg) rotateY(-8deg) rotateZ(-5deg) scale3d(1.08, .86, 1); }
+    56% { opacity: 1; transform: perspective(700px) translate3d(6%, -88%, 110px) rotateX(-14deg) rotateY(20deg) rotateZ(9deg) scale3d(.97, 1.05, 1); }
+    74% { opacity: 1; transform: perspective(700px) translate3d(10%, -112%, 48px) rotateX(-8deg) rotateY(-14deg) rotateZ(5deg) scale3d(.97, .97, 1); }
+    100% { opacity: 0; transform: perspective(700px) translate3d(16%, -144%, -200px) rotateX(22deg) rotateY(-32deg) rotateZ(-9deg) scale3d(.72, .72, 1); }
+  }
+  @keyframes aura-startup-shadow {
+    0% { opacity: 0; transform: scale(1); }
+    18%, 52% { opacity: .65; transform: scale(1); }
+    64% { opacity: .4; transform: scale(1.08, .85); }
+    80% { opacity: .16; transform: translateX(6%) scale(.65); }
+    100% { opacity: 0; transform: translateX(10%) scale(.4); }
+  }
+  @keyframes aura-startup-glint {
+    0%, 22% { opacity: 0; transform: translateX(-80%); }
+    48% { opacity: .6; }
+    78%, 100% { opacity: 0; transform: translateX(80%); }
   }
   @keyframes aura-startup-ripple {
     0% { opacity: 0; transform: scale(.96); }
     18% { opacity: .85; }
-    100% { opacity: 0; transform: scale(1.65); }
+    100% { opacity: 0; transform: scale(2.1); }
   }
   @keyframes aura-startup-spark {
     0% { opacity: 0; transform: translateY(-62px) rotate(0deg) scale(.9); }
     22% { opacity: .9; }
     100% { opacity: 0; transform: translateY(-112px) rotate(65deg) scale(.65); }
-  }
-  @keyframes aura-startup-badge {
-    from { opacity: 0; transform: translateY(6px) scale(.9); }
-    to { opacity: 1; transform: translateY(0) scale(1); }
   }
   @keyframes aura-startup-label-out {
     from { opacity: 1; transform: translateY(0); }
@@ -136,12 +225,12 @@ export const startupStyles = `
   ${widgetUnlockStyles}
   @media (prefers-reduced-motion: reduce) {
     .aura-startup-overlay[data-state="ready"] { animation-duration: ${STARTUP_FADE_MS}ms; animation-delay: 0ms; }
-    .aura-startup-overlay[data-state="ready"] :is(.aura-startup-mascot, .aura-startup-ripple, .aura-startup-spark, .aura-startup-success, .aura-startup-pending-label, .aura-startup-ready-label) { animation: none; }
+    .aura-startup-overlay[data-state="ready"] :is(.aura-startup-backdrop, .aura-startup-iris-depth, .aura-startup-iris-rim, .aura-startup-logo, .aura-startup-mascot, .aura-startup-shadow, .aura-startup-ripple, .aura-startup-spark, .aura-startup-status, .aura-startup-pending-label, .aura-startup-ready-label, .widget-unlock-light-sweep) { animation: none; }
     .aura-startup-overlay[data-state="ready"] .aura-startup-pending-label { opacity: 0; }
-    .aura-startup-overlay[data-state="ready"] :is(.aura-startup-ready-label, .aura-startup-success) { opacity: 1; }
+    .aura-startup-overlay[data-state="ready"] .aura-startup-ready-label { opacity: 1; }
+    .aura-startup-mascot::before { display: none; }
   }
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-    .aura-startup-ripple, .aura-startup-sparks { display: none; }
-    .aura-startup-success { box-shadow: none; }
+    .aura-startup-iris-depth, .aura-startup-iris-rim, .aura-startup-shadow, .aura-startup-ripple, .aura-startup-sparks, .aura-startup-mascot::before { display: none; }
   }
 `;
