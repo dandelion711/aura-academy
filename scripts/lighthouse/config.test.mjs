@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import test from "node:test";
 import { createRequire } from "node:module";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -48,16 +48,24 @@ test("each portal role has isolated reports, preserved login, and no SEO asserti
   }
 });
 
-test("missing credentials fail before deployment polling and leave useful diagnostics", () => {
+test("missing credentials fail early and keep diagnostics out of the workflow summary", () => {
   const directory = mkdtempSync(join(tmpdir(), "aura-lhci-preflight-"));
   try {
+    const workflowSummary = join(directory, "workflow-summary.md");
+    const testSummary = join(directory, "test-summary.md");
+    const existingSummary = "Existing workflow summary\n";
+    writeFileSync(workflowSummary, existingSummary);
+    // Simulate the inherited Actions file without touching the runner's actual summary.
+    const workflowEnvironment = { ...process.env, GITHUB_STEP_SUMMARY: workflowSummary };
     const result = spawnSync(
       process.execPath,
       [fileURLToPath(new URL("./run.mjs", import.meta.url))],
       {
         cwd: directory,
         env: {
-          ...process.env,
+          ...workflowEnvironment,
+          // This intentionally failing audit owns only its temporary diagnostic output.
+          GITHUB_STEP_SUMMARY: testSummary,
           LHCI_PROFILE: "student",
           LHCI_DEVICE: "desktop",
           LHCI_EMAIL: "",
@@ -70,6 +78,8 @@ test("missing credentials fail before deployment polling and leave useful diagno
     assert.equal(result.status, 1);
     assert.match(result.stderr, /LHCI_STUDENT_EMAIL/);
     assert.match(result.stderr, /not-started/);
+    assert.match(readFileSync(testSummary, "utf8"), /Missing student audit credentials/);
+    assert.equal(readFileSync(workflowSummary, "utf8"), existingSummary);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
