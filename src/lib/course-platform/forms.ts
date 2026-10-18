@@ -4,6 +4,7 @@ export type Field = {
   type?:
     | "participation"
     | "language"
+    | "currency"
     | "students"
     | "courses"
     | "allocations"
@@ -69,7 +70,7 @@ export function validateChangeFields(
 const date: Field = { key: "from", label: "Effective from", type: "date" };
 const until: Field = { key: "until", label: "Last included date", type: "date", optional: true };
 const amount: Field = { key: "amount", label: "Amount", type: "number" };
-const currency: Field = { key: "currency", label: "Currency", value: "AED" };
+const currency: Field = { key: "currency", label: "Currency", type: "currency", value: "AED" };
 const student: Field = { key: "studentId", label: "Student", type: "student" };
 const subject: Field = { key: "subjectId", label: "Subject", type: "subject" };
 const session: Field = { key: "id", label: "Lesson", type: "session" };
@@ -337,7 +338,7 @@ export const operations: Operation[] = [
     type: "tuition.set",
     label: "Set cohort tuition or an override",
     group: "Pricing",
-    help: "Set the full cohort price, then select a student and enter their discounted price. Blank student prices use the full price; explicit zero means free tuition.",
+    help: "With no student selected, an entered discounted price applies to all students in this cohort and replaces individual prices for the selected dates and subjects. Select a student to change only their price. Leave the discount blank to change only the full price and keep individual prices. Enter 0 for free tuition. Agreed charges keep their prices.",
     fields: [
       { ...student, optional: true },
       { ...subject, optional: true },

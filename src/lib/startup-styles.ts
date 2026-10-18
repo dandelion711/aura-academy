@@ -228,10 +228,10 @@ export const startupStyles = `
     100% { transform: perspective(700px) translate3d(4%, -96%, 58px) rotateX(-4deg) rotateY(4deg) rotateZ(2deg) scale3d(1, 1, 1); }
   }
   @keyframes aura-startup-vanish {
-    0%, 69% { opacity: 1; clip-path: inset(0 0 0 0 round 24%); transform: scale(1); }
-    78% { opacity: 1; clip-path: inset(43% 0 43% 0 round 999px); transform: scale(1.04); }
-    85% { opacity: 1; clip-path: inset(46% 40% 46% 40% round 999px); transform: scale(.98); }
-    92%, 100% { opacity: 0; clip-path: inset(48% 48% 48% 48% round 999px); transform: scale(.92); }
+    0%, 69% { opacity: 1; clip-path: circle(72% at 50% 50%); transform: scale(1); }
+    78% { opacity: 1; clip-path: circle(35% at 50% 50%); transform: scale(1.04); }
+    85% { opacity: 1; clip-path: circle(10% at 50% 50%); transform: scale(.98); }
+    92%, 100% { opacity: 0; clip-path: circle(0% at 50% 50%); transform: scale(.92); }
   }
   @keyframes aura-startup-flash {
     0%, 72% { opacity: 0; transform: scale(.72); }

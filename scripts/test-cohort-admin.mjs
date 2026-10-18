@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { emptyState, addDays, localTime } from "../src/lib/course-platform/domain.ts";
+import { operations } from "../src/lib/course-platform/forms.ts";
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.AURA_PLAYWRIGHT_PATH || "playwright");
 const backend = readFileSync(".env.local", "utf8").match(
@@ -504,6 +505,48 @@ try {
   assert.ok((await recurringSchedule.innerText()).includes("17:00"));
   assert.ok((await recurringSchedule.innerText()).includes("60 min"));
   await page.screenshot({ path: `${output}/timetables-desktop.png`, fullPage: true });
+  // Every financial action uses the same country/name/code autocomplete as cohort setup.
+  await timetables.getByRole("button", { name: "Edit timetable", exact: true }).click();
+  const currencyEditor = page.getByRole("dialog");
+  const currencyActions = operations.filter(
+    (op) => op.type !== "receipt.record" && op.fields.some((field) => field.key === "currency"),
+  );
+  for (const action of currencyActions) {
+    await currencyEditor.getByRole("combobox", { name: /Make a change/ }).selectOption(action.type);
+    const picker = currencyEditor.getByRole("button", { name: "Currency", exact: true });
+    await picker.click();
+    const search = page.getByLabel("Search currencies", { exact: true });
+    await search.fill("Japan");
+    await page.getByRole("option").filter({ hasText: "JPY" }).click();
+    await search.waitFor({ state: "hidden" });
+    assert.match(await picker.innerText(), /JPY/, `${action.type} stores the selected currency`);
+    await picker.click();
+    await page.getByLabel("Search currencies", { exact: true }).fill("Swiss Franc");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await search.waitFor({ state: "hidden" });
+    assert.match(await picker.innerText(), /CHF/);
+    await picker.click();
+    await page.getByLabel("Search currencies", { exact: true }).fill("CNY");
+    await page.keyboard.press("Escape");
+    assert.match(await picker.innerText(), /CHF/, "Searching without selecting preserves currency");
+    await page.waitForFunction(
+      (element) => element === document.activeElement,
+      await picker.elementHandle(),
+    );
+  }
+  await currencyEditor.getByRole("combobox", { name: /Make a change/ }).selectOption("tuition.set");
+  await currencyEditor.getByRole("button", { name: "Student", exact: true }).click();
+  await page.getByLabel("Search student", { exact: true }).fill("Student 2999");
+  await page.getByRole("button", { name: /^Student 2999 ·/ }).click();
+  const inheritedCurrency = currencyEditor.getByRole("button", { name: "Currency", exact: true });
+  assert.equal(await inheritedCurrency.isDisabled(), true);
+  assert.match(
+    await inheritedCurrency.innerText(),
+    /CNY/,
+    "Student overrides inherit cohort currency",
+  );
+  await currencyEditor.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   const timetableEdit = timetables.getByRole("button", { name: "Edit timetable", exact: true });
   await timetableEdit.scrollIntoViewIfNeeded();

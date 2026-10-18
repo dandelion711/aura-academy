@@ -2552,6 +2552,128 @@ test("student prices reject percentage inputs, excess prices and currency/model 
   assert.deepEqual(s, before);
 });
 
+test("cohort discounts replace legacy personal prices and include inheriting and future students", () => {
+  let s = fixture();
+  s.terms.push({
+    ...s.terms[0],
+    id: "legacy",
+    studentId: "student",
+    amount: 8000,
+    percentOff: 1250,
+  });
+  s = run(s, "enrollment.set", { studentId: "inheriting", from: "2026-09-07" });
+  s = tuition(s, { from: "2026-09-14", amount: 9000, discountedAmount: 8000 });
+  for (const studentId of ["student", "inheriting"]) {
+    const charges = s.obligations.filter((o) => o.active && o.studentId === studentId);
+    assert.equal(
+      charges.find((o) => o.date === "2026-09-07")?.amount,
+      studentId === "student" ? 7000 : 10000,
+    );
+    assert.ok(charges.filter((o) => o.date >= "2026-09-14").every((o) => o.amount === 8000));
+  }
+  s = run(s, "enrollment.set", { studentId: "new", from: "2026-09-21" });
+  assert.ok(
+    s.obligations.filter((o) => o.active && o.studentId === "new").every((o) => o.amount === 8000),
+  );
+});
+
+test("a bounded subject discount preserves other subjects, other cohorts and later personal prices", () => {
+  let s = fixture();
+  s = run(s, "plan.set", {
+    series: "english",
+    subjectId: "english",
+    from: "2026-09-07",
+    days: [2],
+    time: "12:00",
+    minutes: 60,
+    teachers: ["teacher"],
+  });
+  s = tuition(s, { from: "2026-09-07", studentId: "student", discountedAmount: 7000 });
+  s.courses.push({ ...s.courses[0], id: "other", name: "Other cohort" });
+  s.plans.push({ ...s.plans[0], id: "other-plan", series: "other-plan", courseId: "other" });
+  s.enrollments.push({ ...s.enrollments[0], id: "other-enrollment", courseId: "other" });
+  s.terms.push({ ...s.terms[0], id: "other-tuition", courseId: "other" });
+  s = run(s, "renew");
+  const otherBefore = s.obligations.filter((o) => o.courseId === "other");
+  s = tuition(s, {
+    from: "2026-09-14",
+    until: "2026-09-21",
+    subjectId: "math",
+    amount: 9000,
+    discountedAmount: 8000,
+  });
+  const charges = s.obligations.filter((o) => o.active && o.courseId === "c");
+  assert.equal(charges.find((o) => o.date === "2026-09-14")?.amount, 8000);
+  assert.ok(charges.filter((o) => o.date !== "2026-09-14").every((o) => o.amount === 7000));
+  assert.deepEqual(
+    s.obligations.filter((o) => o.courseId === "other"),
+    otherBefore,
+  );
+});
+
+test("whole-cohort discounts replace subject overrides but preserve funded purchases", () => {
+  let s = fixture();
+  s = tuition(s, {
+    from: "2026-09-07",
+    studentId: "student",
+    subjectId: "math",
+    discountedAmount: 7000,
+  });
+  s = pay(s, 7000);
+  const funded = structuredClone(s.obligations.find((o) => o.active && o.committed)!);
+  s = tuition(s, { from: "2026-09-07", amount: 9000, discountedAmount: 8000 });
+  assert.deepEqual(
+    s.obligations.find((o) => o.id === funded.id),
+    funded,
+  );
+  assert.ok(s.obligations.filter((o) => o.active && !o.committed).every((o) => o.amount === 8000));
+});
+
+test("cohort discounts validate amounts, allow free tuition and preserve overrides when omitted", () => {
+  let s = fixture();
+  s = tuition(s, { from: "2026-09-07", studentId: "student", discountedAmount: 7000 });
+  for (const discountedAmount of [-1, 9001, 8999.5, NaN])
+    assert.throws(() => tuition(s, { amount: 9000, discountedAmount }));
+  s = tuition(s, { from: "2026-09-07", amount: 9000 });
+  assert.ok(s.obligations.filter((o) => o.active).every((o) => o.amount === 7000));
+  s = tuition(s, { from: "2026-09-14", amount: 9000, discountedAmount: 0 });
+  assert.ok(
+    s.obligations.filter((o) => o.active && o.date >= "2026-09-14").every((o) => o.amount === 0),
+  );
+});
+
+test("cohort discounted unit prices work with every purchase model", () => {
+  for (const basis of ["lesson", "hour", "course", "package", "month"] as const) {
+    let s = fixture();
+    s.obligations = [];
+    s.terms[0].basis = basis;
+    s.terms[0].units = basis === "package" ? 2 : 1;
+    s = tuition(s, {
+      from: "2026-09-07",
+      amount: 9000,
+      discountedAmount: 8000,
+      basis,
+      units: s.terms[0].units,
+    });
+    const charges = s.obligations.filter((o) => o.active);
+    assert.ok(charges.length > 0, basis);
+    assert.ok(
+      charges.every((o) => o.amount === 8000),
+      basis,
+    );
+  }
+});
+
+test("cohort discounts cannot silently convert a personal purchase model", () => {
+  let s = fixture();
+  s.obligations = [];
+  s.terms.push({ ...s.terms[0], id: "hourly-student", studentId: "student", basis: "hour" });
+  s = run(s, "renew");
+  const before = structuredClone(s);
+  assert.throws(() => tuition(s, { amount: 9000, discountedAmount: 8000 }), /explicit conversion/);
+  assert.deepEqual(s, before);
+});
+
 test("hourly student charges use the exact unit price before duration proration", async () => {
   const { tuitionDiscount } = await import("./domain.ts");
   let s = fixture();

@@ -340,7 +340,7 @@ export const actionHelp: Record<string, ActionHelp> = {
       amount:
         "Full cohort price for one selected purchase unit. Enter 5 for €5 per lesson, 20 for €20 per hour, or 100 for a €100 package/month/course purchase. Explicit 0 is free tuition; a missing price is not the same as free.",
       discountedAmount:
-        "The exact price this student pays per purchase unit, from zero to the full cohort price. Leave blank to use the full price. The discount percentage is calculated automatically and rounded to the nearest whole number; it cannot be entered.",
+        "The exact discounted price per purchase unit, from zero to the full cohort price. With no student selected, applies to every student in this cohort and replaces individual prices within the selected dates and subject scope. With a student selected, applies only to that student. Blank: change the full cohort price while keeping individual agreements, or use the full price for a selected student. Enter 0 for free tuition. The discount percentage is calculated automatically and rounded to the nearest whole number.",
     },
     notes: [
       "Priority: student + subject override, then student override, then subject override, then cohort default. Effective dates select the applicable version. Funded, started, delivered or invoiced purchases retain agreed prices. A new monthly rate partway through a started month applies to later periods; adjust the current month explicitly. Changing purchase models requires conversion when obligations already exist.",

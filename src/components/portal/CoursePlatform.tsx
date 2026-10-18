@@ -62,6 +62,7 @@ import {
 import { operations, validateChangeFields, type Field } from "@/lib/course-platform/forms";
 import { browserTimezone, lessonInputs, timedActions } from "@/lib/course-platform/timezones";
 import { TimezoneSelect } from "./TimezoneSelect";
+import { CurrencySelect } from "./CurrencySelect";
 import { CohortSetup } from "./CohortSetup";
 import {
   isHistoricalCorrectionError,
@@ -338,6 +339,8 @@ export function CoursePlatform({
       if (full)
         Object.assign(defaults, {
           amount: full.amount / minor(full.currency),
+          discountedAmount:
+            full.discountedAmount === undefined ? "" : full.discountedAmount / minor(full.currency),
           currency: full.currency,
           basis: full.basis,
           units: full.units,
@@ -490,7 +493,6 @@ export function CoursePlatform({
     validateChangeFields(op, values, reason);
     const data: Record<string, any> = {};
     for (const f of op.fields) {
-      if (f.key === "discountedAmount" && !studentTuition) continue;
       const v = values[f.key];
       if ((v === "" || v === undefined) && f.optional) {
         if (["end", "until", "resourceId", "studentId", "subjectId"].includes(f.key))
@@ -984,7 +986,6 @@ export function CoursePlatform({
                     </a>
                     <div className="grid gap-4 sm:grid-cols-2">
                       {op.fields.map((f) => {
-                        if (f.key === "discountedAmount" && !studentTuition) return null;
                         const choices = options(f),
                           multi = [
                             "teachers",
@@ -999,7 +1000,15 @@ export function CoursePlatform({
                             {f.optional && (
                               <span className="font-normal text-slate-400"> · optional</span>
                             )}
-                            {f.type === "language" ? (
+                            {f.type === "currency" ? (
+                              <CurrencySelect
+                                label={f.label}
+                                className={`${input} mt-1`}
+                                value={values[f.key] ?? ""}
+                                onChange={(currency) => update(f, currency)}
+                                disabled={studentTuition}
+                              />
+                            ) : f.type === "language" ? (
                               <select
                                 aria-label={f.label}
                                 className={input}
@@ -1145,6 +1154,15 @@ export function CoursePlatform({
                                 choices={choices}
                                 multiple={multi}
                                 optional={f.optional}
+                                emptyLabel={
+                                  op.type === "tuition.set"
+                                    ? f.key === "studentId"
+                                      ? "All students in this cohort"
+                                      : f.key === "subjectId"
+                                        ? "All subjects in this cohort"
+                                        : undefined
+                                    : undefined
+                                }
                                 value={values[f.key] || (multi ? [] : "")}
                                 onChange={(value) => update(f, value)}
                               />
@@ -1191,9 +1209,7 @@ export function CoursePlatform({
                                 className={`${input} mt-1`}
                                 type={f.type ?? "text"}
                                 required={!f.optional}
-                                disabled={
-                                  studentTuition && ["currency", "basis", "units"].includes(f.key)
-                                }
+                                disabled={studentTuition && ["basis", "units"].includes(f.key)}
                                 readOnly={studentTuition && f.key === "amount"}
                                 min={
                                   op.type === "tuition.set" &&
@@ -1214,9 +1230,9 @@ export function CoursePlatform({
                         );
                       })}
                     </div>
-                    {studentTuition && (
+                    {op.type === "tuition.set" && (
                       <p className="rounded-xl bg-slate-50 p-3 text-sm">
-                        {fullTuition ? (
+                        {!studentTuition || fullTuition ? (
                           <>
                             Calculated discount:{" "}
                             <output aria-label="Calculated discount">

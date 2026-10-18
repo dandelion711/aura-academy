@@ -93,7 +93,7 @@ export type Tuition = Period &
     subjectId: string | null;
     basis: "lesson" | "hour" | "course" | "package" | "month";
     units: number;
-    /** Exact student price per purchase unit. Legacy discounts remain readable. */
+    /** Exact discounted price per purchase unit. Legacy discounts remain readable. */
     discountedAmount?: number;
     percentOff: number;
     fixedOff: number;
@@ -1974,19 +1974,18 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
       );
       const full = d.studentId ? cohortTuition(s, c.id, d.from, d.subjectId || null) : undefined;
       if (d.discountedAmount !== undefined) {
-        requireValue(
-          d.studentId && full,
-          "Set a full cohort price before setting a discounted student price",
-        );
+        if (d.studentId)
+          requireValue(full, "Set a full cohort price before setting a discounted student price");
         money({ amount: d.discountedAmount, currency: d.currency });
+        if (d.studentId)
+          requireValue(
+            d.currency === full!.currency &&
+              (d.basis ?? "lesson") === full!.basis &&
+              (d.units ?? 1) === full!.units,
+            "Student prices must use the cohort currency and purchase model",
+          );
         requireValue(
-          d.currency === full!.currency &&
-            (d.basis ?? "lesson") === full!.basis &&
-            (d.units ?? 1) === full!.units,
-          "Student prices must use the cohort currency and purchase model",
-        );
-        requireValue(
-          d.discountedAmount <= full!.amount,
+          d.discountedAmount <= (full?.amount ?? d.amount),
           "The discounted price cannot exceed the full cohort price",
         );
       }
@@ -1997,7 +1996,7 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
         subjectId: d.subjectId || null,
         from: d.from,
         until: d.until || null,
-        amount: d.discountedAmount !== undefined ? full!.amount : d.amount,
+        amount: full && d.discountedAmount !== undefined ? full.amount : d.amount,
         ...(d.discountedAmount !== undefined ? { discountedAmount: d.discountedAmount } : {}),
         currency: d.currency,
         basis: d.basis ?? "lesson",
@@ -2054,6 +2053,44 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
           x.courseId === t.courseId && x.studentId === t.studentId && x.subjectId === t.subjectId,
         true,
       );
+      if (!t.studentId && t.discountedAmount !== undefined) {
+        // A cohort-wide discount explicitly replaces personal and subject prices in
+        // this window. Keep their earlier/later versions and committed charges.
+        const scopes = new Map<string, Pick<Tuition, "studentId" | "subjectId">>();
+        for (const old of s.terms) {
+          if (
+            old.retired ||
+            old.courseId !== t.courseId ||
+            !overlaps(old, t) ||
+            (!old.studentId && !old.subjectId) ||
+            (t.subjectId && old.subjectId && old.subjectId !== t.subjectId)
+          )
+            continue;
+          requireValue(
+            old.basis === t.basis ||
+              !s.obligations.some((o) => o.courseId === t.courseId && o.active),
+            "Changing the purchase model requires an explicit conversion of existing obligations",
+          );
+          const scope = { studentId: old.studentId, subjectId: t.subjectId ?? old.subjectId };
+          if (!scope.studentId && scope.subjectId === t.subjectId) continue;
+          scopes.set(JSON.stringify(scope), scope);
+        }
+        for (const scope of scopes.values()) {
+          replacePeriod(
+            s.terms,
+            {
+              ...t,
+              ...scope,
+              id: `${t.id}/student/${scope.studentId ?? "all"}/subject/${scope.subjectId ?? "all"}`,
+            },
+            (old) =>
+              old.courseId === t.courseId &&
+              old.studentId === scope.studentId &&
+              old.subjectId === scope.subjectId,
+            true,
+          );
+        }
+      }
       break;
     }
     case "tuition.remove": {
@@ -2796,7 +2833,7 @@ function validate(s: State) {
     if (t.discountedAmount !== undefined) {
       money({ amount: t.discountedAmount, currency: t.currency });
       requireValue(
-        t.studentId && t.discountedAmount <= t.amount && t.percentOff === 0 && t.fixedOff === 0,
+        t.discountedAmount <= t.amount && t.percentOff === 0 && t.fixedOff === 0,
         "Choose a valid discounted student price",
       );
     }

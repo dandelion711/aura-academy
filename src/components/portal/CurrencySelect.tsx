@@ -23,6 +23,7 @@ export function CurrencySelect({
   label,
   className,
   id,
+  disabled = false,
   "aria-describedby": describedBy,
 }: {
   value: string;
@@ -30,6 +31,7 @@ export function CurrencySelect({
   label: string;
   className?: string;
   id?: string;
+  disabled?: boolean;
   "aria-describedby"?: string;
 }) {
   const { tr, intlLocale } = usePortalI18n();
@@ -45,9 +47,10 @@ export function CurrencySelect({
         <button
           type="button"
           id={id}
+          disabled={disabled}
           aria-label={tr(label)}
           aria-describedby={describedBy}
-          className={`${className ?? ""} flex items-center justify-between gap-2 text-left`}
+          className={`${className ?? ""} flex items-center justify-between gap-2 text-left disabled:cursor-not-allowed disabled:opacity-50`}
         >
           <span className="flex min-w-0 items-center gap-2">
             {selected && <CurrencyIcon code={selected.code} symbol={selected.symbol} />}

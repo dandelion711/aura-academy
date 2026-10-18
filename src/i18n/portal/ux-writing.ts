@@ -1,5 +1,9 @@
 // Complete messages for portal writing and recovery states.
 export const uxWritingRussian = {
+  "All students in this cohort": "Все студенты этой группы",
+  "All subjects in this cohort": "Все предметы этой группы",
+  "With no student selected, an entered discounted price applies to all students in this cohort and replaces individual prices for the selected dates and subjects. Select a student to change only their price. Leave the discount blank to change only the full price and keep individual prices. Enter 0 for free tuition. Agreed charges keep their prices.":
+    "Если студент не выбран, указанная цена со скидкой применяется ко всем студентам этой группы и заменяет индивидуальные цены на выбранные даты и предметы. Выберите студента, чтобы изменить только его цену. Оставьте поле скидки пустым, чтобы изменить только полную цену и сохранить индивидуальные цены. Для бесплатного обучения введите 0. Согласованные начисления сохранят прежнюю цену.",
   "Could not load reports and notification status. Try again.":
     "Не удалось загрузить отчёты и статус уведомлений. Попробуйте ещё раз.",
   "Could not confirm whether this payment was recorded. Retry the same payment to check.":

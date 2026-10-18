@@ -476,7 +476,38 @@ try {
   await page.getByRole("combobox", { name: /^Make a change/ }).selectOption("tuition.set");
   assert.equal(await page.getByLabel("Discount percent", { exact: true }).count(), 0);
   assert.equal(await page.getByLabel("Additional fixed discount", { exact: true }).count(), 0);
-  assert.equal(await page.getByLabel("Discounted student price", { exact: true }).count(), 0);
+  assert.equal(await page.getByLabel("Discounted student price", { exact: true }).count(), 1);
+  assert.match(
+    await page.getByRole("button", { name: "Student", exact: true }).innerText(),
+    /All students in this cohort/,
+  );
+  await page.getByLabel("Discounted student price", { exact: true }).fill("80");
+  assert.equal(await page.getByLabel("Calculated discount", { exact: true }).textContent(), "20%");
+  await page.screenshot({ path: `${output}/cohort-discount-desktop.png`, fullPage: true });
+  const agreedBefore = structuredClone(state.obligations.filter((o) => o.committed));
+  await page.getByRole("button", { name: "Add to draft", exact: true }).click();
+  await page.getByRole("button", { name: "Review combined impact", exact: true }).click();
+  await page.getByRole("heading", { name: "Review before applying", exact: true }).waitFor();
+  const discountWarnings = page.getByRole("checkbox", { name: "I have reviewed these warnings." });
+  if (await discountWarnings.count()) await discountWarnings.check();
+  await page.getByRole("button", { name: "Apply reviewed changes", exact: true }).click();
+  await page.getByRole("status").filter({ hasText: "Changes saved." }).waitFor();
+  assert.ok(
+    state.obligations.filter((o) => o.active && !o.committed).every((o) => o.amount === 8000),
+  );
+  assert.deepEqual(
+    state.obligations.filter((o) => o.committed),
+    agreedBefore,
+  );
+  assert.equal(
+    state.terms.find((t) => !t.studentId && !t.retired && !t.until)?.discountedAmount,
+    8000,
+  );
+  await page.getByRole("button", { name: "Set tuition", exact: true }).first().click();
+  assert.equal(
+    await page.getByLabel("Discounted student price", { exact: true }).inputValue(),
+    "80",
+  );
   await page.getByRole("button", { name: "Student", exact: true }).click();
   await page
     .getByRole("group", { name: "Student choices", exact: true })

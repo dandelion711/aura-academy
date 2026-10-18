@@ -9,7 +9,6 @@ import type { ClassRecord, StudentRecord, TeacherRecord } from "@/lib/portal-dat
 import {
   formatManualPrice,
   formatPriceTotals,
-  parseManualPrice,
   type LessonEarning,
   type StudentBilling,
   type StudentBillingSaveOptions,
@@ -27,6 +26,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { CurrencySelect } from "./CurrencySelect";
+import { currencyDigits } from "@/lib/course-platform/currencies";
 import {
   Select,
   SelectContent,
@@ -70,6 +71,7 @@ function TeacherTermsDialog({
 
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [currencies, setCurrencies] = useState<Record<string, string>>({});
   const teacherCohorts = classes
     .filter((classRecord) => classRecord.teacherIds.includes(teacher.id))
     .map((classRecord) => ({
@@ -88,15 +90,14 @@ function TeacherTermsDialog({
     setSaving(true);
     try {
       const parsedRates = teacherCohorts.map(({ classRecord }) => {
-        const parsed = parseManualPrice(String(form.get(`rate-${classRecord.id}`)));
-        if (!parsed) {
-          throw new Error(
-            tr("Enter {value0} as one amount with its currency, such as AED 50", {
-              value0: classRecord.name,
-            }),
-          );
-        }
-        return [classRecord.id, parsed] as const;
+        return [
+          classRecord.id,
+          {
+            amount: Number(form.get(`rate-${classRecord.id}`)),
+            currency:
+              currencies[classRecord.id] ?? terms.cohortRates[classRecord.id]?.currency ?? "USD",
+          },
+        ] as const;
       });
       await onSave({
         ...terms,
@@ -118,7 +119,13 @@ function TeacherTermsDialog({
     }
   };
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (nextOpen) setCurrencies({});
+        setOpen(nextOpen);
+      }}
+    >
       <DialogTrigger asChild>
         <Button variant="outline" size="sm" className="rounded-full">
           <Pencil className="mr-1 h-3.5 w-3.5" /> {tr("Edit terms")}
@@ -141,10 +148,7 @@ function TeacherTermsDialog({
             {teacherCohorts.length ? (
               <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
                 {teacherCohorts.map(({ classRecord, subjectNames }) => (
-                  <div
-                    key={classRecord.id}
-                    className="grid grid-cols-[1fr_120px] items-center gap-3 rounded-2xl bg-slate-50 p-3"
-                  >
+                  <div key={classRecord.id} className="grid gap-3 rounded-2xl bg-slate-50 p-3">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{classRecord.name}</p>
                       <p className="mt-0.5 text-[10px] text-slate-400">
@@ -156,13 +160,31 @@ function TeacherTermsDialog({
                     <Input
                       name={`rate-${classRecord.id}`}
                       aria-label={tr("{value0} hourly rate", { value0: classRecord.name })}
-                      type="text"
+                      type="number"
                       required
-                      placeholder={tr("AED 50")}
-                      defaultValue={formatManualPrice(
-                        terms.cohortRates[classRecord.id] ?? { amount: 0, currency: "USD" },
-                      )}
+                      min={0}
+                      step={
+                        10 **
+                        -currencyDigits(
+                          currencies[classRecord.id] ??
+                            terms.cohortRates[classRecord.id]?.currency ??
+                            "USD",
+                        )
+                      }
+                      defaultValue={terms.cohortRates[classRecord.id]?.amount ?? 0}
                       className={fieldClass}
+                    />
+                    <CurrencySelect
+                      label={`${tr("Currency")} · ${classRecord.name}`}
+                      value={
+                        currencies[classRecord.id] ??
+                        terms.cohortRates[classRecord.id]?.currency ??
+                        "USD"
+                      }
+                      onChange={(currency) =>
+                        setCurrencies((current) => ({ ...current, [classRecord.id]: currency }))
+                      }
+                      className={`${fieldClass} w-full border px-3 py-2 text-sm`}
                     />
                   </div>
                 ))}
@@ -221,30 +243,21 @@ function StudentBillingDialog({
   const [currencyScope, setCurrencyScope] =
     useState<StudentBillingSaveOptions["currencyScope"]>("future");
   const [lessonCount, setLessonCount] = useState("1");
-  const [defaultPrice, setDefaultPrice] = useState(() =>
-    formatManualPrice({ amount: billing.defaultLessonPrice, currency: billing.currency }),
-  );
+  const [defaultPrice, setDefaultPrice] = useState(() => String(billing.defaultLessonPrice));
   const [discountedPrice, setDiscountedPrice] = useState(() =>
-    formatManualPrice({ amount: billing.discountedLessonPrice, currency: billing.currency }),
+    String(billing.discountedLessonPrice),
   );
-  const parsedDefaultPrice = parseManualPrice(defaultPrice);
-  const parsedDiscountedPrice = parseManualPrice(discountedPrice);
-  const discountPercent = discountFromPrices(
-    parsedDefaultPrice?.amount ?? 0,
-    parsedDiscountedPrice?.amount ?? 0,
-  );
+  const [currency, setCurrency] = useState(billing.currency);
+  const discountPercent = discountFromPrices(Number(defaultPrice), Number(discountedPrice));
 
   useEffect(() => {
     if (!open) return;
     setPendingBilling(null);
     setCurrencyScope("future");
     setLessonCount("1");
-    setDefaultPrice(
-      formatManualPrice({ amount: billing.defaultLessonPrice, currency: billing.currency }),
-    );
-    setDiscountedPrice(
-      formatManualPrice({ amount: billing.discountedLessonPrice, currency: billing.currency }),
-    );
+    setDefaultPrice(String(billing.defaultLessonPrice));
+    setDiscountedPrice(String(billing.discountedLessonPrice));
+    setCurrency(billing.currency);
   }, [billing.currency, billing.defaultLessonPrice, billing.discountedLessonPrice, open]);
 
   const persist = async (nextBilling: StudentBilling, options?: StudentBillingSaveOptions) => {
@@ -262,29 +275,19 @@ function StudentBillingDialog({
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!parsedDefaultPrice || !parsedDiscountedPrice) {
-      toast.error(tr("Enter each price as one amount with its currency, such as AED 33"));
-      return;
-    }
-    if (
-      parsedDefaultPrice.currency.toLowerCase() !== parsedDiscountedPrice.currency.toLowerCase()
-    ) {
-      toast.error(tr("Default and discounted prices must use the same currency label"));
-      return;
-    }
-    if (parsedDefaultPrice.amount <= 0) {
+    if (Number(defaultPrice) <= 0) {
       toast.error(tr("Default lesson price must be greater than zero"));
       return;
     }
-    if (parsedDiscountedPrice.amount > parsedDefaultPrice.amount) {
+    if (Number(discountedPrice) > Number(defaultPrice)) {
       toast.error(tr("The discounted price cannot exceed the default price"));
       return;
     }
     const nextBilling = {
       ...billing,
-      defaultLessonPrice: parsedDefaultPrice.amount,
-      discountedLessonPrice: parsedDiscountedPrice.amount,
-      currency: parsedDefaultPrice.currency,
+      defaultLessonPrice: Number(defaultPrice),
+      discountedLessonPrice: Number(discountedPrice),
+      currency,
       discountPercent,
     };
     if (nextBilling.currency.trim().toLowerCase() !== billing.currency.trim().toLowerCase()) {
@@ -425,9 +428,11 @@ function StudentBillingDialog({
                 <Label>{tr("Default price")}</Label>
                 <Input
                   name="defaultLessonPrice"
-                  type="text"
+                  type="number"
                   required
-                  placeholder={tr("AED 33")}
+                  aria-label={tr("Default price")}
+                  min={0}
+                  step={10 ** -currencyDigits(currency)}
                   value={defaultPrice}
                   onChange={(event) => setDefaultPrice(event.target.value)}
                   className={fieldClass}
@@ -437,14 +442,26 @@ function StudentBillingDialog({
                 <Label>{tr("Discounted price")}</Label>
                 <Input
                   name="discountedLessonPrice"
-                  type="text"
+                  type="number"
                   required
-                  placeholder={tr("AED 28")}
+                  aria-label={tr("Discounted price")}
+                  min={0}
+                  max={defaultPrice}
+                  step={10 ** -currencyDigits(currency)}
                   value={discountedPrice}
                   onChange={(event) => setDiscountedPrice(event.target.value)}
                   className={fieldClass}
                 />
               </div>
+            </div>
+            <div className="space-y-2">
+              <Label>{tr("Currency")}</Label>
+              <CurrencySelect
+                label="Currency"
+                value={currency}
+                onChange={setCurrency}
+                className={`${fieldClass} w-full border px-3 py-2 text-sm`}
+              />
             </div>
             <div className="flex items-center justify-between rounded-2xl bg-slate-50 p-3">
               <span className="text-xs text-slate-500">{tr("Calculated discount")}</span>
