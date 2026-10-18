@@ -31,12 +31,22 @@ function fixture() {
   const sends = [],
     tasks = [];
   const endpoint = "https://web.push.apple.com/test-device";
-  const state = { accepted: true, owner: "account", status: "active", role: "teacher" };
+  const state = {
+    accepted: true,
+    owner: "account",
+    status: "active",
+    role: "teacher",
+    audit: false,
+    claims: 0,
+  };
   const admin = {
     auth: {
       getUser: async (token) =>
         token === "valid-jwt"
-          ? { data: { user: { id: "account" } }, error: null }
+          ? {
+              data: { user: { id: "account", app_metadata: { lighthouse_audit: state.audit } } },
+              error: null,
+            }
           : { data: { user: null }, error: { message: "Invalid" } },
     },
     rpc: async () => ({
@@ -70,7 +80,12 @@ function fixture() {
       return query;
     },
   };
-  const user = { rpc: async () => ({ data: state.accepted, error: null }) };
+  const user = {
+    rpc: async () => {
+      state.claims++;
+      return { data: state.accepted, error: null };
+    },
+  };
   runInNewContext(outputFiles[0].text, {
     URL,
     Request,
@@ -131,6 +146,18 @@ test("test sends require a verified user and a valid push-service endpoint", asy
   assert.equal((await f.request("invalid")).status, 401);
   assert.equal((await f.request("valid-jwt", "https://127.0.0.1/private")).status, 400);
   assert.equal(f.tasks.length, 0);
+});
+test("audit accounts cannot claim or queue test pushes", async () => {
+  for (const role of ["student", "teacher", "admin"]) {
+    const f = fixture();
+    Object.assign(f.state, { role, audit: true });
+    const response = await f.request();
+    assert.equal(response.status, 403);
+    assert.equal((await response.json()).error, "Audit accounts are read-only");
+    assert.equal(f.state.claims, 0);
+    assert.equal(f.tasks.length, 0);
+    assert.equal(f.sends.length, 0);
+  }
 });
 test("device ownership or rate-limit rejection cannot queue a test", async () => {
   const f = fixture();

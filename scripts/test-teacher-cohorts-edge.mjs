@@ -32,6 +32,7 @@ let actor = profiles[0],
   state = emptyState(),
   handler,
   commits = 0;
+let auditAccount = false;
 const query = (table) => {
   const filters = [];
   const builder = {
@@ -74,7 +75,10 @@ const query = (table) => {
 globalThis.__teacherCreateClient = () => ({
   auth: {
     async getUser() {
-      return { data: { user: { id: actor.id } }, error: null };
+      return {
+        data: { user: { id: actor.id, app_metadata: { lighthouse_audit: auditAccount } } },
+        error: null,
+      };
     },
   },
   from: query,
@@ -185,6 +189,32 @@ async function allowed(next) {
   assert.equal(saved.status, 200, JSON.stringify(saved.data));
   return { checked: checked.data, saved: saved.data };
 }
+
+test("audit accounts can read dashboards and preview, but cannot mutate courses", async () => {
+  const before = structuredClone(state);
+  const beforeCommits = commits;
+  auditAccount = true;
+  try {
+    for (actor of [profiles[0], profiles[1], profiles[2]]) {
+      assert.equal((await call({ action: "load" })).status, 200);
+      for (const action of ["apply", "draft", "erase", "future-mutation"]) {
+        const result = await call({ action, lighthouse_audit: false });
+        assert.equal(result.status, 403);
+        assert.equal(result.data.error, "Audit accounts are read-only");
+      }
+    }
+    for (actor of [profiles[0], profiles[1]]) {
+      const commands = buildCohortSetupCommands(draft("audit-preview"), now, T);
+      const result = await call({ action: "preview", commands });
+      assert.equal(result.status, 200, JSON.stringify(result.data));
+      assert.ok(result.data.token);
+    }
+    assert.equal(commits, beforeCommits);
+    assert.deepEqual(state, before);
+  } finally {
+    auditAccount = false;
+  }
+});
 
 test("identical payment commands pass admin and teacher Edge preview, apply, and retry", async () => {
   const baseline = execute(

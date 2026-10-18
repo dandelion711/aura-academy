@@ -17,6 +17,7 @@ let owner = null;
 let updates = 0;
 let deletes = 0;
 let handler;
+let auditAccount = false;
 const profiles = {
   [teacher]: { id: teacher, role: "teacher", status: "active" },
   [admin]: { id: admin, role: "admin", status: "active" },
@@ -56,7 +57,10 @@ globalThis.__accountCreateClient = (_url, key) =>
     ? {
         auth: {
           async getUser() {
-            return { data: { user: { id: caller } }, error: null };
+            return {
+              data: { user: { id: caller, app_metadata: { lighthouse_audit: auditAccount } } },
+              error: null,
+            };
           },
         },
       }
@@ -209,4 +213,29 @@ test("inactive teacher is denied and administrator retains account management", 
   });
   assert.equal(result.status, 201);
   assert.equal(created.password, "admin-secret");
+});
+
+test("audit student, teacher, and admin cannot create, update, or delete accounts", async () => {
+  const before = { created, updates, deletes, owner };
+  auditAccount = true;
+  try {
+    for (caller of [student, teacher, admin]) {
+      for (const action of ["create", "update", "delete"]) {
+        const result = await call({
+          action,
+          userId: student,
+          role: "student",
+          fullName: "Blocked",
+          email: "blocked@example.invalid",
+          password: "valid-password",
+          lighthouse_audit: false,
+        });
+        assert.equal(result.status, 403);
+        assert.equal(result.body.error, "Audit accounts are read-only");
+      }
+    }
+    assert.deepEqual({ created, updates, deletes, owner }, before);
+  } finally {
+    auditAccount = false;
+  }
 });

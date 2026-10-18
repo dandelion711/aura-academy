@@ -65,6 +65,12 @@ Deno.serve(async (request) => {
     if (text.length > 1_000_000)
       return response({ error: "This change is too large. Split it into smaller batches" }, 413);
     const body = JSON.parse(text);
+    // Preserve the normal dashboard and pure previews; reject every mutation before any RPC.
+    if (
+      auth.user.app_metadata?.lighthouse_audit === true &&
+      !["load", "students", "preview"].includes(body.action)
+    )
+      return response({ error: "Audit accounts are read-only" }, 403);
     const { data, error } = await admin.rpc("course_platform_snapshot");
     if (error) throw error;
     const now = new Date().toISOString();

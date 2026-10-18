@@ -67,3 +67,35 @@ test("the visible summary distinguishes trigger and deployed commits and exposes
   assert.ok(markdown.includes(summary.deployment.deployed.commit));
   assert.match(markdown, /Cloudflare build failed/);
 });
+
+test("perfect scores from an unexpected final destination fail the audit", () => {
+  const portal = "https://example.com/portal";
+  for (const finalDisplayedUrl of ["https://example.com/login", "https://other.example/portal"]) {
+    const summary = summarizeReports(
+      [{ ...report(1), requestedUrl: portal, finalDisplayedUrl }],
+      [portal],
+      1,
+    );
+    assert.ok(summary.issues.some((issue) => issue.includes("refusing login-page scores")));
+  }
+});
+
+test("private portal reports have no missing SEO scores or misleading SEO warnings", () => {
+  const portal = "https://example.com/portal";
+  const privateCategories = categories.filter((category) => category !== "seo");
+  const run = { ...report(1), requestedUrl: portal, finalDisplayedUrl: portal };
+  delete run.categories.seo;
+  const summary = summarizeReports([run], [portal], 1, privateCategories);
+  assert.deepEqual(summary.issues, []);
+  assert.deepEqual(summary.pages[0].warnings, []);
+  const markdown = summaryMarkdown({
+    ...summary,
+    profile: "teacher",
+    categories: privateCategories,
+    device: "desktop",
+    deployment: { status: "matched" },
+  });
+  assert.match(markdown, /teacher \/ desktop/);
+  assert.doesNotMatch(markdown, /\| SEO \|/);
+  assert.match(markdown, /SEO is omitted/);
+});

@@ -10,17 +10,42 @@ import {
 import { createRequire } from "node:module";
 import { basename, join } from "node:path";
 import { cloudflareBuildFailure, readDeployment, waitForDeployment } from "./deployment.mjs";
-import { categories, summarizeReports, summaryMarkdown } from "./summary.mjs";
+import { summarizeReports, summaryMarkdown } from "./summary.mjs";
 
 const require = createRequire(import.meta.url);
 const config = require("../../lighthouserc.cjs").ci;
 const device = process.env.LHCI_DEVICE || "mobile";
+const profile = process.env.LHCI_PROFILE || "public";
+const categories = config.collect.settings.onlyCategories;
 const baseUrl = new URL(config.collect.url[0]).origin;
 const outputDir = config.upload.outputDir;
 const expectedCommit = process.env.EXPECTED_DEPLOYMENT_COMMIT || null;
-// Each invocation owns one device's generated reports. Leave the other device intact.
+// Each invocation owns one profile/device's reports.
 rmSync(outputDir, { recursive: true, force: true });
 mkdirSync(outputDir, { recursive: true });
+
+if (profile !== "public") {
+  try {
+    require("./auth.cjs").credentials();
+  } catch (error) {
+    const summary = {
+      device,
+      profile,
+      categories,
+      baseUrl,
+      deployment: { status: "not-started" },
+      pages: [],
+      issues: [error.message],
+      finishedAt: new Date().toISOString(),
+    };
+    const markdown = summaryMarkdown(summary);
+    writeFileSync(join(outputDir, "summary.json"), JSON.stringify(summary, null, 2));
+    writeFileSync(join(outputDir, "summary.md"), markdown);
+    if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown);
+    console.error(markdown);
+    process.exit(1);
+  }
+}
 
 const deployment = await waitForDeployment({
   baseUrl,
@@ -64,6 +89,7 @@ const { pages, issues } = summarizeReports(
   reports,
   config.collect.url,
   config.collect.numberOfRuns,
+  categories,
 );
 if (collectStatus !== 0) issues.push("Lighthouse collection failed. See collect.log.");
 if (uploadStatus !== 0) issues.push("Lighthouse report export failed. See upload.log.");
@@ -84,6 +110,8 @@ try {
 }
 const summary = {
   device,
+  profile,
+  categories,
   baseUrl,
   triggerCommit: process.env.GITHUB_SHA || null,
   triggerRef: process.env.GITHUB_REF || null,
@@ -105,10 +133,11 @@ writeFileSync(join(outputDir, "summary.json"), JSON.stringify(summary, null, 2))
 const markdown = summaryMarkdown(summary);
 writeFileSync(join(outputDir, "summary.md"), markdown);
 const csv = [
-  ["URL", "Final URLs", "Device", ...categories, "Runs", "Deployed commit"],
+  ["URL", "Final URLs", "Profile", "Device", ...categories, "Runs", "Deployed commit"],
   ...pages.map((page) => [
     page.url,
     page.finalUrls.join(" "),
+    profile,
     device,
     ...categories.map((category) => page.scores[category] ?? ""),
     page.runs,

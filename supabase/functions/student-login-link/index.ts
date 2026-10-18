@@ -25,6 +25,9 @@ Deno.serve(
     authenticate: async (authorization) => {
       if (!/^Bearer\s+\S+$/i.test(authorization)) return null;
       const { data, error } = await admin.auth.getUser(authorization.replace(/^Bearer\s+/i, ""));
+      // This callback is used only for creation/revocation, not inspection or sign-in.
+      if (!error && data.user?.app_metadata?.lighthouse_audit === true)
+        throw new LinkFailure("audit_read_only", 403);
       return error ? null : (data.user?.id ?? null);
     },
     issue: (actor, student, hash) =>

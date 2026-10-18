@@ -10,15 +10,27 @@ permissions:
 
 jobs:
   lighthouse:
-    name: Lighthouse (${{ matrix.device }})
+    name: Lighthouse (${{ matrix.profile.name }}, ${{ matrix.device }})
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         device: [mobile, desktop]
+        profile:
+          - name: public
+          - name: student
+            emailSecret: LHCI_STUDENT_EMAIL
+            passwordSecret: LHCI_STUDENT_PASSWORD
+          - name: teacher
+            emailSecret: LHCI_TEACHER_EMAIL
+            passwordSecret: LHCI_TEACHER_PASSWORD
+          - name: admin
+            emailSecret: LHCI_ADMIN_EMAIL
+            passwordSecret: LHCI_ADMIN_PASSWORD
     env:
       LHCI_DEVICE: ${{ matrix.device }}
+      LHCI_PROFILE: ${{ matrix.profile.name }}
       LIGHTHOUSE_BASE_URL: https://aura-academy.uk
       # Main pushes must be live before collection. Other refs/manual runs audit current production.
       EXPECTED_DEPLOYMENT_COMMIT: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.sha || '' }}
@@ -36,17 +48,25 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Verify Lighthouse report handling
         run: npm run test:lighthouse
+      - name: Verify audit account restrictions
+        if: matrix.profile.name == 'public' && matrix.device == 'desktop'
+        run: npm run test:lighthouse:read-only
       - name: Locate Chrome
         run: echo "CHROME_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - name: Verify authenticated browser collection
+        if: matrix.profile.name == 'public' && matrix.device == 'desktop'
+        run: npm run test:lighthouse:browser
       - name: Audit the live Cloudflare site
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          LHCI_EMAIL: ${{ secrets[matrix.profile.emailSecret || 'LHCI_UNUSED'] }}
+          LHCI_PASSWORD: ${{ secrets[matrix.profile.passwordSecret || 'LHCI_UNUSED'] }}
         run: npm run lighthouse
       - name: Save Lighthouse reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: lighthouse-${{ matrix.device }}-${{ github.sha }}-${{ github.run_attempt }}
-          path: lighthouse-reports/${{ matrix.device }}/
+          name: lighthouse-${{ matrix.profile.name }}-${{ matrix.device }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: lighthouse-reports/${{ matrix.profile.name }}/${{ matrix.device }}/
           if-no-files-found: error
           retention-days: 90

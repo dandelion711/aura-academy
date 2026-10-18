@@ -1,7 +1,7 @@
 export const categories = ["performance", "accessibility", "best-practices", "seo"];
 export const thresholds = { performance: 90, accessibility: 95, "best-practices": 95, seo: 90 };
 
-export function summarizeReports(reports, urls, numberOfRuns) {
+export function summarizeReports(reports, urls, numberOfRuns, auditedCategories = categories) {
   const issues = [];
   const pages = urls.map((url) => {
     const runs = reports.filter((report) => report.requestedUrl === url);
@@ -13,9 +13,17 @@ export function summarizeReports(reports, urls, numberOfRuns) {
       if (run.audits?.["http-status-code"]?.score === 0) {
         issues.push(`${url}: the page returned an unsuccessful HTTP status.`);
       }
+      if (new URL(url).pathname === "/portal") {
+        const final = new URL(run.finalDisplayedUrl || run.finalUrl || run.requestedUrl);
+        if (final.origin !== new URL(url).origin || final.pathname !== "/portal") {
+          issues.push(
+            `${url}: the authenticated portal redirected away; refusing login-page scores.`,
+          );
+        }
+      }
     }
     const scores = Object.fromEntries(
-      categories.map((category) => {
+      auditedCategories.map((category) => {
         const values = runs.map((run) => run.categories?.[category]?.score);
         if (
           !values.length ||
@@ -31,7 +39,7 @@ export function summarizeReports(reports, urls, numberOfRuns) {
         return [category, Math.round(median * 100)];
       }),
     );
-    const warnings = categories.filter(
+    const warnings = auditedCategories.filter(
       (category) => scores[category] !== null && scores[category] < thresholds[category],
     );
     const finalUrls = [
@@ -44,8 +52,15 @@ export function summarizeReports(reports, urls, numberOfRuns) {
 
 export function summaryMarkdown(summary) {
   const { device, deployment, pages, issues } = summary;
+  const auditedCategories = summary.categories ?? categories;
+  const labels = {
+    performance: "Performance",
+    accessibility: "Accessibility",
+    "best-practices": "Best Practices",
+    seo: "SEO",
+  };
   const lines = [
-    `## Lighthouse — ${device}`,
+    `## Lighthouse — ${summary.profile || "public"} / ${device}`,
     "",
     `Site: ${summary.baseUrl}`,
     `Trigger commit: \`${summary.triggerCommit || "local run"}\``,
@@ -55,11 +70,11 @@ export function summaryMarkdown(summary) {
     "",
     "Scores are the median of the runs for each page. ⚠ marks a score below the configured target.",
     "",
-    "| Page | Performance | Accessibility | Best Practices | SEO | Runs |",
-    "| --- | ---: | ---: | ---: | ---: | ---: |",
+    `| Page | ${auditedCategories.map((category) => labels[category]).join(" | ")} | Runs |`,
+    `| --- | ${auditedCategories.map(() => "---:").join(" | ")} | ---: |`,
   ];
   for (const page of pages) {
-    const scores = categories.map((category) => {
+    const scores = auditedCategories.map((category) => {
       const score = page.scores[category];
       return score === null
         ? "Unavailable"
@@ -79,11 +94,12 @@ export function summaryMarkdown(summary) {
     "Download this run's Lighthouse artifact to open the full `.report.html` files. JSON, CSV,",
     "deployment metadata, and command logs are included. Artifacts are retained for 90 days.",
     "",
-    "Targets: Performance 90, Accessibility 95, Best Practices 95, SEO 90. Low scores produce",
+    `Targets: ${auditedCategories.map((category) => `${labels[category]} ${thresholds[category]}`).join(", ")}. Low scores produce`,
     "warnings; collection errors and unverified production releases fail the audit job.",
     "",
-    "These audits cover public pages and the signed-out login page. They do not sign in to",
-    "student, teacher, or administrator accounts.",
+    summary.profile && summary.profile !== "public"
+      ? `These audits sign in to the ${summary.profile} portal. SEO is omitted because private pages use noindex.`
+      : "The public profile measures / and /login with a signed-out browser.",
     "",
   );
   return lines.join("\n");

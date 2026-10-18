@@ -43,6 +43,8 @@ Deno.serve(async (request) => {
 
   const { data: authData, error: authError } = await callerClient.auth.getUser();
   if (authError || !authData.user) return response({ error: "Not authenticated" }, 401);
+  if (authData.user.app_metadata?.lighthouse_audit === true)
+    return response({ error: "Audit accounts are read-only" }, 403);
 
   const { data: caller, error: callerError } = await adminClient
     .from("profiles")

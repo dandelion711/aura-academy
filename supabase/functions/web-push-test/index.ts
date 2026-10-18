@@ -34,6 +34,9 @@ Deno.serve(async (request) => {
     if (authError || !identity.user) {
       return reply({ error: "Sign in first" }, 401);
     }
+    if (identity.user.app_metadata?.lighthouse_audit === true) {
+      return reply({ error: "Audit accounts are read-only" }, 403);
+    }
     const { data: caller, error: callerError } = await admin
       .from("profiles")
       .select("status,role")
