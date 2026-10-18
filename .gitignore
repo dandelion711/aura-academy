@@ -43,3 +43,9 @@ supabase/.temp/
 
 # Local HTTPS certificates and keys for PWA device testing
 .pwa-local/
+
+# Frontend installs use npm/Bun; Edge Functions keep their own Deno locks.
+/deno.lock
+
+# Local duplicate-code audit reports
+.jscpd/

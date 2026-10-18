@@ -12,3 +12,15 @@ export function formatDisplayDate(
     ...(calendarDate ? { timeZone: "UTC" } : {}),
   });
 }
+
+/** A six-week grid uses local calendar arithmetic so DST never skips a day. */
+export function calendarMonthDays(month: Date): Date[] {
+  const firstOfMonth = new Date(month.getFullYear(), month.getMonth(), 1);
+  const daysSinceMonday = (firstOfMonth.getDay() + 6) % 7;
+  const firstCell = new Date(month.getFullYear(), month.getMonth(), 1 - daysSinceMonday);
+  return Array.from({ length: 42 }, (_, index) => {
+    const day = new Date(firstCell);
+    day.setDate(firstCell.getDate() + index);
+    return day;
+  });
+}

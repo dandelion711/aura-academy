@@ -1,5 +1,3 @@
-export type { Locale } from "./locales";
-
 export const translations = {
   en: {
     nav: {

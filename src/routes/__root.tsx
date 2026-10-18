@@ -61,7 +61,6 @@ export const Route = createRootRoute({
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-      { name: "twitter:site", content: "@Lovable" },
       { name: "twitter:title", content: "Aura Academy — A new kind of language school" },
       {
         name: "twitter:description",

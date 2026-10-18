@@ -24,7 +24,6 @@ import {
   X,
   CalendarDays,
   Wallet,
-  Users,
   BookOpen,
   Trash2,
 } from "lucide-react";
@@ -57,6 +56,7 @@ import {
   localTime,
   type State,
   type Command,
+  type Leg,
   type AccountSummary,
 } from "@/lib/course-platform/domain";
 import { operations, validateChangeFields, type Field } from "@/lib/course-platform/forms";
@@ -137,7 +137,7 @@ export function CoursePlatform({
     [accounts, setAccounts] = useState<AccountSummary[]>([]);
   const [courseId, setCourseId] = useState(""),
     [operation, setOperation] = useState(""),
-    [values, setValues] = useState<Record<string, any>>({});
+    [values, setValues] = useState<Command["data"]>({});
   const [commands, setCommands] = useState<Command[]>([]),
     [draftId, setDraftId] = useState<string>(() => crypto.randomUUID());
   const [reason, setReason] = useState("");
@@ -281,7 +281,7 @@ export function CoursePlatform({
       units: fullTuition?.units ?? 1,
     }));
   }, [studentTuition, fullTuition]);
-  const choose = (type: string, initial: Record<string, any> = {}, targetCourseId = courseId) => {
+  const choose = (type: string, initial: Command["data"] = {}, targetCourseId = courseId) => {
     const cohort = state?.courses.find((c) => c.id === targetCourseId);
     const inputZone = cohort?.timezone ?? deviceZone;
     setCourseId(targetCourseId);
@@ -378,24 +378,19 @@ export function CoursePlatform({
     switch (f.type) {
       case "student":
       case "students":
-        return [
-          ...new Map(
-            [...directory.filter((p) => p.role === "student"), ...students].map((p) => [p.id, p]),
-          ).values(),
-        ].map((person) => ({
-          id: person.id,
-          name: person.email ? `${person.name} · ${person.email}` : person.name,
-        }));
       case "teacher":
-      case "teachers":
+      case "teachers": {
+        const role = f.type === "student" || f.type === "students" ? "student" : "teacher";
+        const fallback = role === "student" ? students : teachers;
         return [
           ...new Map(
-            [...directory.filter((p) => p.role === "teacher"), ...teachers].map((p) => [p.id, p]),
+            [...directory.filter((p) => p.role === role), ...fallback].map((p) => [p.id, p]),
           ).values(),
         ].map((person) => ({
           id: person.id,
           name: person.email ? `${person.name} · ${person.email}` : person.name,
         }));
+      }
       case "subject":
         return cohort?.subjects ?? [];
       case "course":
@@ -448,10 +443,20 @@ export function CoursePlatform({
         return [];
     }
   };
-  const update = (field: Field, value: any) => {
+  const update = (
+    field: Field,
+    value:
+      | string
+      | number
+      | boolean
+      | string[]
+      | number[]
+      | AllocationInput[]
+      | Record<string, number>,
+  ) => {
     setReview(null);
     setValues((current) => {
-      let extra: Record<string, any> = {};
+      let extra: Command["data"] = {};
       if (field.type === "session" && value) {
         const l = state!.sessions.find((l) => l.id === value)!;
         if (operation === "session.edit")
@@ -491,7 +496,7 @@ export function CoursePlatform({
     if (studentTuition && !fullTuition)
       throw new Error("Set a full cohort price before setting a student price");
     validateChangeFields(op, values, reason);
-    const data: Record<string, any> = {};
+    const data: Command["data"] = {};
     for (const f of op.fields) {
       const v = values[f.key];
       if ((v === "" || v === undefined) && f.optional) {
@@ -556,7 +561,7 @@ export function CoursePlatform({
     if (op.type === "course.merge") data.id = crypto.randomUUID();
     if (op.type === "course.managers") data.teacherIds ??= [];
     if (op.type === "receipt.shared" || data.allocations?.length)
-      data.legs = data.allocations.map((a: any) => ({
+      data.legs = data.allocations.map((a: AllocationInput) => ({
         ...a,
         amount: Math.round(Number(a.amount) * minor(selectedCurrency)),
         currency: selectedCurrency,
@@ -1470,7 +1475,7 @@ export function CoursePlatform({
                                   </div>
                                 );
                               })}
-                            {c.data.legs?.map((l: any, index: number) => (
+                            {c.data.legs?.map((l: Leg, index: number) => (
                               <div key={index}>
                                 {name(l.studentId)} ·{" "}
                                 {state.courses.find((x) => x.id === l.courseId)?.name} ·{" "}

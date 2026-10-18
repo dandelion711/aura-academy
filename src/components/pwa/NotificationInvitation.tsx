@@ -1,3 +1,4 @@
+import { useInvitationPreference } from "@/hooks/use-invitation-preference";
 import { useEffect, useId, useRef, useState } from "react";
 import notificationMascot from "@/assets/mascot-notifications.png";
 import { usePortalI18n } from "@/i18n/PortalI18n";
@@ -19,24 +20,9 @@ export function NotificationInvitation({
   const { tr } = usePortalI18n();
   const checkboxId = useId();
   const card = useRef<HTMLElement>(null);
-  const [visible, setVisible] = useState(false);
+  const { visible, setVisible, remember } = useInvitationPreference(preferenceKey(userId));
   const [dontAsk, setDontAsk] = useState(false);
   const [closing, setClosing] = useState(false);
-
-  useEffect(() => {
-    try {
-      if (
-        localStorage.getItem(preferenceKey(userId)) === "never" ||
-        sessionStorage.getItem(preferenceKey(userId)) === "later"
-      )
-        return;
-    } catch {
-      /* Storage may be disabled; dismissing still works for this visit. */
-    }
-    // Let the Overview settle before offering a choice. Never open an OS prompt here.
-    const timer = window.setTimeout(() => setVisible(true), 1500);
-    return () => window.clearTimeout(timer);
-  }, [userId]);
 
   // CSS transitions retarget from the current frame, including dismissal during entry.
   useEffect(() => {
@@ -44,16 +30,7 @@ export function NotificationInvitation({
     // Fallback for missing transition events (background tabs or removed styles).
     const timer = window.setTimeout(() => setVisible(false), 200);
     return () => window.clearTimeout(timer);
-  }, [closing]);
-
-  const remember = () => {
-    try {
-      if (dontAsk) localStorage.setItem(preferenceKey(userId), "never");
-      sessionStorage.setItem(preferenceKey(userId), "later");
-    } catch {
-      /* Keep the choice usable without browser storage. */
-    }
-  };
+  }, [closing, setVisible]);
 
   if (!visible) return null;
   return (
@@ -107,10 +84,10 @@ export function NotificationInvitation({
           onClick={() => {
             // Call before any await/timer so Safari retains the user gesture.
             const accepted = onAccept();
-            if (dontAsk) remember();
+            if (dontAsk) remember(dontAsk);
             void accepted.then((success) => {
               if (success) {
-                remember();
+                remember(dontAsk);
                 setClosing(true);
               }
             });
@@ -123,7 +100,7 @@ export function NotificationInvitation({
           className="min-h-11 flex-1 rounded-xl"
           disabled={busy || closing}
           onClick={() => {
-            remember();
+            remember(dontAsk);
             setClosing(true);
           }}
         >

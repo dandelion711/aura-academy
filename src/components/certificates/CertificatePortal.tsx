@@ -29,7 +29,6 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import {
-  components,
   enabledComponents,
   effectiveWeights,
   labels,

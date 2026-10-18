@@ -1,3 +1,4 @@
+import { calendarMonthDays } from "@/lib/date-time";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { localDateKey } from "@/lib/course-platform/portal-adapter";
 import { useMemo, useState } from "react";
@@ -103,14 +104,7 @@ export function AttendanceCalendar({
     });
     return result;
   }, [entries]);
-  const firstOfMonth = new Date(month.getFullYear(), month.getMonth(), 1);
-  const daysSinceMonday = (firstOfMonth.getDay() + 6) % 7;
-  const firstCell = new Date(month.getFullYear(), month.getMonth(), 1 - daysSinceMonday);
-  const days = Array.from({ length: 42 }, (_, index) => {
-    const day = new Date(firstCell);
-    day.setDate(firstCell.getDate() + index);
-    return day;
-  });
+  const days = calendarMonthDays(month);
   const legend =
     mode === "student"
       ? (["present", "late", "absent", "excused", "scheduled"] as CalendarAttendanceStatus[])

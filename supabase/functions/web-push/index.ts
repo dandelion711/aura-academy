@@ -20,8 +20,7 @@ type Configuration = {
   subject: string;
   jobToken: string;
 };
-let cachedConfiguration: { value: Configuration; expires: number } | null =
-  null;
+let cachedConfiguration: { value: Configuration; expires: number } | null = null;
 
 async function sameToken(actual: string, expected: string) {
   const digest = (value: string) =>
@@ -75,17 +74,17 @@ Deno.serve(async (request) => {
         }
       }
     }
-    if (
-      !configuration?.jobToken ||
-      !(await sameToken(actualToken, configuration.jobToken))
-    ) {
+    if (!configuration?.jobToken || !(await sameToken(actualToken, configuration.jobToken))) {
       return new Response("Unauthorized", { status: 401 });
     }
     const { publicKey, privateKey, subject } = configuration;
     if (!publicKey || !privateKey || !subject) {
-      return Response.json({ error: "Push credentials are not configured." }, {
-        status: 503,
-      });
+      return Response.json(
+        { error: "Push credentials are not configured." },
+        {
+          status: 503,
+        },
+      );
     }
     webPush.setVapidDetails(subject, publicKey, privateKey);
     const { data, error } = await client.rpc("claim_web_push_jobs", {
@@ -117,10 +116,7 @@ Deno.serve(async (request) => {
             const { data: profile, error: profileError } = await client
               .from("profiles")
               .select("status")
-              .eq(
-                "id",
-                notice?.recipient_id ?? "00000000-0000-0000-0000-000000000000",
-              )
+              .eq("id", notice?.recipient_id ?? "00000000-0000-0000-0000-000000000000")
               .maybeSingle();
             if (profileError) throw profileError;
             const { data: device, error: deviceError } = await client
@@ -159,15 +155,12 @@ Deno.serve(async (request) => {
               }
             }
           }
-          const { error: completionError } = await client.rpc(
-            "finish_web_push_job",
-            {
-              p_id: job.id,
-              p_lease: job.lease,
-              p_result: result,
-              p_error: code || null,
-            },
-          );
+          const { error: completionError } = await client.rpc("finish_web_push_job", {
+            p_id: job.id,
+            p_lease: job.lease,
+            p_result: result,
+            p_error: code || null,
+          });
           if (completionError) throw completionError;
           counts[result]++;
         }),

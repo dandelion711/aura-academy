@@ -17,15 +17,20 @@ import {
 const now = "2026-09-01T00:00:00.000Z";
 const actor = { id: "admin", role: "admin", active: true };
 let sequence = 0;
-const cmd = (type: string, data: Record<string, any> = {}, courseId = "c"): Command => ({
+const cmd = (type: string, data: Record<string, unknown> = {}, courseId = "c"): Command => ({
   id: `request-${++sequence}`,
   type,
   courseId,
   reason: "Acceptance test",
   data,
 });
-const run = (s: State, type: string, data: Record<string, any> = {}, courseId = "c", at = now) =>
-  execute(s, [cmd(type, data, courseId)], actor, at, s.revision);
+const run = (
+  s: State,
+  type: string,
+  data: Record<string, unknown> = {},
+  courseId = "c",
+  at = now,
+) => execute(s, [cmd(type, data, courseId)], actor, at, s.revision);
 function fixture() {
   let s = execute(
     emptyState(),
@@ -80,7 +85,7 @@ const pay = (s: State, amount = 10000, currency = "AED") =>
     date: "2026-09-01",
     reference: `bank-${sequence}`,
   });
-const plan = (s: State, data: Record<string, any>) =>
+const plan = (s: State, data: Record<string, unknown>) =>
   run(s, "plan.set", {
     series: "weekly",
     subjectId: "math",
@@ -91,11 +96,11 @@ const plan = (s: State, data: Record<string, any>) =>
     teachers: ["teacher"],
     ...data,
   });
-const tuition = (s: State, data: Record<string, any>) =>
+const tuition = (s: State, data: Record<string, unknown>) =>
   run(s, "tuition.set", { from: "2026-09-14", amount: 20000, currency: "AED", ...data });
-const move = (s: State, data: Record<string, any> = {}) =>
+const move = (s: State, data: Record<string, unknown> = {}) =>
   run(s, "session.edit", { id: s.sessions[0].id, date: "2026-09-09", time: "12:00", ...data });
-const cancel = (s: State, data: Record<string, any> = {}) =>
+const cancel = (s: State, data: Record<string, unknown> = {}) =>
   run(s, "session.outcome", {
     id: s.sessions[0].id,
     status: "cancelled",
@@ -652,12 +657,12 @@ const cases: [string, string, (s: State) => void][] = [
   ],
   [
     "E06",
-    "Partial funding locks unpaid remainder",
+    "Dated price edits recalculate partially funded purchases",
     (s) => {
       s = pay(s, 1);
       s = tuition(s, { from: "2026-09-07" });
-      assert.equal(s.obligations[0].amount, 10000);
-      assert.equal(account(s).coverage[0].remaining, 9999);
+      assert.equal(s.obligations[0].amount, 20000);
+      assert.equal(account(s).coverage[0].remaining, 19999);
     },
   ],
   [
@@ -1150,11 +1155,11 @@ const cases: [string, string, (s: State) => void][] = [
   ],
   [
     "I02",
-    "Invoice issuance commits terms",
+    "Explicit dated tuition edits update invoiced charges",
     (s) => {
       s = run(s, "obligation.invoice", { ids: [s.obligations[0].id], reference: "INV-1" });
       s = tuition(s, { from: "2026-09-07" });
-      assert.equal(s.obligations[0].amount, 10000);
+      assert.equal(s.obligations[0].amount, 20000);
     },
   ],
   [
@@ -1582,7 +1587,8 @@ test("Retired tuition remains available as historical provenance", () => {
   s = pay(s);
   s = tuition(s, { from: "2026-09-07", amount: 20000 });
   assert.ok(s.terms.find((t) => t.id === id)?.retired);
-  assert.equal(s.obligations[0].termId, id);
+  assert.notEqual(s.obligations[0].termId, id);
+  assert.equal(s.obligations[0].amount, 20000);
 });
 test("Explicit agreement conversion credits funded purchases without changing their original money", () => {
   let s = pay(fixture(), 40000);
@@ -2611,7 +2617,7 @@ test("a bounded subject discount preserves other subjects, other cohorts and lat
   );
 });
 
-test("whole-cohort discounts replace subject overrides but preserve funded purchases", () => {
+test("whole-cohort discounts replace subject overrides including funded purchases", () => {
   let s = fixture();
   s = tuition(s, {
     from: "2026-09-07",
@@ -2622,10 +2628,8 @@ test("whole-cohort discounts replace subject overrides but preserve funded purch
   s = pay(s, 7000);
   const funded = structuredClone(s.obligations.find((o) => o.active && o.committed)!);
   s = tuition(s, { from: "2026-09-07", amount: 9000, discountedAmount: 8000 });
-  assert.deepEqual(
-    s.obligations.find((o) => o.id === funded.id),
-    funded,
-  );
+  assert.equal(s.obligations.find((o) => o.id === funded.id)!.amount, 8000);
+  assert.equal(account(s).coverage.find((o) => o.id === funded.id)!.remaining, 1000);
   assert.ok(s.obligations.filter((o) => o.active && !o.committed).every((o) => o.amount === 8000));
 });
 
@@ -2856,4 +2860,82 @@ test("Historical lesson changes retain attendance and use the cohort timezone", 
     if (type === "session.reschedule") assert.equal(changed.startsAt, "2026-09-09T12:30:00.000Z");
     assert.equal(next.sessions.length, state.sessions.length);
   }
+});
+
+test("dated tuition edits update delivered and covered lessons from the inclusive cohort date", () => {
+  let s = fixture();
+  s = run(s, "enrollment.set", { studentId: "other-student", from: "2026-09-07" });
+  s = pay(s, 25000);
+  const at = "2026-09-23T00:00:00.000Z";
+  s = run(
+    s,
+    "session.outcome",
+    {
+      id: s.sessions.find((l) => l.date === "2026-09-14")!.id,
+      status: "delivered",
+      historical: true,
+    },
+    "c",
+    at,
+  );
+  const earlier = structuredClone(s.obligations.filter((o) => o.date < "2026-09-14"));
+  const others = structuredClone(s.obligations.filter((o) => o.studentId === "other-student"));
+  const receipts = structuredClone(s.events);
+  const earnings = structuredClone(s.earnings);
+  const change = cmd("tuition.set", {
+    from: "2026-09-14",
+    until: "2026-09-28",
+    studentId: "student",
+    amount: 10000,
+    discountedAmount: 6000,
+    currency: "AED",
+    historical: true,
+  });
+  const review = preview(s, [change], actor, at);
+  assert.equal(review.after.find((a) => a.studentId === "student")!.outstanding, 7000);
+  s = execute(s, [change], actor, at, s.revision);
+  assert.deepEqual(
+    s.obligations.filter((o) => o.date < "2026-09-14"),
+    earlier,
+  );
+  assert.deepEqual(
+    s.obligations.filter((o) => o.studentId === "other-student"),
+    others,
+  );
+  const charges = s.obligations.filter((o) => o.studentId === "student");
+  assert.deepEqual(
+    charges.map((o) => o.amount),
+    [10000, 6000, 6000, 10000],
+  );
+  assert.deepEqual(s.events, receipts);
+  assert.deepEqual(s.earnings, earnings);
+  assert.equal(balances(s, at).find((a) => a.studentId === "student")!.paidThrough, "2026-09-21");
+  assert.deepEqual(run(s, "renew", {}, "c", at).obligations, s.obligations);
+  assert.deepEqual(execute(s, [change], actor, at, s.revision), s);
+});
+
+test("a price effective November 14 updates a covered November 15 lesson", () => {
+  let s = fixture();
+  s = run(s, "session.add", {
+    date: "2026-11-15",
+    time: "12:00",
+    minutes: 60,
+    subjectId: "math",
+    teachers: [],
+  });
+  s = pay(s, 100000);
+  const before = structuredClone(s.obligations.filter((o) => o.date < "2026-11-14"));
+  s = tuition(s, { from: "2026-11-14", amount: 12000, discountedAmount: 8000 });
+  assert.equal(s.obligations.find((o) => o.date === "2026-11-15")!.amount, 8000);
+  assert.deepEqual(
+    s.obligations.filter((o) => o.date < "2026-11-14"),
+    before,
+  );
+});
+
+test("closed periods reject explicit covered-price corrections atomically", () => {
+  const s = run(pay(fixture(), 50000), "period.close", { date: "2026-09-14" });
+  const before = structuredClone(s);
+  assert.throws(() => tuition(s, { from: "2026-09-14", amount: 8000 }), /period is closed/i);
+  assert.deepEqual(s, before);
 });

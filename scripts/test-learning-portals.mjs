@@ -597,7 +597,7 @@ try {
     if (role === "student") {
       assert.doesNotMatch(await page.locator("main").innerText(), /\bcohorts?\b/i);
       assert.equal(await page.getByRole("button", { name: "Schedule", exact: true }).count(), 0);
-      await page.getByText("View schedule", { exact: true }).click();
+      await page.locator('button[data-widget-open="Up next"]').click();
       await page.getByRole("heading", { name: "Attendance", exact: true }).waitFor();
       assert.ok(new URL(page.url()).searchParams.get("view") === "attendance");
       await page.goto(`${origin}/portal?view=schedule`);

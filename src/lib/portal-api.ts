@@ -4,7 +4,7 @@ import { allRows } from "./pagination";
 import { portalRequestError } from "./request-error";
 import { dateInZone, settingsOn, type ScheduleSeries } from "./schedule";
 import { mapBillingAccount, type BillingAccountRow, type LessonCoverage } from "./billing";
-import { isMissingSchema, notificationErrorMessage } from "./notification-schema";
+import { notificationErrorMessage } from "./notification-schema";
 import { latestPerformanceReports } from "./performance";
 import type { MonthlyReportVersion } from "./notifications";
 import { canUseSupabase, supabase } from "./supabase";
@@ -677,6 +677,21 @@ export async function publishAnnouncement(announcement: Announcement, authorId: 
   if (error) throw error;
 }
 
+function mapAttendanceRows(rows: AttendanceRegisterRow[]): LessonAttendanceRecord[] {
+  return rows.map((row) => ({
+    lessonId: row.lesson_id,
+    classId: row.class_id,
+    className: row.class_name,
+    level: row.level,
+    lessonTitle: row.lesson_title,
+    startsAt: row.starts_at,
+    durationMinutes: row.duration_minutes,
+    studentId: row.student_id,
+    studentName: row.student_name,
+    status: row.status,
+  }));
+}
+
 function mapHomeworkRows(rows: HomeworkRegisterRow[]): HomeworkRecord[] {
   return rows.map((row) => ({
     id: `${row.lesson_id}-${row.student_id}`,
@@ -849,18 +864,7 @@ export async function loadStaffData(
       status: row.status === "paused" ? "paused" : row.status === "invited" ? "invited" : "active",
     };
   });
-  const attendanceRecords: LessonAttendanceRecord[] = attendanceRows.map((row) => ({
-    lessonId: row.lesson_id,
-    classId: row.class_id,
-    className: row.class_name,
-    level: row.level,
-    lessonTitle: row.lesson_title,
-    startsAt: row.starts_at,
-    durationMinutes: row.duration_minutes,
-    studentId: row.student_id,
-    studentName: row.student_name,
-    status: row.status,
-  }));
+  const attendanceRecords = mapAttendanceRows(attendanceRows);
   const monthlyClasswork: MonthlyClassworkRecord[] = classworkRows.map((row) => ({
     classId: row.class_subjects?.class_id ?? "",
     subjectId: row.class_subject_id,
@@ -1077,30 +1081,8 @@ export async function loadStudentData(
       status: row.status === "scheduled" && isPast ? "completed" : row.status,
     };
   });
-  const attendanceRecords: LessonAttendanceRecord[] = attendanceRows.map((row) => ({
-    lessonId: row.lesson_id,
-    classId: row.class_id,
-    className: row.class_name,
-    level: row.level,
-    lessonTitle: row.lesson_title,
-    startsAt: row.starts_at,
-    durationMinutes: row.duration_minutes,
-    studentId: row.student_id,
-    studentName: row.student_name,
-    status: row.status,
-  }));
-  const homeworkRecords: HomeworkRecord[] = homeworkRows.map((row) => ({
-    id: `${row.lesson_id}-${row.student_id}`,
-    lessonId: row.lesson_id,
-    classId: row.class_id,
-    className: row.class_name,
-    subjectId: row.class_subject_id,
-    subjectName: row.subject_name ?? "Lesson",
-    startsAt: row.starts_at,
-    studentId: row.student_id,
-    studentName: row.student_name,
-    status: row.status,
-  }));
+  const attendanceRecords = mapAttendanceRows(attendanceRows);
+  const homeworkRecords = mapHomeworkRows(homeworkRows);
   const latestReports = latestPerformanceReports(performanceRows);
   const performanceRecords: MonthlyClassworkRecord[] = latestReports.flatMap((report) =>
     report.snapshot.subjects.map((subject) => ({

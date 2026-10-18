@@ -7,11 +7,9 @@ import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import {
   ArrowLeft,
   BookOpen,
-  CalendarDays,
   Check,
   ChevronRight,
   CircleDashed,
-  Clock3,
   GraduationCap,
   Pencil,
   Plus,

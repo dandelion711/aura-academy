@@ -90,30 +90,6 @@ export async function loadCancellableLessons(classId: string, teacherId?: string
   );
 }
 
-export async function previewLessonCancellation(lessonId: string, reason: string) {
-  const { data, error } = await client().rpc("preview_lesson_cancellation", {
-    p_lesson: lessonId,
-    p_reason: reason,
-  });
-  if (error) throw new Error(error.message);
-  return data as CancellationPreview;
-}
-
-export async function cancelLessonWithMakeup(
-  lessonId: string,
-  reason: string,
-  requestId: string,
-  token: string,
-) {
-  const { error } = await client().rpc("cancel_lesson_with_makeup", {
-    p_lesson: lessonId,
-    p_reason: reason,
-    p_request_id: requestId,
-    p_expected_token: token,
-  });
-  if (error) throw new Error(error.message);
-}
-
 export type LessonChangePreview = {
   token: string;
   lesson_id: string;

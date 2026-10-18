@@ -1,4 +1,5 @@
-import { useEffect, useId, useState } from "react";
+import { useInvitationPreference } from "@/hooks/use-invitation-preference";
+import { useId, useState } from "react";
 import homeScreenMascot from "@/assets/mascot-home-screen-432.webp";
 import homeScreenMascot2x from "@/assets/mascot-home-screen-864.webp";
 import homeScreenMascot3x from "@/assets/mascot-home-screen-1296.webp";
@@ -18,36 +19,13 @@ export function InstallInvitation({
   const { tr } = usePortalI18n();
   const titleId = useId();
   const checkboxId = useId();
-  const [visible, setVisible] = useState(false);
+  const { visible, setVisible, remember } = useInvitationPreference(preferenceKey(userId));
   const [dontShow, setDontShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
 
-  useEffect(() => {
-    try {
-      if (
-        localStorage.getItem(preferenceKey(userId)) === "never" ||
-        sessionStorage.getItem(preferenceKey(userId)) === "later"
-      )
-        return;
-    } catch {
-      /* Dismissal still works when browser storage is unavailable. */
-    }
-    const timer = window.setTimeout(() => setVisible(true), 1500);
-    return () => window.clearTimeout(timer);
-  }, [userId]);
-
-  const remember = () => {
-    try {
-      if (dontShow) localStorage.setItem(preferenceKey(userId), "never");
-      sessionStorage.setItem(preferenceKey(userId), "later");
-    } catch {
-      /* Keep the choice usable without browser storage. */
-    }
-  };
-
   const dismiss = () => {
-    remember();
+    remember(dontShow);
     setVisible(false);
   };
 

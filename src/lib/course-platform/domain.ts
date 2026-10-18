@@ -438,7 +438,7 @@ function unique<T extends { id: string }>(rows: T[], row: T) {
   requireValue(!rows.some((x) => x.id === row.id), "This record already exists");
   rows.push(row);
 }
-function replacePeriod<T extends Period>(
+function replacePeriod<T extends Period & { id: string; retired?: boolean }>(
   rows: T[],
   incoming: T,
   matches: (row: T) => boolean,
@@ -446,14 +446,14 @@ function replacePeriod<T extends Period>(
 ) {
   for (let i = rows.length - 1; i >= 0; i--) {
     const old = rows[i];
-    if ((old as any).retired || !matches(old) || !overlaps(old, incoming)) continue;
+    if (old.retired || !matches(old) || !overlaps(old, incoming)) continue;
     rows.splice(i, 1);
     if (old.from < incoming.from) rows.push({ ...old, until: incoming.from });
     else if (retain) rows.push({ ...old, retired: true } as T);
     if (incoming.until && (!old.until || old.until > incoming.until))
       rows.push({
         ...old,
-        id: `${(old as any).id}/after/${incoming.until}`,
+        id: `${old.id}/after/${incoming.until}`,
         from: incoming.until,
         followsCourseStart: false,
       } as T);
@@ -499,7 +499,7 @@ function mergedEnrollment(
         .map((e) => e.until!)
         .sort()
         .at(-1)!;
-  let windows: Period[] = [];
+  const windows: Period[] = [];
   for (const e of source) {
     let parts: Period[] = [{ from: e.from > from ? e.from : from, until: e.until }];
     for (const pause of e.pauses)
@@ -1298,7 +1298,7 @@ export function unpricedCourses(s: State, studentId?: string): string[] {
   return [...missing];
 }
 
-export function issues(s: State, now: string) {
+export function issues(s: State, _now: string) {
   const result: string[] = [];
   const sessions = s.sessions
     .filter((l) => l.status !== "cancelled" && course(s, l.courseId).status === "active")
@@ -2055,7 +2055,7 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
       );
       if (!t.studentId && t.discountedAmount !== undefined) {
         // A cohort-wide discount explicitly replaces personal and subject prices in
-        // this window. Keep their earlier/later versions and committed charges.
+        // this window. Keep their earlier/later versions.
         const scopes = new Map<string, Pick<Tuition, "studentId" | "subjectId">>();
         for (const old of s.terms) {
           if (
@@ -2090,6 +2090,53 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
             true,
           );
         }
+      }
+      // A dated tuition edit is an explicit price correction, including purchases
+      // already funded or delivered. Ordinary reconciliation still protects their
+      // snapshots from unrelated schedule, receipt, and enrollment changes.
+      const sessions = new Map(s.sessions.map((l) => [l.id, l]));
+      for (const o of s.obligations) {
+        if (
+          !o.active ||
+          o.retired ||
+          !o.committed ||
+          o.courseId !== t.courseId ||
+          (t.studentId && o.studentId !== t.studentId)
+        )
+          continue;
+        const lessons = o.sessionIds.map((id) => sessions.get(id)).filter((l): l is Session => !!l);
+        const first = lessons
+          .filter(
+            (l) =>
+              l.studentCharge &&
+              l.attendance?.[o.studentId]?.charge !== false &&
+              (l.status !== "cancelled" || l.exception) &&
+              enrolled(s, o.studentId, l.courseId, l.date),
+          )
+          .sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0];
+        // Packages, course fees, and subscriptions retain their purchase boundary.
+        const date = o.basis === "month" ? o.date : first?.date;
+        if (!date || !inPeriod(date, t) || (t.subjectId && first?.subjectId !== t.subjectId))
+          continue;
+        const resolved = resolveTerm(
+          s,
+          { courseId: o.courseId, date, subjectId: first?.subjectId ?? "" },
+          o.studentId,
+        );
+        // Currency conversion remains a separate operation for committed money.
+        if (!resolved || resolved.currency !== o.currency) continue;
+        requireValue(
+          (o.basis ?? s.terms.find((x) => x.id === o.termId)?.basis) === resolved.basis,
+          "Changing the purchase model requires ending the old agreement and explicitly mapping existing obligations",
+        );
+        o.amount = tuitionAmount(
+          resolved,
+          first?.predecessors.length
+            ? lessons.filter((l) => !l.predecessors.length).reduce((n, l) => n + l.minutes, 0)
+            : (first?.minutes ?? 0),
+        );
+        o.termId = resolved.id;
+        o.override = null;
       }
       break;
     }
@@ -2218,7 +2265,7 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
         "actualMinutes",
         "teacherMinutes",
       ] as const)
-        if (d[k] !== undefined) (l as any)[k] = d[k];
+        if (d[k] !== undefined) Object.assign(l, { [k]: d[k] });
       l.exception = true;
       l.reason = cmd.reason;
       break;
@@ -2344,14 +2391,15 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
       requireValue(
         Array.isArray(d.parts) &&
           d.parts.length >= 2 &&
-          d.parts.reduce((n: number, x: any) => n + x.minutes, 0) === l.minutes,
+          d.parts.reduce((n: number, x: Pick<Session, "minutes">) => n + x.minutes, 0) ===
+            l.minutes,
         "Split delivery must preserve the purchased duration",
       );
       l.status = "cancelled";
       l.studentCharge = false;
       l.teacherPay = false;
       l.exception = true;
-      d.parts.forEach((part: any, index: number) =>
+      d.parts.forEach((part: Partial<Session>, index: number) =>
         applyOne(
           s,
           {

@@ -1,0 +1,11 @@
+{
+  "path": ["src", "supabase/functions"],
+  "format": ["typescript", "tsx", "javascript"],
+  "minLines": 5,
+  "minTokens": 50,
+  "mode": "mild",
+  "ignore": ["**/*.test.ts", "**/routeTree.gen.ts"],
+  "reporters": ["console", "json"],
+  "output": ".jscpd",
+  "gitignore": true
+}

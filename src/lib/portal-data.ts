@@ -24,22 +24,6 @@ export const WEEKDAYS = [
 
 export const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
 
-export function formatScheduleSlots(slots: ScheduleSlot[]) {
-  if (!slots.length) return "Schedule not set";
-  return [...slots]
-    .sort(
-      (a, b) =>
-        WEEKDAY_ORDER.indexOf(a.dayOfWeek as (typeof WEEKDAY_ORDER)[number]) -
-          WEEKDAY_ORDER.indexOf(b.dayOfWeek as (typeof WEEKDAY_ORDER)[number]) ||
-        a.startTime.localeCompare(b.startTime),
-    )
-    .map(
-      (slot) =>
-        `${WEEKDAYS[slot.dayOfWeek].slice(0, 3)} · ${slot.startTime}${slot.timezone ? ` ${slot.timezone}` : ""}${slot.repeatWeeks && slot.repeatWeeks > 1 ? ` (every ${slot.repeatWeeks} weeks)` : ""}`,
-    )
-    .join("  •  ");
-}
-
 export type PortalUser = {
   id: string;
   role: UserRole;
@@ -101,13 +85,6 @@ export const classTeachingAssignments = (classRecord: ClassRecord) =>
       subjectName: subject.name,
     })),
   );
-
-export const classScheduleLabel = (classRecord: ClassRecord) =>
-  classRecord.engineId
-    ? classRecord.nextLessonAt
-      ? `Next: ${new Date(classRecord.nextLessonAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZoneName: "short" })}`
-      : "No upcoming lessons"
-    : formatScheduleSlots(classScheduleSlots(classRecord));
 
 export type LessonAttendanceRecord = {
   lessonId: string;
@@ -479,20 +456,4 @@ export const demoTeachers: TeacherRecord[] = [
     classCount: 1,
     status: "active",
   },
-];
-
-export const attendanceHistory: {
-  date: string;
-  dateKey: string;
-  lesson: string;
-  status: AttendanceStatus;
-}[] = [
-  { date: "Sep 2", dateKey: "2026-09-02", lesson: "Conversation Lab", status: "present" },
-  { date: "Aug 31", dateKey: "2026-08-31", lesson: "Grammar Workshop", status: "present" },
-  { date: "Aug 29", dateKey: "2026-08-29", lesson: "Listening Studio", status: "late" },
-  { date: "Aug 27", dateKey: "2026-08-27", lesson: "Conversation Lab", status: "present" },
-  { date: "Aug 24", dateKey: "2026-08-24", lesson: "Grammar Workshop", status: "excused" },
-  { date: "Aug 22", dateKey: "2026-08-22", lesson: "Listening Studio", status: "present" },
-  { date: "Aug 20", dateKey: "2026-08-20", lesson: "Conversation Lab", status: "absent" },
-  { date: "Aug 17", dateKey: "2026-08-17", lesson: "Grammar Workshop", status: "present" },
 ];

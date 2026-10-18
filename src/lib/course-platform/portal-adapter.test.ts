@@ -90,11 +90,14 @@ test("Staff attendance retains ended enrollments and saved marks within particip
   lesson.attendance = { student: { status: "present", charge: true } };
 
   const records = portalAttendance(snapshot);
-  assert.deepEqual(
-    records.map((r) => r.startsAt.slice(0, 10)).sort(),
-    ["2026-10-12", "2026-10-26"],
+  assert.deepEqual(records.map((r) => r.startsAt.slice(0, 10)).sort(), [
+    "2026-10-12",
+    "2026-10-26",
+  ]);
+  assert.equal(
+    records.find((r) => r.lessonId === snapshot.identities[lesson.id])?.status,
+    "present",
   );
-  assert.equal(records.find((r) => r.lessonId === snapshot.identities[lesson.id])?.status, "present");
   assert.ok(records.every((r) => r.studentId === "student" && r.studentName === "Maya"));
   assert.equal(records[0].classId, portalClasses(snapshot)[0].id);
 });

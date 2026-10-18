@@ -43,7 +43,7 @@ export function TimetablePattern({
 }
 
 export function TimetablePeriod({ from, until }: { from: string; until: string | null }) {
-  const { tr, intlLocale, recurrenceLabel } = usePortalI18n();
+  const { tr, intlLocale } = usePortalI18n();
   const end = until ? addDays(until, -1) : null;
   return (
     <div className="text-sm leading-6 text-slate-700">

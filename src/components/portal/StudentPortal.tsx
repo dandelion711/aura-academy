@@ -1,5 +1,4 @@
 import { portalRequestError } from "@/lib/request-error";
-import { PortalErrorMessage } from "@/components/portal/PortalErrorMessage";
 import { TeacherEvaluationDialog } from "@/components/certificates/TeacherEvaluation";
 import { Link } from "@tanstack/react-router";
 import { usePortalI18n } from "@/i18n/PortalI18n";
@@ -17,7 +16,7 @@ import { MonthlyReports } from "./MonthlyReports";
 import { usePortalLocation } from "@/hooks/use-portal-location";
 import { useLocalGreeting } from "@/hooks/use-local-greeting";
 import { useNotifications } from "@/context/NotificationProvider";
-import { useEffect, useId, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useId, useState, type CSSProperties } from "react";
 import {
   LockKeyhole,
   Award,
@@ -53,7 +52,7 @@ import {
 } from "@/lib/portal-workflows";
 import { PortalShell, type PortalNavItem } from "./PortalShell";
 import { AttendanceCalendar } from "./AttendanceCalendar";
-import { StudentHomeworkHistory } from "./HomeworkTracker";
+import { StudentHomeworkHistory } from "./StudentHomeworkHistory";
 import { StudentHomeworkWidget } from "./StudentHomeworkWidget";
 import { ExpandableDataSection } from "./ExpandableDataSection";
 import { StatusMixChart } from "./StatusMixChart";
@@ -1260,8 +1259,6 @@ const emptyStudentData: StudentPortalData = {
 };
 
 export function StudentPortal() {
-  const { tr } = usePortalI18n();
-
   const { user, demoMode } = useAuth();
   const userId = user?.id;
   const { active, setActive } = usePortalLocation();

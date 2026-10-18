@@ -85,19 +85,6 @@ export function formatManualPrice(price: ManualPrice, locale = "en-US") {
   return [price.currency.trim(), amount].filter(Boolean).join(" ");
 }
 
-export function parseManualPrice(value: string): ManualPrice | null {
-  const trimmed = value.trim();
-  const match = trimmed.match(/-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?/);
-  if (!match) return null;
-  const amount = Number(match[0].replaceAll(",", ""));
-  const currency =
-    `${trimmed.slice(0, match.index)} ${trimmed.slice((match.index ?? 0) + match[0].length)}`
-      .trim()
-      .replace(/\s+/g, " ");
-  if (!Number.isFinite(amount) || amount < 0 || !currency) return null;
-  return { amount, currency };
-}
-
 export function formatPriceTotals(prices: ManualPrice[], locale = "en-US") {
   const totals = new Map<string, { amount: number; currency: string }>();
   prices.forEach(({ amount, currency }) => {

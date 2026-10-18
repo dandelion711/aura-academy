@@ -1,5 +1,6 @@
 /** Titles and offline notices must work without loading the full portal catalogs. */
 export const shellMessages = {
+  "Welcome to": { en: "Welcome to", ru: "Добро пожаловать в" },
   "Learning center": { en: "Learning center", ru: "Учебный портал" },
   "Certificate portal": { en: "Certificates", ru: "Сертификаты" },
   "Verify a certificate": { en: "Verify a certificate", ru: "Проверить сертификат" },

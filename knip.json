@@ -1,0 +1,22 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/routes/**/*.{ts,tsx}",
+    "src/**/*.test.ts",
+    "scripts/**/*.{ts,tsx,mjs}",
+    "docs/performance-audit/browser.mjs",
+    "supabase/functions/*/index.ts",
+    "supabase/functions/**/*.test.ts"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx}",
+    "scripts/**/*.{ts,tsx,mjs}",
+    "supabase/functions/**/*.{ts,tsx}",
+    "src/**/*.css"
+  ],
+  "paths": {
+    "/src/*": ["./src/*"]
+  },
+  "ignoreExportsUsedInFile": true,
+  "ignoreDependencies": ["npm", "web-push"]
+}

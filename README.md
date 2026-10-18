@@ -5,7 +5,7 @@ Aura Academy is a TanStack Start application with public marketing pages and a r
 ## Run locally
 
 ```bash
-npm install
+npm ci
 npm run dev -- --port 8080
 ```
 
@@ -103,12 +103,37 @@ matching `VITE_WEB_PUSH_PUBLIC_KEY` in the website build.
 ## Checks
 
 ```bash
+npm run typecheck
+npm test
 npm run lint
 npm run build
-npx supabase test db
+npm run test:db
 ```
 
+`npm test` discovers TypeScript unit tests under `src/` and `supabase/functions/`.
+`npm run test:db` uses an isolated local PGlite database; it does not contact production.
+Keep `package-lock.json` and the Cloudflare `bun.lock` synchronized when changing dependencies.
+The root frontend does not use Deno; Edge Functions retain their own Deno configuration and locks.
+
+See the [application cleanup report](docs/application-cleanup-2026-10-18.md) for the removal inventory and validation results.
+
 The database test requires Docker and a running local Supabase stack.
+
+### Cleanup audits
+
+```bash
+npm run audit:unused      # Knip: unused files, exports, types, and dependencies
+npm run audit:duplicates  # jscpd: duplicate production code; reports in .jscpd/
+npm run audit:outdated    # npm: installed/wanted/latest dependency versions
+```
+
+Knip recognizes the route files, standalone scripts, unit tests, and deployed Edge Function
+entry points. Its Deno dependency exceptions are documented in the
+[second cleanup report](docs/application-cleanup-round-2-2026-10-18.md).
+The duplicate scan excludes unit fixtures and generated routes; findings need review before
+extracting shared code. `npm outdated` exits with status 1 when newer versions are available.
+The lint check currently has one remaining error at the course command payload's open
+`any` type, plus seven existing Fast Refresh warnings.
 
 ## In-app notifications and monthly reports
 

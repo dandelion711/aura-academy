@@ -78,15 +78,46 @@ let initial = execute(
   early,
   0,
 );
-initial = execute(initial, [
- {id:'audit-second-create',type:'course.create',reason:'Audit fixture',data:{id:'audit-second',name:'English B1 · Second cohort',level:'B1',start:addDays(today,-7),end,timezone:'UTC',subjects:[{id:'speaking',name:'Speaking & pronunciation'}]}},
- {id:'audit-second-enroll',type:'enrollment.set',courseId:'audit-second',reason:'Audit fixture',data:{studentId:student,from:addDays(today,-7)}},
- {id:'audit-second-activate',type:'course.status',courseId:'audit-second',reason:'Audit fixture',data:{status:'active'}}
-],{id:'admin',role:'admin',active:true},early,initial.revision);
-initial.courses[0].level='B2';
-initial.courses[1].level='B1';
-initial.courses[1].status='archived';
-initial.enrollments.find(e=>e.courseId==='audit-second').until=today;
+initial = execute(
+  initial,
+  [
+    {
+      id: "audit-second-create",
+      type: "course.create",
+      reason: "Audit fixture",
+      data: {
+        id: "audit-second",
+        name: "English B1 · Second cohort",
+        level: "B1",
+        start: addDays(today, -7),
+        end,
+        timezone: "UTC",
+        subjects: [{ id: "speaking", name: "Speaking & pronunciation" }],
+      },
+    },
+    {
+      id: "audit-second-enroll",
+      type: "enrollment.set",
+      courseId: "audit-second",
+      reason: "Audit fixture",
+      data: { studentId: student, from: addDays(today, -7) },
+    },
+    {
+      id: "audit-second-activate",
+      type: "course.status",
+      courseId: "audit-second",
+      reason: "Audit fixture",
+      data: { status: "active" },
+    },
+  ],
+  { id: "admin", role: "admin", active: true },
+  early,
+  initial.revision,
+);
+initial.courses[0].level = "B2";
+initial.courses[1].level = "B1";
+initial.courses[1].status = "archived";
+initial.enrollments.find((e) => e.courseId === "audit-second").until = today;
 function id(value) {
   const h = createHash("md5").update(`aura/course-platform/${value}`).digest("hex");
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
@@ -193,11 +224,36 @@ try {
         return send([]);
       }
       if (table === "monthly_report_versions") {
-        const report={id:'audit-version',report_id:'audit-report',revision:1,published_at:early,snapshot:{month:'2026-08',subjects:[
-          {subject_id:id(`${courseId}/speaking`),class_id:id(courseId),class_name:'English B2 · Autumn',subject_name:'Speaking & pronunciation',score:90,note:'First cohort feedback',teacher_name:'Elena Rossi'},
-          {subject_id:id('audit-second/speaking'),class_id:id('audit-second'),class_name:'English B1 · Second cohort',subject_name:'Speaking & pronunciation',score:30,note:'Second cohort feedback',teacher_name:'Elena Rossi'}
-        ]}};
-        return send(url.searchParams.has('id') ? report : [report]);
+        const report = {
+          id: "audit-version",
+          report_id: "audit-report",
+          revision: 1,
+          published_at: early,
+          snapshot: {
+            month: "2026-08",
+            subjects: [
+              {
+                subject_id: id(`${courseId}/speaking`),
+                class_id: id(courseId),
+                class_name: "English B2 · Autumn",
+                subject_name: "Speaking & pronunciation",
+                score: 90,
+                note: "First cohort feedback",
+                teacher_name: "Elena Rossi",
+              },
+              {
+                subject_id: id("audit-second/speaking"),
+                class_id: id("audit-second"),
+                class_name: "English B1 · Second cohort",
+                subject_name: "Speaking & pronunciation",
+                score: 30,
+                note: "Second cohort feedback",
+                teacher_name: "Elena Rossi",
+              },
+            ],
+          },
+        };
+        return send(url.searchParams.has("id") ? report : [report]);
       }
       if (table === "classes")
         return send([
@@ -288,26 +344,35 @@ try {
       { storageKey, profile },
     );
     await page.goto(`${origin}/portal?view=performance`);
-    await page.getByRole('heading',{name:'Performance & certificates',exact:true}).waitFor({timeout:20000});
-    await page.getByText('87%',{exact:true}).waitFor();
-    assert.equal(await page.getByText('Overall performance',{exact:true}).count(),1);
-    assert.equal(await page.locator('main select').count(),0);
-    assert.ok((await page.locator('main').innerText()).includes('B2 · B1'));
-    await page.screenshot({path:`${output}/two-cohort-performance-desktop.png`,fullPage:true});
-    await page.setViewportSize({width:390,height:844});
-    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth));
-    await page.screenshot({path:`${output}/two-cohort-performance-mobile.png`,fullPage:true});
-    await page.getByRole('button',{name:/2026-08 performance report/}).click();
-    await page.getByRole('heading',{name:'2026-08 performance report'}).waitFor();
-    await page.getByText('First cohort feedback',{exact:true}).waitFor();
-    await page.getByText('Second cohort feedback',{exact:true}).waitFor();
-    assert.equal(await page.getByRole('heading',{name:'Speaking & pronunciation',exact:true}).count(),2);
-    assert.ok((await page.locator('main').innerText()).includes('English B1 · Second cohort'));
-    assert.ok((await page.locator('main').innerText()).includes('English B2 · Autumn'));
-    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth));
-    await page.screenshot({path:`${output}/two-cohort-report-mobile.png`,fullPage:true});
+    await page
+      .getByRole("heading", { name: "Performance & certificates", exact: true })
+      .waitFor({ timeout: 20000 });
+    await page.getByText("87%", { exact: true }).waitFor();
+    assert.equal(await page.getByText("Overall performance", { exact: true }).count(), 1);
+    assert.equal(await page.locator("main select").count(), 0);
+    assert.ok((await page.locator("main").innerText()).includes("B2 · B1"));
+    await page.screenshot({ path: `${output}/two-cohort-performance-desktop.png`, fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    await page.screenshot({ path: `${output}/two-cohort-performance-mobile.png`, fullPage: true });
+    await page.getByRole("button", { name: /2026-08 performance report/ }).click();
+    await page.getByRole("heading", { name: "2026-08 performance report" }).waitFor();
+    await page.getByText("First cohort feedback", { exact: true }).waitFor();
+    await page.getByText("Second cohort feedback", { exact: true }).waitFor();
+    assert.equal(
+      await page.getByRole("heading", { name: "Speaking & pronunciation", exact: true }).count(),
+      2,
+    );
+    assert.ok((await page.locator("main").innerText()).includes("English B1 · Second cohort"));
+    assert.ok((await page.locator("main").innerText()).includes("English B2 · Autumn"));
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    await page.screenshot({ path: `${output}/two-cohort-report-mobile.png`, fullPage: true });
     await context.close();
   }
-  assert.deepEqual(errors,[]);
-  console.log('Two-cohort browser audit passed: pooled 87% score, no cohort selector, both labeled report rows, desktop and mobile without horizontal overflow.');
-} finally { await browser.close(); }
+  assert.deepEqual(errors, []);
+  console.log(
+    "Two-cohort browser audit passed: pooled 87% score, no cohort selector, both labeled report rows, desktop and mobile without horizontal overflow.",
+  );
+} finally {
+  await browser.close();
+}

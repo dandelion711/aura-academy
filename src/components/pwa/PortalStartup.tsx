@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { AuraLogo } from "@/components/AuraLogo";
 import { WidgetUnlockMark } from "@/components/ui/widget-unlock-mark";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
+import { useI18n } from "@/i18n/I18nProvider";
+import { shellMessages } from "@/i18n/shell-messages";
 import { STARTUP_FADE_MS, STARTUP_FINISH_MS } from "@/lib/startup-motion";
 
 type PortalStartupProps = {
@@ -24,6 +26,9 @@ export function PortalStartup({
   readyLabel = "Your learning center is open",
   ready = false,
 }: PortalStartupProps) {
+  const { locale } = useI18n();
+  const welcomeLetters = Array.from(shellMessages["Welcome to"][locale]);
+  const welcomeStaggerMs = 315 / Math.max(1, welcomeLetters.length - 1);
   const [dismissed, setDismissed] = useState(false);
   const reducedMotion = useReducedMotion();
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -40,14 +45,17 @@ export function PortalStartup({
       const mascot = spinner.getBoundingClientRect();
       const x = mascot.left + mascot.width / 2 - bounds.left;
       const y = mascot.top + mascot.height / 2 - bounds.top;
-      const radius = Math.hypot(
-        Math.max(x, bounds.width - x),
-        Math.max(y, bounds.height - y),
-      ) + 32;
+      const radius = Math.hypot(Math.max(x, bounds.width - x), Math.max(y, bounds.height - y)) + 32;
 
       // Measure the actual icon, including logo/text height and mobile viewport changes.
-      overlay.style.setProperty("--startup-iris-closed", irisPath(bounds.width, bounds.height, x, y, 0.5));
-      overlay.style.setProperty("--startup-iris-open", irisPath(bounds.width, bounds.height, x, y, radius));
+      overlay.style.setProperty(
+        "--startup-iris-closed",
+        irisPath(bounds.width, bounds.height, x, y, 0.5),
+      );
+      overlay.style.setProperty(
+        "--startup-iris-open",
+        irisPath(bounds.width, bounds.height, x, y, radius),
+      );
       overlay.style.setProperty("--startup-iris-x", `${x}px`);
       overlay.style.setProperty("--startup-iris-y", `${y}px`);
       overlay.style.setProperty("--startup-iris-size", `${radius * 2}px`);
@@ -101,6 +109,18 @@ export function PortalStartup({
       <span className="aura-startup-iris-rim" aria-hidden="true" />
       <span className="aura-startup-iris-rim aura-startup-iris-echo" aria-hidden="true" />
       <div className="aura-startup-loading">
+        <div className="aura-startup-welcome" lang={locale} aria-hidden="true">
+          {welcomeLetters.map((letter, index) => (
+            <span
+              className="aura-startup-welcome-letter"
+              key={`${locale}-${index}`}
+              style={{ "--welcome-delay": `${index * welcomeStaggerMs}ms` } as CSSProperties}
+            >
+              <span className="aura-startup-welcome-fog">{letter}</span>
+              <span className="aura-startup-welcome-ink">{letter}</span>
+            </span>
+          ))}
+        </div>
         <AuraLogo alt="Aura" className="aura-startup-logo" sizes="140px" />
         <div ref={spinnerRef} className="aura-startup-spinner">
           <span className="aura-startup-shadow" aria-hidden="true" />

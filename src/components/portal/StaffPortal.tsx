@@ -46,16 +46,13 @@ import {
   CheckCircle2,
   ChevronRight,
   WalletCards,
-  Clock3,
   GraduationCap,
   LayoutDashboard,
-  ListChecks,
   Megaphone,
   Pencil,
   Plus,
   Power,
   PowerOff,
-  Save,
   Search,
   Settings2,
   ShieldCheck,
@@ -124,7 +121,7 @@ import { AttendanceCalendar } from "./AttendanceCalendar";
 import { AnnouncementsWorkspace } from "./AnnouncementsWorkspace";
 import { StaffHomework } from "./StaffHomework";
 import { PaymentsWorkspace } from "./PaymentsWorkspace";
-import { ExpandableDataSection, PaginatedDataSection } from "./ExpandableDataSection";
+import { PaginatedDataSection } from "./ExpandableDataSection";
 import { CohortsView, CohortWorkspace } from "./CohortWorkspace";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -145,12 +142,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   Accordion,
   RetargetableAccordionContent,
@@ -261,56 +252,11 @@ function Panel({
   );
 }
 
-function Metric({
-  label,
-  value,
-  note,
-  icon: Icon,
-  tone,
-  onClick,
-}: {
-  label: string;
-  value: string;
-  note: string;
-  icon: typeof Users;
-  tone: string;
-  onClick?: () => void;
-}) {
-  const { tr } = usePortalI18n();
-
-  const content = (
-    <Panel className={onClick ? "h-full hover:shadow-lg" : "h-full"}>
-      <div className="flex items-start justify-between">
-        <span className={`flex h-10 w-10 items-center justify-center rounded-2xl ${tone}`}>
-          <Icon className="h-5 w-5" />
-        </span>
-        <BarChart3 className="h-4 w-4 text-slate-300" />
-      </div>
-      <p className="mt-6 text-3xl font-light text-slate-900">{value}</p>
-      <p className="mt-1 text-sm text-slate-500">{tr(label)}</p>
-      <p className="mt-3 text-[11px] text-emerald-700">{note}</p>
-    </Panel>
-  );
-  return onClick ? (
-    <button
-      type="button"
-      onClick={onClick}
-      data-widget-open={label}
-      className="portal-metric-action rounded-[22px] text-left"
-    >
-      {content}
-    </button>
-  ) : (
-    content
-  );
-}
-
 function Overview({
   role,
   status,
   students,
   classes,
-  teachers,
   pendingPayment,
   attendanceRecords,
   classworkRecords,
@@ -327,7 +273,6 @@ function Overview({
   status: WidgetStatus;
   students: StudentRecord[];
   classes: ClassRecord[];
-  teachers: TeacherRecord[];
   pendingPayment: string;
   courseSnapshot?: CoursePortalSnapshot | null;
   attendanceRecords: LessonAttendanceRecord[];
@@ -1287,7 +1232,7 @@ function TeachersView({
     );
   const filtered = teachers.filter((teacher) => {
     const assignmentSearch = assignmentsForTeacher(teacher.id)
-      .map(({ classRecord, subject, assignment }) => `${classRecord.name} ${subject.name}`)
+      .map(({ classRecord, subject }) => `${classRecord.name} ${subject.name}`)
       .join(" ");
     return `${teacher.name} ${teacher.email} ${teacher.status} ${assignmentSearch}`
       .toLowerCase()
@@ -2703,7 +2648,6 @@ export function StaffPortal() {
         courseSnapshot={courseSnapshot}
         students={visibleStudents}
         classes={visibleClasses}
-        teachers={teachers}
         pendingPayment={
           courseSnapshot
             ? "View earnings"
