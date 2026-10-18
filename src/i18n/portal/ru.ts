@@ -6,6 +6,7 @@ import { teacherCohortRussian } from "./teacher-cohorts.ts";
 import type { PortalCatalog } from "../portal-messages.ts";
 import { loginLinkRussian } from "./login-links.ts";
 const messages = {
+  "Welcome to": "Добро пожаловать в",
   "Loading {section}…": "Загружаем раздел «{section}»…",
   "Could not load this section. Try again.": "Не удалось загрузить раздел. Попробуйте ещё раз.",
 
