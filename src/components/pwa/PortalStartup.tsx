@@ -39,6 +39,9 @@ export function PortalStartup({
     const overlay = overlayRef.current;
     const spinner = spinnerRef.current;
     if (!overlay || !spinner) return;
+    const copyLayers = overlay.querySelectorAll<HTMLElement>(
+      ".aura-startup-welcome, .aura-startup-logo, .aura-startup-status",
+    );
 
     const measure = () => {
       const bounds = overlay.getBoundingClientRect();
@@ -60,6 +63,22 @@ export function PortalStartup({
       overlay.style.setProperty("--startup-iris-y", `${y}px`);
       overlay.style.setProperty("--startup-iris-size", `${radius * 2}px`);
       overlay.style.setProperty("--startup-iris-scale", `${0.5 / radius}`);
+
+      // The copy shares the backdrop's opening, in each element's local coordinates.
+      // Keep the mascot outside these masks so its takeoff can finish independently.
+      for (const layer of copyLayers) {
+        const copy = layer.getBoundingClientRect();
+        const copyX = mascot.left + mascot.width / 2 - copy.left;
+        const copyY = mascot.top + mascot.height / 2 - copy.top;
+        layer.style.setProperty(
+          "--startup-iris-closed",
+          irisPath(copy.width, copy.height, copyX, copyY, 0.5),
+        );
+        layer.style.setProperty(
+          "--startup-iris-open",
+          irisPath(copy.width, copy.height, copyX, copyY, radius),
+        );
+      }
     };
 
     measure();
