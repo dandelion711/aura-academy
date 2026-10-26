@@ -26,7 +26,7 @@ export type CoursePortalSnapshot = {
   studentBilling?: TeacherStudentBilling[];
   now: string;
   unpricedCourseIds?: string[];
-  people?: { id: string; name: string; role: string }[];
+  people?: { id: string; name: string; role: string; status?: string }[];
   identities: Record<string, string>;
   meetingUrls?: Record<string, string>;
 };

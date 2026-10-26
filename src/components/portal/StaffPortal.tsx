@@ -3,6 +3,7 @@ import { discountFromPrices } from "@/lib/billing";
 import { loadReportProgress, type ReportProgress } from "@/lib/notifications";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { ShowInactiveToggle } from "./ShowInactiveToggle";
+import { isInactiveStudent } from "@/lib/student-status";
 import { BackgroundRefreshNotice } from "./BackgroundRefreshNotice";
 import { portalRequestError } from "@/lib/request-error";
 import {
@@ -1072,7 +1073,7 @@ function StudentsView({
   );
 
   const filtered = students.filter((item) => {
-    if (!showInactive && item.status !== "active") return false;
+    if (!showInactive && isInactiveStudent(item.status)) return false;
     const cohortNames = item.cohortIds
       .map((id) => classes.find((classRecord) => classRecord.id === id)?.name ?? "")
       .join(" ");

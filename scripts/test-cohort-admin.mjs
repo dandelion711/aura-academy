@@ -288,6 +288,7 @@ try {
             name: p.full_name,
             email: p.email,
             role: p.role,
+            status: p.status,
           })),
           meetingUrls: {},
         });
@@ -784,7 +785,7 @@ try {
   const section = page.getByRole("navigation", { name: "Cohort sections" });
   await section.getByRole("button", { name: /^Students/ }).click();
   const roster = page.getByRole("region", { name: "Student roster", exact: true });
-  await roster.getByRole("status").filter({ hasText: "1,500 of 1,500" }).waitFor();
+  await roster.getByRole("status").filter({ hasText: "1,499 of 1,499" }).waitFor();
   assert.equal(await roster.locator("tbody tr").count(), 25);
   await roster.getByRole("columnheader", { name: "Current balance", exact: true }).waitFor();
   assert.match(await roster.locator("tbody tr").first().innerText(), /\$125\.00/);
@@ -792,7 +793,7 @@ try {
   await roster
     .getByLabel("Search student name, email, or ID", { exact: true })
     .fill("student-1499@");
-  await roster.getByRole("status").filter({ hasText: "1 of 1,500" }).waitFor();
+  await roster.getByRole("status").filter({ hasText: "1 of 1,499" }).waitFor();
   await roster.getByRole("button", { name: "Edit enrollment", exact: true }).click();
   dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Student", exact: true }).click();
@@ -844,16 +845,104 @@ try {
   await page
     .getByRole("region", { name: "Student roster", exact: true })
     .getByRole("status")
-    .filter({ hasText: "4,490 of 4,490" })
+    .filter({ hasText: "4,489 of 4,489" })
     .waitFor();
   const allRoster = page.getByRole("region", { name: "Student roster", exact: true });
+  const rosterInactiveStudents = allRoster.getByRole("switch", {
+    name: "Show inactive students",
+    exact: true,
+  });
+  assert.equal(await rosterInactiveStudents.isChecked(), false);
+  await allRoster
+    .getByLabel("Search student name, email, or ID", { exact: true })
+    .fill("student-1@example.invalid");
+  await allRoster.getByRole("status").filter({ hasText: "0 of 4,489" }).waitFor();
+  await rosterInactiveStudents.check();
+  await allRoster.getByRole("status").filter({ hasText: "1 of 4,490" }).waitFor();
+  await allRoster.getByText("Student 0001", { exact: true }).waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  await page.screenshot({ path: `${output}/inactive-student-roster-mobile.png`, fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await rosterInactiveStudents.uncheck();
+  await allRoster.getByLabel("Search student name, email, or ID", { exact: true }).fill("");
+  const rosterInactiveCohorts = allRoster.getByRole("switch", {
+    name: "Show inactive cohorts",
+    exact: true,
+  });
+  await rosterInactiveCohorts.uncheck();
+  await allRoster.getByRole("status").filter({ hasText: "4,189 of 4,189" }).waitFor();
+  await rosterInactiveCohorts.check();
+  const cohortSections = page.getByRole("navigation", { name: "Cohort sections", exact: true });
+  await cohortSections.getByRole("button", { name: "Billing", exact: true }).click();
+  const allBalances = page.getByRole("region", { name: "Student balances", exact: true });
+  await allBalances
+    .getByLabel("Search student or cohort", { exact: true })
+    .fill("student-1@example.invalid");
+  await allBalances.getByText("No matching records", { exact: true }).waitFor();
+  await allBalances.getByRole("switch", { name: "Show inactive students", exact: true }).check();
+  await allBalances.getByText("Student 0001", { exact: true }).waitFor();
+  await allBalances.getByRole("switch", { name: "Show inactive students", exact: true }).uncheck();
+  await cohortSections.getByRole("button", { name: /^Students/ }).click();
   await allRoster.getByRole("button", { name: "Cohorts", exact: true }).click();
   await page.getByLabel("Search cohorts", { exact: true }).fill("Cohort 299");
   await page
     .getByRole("group", { name: "Cohorts choices", exact: true })
     .getByRole("button", { name: "Cohort 299", exact: true })
     .click();
-  await allRoster.getByRole("status").filter({ hasText: "10 of 4,490" }).waitFor();
+  await allRoster.getByRole("status").filter({ hasText: "10 of 4,489" }).waitFor();
+  await allRoster.getByRole("button", { name: "Clear filters", exact: true }).click();
+  await page.getByRole("button", { name: "All cohorts", exact: true }).click();
+  await directory.getByLabel("Search cohorts and people", { exact: true }).fill("Cohort 000");
+  await directory.getByRole("button", { name: "Open Cohort 000", exact: true }).click();
+  await cohortSections.getByRole("button", { name: /^Students/ }).click();
+  const cohortRoster = page.getByRole("region", { name: "Student roster", exact: true });
+  await cohortRoster.getByRole("status").filter({ hasText: "1,499 of 1,499" }).waitFor();
+  await cohortRoster.getByRole("switch", { name: "Show inactive students", exact: true }).check();
+  await cohortRoster
+    .getByLabel("Search student name, email, or ID", { exact: true })
+    .fill("student-1@example.invalid");
+  await cohortRoster.getByRole("status").filter({ hasText: "1 of 1,500" }).waitFor();
+  await cohortRoster.getByRole("button", { name: "Payment", exact: true }).click();
+  const inactivePayment = page.getByRole("dialog");
+  assert.equal(
+    await inactivePayment
+      .getByRole("switch", { name: "Show inactive students", exact: true })
+      .isChecked(),
+    true,
+  );
+  await inactivePayment
+    .getByRole("switch", { name: "Show inactive students", exact: true })
+    .uncheck();
+  await inactivePayment.getByRole("button", { name: "Student", exact: true }).click();
+  await inactivePayment.getByLabel("Search student", { exact: true }).fill("Student 0001");
+  assert.equal(
+    await inactivePayment.getByRole("button", { name: "Student 0001", exact: true }).count(),
+    0,
+  );
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "All actions", exact: true }).click();
+  await page.getByRole("dialog").getByRole("combobox").first().selectOption("enrollment.pause");
+  const enrollmentEditor = page.getByRole("dialog");
+  await enrollmentEditor.getByRole("button", { name: "Enrollment", exact: true }).click();
+  await page.getByLabel("Search enrollment", { exact: true }).fill("Student 0001");
+  await page.getByRole("status").filter({ hasText: "0 matches" }).waitFor();
+  await enrollmentEditor.getByRole("button", { name: "Enrollment", exact: true }).click();
+  await enrollmentEditor
+    .getByRole("switch", { name: "Show inactive students", exact: true })
+    .check();
+  await enrollmentEditor.getByRole("button", { name: "Enrollment", exact: true }).click();
+  await page.getByLabel("Search enrollment", { exact: true }).fill("Student 0001");
+  await page.getByRole("button", { name: /^Student 0001 ·/ }).click();
+  await enrollmentEditor
+    .getByRole("switch", { name: "Show inactive students", exact: true })
+    .uncheck();
+  assert.match(
+    await enrollmentEditor.getByRole("button", { name: "Enrollment", exact: true }).innerText(),
+    /Choose/,
+  );
+  await enrollmentEditor.getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("button", { name: "All cohorts", exact: true }).click();
   await directory.getByLabel("Search cohorts and people", { exact: true }).fill("Cohort 299");
   await directory.getByRole("button", { name: "Open Cohort 299", exact: true }).click();

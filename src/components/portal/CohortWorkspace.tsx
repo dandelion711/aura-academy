@@ -1,6 +1,7 @@
 import { isInactiveCohort } from "@/lib/cohort-status";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { ShowInactiveToggle } from "./ShowInactiveToggle";
+import { isInactiveStudent } from "@/lib/student-status";
 import { usePortalDetail } from "@/hooks/use-portal-detail";
 import { StudentLoginLinkDialog } from "./StudentLoginLinkDialog";
 import { formatDisplayDate } from "@/lib/date-time";
@@ -551,12 +552,16 @@ function PeopleList({
   const [query, setQuery] = useState("");
   const [visibleCount, setVisibleCount] = useState(5);
   const [busyId, setBusyId] = useState("");
+  const [showInactiveStudents, setShowInactiveStudents] = useState(false);
   const filtered = useMemo(
     () =>
-      people.filter((person) =>
-        `${person.name} ${person.email}`.toLowerCase().includes(query.toLowerCase()),
+      people.filter(
+        (person) =>
+          (kind !== "students" || showInactiveStudents || !isInactiveStudent(person.status)) &&
+          (canManage || memberIds.includes(person.id)) &&
+          `${person.name} ${person.email}`.toLowerCase().includes(query.toLowerCase()),
       ),
-    [people, query],
+    [people, query, kind, showInactiveStudents, canManage, memberIds],
   );
   return (
     <CohortPanel>
@@ -564,7 +569,16 @@ function PeopleList({
         <div>
           <p className="text-sm font-semibold capitalize">{kind}</p>
           <p className="mt-1 text-xs text-slate-400">
-            {memberIds.length} {tr("in this cohort")}
+            {
+              people.filter(
+                (person) =>
+                  memberIds.includes(person.id) &&
+                  (kind !== "students" ||
+                    showInactiveStudents ||
+                    !isInactiveStudent(person.status)),
+              ).length
+            }{" "}
+            {tr("in this cohort")}
           </p>
         </div>
         <Users className="h-5 w-5 text-slate-300" />
@@ -582,6 +596,16 @@ function PeopleList({
             className="h-10 w-full bg-transparent text-sm outline-none"
           />
         </div>
+      )}
+      {kind === "students" && (
+        <ShowInactiveToggle
+          records="students"
+          checked={showInactiveStudents}
+          onChange={(checked) => {
+            setShowInactiveStudents(checked);
+            setVisibleCount(5);
+          }}
+        />
       )}
       <div className="mt-3 space-y-2">
         {filtered.slice(0, canManage ? visibleCount : filtered.length).map((person) => {

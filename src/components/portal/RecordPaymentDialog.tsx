@@ -1,5 +1,7 @@
 import { useId, useState } from "react";
 import { usePortalI18n } from "@/i18n/PortalI18n";
+import { isInactiveStudent } from "@/lib/student-status";
+import { ShowInactiveToggle } from "./ShowInactiveToggle";
 import { formatDisplayDate } from "@/lib/date-time";
 import { localTime, type Command, type Course, type State } from "@/lib/course-platform/domain";
 import { paymentCommand, paymentDefaults, type PaymentInput } from "@/lib/course-platform/payment";
@@ -33,7 +35,7 @@ export function RecordPaymentDialog({
 }: {
   state: State;
   cohort: Course;
-  students: { id: string; name: string }[];
+  students: { id: string; name: string; status?: string }[];
   studentId?: string;
   currency?: string;
   onClose: () => void;
@@ -51,6 +53,13 @@ export function RecordPaymentDialog({
     date: today,
     reference: "",
   }));
+  // Opening a payment from an explicitly chosen inactive student keeps that selection visible.
+  const [showInactiveStudents, setShowInactiveStudents] = useState(() =>
+    isInactiveStudent(students.find((student) => student.id === studentId)?.status),
+  );
+  const visibleStudents = students.filter(
+    (student) => showInactiveStudents || !isInactiveStudent(student.status),
+  );
   const [command, setCommand] = useState<Command | null>(null);
   const [review, setReview] = useState<Review | null>(null);
   const [busy, setBusy] = useState(false);
@@ -205,11 +214,25 @@ export function RecordPaymentDialog({
                   <label className="block text-sm font-medium">{tr("Student")}</label>
                   <SearchPicker
                     label={tr("Student")}
-                    choices={students}
+                    choices={visibleStudents}
                     value={values.studentId}
                     onChange={(value) => update("studentId", String(value))}
                   />
                 </div>
+                <ShowInactiveToggle
+                  records="students"
+                  checked={showInactiveStudents}
+                  onChange={(checked) => {
+                    setShowInactiveStudents(checked);
+                    if (
+                      !checked &&
+                      isInactiveStudent(
+                        students.find((student) => student.id === values.studentId)?.status,
+                      )
+                    )
+                      update("studentId", "");
+                  }}
+                />
                 <p className="text-sm text-slate-600">
                   {tr("Record money received directly from this student.")}
                 </p>

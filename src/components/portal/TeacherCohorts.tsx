@@ -6,6 +6,7 @@ import { ArrowLeft, CalendarDays, ChevronDown, Plus, RefreshCw, Users } from "lu
 import { useAuth } from "@/context/AuthProvider";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { ShowInactiveToggle } from "./ShowInactiveToggle";
+import { isInactiveStudent } from "@/lib/student-status";
 import {
   applyCourses,
   findCohortStudents,
@@ -94,6 +95,7 @@ export function TeacherCohorts({
   );
   const [selectedId, setSelectedId] = useState("");
   const [showInactive, setShowInactive] = useState(false);
+  const [showInactiveStudents, setShowInactiveStudents] = useState(false);
   const [creating, setCreating] = useState(false);
   const [zone, setZone] = useState("UTC");
   const [error, setError] = useState("");
@@ -197,6 +199,10 @@ export function TeacherCohorts({
         p.courseId === cohort?.id && (cohort?.status === "finished" || !p.until || p.until > today),
     ) ?? [];
   const name = (id: string) => snapshot?.people?.find((p) => p.id === id)?.name ?? tr("Student");
+  const studentStatus = (id: string) => snapshot?.people?.find((p) => p.id === id)?.status;
+  const visibleEnrollments = enrollments.filter(
+    (e) => showInactiveStudents || !isInactiveStudent(studentStatus(e.studentId)),
+  );
   const date = (value: string) => formatDisplayDate(value, intlLocale);
   const openEditor = (value: Omit<Editor, "requestId">) => {
     if (!canManage) return;
@@ -492,8 +498,13 @@ export function TeacherCohorts({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="flex items-center gap-2 font-semibold">
                 <Users size={19} />
-                {tr("Students")} · {enrollments.length}
+                {tr("Students")} · {visibleEnrollments.length}
               </h2>
+              <ShowInactiveToggle
+                records="students"
+                checked={showInactiveStudents}
+                onChange={setShowInactiveStudents}
+              />
               {canManage && !isInactiveCohort(cohort.status) && (
                 <button
                   className={secondary}
@@ -509,14 +520,14 @@ export function TeacherCohorts({
                 </button>
               )}
             </div>
-            {!!enrollments.length && (
+            {!!visibleEnrollments.length && (
               <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-600">
                 {tr(
                   "Due now and unpaid tuition are for this cohort. Current balance includes prepaid tuition across all cohorts in the same currency. Amounts cover priced tuition only.",
                 )}
               </p>
             )}
-            {enrollments.map((e) => (
+            {visibleEnrollments.map((e) => (
               <div
                 key={e.id}
                 className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4"
@@ -548,7 +559,11 @@ export function TeacherCohorts({
                   )}
                   {canManage && (
                     <StudentLoginLinkDialog
-                      student={{ id: e.studentId, name: name(e.studentId), status: "active" }}
+                      student={{
+                        id: e.studentId,
+                        name: name(e.studentId),
+                        status: studentStatus(e.studentId) ?? "active",
+                      }}
                     />
                   )}
                   {canManage && !isInactiveCohort(cohort.status) && (
@@ -576,9 +591,13 @@ export function TeacherCohorts({
                 </div>
               </div>
             ))}
-            {!enrollments.length && (
+            {!visibleEnrollments.length && (
               <p className="mt-4 text-sm text-slate-600">
-                {tr("No students yet. Add an existing student to get started.")}
+                {tr(
+                  enrollments.length
+                    ? "No students match this search"
+                    : "No students yet. Add an existing student to get started.",
+                )}
               </p>
             )}
           </section>
@@ -1053,7 +1072,11 @@ export function TeacherCohorts({
                         >
                           <option value="">{tr("Choose a student")}</option>
                           {found
-                            .filter((s) => !enrollments.some((e) => e.studentId === s.id))
+                            .filter(
+                              (s) =>
+                                !isInactiveStudent(s.status) &&
+                                !enrollments.some((e) => e.studentId === s.id),
+                            )
                             .map((s) => (
                               <option key={s.id} value={s.id}>
                                 {s.name}

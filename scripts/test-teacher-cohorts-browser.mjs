@@ -56,6 +56,7 @@ const teacher = {
 };
 const createdId = "10000000-0000-4000-8000-000000000002";
 const secondCreatedId = "10000000-0000-4000-8000-000000000003";
+const inactiveId = "10000000-0000-4000-8000-000000000004";
 const actor = { id: admin.id, role: "teacher", active: true };
 const user = {
   id: admin.id,
@@ -264,6 +265,13 @@ let state = execute(
         data: { from: start, amount: 2000, currency: "CNY" },
       },
       {
+        id: "seed-inactive-enrollment",
+        type: "enrollment.set",
+        courseId: "teaching-only",
+        reason: "Inactive account with existing enrollment history",
+        data: { studentId: inactiveId, from: start },
+      },
+      {
         id: "seed-teaching-3",
         type: "course.status",
         courseId: "teaching-only",
@@ -340,7 +348,18 @@ let state = execute(
     now,
     0,
   ),
-  profiles = [admin, student, teacher],
+  profiles = [
+    admin,
+    student,
+    teacher,
+    {
+      ...student,
+      id: inactiveId,
+      full_name: "Inactive Student",
+      email: "inactive@example.invalid",
+      status: "paused",
+    },
+  ],
   accountCalls = 0,
   linkCalls = 0,
   failNextLink = false,
@@ -479,7 +498,12 @@ try {
           studentBilling: visibleTeacherStudentBilling(state, admin.id, "teacher", now),
           now,
           identities: Object.fromEntries(keys.map((id) => [id, id])),
-          people: profiles.map((p) => ({ id: p.id, name: p.full_name, role: p.role })),
+          people: profiles.map((p) => ({
+            id: p.id,
+            name: p.full_name,
+            role: p.role,
+            status: p.status,
+          })),
           meetingUrls: {},
         });
       }
@@ -579,6 +603,13 @@ try {
     .getByRole("heading", { name: "Teaching-only cohort", exact: true, level: 1 })
     .waitFor();
   const billingSummary = page.getByRole("definition");
+  const inactiveRoster = page.getByRole("switch", { name: "Show inactive students", exact: true });
+  assert.equal(await inactiveRoster.isChecked(), false);
+  assert.equal(await page.getByText("Inactive Student", { exact: true }).count(), 0);
+  await inactiveRoster.check();
+  await page.getByText("Inactive Student", { exact: true }).waitFor();
+  await inactiveRoster.uncheck();
+  assert.equal(await page.getByText("Inactive Student", { exact: true }).count(), 0);
   assert.ok((await billingSummary.count()) >= 4, "Teaching cohorts show student billing totals");
   for (const label of ["Due now", "Current balance", "Unpaid tuition", "Paid through"])
     await page.getByText(label, { exact: true }).waitFor();
@@ -967,6 +998,7 @@ try {
   const updatedSummary = page.locator("dl").filter({
     has: page.getByText(currentBalance, { exact: true }),
   });
+  await updatedSummary.first().waitFor();
   assert.ok((await updatedSummary.count()) > 0, "Billing refreshes after recording a payment");
   await page.getByRole("button", { name: "Edit details", exact: true }).click();
   await page.getByLabel("Cohort name", { exact: true }).fill("Renamed teacher cohort");

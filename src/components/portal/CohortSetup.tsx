@@ -5,6 +5,7 @@ import { useCohortSetupSave } from "@/hooks/use-cohort-setup-save";
 import { setupSnapshot, type SavedSetupDraft } from "@/lib/course-platform/setup-draft";
 import { listSetupDrafts, discardSetupDraft } from "@/lib/course-platform/setup-draft-api";
 import { usePortalI18n } from "@/i18n/PortalI18n";
+import { isInactiveStudent } from "@/lib/student-status";
 import { formatDisplayDate } from "@/lib/date-time";
 import { discountFromPrices } from "@/lib/billing";
 import {
@@ -293,7 +294,7 @@ function CohortSetupForm({
   ];
   const available = directory.filter(
     (s) =>
-      s.status !== "paused" &&
+      !isInactiveStudent(s.status) &&
       !draft.students.some((selected) => selected.id === s.id) &&
       `${s.name} ${s.email ?? ""}`.toLowerCase().includes(search.toLowerCase()),
   );

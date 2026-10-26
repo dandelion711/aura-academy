@@ -35,8 +35,10 @@ let actor = profiles[0],
 let auditAccount = false;
 const query = (table) => {
   const filters = [];
+  let columns = "*";
   const builder = {
-    select() {
+    select(value = "*") {
+      columns = value;
       return this;
     },
     order() {
@@ -58,7 +60,14 @@ const query = (table) => {
       return this;
     },
     rows() {
-      return table === "profiles" ? profiles.filter((p) => filters.every((f) => f(p))) : [];
+      const rows = table === "profiles" ? profiles.filter((p) => filters.every((f) => f(p))) : [];
+      return columns === "*"
+        ? rows
+        : rows.map((row) =>
+            Object.fromEntries(
+              columns.split(",").map((column) => [column.trim(), row[column.trim()]]),
+            ),
+          );
     },
     async single() {
       return { data: this.rows()[0], error: null };
@@ -438,5 +447,44 @@ test("teacher Edge preview and apply accept reviewed backdated cohort setup", as
       commands: [{ ...original, id: `later-${original.id}` }],
     });
     assert.ok(denied.status >= 400, `${original.type} cannot backdate an existing cohort`);
+  }
+});
+
+test("staff cohort snapshots expose inactive status without dropping history or expanding teacher scope", async () => {
+  const previousState = state;
+  const previousActor = actor;
+  const student = profiles.find((profile) => profile.id === S);
+  const previousStatus = student.status;
+  try {
+    state = execute(
+      emptyState(),
+      buildCohortSetupCommands(draft("inactive-history"), now, T),
+      { id: A, role: "admin", active: true },
+      now,
+      0,
+    );
+    student.status = "paused";
+    const previousCommits = commits;
+    for (actor of [profiles[0], profiles[1]]) {
+      const result = await call({ action: "load" });
+      assert.equal(result.status, 200);
+      assert.equal(result.data.people.find((person) => person.id === S)?.status, "paused");
+      assert.ok(result.data.state.enrollments.some((enrollment) => enrollment.studentId === S));
+      if (actor.role === "teacher")
+        assert.ok(
+          !result.data.people.some((person) => person.id === N),
+          "Unrelated students remain outside teacher scope",
+        );
+      else
+        assert.ok(
+          result.data.balances.some((account) => account.studentId === S),
+          "Inactive students retain their billing accounts",
+        );
+    }
+    assert.equal(commits, previousCommits);
+  } finally {
+    state = previousState;
+    actor = previousActor;
+    student.status = previousStatus;
   }
 });

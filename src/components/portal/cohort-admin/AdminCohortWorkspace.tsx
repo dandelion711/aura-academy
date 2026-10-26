@@ -38,6 +38,7 @@ import { TimetablePattern, TimetablePeriod } from "../TimetableSummary";
 import { formatDisplayDate } from "@/lib/date-time";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { ShowInactiveToggle } from "../ShowInactiveToggle";
+import { isInactiveStudent } from "@/lib/student-status";
 import { LearningFeaturesSummary } from "../LearningFeaturesSummary";
 
 const money = (amount: number, currency: string) =>
@@ -112,6 +113,7 @@ export function AdminCohortWorkspace({
   const [tab, setTab] = useState(["payments", "billing"].includes(view) ? "billing" : "overview");
   const [billingTab, setBillingTab] = useState("balances");
   const [showInactive, setShowInactive] = useState(false);
+  const [showInactiveStudents, setShowInactiveStudents] = useState(false);
   const now = new Date().toISOString();
   // A revision/reload refreshes time-dependent counts. Search never rebuilds these indexes.
   const directory = useMemo(() => cohortDirectory(state, new Date().toISOString()), [state]);
@@ -159,7 +161,9 @@ export function AdminCohortWorkspace({
           {
             id: "cohort",
             label: "Cohorts",
-            options: state.courses.map((c) => ({ value: c.id, label: c.name })),
+            options: state.courses
+              .filter((c) => showInactive || !isInactiveCohort(c.status))
+              .map((c) => ({ value: c.id, label: c.name })),
             matches: (r: T, v: string) => r.courseId === v,
           },
         ];
@@ -181,6 +185,29 @@ export function AdminCohortWorkspace({
   const sessions = scoped(state.sessions);
   const enrollments = scoped(state.enrollments);
   const cohortAccounts = scoped(accounts);
+  const visibleStudent = (id: string) =>
+    showInactiveStudents || !isInactiveStudent(personMap.get(id)?.status);
+  const visibleCohort = (id: string) =>
+    !!courseId || showInactive || !isInactiveCohort(courseMap.get(id)?.status ?? "active");
+  const visibleEnrollments = enrollments.filter(
+    (e) => visibleStudent(e.studentId) && visibleCohort(e.courseId),
+  );
+  const visibleAccounts = cohortAccounts.filter(
+    (a) => visibleStudent(a.studentId) && visibleCohort(a.courseId),
+  );
+  const studentToolbar = (label?: string, type?: string) => (
+    <div className="flex flex-wrap items-center gap-2">
+      <ShowInactiveToggle
+        records="students"
+        checked={showInactiveStudents}
+        onChange={setShowInactiveStudents}
+      />
+      {!courseId && (
+        <ShowInactiveToggle records="cohorts" checked={showInactive} onChange={setShowInactive} />
+      )}
+      {label && type && toolbar(label, type)}
+    </div>
+  );
   const plans = scoped(state.plans);
   const tabs = [
     { id: "overview", label: "Overview", icon: BookOpen },
@@ -188,7 +215,7 @@ export function AdminCohortWorkspace({
       id: "students",
       label: "Students",
       icon: Users,
-      count: new Set(enrollments.map((e) => e.studentId)).size,
+      count: new Set(visibleEnrollments.map((e) => e.studentId)).size,
     },
     { id: "timetables", label: "Timetables", icon: CalendarDays, count: plans.length },
     { id: "lessons", label: "Lessons", icon: ClipboardList, count: sessions.length },
@@ -499,7 +526,7 @@ export function AdminCohortWorkspace({
                   {
                     title: "Students now",
                     value: new Set(
-                      enrollments
+                      visibleEnrollments
                         .filter((e) =>
                           ["Active", "Paused"].includes(
                             enrollmentStatus(e, enrollmentDay(e.courseId)),
@@ -526,7 +553,7 @@ export function AdminCohortWorkspace({
                   },
                   {
                     title: "Accounts with amount due",
-                    value: cohortAccounts.filter((a) => a.dueNow > 0).length,
+                    value: visibleAccounts.filter((a) => a.dueNow > 0).length,
                     note: "By student and currency",
                     tab: "billing",
                   },
@@ -661,7 +688,7 @@ export function AdminCohortWorkspace({
               title="Student roster"
               mobileCards
               description={`Enrollment dates, participation, and balances. End dates shown are inclusive. ${tr("Current balance includes prepaid tuition across all cohorts in the same currency. Amounts cover priced tuition only.")}`}
-              rows={enrollments}
+              rows={visibleEnrollments}
               rowKey={(r) => r.id}
               searchLabel="Search student name, email, or ID"
               search={(r) => [
@@ -680,7 +707,7 @@ export function AdminCohortWorkspace({
                   matches: (r, v) => enrollmentStatus(r, enrollmentDay(r.courseId)) === v,
                 },
               ]}
-              toolbar={toolbar("Enroll student", "enrollment.set")}
+              toolbar={studentToolbar("Enroll student", "enrollment.set")}
               columns={[
                 {
                   id: "student",
@@ -798,7 +825,7 @@ export function AdminCohortWorkspace({
                   ),
                 },
               ]}
-              empty="No students enrolled. Enroll a student to build this roster."
+              empty="No students match this search"
             />
           )}
           {tab === "timetables" && (
@@ -1085,7 +1112,7 @@ export function AdminCohortWorkspace({
                   key={`balances/${courseId}`}
                   title="Student balances"
                   description={`Amounts stay separate by currency. Shared credit is available across cohorts and must not be added across rows. ${tr("Current balance includes prepaid tuition across all cohorts in the same currency. Amounts cover priced tuition only.")}`}
-                  rows={cohortAccounts}
+                  rows={visibleAccounts}
                   rowKey={(r) => `${r.courseId}/${r.studentId}/${r.currency}`}
                   searchLabel="Search student or cohort"
                   search={(r) => [
@@ -1116,7 +1143,7 @@ export function AdminCohortWorkspace({
                             : r.outstanding > 0,
                     },
                   ]}
-                  toolbar={toolbar("Record payment", "receipt.record")}
+                  toolbar={studentToolbar("Record payment", "receipt.record")}
                   columns={[
                     {
                       id: "student",
@@ -1233,7 +1260,11 @@ export function AdminCohortWorkspace({
                   key={`tuition/${courseId}`}
                   title="Tuition & discounts"
                   description="Cohort defaults and student overrides, including previous price agreements."
-                  rows={scoped(state.terms)}
+                  rows={scoped(state.terms).filter(
+                    (term) =>
+                      (!term.studentId || visibleStudent(term.studentId)) &&
+                      visibleCohort(term.courseId),
+                  )}
                   rowKey={(r) => r.id}
                   searchLabel="Search student, subject, or currency"
                   search={(r) => [
@@ -1244,7 +1275,7 @@ export function AdminCohortWorkspace({
                   ]}
                   initialSort="from"
                   initialDirection="desc"
-                  toolbar={toolbar("Set tuition", "tuition.set")}
+                  toolbar={studentToolbar("Set tuition", "tuition.set")}
                   filters={[
                     {
                       id: "scope",

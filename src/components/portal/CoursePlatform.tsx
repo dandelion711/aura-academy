@@ -9,6 +9,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { AdminCohortWorkspace } from "./cohort-admin/AdminCohortWorkspace";
+import { ShowInactiveToggle } from "./ShowInactiveToggle";
+import { isInactiveStudent } from "@/lib/student-status";
 import { RecordPaymentDialog } from "./RecordPaymentDialog";
 import { usePortalDetailInfo } from "@/hooks/use-portal-detail";
 import { portalPrimaryAction, portalSecondaryAction } from "./action-styles";
@@ -163,6 +165,7 @@ export function CoursePlatform({
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
   const [directory, setDirectory] = useState<Person[]>([]);
+  const [showInactiveStudents, setShowInactiveStudents] = useState(false);
   const [unpricedIds, setUnpricedIds] = useState<string[]>([]);
   const [creatingCohort, setCreatingCohort] = useState(false);
   const [paymentTarget, setPaymentTarget] = useState<{
@@ -237,10 +240,16 @@ export function CoursePlatform({
       throw e;
     }
   };
-  const people = useMemo(
-    () => [...new Map([...directory, ...students, ...teachers].map((p) => [p.id, p])).values()],
-    [directory, students, teachers],
-  );
+  const people = useMemo(() => {
+    const merged = new Map<string, Person>();
+    for (const person of [
+      ...students.map((person) => ({ ...person, role: "student" })),
+      ...teachers.map((person) => ({ ...person, role: "teacher" })),
+      ...directory,
+    ])
+      merged.set(person.id, { ...merged.get(person.id), ...person });
+    return [...merged.values()];
+  }, [directory, students, teachers]);
   const peopleById = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
   const name = (id: string) => peopleById.get(id)?.name ?? id;
   const cohort = state?.courses.find((c) => c.id === courseId);
@@ -282,6 +291,7 @@ export function CoursePlatform({
     }));
   }, [studentTuition, fullTuition]);
   const choose = (type: string, initial: Command["data"] = {}, targetCourseId = courseId) => {
+    setShowInactiveStudents(isInactiveStudent(peopleById.get(initial.studentId)?.status));
     const cohort = state?.courses.find((c) => c.id === targetCourseId);
     const inputZone = cohort?.timezone ?? deviceZone;
     setCourseId(targetCourseId);
@@ -383,15 +393,19 @@ export function CoursePlatform({
       case "teacher":
       case "teachers": {
         const role = f.type === "student" || f.type === "students" ? "student" : "teacher";
-        const fallback = role === "student" ? students : teachers;
-        return [
-          ...new Map(
-            [...directory.filter((p) => p.role === role), ...fallback].map((p) => [p.id, p]),
-          ).values(),
-        ].map((person) => ({
-          id: person.id,
-          name: person.email ? `${person.name} · ${person.email}` : person.name,
-        }));
+        return people
+          .filter((person) => person.role === role)
+          .filter(
+            (person) =>
+              role !== "student" ||
+              !isInactiveStudent(person.status) ||
+              (operation !== "enrollment.set" && showInactiveStudents) ||
+              person.id === values.studentId,
+          )
+          .map((person) => ({
+            id: person.id,
+            name: person.email ? `${person.name} · ${person.email}` : person.name,
+          }));
       }
       case "subject":
         return cohort?.subjects ?? [];
@@ -412,10 +426,17 @@ export function CoursePlatform({
           }))
           .filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i);
       case "enrollment":
-        return inCourse(state.enrollments).map((e) => ({
-          id: e.id,
-          name: `${name(e.studentId)} · ${e.from} → ${e.until ? addDays(e.until, -1) : "ongoing"}`,
-        }));
+        return inCourse(state.enrollments)
+          .filter(
+            (e) =>
+              showInactiveStudents ||
+              !isInactiveStudent(peopleById.get(e.studentId)?.status) ||
+              values[f.key] === e.id,
+          )
+          .map((e) => ({
+            id: e.id,
+            name: `${name(e.studentId)} · ${e.from} → ${e.until ? addDays(e.until, -1) : "ongoing"}`,
+          }));
       case "obligation":
       case "obligations":
         return inCourse(state.obligations).map((o) => ({
@@ -605,16 +626,8 @@ export function CoursePlatform({
   if (creatingCohort && admin) {
     return (
       <CohortSetup
-        students={[
-          ...new Map(
-            [...directory.filter((p) => p.role === "student"), ...students].map((p) => [p.id, p]),
-          ).values(),
-        ]}
-        teachers={[
-          ...new Map(
-            [...directory.filter((p) => p.role === "teacher"), ...teachers].map((p) => [p.id, p]),
-          ).values(),
-        ]}
+        students={people.filter((person) => person.role === "student")}
+        teachers={people.filter((person) => person.role === "teacher")}
         timezone={deviceZone}
         onClose={() => setCreatingCohort(false)}
         onAccountCreated={(person) =>
@@ -999,6 +1012,44 @@ export function CoursePlatform({
                     >
                       <BookOpen size={16} /> Help for this action (opens in a new tab)
                     </a>
+                    {op.type !== "enrollment.set" &&
+                      op.fields.some((field) =>
+                        ["student", "students", "enrollment"].includes(field.type ?? ""),
+                      ) && (
+                        <ShowInactiveToggle
+                          records="students"
+                          checked={showInactiveStudents}
+                          onChange={(checked) => {
+                            setShowInactiveStudents(checked);
+                            if (!checked)
+                              setValues((current) => {
+                                const next = { ...current };
+                                for (const field of op.fields) {
+                                  const inactive = (id: string) =>
+                                    isInactiveStudent(peopleById.get(id)?.status);
+                                  if (field.type === "student" && inactive(current[field.key]))
+                                    next[field.key] = "";
+                                  if (
+                                    field.type === "students" &&
+                                    Array.isArray(current[field.key])
+                                  )
+                                    next[field.key] = current[field.key].filter(
+                                      (id: string) => !inactive(id),
+                                    );
+                                  if (
+                                    field.type === "enrollment" &&
+                                    inactive(
+                                      state.enrollments.find((e) => e.id === current[field.key])
+                                        ?.studentId ?? "",
+                                    )
+                                  )
+                                    next[field.key] = "";
+                                }
+                                return next;
+                              });
+                          }}
+                        />
+                      )}
                     <div className="grid gap-4 sm:grid-cols-2">
                       {op.fields.map((f) => {
                         const choices = options(f),

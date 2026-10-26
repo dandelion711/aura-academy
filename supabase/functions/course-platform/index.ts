@@ -103,12 +103,12 @@ Deno.serve(async (request) => {
     }
     if (body.action === "load") {
       const safe = filterCourseState(state, profile.id, profile.role);
-      let people: { id: string; full_name: string; role: string }[] = [];
+      let people: { id: string; full_name: string; role: string; status: string }[] = [];
       if (profile.role === "admin") {
         for (let from = 0; ; from += 1000) {
           const result = await admin
             .from("profiles")
-            .select("id,full_name,role")
+            .select("id,full_name,role,status")
             .order("id")
             .range(from, from + 999);
           if (result.error) throw result.error;
@@ -125,7 +125,10 @@ Deno.serve(async (request) => {
           ]),
         ];
         if (ids.length) {
-          const result = await admin.from("profiles").select("id,full_name,role").in("id", ids);
+          const result = await admin
+            .from("profiles")
+            .select("id,full_name,role,status")
+            .in("id", ids);
           if (result.error) throw result.error;
           people = result.data;
         }
@@ -161,7 +164,12 @@ Deno.serve(async (request) => {
           profile.role === "teacher"
             ? []
             : unpricedCourses(state, profile.role === "student" ? profile.id : undefined),
-        people: people.map((p) => ({ id: p.id, name: p.full_name, role: p.role })),
+        people: people.map((p) => ({
+          id: p.id,
+          name: p.full_name,
+          role: p.role,
+          status: p.status,
+        })),
       });
     }
     if (
