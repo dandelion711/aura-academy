@@ -21,11 +21,7 @@ function irisPath(width: number, height: number, x: number, y: number, radius: n
 }
 
 /** Keep one loader through authentication, then finish over the mounted dashboard. */
-export function PortalStartup({
-  label = "Opening your learning center…",
-  readyLabel = "Your learning center is open",
-  ready = false,
-}: PortalStartupProps) {
+export function PortalStartup({ label, readyLabel, ready = false }: PortalStartupProps) {
   const { locale } = useI18n();
   const welcomeLetters = Array.from(shellMessages["Welcome to"][locale]);
   const welcomeStaggerMs = 315 / Math.max(1, welcomeLetters.length - 1);
@@ -165,10 +161,12 @@ export function PortalStartup({
         </div>
         <div className="aura-startup-status">
           <p className="aura-startup-pending-label" aria-hidden={ready}>
-            {label}
+            {label ??
+              (locale === "ru" ? "Открываем учебный портал…" : "Opening your learning center…")}
           </p>
           <p className="aura-startup-ready-label" aria-hidden={!ready}>
-            {readyLabel}
+            {readyLabel ??
+              (locale === "ru" ? "Учебный портал открыт" : "Your learning center is open")}
           </p>
         </div>
       </div>

@@ -5,6 +5,7 @@ import { I18nProvider } from "@/i18n/I18nProvider";
 import { AuthProvider } from "@/context/AuthProvider";
 import { PwaProvider } from "@/context/PwaProvider";
 import { PwaUiLoader } from "@/components/pwa/PwaUiLoader";
+import { PortalStartupBoundary } from "@/components/pwa/PortalStartupBoundary";
 import { SurfaceGlow } from "@/components/SurfaceGlow";
 import auraUniversityIcon from "@/assets/aura-university-icon.png";
 import interLatin from "@/assets/fonts/inter-latin.woff2?url";
@@ -134,7 +135,9 @@ function RootComponent() {
       <AuthProvider>
         <PwaProvider>
           <LocaleDocument />
-          <Outlet />
+          <PortalStartupBoundary>
+            <Outlet />
+          </PortalStartupBoundary>
           <PwaUiLoader />
           <Toaster />
           <SurfaceGlow />

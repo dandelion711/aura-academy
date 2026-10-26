@@ -1,10 +1,10 @@
 import { PortalLanguageScope } from "@/i18n/PortalI18n";
 import { NotificationProvider } from "@/context/NotificationProvider";
 import type { PortalLocation } from "@/lib/notifications";
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useAuth } from "@/context/AuthProvider";
-import { PortalStartup } from "@/components/pwa/PortalStartup";
+import { usePortalStartupReady } from "@/hooks/use-portal-startup-ready";
 import { useI18n } from "@/i18n/I18nProvider";
 import { Button } from "@/components/ui/button";
 
@@ -58,15 +58,7 @@ function PortalPage() {
   const { user, loading, canRetryProfile, retryProfile } = useAuth();
   const { locale } = useI18n();
   const accountKey = user ? `${user.id}:${user.role}` : null;
-  const [readyAccount, setReadyAccount] = useState<string | null>(null);
-  const dashboardReady = useCallback(() => setReadyAccount(accountKey), [accountKey]);
-  const startup = (
-    <PortalStartup
-      ready={!loading && !!user && readyAccount === accountKey}
-      label={locale === "ru" ? "Открываем учебный портал…" : "Opening your learning center…"}
-      readyLabel={locale === "ru" ? "Учебный портал открыт" : "Your learning center is open"}
-    />
-  );
+  const dashboardReady = usePortalStartupReady();
 
   useEffect(() => {
     if (!loading && !user && !canRetryProfile) void navigate({ to: "/login" });
@@ -92,8 +84,6 @@ function PortalPage() {
 
   return (
     <>
-      {/* The loader finishes its exit over the dashboard once it has committed. */}
-      {startup}
       {!loading && user && (
         <PortalLanguageScope enabled={user.role === "student" || user.role === "teacher"}>
           <NotificationProvider key={accountKey}>

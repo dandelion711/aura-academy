@@ -77,7 +77,9 @@ try {
     "none",
   );
   assert.match(
-    await barePage.locator(".aura-startup").evaluate((el) => getComputedStyle(el).backgroundImage),
+    await barePage
+      .locator(".aura-startup-backdrop")
+      .evaluate((el) => getComputedStyle(el).backgroundImage),
     /radial-gradient\(.*rgb\(243, 246, 250\)/,
   );
   assert.ok(await barePage.locator("html").evaluate((el) => el.scrollWidth <= el.clientWidth));
@@ -90,8 +92,13 @@ try {
   await barePage.screenshot({ path: `${output}/startup-without-css-or-js.png` });
   await bare.close();
 
-  for (const role of ["student", "teacher"]) {
-    const context = await browser.newContext({ ...devices["iPhone 13"] });
+  for (const { role, path } of [
+    { role: "student", path: "/" },
+    { role: "student", path: "/portal" },
+    { role: "teacher", path: "/" },
+    { role: "teacher", path: "/portal" },
+  ]) {
+    const context = await browser.newContext({ ...devices["iPhone 13"], serviceWorkers: "block" });
     await context.routeWebSocket("**", (ws) => ws.close());
     if (backend)
       await context.route(`${backend}/**`, (route) =>
@@ -127,7 +134,7 @@ try {
     const requests = [];
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("request", (request) => requests.push(request.url()));
-    await page.goto(`${origin}/portal`, { waitUntil: "commit" });
+    await page.goto(`${origin}${path}`, { waitUntil: "commit" });
     await page.locator(".unlock-shine-border > .unlock-shine-light").waitFor();
     await page.evaluate(() => {
       const nodes = Array.from(document.querySelectorAll(".aura-startup .unlock-shine-light"));
@@ -138,7 +145,14 @@ try {
       window.__startupGlow.map(({ animation }) => animation.currentTime),
     );
     releaseScripts();
-    await dashboardRequest;
+    await Promise.race([
+      dashboardRequest,
+      page.waitForTimeout(30_000).then(() => {
+        throw new Error(
+          `Dashboard was not requested for ${role} from ${path}: ${errors.join("; ")}`,
+        );
+      }),
+    ]);
     // Authentication and locale have updated, but the dashboard is still downloading.
     await page.waitForTimeout(250);
     const continuity = await page.evaluate(() => {
@@ -152,7 +166,10 @@ try {
     });
     assert.equal(continuity.length, 3, "All rim and halo layers are monitored");
     continuity.forEach((layer, index) => {
-      assert.ok(layer.sameNode, "The server-rendered glow survives authentication and hydration");
+      assert.ok(
+        layer.sameNode,
+        `The server-rendered glow survives authentication and navigation from ${path}`,
+      );
       assert.ok(layer.sameAnimation, "The glow's animation timeline is never recreated");
       assert.ok(
         layer.running && layer.time > before[index],
@@ -160,8 +177,23 @@ try {
       );
     });
     assert.equal(await page.locator(".aura-startup").count(), 1, "Only one startup screen exists");
-    await page.screenshot({ path: `${output}/${role}-startup-continuity.png` });
+    await page.screenshot({
+      path: `${output}/${role}-${path === "/" ? "entry" : "direct"}-startup-continuity.png`,
+    });
     releaseDashboard();
+    await page.locator('.aura-startup[data-state="ready"]').waitFor();
+    const revealContinuity = await page.evaluate(() =>
+      window.__startupGlow.map(({ node, animation }) => ({
+        connected: node.isConnected,
+        sameAnimation: node.getAnimations()[0] === animation,
+        time: animation.currentTime,
+      })),
+    );
+    revealContinuity.forEach((layer, index) => {
+      assert.ok(layer.connected && layer.sameAnimation, "The original glow survives the reveal");
+      assert.ok(layer.time >= continuity[index].time, "The reveal never rewinds the glow");
+    });
+    await page.locator(".aura-startup-overlay").waitFor({ state: "detached" });
     await page.getByRole("button", { name: "Ваш аккаунт", exact: true }).waitFor();
     assert.equal(
       await page.locator(".aura-startup").count(),
@@ -172,11 +204,13 @@ try {
     assert.deepEqual(errors, []);
     assert.ok(!requests.some((url) => /fonts\.(googleapis|gstatic)\.com/.test(url)));
     assert.ok(requests.some((url) => url.startsWith(origin) && url.includes(".woff2")));
-    const otherDashboard = role === "student" ? "StaffPortal" : "StudentPortal";
-    assert.ok(
-      !requests.some((url) => url.includes(otherDashboard)),
-      "Only load the user's dashboard",
-    );
+    // Staff dashboards also import the student dashboard for their student-preview feature.
+    if (role === "student") {
+      assert.ok(
+        !requests.some((url) => url.includes("StaffPortal")),
+        "Student startup does not download the staff dashboard",
+      );
+    }
     const metrics = await page.evaluate(() => {
       const nav = performance.getEntriesByType("navigation")[0];
       return {
@@ -187,8 +221,10 @@ try {
         ),
       };
     });
-    console.log(`${role} mobile startup:`, metrics);
-    await page.screenshot({ path: `${output}/${role}-portal.png` });
+    console.log(`${role} mobile startup from ${path}:`, metrics);
+    await page.screenshot({
+      path: `${output}/${role}-${path === "/" ? "entry" : "direct"}-portal.png`,
+    });
     await context.close();
   }
   console.log(
