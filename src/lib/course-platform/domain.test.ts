@@ -3015,3 +3015,70 @@ test("Replacement preserves a partial final lesson in a teaching-minutes course"
   );
   assert.equal(active(state).find((item) => item.predecessors.includes(lesson.id))!.minutes, 15);
 });
+
+test("Attendance cancellation restores prepaid balance and negates teacher earnings without double charging", () => {
+  const at = "2026-09-08T00:00:00.000Z";
+  const teacher = { id: "teacher", role: "teacher", active: true };
+  for (const type of ["session.cancel", "session.cancel_replace"]) {
+    for (const outcome of ["planned", "delivered", "paid"] as const) {
+      let state = pay(fixture(), 40000);
+      const id = state.sessions[0].id;
+      const earningId = state.earnings.find((earning) => earning.sessionId === id)!.id;
+      if (outcome !== "planned")
+        state = run(
+          state,
+          "session.outcome",
+          { id, status: "delivered", historical: true },
+          "c",
+          at,
+        );
+      if (outcome === "paid") {
+        state = run(state, "earning.approve", { id: earningId }, "c", at);
+        state = run(state, "earning.pay", { id: earningId, amount: 5000 }, "c", at);
+      }
+      assert.equal(account(state).accountFunds, outcome === "planned" ? 40000 : 30000);
+      const command = cmd(type, { id, historical: true });
+      const next = execute(state, [command], teacher, at, state.revision);
+      const cancelled = next.sessions.find((lesson) => lesson.id === id)!;
+      const replacement = next.sessions.find((lesson) => lesson.predecessors.includes(id))!;
+      assert.equal(cancelled.studentCharge, false);
+      assert.equal(cancelled.teacherPay, false);
+      assert.equal(
+        account(next).accountFunds,
+        40000,
+        "Cancelled delivery no longer consumes prepaid funds",
+      );
+      assert.equal(account(next).sharedAccountFunds, 40000);
+      assert.equal(
+        total(next),
+        40000,
+        "The replacement carries the purchase without a second charge",
+      );
+      assert.equal(account(next).outstanding, 0);
+      assert.deepEqual(next.events, state.events, "Receipts and payment history remain intact");
+      const earning = next.earnings.find((item) => item.id === earningId)!;
+      assert.equal(
+        earning.amount + earning.adjustment,
+        0,
+        "Cancelled lesson has zero net teacher earnings",
+      );
+      assert.equal(
+        earning.paid,
+        outcome === "paid" ? 5000 : 0,
+        "An actual payout remains recorded for recovery",
+      );
+      assert.equal(
+        next.earnings.find((item) => item.sessionId === replacement.id)!.committed,
+        false,
+      );
+      const refreshed = run(next, "renew", {}, "c", at);
+      assert.equal(account(refreshed).accountFunds, 40000);
+      assert.equal(
+        refreshed.earnings.find((item) => item.id === earningId)!.amount +
+          refreshed.earnings.find((item) => item.id === earningId)!.adjustment,
+        0,
+      );
+      assert.deepEqual(execute(next, [command], teacher, at, next.revision), next);
+    }
+  }
+});
