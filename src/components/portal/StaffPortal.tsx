@@ -17,6 +17,8 @@ import {
   localDateKey,
 } from "@/lib/course-platform/portal-adapter";
 import { CourseEarnings } from "./CoursePortalFinance";
+import { studentBalanceTotals } from "@/lib/course-platform/student-balances";
+import { currencyDigits, formatCurrencyAmount } from "@/lib/course-platform/currencies";
 import { AttendanceLessonCancellation } from "./AttendanceLessonCancellation";
 import { CourseLessonSchedule } from "./CourseLessonSchedule";
 import { useCourseActionReview } from "./CourseActionReview";
@@ -1148,13 +1150,18 @@ function StudentsView({
                   <tr className="border-b border-slate-100 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                     <th className="pb-3">{tr("Student")}</th>
                     <th className="pb-3">{tr("Cohorts")}</th>
+                    {role === "admin" && <th className="pb-3">{tr("Current balance")}</th>}
                     {role === "admin" && <th className="pb-3">{tr("Paid through")}</th>}
                     <th className="pb-3">{tr("Status")}</th>
                     <th className="pb-3 text-right">{tr("Actions")}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.slice(0, visibleCount).map((student) => (
+                  {filtered.slice(0, visibleCount).map((student) => {
+                    const balances = courseSnapshot
+                      ? studentBalanceTotals(courseSnapshot.balances, student.id)
+                      : undefined;
+                    return (
                       <tr
                         data-record-reveal
                         role="row"
@@ -1187,6 +1194,27 @@ function StudentsView({
                                 .join(", ")
                             : tr("Unassigned")}
                         </td>
+                        {role === "admin" && (
+                          <td
+                            role="cell"
+                            data-label={tr("Current balance")}
+                            className="py-4 text-sm font-semibold tabular-nums text-slate-900"
+                          >
+                            {balances
+                              ? balances.length
+                                ? balances.map((balance) => (
+                                    <span key={balance.currency} className="block">
+                                      {formatCurrencyAmount(
+                                        balance.amount / 10 ** currencyDigits(balance.currency),
+                                        balance.currency,
+                                        intlLocale,
+                                      )}
+                                    </span>
+                                  ))
+                                : tr("No billing activity yet.")
+                              : tr("Billing information is unavailable.")}
+                          </td>
+                        )}
                         {role === "admin" && (
                           <td
                             role="cell"
@@ -1246,7 +1274,8 @@ function StudentsView({
                           </div>
                         </td>
                       </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

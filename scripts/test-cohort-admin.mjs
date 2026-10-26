@@ -184,6 +184,8 @@ const testBalances = state.enrollments.map((e, i) => ({
   outstanding: i * 100,
   dueNow: i * 100,
   sharedCredit: 0,
+  accountFunds: 12500,
+  sharedAccountFunds: 12500,
   credit: 0,
   received: 5000,
   coverage: [],
@@ -383,6 +385,15 @@ try {
   assert.equal(await page.getByRole("button", { name: "New cohort", exact: true }).count(), 0);
   await page.screenshot({ path: `${output}/overview-desktop.png`, fullPage: true });
   await navigation.getByRole("button", { name: "Students", exact: true }).click();
+  await page.getByRole("columnheader", { name: "Current balance", exact: true }).waitFor();
+  const studentBalance = page.locator('td[data-label="Current balance"]').first();
+  assert.equal(await studentBalance.innerText(), "$125.00");
+  await page.screenshot({ path: output + "/student-balances-desktop.png", fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await studentBalance.innerText(), "$125.00");
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  await page.screenshot({ path: output + "/student-balances-mobile.png", fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 1000 });
   const inactiveStudents = page.getByRole("switch", {
     name: "Show inactive students",
     exact: true,
@@ -732,6 +743,8 @@ try {
   const roster = page.getByRole("region", { name: "Student roster", exact: true });
   await roster.getByRole("status").filter({ hasText: "1,500 of 1,500" }).waitFor();
   assert.equal(await roster.locator("tbody tr").count(), 25);
+  await roster.getByRole("columnheader", { name: "Current balance", exact: true }).waitFor();
+  assert.match(await roster.locator("tbody tr").first().innerText(), /\$125\.00/);
   await roster.getByLabel("Student roster page", { exact: true }).selectOption("60");
   await roster
     .getByLabel("Search student name, email, or ID", { exact: true })
@@ -757,6 +770,8 @@ try {
   await section.getByRole("button", { name: "Billing", exact: true }).click();
   const billing = page.getByRole("region", { name: "Student balances", exact: true });
   assert.equal(await billing.locator("tbody tr").count(), 25);
+  await billing.getByRole("button", { name: "Current balance", exact: true }).waitFor();
+  assert.match(await billing.locator("tbody tr").first().innerText(), /\$125\.00/);
   await page.screenshot({ path: `${output}/billing-desktop.png`, fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await section.getByRole("button", { name: /^Students/ }).click();

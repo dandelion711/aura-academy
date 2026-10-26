@@ -93,7 +93,7 @@ export function AdminCohortWorkspace({
   unpricedIds: string[];
   busy: boolean;
 }) {
-  const { intlLocale } = usePortalI18n();
+  const { tr, intlLocale } = usePortalI18n();
   const date = (value: string) => formatDisplayDate(value, intlLocale);
   const dateRange = (from: string, until: string | null) =>
     `${date(from)} → ${until ? date(addDays(until, -1)) : "Ongoing"}`;
@@ -700,6 +700,22 @@ export function AdminCohortWorkspace({
                   ),
                 },
                 {
+                  id: "current-balance",
+                  label: tr("Current balance"),
+                  render: (r) => {
+                    const balances = accountsByStudent.get([r.courseId, r.studentId].join("/")) ?? [];
+                    return balances.length ? (
+                      balances.map((a) => (
+                        <div key={a.currency} className="font-semibold tabular-nums">
+                          {money(a.sharedAccountFunds ?? a.accountFunds, a.currency)}
+                        </div>
+                      ))
+                    ) : (
+                      <span className="text-slate-600">{tr("No billing activity yet.")}</span>
+                    );
+                  },
+                },
+                {
                   id: "balance",
                   label: "Due now / credit",
                   render: (r) => {
@@ -1100,6 +1116,16 @@ export function AdminCohortWorkspace({
                           className={`whitespace-nowrap font-semibold tabular-nums ${r.dueNow > 0 ? "text-amber-900" : ""}`}
                         >
                           {money(r.dueNow, r.currency)}
+                        </span>
+                      ),
+                    },
+                    {
+                      id: "current-balance",
+                      label: tr("Current balance"),
+                      value: (r) => r.sharedAccountFunds ?? r.accountFunds,
+                      render: (r) => (
+                        <span className="font-semibold tabular-nums">
+                          {money(r.sharedAccountFunds ?? r.accountFunds, r.currency)}
                         </span>
                       ),
                     },
