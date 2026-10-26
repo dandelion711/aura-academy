@@ -36,6 +36,7 @@ import { StudentLoginLinkDialog } from "../StudentLoginLinkDialog";
 import { TimetablePattern, TimetablePeriod } from "../TimetableSummary";
 import { formatDisplayDate } from "@/lib/date-time";
 import { usePortalI18n } from "@/i18n/PortalI18n";
+import { ShowInactiveToggle } from "../ShowInactiveToggle";
 import { LearningFeaturesSummary } from "../LearningFeaturesSummary";
 
 const money = (amount: number, currency: string) =>
@@ -109,6 +110,7 @@ export function AdminCohortWorkspace({
   const [browsing, setBrowsing] = useState(!["payments", "billing"].includes(view));
   const [tab, setTab] = useState(["payments", "billing"].includes(view) ? "billing" : "overview");
   const [billingTab, setBillingTab] = useState("balances");
+  const [showInactive, setShowInactive] = useState(false);
   const now = new Date().toISOString();
   // A revision/reload refreshes time-dependent counts. Search never rebuilds these indexes.
   const directory = useMemo(() => cohortDirectory(state, new Date().toISOString()), [state]);
@@ -241,7 +243,7 @@ export function AdminCohortWorkspace({
         <DataTable
           title="Cohort directory"
           description="Search by cohort, subject, teacher, student name, email, or ID."
-          rows={directory}
+          rows={directory.filter((cohort) => showInactive || cohort.status !== "archived")}
           rowKey={(r) => r.id}
           searchLabel="Search cohorts and people"
           initialSort="name"
@@ -375,19 +377,26 @@ export function AdminCohortWorkspace({
               ),
             },
           ]}
-          empty="No cohorts yet. Create a cohort to get started."
+          empty="No cohorts match this view."
           toolbar={
-            <button
-              type="button"
-              className={action}
-              onClick={() => {
-                onSelect("");
-                setBrowsing(false);
-                setTab("students");
-              }}
-            >
-              View all students <ArrowRight size={15} />
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <ShowInactiveToggle
+                records="cohorts"
+                checked={showInactive}
+                onChange={setShowInactive}
+              />
+              <button
+                type="button"
+                className={action}
+                onClick={() => {
+                  onSelect("");
+                  setBrowsing(false);
+                  setTab("students");
+                }}
+              >
+                View all students <ArrowRight size={15} />
+              </button>
+            </div>
           }
         />
       </div>

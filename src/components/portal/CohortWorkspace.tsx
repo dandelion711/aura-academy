@@ -1,4 +1,5 @@
 import { usePortalI18n } from "@/i18n/PortalI18n";
+import { ShowInactiveToggle } from "./ShowInactiveToggle";
 import { usePortalDetail } from "@/hooks/use-portal-detail";
 import { StudentLoginLinkDialog } from "./StudentLoginLinkDialog";
 import { formatDisplayDate } from "@/lib/date-time";
@@ -214,10 +215,13 @@ export function CohortsView({
   const { tr } = usePortalI18n();
 
   const [visibleCount, setVisibleCount] = useState(4);
-  const ordered = [...classes].sort((a, b) => {
-    const rank = { active: 0, draft: 1, archived: 2 };
-    return rank[a.status] - rank[b.status] || a.name.localeCompare(b.name);
-  });
+  const [showInactive, setShowInactive] = useState(false);
+  const ordered = classes
+    .filter((cohort) => showInactive || cohort.status !== "archived")
+    .sort((a, b) => {
+      const rank = { active: 0, draft: 1, archived: 2 };
+      return rank[a.status] - rank[b.status] || a.name.localeCompare(b.name);
+    });
   return (
     <>
       <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -247,6 +251,16 @@ export function CohortsView({
           ))}
       </div>
       <CohortPanel>
+        <div className="mb-4 flex justify-end">
+          <ShowInactiveToggle
+            records="cohorts"
+            checked={showInactive}
+            onChange={(checked) => {
+              setShowInactive(checked);
+              setVisibleCount(4);
+            }}
+          />
+        </div>
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
           {ordered.slice(0, visibleCount).map((cohort) => {
             const teacherNames = cohort.teacherIds
@@ -320,9 +334,15 @@ export function CohortsView({
         {!ordered.length && (
           <div className="py-14 text-center">
             <GraduationCap className="mx-auto h-9 w-9 text-slate-300" />
-            <p className="mt-3 text-sm font-medium text-slate-700">{tr("No cohorts yet")}</p>
+            <p className="mt-3 text-sm font-medium text-slate-700">
+              {tr(classes.length ? "No cohorts match this view." : "No cohorts yet")}
+            </p>
             <p className="mt-1 text-xs text-slate-400">
-              {tr("Create one to start building the teaching structure.")}
+              {tr(
+                classes.length
+                  ? "Turn on Show inactive cohorts to see archived cohorts."
+                  : "Create one to start building the teaching structure.",
+              )}
             </p>
           </div>
         )}

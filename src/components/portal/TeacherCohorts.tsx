@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, CalendarDays, ChevronDown, Plus, RefreshCw, Users } from "lucide-react";
 import { useAuth } from "@/context/AuthProvider";
 import { usePortalI18n } from "@/i18n/PortalI18n";
+import { ShowInactiveToggle } from "./ShowInactiveToggle";
 import {
   applyCourses,
   findCohortStudents,
@@ -91,6 +92,7 @@ export function TeacherCohorts({
       : null,
   );
   const [selectedId, setSelectedId] = useState("");
+  const [showInactive, setShowInactive] = useState(false);
   const [creating, setCreating] = useState(false);
   const [zone, setZone] = useState("UTC");
   const [error, setError] = useState("");
@@ -180,6 +182,7 @@ export function TeacherCohorts({
         teacherCanRecordPayment(state, user.id, c.id),
     ) ?? [];
   const cohort = courses.find((c) => c.id === selectedId);
+  const visibleCourses = courses.filter((c) => showInactive || c.status !== "archived");
   const canManage = !!state && !!cohort && teacherCanManage(state, user.id, cohort.id);
   const today = localTime(new Date().toISOString(), cohort?.timezone ?? zone).slice(0, 10);
   const enrollments =
@@ -724,6 +727,13 @@ export function TeacherCohorts({
         </>
       ) : (
         <div className="space-y-8">
+          <div className="flex justify-end">
+            <ShowInactiveToggle
+              records="cohorts"
+              checked={showInactive}
+              onChange={setShowInactive}
+            />
+          </div>
           {[
             {
               title: "Cohorts you manage",
@@ -738,7 +748,7 @@ export function TeacherCohorts({
               managed: false,
             },
           ].map((group) => {
-            const groupedCourses = courses.filter(
+            const groupedCourses = visibleCourses.filter(
               (c) => teacherCanManage(state!, user.id, c.id) === group.managed,
             );
             if (!groupedCourses.length) return null;
@@ -785,6 +795,14 @@ export function TeacherCohorts({
               <h2 className="font-semibold">{tr("Your cohorts start here")}</h2>
               <p className="mt-2 text-sm text-slate-600">
                 {tr("Create your first cohort, or ask an admin to assign you to one.")}
+              </p>
+            </div>
+          )}
+          {!!courses.length && !visibleCourses.length && (
+            <div className={panel}>
+              <h2 className="font-semibold">{tr("No cohorts match this view.")}</h2>
+              <p className="mt-2 text-sm text-slate-600">
+                {tr("Turn on Show inactive cohorts to see archived cohorts.")}
               </p>
             </div>
           )}

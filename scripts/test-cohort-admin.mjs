@@ -77,13 +77,14 @@ const profiles = [
     id: `student-${i}`,
     full_name: `Student ${String(i).padStart(4, "0")}`,
     email: `student-${i}@example.invalid`,
+    status: i === 1 ? "paused" : "active",
   })),
 ];
 for (let i = 0; i < 300; i++) {
   const id = `cohort-${i}`;
   state.courses.push({
     id,
-    name: `Cohort ${String(i).padStart(3, "0")}`,
+    name: i === 9 ? "Archived Cohort 009" : `Cohort ${String(i).padStart(3, "0")}`,
     start,
     end,
     timezone: i === 299 ? "America/New_York" : "Asia/Shanghai",
@@ -381,8 +382,28 @@ try {
   assert.equal(await page.getByRole("region", { name: "Cohort directory" }).count(), 0);
   assert.equal(await page.getByRole("button", { name: "New cohort", exact: true }).count(), 0);
   await page.screenshot({ path: `${output}/overview-desktop.png`, fullPage: true });
+  await navigation.getByRole("button", { name: "Students", exact: true }).click();
+  const inactiveStudents = page.getByRole("switch", {
+    name: "Show inactive students",
+    exact: true,
+  });
+  assert.equal(await inactiveStudents.isChecked(), false);
+  const studentSearch = page.getByLabel("Search every student", { exact: true });
+  await studentSearch.fill("student-1@example.invalid");
+  await page.getByText("No students match this search", { exact: true }).waitFor();
+  await inactiveStudents.check();
+  await page.getByRole("row").filter({ hasText: "Student 0001" }).waitFor();
+  await inactiveStudents.uncheck();
+  await page.getByText("No students match this search", { exact: true }).waitFor();
+  await studentSearch.fill("");
   await navigation.getByRole("button", { name: "Classes", exact: true }).click();
   await page.getByRole("heading", { name: "Classes", exact: true }).waitFor();
+  const inactiveClasses = page.getByRole("switch", { name: "Show inactive cohorts", exact: true });
+  assert.equal(await inactiveClasses.isChecked(), false);
+  await page.getByRole("button", { name: "Load more · 266 remaining", exact: true }).waitFor();
+  await inactiveClasses.check();
+  await page.getByRole("button", { name: "Load more · 296 remaining", exact: true }).waitFor();
+  await inactiveClasses.uncheck();
   assert.equal(await page.getByRole("button", { name: "New cohort", exact: true }).count(), 0);
   await page
     .getByRole("heading", { name: /^Cohort /, level: 2 })
@@ -417,6 +438,21 @@ try {
     throw error;
   });
   assert.equal(await directory.locator("tbody tr").count(), 25);
+  const inactiveCohorts = directory.getByRole("switch", {
+    name: "Show inactive cohorts",
+    exact: true,
+  });
+  assert.equal(await inactiveCohorts.isChecked(), false);
+  await directory.getByRole("status").filter({ hasText: "270 of 270" }).waitFor();
+  await directory.getByLabel("Search cohorts and people", { exact: true }).fill("Archived Cohort 009");
+  await directory.getByRole("status").filter({ hasText: "0 of 270" }).waitFor();
+  await inactiveCohorts.check();
+  await directory.getByRole("button", { name: "Open Archived Cohort 009", exact: true }).waitFor();
+  await inactiveCohorts.uncheck();
+  await directory.getByRole("status").filter({ hasText: "0 of 270" }).waitFor();
+  await inactiveCohorts.check();
+  await directory.getByLabel("Search cohorts and people", { exact: true }).fill("");
+  await directory.getByRole("status").filter({ hasText: "300 of 300" }).waitFor();
   assert.equal(
     await page
       .getByRole("button", { name: "New cohort", exact: true })

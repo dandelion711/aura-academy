@@ -1,4 +1,9 @@
 export const teacherCohortEnglish = {
+  "Show inactive students": "Show inactive students",
+  "Show inactive cohorts": "Show inactive cohorts",
+  "No cohorts match this view.": "No cohorts match this view.",
+  "Turn on Show inactive cohorts to see archived cohorts.":
+    "Turn on Show inactive cohorts to see archived cohorts.",
   "Due now": "Due now",
   "Current balance": "Current balance",
   "Unpaid tuition": "Unpaid tuition",
@@ -234,6 +239,11 @@ export const teacherCohortEnglish = {
 };
 
 export const teacherCohortRussian = {
+  "Show inactive students": "Показать неактивных студентов",
+  "Show inactive cohorts": "Показать неактивные группы",
+  "No cohorts match this view.": "Нет групп для отображения.",
+  "Turn on Show inactive cohorts to see archived cohorts.":
+    "Включите «Показать неактивные группы», чтобы увидеть архивные группы.",
   "Due now": "К оплате сейчас",
   "Current balance": "Текущий баланс",
   "Unpaid tuition": "Неоплаченное обучение",

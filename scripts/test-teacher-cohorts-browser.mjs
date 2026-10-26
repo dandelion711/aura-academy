@@ -261,6 +261,26 @@ let state = execute(
         reason: "Activate",
         data: { status: "active" },
       },
+      {
+        id: "seed-archived",
+        type: "course.create",
+        reason: "Seed inactive directory record",
+        data: { id: "archived", name: "Archived cohort", start, end, timezone: "Asia/Shanghai" },
+      },
+      {
+        id: "seed-archived-manager",
+        type: "course.managers",
+        courseId: "archived",
+        reason: "Explicit management grant",
+        data: { teacherIds: [admin.id] },
+      },
+      {
+        id: "seed-archive-status",
+        type: "course.status",
+        courseId: "archived",
+        reason: "Inactive directory record",
+        data: { status: "archived" },
+      },
     ],
     { id: "seed-admin", role: "admin", active: true },
     now,
@@ -445,6 +465,19 @@ try {
   await page.getByRole("button", { name: /^Sign in(?: securely)?$/ }).click();
   await page.locator("aside").getByRole("button", { name: "My cohorts", exact: true }).click();
   await page.getByRole("heading", { name: "Assigned cohort", exact: true }).waitFor();
+  const inactiveCohorts = page.getByRole("switch", { name: "Show inactive cohorts", exact: true });
+  assert.equal(await inactiveCohorts.isChecked(), false);
+  assert.equal(
+    await page.getByRole("heading", { name: "Archived cohort", exact: true }).count(),
+    0,
+  );
+  await inactiveCohorts.check();
+  await page.getByRole("heading", { name: "Archived cohort", exact: true }).waitFor();
+  await inactiveCohorts.uncheck();
+  assert.equal(
+    await page.getByRole("heading", { name: "Archived cohort", exact: true }).count(),
+    0,
+  );
   assert.equal(await page.getByText("Unrelated cohort", { exact: true }).count(), 0);
   assert.equal(
     await page.getByRole("heading", { name: "Teaching-only cohort", exact: true }).count(),
@@ -805,7 +838,7 @@ try {
   const linkBounds = await rosterLink.boundingBox();
   assert.ok(linkBounds.width > 100 && linkBounds.height >= 44);
   assert.equal(await page.getByText("Timezone: Asia/Shanghai", { exact: true }).count(), 1);
-  assert.equal(state.courses.length, 4);
+  assert.equal(state.courses.length, 5);
   const created = state.courses.find((c) => c.name === "Streamlined teacher cohort");
   assert.deepEqual(created.learningFeatures, {
     classwork: true,

@@ -2,6 +2,7 @@ import { WidgetBoundary, type WidgetStatus } from "./WidgetBoundary";
 import { discountFromPrices } from "@/lib/billing";
 import { loadReportProgress, type ReportProgress } from "@/lib/notifications";
 import { usePortalI18n } from "@/i18n/PortalI18n";
+import { ShowInactiveToggle } from "./ShowInactiveToggle";
 import { BackgroundRefreshNotice } from "./BackgroundRefreshNotice";
 import { portalRequestError } from "@/lib/request-error";
 import {
@@ -1054,7 +1055,9 @@ function StudentsView({
   const { tr } = usePortalI18n();
 
   const [query, setQuery] = useState("");
+  const [showInactive, setShowInactive] = useState(false);
   const filtered = students.filter((item) => {
+    if (!showInactive && item.status !== "active") return false;
     const cohortNames = item.cohortIds
       .map((id) => classes.find((classRecord) => classRecord.id === id)?.name ?? "")
       .join(" ");
@@ -1083,13 +1086,21 @@ function StudentsView({
         initialCount={5}
         emptyLabel="No students match this search"
         controls={
-          <div className="flex items-center gap-3 rounded-xl bg-slate-50 px-4">
-            <Search className="h-4 w-4 text-slate-400" />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={tr("Search every student")}
-              className="h-11 w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
+          <div className="flex flex-wrap gap-3">
+            <div className="flex min-w-0 flex-1 items-center gap-3 rounded-xl bg-slate-50 px-4">
+              <Search className="h-4 w-4 text-slate-400" />
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                aria-label={tr("Search every student")}
+                placeholder={tr("Search every student")}
+                className="h-11 w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
+              />
+            </div>
+            <ShowInactiveToggle
+              records="students"
+              checked={showInactive}
+              onChange={setShowInactive}
             />
           </div>
         }
