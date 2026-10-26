@@ -130,7 +130,7 @@ export const actionHelp: Record<string, ActionHelp> = {
         "active: publish a draft or reopen a finished or archived cohort. finished: teaching has ended; hide from active lists, stop lesson generation and uncommitted future monthly forecasts, and retain history and final payment access. archived: put the cohort away and disable teacher payment collection. Published cohorts cannot return to draft.",
     },
     notes: [
-      "Resolve upcoming and ongoing lessons before finishing. Finishing preserves past lessons, attendance, reports, certificates, receipts and agreed charges. Teachers can complete attendance and collect final payments, but new enrollment and timetable changes require reopening. Neither finishing nor archiving refunds money or forgives debt. Reopening can generate future lessons and monthly charges; review the calendar and balances.",
+      "Finishing permanently removes unused scheduled and cancelled lessons, empty homework slots and their tuition/payroll forecasts. Lessons with saved learning evidence, agreed financial adjustments, payouts or closed-period charges are retained. Preserved upcoming or ongoing lessons must be resolved before finishing. Attendance, reports, certificates, receipts and agreed charges remain. Reopening does not restore deleted past lessons. Teachers can complete attendance and collect final payments, but new enrollment and timetable changes require reopening. Neither finishing nor archiving refunds money or forgives debt. Reopening can generate future lessons and monthly charges; review the calendar and balances.",
     ],
   },
   "course.clone": {

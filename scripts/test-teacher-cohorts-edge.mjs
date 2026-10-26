@@ -33,6 +33,7 @@ let actor = profiles[0],
   handler,
   commits = 0;
 let auditAccount = false;
+let protectedFinishIds = [];
 const query = (table) => {
   const filters = [];
   let columns = "*";
@@ -92,6 +93,8 @@ globalThis.__teacherCreateClient = () => ({
   },
   from: query,
   async rpc(name, args) {
+    if (name === "course_finish_protected_lessons")
+      return { data: protectedFinishIds, error: null };
     if (name === "course_platform_snapshot") return { data: structuredClone(state), error: null };
     if (name === "course_portal_identities")
       return { data: Object.fromEntries(args.p_ids.map((id) => [id, id])), error: null };
@@ -487,4 +490,34 @@ test("staff cohort snapshots expose inactive status without dropping history or 
     actor = previousActor;
     student.status = previousStatus;
   }
+});
+
+test("admin finish preview includes deletions and rechecks learning evidence before saving", async () => {
+  actor = profiles[1];
+  const d = draft("finish-edge");
+  const seeded = buildCohortSetupCommands(d, now, A);
+  state = execute(emptyState(), seeded, { id: A, role: "admin", active: true }, now, 0);
+  const finish = command("course.status", d.id, { status: "finished" });
+  protectedFinishIds = [];
+  const checked = await call({ action: "preview", commands: [finish] });
+  assert.equal(checked.status, 200, JSON.stringify(checked.data));
+  assert.ok(checked.data.removedLessons.length > 0);
+  const previousCommits = commits;
+  protectedFinishIds = [state.sessions[0].id];
+  const stale = await call({
+    action: "apply",
+    commands: [finish],
+    token: checked.data.token,
+    acknowledgeIssues: true,
+  });
+  // Recorded evidence on a future lesson requires resolution; it cannot be erased.
+  assert.ok([400, 409].includes(stale.status));
+  assert.equal(commits, previousCommits);
+  protectedFinishIds = [];
+  const result = await allowed([finish]);
+  assert.equal(result.saved.state.sessions.length, 0);
+  assert.equal(state.events.length, 1, "Finishing does not delete the initial receipt");
+  const replay = await call({ action: "apply", commands: [finish], token: checked.data.token });
+  assert.equal(replay.status, 200);
+  protectedFinishIds = [];
 });

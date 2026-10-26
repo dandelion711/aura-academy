@@ -126,7 +126,7 @@ export function CoursePlatform({
 }) {
   const { user } = useAuth();
   const detail = usePortalDetailInfo();
-  const { intlLocale } = usePortalI18n();
+  const { tr, intlLocale } = usePortalI18n();
   const admin = user?.role === "admin";
   const [deviceZone, setDeviceZone] = useState("UTC");
   const [displayZone, setDisplayZone] = useState("UTC");
@@ -157,9 +157,14 @@ export function CoursePlatform({
   const teacherChanges = useMemo(() => {
     if (!review) return [];
     const before = new Map(review.teacherBefore.map((earning) => [earning.id, earning]));
-    return review.teacherAfter.filter(
-      (earning) => JSON.stringify(before.get(earning.id)) !== JSON.stringify(earning),
-    );
+    const after = new Map(review.teacherAfter.map((earning) => [earning.id, earning]));
+    return [...new Set([...before.keys(), ...after.keys()])].flatMap((id) => {
+      const previous = before.get(id),
+        next = after.get(id);
+      return JSON.stringify(previous) === JSON.stringify(next)
+        ? []
+        : [next ?? { ...previous!, amount: 0, adjustment: 0 }];
+    });
   }, [review]);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -1597,6 +1602,30 @@ export function CoursePlatform({
                     Historical correction approved for this review. Check the past lesson,
                     attendance, student charge, and teacher earning effects below before applying.
                   </div>
+                )}
+                {!!review.removedLessons?.length && (
+                  <section
+                    aria-label={tr("Lessons to remove")}
+                    className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm"
+                  >
+                    <h3 className="font-semibold">
+                      {tr("Lessons to remove")} · {review.removedLessons.length}
+                    </h3>
+                    <p className="mt-2">
+                      {tr(
+                        "Finishing permanently removes unused scheduled and cancelled lessons and their forecasts. Recorded learning and financial history is kept. Reopening does not restore removed past lessons.",
+                      )}
+                    </p>
+                    <ul className="mt-3 max-h-48 list-disc overflow-auto pl-5">
+                      {review.removedLessons.map((lesson) => (
+                        <li key={lesson.id}>
+                          {state.courses.find((c) => c.id === lesson.courseId)?.name} ·{" "}
+                          {localTime(lesson.startsAt, displayZone)} {displayZone} ·{" "}
+                          {tr(lesson.status)}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
                 )}
                 {review.lessons.length > 0 && (
                   <>

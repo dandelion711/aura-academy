@@ -509,6 +509,13 @@ const messages = {
     "Teaching has finished. History and final payments remain available. Reopen the cohort to resume teaching.",
   "Finished cohorts cannot be extended. Reopen the cohort first":
     "Finished cohorts cannot be extended. Reopen the cohort first",
+  "Lessons to remove": "Lessons to remove",
+  "Finishing permanently removes unused scheduled and cancelled lessons and their forecasts. Recorded learning and financial history is kept. Reopening does not restore removed past lessons.":
+    "Finishing permanently removes unused scheduled and cancelled lessons and their forecasts. Recorded learning and financial history is kept. Reopening does not restore removed past lessons.",
+  "Finished cohorts leave active lists. Finishing removes unused scheduled and cancelled lessons and their forecasts. Recorded learning, financial history and final payments remain available. Review the cleanup before saving.":
+    "Finished cohorts leave active lists. Finishing removes unused scheduled and cancelled lessons and their forecasts. Recorded learning, financial history and final payments remain available. Review the cleanup before saving.",
+  "Lesson history changed. Review the finished cohort cleanup again":
+    "Lesson history changed. Review the finished cohort cleanup again",
   archived: "archived",
   "Assign a teacher to": "Assign a teacher to",
   "Assign teacher": "Assign teacher",

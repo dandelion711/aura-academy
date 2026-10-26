@@ -1,3 +1,4 @@
+import { cleanupFinishedCourse } from "./finished-cleanup.ts";
 import { discountFromPrices } from "../billing.ts";
 import { COHORT_STATUSES, isInactiveCohort, type CohortStatus } from "../cohort-status.ts";
 import { isSupportedCurrency } from "./currencies.ts";
@@ -1474,7 +1475,14 @@ export function findReplacement(s: State, lesson: Session, now: string) {
   return replacement;
 }
 
-function applyOne(s: State, cmd: Command, now: string, actor: string, defer = false) {
+function applyOne(
+  s: State,
+  cmd: Command,
+  now: string,
+  actor: string,
+  defer = false,
+  learningRecordIds: ReadonlySet<string> = new Set(),
+) {
   const d = cmd.data,
     c = cmd.courseId ? course(s, cmd.courseId) : null;
   requireValue(
@@ -1600,6 +1608,8 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
         "Publish this draft before marking it as finished",
       );
       c.status = d.status;
+      if (d.status === "finished")
+        cleanupFinishedCourse(s, c.id, localTime(now, c.timezone).slice(0, 10), learningRecordIds);
       break;
     case "course.clone": {
       requireValue(c, "Choose a cohort");
@@ -2916,6 +2926,7 @@ export function execute(
   actor: { id: string; role: string; active: boolean },
   now: string,
   expectedRevision: number,
+  learningRecordIds: ReadonlySet<string> = new Set(),
 ): State {
   requireValue(
     actor.active && ["admin", "teacher"].includes(actor.role),
@@ -2980,7 +2991,7 @@ export function execute(
       )
     )
       refresh();
-    applyOne(s, command, now, actor.id, true);
+    applyOne(s, command, now, actor.id, true, learningRecordIds);
     if (command.type === "course.create") {
       const courseId = command.data.id ?? command.id;
       creating.add(courseId);
@@ -3018,14 +3029,18 @@ export function preview(
   commands: Command[],
   actor: { id: string; role: string; active: boolean },
   now: string,
+  learningRecordIds: ReadonlySet<string> = new Set(),
 ) {
-  const next = execute(state, commands, actor, now, state.revision);
+  const next = execute(state, commands, actor, now, state.revision, learningRecordIds);
   const before = new Map(state.sessions.map((l) => [l.id, l]));
   const previousIssues = new Set(issues(state, now));
   const changed = next.sessions.filter(
     (l) => JSON.stringify(before.get(l.id)) !== JSON.stringify(l),
   );
+  const retainedIds = new Set(next.sessions.map((lesson) => lesson.id));
+  const removedLessons = state.sessions.filter((lesson) => !retainedIds.has(lesson.id));
   return {
+    ...(removedLessons.length ? { removedLessons } : {}),
     revision: state.revision,
     at: now,
     next,

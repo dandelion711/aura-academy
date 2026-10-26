@@ -331,6 +331,20 @@ try {
         return send({
           token: "synthetic-review",
           lessons: [],
+          ...(body.commands.some(
+            (command) => command.type === "course.status" && command.data.status === "finished",
+          )
+            ? {
+                removedLessons: state.sessions.filter((lesson) =>
+                  body.commands.some(
+                    (command) =>
+                      command.type === "course.status" &&
+                      command.data.status === "finished" &&
+                      command.courseId === lesson.courseId,
+                  ),
+                ),
+              }
+            : {}),
           before: testBalances,
           after: testBalances.map((account) =>
             reviewFinancialChanges &&
@@ -994,6 +1008,22 @@ try {
   await page.getByRole("heading", { name: "Payments & earnings", exact: true }).waitFor();
   await mobileNavigate("Cohort management");
   await directory.waitFor();
+  await directory.getByLabel("Search cohorts and people", { exact: true }).fill("Cohort 001");
+  await directory.getByRole("button", { name: "Open Cohort 001", exact: true }).click();
+  await page.getByRole("button", { name: "Mark as finished", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Add to draft", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Review combined impact", exact: true })
+    .click();
+  const cleanup = page.getByRole("region", { name: "Lessons to remove", exact: true });
+  await cleanup.waitFor();
+  assert.equal(await cleanup.locator("li").count(), 40);
+  await cleanup.getByText(/Reopening does not restore removed past lessons/).waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  await page.screenshot({ path: `${output}/finished-cleanup-review-mobile.png`, fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.screenshot({ path: `${output}/finished-cleanup-review-desktop.png`, fullPage: true });
   assert.deepEqual(errors, []);
   console.log(
     JSON.stringify({

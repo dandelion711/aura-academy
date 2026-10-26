@@ -23,8 +23,8 @@ const command = (
 });
 const run = (s: State, type: string, data: Command["data"] = {}, at = after, actor = admin) =>
   execute(s, [command(type, data)], actor, at, s.revision);
-function fixture() {
-  return execute(
+function fixture(recorded = true) {
+  const state = execute(
     emptyState(),
     [
       command("course.create", {
@@ -64,6 +64,17 @@ function fixture() {
     before,
     0,
   );
+  return recorded
+    ? execute(
+        state,
+        state.sessions.map((lesson) =>
+          command("session.outcome", { id: lesson.id, status: "delivered", historical: true }),
+        ),
+        admin,
+        after,
+        state.revision,
+      )
+    : state;
 }
 
 test("finished is inactive; finishing preserves records, receipts, debt and prepaid funds", () => {
@@ -156,7 +167,7 @@ test("finished cohorts stop monthly forecasts while retaining current and commit
   );
   const renewed = run(finished, "renew", {}, "2027-01-01T00:00:00Z");
   assert.equal(renewed.obligations.length, finished.obligations.length);
-  assert.ok(!renewed.obligations.find((o) => o.date === "2026-10-01")!.active);
+  assert.ok(!renewed.obligations.find((o) => o.date === "2026-10-01")?.active);
   assert.ok(
     run(finished, "course.status", { status: "active" }, before).obligations.find(
       (o) => o.date === "2026-10-01",
@@ -224,4 +235,98 @@ test("finished cohorts require reopening for enrollment, timetable, or future le
       }),
     /administrator/,
   );
+});
+
+test("finishing deletes unused scheduled and cancelled slots and releases prepaid forecast money", () => {
+  const state = fixture(false);
+  state.sessions[1].status = "cancelled";
+  const reviewed = preview(
+    state,
+    [command("course.status", { status: "finished" })],
+    admin,
+    before,
+  );
+  assert.equal(reviewed.removedLessons?.length, 4);
+  assert.equal(reviewed.next.sessions.length, 0);
+  assert.equal(reviewed.next.obligations.length, 0);
+  assert.equal(reviewed.next.earnings.length, 0);
+  assert.deepEqual(reviewed.next.events, state.events);
+  assert.equal(balances(reviewed.next, after)[0].credit, 15000);
+  assert.equal(state.sessions.length, 4, "Review never deletes the live input");
+  const renewed = run(reviewed.next, "renew", {}, "2027-01-01T00:00:00Z");
+  assert.equal(renewed.sessions.length, 0);
+});
+
+test("cleanup keeps actual learning, payouts, explicit charges and closed financial periods", () => {
+  const guards = [
+    (s: State) => {
+      s.sessions[0].attendance = { student: { status: "present", charge: true } };
+    },
+    (s: State) => {
+      s.sessions[0].actualMinutes = 30;
+    },
+    (s: State) => {
+      s.earnings[0].paid = 100;
+      s.earnings[0].committed = true;
+      s.earnings[0].approved = true;
+    },
+    (s: State) => {
+      s.earnings[0].agreed = true;
+    },
+    (s: State) => {
+      s.earnings[0].adjustment = 100;
+      s.earnings[0].agreed = true;
+    },
+    (s: State) => {
+      s.obligations[0].invoice = "Final invoice";
+    },
+    (s: State) => {
+      s.obligations[0].override = { amount: 10000, currency: "AED" };
+    },
+    (s: State) => {
+      s.obligations[0].adjustment = 100;
+    },
+    (s: State) => {
+      s.closedThrough = s.sessions[0].date;
+    },
+  ];
+  for (const guard of guards) {
+    const state = fixture(false);
+    guard(state);
+    const finished = run(state, "course.status", { status: "finished" });
+    assert.ok(finished.sessions.some((l) => l.id === state.sessions[0].id));
+    assert.ok(finished.sessions.length < state.sessions.length);
+  }
+});
+
+test("external recorded homework is preserved and invalidates a prior deletion preview", () => {
+  const state = fixture(false);
+  const finish = command("course.status", { status: "finished" });
+  const initial = preview(state, [finish], admin, after);
+  const withHomework = preview(state, [finish], admin, after, new Set([state.sessions[0].id]));
+  assert.equal(withHomework.next.sessions.length, 1);
+  assert.equal(withHomework.removedLessons?.length, 3);
+  assert.notDeepEqual(initial.removedLessons, withHomework.removedLessons);
+  assert.ok(withHomework.next.obligations.some((o) => o.sessionIds.includes(state.sessions[0].id)));
+});
+
+test("cleanup removes cancelled predecessor links without changing delivered replacement tuition", () => {
+  const state = fixture(false);
+  const original = state.sessions[0],
+    replacement = state.sessions[1];
+  original.status = "cancelled";
+  original.studentCharge = false;
+  original.teacherPay = false;
+  replacement.status = "delivered";
+  replacement.predecessors = [original.id];
+  state.obligations[0].sessionIds = [original.id, replacement.id];
+  state.obligations = [state.obligations[0]];
+  const finished = run(state, "course.status", { status: "finished" });
+  assert.deepEqual(
+    finished.sessions.map((l) => l.id),
+    [replacement.id],
+  );
+  assert.deepEqual(finished.sessions[0].predecessors, []);
+  assert.deepEqual(finished.obligations[0].sessionIds, [replacement.id]);
+  assert.equal(finished.obligations[0].amount, state.obligations[0].amount);
 });

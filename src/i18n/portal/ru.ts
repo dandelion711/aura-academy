@@ -511,6 +511,13 @@ const messages = {
     "Обучение завершено. История и приём последних платежей остаются доступны. Чтобы продолжить обучение, возобновите группу.",
   "Finished cohorts cannot be extended. Reopen the cohort first":
     "Завершённую группу нельзя продлить. Сначала возобновите её",
+  "Lessons to remove": "Занятия для удаления",
+  "Finishing permanently removes unused scheduled and cancelled lessons and their forecasts. Recorded learning and financial history is kept. Reopening does not restore removed past lessons.":
+    "При завершении группы неиспользованные запланированные и отменённые занятия и прогнозы начислений удаляются безвозвратно. Сохранённые учебные и финансовые записи остаются. Возобновление группы не восстановит удалённые прошлые занятия.",
+  "Finished cohorts leave active lists. Finishing removes unused scheduled and cancelled lessons and their forecasts. Recorded learning, financial history and final payments remain available. Review the cleanup before saving.":
+    "Завершённые группы скрыты из активных списков. Неиспользованные запланированные и отменённые занятия и прогнозы начислений удаляются. Учебные и финансовые записи и приём последних платежей остаются доступны. Проверьте удаляемые записи перед сохранением.",
+  "Lesson history changed. Review the finished cohort cleanup again":
+    "Записи занятия изменились. Проверьте удаляемые записи завершённой группы ещё раз",
   archived: "в архиве",
   "Assign a teacher to": "Назначить преподавателя на",
   "Assign teacher": "Назначить преподавателя",

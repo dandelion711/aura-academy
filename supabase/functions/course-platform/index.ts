@@ -220,7 +220,18 @@ Deno.serve(async (request) => {
       people.push(...result.data);
       if (result.data.length < 1000) break;
     }
-    const result = preview(state, commands, actor, now);
+    const finishing = commands
+      .filter((c) => c.type === "course.status" && c.data.status === "finished")
+      .map((c) => c.courseId!);
+    const learningRecordIds = new Set<string>();
+    if (finishing.length) {
+      const protectedLessons = await admin.rpc("course_finish_protected_lessons", {
+        p_course_ids: finishing,
+      });
+      if (protectedLessons.error) throw protectedLessons.error;
+      for (const id of protectedLessons.data as string[]) learningRecordIds.add(id);
+    }
+    const result = preview(state, commands, actor, now, learningRecordIds);
     const students = new Set(people.filter((p) => p.role === "student").map((p) => p.id));
     const teachers = new Set(people.filter((p) => p.role === "teacher").map((p) => p.id));
     const activeTeachers = new Set(
@@ -255,6 +266,7 @@ Deno.serve(async (request) => {
       return response({ error: "Choose existing student and teacher accounts" }, 400);
     const financial = {
       lessons: result.lessons,
+      removedLessons: result.removedLessons ?? [],
       before: result.before,
       after: result.after,
       teacherAfter: result.teacherAfter,
