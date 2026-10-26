@@ -3,6 +3,7 @@ import { usePortalI18n } from "@/i18n/PortalI18n";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { coverageSummary, schoolDate, type LessonCoverage } from "@/lib/billing";
+import { latestPaymentDefaults } from "@/lib/course-platform/payment";
 import { browserTimezone } from "@/lib/course-platform/timezones";
 import { formatDisplayDate } from "@/lib/date-time";
 import { scheduleTime } from "@/lib/schedule";
@@ -180,6 +181,17 @@ export function BillingTotals({ details }: { details: BillingDetails }) {
   );
 }
 
+function defaultPaymentAmount(data: BillingDetails) {
+  return latestPaymentDefaults(
+    [...data.payments]
+      .reverse()
+      .filter((payment) => payment.classId === data.billing.classId)
+      .map((payment) => ({ ...payment, date: payment.paidAt })),
+    data.billing.currency,
+    data.billing.currency,
+  ).amount;
+}
+
 export function StudentBillingDetailsDialog({
   name,
   billing,
@@ -198,6 +210,7 @@ export function StudentBillingDetailsDialog({
   const [saving, setSaving] = useState(false);
   const [revision, setRevision] = useState(0);
   const [amount, setAmount] = useState("");
+  const amountEdited = useRef(false);
   const [paidOn, setPaidOn] = useState(() => schoolDate());
   const [description, setDescription] = useState("");
   // Reuse the exact receipt ID after an uncertain network response, preventing duplicate credit.
@@ -224,6 +237,7 @@ export function StudentBillingDetailsDialog({
       .then((data) => {
         if (!active) return;
         setDetails(data);
+        if (!amountEdited.current && !pendingPayment.current) setAmount(defaultPaymentAmount(data));
         refreshRef.current(data.billing);
       })
       .catch((reason) => {
@@ -281,7 +295,8 @@ export function StudentBillingDetailsDialog({
       return;
     }
     pendingPayment.current = null;
-    setAmount("");
+    amountEdited.current = false;
+    setAmount(String(payment.amount));
     setDescription("");
     toast.success(tr("Payment recorded"));
     try {
@@ -301,7 +316,13 @@ export function StudentBillingDetailsDialog({
     <Dialog
       open={open}
       onOpenChange={(value) => {
-        if (!saving) setOpen(value);
+        if (!saving) {
+          if (value) {
+            amountEdited.current = false;
+            if (!pendingPayment.current) setAmount(details ? defaultPaymentAmount(details) : "");
+          }
+          setOpen(value);
+        }
       }}
     >
       <DialogTrigger asChild>
@@ -452,7 +473,10 @@ export function StudentBillingDetailsDialog({
                     step="0.01"
                     required
                     value={amount}
-                    onChange={(event) => setAmount(event.target.value)}
+                    onChange={(event) => {
+                      amountEdited.current = true;
+                      setAmount(event.target.value);
+                    }}
                   />
                 </div>
                 <div className="space-y-2">

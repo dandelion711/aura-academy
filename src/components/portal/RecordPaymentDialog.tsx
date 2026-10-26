@@ -1,14 +1,8 @@
 import { useId, useState } from "react";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { formatDisplayDate } from "@/lib/date-time";
-import {
-  cohortPaymentCurrency,
-  localTime,
-  type Command,
-  type Course,
-  type State,
-} from "@/lib/course-platform/domain";
-import { paymentCommand, type PaymentInput } from "@/lib/course-platform/payment";
+import { localTime, type Command, type Course, type State } from "@/lib/course-platform/domain";
+import { paymentCommand, paymentDefaults, type PaymentInput } from "@/lib/course-platform/payment";
 import { setupPrice } from "@/lib/course-platform/cohort-setup";
 import type { Review } from "@/lib/course-platform/api";
 import {
@@ -53,8 +47,7 @@ export function RecordPaymentDialog({
   const [requestId] = useState(() => crypto.randomUUID());
   const [values, setValues] = useState<PaymentInput>(() => ({
     studentId,
-    amount: "",
-    currency: currency ?? cohortPaymentCurrency(state, cohort.id, today),
+    ...paymentDefaults(state, cohort.id, today, studentId, currency),
     date: today,
     reference: "",
   }));
@@ -67,7 +60,15 @@ export function RecordPaymentDialog({
   const [saveAttempted, setSaveAttempted] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const update = (key: keyof PaymentInput, value: string) => {
-    setValues((current) => ({ ...current, [key]: value }));
+    setValues((current) => ({
+      ...current,
+      ...(key === "studentId"
+        ? paymentDefaults(state, cohort.id, today, value, currency)
+        : key === "currency"
+          ? paymentDefaults(state, cohort.id, today, current.studentId, value)
+          : {}),
+      [key]: value,
+    }));
     setCommand(null);
     setReview(null);
     setError("");

@@ -157,6 +157,25 @@ state.terms.push({
   percentOff: 0,
   fixedOff: 0,
 });
+// Historical receipts exercise defaults without changing any live data.
+state.events.push(
+  ...[
+    ["student-2999", 4250, "CNY"],
+    ["student-2998", 123, "JPY"],
+  ].map(([studentId, amount, currency], index) => ({
+    id: `previous-payment-${index}`,
+    kind: "receipt",
+    status: "settled",
+    date: today,
+    amount,
+    currency,
+    payer: studentId,
+    reference: "Previous payment",
+    source: null,
+    reason: "Test defaults",
+    legs: [{ courseId: "cohort-299", studentId, amount, currency }],
+  })),
+);
 const testBalances = state.enrollments.map((e, i) => ({
   studentId: e.studentId,
   courseId: e.courseId,
@@ -452,6 +471,23 @@ try {
   await paymentDialog.getByRole("button", { name: "Student", exact: true }).click();
   await page.getByLabel("Search student", { exact: true }).fill("Student 2999");
   await page.getByRole("button", { name: "Student 2999", exact: true }).click();
+  assert.equal(await paymentDialog.getByLabel("Amount", { exact: true }).inputValue(), "42.5");
+  await paymentDialog.getByRole("button", { name: "Student", exact: true }).click();
+  await page.getByLabel("Search student", { exact: true }).fill("Student 2998");
+  await page.getByRole("button", { name: "Student 2998", exact: true }).click();
+  assert.equal(await paymentDialog.getByLabel("Amount", { exact: true }).inputValue(), "123");
+  assert.match(
+    await paymentDialog.getByRole("button", { name: "Currency", exact: true }).innerText(),
+    /JPY/,
+  );
+  await paymentDialog.getByRole("button", { name: "Student", exact: true }).click();
+  await page.getByLabel("Search student", { exact: true }).fill("Student 2999");
+  await page.getByRole("button", { name: "Student 2999", exact: true }).click();
+  assert.equal(await paymentDialog.getByLabel("Amount", { exact: true }).inputValue(), "42.5");
+  assert.match(
+    await paymentDialog.getByRole("button", { name: "Currency", exact: true }).innerText(),
+    /CNY/,
+  );
   await paymentDialog.getByLabel("Amount", { exact: true }).fill("25.501");
   await paymentDialog
     .getByLabel("Payment reference or note", { exact: true })

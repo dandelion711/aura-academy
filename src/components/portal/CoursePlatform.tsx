@@ -51,7 +51,6 @@ import {
 import {
   addDays,
   cohortTuition,
-  cohortPaymentCurrency,
   tuitionUnitPrice,
   localTime,
   type State,
@@ -59,6 +58,7 @@ import {
   type Leg,
   type AccountSummary,
 } from "@/lib/course-platform/domain";
+import { sharedPaymentDefaults } from "@/lib/course-platform/payment";
 import { operations, validateChangeFields, type Field } from "@/lib/course-platform/forms";
 import { browserTimezone, lessonInputs, timedActions } from "@/lib/course-platform/timezones";
 import { TimezoneSelect } from "./TimezoneSelect";
@@ -314,7 +314,7 @@ export function CoursePlatform({
     if (type === "course.timezone") defaults.timezone = cohort?.timezone ?? deviceZone;
     const today = localTime(new Date().toISOString(), cohort?.timezone ?? deviceZone).slice(0, 10);
     if (state && type === "receipt.shared")
-      defaults.currency = cohortPaymentCurrency(state, targetCourseId, today);
+      Object.assign(defaults, sharedPaymentDefaults(state, targetCourseId, today));
     for (const f of next?.fields ?? [])
       if (f.type === "date" && !f.optional && !defaults[f.key]) defaults[f.key] = today;
     if (type === "plan.set" && cohort) {
@@ -457,6 +457,14 @@ export function CoursePlatform({
     setReview(null);
     setValues((current) => {
       let extra: Command["data"] = {};
+      if (operation === "receipt.shared" && field.key === "currency" && state) {
+        extra = sharedPaymentDefaults(
+          state,
+          courseId,
+          localTime(new Date().toISOString(), cohort?.timezone ?? deviceZone).slice(0, 10),
+          String(value),
+        );
+      }
       if (field.type === "session" && value) {
         const l = state!.sessions.find((l) => l.id === value)!;
         if (operation === "session.edit")
