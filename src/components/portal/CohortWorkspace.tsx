@@ -871,11 +871,16 @@ export function CohortWorkspace({
               <Button
                 variant="outline"
                 className="rounded-full"
-                onClick={() => onUpdateDetails({
-                  name: cohort.name, term: cohort.term, language: cohort.language,
-                  level: cohort.level, color: cohort.color,
-                  status: cohort.status === "finished" ? "active" : "finished",
-                })}
+                onClick={() =>
+                  onUpdateDetails({
+                    name: cohort.name,
+                    term: cohort.term,
+                    language: cohort.language,
+                    level: cohort.level,
+                    color: cohort.color,
+                    status: cohort.status === "finished" ? "active" : "finished",
+                  })
+                }
               >
                 {tr(cohort.status === "finished" ? "Reopen cohort" : "Mark as finished")}
               </Button>

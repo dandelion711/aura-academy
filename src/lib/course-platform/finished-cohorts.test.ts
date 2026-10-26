@@ -10,23 +10,60 @@ const before = "2026-09-01T00:00:00Z";
 const after = "2026-10-01T00:00:00Z";
 const admin = { id: "admin", role: "admin", active: true };
 let sequence = 0;
-const command = (type: string, data: Command["data"] = {}, courseId = "finished-test"): Command => ({
-  id: `finish-${++sequence}`, type, data, courseId: type === "course.create" ? undefined : courseId, reason: "Finish cohort test",
+const command = (
+  type: string,
+  data: Command["data"] = {},
+  courseId = "finished-test",
+): Command => ({
+  id: `finish-${++sequence}`,
+  type,
+  data,
+  courseId: type === "course.create" ? undefined : courseId,
+  reason: "Finish cohort test",
 });
 const run = (s: State, type: string, data: Command["data"] = {}, at = after, actor = admin) =>
   execute(s, [command(type, data)], actor, at, s.revision);
 function fixture() {
-  return execute(emptyState(), [
-    command("course.create", { id: "finished-test", name: "Completed teaching", timezone: "UTC",
-      start: "2026-09-01", end: "2026-09-30", subjects: [{ id: "english", name: "English" }] }),
-    command("plan.set", { subjectId: "english", from: "2026-09-01", until: "2026-09-30",
-      days: [1], time: "12:00", minutes: 60, teachers: ["teacher"] }),
-    command("enrollment.set", { studentId: "student", from: "2026-09-01", until: "2026-09-30" }),
-    command("tuition.set", { from: "2026-09-01", amount: 10000, currency: "AED" }),
-    command("rate.set", { teacherId: "teacher", from: "2026-09-01", amount: 5000, currency: "AED" }),
-    command("course.status", { status: "active" }),
-    command("receipt.record", { studentId: "student", amount: 15000, currency: "AED", date: "2026-09-01" }),
-  ], admin, before, 0);
+  return execute(
+    emptyState(),
+    [
+      command("course.create", {
+        id: "finished-test",
+        name: "Completed teaching",
+        timezone: "UTC",
+        start: "2026-09-01",
+        end: "2026-09-30",
+        subjects: [{ id: "english", name: "English" }],
+      }),
+      command("plan.set", {
+        subjectId: "english",
+        from: "2026-09-01",
+        until: "2026-09-30",
+        days: [1],
+        time: "12:00",
+        minutes: 60,
+        teachers: ["teacher"],
+      }),
+      command("enrollment.set", { studentId: "student", from: "2026-09-01", until: "2026-09-30" }),
+      command("tuition.set", { from: "2026-09-01", amount: 10000, currency: "AED" }),
+      command("rate.set", {
+        teacherId: "teacher",
+        from: "2026-09-01",
+        amount: 5000,
+        currency: "AED",
+      }),
+      command("course.status", { status: "active" }),
+      command("receipt.record", {
+        studentId: "student",
+        amount: 15000,
+        currency: "AED",
+        date: "2026-09-01",
+      }),
+    ],
+    admin,
+    before,
+    0,
+  );
 }
 
 test("finished is inactive; finishing preserves records, receipts, debt and prepaid funds", () => {
@@ -42,7 +79,15 @@ test("finished is inactive; finishing preserves records, receipts, debt and prep
   assert.equal(student.courses[0].status, "finished");
   assert.equal(student.sessions.length, 4);
   assert.equal(student.events[0].amount, 15000);
-  assert.equal(portalClasses({ state: student, balances: [], identities: { "finished-test": "class", "finished-test/english": "subject" }, now: after })[0].status, "finished");
+  assert.equal(
+    portalClasses({
+      state: student,
+      balances: [],
+      identities: { "finished-test": "class", "finished-test/english": "subject" },
+      now: after,
+    })[0].status,
+    "finished",
+  );
 });
 
 test("finishing rejects drafts, upcoming and ongoing teaching without mutating input", () => {
@@ -68,16 +113,35 @@ test("finished rolling cohorts do not generate lessons until an explicit reopen"
   const reopened = run(finished, "course.status", { status: "active" });
   assert.ok(reopened.sessions.some((l) => l.startsAt > after));
   assert.deepEqual(reopened.events, finished.events);
-  assert.equal(run(finished, "course.status", { status: "archived" }).courses[0].status, "archived");
+  assert.equal(
+    run(finished, "course.status", { status: "archived" }).courses[0].status,
+    "archived",
+  );
 });
 
 test("finished cohorts stop monthly forecasts while retaining current and committed charges", () => {
-  const s = execute(emptyState(), [
-    command("course.create", { id: "finished-test", name: "Monthly", timezone: "UTC", start: "2026-09-01" }),
-    command("enrollment.set", { studentId: "student", from: "2026-09-01" }),
-    command("tuition.set", { from: "2026-09-01", amount: 10000, currency: "AED", basis: "month" }),
-    command("course.status", { status: "active" }),
-  ], admin, before, 0);
+  const s = execute(
+    emptyState(),
+    [
+      command("course.create", {
+        id: "finished-test",
+        name: "Monthly",
+        timezone: "UTC",
+        start: "2026-09-01",
+      }),
+      command("enrollment.set", { studentId: "student", from: "2026-09-01" }),
+      command("tuition.set", {
+        from: "2026-09-01",
+        amount: 10000,
+        currency: "AED",
+        basis: "month",
+      }),
+      command("course.status", { status: "active" }),
+    ],
+    admin,
+    before,
+    0,
+  );
   // An invoiced future agreement remains payable even after teaching is finished.
   const future = s.obligations.find((o) => o.date === "2026-11-01")!;
   future.committed = true;
@@ -85,11 +149,19 @@ test("finished cohorts stop monthly forecasts while retaining current and commit
   const finished = run(s, "course.status", { status: "finished" }, before);
   assert.ok(finished.obligations.find((o) => o.date === "2026-09-01")!.active);
   assert.ok(finished.obligations.find((o) => o.id === future.id)!.active);
-  assert.ok(finished.obligations.filter((o) => !o.committed && o.date > "2026-09-01").every((o) => !o.active));
+  assert.ok(
+    finished.obligations
+      .filter((o) => !o.committed && o.date > "2026-09-01")
+      .every((o) => !o.active),
+  );
   const renewed = run(finished, "renew", {}, "2027-01-01T00:00:00Z");
   assert.equal(renewed.obligations.length, finished.obligations.length);
   assert.ok(!renewed.obligations.find((o) => o.date === "2026-10-01")!.active);
-  assert.ok(run(finished, "course.status", { status: "active" }, before).obligations.find((o) => o.date === "2026-10-01")!.active);
+  assert.ok(
+    run(finished, "course.status", { status: "active" }, before).obligations.find(
+      (o) => o.date === "2026-10-01",
+    )!.active,
+  );
 });
 
 test("former teachers can collect final payments and complete attendance with expired enrollment", () => {
@@ -97,12 +169,29 @@ test("former teachers can collect final payments and complete attendance with ex
   assert.ok(teacherCanRecordPayment(finished, "teacher", "finished-test", after));
   assert.ok(!teacherCanRecordPayment(finished, "stranger", "finished-test", after));
   const teacher = { id: "teacher", role: "teacher", active: true };
-  const paid = run(finished, "receipt.record", { studentId: "student", amount: 2500, currency: "AED",
-    date: "2026-10-01", reference: "Final payment", status: "settled" }, after, teacher);
+  const paid = run(
+    finished,
+    "receipt.record",
+    {
+      studentId: "student",
+      amount: 2500,
+      currency: "AED",
+      date: "2026-10-01",
+      reference: "Final payment",
+      status: "settled",
+    },
+    after,
+    teacher,
+  );
   assert.equal(paid.events.length, 2);
   assert.equal(visibleTeacherStudentBilling(paid, "teacher", "teacher", after).length, 1);
-  const attended = run(paid, "session.attendance", { id: paid.sessions[0].id, studentId: "student",
-    status: "present", historical: true }, after, teacher);
+  const attended = run(
+    paid,
+    "session.attendance",
+    { id: paid.sessions[0].id, studentId: "student", status: "present", historical: true },
+    after,
+    teacher,
+  );
   assert.equal(attended.sessions[0].attendance?.student.status, "present");
   const archived = run(attended, "course.status", { status: "archived" });
   assert.ok(!teacherCanRecordPayment(archived, "teacher", "finished-test", after));
@@ -114,9 +203,25 @@ test("finished cohorts require reopening for enrollment, timetable, or future le
     ["plan.pause", { series: finished.plans[0].series, from: "2026-10-01" }],
     ["enrollment.set", { studentId: "new", from: "2026-10-01" }],
     ["session.add", { subjectId: "english", date: "2026-10-02", time: "12:00", minutes: 60 }],
-  ] as const) assert.throws(() => run(finished, type, data), /Reopen this finished/);
-  assert.throws(() => run(finished, "session.edit", { id: finished.sessions[0].id,
-    historical: true, date: "2026-10-02", time: "12:00" }), /upcoming or ongoing/);
-  assert.throws(() => run(finished, "course.status", { status: "finished" }, after,
-    { id: "teacher", role: "teacher", active: true }), /administrator/);
+  ] as const)
+    assert.throws(() => run(finished, type, data), /Reopen this finished/);
+  assert.throws(
+    () =>
+      run(finished, "session.edit", {
+        id: finished.sessions[0].id,
+        historical: true,
+        date: "2026-10-02",
+        time: "12:00",
+      }),
+    /upcoming or ongoing/,
+  );
+  assert.throws(
+    () =>
+      run(finished, "course.status", { status: "finished" }, after, {
+        id: "teacher",
+        role: "teacher",
+        active: true,
+      }),
+    /administrator/,
+  );
 });

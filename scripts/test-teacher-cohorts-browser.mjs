@@ -291,12 +291,50 @@ let state = execute(
         data: { status: "archived" },
       },
       {
-        id: "seed-finished", type: "course.create", reason: "Seed completed teaching",
-        data: { id: "finished", name: "Finished cohort", start: addDays(today, -30), end: addDays(today, -1), timezone: "Asia/Shanghai" },
+        id: "seed-finished",
+        type: "course.create",
+        reason: "Seed completed teaching",
+        data: {
+          id: "finished",
+          name: "Finished cohort",
+          start: addDays(today, -30),
+          end: addDays(today, -1),
+          timezone: "Asia/Shanghai",
+        },
       },
-      { id: "seed-finished-manager", type: "course.managers", courseId: "finished", reason: "Explicit management grant", data: { teacherIds: [admin.id] } },
-      { id: "seed-finished-active", type: "course.status", courseId: "finished", reason: "Publish before finishing", data: { status: "active" } },
-      { id: "seed-finished-status", type: "course.status", courseId: "finished", reason: "Teaching complete", data: { status: "finished" } },
+      {
+        id: "seed-finished-manager",
+        type: "course.managers",
+        courseId: "finished",
+        reason: "Explicit management grant",
+        data: { teacherIds: [admin.id] },
+      },
+      {
+        id: "seed-finished-enrollment",
+        type: "enrollment.set",
+        courseId: "finished",
+        reason: "Past student remains available for wrap-up",
+        data: {
+          studentId: student.id,
+          from: addDays(today, -30),
+          until: addDays(today, -1),
+          historical: true,
+        },
+      },
+      {
+        id: "seed-finished-active",
+        type: "course.status",
+        courseId: "finished",
+        reason: "Publish before finishing",
+        data: { status: "active" },
+      },
+      {
+        id: "seed-finished-status",
+        type: "course.status",
+        courseId: "finished",
+        reason: "Teaching complete",
+        data: { status: "finished" },
+      },
     ],
     { id: "seed-admin", role: "admin", active: true },
     now,
@@ -487,12 +525,30 @@ try {
     await page.getByRole("heading", { name: "Archived cohort", exact: true }).count(),
     0,
   );
-  assert.equal(await page.getByRole("heading", { name: "Finished cohort", exact: true }).count(), 0);
+  assert.equal(
+    await page.getByRole("heading", { name: "Finished cohort", exact: true }).count(),
+    0,
+  );
   await inactiveCohorts.check();
   await page.getByRole("heading", { name: "Archived cohort", exact: true }).waitFor();
   await page.getByRole("heading", { name: "Finished cohort", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "Finished cohort", exact: true }).locator("..").click();
+  await page
+    .getByText(
+      "Teaching has finished. History and final payments remain available. Reopen the cohort to resume teaching.",
+      { exact: true },
+    )
+    .waitFor();
+  await page.getByText("Existing Student", { exact: true }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Record payment", exact: true }).count(), 1);
+  assert.equal(await page.getByRole("button", { name: "Add student", exact: true }).count(), 0);
+  assert.equal(await page.getByRole("button", { name: "End enrollment", exact: true }).count(), 0);
+  await page.getByRole("button", { name: "Back to cohorts", exact: true }).click();
   await inactiveCohorts.uncheck();
-  assert.equal(await page.getByRole("heading", { name: "Finished cohort", exact: true }).count(), 0);
+  assert.equal(
+    await page.getByRole("heading", { name: "Finished cohort", exact: true }).count(),
+    0,
+  );
   assert.equal(
     await page.getByRole("heading", { name: "Archived cohort", exact: true }).count(),
     0,

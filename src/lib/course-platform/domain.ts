@@ -1509,7 +1509,10 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
       d.timezone === undefined || d.timezone === c.timezone,
       "Timetables and lessons must use the cohort timezone. Refresh the editor.",
     );
-  if (c?.status === "finished" && /^(plan\.|enrollment\.set$|session\.(add|replace|split|merge)$)/.test(cmd.type))
+  if (
+    c?.status === "finished" &&
+    /^(plan\.|enrollment\.set$|session\.(add|replace|split|merge)$)/.test(cmd.type)
+  )
     requireValue(false, "Reopen this finished cohort before adding students or scheduling lessons");
   switch (cmd.type) {
     case "course.create": {
@@ -1587,10 +1590,7 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
       break;
     }
     case "course.status":
-      requireValue(
-        c && COHORT_STATUSES.includes(d.status),
-        "Choose a valid cohort status",
-      );
+      requireValue(c && COHORT_STATUSES.includes(d.status), "Choose a valid cohort status");
       requireValue(
         d.status !== "draft" || c.status === "draft",
         "Save a draft revision instead of unpublishing an active cohort",
@@ -2959,7 +2959,9 @@ export function execute(
     for (const c of s.courses.filter((c) => c.status === "finished"))
       requireValue(
         !s.sessions.some(
-          (l) => l.courseId === c.id && l.status !== "cancelled" &&
+          (l) =>
+            l.courseId === c.id &&
+            l.status !== "cancelled" &&
             Date.parse(l.startsAt) + l.minutes * 60000 > Date.parse(now),
         ),
         "Resolve upcoming or ongoing lessons before marking this cohort as finished",

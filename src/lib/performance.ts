@@ -129,20 +129,20 @@ export function performanceClasses(
         : c.status === "finished" || course?.status === "finished"
           ? "Finished"
           : c.endsOn && c.endsOn < today
-          ? "Completed"
-          : enrollments?.length
-            ? active?.length
-              ? active.some(
-                  (e) => !e.pauses.some((p) => p.from <= today && (!p.until || p.until > today)),
-                )
-                ? "Current"
-                : "Paused"
-              : enrollments.some((e) => e.from > today)
+            ? "Completed"
+            : enrollments?.length
+              ? active?.length
+                ? active.some(
+                    (e) => !e.pauses.some((p) => p.from <= today && (!p.until || p.until > today)),
+                  )
+                  ? "Current"
+                  : "Paused"
+                : enrollments.some((e) => e.from > today)
+                  ? "Upcoming"
+                  : "Completed"
+              : c.startsOn && c.startsOn > today
                 ? "Upcoming"
-                : "Completed"
-            : c.startsOn && c.startsOn > today
-              ? "Upcoming"
-              : "Current";
+                : "Current";
     return { id: c.id, name: c.name, level: c.level, status };
   });
   // Historical reports remain accessible even when a course leaves the current snapshot.

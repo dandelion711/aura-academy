@@ -609,16 +609,24 @@ export function AdminCohortWorkspace({
                   </p>
                   {selected?.status === "finished" && (
                     <p className="mt-3 rounded-xl bg-sky-50 p-3 text-sm text-sky-900">
-                      {tr("Teaching has finished. History and final payments remain available. Reopen the cohort to resume teaching.")}
+                      {tr(
+                        "Teaching has finished. History and final payments remain available. Reopen the cohort to resume teaching.",
+                      )}
                     </p>
                   )}
                   {selected && ["active", "finished"].includes(selected.status) && (
                     <button
                       className={`${action} mt-4`}
                       disabled={busy}
-                      onClick={() => onAction("course.status", {
-                        status: selected.status === "finished" ? "active" : "finished",
-                      }, selected.id)}
+                      onClick={() =>
+                        onAction(
+                          "course.status",
+                          {
+                            status: selected.status === "finished" ? "active" : "finished",
+                          },
+                          selected.id,
+                        )
+                      }
                     >
                       {tr(selected.status === "finished" ? "Reopen cohort" : "Mark as finished")}
                     </button>

@@ -84,7 +84,12 @@ for (let i = 0; i < 300; i++) {
   const id = `cohort-${i}`;
   state.courses.push({
     id,
-    name: i === 18 ? "Cohort 018 · Finished" : i === 9 ? "Archived Cohort 009" : `Cohort ${String(i).padStart(3, "0")}`,
+    name:
+      i === 18
+        ? "Cohort 018 · Finished"
+        : i === 9
+          ? "Archived Cohort 009"
+          : `Cohort ${String(i).padStart(3, "0")}`,
     start: i === 18 ? addDays(today, -45) : start,
     end: i === 18 ? addDays(today, -1) : end,
     timezone: i === 299 ? "America/New_York" : "Asia/Shanghai",
@@ -463,12 +468,31 @@ try {
   await directory.getByRole("button", { name: "Open Archived Cohort 009", exact: true }).waitFor();
   await inactiveCohorts.uncheck();
   await directory.getByRole("status").filter({ hasText: "0 of 270" }).waitFor();
-  await directory.getByLabel("Search cohorts and people", { exact: true }).fill("Cohort 018 · Finished");
+  await directory
+    .getByLabel("Search cohorts and people", { exact: true })
+    .fill("Cohort 018 · Finished");
   await directory.getByRole("status").filter({ hasText: "0 of 270" }).waitFor();
   await inactiveCohorts.check();
-  await directory.getByRole("button", { name: "Open Cohort 018 · Finished", exact: true }).waitFor();
+  await directory
+    .getByRole("button", { name: "Open Cohort 018 · Finished", exact: true })
+    .waitFor();
   await directory.getByLabel("Statuses", { exact: true }).selectOption("finished");
   await directory.getByRole("status").filter({ hasText: "1 of 300" }).waitFor();
+  await directory.getByRole("button", { name: "Open Cohort 018 · Finished", exact: true }).click();
+  await page
+    .getByText(
+      "Teaching has finished. History and final payments remain available. Reopen the cohort to resume teaching.",
+      { exact: true },
+    )
+    .waitFor();
+  await page.getByRole("button", { name: "Reopen cohort", exact: true }).click();
+  assert.equal(
+    await page.getByRole("dialog").getByLabel("Status", { exact: true }).inputValue(),
+    "active",
+  );
+  await page.keyboard.press("Escape");
+  await page.screenshot({ path: `${output}/finished-wrap-up-desktop.png`, fullPage: true });
+  await page.getByRole("button", { name: "All cohorts", exact: true }).click();
   await inactiveCohorts.uncheck();
   await directory.getByRole("status").filter({ hasText: "0 of 270" }).waitFor();
   await inactiveCohorts.check();
@@ -502,6 +526,14 @@ try {
     "1",
   );
   await directory.getByRole("button", { name: "Open Cohort 299", exact: true }).click();
+  await page.getByRole("button", { name: "Mark as finished", exact: true }).click();
+  const finishStatus = page.getByRole("dialog").getByLabel("Status", { exact: true });
+  assert.equal(await finishStatus.inputValue(), "finished");
+  assert.deepEqual(
+    await finishStatus.locator("option").evaluateAll((options) => options.map((o) => o.value)),
+    ["", "active", "finished", "archived"],
+  );
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Record payment", exact: true }).click();
   const paymentDialog = page.getByRole("dialog");
   assert.match(

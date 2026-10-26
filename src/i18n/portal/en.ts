@@ -492,17 +492,23 @@ const messages = {
   "Apply the new price and currency only to the next upcoming lessons.":
     "Apply the new price and currency only to the next upcoming lessons.",
   approved: "approved",
-  "finished": "finished",
-  "Finished": "Finished",
+  finished: "finished",
+  Finished: "Finished",
   "Mark as finished": "Mark as finished",
   "Reopen cohort": "Reopen cohort",
   "Publish, finish, archive, or reopen": "Publish, finish, archive, or reopen",
-  "Finished cohorts leave active lists and stop generating lessons. Resolve upcoming lessons first. History and final payments remain available. Reopen to resume teaching.": "Finished cohorts leave active lists and stop generating lessons. Resolve upcoming lessons first. History and final payments remain available. Reopen to resume teaching.",
-  "Reopen this finished cohort before adding students or scheduling lessons": "Reopen this finished cohort before adding students or scheduling lessons",
-  "Publish this draft before marking it as finished": "Publish this draft before marking it as finished",
-  "Resolve upcoming or ongoing lessons before marking this cohort as finished": "Resolve upcoming or ongoing lessons before marking this cohort as finished",
-  "Teaching has finished. History and final payments remain available. Reopen the cohort to resume teaching.": "Teaching has finished. History and final payments remain available. Reopen the cohort to resume teaching.",
-  "Finished cohorts cannot be extended. Reopen the cohort first": "Finished cohorts cannot be extended. Reopen the cohort first",
+  "Finished cohorts leave active lists and stop generating lessons. Resolve upcoming lessons first. History and final payments remain available. Reopen to resume teaching.":
+    "Finished cohorts leave active lists and stop generating lessons. Resolve upcoming lessons first. History and final payments remain available. Reopen to resume teaching.",
+  "Reopen this finished cohort before adding students or scheduling lessons":
+    "Reopen this finished cohort before adding students or scheduling lessons",
+  "Publish this draft before marking it as finished":
+    "Publish this draft before marking it as finished",
+  "Resolve upcoming or ongoing lessons before marking this cohort as finished":
+    "Resolve upcoming or ongoing lessons before marking this cohort as finished",
+  "Teaching has finished. History and final payments remain available. Reopen the cohort to resume teaching.":
+    "Teaching has finished. History and final payments remain available. Reopen the cohort to resume teaching.",
+  "Finished cohorts cannot be extended. Reopen the cohort first":
+    "Finished cohorts cannot be extended. Reopen the cohort first",
   archived: "archived",
   "Assign a teacher to": "Assign a teacher to",
   "Assign teacher": "Assign teacher",

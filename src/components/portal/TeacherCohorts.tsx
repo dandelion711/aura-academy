@@ -187,10 +187,15 @@ export function TeacherCohorts({
   const canManage = !!state && !!cohort && teacherCanManage(state, user.id, cohort.id);
   const today = localTime(new Date().toISOString(), cohort?.timezone ?? zone).slice(0, 10);
   const enrollments =
-    state?.enrollments.filter((e) => e.courseId === cohort?.id && (cohort?.status === "finished" || !e.until || e.until > today)) ??
-    [];
+    state?.enrollments.filter(
+      (e) =>
+        e.courseId === cohort?.id && (cohort?.status === "finished" || !e.until || e.until > today),
+    ) ?? [];
   const plans =
-    state?.plans.filter((p) => p.courseId === cohort?.id && (cohort?.status === "finished" || !p.until || p.until > today)) ?? [];
+    state?.plans.filter(
+      (p) =>
+        p.courseId === cohort?.id && (cohort?.status === "finished" || !p.until || p.until > today),
+    ) ?? [];
   const name = (id: string) => snapshot?.people?.find((p) => p.id === id)?.name ?? tr("Student");
   const date = (value: string) => formatDisplayDate(value, intlLocale);
   const openEditor = (value: Omit<Editor, "requestId">) => {
@@ -479,7 +484,9 @@ export function TeacherCohorts({
           <section className={panel}>
             {cohort.status === "finished" && (
               <p className="mb-4 rounded-xl bg-sky-50 p-3 text-sm text-sky-900">
-                {tr("Teaching has finished. History and final payments remain available. Reopen the cohort to resume teaching.")}
+                {tr(
+                  "Teaching has finished. History and final payments remain available. Reopen the cohort to resume teaching.",
+                )}
               </p>
             )}
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -696,28 +703,31 @@ export function TeacherCohorts({
                         <TimetablePeriod from={p.from} until={p.until} />
                       </td>
                       <td role="cell" className="cohort-timetable-actions">
-                        {canManage && !isInactiveCohort(cohort.status) && !p.temporary && !p.paused && (
-                          <button
-                            className={secondary}
-                            onClick={() =>
-                              openEditor({
-                                kind: "plan",
-                                plan: p,
-                                values: {
-                                  subjectId: p.subjectId,
-                                  from: p.from > today ? p.from : today,
-                                  end: p.until ? addDays(p.until, -1) : "",
-                                  days: p.days.join(","),
-                                  time: p.time,
-                                  minutes: String(p.minutes),
-                                  every: String(p.every),
-                                },
-                              })
-                            }
-                          >
-                            {tr("Edit timetable")}
-                          </button>
-                        )}
+                        {canManage &&
+                          !isInactiveCohort(cohort.status) &&
+                          !p.temporary &&
+                          !p.paused && (
+                            <button
+                              className={secondary}
+                              onClick={() =>
+                                openEditor({
+                                  kind: "plan",
+                                  plan: p,
+                                  values: {
+                                    subjectId: p.subjectId,
+                                    from: p.from > today ? p.from : today,
+                                    end: p.until ? addDays(p.until, -1) : "",
+                                    days: p.days.join(","),
+                                    time: p.time,
+                                    minutes: String(p.minutes),
+                                    every: String(p.every),
+                                  },
+                                })
+                              }
+                            >
+                              {tr("Edit timetable")}
+                            </button>
+                          )}
                       </td>
                     </tr>
                   ))}
