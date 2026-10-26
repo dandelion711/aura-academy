@@ -2707,7 +2707,7 @@ test("legacy percentage agreements remain billable but cannot be specified in ne
   assert.equal(reloaded.terms[0].percentOff, 1250);
 });
 
-test("Teachers cancel without adding a lesson, including target timetables", () => {
+test("Teacher cancellation replaces exactly one lesson and preserves course targets", () => {
   for (const endRule of ["date", "sessions", "minutes"] as const) {
     let state = fixture();
     if (endRule !== "date")
@@ -2727,13 +2727,19 @@ test("Teachers cancel without adding a lesson, including target timetables", () 
     assert.equal(cancelled.status, "cancelled");
     assert.equal(cancelled.studentCharge, false);
     assert.equal(cancelled.teacherPay, false);
-    assert.deepEqual(
-      next.sessions.map((item) => item.id),
-      state.sessions.map((item) => item.id),
+    assert.equal(active(next).length, active(state).length);
+    assert.equal(next.sessions.filter((item) => item.predecessors.includes(lesson.id)).length, 1);
+    assert.equal(
+      active(next).reduce((sum, item) => sum + item.minutes, 0),
+      240,
     );
-    assert.equal(review.lessons.length, 1);
+    assert.equal(review.lessons.length, 2);
     const refreshed = run(next, "renew", {});
-    assert.deepEqual(refreshed.sessions, next.sessions, "Refresh does not generate a replacement");
+    assert.deepEqual(
+      refreshed.sessions,
+      next.sessions,
+      "Refresh does not duplicate the replacement",
+    );
     assert.deepEqual(execute(next, [command], teacher, now, next.revision), next);
   }
 });
@@ -2858,7 +2864,7 @@ test("Historical lesson changes retain attendance and use the cohort timezone", 
     const changed = next.sessions.find((item) => item.id === lesson.id)!;
     assert.deepEqual(changed.attendance, lesson.attendance);
     if (type === "session.reschedule") assert.equal(changed.startsAt, "2026-09-09T12:30:00.000Z");
-    assert.equal(next.sessions.length, state.sessions.length);
+    assert.equal(next.sessions.length, state.sessions.length + (type === "session.cancel" ? 1 : 0));
   }
 });
 
@@ -2938,4 +2944,74 @@ test("closed periods reject explicit covered-price corrections atomically", () =
   const before = structuredClone(s);
   assert.throws(() => tuition(s, { from: "2026-09-14", amount: 8000 }), /period is closed/i);
   assert.deepEqual(s, before);
+});
+
+test("Repeated cancellations keep the exact lesson target across renewal and replacement cancellation", () => {
+  let state = run(fixture(), "course.edit", { end: null, endRule: "sessions", target: 4 });
+  const teacher = { id: "teacher", role: "teacher", active: true };
+  const original = active(state)[0];
+  for (let index = 0; index < 3; index++) {
+    const lesson = index === 0 ? original : active(state).find((item) => item.predecessors.length)!;
+    state = execute(
+      state,
+      [cmd("session.cancel", { id: lesson.id })],
+      teacher,
+      now,
+      state.revision,
+    );
+    assert.equal(active(state).length, 4);
+    assert.equal(state.sessions.filter((item) => item.predecessors.includes(lesson.id)).length, 1);
+    state = run(state, "renew", {});
+    assert.equal(active(state).length, 4);
+  }
+});
+
+test("Cancellation cannot save when no replacement is eligible", () => {
+  const state = fixture();
+  state.plans[0].until = "2026-09-29";
+  const before = structuredClone(state);
+  assert.throws(
+    () =>
+      execute(
+        state,
+        [cmd("session.cancel", { id: active(state)[0].id })],
+        { id: "teacher", role: "teacher", active: true },
+        now,
+        state.revision,
+      ),
+    /No replacement/,
+  );
+  assert.deepEqual(state, before);
+});
+
+test("Renewal excludes old cancellations from a fixed lesson target", () => {
+  let state = run(fixture(), "course.edit", { end: null, endRule: "sessions", target: 4 });
+  const lesson = active(state)[0];
+  Object.assign(lesson, {
+    status: "cancelled",
+    exception: true,
+    cancelledWithoutReplacement: true,
+    studentCharge: false,
+    teacherPay: false,
+  });
+  state = run(state, "renew", {});
+  assert.equal(active(state).length, 4);
+  assert.equal(state.courses[0].target, 4);
+});
+
+test("Replacement preserves a partial final lesson in a teaching-minutes course", () => {
+  let state = run(fixture(), "course.edit", { end: null, endRule: "minutes", target: 195 });
+  const lesson = active(state).find((item) => item.minutes === 15)!;
+  state = execute(
+    state,
+    [cmd("session.cancel", { id: lesson.id })],
+    { id: "teacher", role: "teacher", active: true },
+    now,
+    state.revision,
+  );
+  assert.equal(
+    active(state).reduce((sum, item) => sum + item.minutes, 0),
+    195,
+  );
+  assert.equal(active(state).find((item) => item.predecessors.includes(lesson.id))!.minutes, 15);
 });

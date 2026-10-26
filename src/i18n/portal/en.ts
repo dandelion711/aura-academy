@@ -5,6 +5,13 @@ import { pwaBrowserEnglish } from "./pwa-browser-compat.ts";
 import { teacherCohortEnglish } from "./teacher-cohorts.ts";
 import { loginLinkEnglish } from "./login-links.ts";
 const messages = {
+  "Cancel this lesson and schedule a replacement.":
+    "Cancel this lesson and schedule a replacement.",
+  "The lesson will remain in your history as cancelled. A replacement will be scheduled. Review the effects on student charges and teacher earnings before saving.":
+    "The lesson will remain in your history as cancelled. A replacement will be scheduled. Review the effects on student charges and teacher earnings before saving.",
+  "The lesson will remain in your history as cancelled. A replacement will be scheduled. Student charges and teacher earnings may change. This preview does not show financial amounts. Check the payment terms before saving.":
+    "The lesson will remain in your history as cancelled. A replacement will be scheduled. Student charges and teacher earnings may change. This preview does not show financial amounts. Check the payment terms before saving.",
+
   "Welcome to": "Welcome to",
   "Loading {section}…": "Loading {section}…",
   "Could not load this section. Try again.": "Could not load this section. Try again.",

@@ -791,7 +791,7 @@ try {
       await page.getByRole("button", { name: "Review cancellation", exact: true }).click();
       await page
         .getByRole("dialog")
-        .getByText(/This preview does not show financial amounts/)
+        .getByText(/Its purchase carries to the replacement/)
         .waitFor();
       assert.equal(
         await page
@@ -801,15 +801,15 @@ try {
       );
       await page.getByRole("button", { name: "Confirm changes", exact: true }).click();
       await page.getByRole("dialog").waitFor({ state: "hidden" });
-      await page.getByText("Lesson cancelled without a replacement", { exact: true }).waitFor();
+      await page.getByText("Lesson cancelled and replacement scheduled", { exact: true }).waitFor();
       assert.equal(state.sessions.find((lesson) => lesson.id === past.id).status, "cancelled");
       assert.equal(
         state.sessions.find((lesson) => lesson.id === past.id).attendance[student].status,
         "excused",
       );
       const replacements = state.sessions.filter((lesson) => lesson.predecessors.includes(past.id));
-      assert.equal(replacements.length, 0);
-      assert.equal(state.sessions.length, lessonCountBeforeCancellation);
+      assert.equal(replacements.length, 1);
+      assert.equal(state.sessions.length, lessonCountBeforeCancellation + 1);
       if (openEnded)
         assert.equal(state.courses[0].end, null, "Cancellation keeps the cohort open-ended");
       await page.screenshot({ path: `${output}/teacher-attendance-cancelled.png`, fullPage: true });
@@ -839,7 +839,7 @@ try {
         state.sessions.find((lesson) => lesson.id === upcoming.id).startsAt,
         `${addDays(today, 2)}T13:30:00.000Z`,
       );
-      assert.equal(state.sessions.length, lessonCountBeforeCancellation);
+      assert.equal(state.sessions.length, lessonCountBeforeCancellation + 1);
       assert.ok(state.sessions.find((lesson) => lesson.id === upcoming.id).attendance);
       await page.goto(`${origin}/portal?view=classes`);
       await page.getByText("English B2 · Autumn", { exact: true }).first().click();
@@ -849,8 +849,8 @@ try {
       await page.getByRole("button", { name: "Review cancellation", exact: true }).click();
       await page.getByRole("button", { name: "Confirm changes" }).click();
       await page.getByRole("dialog").waitFor({ state: "hidden" });
-      assert.equal(state.sessions.length, lessonCountBeforeCancellation);
-      assert.equal(state.sessions.filter((l) => l.predecessors.length > 0).length, 0);
+      assert.equal(state.sessions.length, lessonCountBeforeCancellation + 2);
+      assert.equal(state.sessions.filter((l) => l.predecessors.length > 0).length, 2);
       await page.getByRole("button", { name: /^Lessons/ }).click();
       await page.screenshot({ path: `${output}/teacher-class-schedule.png`, fullPage: true });
     }

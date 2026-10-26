@@ -58,7 +58,7 @@ export function CourseLessonCancellation({
           await onReview([
             {
               id: crypto.randomUUID(),
-              type: action === "cancel" ? "session.cancel" : "session.reschedule",
+              type: action === "cancel" ? "session.cancel_replace" : "session.reschedule",
               courseId,
               reason: reason.trim(),
               data: {
@@ -73,7 +73,7 @@ export function CourseLessonCancellation({
           toast.success(
             tr(
               action === "cancel"
-                ? "Lesson cancelled without a replacement"
+                ? "Lesson cancelled and replacement scheduled"
                 : "Lesson date updated",
             ),
           );

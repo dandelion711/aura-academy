@@ -50,7 +50,7 @@ export function LessonChangeFields({
               {
                 value: "cancel",
                 title: "Cancel lesson",
-                description: "Cancel this lesson without scheduling a replacement.",
+                description: "Cancel this lesson and schedule a replacement.",
                 icon: CalendarX2,
               },
             ] as const
@@ -120,8 +120,8 @@ export function LessonChangeFields({
         <p className="rounded-2xl border border-red-100 bg-red-50 p-4 text-sm leading-relaxed text-red-800">
           {tr(
             financialReviewAvailable
-              ? "The lesson will remain in your history as cancelled. No replacement will be added. Review the effects on student charges and teacher earnings before saving."
-              : "The lesson will remain in your history as cancelled. No replacement will be added. Student charges and teacher earnings may change. This preview does not show financial amounts. Check the payment terms before saving.",
+              ? "The lesson will remain in your history as cancelled. A replacement will be scheduled. Review the effects on student charges and teacher earnings before saving."
+              : "The lesson will remain in your history as cancelled. A replacement will be scheduled. Student charges and teacher earnings may change. This preview does not show financial amounts. Check the payment terms before saving.",
           )}
         </p>
       )}

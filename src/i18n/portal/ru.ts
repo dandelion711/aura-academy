@@ -6,6 +6,12 @@ import { teacherCohortRussian } from "./teacher-cohorts.ts";
 import type { PortalCatalog } from "../portal-messages.ts";
 import { loginLinkRussian } from "./login-links.ts";
 const messages = {
+  "Cancel this lesson and schedule a replacement.": "Отменить этот урок и запланировать замену.",
+  "The lesson will remain in your history as cancelled. A replacement will be scheduled. Review the effects on student charges and teacher earnings before saving.":
+    "Урок останется в истории как отменённый. Будет запланирована замена. Перед сохранением проверьте изменения в начислениях ученикам и заработке преподавателей.",
+  "The lesson will remain in your history as cancelled. A replacement will be scheduled. Student charges and teacher earnings may change. This preview does not show financial amounts. Check the payment terms before saving.":
+    "Урок останется в истории как отменённый. Будет запланирована замена. Начисления ученикам и заработок преподавателей могут измениться. В этом окне суммы не показаны. Перед сохранением проверьте условия оплаты.",
+
   "Welcome to": "Добро пожаловать в",
   "Loading {section}…": "Загружаем раздел «{section}»…",
   "Could not load this section. Try again.": "Не удалось загрузить раздел. Попробуйте ещё раз.",

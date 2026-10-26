@@ -159,19 +159,12 @@ export function useCourseActionReview(onSaved: () => void, snapshot?: CoursePort
                 )}
               </div>
             ))}
-            {commands.some((c) => c.type === "session.cancel_replace") && (
+            {commands.some((c) =>
+              ["session.cancel", "session.cancel_replace"].includes(c.type),
+            ) && (
               <p className="text-sm text-slate-500">
                 {tr(
                   "The cancelled lesson stays in your history. Its purchase carries to the replacement; other scheduled lessons keep their dates.",
-                )}
-              </p>
-            )}
-            {commands.some((c) => c.type === "session.cancel") && (
-              <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">
-                {tr(
-                  user?.role === "admin"
-                    ? "The lesson will remain in your history as cancelled. No replacement will be added. Review the effects on student charges and teacher earnings before saving."
-                    : "The lesson will remain in your history as cancelled. No replacement will be added. Student charges and teacher earnings may change. This preview does not show financial amounts. Check the payment terms before saving.",
                 )}
               </p>
             )}
@@ -183,7 +176,9 @@ export function useCourseActionReview(onSaved: () => void, snapshot?: CoursePort
               </p>
             )}
             {commands
-              .filter((c) => ["session.cancel", "session.reschedule"].includes(c.type))
+              .filter((c) =>
+                ["session.cancel", "session.cancel_replace", "session.reschedule"].includes(c.type),
+              )
               .map((command) => (
                 <p key={command.id} className="text-sm text-slate-600">
                   {tr("Reason")}: {command.reason}

@@ -190,7 +190,7 @@ select throws_ok('delete from public.profiles where id=''${student}''','P0001','
 savepoint teacher_change;
 select is(public.course_platform_commit('${teacher}',1,${sqlString(JSON.stringify(cancelledState))}::jsonb),2::bigint,'Teacher complete cancellation commits atomically');
 select is((select status::text from public.lessons where id=private.course_platform_uuid('${state.sessions[0].id}')),'cancelled','Complete cancellation projects original record');
-select is((select count(*) from public.lessons where class_id=private.course_platform_uuid('integration')),4::bigint,'Complete cancellation projects no replacement');
+select is((select count(*) from public.lessons where class_id=private.course_platform_uuid('integration')),5::bigint,'Cancellation projects exactly one replacement');
 rollback to savepoint teacher_change;
 select is(public.course_platform_commit('${teacher}',1,${sqlString(JSON.stringify(movedState))}::jsonb),2::bigint,'Teacher date change commits atomically');
 select is((select starts_at from public.lessons where id=private.course_platform_uuid('${state.sessions[0].id}')),'2026-10-06 10:30Z'::timestamptz,'Date change projects cohort timezone correctly');

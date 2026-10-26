@@ -62,6 +62,7 @@ export function ReplacementSummary({
 
 export function LessonCancellation({
   cohort,
+  teachers,
   canManage,
   initialLessonId,
   onClose,
@@ -146,7 +147,7 @@ export function LessonCancellation({
       toast.success(
         tr(
           review.action === "cancel"
-            ? "Lesson cancelled without a replacement"
+            ? "Lesson cancelled and replacement scheduled"
             : "Lesson date updated",
         ),
       );
@@ -263,10 +264,17 @@ export function LessonCancellation({
                 {review.duration_minutes} {tr("min")} · {review.timezone}
               </p>
             </div>
+            {review.replacement && (
+              <ReplacementSummary
+                preview={review as LessonChangePreview & CancellationPreview}
+                cohort={cohort}
+                teachers={teachers}
+              />
+            )}
             <p className="text-sm leading-relaxed text-slate-600">
               {tr(
                 review.action === "cancel"
-                  ? "The lesson will remain in your history as cancelled. No replacement will be added. Student charges and teacher earnings may change. This preview does not show financial amounts. Check the payment terms before saving."
+                  ? "The lesson will remain in your history as cancelled. A replacement will be scheduled. Student charges and teacher earnings may change. This preview does not show financial amounts. Check the payment terms before saving."
                   : "Only this lesson moves. Its attendance and history are kept; other lessons keep their dates.",
               )}
             </p>

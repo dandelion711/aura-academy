@@ -630,20 +630,9 @@ export function regenerate(s: State, now: string, historicalCourses = new Set<st
       c.endRule === "date"
         ? 0
         : s.sessions
-            .filter(
-              (l) =>
-                l.courseId === c.id &&
-                l.exception &&
-                (l.status !== "cancelled" || l.cancelledWithoutReplacement),
-            )
+            .filter((l) => l.courseId === c.id && l.exception && l.status !== "cancelled")
             .reduce(
-              (n, l) =>
-                n +
-                (c.endRule === "minutes"
-                  ? l.cancelledWithoutReplacement
-                    ? l.minutes
-                    : (l.actualMinutes ?? l.minutes)
-                  : 1),
+              (n, l) => n + (c.endRule === "minutes" ? (l.actualMinutes ?? l.minutes) : 1),
               0,
             );
     requireValue(
@@ -1429,7 +1418,7 @@ export function findReplacement(s: State, lesson: Session, now: string) {
       )
         continue;
       const start = Date.parse(startsAt),
-        end = start + plan.minutes * 60000;
+        end = start + lesson.minutes * 60000;
       const room = s.resources.find((r) => r.id === plan.resourceId);
       if (
         room &&
@@ -1464,7 +1453,7 @@ export function findReplacement(s: State, lesson: Session, now: string) {
         date,
         time: wall.slice(11),
         timezone,
-        minutes: plan.minutes,
+        minutes: lesson.minutes,
         teachers: plan.teachers,
         subjectId: plan.subjectId,
         resourceId: plan.resourceId,
@@ -2270,26 +2259,6 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
       l.reason = cmd.reason;
       break;
     }
-    case "session.cancel": {
-      const l = byId(s.sessions, d.id);
-      requireValue(
-        c?.status === "active" && l.courseId === c.id && l.status !== "cancelled",
-        "Choose an assigned lesson that has not been cancelled",
-      );
-      requireValue(
-        !s.sessions.some((x) => x.predecessors.includes(l.id) && x.status !== "cancelled"),
-        "This lesson already has an active replacement",
-      );
-      Object.assign(l, {
-        status: "cancelled",
-        studentCharge: false,
-        teacherPay: false,
-        exception: true,
-        cancelledWithoutReplacement: true,
-        reason: cmd.reason,
-      });
-      break;
-    }
     case "session.outcome": {
       const l = byId(s.sessions, d.id);
       requireValue(l.courseId === c?.id, "Choose a lesson in this cohort");
@@ -2331,10 +2300,11 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
         }
       break;
     }
+    case "session.cancel":
     case "session.cancel_replace":
     case "session.replace": {
       const l = byId(s.sessions, d.id);
-      const automatic = cmd.type === "session.cancel_replace";
+      const automatic = cmd.type !== "session.replace";
       if (automatic)
         requireValue(
           c?.status === "active" && l.courseId === c.id && l.status !== "cancelled",
@@ -2366,7 +2336,7 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
             ...replacement,
             id: `${cmd.id}/replacement`,
             predecessors: [l.id],
-            minutes: replacement.minutes ?? l.minutes,
+            minutes: automatic ? l.minutes : (replacement.minutes ?? l.minutes),
             teachers: replacement.teachers ?? l.teachers,
           },
         },

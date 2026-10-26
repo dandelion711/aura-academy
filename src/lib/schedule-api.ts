@@ -90,7 +90,9 @@ export async function loadCancellableLessons(classId: string, teacherId?: string
   );
 }
 
-export type LessonChangePreview = {
+export type LessonChangePreview = Partial<
+  Pick<CancellationPreview, "replacement" | "old_ends_on" | "new_ends_on">
+> & {
   token: string;
   lesson_id: string;
   action: "cancel" | "reschedule";
