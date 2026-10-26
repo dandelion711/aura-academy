@@ -498,17 +498,17 @@ try {
       });
       await page.evaluate(() => window.dispatchEvent(new Event("focus")));
       await page.getByText("Updating homework…", { exact: true }).waitFor();
-      await page.getByRole("button", { name: "Below expectations", exact: true }).click();
+      await page.getByRole("button", { name: "Needs work", exact: true }).click();
       await page
         .locator('button[aria-pressed="true"]')
-        .filter({ hasText: /^Below expectations$/ })
+        .filter({ hasText: /^Needs work$/ })
         .waitFor();
       releaseHomework();
       homeworkGate = Promise.resolve();
       await page.getByText("Updating homework…", { exact: true }).waitFor({ state: "hidden" });
       assert.equal(
         await page
-          .getByRole("button", { name: "Below expectations", exact: true })
+          .getByRole("button", { name: "Needs work", exact: true })
           .getAttribute("aria-pressed"),
         "true",
         "A late response cannot undo a saved mark",
