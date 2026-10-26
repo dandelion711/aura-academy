@@ -1,3 +1,4 @@
+import type { CohortStatus } from "../cohort-status.ts";
 import {
   learningFeatures,
   hasPerformanceScores,
@@ -146,7 +147,7 @@ export type Course = {
   language: string;
   language_code?: string | null;
   level: string;
-  status: "draft" | "active" | "archived";
+  status: CohortStatus;
   starts_on: string | null;
   ends_on: string | null;
 };

@@ -1,7 +1,7 @@
 import { Outlet, Link, createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
 import { Toaster } from "@/components/ui/sonner";
 import { LocaleDocument } from "@/i18n/LocaleDocument";
-import { I18nProvider } from "@/i18n/I18nProvider";
+import { I18nProvider } from "@/i18n/LocaleProvider";
 import { AuthProvider } from "@/context/AuthProvider";
 import { PwaProvider } from "@/context/PwaProvider";
 import { PwaUiLoader } from "@/components/pwa/PwaUiLoader";

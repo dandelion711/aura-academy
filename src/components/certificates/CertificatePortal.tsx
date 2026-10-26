@@ -243,6 +243,9 @@ export function CertificatePortal() {
       </header>
       <main
         id="certificate-content"
+        aria-busy={loading || fetching}
+        data-ready={Boolean(user && data && !fetching && !error)}
+        data-failed={Boolean(error)}
         tabIndex={-1}
         className="mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-12"
       >

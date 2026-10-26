@@ -1,4 +1,5 @@
 import { discountFromPrices } from "../billing.ts";
+import { COHORT_STATUSES, isInactiveCohort, type CohortStatus } from "../cohort-status.ts";
 import { isSupportedCurrency } from "./currencies.ts";
 /** Shared by the authenticated server and its acceptance tests. Money is in minor units. */
 import { validCourseLanguage } from "./languages.ts";
@@ -26,7 +27,7 @@ export type Course = {
   start: string;
   end: string | null;
   timezone: string;
-  status: "draft" | "active" | "archived";
+  status: CohortStatus;
   endRule: "date" | "sessions" | "minutes";
   target: number;
   subjects: { id: string; name: string }[];
@@ -615,7 +616,7 @@ function tuitionAmount(t: Tuition, minutes: number) {
 
 /** Calendar generation evaluates every rule on the actual civil date, never the old weekday. */
 export function regenerate(s: State, now: string, historicalCourses = new Set<string>()) {
-  for (const c of s.courses.filter((c) => c.status !== "archived")) {
+  for (const c of s.courses.filter((c) => !isInactiveCohort(c.status))) {
     const historical = historicalCourses.has(c.id);
     const today = localTime(now, c.timezone).slice(0, 10);
     const until =
@@ -1021,6 +1022,11 @@ function reconcileMonthlySubscriptions(s: State, now: string) {
     if (o.active && o.date <= today) o.committed = true;
     if (c.status === "archived" || (o.billingPeriod?.until && o.billingPeriod.until <= today))
       continue;
+    // Finishing ends forecasts, while preserving current and agreed subscription charges.
+    if (c.status === "finished") {
+      if (!o.committed && o.date > today) o.active = false;
+      continue;
+    }
     if (!seen.has(o.id)) o.active = false;
   }
 }
@@ -1503,6 +1509,8 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
       d.timezone === undefined || d.timezone === c.timezone,
       "Timetables and lessons must use the cohort timezone. Refresh the editor.",
     );
+  if (c?.status === "finished" && /^(plan\.|enrollment\.set$|session\.(add|replace|split|merge)$)/.test(cmd.type))
+    requireValue(false, "Reopen this finished cohort before adding students or scheduling lessons");
   switch (cmd.type) {
     case "course.create": {
       requireValue(
@@ -1580,12 +1588,16 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
     }
     case "course.status":
       requireValue(
-        c && ["draft", "active", "archived"].includes(d.status),
+        c && COHORT_STATUSES.includes(d.status),
         "Choose a valid cohort status",
       );
       requireValue(
         d.status !== "draft" || c.status === "draft",
         "Save a draft revision instead of unpublishing an active cohort",
+      );
+      requireValue(
+        d.status !== "finished" || c.status !== "draft",
+        "Publish this draft before marking it as finished",
       );
       c.status = d.status;
       break;
@@ -2752,6 +2764,7 @@ function applyOne(s: State, cmd: Command, now: string, actor: string, defer = fa
 
 function validate(s: State) {
   for (const c of s.courses) {
+    requireValue(COHORT_STATUSES.includes(c.status), "Choose a valid cohort status");
     requireValue(
       c.learningFeatures === undefined || validLearningFeatures(c.learningFeatures),
       "Choose valid cohort scoring options",
@@ -2943,6 +2956,14 @@ export function execute(
   const creating = new Set<string>();
   const refresh = () => {
     validate(s);
+    for (const c of s.courses.filter((c) => c.status === "finished"))
+      requireValue(
+        !s.sessions.some(
+          (l) => l.courseId === c.id && l.status !== "cancelled" &&
+            Date.parse(l.startsAt) + l.minutes * 60000 > Date.parse(now),
+        ),
+        "Resolve upcoming or ongoing lessons before marking this cohort as finished",
+      );
     regenerate(s, now, historicalCourses);
     reconcile(s, now);
   };

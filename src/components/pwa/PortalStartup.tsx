@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { AuraLogo } from "@/components/AuraLogo";
 import { WidgetUnlockMark } from "@/components/ui/widget-unlock-mark";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
-import { useI18n } from "@/i18n/I18nProvider";
+import { useLocale } from "@/i18n/LocaleProvider";
 import { shellMessages } from "@/i18n/shell-messages";
 import { STARTUP_FADE_MS, STARTUP_FINISH_MS } from "@/lib/startup-motion";
 
@@ -22,7 +22,7 @@ function irisPath(width: number, height: number, x: number, y: number, radius: n
 
 /** Keep one loader through authentication, then finish over the mounted dashboard. */
 export function PortalStartup({ label, readyLabel, ready = false }: PortalStartupProps) {
-  const { locale } = useI18n();
+  const { locale } = useLocale();
   const welcomeLetters = Array.from(shellMessages["Welcome to"][locale]);
   const welcomeStaggerMs = 315 / Math.max(1, welcomeLetters.length - 1);
   const [dismissed, setDismissed] = useState(false);

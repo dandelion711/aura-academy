@@ -20,6 +20,7 @@ const categories = config.collect.settings.onlyCategories;
 const baseUrl = new URL(config.collect.url[0]).origin;
 const outputDir = config.upload.outputDir;
 const expectedCommit = process.env.EXPECTED_DEPLOYMENT_COMMIT || null;
+const combined = process.env.LHCI_COMBINED === "1";
 // Each invocation owns one profile/device's reports.
 rmSync(outputDir, { recursive: true, force: true });
 mkdirSync(outputDir, { recursive: true });
@@ -32,6 +33,7 @@ if (profile !== "public") {
       device,
       profile,
       categories,
+      numberOfRuns: config.collect.numberOfRuns,
       baseUrl,
       deployment: { status: "not-started" },
       pages: [],
@@ -41,7 +43,8 @@ if (profile !== "public") {
     const markdown = summaryMarkdown(summary);
     writeFileSync(join(outputDir, "summary.json"), JSON.stringify(summary, null, 2));
     writeFileSync(join(outputDir, "summary.md"), markdown);
-    if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown);
+    if (process.env.GITHUB_STEP_SUMMARY && !combined)
+      appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown);
     console.error(markdown);
     process.exit(1);
   }
@@ -51,6 +54,8 @@ const deployment = await waitForDeployment({
   baseUrl,
   expectedCommit,
   deploymentFailure: () => cloudflareBuildFailure(),
+  // The device suite waits for deployment once, then rechecks before each role.
+  ...(process.env.LHCI_SKIP_DEPLOYMENT_WAIT === "1" ? { timeoutMs: 0 } : {}),
 });
 const startedAt = new Date().toISOString();
 writeFileSync(join(outputDir, "deployment.json"), JSON.stringify(deployment, null, 2));
@@ -112,6 +117,7 @@ const summary = {
   device,
   profile,
   categories,
+  numberOfRuns: config.collect.numberOfRuns,
   baseUrl,
   triggerCommit: process.env.GITHUB_SHA || null,
   triggerRef: process.env.GITHUB_REF || null,
@@ -147,9 +153,10 @@ const csv = [
   .map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(","))
   .join("\n");
 writeFileSync(join(outputDir, "scores.csv"), csv + "\n");
-if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown);
+if (process.env.GITHUB_STEP_SUMMARY && !combined)
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown);
 console.log(markdown);
-if (process.env.GITHUB_ACTIONS) {
+if (process.env.GITHUB_ACTIONS && !combined) {
   for (const page of pages) {
     for (const category of page.warnings) {
       console.log(

@@ -1,6 +1,7 @@
-import { PortalErrorMessage } from "@/components/portal/PortalErrorMessage";
+import { LoginErrorMessage } from "@/components/auth/LoginErrorMessage";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
-import { usePortalI18n } from "@/i18n/PortalI18n";
+import { useLocale } from "@/i18n/LocaleProvider";
+import { translateLogin } from "@/i18n/login-messages";
 import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, Sparkles } from "lucide-react";
@@ -49,7 +50,8 @@ const roleCopy: Record<UserRole, { label: string; eyebrow: string; title: string
   };
 
 function LoginPage() {
-  const { tr } = usePortalI18n();
+  const { locale } = useLocale();
+  const tr = (message: string) => translateLogin(locale, message);
 
   const navigate = useNavigate();
   const { returnTo } = Route.useSearch();
@@ -196,7 +198,7 @@ function LoginPage() {
 
                 {(authError || error) && (
                   <div role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
-                    <PortalErrorMessage error={authError || error} fallback="Unable to sign in." />
+                    <LoginErrorMessage error={authError || error} />
                   </div>
                 )}
 

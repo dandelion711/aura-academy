@@ -1,12 +1,12 @@
 import { useEffect } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { useAuth } from "@/context/AuthProvider";
-import { useI18n } from "./I18nProvider";
+import { useLocale } from "./LocaleProvider";
 import { locales, portalLocale } from "./locales";
 import { shellMessages } from "./shell-messages";
 
 export function LocaleDocument() {
-  const { locale: preference } = useI18n();
+  const { locale: preference } = useLocale();
   const { user } = useAuth();
   const path = useRouterState({ select: (state) => state.location.pathname });
   const locale =

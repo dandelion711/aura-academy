@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
-import { useI18n } from "./I18nProvider";
+import { useLocale } from "./LocaleProvider";
 import { classScheduleSlots, type ClassRecord } from "@/lib/portal-data";
 import { locales } from "./locales";
 import {
@@ -26,7 +26,7 @@ export function PortalLanguageScope({
   );
 }
 export function usePortalI18n() {
-  const { locale: preference } = useI18n();
+  const { locale: preference } = useLocale();
   const enabled = useContext(PortalLanguageEnabled);
   const locale = enabled ? preference : "en";
   return useMemo(

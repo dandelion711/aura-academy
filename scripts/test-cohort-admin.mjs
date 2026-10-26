@@ -84,11 +84,11 @@ for (let i = 0; i < 300; i++) {
   const id = `cohort-${i}`;
   state.courses.push({
     id,
-    name: i === 9 ? "Archived Cohort 009" : `Cohort ${String(i).padStart(3, "0")}`,
-    start,
-    end,
+    name: i === 18 ? "Cohort 018 · Finished" : i === 9 ? "Archived Cohort 009" : `Cohort ${String(i).padStart(3, "0")}`,
+    start: i === 18 ? addDays(today, -45) : start,
+    end: i === 18 ? addDays(today, -1) : end,
     timezone: i === 299 ? "America/New_York" : "Asia/Shanghai",
-    status: i % 10 === 0 ? "draft" : i % 9 === 0 ? "archived" : "active",
+    status: i === 18 ? "finished" : i % 10 === 0 ? "draft" : i % 9 === 0 ? "archived" : "active",
     endRule: "date",
     target: 0,
     subjects: [{ id: `subject-${i}`, name: i % 2 ? "Academic writing" : "Speaking" }],
@@ -129,8 +129,8 @@ for (let i = 0; i < 300; i++) {
       courseId: id,
       subjectId: `subject-${i}`,
       series: `series-${i}`,
-      date: addDays(start, j),
-      startsAt: `${addDays(start, j)}T09:00:00Z`,
+      date: addDays(i === 18 ? addDays(today, -45) : start, j),
+      startsAt: `${addDays(i === 18 ? addDays(today, -45) : start, j)}T09:00:00Z`,
       timezone: state.courses[i].timezone,
       minutes: 60,
       actualMinutes: null,
@@ -386,14 +386,6 @@ try {
   await page.screenshot({ path: `${output}/overview-desktop.png`, fullPage: true });
   await navigation.getByRole("button", { name: "Students", exact: true }).click();
   await page.getByRole("columnheader", { name: "Current balance", exact: true }).waitFor();
-  const studentBalance = page.locator('td[data-label="Current balance"]').first();
-  assert.equal(await studentBalance.innerText(), "$125.00");
-  await page.screenshot({ path: output + "/student-balances-desktop.png", fullPage: true });
-  await page.setViewportSize({ width: 390, height: 844 });
-  assert.equal(await studentBalance.innerText(), "$125.00");
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-  await page.screenshot({ path: output + "/student-balances-mobile.png", fullPage: true });
-  await page.setViewportSize({ width: 1440, height: 1000 });
   const inactiveStudents = page.getByRole("switch", {
     name: "Show inactive students",
     exact: true,
@@ -407,6 +399,14 @@ try {
   await inactiveStudents.uncheck();
   await page.getByText("No students match this search", { exact: true }).waitFor();
   await studentSearch.fill("");
+  const studentBalance = page.locator('td[data-label="Current balance"]').first();
+  assert.equal(await studentBalance.innerText(), "$125.00");
+  await page.screenshot({ path: `${output}/student-balances-desktop.png`, fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await studentBalance.innerText(), "$125.00");
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  await page.screenshot({ path: `${output}/student-balances-mobile.png`, fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await navigation.getByRole("button", { name: "Classes", exact: true }).click();
   await page.getByRole("heading", { name: "Classes", exact: true }).waitFor();
   const inactiveClasses = page.getByRole("switch", { name: "Show inactive cohorts", exact: true });
@@ -455,13 +455,24 @@ try {
   });
   assert.equal(await inactiveCohorts.isChecked(), false);
   await directory.getByRole("status").filter({ hasText: "270 of 270" }).waitFor();
-  await directory.getByLabel("Search cohorts and people", { exact: true }).fill("Archived Cohort 009");
+  await directory
+    .getByLabel("Search cohorts and people", { exact: true })
+    .fill("Archived Cohort 009");
   await directory.getByRole("status").filter({ hasText: "0 of 270" }).waitFor();
   await inactiveCohorts.check();
   await directory.getByRole("button", { name: "Open Archived Cohort 009", exact: true }).waitFor();
   await inactiveCohorts.uncheck();
   await directory.getByRole("status").filter({ hasText: "0 of 270" }).waitFor();
+  await directory.getByLabel("Search cohorts and people", { exact: true }).fill("Cohort 018 · Finished");
+  await directory.getByRole("status").filter({ hasText: "0 of 270" }).waitFor();
   await inactiveCohorts.check();
+  await directory.getByRole("button", { name: "Open Cohort 018 · Finished", exact: true }).waitFor();
+  await directory.getByLabel("Statuses", { exact: true }).selectOption("finished");
+  await directory.getByRole("status").filter({ hasText: "1 of 300" }).waitFor();
+  await inactiveCohorts.uncheck();
+  await directory.getByRole("status").filter({ hasText: "0 of 270" }).waitFor();
+  await inactiveCohorts.check();
+  await directory.getByRole("button", { name: "Clear filters", exact: true }).click();
   await directory.getByLabel("Search cohorts and people", { exact: true }).fill("");
   await directory.getByRole("status").filter({ hasText: "300 of 300" }).waitFor();
   assert.equal(

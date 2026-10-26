@@ -26,6 +26,7 @@ dist-ssr
 # Generated Lighthouse results (saved as GitHub Actions artifacts)
 .lighthouseci/
 lighthouse-reports/
+lighthouse-overview/
 
 # Supabase local state
 supabase/.temp/

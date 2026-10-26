@@ -1,3 +1,4 @@
+import { isInactiveCohort } from "../cohort-status.ts";
 import { localTime, type Command, type State } from "./domain.ts";
 
 /** Membership comes from the authoritative course state, never browser claims. */
@@ -23,6 +24,9 @@ export function teacherCanRecordPayment(
   const today = localTime(now, course.timezone).slice(0, 10);
   return (
     teacherCanManage(state, teacherId, courseId) ||
+    (course.status === "finished" &&
+      (state.plans.some((p) => p.courseId === courseId && p.teachers.includes(teacherId)) ||
+        state.sessions.some((l) => l.courseId === courseId && l.teachers.includes(teacherId)))) ||
     (course.status !== "draft" &&
       (state.plans.some(
         (p) =>
@@ -126,7 +130,7 @@ export function assertTeacherCommand(
       return;
     case "plan.set": {
       if (
-        course!.status === "archived" ||
+        isInactiveCohort(course!.status) ||
         !only(
           "series",
           "subjectId",
@@ -200,10 +204,10 @@ export function assertTeacherCommand(
       return;
     case "enrollment.set":
       // Adding a membership cannot rewrite another membership or its history.
-      if (course!.status === "archived" || !only("studentId", "from", "until")) deny();
+      if (isInactiveCohort(course!.status) || !only("studentId", "from", "until")) deny();
       return;
     case "enrollment.end":
-      if (course!.status === "archived" || !only("id", "until")) deny();
+      if (isInactiveCohort(course!.status) || !only("id", "until")) deny();
       return;
     case "session.attendance":
     case "session.cancel_replace":

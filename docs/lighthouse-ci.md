@@ -2,20 +2,35 @@
 
 [Open Lighthouse CI in GitHub Actions](https://github.com/dandelion711/aura-academy/actions/workflows/lighthouse.yml).
 
-Every push starts mobile and desktop Lighthouse CI jobs for each audit profile against the live Cloudflare
-site at `https://aura-academy.uk`. The workflow can also be started with **Run workflow**
-from GitHub Actions. It uses the existing locked `@lhci/cli` dependency.
+Every push audits the live Cloudflare site at `https://aura-academy.uk`. The workflow
+can also be started with **Run workflow**. It uses the existing locked `@lhci/cli`
+dependency and the existing six role-account secrets.
 
-## Read a report
+## Read the combined overview
 
 1. Open the link above and select a run by its commit or date.
-2. The run summary shows **Performance, Accessibility, Best Practices, and SEO**
-   for each page and device. Scores are the median of three audits per page.
-3. Under **Artifacts**, download the mobile or desktop Lighthouse archive.
-4. Extract it and open a `.report.html` file in a browser for the full Lighthouse
-   findings. `manifest.json` identifies the representative report for each page.
-   `summary.json`, `summary.md`, and `scores.csv` provide the median scores;
-   the individual report JSON files preserve every measurement.
+2. Read **Audit overview** in the run summary. Its banner and counts show failed,
+   warning, and passed checks. Failures and below-target scores appear before
+   the complete table of every account, page, and device.
+3. Under **Artifacts**, download `lighthouse-overview-…` for the combined
+   `summary.md`, `summary.json`, and `scores.csv`.
+4. Download `lighthouse-mobile-…` or `lighthouse-desktop-…` for detailed HTML/JSON
+   reports. Each archive contains `public/<device>`, `student/<device>`,
+   `teacher/<device>`, and `admin/<device>` folders. Open a `.report.html` file
+   for the full findings. Each folder's `manifest.json` identifies representative
+   reports; its summary/CSV and all individual measurements remain available.
+
+For example, a teacher certificate page with mobile Performance 67 appears as a
+**warning** with its 90-point target, even if every other page scores 100. A
+missing administrator report appears as **failed**, never as a pass or a zero
+hidden inside an average. Account and device scores are not averaged together.
+
+The workflow has four jobs: one tooling verification job, two collection jobs
+(mobile and desktop), and an always-run overview job. Each collection job runs
+all four profiles sequentially, using a new LHCI browser for each profile. A
+failed profile does not stop the remaining profiles. Only the overview publishes
+the combined job summary and score-warning annotation; detailed per-profile
+summaries stay inside their report archives.
 
 Artifacts are retained for **90 days**. Each workflow run has separate archives;
 later pushes do not overwrite earlier runs. Download archives you want to keep
@@ -30,24 +45,30 @@ The `public` profile audits `/` and `/login` with a signed-out browser.
 The entry URL `/` redirects signed-out visitors to `/login`; the summary shows
 the final page when a redirect occurs.
 The `student`, `teacher`, and `admin` profiles each sign in with their own dedicated
-account and audit `/portal`. Each profile runs on mobile and desktop in a separate
-job, with a separate browser and artifact. Each URL runs three times: 30 audits
-across eight jobs per push. Lighthouse uses simulated network
-and CPU throttling appropriate to the device. Changes in runner/browser conditions
-can cause score variation, even without a website change.
+account and audit both `/portal` and `/certificates`. The certificate portal is
+measured in each role's normal default view: students see their certificates;
+teachers and administrators see course progress. Public certificate verification
+and individual certificate documents are not part of this navigation audit.
 
-Portal profiles score Performance, Accessibility, and Best Practices. SEO is
-omitted because private portal pages intentionally use `noindex`. The public
-profile also scores SEO. These are dashboard navigation audits; nested portal
-views, certificate screens, and interactions remain covered by app/browser tests.
+Each of the eight account/page combinations runs three times on both devices:
+**48 audits**, summarized as **16 page/device checks**. Lighthouse uses simulated
+network and CPU throttling appropriate to the device. Changes in runner/browser
+conditions can cause score variation, even without a website change.
 
-Before collection, a Puppeteer script uses the real email/password login form,
-checks the profile's email, active status, and expected database role, waits for
-the dashboard widgets, and reloads to confirm session restoration. Browser
-storage is preserved so Lighthouse keeps the session. The hook clears HTTP and
-service worker caches after setup; these runs measure a returning signed-in
-session, not the initial sign-in flow. A portal report that redirects to another
-page fails the job even if the destination login page has perfect scores.
+Authenticated profiles score Performance, Accessibility, and Best Practices.
+SEO is omitted because the learning and certificate portals use `noindex`. The
+public profile also scores SEO. Interactions, certificate document generation,
+and nested portal views retain their separate app/browser tests.
+
+Before collecting each authenticated URL, a Puppeteer hook uses the real login
+form or restores the session from the preceding URL, verifies the profile email,
+active status, and expected role, and reloads to confirm session persistence.
+The learning portal must have ready dashboard widgets. The certificate portal
+must have loaded its academic workspace with no pending or failed data request.
+The hook clears HTTP and service worker caches while preserving login storage.
+These runs measure returning signed-in sessions, not initial password entry.
+An authenticated URL that finishes at a different page fails, even with perfect
+scores. No new account or access permission is needed for certificate coverage.
 
 ## Provision audit accounts once
 
@@ -85,8 +106,8 @@ gh secret set --repo dandelion711/aura-academy --env-file .env.lighthouse.local
 | admin   | `LHCI_ADMIN_EMAIL`   | `LHCI_ADMIN_PASSWORD`   |
 
 The server key is needed only for this one-time local provisioning command; CI
-receives only the email/password pair for its own profile. Missing secrets fail
-the portal job with an actionable summary, while public audits still run.
+receives the three role pairs. The suite passes only the current role's pair to each collector subprocess. Missing credentials fail that profile with an actionable
+summary; the other profiles continue and the overview marks the missing coverage.
 Portal HTML reports include dashboard screenshots and page details; their
 artifacts follow the repository's normal Actions access permissions.
 
@@ -111,7 +132,7 @@ regression checks.
 
 ## Match reports to deployments
 
-On a push to `main`, the jobs wait up to 15 minutes for `/build-info.json` to
+On a push to `main`, each device job waits up to 15 minutes for `/build-info.json` to
 identify the pushed commit. Cloudflare automatically supplies
 `WORKERS_CI_COMMIT_SHA` during its build; the Vite build emits this public commit
 marker with `Cache-Control: no-store`. No additional secrets or Cloudflare API
@@ -120,9 +141,13 @@ tokens are needed. A marker identifies a build; it does not certify app behavior
 If Cloudflare fails or the pushed commit never becomes live (for example, a later
 push supersedes it), the jobs still collect the current production reports for
 diagnosis, clearly mark the release mismatch, and fail the Lighthouse check.
-The trigger commit and observed production commit are saved separately. A release
-change during collection also fails the audit to avoid treating mixed scores as
-one verified release.
+The trigger commit and observed production commit are saved separately. The device suite
+waits once, then rechecks the deployment before each subsequent profile. A release
+change during collection also fails the audit. The overview additionally rejects different
+production commits across profiles or devices, so it cannot label mixed releases as verified.
+When failed jobs are rerun, the overview selects the newest artifact for each device
+and retains a successful other-device artifact from an earlier attempt; it never
+merges overlapping attempts or replaces a failed newest report with old good scores.
 
 Pushes to other branches or tags and manual runs audit **current production**;
 they do not claim those branches were deployed. Their summary records both the
@@ -155,6 +180,23 @@ npm run lighthouse:mobile
 npm run lighthouse:desktop
 ```
 
+To collect all accounts for a device and build the combined overview locally,
+load the existing three role credential pairs and set `CHROME_PATH`, then run:
+
+```sh
+set -a
+. ./.env.lighthouse.local
+set +a
+LHCI_DEVICE=mobile node scripts/lighthouse/suite.mjs
+LHCI_DEVICE=desktop node scripts/lighthouse/suite.mjs
+node scripts/lighthouse/overview.mjs
+```
+
+Each suite replaces its own device's profile reports. The overview expects both
+devices and writes `lighthouse-overview/summary.md`, `summary.json`, and `scores.csv`.
+Missing coverage fails the overview. Single-profile commands below remain useful
+for diagnosis; they do not claim full-suite coverage.
+
 Reports are written to `lighthouse-reports/<profile>/<device>`, which Git ignores.
 A local invocation replaces only that profile/device's reports. Public runs
 detect Chrome automatically. Authenticated runs require `CHROME_PATH` to point
@@ -184,8 +226,8 @@ CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
   LHCI_PASSWORD="$LHCI_STUDENT_PASSWORD" npm run lighthouse:desktop
 ```
 
-Run the real Chrome login and Lighthouse collection integration test against a
-local synthetic portal (no live credentials or backend required):
+Run the real Chrome login and two-page Lighthouse collection integration test against
+local synthetic learning and certificate portals (no live credentials or backend required):
 
 ```sh
 CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \

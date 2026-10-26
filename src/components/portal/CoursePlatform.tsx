@@ -310,6 +310,7 @@ export function CoursePlatform({
       ]),
     );
     if (type === "course.edit" && cohort) Object.assign(defaults, cohort);
+    if (type === "course.status" && cohort) defaults.status = cohort.status === "draft" ? "active" : cohort.status;
     if (type === "course.managers" && cohort) defaults.teacherIds = cohort.managerIds ?? [];
     if (type === "course.timezone") defaults.timezone = cohort?.timezone ?? deviceZone;
     const today = localTime(new Date().toISOString(), cohort?.timezone ?? deviceZone).slice(0, 10);

@@ -112,19 +112,28 @@ async function verifyWebKitLayout(source, stage) {
     });
     const page = await context.newPage();
     await page.setContent(markup.replace("<head>", `<head><base href="${origin}/">`));
-    for (const width of [320, 390]) {
+    for (const width of [320, 360, 390, 430]) {
       await page.setViewportSize({ width, height: 844 });
       assert.ok(
-        await page.locator('input[type="date"]').evaluateAll(
-          (controls) =>
-            controls.length > 0 &&
-            controls.every((control) => {
-              const bounds = control.getBoundingClientRect();
-              const parent = control.parentElement.getBoundingClientRect();
-              return bounds.left >= parent.left && bounds.right <= parent.right + 1;
-            }),
-        ),
-        `Mobile WebKit ${stage} date fields fit at ${width}px`,
+        await page
+          .locator(
+            'input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), textarea, select, button[role="combobox"]',
+          )
+          .evaluateAll(
+            (controls) =>
+              controls.length > 0 &&
+              controls.every((control) => {
+                const bounds = control.getBoundingClientRect();
+                if (!bounds.width || !bounds.height) return true;
+                const parent = control.parentElement.getBoundingClientRect();
+                return (
+                  bounds.left >= parent.left - 1 &&
+                  bounds.right <= parent.right + 1 &&
+                  bounds.right <= innerWidth + 1
+                );
+              }),
+          ),
+        `Mobile WebKit ${stage} form fields fit at ${width}px`,
       );
     }
     await page.screenshot({ path: `${output}/${stage}-webkit-mobile.png`, fullPage: true });
@@ -281,6 +290,13 @@ let state = execute(
         reason: "Inactive directory record",
         data: { status: "archived" },
       },
+      {
+        id: "seed-finished", type: "course.create", reason: "Seed completed teaching",
+        data: { id: "finished", name: "Finished cohort", start: addDays(today, -30), end: addDays(today, -1), timezone: "Asia/Shanghai" },
+      },
+      { id: "seed-finished-manager", type: "course.managers", courseId: "finished", reason: "Explicit management grant", data: { teacherIds: [admin.id] } },
+      { id: "seed-finished-active", type: "course.status", courseId: "finished", reason: "Publish before finishing", data: { status: "active" } },
+      { id: "seed-finished-status", type: "course.status", courseId: "finished", reason: "Teaching complete", data: { status: "finished" } },
     ],
     { id: "seed-admin", role: "admin", active: true },
     now,
@@ -471,9 +487,12 @@ try {
     await page.getByRole("heading", { name: "Archived cohort", exact: true }).count(),
     0,
   );
+  assert.equal(await page.getByRole("heading", { name: "Finished cohort", exact: true }).count(), 0);
   await inactiveCohorts.check();
   await page.getByRole("heading", { name: "Archived cohort", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "Finished cohort", exact: true }).waitFor();
   await inactiveCohorts.uncheck();
+  assert.equal(await page.getByRole("heading", { name: "Finished cohort", exact: true }).count(), 0);
   assert.equal(
     await page.getByRole("heading", { name: "Archived cohort", exact: true }).count(),
     0,
@@ -838,7 +857,7 @@ try {
   const linkBounds = await rosterLink.boundingBox();
   assert.ok(linkBounds.width > 100 && linkBounds.height >= 44);
   assert.equal(await page.getByText("Timezone: Asia/Shanghai", { exact: true }).count(), 1);
-  assert.equal(state.courses.length, 5);
+  assert.equal(state.courses.length, 6);
   const created = state.courses.find((c) => c.name === "Streamlined teacher cohort");
   assert.deepEqual(created.learningFeatures, {
     classwork: true,

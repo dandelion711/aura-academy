@@ -5,11 +5,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useI18n } from "@/i18n/I18nProvider";
+import { useLocale } from "@/i18n/LocaleProvider";
+import { shellMessages } from "@/i18n/shell-messages";
 import { locales, type Locale } from "@/i18n/locales";
 
 export function LanguageSwitcher() {
-  const { locale, setLocale, t } = useI18n();
+  const { locale, setLocale } = useLocale();
 
   const options = Object.entries(locales).map(([value, metadata]) => ({
     value: value as Locale,
@@ -20,7 +21,7 @@ export function LanguageSwitcher() {
     <DropdownMenu>
       <DropdownMenuTrigger
         className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground transition-colors hover:text-foreground"
-        aria-label={t.language.label}
+        aria-label={shellMessages.Language[locale]}
       >
         <Globe className="h-3.5 w-3.5" />
         {locale.toUpperCase()}

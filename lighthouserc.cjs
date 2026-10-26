@@ -1,12 +1,13 @@
+const { devices, profiles } = require("./scripts/lighthouse/profiles.cjs");
 const device = process.env.LHCI_DEVICE || "mobile";
-if (!["mobile", "desktop"].includes(device)) throw new Error("Unknown LHCI_DEVICE");
+if (!devices.includes(device)) throw new Error("Unknown LHCI_DEVICE");
 const baseUrl = new URL(process.env.LIGHTHOUSE_BASE_URL || "https://aura-academy.uk");
 const profile = process.env.LHCI_PROFILE || "public";
-if (!["public", "student", "teacher", "admin"].includes(profile)) {
+if (!Object.hasOwn(profiles, profile)) {
   throw new Error("Unknown LHCI_PROFILE");
 }
 const authenticated = profile !== "public";
-const paths = authenticated ? ["/portal"] : ["/", "/login"];
+const paths = profiles[profile];
 const numberOfRuns = Number(process.env.LHCI_RUNS || 3);
 if (!Number.isInteger(numberOfRuns) || numberOfRuns < 1 || numberOfRuns > 5) {
   throw new Error("LHCI_RUNS must be an integer between 1 and 5");

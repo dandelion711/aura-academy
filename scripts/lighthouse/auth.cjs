@@ -29,24 +29,34 @@ function verifyProfile(profile, expected) {
   }
 }
 
-async function waitForPortal(page) {
+async function waitForWorkspace(page, pathname) {
   await page.waitForFunction(
-    () => {
-      const workspace = document.querySelector(".learning-workspace #portal-content");
+    (pathname) => {
+      const certificate = pathname === "/certificates";
+      const workspace = document.querySelector(
+        certificate
+          ? "#certificate-content[data-ready='true']"
+          : ".learning-workspace #portal-content",
+      );
       return (
-        location.pathname === "/portal" &&
+        location.pathname === pathname &&
         workspace &&
-        workspace.querySelector(".widget-boundary[data-ready='true']") &&
+        (certificate || workspace.querySelector(".widget-boundary[data-ready='true']")) &&
+        !workspace.matches("[aria-busy='true'], [data-failed='true']") &&
         !workspace.querySelector("[aria-busy='true'], [data-failed='true'], [role='alert']")
       );
     },
     { timeout: 60_000 },
+    pathname,
   );
 }
 
 async function authenticate(browser, { url }) {
   const expected = credentials();
   const target = new URL(url);
+  if (!["/portal", "/certificates"].includes(target.pathname)) {
+    throw new Error("Unknown authenticated audit destination.");
+  }
   if (
     target.protocol !== "https:" &&
     !(target.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(target.hostname))
@@ -55,10 +65,6 @@ async function authenticate(browser, { url }) {
   }
   const page = await browser.newPage();
   try {
-    await page.goto(new URL("/login", target).href, { waitUntil: "networkidle0" });
-    await page.waitForSelector("#email", { visible: true });
-    await page.type("#email", expected.email);
-    await page.type("#password", expected.password);
     const profileResponse = page.waitForResponse(
       (response) => {
         const requestUrl = new URL(response.url());
@@ -70,18 +76,25 @@ async function authenticate(browser, { url }) {
       },
       { timeout: 60_000 },
     );
-    // Consume the response promise even if clicking fails, avoiding an unhandled rejection.
-    const [response] = await Promise.all([
-      profileResponse,
-      page.locator("button[type='submit']").click(),
-    ]);
+    // A later URL can restore the session established for the first URL.
+    // Observe its profile lookup before navigation so both paths verify the role.
+    void profileResponse.catch(() => {});
+    const login = new URL("/login", target);
+    if (target.pathname === "/certificates") login.searchParams.set("returnTo", "/certificates");
+    await page.goto(login.href, { waitUntil: "networkidle0" });
+    if (await page.$("#email")) {
+      await page.type("#email", expected.email);
+      await page.type("#password", expected.password);
+      await page.locator("button[type='submit']").click();
+    }
+    const response = await profileResponse;
     if (!response.ok()) throw new Error("Audit profile lookup failed.");
     const data = await response.json();
     verifyProfile(Array.isArray(data) ? data[0] : data, expected);
-    await waitForPortal(page);
+    await waitForWorkspace(page, target.pathname);
     // Confirm a real session survives navigation before letting Lighthouse use it.
     await page.reload({ waitUntil: "networkidle0" });
-    await waitForPortal(page);
+    await waitForWorkspace(page, target.pathname);
     // Retain the login session, but don't carry a preloaded HTTP/SW cache into the audit.
     const client = await page.createCDPSession();
     try {
@@ -104,3 +117,4 @@ async function authenticate(browser, { url }) {
 module.exports = authenticate;
 module.exports.credentials = credentials;
 module.exports.verifyProfile = verifyProfile;
+module.exports.waitForWorkspace = waitForWorkspace;

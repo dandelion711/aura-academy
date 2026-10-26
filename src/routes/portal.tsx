@@ -5,7 +5,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useAuth } from "@/context/AuthProvider";
 import { usePortalStartupReady } from "@/hooks/use-portal-startup-ready";
-import { useI18n } from "@/i18n/I18nProvider";
+import { useLocale } from "@/i18n/LocaleProvider";
 import { Button } from "@/components/ui/button";
 
 // Paint the startup screen and restore the account before loading its dashboard.
@@ -56,7 +56,7 @@ export const Route = createFileRoute("/portal")({
 function PortalPage() {
   const navigate = useNavigate();
   const { user, loading, canRetryProfile, retryProfile } = useAuth();
-  const { locale } = useI18n();
+  const { locale } = useLocale();
   const accountKey = user ? `${user.id}:${user.role}` : null;
   const dashboardReady = usePortalStartupReady();
 

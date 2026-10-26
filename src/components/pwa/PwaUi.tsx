@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { usePwa } from "@/context/PwaProvider";
 import { useAuth } from "@/context/AuthProvider";
-import { useI18n } from "@/i18n/I18nProvider";
+import { useLocale } from "@/i18n/LocaleProvider";
 import { translatePortal } from "@/i18n/portal-messages";
 import { disablePush, enablePush, pushPublicKey } from "@/lib/web-push";
 import { canOfferInstallation, installGuide } from "@/lib/pwa-install";
@@ -39,7 +39,7 @@ function invitationAllowed(kind: "install" | "notification", userId: string) {
 export function PwaUi() {
   const pwa = usePwa();
   const { user, demoMode } = useAuth();
-  const { locale } = useI18n();
+  const { locale } = useLocale();
   const tr = (message: string) => translatePortal(locale, message);
   const { pathname, search } = useRouterState({ select: (state) => state.location });
   const portalSearch = search as Record<string, unknown>;

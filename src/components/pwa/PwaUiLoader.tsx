@@ -2,7 +2,7 @@ import { lazy, Suspense } from "react";
 import { WifiOff } from "lucide-react";
 import { useAuth } from "@/context/AuthProvider";
 import { usePwa } from "@/context/PwaProvider";
-import { useI18n } from "@/i18n/I18nProvider";
+import { useLocale } from "@/i18n/LocaleProvider";
 import { shellMessages } from "@/i18n/shell-messages";
 
 const PwaUi = lazy(() => import("./PwaUi").then((module) => ({ default: module.PwaUi })));
@@ -10,7 +10,7 @@ const PwaUi = lazy(() => import("./PwaUi").then((module) => ({ default: module.P
 /** Keep offline feedback available while loading dialogs only when needed. */
 export function PwaUiLoader() {
   const { user } = useAuth();
-  const { locale } = useI18n();
+  const { locale } = useLocale();
   const { online, settingsOpen, notificationLink } = usePwa();
   return (
     <>

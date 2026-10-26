@@ -19,6 +19,8 @@
     "format": "prettier --write .",
     "test": "node --experimental-strip-types --test \"src/**/*.test.ts\" \"supabase/functions/**/*.test.ts\" scripts/test-pwa-worker.mjs",
     "test:profile": "node --experimental-strip-types --test src/lib/profile.test.ts",
+    "test:calendar": "node --experimental-strip-types --test supabase/functions/calendar-feed/handler.test.ts && node --experimental-strip-types scripts/test-calendar-feed-database.mjs",
+    "test:calendar:browser": "node --experimental-strip-types scripts/test-calendar-subscription-browser.mjs",
     "test:profile:browser": "node scripts/test-profile-settings.mjs",
     "test:auth:browser": "node scripts/test-auth-browser.mjs",
     "test:login-links": "node --experimental-strip-types --test supabase/functions/student-login-link/handler.test.ts src/lib/auth-session.test.ts src/lib/in-app-browser.test.ts && node scripts/test-database.mjs supabase/tests/student_login_links_test.sql",

@@ -10,7 +10,7 @@ import {
   Smartphone,
 } from "lucide-react";
 import { usePwa } from "@/context/PwaProvider";
-import { useI18n } from "@/i18n/I18nProvider";
+import { useLocale } from "@/i18n/LocaleProvider";
 import { translatePortal } from "@/i18n/portal-messages";
 import { installGuide, type InstallGuide as Guide } from "@/lib/pwa-install";
 import { Button } from "@/components/ui/button";
@@ -223,7 +223,7 @@ const instructions = {
 
 export function InstallGuide() {
   const pwa = usePwa();
-  const { locale } = useI18n();
+  const { locale } = useLocale();
   const tr = (message: string) => translatePortal(locale, message);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);

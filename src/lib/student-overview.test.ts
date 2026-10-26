@@ -202,3 +202,18 @@ test("multiple current cohorts remain visible and account counts use engine iden
   assert.equal(data.billings.length, 2);
   assert.equal(data.billing, null);
 });
+
+test("finished cohorts leave every current overview summary while keeping the original history", () => {
+  const original = fixture();
+  original.classes.find((c) => c.id === "class-current")!.status = "finished";
+  const overview = studentOverviewData(original, "student", now);
+  assert.equal(overview.classes.length, 0);
+  assert.equal(overview.lessons.length, 0);
+  assert.equal(overview.homeworkRecords.length, 0);
+  assert.equal(overview.attendanceRecords.length, 0);
+  assert.equal(overview.performanceRecords.length, 0);
+  assert.equal(overview.billings.length, 0);
+  assert.equal(overview.courses?.balances.length, 0);
+  assert.equal(original.classes.find((c) => c.id === "class-current")!.status, "finished");
+  assert.ok(original.homeworkRecords.some((h) => h.classId === "class-current"));
+});

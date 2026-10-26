@@ -6,6 +6,7 @@ import { pwaBrowserRussian } from "./pwa-browser-compat.ts";
 import { teacherCohortRussian } from "./teacher-cohorts.ts";
 import type { PortalCatalog } from "../portal-messages.ts";
 import { loginLinkRussian } from "./login-links.ts";
+import { calendarSubscriptionRussian } from "./calendar-subscription.ts";
 const messages = {
   "Cancel this lesson and schedule a replacement.": "Отменить этот урок и запланировать замену.",
   "The lesson will remain in your history as cancelled. A replacement will be scheduled. Review the effects on student charges and teacher earnings before saving.":
@@ -22,6 +23,7 @@ const messages = {
   ...homeworkLoadingRussian,
   ...pwaBrowserRussian,
   ...learningFeatureRussian,
+  ...calendarSubscriptionRussian,
   "An admin must assign you as a cohort manager to edit this cohort.":
     "Чтобы редактировать эту группу, администратор должен назначить вас её управляющим.",
   "You can view these cohorts and record direct payments. Editing requires a separate cohort manager assignment from an admin.":
@@ -492,6 +494,17 @@ const messages = {
   "Apply the new price and currency only to the next upcoming lessons.":
     "Применить новую цену и валюту только к следующим занятиям.",
   approved: "одобрено",
+  "finished": "завершена",
+  "Finished": "Завершена",
+  "Mark as finished": "Завершить группу",
+  "Reopen cohort": "Возобновить группу",
+  "Publish, finish, archive, or reopen": "Опубликовать, завершить, архивировать или возобновить",
+  "Finished cohorts leave active lists and stop generating lessons. Resolve upcoming lessons first. History and final payments remain available. Reopen to resume teaching.": "Завершённые группы скрыты из активных списков; новые занятия не создаются. Сначала проверьте будущие занятия. История и приём последних платежей остаются доступны. Чтобы продолжить обучение, возобновите группу.",
+  "Reopen this finished cohort before adding students or scheduling lessons": "Возобновите завершённую группу, чтобы добавлять студентов или планировать занятия",
+  "Publish this draft before marking it as finished": "Опубликуйте черновик, прежде чем завершить группу",
+  "Resolve upcoming or ongoing lessons before marking this cohort as finished": "Проверьте будущие и текущие занятия, прежде чем завершить группу",
+  "Teaching has finished. History and final payments remain available. Reopen the cohort to resume teaching.": "Обучение завершено. История и приём последних платежей остаются доступны. Чтобы продолжить обучение, возобновите группу.",
+  "Finished cohorts cannot be extended. Reopen the cohort first": "Завершённую группу нельзя продлить. Сначала возобновите её",
   archived: "в архиве",
   "Assign a teacher to": "Назначить преподавателя на",
   "Assign teacher": "Назначить преподавателя",

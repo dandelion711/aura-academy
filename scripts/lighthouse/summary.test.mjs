@@ -69,14 +69,20 @@ test("the visible summary distinguishes trigger and deployed commits and exposes
 });
 
 test("perfect scores from an unexpected final destination fail the audit", () => {
-  const portal = "https://example.com/portal";
-  for (const finalDisplayedUrl of ["https://example.com/login", "https://other.example/portal"]) {
-    const summary = summarizeReports(
-      [{ ...report(1), requestedUrl: portal, finalDisplayedUrl }],
-      [portal],
-      1,
-    );
-    assert.ok(summary.issues.some((issue) => issue.includes("refusing login-page scores")));
+  for (const path of ["/portal", "/certificates"]) {
+    const portal = `https://example.com${path}`;
+    for (const finalDisplayedUrl of [
+      "https://example.com/login",
+      "https://other.example/portal",
+      "https://example.com/unexpected",
+    ]) {
+      const summary = summarizeReports(
+        [{ ...report(1), requestedUrl: portal, finalDisplayedUrl }],
+        [portal],
+        1,
+      );
+      assert.ok(summary.issues.some((issue) => issue.includes("refusing login-page scores")));
+    }
   }
 });
 

@@ -101,6 +101,84 @@ try {
   await context.close();
   console.log("Entry page: direct sign-in navigation with a responsive, prioritized mascot");
 
+  for (const locale of ["en", "ru"]) {
+    const context = await createContext({ viewport: { width: 390, height: 844 } });
+    await context.addInitScript((locale) => {
+      if (!localStorage.getItem("gou-locale")) localStorage.setItem("gou-locale", locale);
+    }, locale);
+    const page = await context.newPage();
+    const requests = [];
+    const errors = [];
+    page.on("request", (request) => requests.push(request.url()));
+    page.on("pageerror", (error) => errors.push(error.message));
+    await context.route("**/auth/v1/token**", (route) =>
+      route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: JSON.stringify({ code: "invalid_credentials", message: "Invalid login credentials" }),
+      }),
+    );
+    await page.goto(`${origin}/login`);
+    const email = page.getByLabel(locale === "ru" ? "Электронная почта" : "Email address", {
+      exact: true,
+    });
+    await email.waitFor();
+    await page
+      .getByRole("button", { name: locale === "ru" ? "Язык" : "Language", exact: true })
+      .waitFor();
+    if (locale === "en") {
+      await page.getByRole("button", { name: "Language", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Русский", exact: true }).click();
+      await page.getByLabel("Электронная почта", { exact: true }).waitFor();
+      await page.reload();
+      await page.getByLabel("Электронная почта", { exact: true }).waitFor();
+      await page.getByRole("button", { name: "Язык", exact: true }).click();
+      await page.getByRole("menuitem", { name: "English", exact: true }).click();
+      await email.waitFor();
+    }
+    await email.fill("student@example.invalid");
+    await page.locator("#password").fill("synthetic-password");
+    await page.locator("button[type=submit]").click();
+    await page
+      .getByRole("alert")
+      .filter({
+        hasText: locale === "ru" ? "Неверная почта или пароль" : "Invalid login credentials",
+      })
+      .waitFor();
+    assert.equal(
+      requests.some((url) => /\/(?:portal-messages|I18nProvider)-/.test(url)),
+      false,
+      "Login and its errors should not load portal or marketing catalogs",
+    );
+    assert.equal(
+      requests.some((url) => url.includes("/rpc/get_web_push_public_key")),
+      false,
+      "Signed-out login should not discover notification configuration",
+    );
+
+    // Unknown errors retain useful offline diagnostics without downloading an error component.
+    await context.route("**/auth/v1/token**", (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({ code: "unexpected_failure", message: "Synthetic sign-in failure" }),
+      }),
+    );
+    await page.locator("button[type=submit]").click();
+    const alert = page.getByRole("alert").filter({
+      hasText: locale === "ru" ? "Не удалось войти." : "Unable to sign in.",
+    });
+    await alert.waitFor();
+    await context.setOffline(true);
+    await alert.locator("summary").click();
+    await alert.getByText("Synthetic sign-in failure", { exact: true }).waitFor();
+    assert.deepEqual(errors, []);
+    await context.close();
+    console.log(
+      `Login (${locale}): lightweight catalogs, localized failures, offline diagnostics, no push discovery`,
+    );
+  }
+
   for (const role of ["student", "teacher", "admin"]) {
     const context = await createContext();
     await context.addInitScript((role) => {

@@ -7,14 +7,14 @@
 @custom-variant dark (&:is(.dark *));
 
 /* Safari date controls have an intrinsic width that can exceed compact form columns. */
-.cohort-setup-input:is([type="date"], [type="time"]) {
+input:is([type="date"], [type="time"], [type="datetime-local"]) {
   display: block;
   appearance: none;
   -webkit-appearance: none;
   min-inline-size: 0;
 }
 
-.cohort-setup-input::-webkit-date-and-time-value {
+input:is([type="date"], [type="time"], [type="datetime-local"])::-webkit-date-and-time-value {
   min-width: 0;
   text-align: left;
 }
@@ -118,6 +118,24 @@
 @layer base {
   * {
     border-color: var(--color-border);
+  }
+
+  /* Form wrappers must be allowed to shrink as grid and flex items. Fieldsets
+     otherwise retain the browser's min-content minimum on narrow screens. */
+  form,
+  fieldset,
+  label {
+    min-inline-size: 0;
+  }
+
+  /* Cover native controls as well as the shared React components. Keep these
+     defaults in the base layer so deliberate width utilities still win. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]),
+  textarea,
+  select,
+  button[role="combobox"] {
+    min-inline-size: 0;
+    max-inline-size: 100%;
   }
 
   html {

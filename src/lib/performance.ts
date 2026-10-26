@@ -104,7 +104,7 @@ export type PerformanceClass = {
   id: string;
   name: string;
   level: string;
-  status: "Current" | "Paused" | "Upcoming" | "Completed" | "Archived";
+  status: "Current" | "Paused" | "Upcoming" | "Completed" | "Finished" | "Archived";
 };
 export function performanceClasses(
   data: StudentPortalData,
@@ -126,7 +126,9 @@ export function performanceClasses(
     const status: PerformanceClass["status"] =
       c.status === "archived"
         ? "Archived"
-        : c.endsOn && c.endsOn < today
+        : c.status === "finished" || course?.status === "finished"
+          ? "Finished"
+          : c.endsOn && c.endsOn < today
           ? "Completed"
           : enrollments?.length
             ? active?.length
@@ -171,7 +173,7 @@ export function performanceClasses(
         status: "Completed",
       });
   }
-  const order = { Current: 0, Paused: 1, Upcoming: 2, Completed: 3, Archived: 4 };
+  const order = { Current: 0, Paused: 1, Upcoming: 2, Completed: 3, Finished: 3, Archived: 4 };
   return result.sort(
     (a, b) =>
       order[a.status] - order[b.status] || a.name.localeCompare(b.name) || a.id.localeCompare(b.id),

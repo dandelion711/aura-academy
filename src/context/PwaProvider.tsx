@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "./AuthProvider";
-import { useI18n } from "@/i18n/I18nProvider";
+import { useLocale } from "@/i18n/LocaleProvider";
 import { isAppleMobile, notificationPath } from "@/lib/pwa";
 import {
   createInstallController,
@@ -40,7 +40,7 @@ const Context = createContext<PwaContextValue | null>(null);
 
 export function PwaProvider({ children }: { children: ReactNode }) {
   const { user, demoMode, loading, preparePwaInstallation } = useAuth();
-  const { locale } = useI18n();
+  const { locale } = useLocale();
   const userId = user?.id;
   const [online, setOnline] = useState(true);
   const [installed, setInstalled] = useState(false);
@@ -143,7 +143,8 @@ export function PwaProvider({ children }: { children: ReactNode }) {
   ]);
 
   useEffect(() => {
-    if (!online || configuredPushKey) return;
+    // Sign-in does not need notification configuration or its cross-origin request.
+    if (!online || configuredPushKey || loading || !userId || demoMode) return;
     let disposed = false;
     void loadPushPublicKey().finally(() => {
       if (!disposed) {
@@ -154,7 +155,7 @@ export function PwaProvider({ children }: { children: ReactNode }) {
     return () => {
       disposed = true;
     };
-  }, [online, configuredPushKey]);
+  }, [online, configuredPushKey, loading, userId, demoMode]);
 
   useEffect(() => {
     // Account forms belong to the current account, including across other-tab logout.
@@ -327,12 +328,12 @@ export function PwaProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!registration?.pushManager || loading || !pushConfigurationLoaded) return;
+    if (!registration?.pushManager || loading) return;
     let disposed = false;
     setPushEnabled(false);
     const reconcile = async () => {
       if (!userId || demoMode) await disablePush(registration);
-      else {
+      else if (pushConfigurationLoaded) {
         const enabled = await syncPushSubscription(registration, userId, locale);
         if (!disposed) setPushEnabled(enabled);
       }

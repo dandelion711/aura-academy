@@ -13,9 +13,10 @@ export function summarizeReports(reports, urls, numberOfRuns, auditedCategories 
       if (run.audits?.["http-status-code"]?.score === 0) {
         issues.push(`${url}: the page returned an unsuccessful HTTP status.`);
       }
-      if (new URL(url).pathname === "/portal") {
+      const requested = new URL(url);
+      if (["/portal", "/certificates"].includes(requested.pathname)) {
         const final = new URL(run.finalDisplayedUrl || run.finalUrl || run.requestedUrl);
-        if (final.origin !== new URL(url).origin || final.pathname !== "/portal") {
+        if (final.origin !== requested.origin || final.pathname !== requested.pathname) {
           issues.push(
             `${url}: the authenticated portal redirected away; refusing login-page scores.`,
           );
@@ -98,7 +99,7 @@ export function summaryMarkdown(summary) {
     "warnings; collection errors and unverified production releases fail the audit job.",
     "",
     summary.profile && summary.profile !== "public"
-      ? `These audits sign in to the ${summary.profile} portal. SEO is omitted because private pages use noindex.`
+      ? `These audits sign in as ${summary.profile} and measure the learning and certificate portals. SEO is omitted because private pages use noindex.`
       : "The public profile measures / and /login with a signed-out browser.",
     "",
   );

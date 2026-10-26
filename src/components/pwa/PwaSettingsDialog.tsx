@@ -2,7 +2,7 @@ import { lazy, Suspense, useState } from "react";
 import { Bell, ChevronLeft, ChevronRight, KeyRound, Smartphone, UserRound } from "lucide-react";
 import { usePwa } from "@/context/PwaProvider";
 import { useAuth } from "@/context/AuthProvider";
-import { useI18n } from "@/i18n/I18nProvider";
+import { useLocale } from "@/i18n/LocaleProvider";
 import { translatePortal } from "@/i18n/portal-messages";
 import { pushPublicKey, schedulePushTest } from "@/lib/web-push";
 import { InstallGuide } from "./InstallGuide";
@@ -48,7 +48,7 @@ export function PwaSettingsDialog({
 }) {
   const pwa = usePwa();
   const { user, demoMode } = useAuth();
-  const { locale } = useI18n();
+  const { locale } = useLocale();
   const tr = (message: string) => translatePortal(locale, message);
   const notificationPermission = pwa.notificationPermission;
   const [settingsView, setSettingsView] = useState<SettingsView>(initialView);

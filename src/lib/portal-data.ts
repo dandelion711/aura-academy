@@ -1,3 +1,4 @@
+import type { CohortStatus } from "./cohort-status.ts";
 export type UserRole = "student" | "teacher" | "admin";
 export type AttendanceStatus = "present" | "late" | "absent" | "excused";
 
@@ -48,7 +49,7 @@ export type CohortSubject = {
   scheduleSlots: ScheduleSlot[];
 };
 
-export type CohortStatus = "draft" | "active" | "archived";
+export type { CohortStatus } from "./cohort-status.ts";
 
 /**
  * A class is a cohort. Subjects, teacher assignments, and schedules live below it

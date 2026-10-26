@@ -171,6 +171,46 @@ try {
     await page.getByRole("button", { name: "Sign in" }).click();
     await page.getByRole("button", { name: "Your account" }).waitFor();
   };
+
+  // Exercise hosts without a build-time push key, using only synthetic backend responses.
+  const discoveryContext = await browser.newContext({ reducedMotion: "reduce" });
+  await fakeAccount(discoveryContext);
+  let removedBuildKey = false;
+  let discoveries = 0;
+  discoveryContext.on("request", (request) => {
+    if (request.url().includes("/rpc/get_web_push_public_key")) discoveries++;
+  });
+  await discoveryContext.route("**/assets/*.js", async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    if (body.includes(vapid)) removedBuildKey = true;
+    await route.fulfill({ response, body: body.replaceAll(vapid, "") });
+  });
+  const discoveryPage = await discoveryContext.newPage();
+  await discoveryPage.goto(`${origin}/login`);
+  await discoveryPage.waitForFunction(() =>
+    document.documentElement.style.getPropertyValue("--visual-viewport-height"),
+  );
+  await discoveryPage.waitForFunction(
+    () => !document.querySelector("button[type=submit]").disabled,
+  );
+  assert.ok(removedBuildKey, "The fixture must exercise missing build-time configuration");
+  assert.equal(discoveries, 0, "Signed-out startup must not fetch the notification key");
+  const discovered = discoveryPage.waitForResponse(
+    (response) =>
+      response.url().includes("/rpc/get_web_push_public_key") &&
+      response.request().method() === "POST",
+  );
+  await signIn(discoveryPage);
+  assert.equal(
+    (await discovered).status(),
+    200,
+    "Signed-in accounts still discover push configuration",
+  );
+  assert.equal(discoveries, 1);
+  await discoveryContext.close();
+  console.log("Push configuration: deferred while signed out, discovered once after sign-in");
+
   const openAppSettings = async (page) => {
     await page.getByRole("button", { name: "Your account" }).click();
     await page.getByRole("menuitem", { name: "Settings", exact: true }).click();

@@ -38,7 +38,7 @@ test("each portal role has isolated reports, preserved login, and no SEO asserti
     const { collect, upload, assert: assertions } = config(role);
     assert.deepEqual(
       collect.url.map((url) => new URL(url).pathname),
-      ["/portal"],
+      ["/portal", "/certificates"],
     );
     assert.equal(collect.puppeteerScript, "./scripts/lighthouse/auth.cjs");
     assert.equal(collect.settings.disableStorageReset, true);
@@ -80,6 +80,29 @@ test("missing credentials fail early and keep diagnostics out of the workflow su
     assert.match(result.stderr, /not-started/);
     assert.match(readFileSync(testSummary, "utf8"), /Missing student audit credentials/);
     assert.equal(readFileSync(workflowSummary, "utf8"), existingSummary);
+    const combined = spawnSync(
+      process.execPath,
+      [fileURLToPath(new URL("./run.mjs", import.meta.url))],
+      {
+        cwd: directory,
+        env: {
+          ...workflowEnvironment,
+          LHCI_COMBINED: "1",
+          LHCI_PROFILE: "student",
+          LHCI_DEVICE: "desktop",
+          LHCI_EMAIL: "",
+          LHCI_PASSWORD: "",
+        },
+        encoding: "utf8",
+        timeout: 5000,
+      },
+    );
+    assert.equal(combined.status, 1);
+    assert.equal(
+      readFileSync(workflowSummary, "utf8"),
+      existingSummary,
+      "Combined runs leave a single job summary for the overview publisher",
+    );
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

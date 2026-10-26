@@ -26,3 +26,8 @@ verify_jwt = false
 # Validates the caller with Auth getUser, then claims only their owned device.
 [functions.web-push-test]
 verify_jwt = false
+
+# Management validates Auth getUser; calendar GETs require a signed, revocable
+# per-student feed credential and recheck current account access on every fetch.
+[functions.calendar-feed]
+verify_jwt = false

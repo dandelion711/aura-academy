@@ -5,6 +5,7 @@ import { learningFeatureEnglish } from "./learning-features.ts";
 import { pwaBrowserEnglish } from "./pwa-browser-compat.ts";
 import { teacherCohortEnglish } from "./teacher-cohorts.ts";
 import { loginLinkEnglish } from "./login-links.ts";
+import { calendarSubscriptionEnglish } from "./calendar-subscription.ts";
 const messages = {
   "Cancel this lesson and schedule a replacement.":
     "Cancel this lesson and schedule a replacement.",
@@ -22,6 +23,7 @@ const messages = {
   ...homeworkLoadingEnglish,
   ...pwaBrowserEnglish,
   ...learningFeatureEnglish,
+  ...calendarSubscriptionEnglish,
   "An admin must assign you as a cohort manager to edit this cohort.":
     "An admin must assign you as a cohort manager to edit this cohort.",
   "You can view these cohorts and record direct payments. Editing requires a separate cohort manager assignment from an admin.":
@@ -490,6 +492,17 @@ const messages = {
   "Apply the new price and currency only to the next upcoming lessons.":
     "Apply the new price and currency only to the next upcoming lessons.",
   approved: "approved",
+  "finished": "finished",
+  "Finished": "Finished",
+  "Mark as finished": "Mark as finished",
+  "Reopen cohort": "Reopen cohort",
+  "Publish, finish, archive, or reopen": "Publish, finish, archive, or reopen",
+  "Finished cohorts leave active lists and stop generating lessons. Resolve upcoming lessons first. History and final payments remain available. Reopen to resume teaching.": "Finished cohorts leave active lists and stop generating lessons. Resolve upcoming lessons first. History and final payments remain available. Reopen to resume teaching.",
+  "Reopen this finished cohort before adding students or scheduling lessons": "Reopen this finished cohort before adding students or scheduling lessons",
+  "Publish this draft before marking it as finished": "Publish this draft before marking it as finished",
+  "Resolve upcoming or ongoing lessons before marking this cohort as finished": "Resolve upcoming or ongoing lessons before marking this cohort as finished",
+  "Teaching has finished. History and final payments remain available. Reopen the cohort to resume teaching.": "Teaching has finished. History and final payments remain available. Reopen the cohort to resume teaching.",
+  "Finished cohorts cannot be extended. Reopen the cohort first": "Finished cohorts cannot be extended. Reopen the cohort first",
   archived: "archived",
   "Assign a teacher to": "Assign a teacher to",
   "Assign teacher": "Assign teacher",

@@ -233,3 +233,14 @@ test("disabled missing scores do not block overall; an enabled missing score sti
   d.classes[0].learningFeatures!.classwork = true;
   assert.equal(cohortPerformance(d, "a", now).overall, null);
 });
+
+test("explicitly finished cohorts remain in history without needing an end date", () => {
+  const d = data();
+  d.classes = [{ id: "finished", engineId: "finished", name: "Finished cohort", level: "B2",
+    status: "finished", startsOn: "2026-01-01", endsOn: "" }] as StudentPortalData["classes"];
+  assert.deepEqual(performanceClasses(d, "s", new Date(now)).map((c) => c.status), ["Finished"]);
+  // The authoritative engine status also wins during a relational refresh.
+  d.classes[0].status = "active";
+  d.courses = { state: { courses: [{ id: "finished", status: "finished", timezone: "UTC" }], enrollments: [] } } as unknown as StudentPortalData["courses"];
+  assert.equal(performanceClasses(d, "s", new Date(now))[0].status, "Finished");
+});

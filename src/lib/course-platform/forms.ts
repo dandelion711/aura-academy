@@ -130,10 +130,10 @@ export const operations: Operation[] = [
   },
   {
     type: "course.status",
-    label: "Publish, archive, or reopen",
+    label: "Publish, finish, archive, or reopen",
     group: "Course",
-    help: "Publishing makes this plan visible. Archiving retains financial history.",
-    fields: [{ key: "status", label: "Status", options: ["active", "archived"] }],
+    help: "Finished cohorts leave active lists and stop generating lessons. Resolve upcoming lessons first. History and final payments remain available. Reopen to resume teaching.",
+    fields: [{ key: "status", label: "Status", options: ["active", "finished", "archived"] }],
   },
   {
     type: "course.clone",

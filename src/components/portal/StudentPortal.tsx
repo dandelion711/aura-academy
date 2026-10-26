@@ -41,6 +41,7 @@ import { loadStudentData, type StudentLesson, type StudentPortalData } from "@/l
 import { formatManualPrice } from "@/lib/portal-workflows";
 import { PortalShell } from "./PortalShell";
 import { AttendanceCalendar } from "./AttendanceCalendar";
+import { CalendarSubscription } from "./CalendarSubscription";
 import { StudentHomeworkHistory } from "./StudentHomeworkHistory";
 import { StudentHomeworkWidget } from "./StudentHomeworkWidget";
 import { ExpandableDataSection } from "./ExpandableDataSection";
@@ -569,7 +570,10 @@ function AttendanceView({ data }: { data: StudentPortalData }) {
       />
       <div className="grid gap-5 lg:grid-cols-[1.2fr_.8fr]">
         <Tile>
-          <p className="mb-5 text-sm font-semibold">{tr("Attendance calendar")}</p>
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm font-semibold">{tr("Attendance calendar")}</p>
+            {!readOnly && <CalendarSubscription key={user?.id ?? "preview"} />}
+          </div>
           <AttendanceCalendar
             selectedDate={selectedDate}
             onDateSelect={setSelectedDate}

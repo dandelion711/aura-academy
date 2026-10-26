@@ -8,6 +8,7 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import test from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import puppeteer from "puppeteer";
 import { summarizeReports } from "./summary.mjs";
 const require = createRequire(import.meta.url);
@@ -24,10 +25,12 @@ test(
     let wrongRole = false;
     let loginCount = 0;
     let portalLoads = 0;
+    let certificateLoads = 0;
     const server = createServer((req, res) => {
       res.setHeader("Content-Type", "text/html; charset=utf-8");
       res.setHeader("Cache-Control", "no-store");
-      const path = new URL(req.url, "http://localhost").pathname;
+      const request = new URL(req.url, "http://localhost");
+      const path = request.pathname;
       if (path === "/rest/v1/profiles") {
         loginCount++;
         res.setHeader("Content-Type", "application/json");
@@ -40,13 +43,22 @@ test(
           }),
         );
       } else if (path === "/login") {
+        const destination =
+          request.searchParams.get("returnTo") === "/certificates" ? "/certificates" : "/portal";
+        const content =
+          destination === "/certificates"
+            ? '<main id="certificate-content" data-ready="true" aria-busy="false"><h1>Test certificates</h1>Academic records loaded.</main>'
+            : '<div class="learning-workspace"><main id="portal-content"><h1>Test portal</h1><div class="widget-boundary" data-ready="true" aria-busy="false">Dashboard loaded.</div></main></div>';
         res.end(`<!doctype html><html lang="en"><head><title>Test login</title></head><body>
         <form><label for="email">Email</label><input id="email" type="email" required>
         <label for="password">Password</label><input id="password" type="password" required>
         <button type="submit">Sign in</button></form>
-        <script>document.querySelector('form').onsubmit=async e=>{e.preventDefault();
+        <script>async function restore(){
           await (await fetch('/rest/v1/profiles?id=eq.fixture')).json(); localStorage.setItem('session','signed-in');
-          history.pushState(null,'','/portal'); document.body.innerHTML='<div class="learning-workspace"><main id="portal-content"><h1>Test portal</h1><div class="widget-boundary" data-ready="true" aria-busy="false">Dashboard loaded.</div></main></div>';};</script>
+          history.pushState(null,'',${JSON.stringify(destination)}); document.body.innerHTML=${JSON.stringify(content)};
+        }
+        document.querySelector('form').onsubmit=async e=>{e.preventDefault();await restore()};
+        if(localStorage.getItem('session'))restore();</script>
         </body></html>`);
       } else if (path === "/portal") {
         portalLoads++;
@@ -55,6 +67,13 @@ test(
         <script>if(!localStorage.getItem('session')) location.replace('/login');</script>
         <div class="learning-workspace"><main id="portal-content"><h1>Test portal</h1>
         <div class="widget-boundary" data-ready="true" data-failed="false" aria-busy="false"><p>Dashboard loaded.</p></div></main></div>
+        </body></html>`);
+      } else if (path === "/certificates") {
+        certificateLoads++;
+        res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+        <meta name="robots" content="noindex,nofollow"><title>Test certificates</title></head><body>
+        <script>if(!localStorage.getItem('session')) location.replace('/login');</script>
+        <main id="certificate-content" data-ready="true" data-failed="false" aria-busy="false"><h1>Certificate portal</h1><p>Academic records loaded.</p></main>
         </body></html>`);
       } else {
         res.statusCode = 404;
@@ -86,11 +105,42 @@ test(
         const context = await browser.createBrowserContext();
         try {
           await authenticate(context, { url: `${origin}/portal` });
+          await authenticate(context, { url: `${origin}/certificates` });
+          if (role === "student") {
+            const page = await context.newPage();
+            await page.goto(`${origin}/certificates`);
+            await page.evaluate(() => {
+              const workspace = document.querySelector("#certificate-content");
+              workspace.dataset.ready = "false";
+              workspace.setAttribute("aria-busy", "true");
+            });
+            const ready = authenticate.waitForWorkspace(page, "/certificates");
+            assert.equal(
+              await Promise.race([ready.then(() => "ready"), delay(100, "waiting")]),
+              "waiting",
+            );
+            await page.evaluate(() => {
+              const workspace = document.querySelector("#certificate-content");
+              workspace.dataset.ready = "true";
+              workspace.setAttribute("aria-busy", "false");
+              workspace.dataset.failed = "true";
+            });
+            assert.equal(
+              await Promise.race([ready.then(() => "ready"), delay(100, "waiting")]),
+              "waiting",
+            );
+            await page.evaluate(() => {
+              document.querySelector("#certificate-content").dataset.failed = "false";
+            });
+            await ready;
+            await page.close();
+          }
         } finally {
           await context.close();
         }
       }
-      assert.equal(loginCount, 3);
+      assert.equal(loginCount, 6);
+      assert.ok(certificateLoads >= 3, "each certificate workspace must survive a reload");
       assert.ok(portalLoads >= 3, "each login must survive a reload");
       wrongRole = true;
       const context = await browser.createBrowserContext();
@@ -111,7 +161,7 @@ test(
       const config = {
         ci: {
           collect: {
-            url: [`${origin}/portal`],
+            url: [`${origin}/portal`, `${origin}/certificates`],
             numberOfRuns: 1,
             chromePath,
             puppeteerScript: relative(
@@ -159,10 +209,20 @@ test(
       }
       const manifest = JSON.parse(readFileSync(join(directory, "reports/manifest.json"), "utf8"));
       const reports = manifest.map((entry) => JSON.parse(readFileSync(entry.jsonPath, "utf8")));
-      const summary = summarizeReports(reports, [`${origin}/portal`], 1, categories);
+      const summary = summarizeReports(
+        reports,
+        [`${origin}/portal`, `${origin}/certificates`],
+        1,
+        categories,
+      );
       assert.deepEqual(summary.issues, []);
       assert.deepEqual(summary.pages[0].finalUrls, [`${origin}/portal`]);
-      assert.equal(loginCount, 5, "LHCI must execute its own login hook");
+      assert.deepEqual(summary.pages[1].finalUrls, [`${origin}/certificates`]);
+      assert.equal(
+        loginCount,
+        9,
+        "LHCI must verify the account for both URLs, including restored sessions",
+      );
     } finally {
       if (browser) await browser.close();
       server.closeAllConnections();

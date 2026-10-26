@@ -1,3 +1,4 @@
+import { isInactiveCohort } from "@/lib/cohort-status";
 import { PortalErrorMessage } from "@/components/portal/PortalErrorMessage";
 import { LearningFeaturesSummary } from "./LearningFeaturesSummary";
 import { useCallback, useEffect, useState } from "react";
@@ -182,14 +183,14 @@ export function TeacherCohorts({
         teacherCanRecordPayment(state, user.id, c.id),
     ) ?? [];
   const cohort = courses.find((c) => c.id === selectedId);
-  const visibleCourses = courses.filter((c) => showInactive || c.status !== "archived");
+  const visibleCourses = courses.filter((c) => showInactive || !isInactiveCohort(c.status));
   const canManage = !!state && !!cohort && teacherCanManage(state, user.id, cohort.id);
   const today = localTime(new Date().toISOString(), cohort?.timezone ?? zone).slice(0, 10);
   const enrollments =
-    state?.enrollments.filter((e) => e.courseId === cohort?.id && (!e.until || e.until > today)) ??
+    state?.enrollments.filter((e) => e.courseId === cohort?.id && (cohort?.status === "finished" || !e.until || e.until > today)) ??
     [];
   const plans =
-    state?.plans.filter((p) => p.courseId === cohort?.id && (!p.until || p.until > today)) ?? [];
+    state?.plans.filter((p) => p.courseId === cohort?.id && (cohort?.status === "finished" || !p.until || p.until > today)) ?? [];
   const name = (id: string) => snapshot?.people?.find((p) => p.id === id)?.name ?? tr("Student");
   const date = (value: string) => formatDisplayDate(value, intlLocale);
   const openEditor = (value: Omit<Editor, "requestId">) => {
@@ -476,12 +477,17 @@ export function TeacherCohorts({
             {tr("Back to cohorts")}
           </button>
           <section className={panel}>
+            {cohort.status === "finished" && (
+              <p className="mb-4 rounded-xl bg-sky-50 p-3 text-sm text-sky-900">
+                {tr("Teaching has finished. History and final payments remain available. Reopen the cohort to resume teaching.")}
+              </p>
+            )}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="flex items-center gap-2 font-semibold">
                 <Users size={19} />
                 {tr("Students")} · {enrollments.length}
               </h2>
-              {canManage && cohort.status !== "archived" && (
+              {canManage && !isInactiveCohort(cohort.status) && (
                 <button
                   className={secondary}
                   onClick={() =>
@@ -538,7 +544,7 @@ export function TeacherCohorts({
                       student={{ id: e.studentId, name: name(e.studentId), status: "active" }}
                     />
                   )}
-                  {canManage && cohort.status !== "archived" && (
+                  {canManage && !isInactiveCohort(cohort.status) && (
                     <button
                       className={portalDestructiveAction}
                       onClick={() =>
@@ -631,7 +637,7 @@ export function TeacherCohorts({
                 <CalendarDays size={19} />
                 {tr("Cohort timetables")}
               </h2>
-              {canManage && cohort.status !== "archived" && (
+              {canManage && !isInactiveCohort(cohort.status) && (
                 <button
                   className={primary}
                   onClick={() =>
@@ -690,7 +696,7 @@ export function TeacherCohorts({
                         <TimetablePeriod from={p.from} until={p.until} />
                       </td>
                       <td role="cell" className="cohort-timetable-actions">
-                        {canManage && cohort.status !== "archived" && !p.temporary && !p.paused && (
+                        {canManage && !isInactiveCohort(cohort.status) && !p.temporary && !p.paused && (
                           <button
                             className={secondary}
                             onClick={() =>
@@ -802,7 +808,7 @@ export function TeacherCohorts({
             <div className={panel}>
               <h2 className="font-semibold">{tr("No cohorts match this view.")}</h2>
               <p className="mt-2 text-sm text-slate-600">
-                {tr("Turn on Show inactive cohorts to see archived cohorts.")}
+                {tr("Turn on Show inactive cohorts to see finished and archived cohorts.")}
               </p>
             </div>
           )}

@@ -1,3 +1,4 @@
+import { isInactiveCohort } from "@/lib/cohort-status";
 import { currencyDigits, formatCurrencyAmount } from "@/lib/course-platform/currencies";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
@@ -243,7 +244,7 @@ export function AdminCohortWorkspace({
         <DataTable
           title="Cohort directory"
           description="Search by cohort, subject, teacher, student name, email, or ID."
-          rows={directory.filter((cohort) => showInactive || cohort.status !== "archived")}
+          rows={directory.filter((cohort) => showInactive || !isInactiveCohort(cohort.status))}
           rowKey={(r) => r.id}
           searchLabel="Search cohorts and people"
           initialSort="name"
@@ -262,7 +263,7 @@ export function AdminCohortWorkspace({
             {
               id: "status",
               label: "Statuses",
-              options: filterOptions(["active", "draft", "archived"]),
+              options: filterOptions(["active", "draft", "finished", "archived"]),
               matches: (r, v) => r.status === v,
             },
             {
@@ -606,6 +607,22 @@ export function AdminCohortWorkspace({
                   <p className="mt-1 text-sm text-slate-600">
                     Changes go into a draft so you can review their effect before applying.
                   </p>
+                  {selected?.status === "finished" && (
+                    <p className="mt-3 rounded-xl bg-sky-50 p-3 text-sm text-sky-900">
+                      {tr("Teaching has finished. History and final payments remain available. Reopen the cohort to resume teaching.")}
+                    </p>
+                  )}
+                  {selected && ["active", "finished"].includes(selected.status) && (
+                    <button
+                      className={`${action} mt-4`}
+                      disabled={busy}
+                      onClick={() => onAction("course.status", {
+                        status: selected.status === "finished" ? "active" : "finished",
+                      }, selected.id)}
+                    >
+                      {tr(selected.status === "finished" ? "Reopen cohort" : "Mark as finished")}
+                    </button>
+                  )}
                   <div className="mt-4 grid gap-2 sm:grid-cols-2">
                     {[
                       ["Enroll a student", "enrollment.set"],
@@ -635,7 +652,7 @@ export function AdminCohortWorkspace({
               key={`students/${courseId}`}
               title="Student roster"
               mobileCards
-              description="Enrollment dates, participation, and balances. End dates shown are inclusive."
+              description={`Enrollment dates, participation, and balances. End dates shown are inclusive. ${tr("Current balance includes prepaid tuition across all cohorts in the same currency. Amounts cover priced tuition only.")}`}
               rows={enrollments}
               rowKey={(r) => r.id}
               searchLabel="Search student name, email, or ID"
@@ -703,7 +720,7 @@ export function AdminCohortWorkspace({
                   id: "current-balance",
                   label: tr("Current balance"),
                   render: (r) => {
-                    const balances = accountsByStudent.get([r.courseId, r.studentId].join("/")) ?? [];
+                    const balances = accountsByStudent.get(`${r.courseId}/${r.studentId}`) ?? [];
                     return balances.length ? (
                       balances.map((a) => (
                         <div key={a.currency} className="font-semibold tabular-nums">
@@ -1059,7 +1076,7 @@ export function AdminCohortWorkspace({
                 <DataTable
                   key={`balances/${courseId}`}
                   title="Student balances"
-                  description="Amounts stay separate by currency. Shared credit is available across cohorts and must not be added across rows."
+                  description={`Amounts stay separate by currency. Shared credit is available across cohorts and must not be added across rows. ${tr("Current balance includes prepaid tuition across all cohorts in the same currency. Amounts cover priced tuition only.")}`}
                   rows={cohortAccounts}
                   rowKey={(r) => `${r.courseId}/${r.studentId}/${r.currency}`}
                   searchLabel="Search student or cohort"

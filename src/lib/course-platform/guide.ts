@@ -124,13 +124,13 @@ export const actionHelp: Record<string, ActionHelp> = {
   },
   "course.status": {
     example:
-      "Make a fully configured draft available, or archive a completed cohort while retaining its records.",
+      "Publish a configured draft, mark a taught cohort as finished for wrap-up, then archive it when administration is complete.",
     fields: {
       status:
-        "active: publish a draft or reopen an archived cohort. archived: retain history and stop regular future generation. There is no option to turn an active cohort back into an unpublished draft.",
+        "active: publish a draft or reopen a finished or archived cohort. finished: teaching has ended; hide from active lists, stop lesson generation and uncommitted future monthly forecasts, and retain history and final payment access. archived: put the cohort away and disable teacher payment collection. Published cohorts cannot return to draft.",
     },
     notes: [
-      "Archiving does not refund money or erase charges. Reopening can generate future lessons; review the calendar and balances.",
+      "Resolve upcoming and ongoing lessons before finishing. Finishing preserves past lessons, attendance, reports, certificates, receipts and agreed charges. Teachers can complete attendance and collect final payments, but new enrollment and timetable changes require reopening. Neither finishing nor archiving refunds money or forgives debt. Reopening can generate future lessons and monthly charges; review the calendar and balances.",
     ],
   },
   "course.clone": {
@@ -812,7 +812,7 @@ export const handbookArticles: GuideArticle[] = [
       {
         title: "Move or finish a group",
         paragraphs: [
-          "Transfer one student using Transfer student; available credit moves only if you enter a transfer amount. Split/merge cohorts for structural changes, then review each destination’s pricing and teacher rates. Reconcile receipts and earnings before closing a financial period. Archive a finished cohort to preserve its history; archiving is not debt forgiveness.",
+          "Transfer one student using Transfer student; available credit moves only if you enter a transfer amount. Split/merge cohorts for structural changes, then review each destination’s pricing and teacher rates. Reconcile receipts and earnings before closing a financial period. Mark teaching as finished while collecting final payments, then archive after wrap-up. Both retain history; neither forgives debt.",
         ],
       },
     ],

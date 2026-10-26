@@ -1,3 +1,4 @@
+import { isInactiveCohort } from "@/lib/cohort-status";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { ShowInactiveToggle } from "./ShowInactiveToggle";
 import { usePortalDetail } from "@/hooks/use-portal-detail";
@@ -58,6 +59,7 @@ function CohortPanel({ children, className = "" }: { children: ReactNode; classN
 
 function statusClass(status: ClassRecord["status"]) {
   if (status === "active") return "bg-emerald-100 text-emerald-700";
+  if (status === "finished") return "bg-sky-100 text-sky-800";
   if (status === "archived") return "bg-slate-200 text-slate-600";
   return "bg-amber-100 text-amber-700";
 }
@@ -217,9 +219,9 @@ export function CohortsView({
   const [visibleCount, setVisibleCount] = useState(4);
   const [showInactive, setShowInactive] = useState(false);
   const ordered = classes
-    .filter((cohort) => showInactive || cohort.status !== "archived")
+    .filter((cohort) => showInactive || !isInactiveCohort(cohort.status))
     .sort((a, b) => {
-      const rank = { active: 0, draft: 1, archived: 2 };
+      const rank = { active: 0, draft: 1, finished: 2, archived: 3 };
       return rank[a.status] - rank[b.status] || a.name.localeCompare(b.name);
     });
   return (
@@ -340,7 +342,7 @@ export function CohortsView({
             <p className="mt-1 text-xs text-slate-400">
               {tr(
                 classes.length
-                  ? "Turn on Show inactive cohorts to see archived cohorts."
+                  ? "Turn on Show inactive cohorts to see finished and archived cohorts."
                   : "Create one to start building the teaching structure.",
               )}
             </p>
@@ -847,7 +849,7 @@ export function CohortWorkspace({
                 </Button>
               }
             />
-            {cohort.status !== "archived" && (
+            {!isInactiveCohort(cohort.status) && (
               <Button
                 disabled={cohort.status === "draft" && !readyToActivate}
                 onClick={() =>
@@ -863,6 +865,19 @@ export function CohortWorkspace({
                 className="rounded-full bg-[#173c5a]"
               >
                 {cohort.status === "active" ? tr("Return to draft") : tr("Activate cohort")}
+              </Button>
+            )}
+            {role === "admin" && ["active", "finished"].includes(cohort.status) && (
+              <Button
+                variant="outline"
+                className="rounded-full"
+                onClick={() => onUpdateDetails({
+                  name: cohort.name, term: cohort.term, language: cohort.language,
+                  level: cohort.level, color: cohort.color,
+                  status: cohort.status === "finished" ? "active" : "finished",
+                })}
+              >
+                {tr(cohort.status === "finished" ? "Reopen cohort" : "Mark as finished")}
               </Button>
             )}
           </div>

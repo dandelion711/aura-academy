@@ -19,10 +19,16 @@
   border-color: var(--homework-edge);
 }
 
+/* Pass the responsive card radius through the content wrappers to the rim. */
+.portal-homework-widget > .widget-content,
+.portal-homework-widget > .widget-content > button {
+  border-radius: inherit;
+}
+
 .portal-homework-glow {
   position: absolute;
   inset: -1px;
-  border-radius: 22px;
+  border-radius: inherit;
   pointer-events: none;
 }
 

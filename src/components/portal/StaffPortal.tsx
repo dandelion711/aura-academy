@@ -2,6 +2,7 @@ import { WidgetBoundary, type WidgetStatus } from "./WidgetBoundary";
 import { discountFromPrices } from "@/lib/billing";
 import { loadReportProgress, type ReportProgress } from "@/lib/notifications";
 import { usePortalI18n } from "@/i18n/PortalI18n";
+import { ShowInactiveToggle } from "./ShowInactiveToggle";
 import { BackgroundRefreshNotice } from "./BackgroundRefreshNotice";
 import { portalRequestError } from "@/lib/request-error";
 import {
@@ -1062,6 +1063,7 @@ function StudentsView({
 
   const [query, setQuery] = useState("");
   const [cohortId, setCohortId] = useState("");
+  const [showInactive, setShowInactive] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selectedStudent = students.find((student) => student.id === selectedId);
   usePortalDetail(
@@ -1070,6 +1072,7 @@ function StudentsView({
   );
 
   const filtered = students.filter((item) => {
+    if (!showInactive && item.status !== "active") return false;
     const cohortNames = item.cohortIds
       .map((id) => classes.find((classRecord) => classRecord.id === id)?.name ?? "")
       .join(" ");
@@ -1106,7 +1109,7 @@ function StudentsView({
         description={tr(
           role === "teacher"
             ? "Learning profiles and student views for your cohorts"
-            : "Credentials, enrollment, billing coverage, and status",
+            : "Current balance includes prepaid tuition across all cohorts in the same currency. Amounts cover priced tuition only.",
         )}
         total={filtered.length}
         initialCount={5}
@@ -1140,6 +1143,11 @@ function StudentsView({
                 </option>
               ))}
             </select>
+            <ShowInactiveToggle
+              records="students"
+              checked={showInactive}
+              onChange={setShowInactive}
+            />
           </div>
         }
         renderContent={(visibleCount) => (

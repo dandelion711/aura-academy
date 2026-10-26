@@ -9,64 +9,102 @@ permissions:
   checks: read
 
 jobs:
-  lighthouse:
-    name: Lighthouse (${{ matrix.profile.name }}, ${{ matrix.device }})
+  verify:
+    name: Verify audit tooling
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Verify report handling and combined overview
+        run: npm run test:lighthouse
+      - name: Verify audit account restrictions
+        run: npm run test:lighthouse:read-only
+      - name: Locate Chrome
+        run: echo "CHROME_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - name: Verify authenticated browser collection
+        run: npm run test:lighthouse:browser
+
+  audit:
+    name: Audit all accounts (${{ matrix.device }})
+    needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         device: [mobile, desktop]
-        profile:
-          - name: public
-          - name: student
-            emailSecret: LHCI_STUDENT_EMAIL
-            passwordSecret: LHCI_STUDENT_PASSWORD
-          - name: teacher
-            emailSecret: LHCI_TEACHER_EMAIL
-            passwordSecret: LHCI_TEACHER_PASSWORD
-          - name: admin
-            emailSecret: LHCI_ADMIN_EMAIL
-            passwordSecret: LHCI_ADMIN_PASSWORD
     env:
       LHCI_DEVICE: ${{ matrix.device }}
-      LHCI_PROFILE: ${{ matrix.profile.name }}
       LIGHTHOUSE_BASE_URL: https://aura-academy.uk
-      # Main pushes must be live before collection. Other refs/manual runs audit current production.
       EXPECTED_DEPLOYMENT_COMMIT: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.sha || '' }}
     steps:
-      - name: Check out the pushed commit
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 24
           cache: npm
-      - name: Install locked dependencies
-        run: npm ci --no-audit --no-fund
-      - name: Verify Lighthouse report handling
-        run: npm run test:lighthouse
-      - name: Verify audit account restrictions
-        if: matrix.profile.name == 'public' && matrix.device == 'desktop'
-        run: npm run test:lighthouse:read-only
+      - run: npm ci --no-audit --no-fund
       - name: Locate Chrome
         run: echo "CHROME_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
-      - name: Verify authenticated browser collection
-        if: matrix.profile.name == 'public' && matrix.device == 'desktop'
-        run: npm run test:lighthouse:browser
-      - name: Audit the live Cloudflare site
+      - name: Audit public, student, teacher, and administrator pages
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          LHCI_EMAIL: ${{ secrets[matrix.profile.emailSecret || 'LHCI_UNUSED'] }}
-          LHCI_PASSWORD: ${{ secrets[matrix.profile.passwordSecret || 'LHCI_UNUSED'] }}
-        run: npm run lighthouse
-      - name: Save Lighthouse reports
+          LHCI_STUDENT_EMAIL: ${{ secrets.LHCI_STUDENT_EMAIL }}
+          LHCI_STUDENT_PASSWORD: ${{ secrets.LHCI_STUDENT_PASSWORD }}
+          LHCI_TEACHER_EMAIL: ${{ secrets.LHCI_TEACHER_EMAIL }}
+          LHCI_TEACHER_PASSWORD: ${{ secrets.LHCI_TEACHER_PASSWORD }}
+          LHCI_ADMIN_EMAIL: ${{ secrets.LHCI_ADMIN_EMAIL }}
+          LHCI_ADMIN_PASSWORD: ${{ secrets.LHCI_ADMIN_PASSWORD }}
+        run: node scripts/lighthouse/suite.mjs
+      - name: Save detailed device reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: lighthouse-${{ matrix.profile.name }}-${{ matrix.device }}-${{ github.sha }}-${{ github.run_attempt }}
-          path: lighthouse-reports/${{ matrix.profile.name }}/${{ matrix.device }}/
+          name: lighthouse-${{ matrix.device }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: lighthouse-reports/
+          if-no-files-found: error
+          retention-days: 90
+
+  overview:
+    name: Audit overview
+    if: always()
+    needs: [verify, audit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      LIGHTHOUSE_BASE_URL: https://aura-academy.uk
+      EXPECTED_DEPLOYMENT_COMMIT: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.sha || '' }}
+      LIGHTHOUSE_VERIFY_RESULT: ${{ needs.verify.result }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+      - name: Download device reports
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: lighthouse-*-${{ github.sha }}-*
+          path: lighthouse-reports
+      - name: Publish combined scores and warnings
+        if: always()
+        run: node scripts/lighthouse/overview.mjs
+      - name: Save combined overview
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: lighthouse-overview-${{ github.sha }}-${{ github.run_attempt }}
+          path: lighthouse-overview/
           if-no-files-found: error
           retention-days: 90
