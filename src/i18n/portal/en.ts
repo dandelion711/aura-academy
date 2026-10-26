@@ -1,3 +1,4 @@
+import { studentViewEnglish } from "./student-view.ts";
 import { uxWritingEnglish } from "./ux-writing.ts";
 import { homeworkLoadingEnglish } from "./homework-loading.ts";
 import { learningFeatureEnglish } from "./learning-features.ts";
@@ -12,6 +13,7 @@ const messages = {
   "The lesson will remain in your history as cancelled. A replacement will be scheduled. Student charges and teacher earnings may change. This preview does not show financial amounts. Check the payment terms before saving.":
     "The lesson will remain in your history as cancelled. A replacement will be scheduled. Student charges and teacher earnings may change. This preview does not show financial amounts. Check the payment terms before saving.",
 
+  ...studentViewEnglish,
   "Welcome to": "Welcome to",
   "Loading {section}…": "Loading {section}…",
   "Could not load this section. Try again.": "Could not load this section. Try again.",

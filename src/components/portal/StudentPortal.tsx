@@ -1,3 +1,7 @@
+import { previewData } from "@/lib/student-portal-preview";
+import { studentNav } from "./student-navigation";
+import { useStudentView } from "@/hooks/use-student-view";
+import { TeacherStudentBilling } from "./TeacherStudentBilling";
 import { portalRequestError } from "@/lib/request-error";
 import { TeacherEvaluationDialog } from "@/components/certificates/TeacherEvaluation";
 import { Link } from "@tanstack/react-router";
@@ -6,7 +10,6 @@ import { CourseBilling } from "./CoursePortalFinance";
 import { TuitionPrice } from "./TuitionPrice";
 import { tuitionCoverageSummary } from "@/lib/tuition-coverage";
 import { browserTimezone } from "@/lib/course-platform/timezones";
-import { nextSlotInstant } from "@/lib/schedule";
 import { formatDisplayDate } from "@/lib/date-time";
 import { loadCourses } from "@/lib/course-platform/api";
 import { WidgetBoundary, type WidgetStatus } from "./WidgetBoundary";
@@ -16,13 +19,12 @@ import { MonthlyReports } from "./MonthlyReports";
 import { usePortalLocation } from "@/hooks/use-portal-location";
 import { useLocalGreeting } from "@/hooks/use-local-greeting";
 import { useNotifications } from "@/context/NotificationProvider";
-import { useEffect, useId, useState, type CSSProperties } from "react";
+import { useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
 import {
   LockKeyhole,
   Award,
   ArrowLeft,
   Bell,
-  BookOpenCheck,
   CalendarDays,
   CheckCircle2,
   ChevronRight,
@@ -30,27 +32,14 @@ import {
   Download,
   FileCheck2,
   Megaphone,
-  TrendingUp,
   Video,
   WalletCards,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthProvider";
-import {
-  demoAttendanceRecords,
-  demoClasses,
-  demoMonthlyClasswork,
-  demoStudents,
-  type AttendanceStatus,
-  type LessonAttendanceRecord,
-} from "@/lib/portal-data";
+import { type AttendanceStatus, type LessonAttendanceRecord } from "@/lib/portal-data";
 import { loadStudentData, type StudentLesson, type StudentPortalData } from "@/lib/portal-api";
-import {
-  createHomeworkRecords,
-  createStudentBilling,
-  formatManualPrice,
-  loadAnnouncements,
-} from "@/lib/portal-workflows";
-import { PortalShell, type PortalNavItem } from "./PortalShell";
+import { formatManualPrice } from "@/lib/portal-workflows";
+import { PortalShell } from "./PortalShell";
 import { AttendanceCalendar } from "./AttendanceCalendar";
 import { StudentHomeworkHistory } from "./StudentHomeworkHistory";
 import { StudentHomeworkWidget } from "./StudentHomeworkWidget";
@@ -65,16 +54,6 @@ import {
 } from "@/lib/performance";
 import { weightedAttendanceRate } from "@/lib/student-performance";
 import { studentOverviewData } from "@/lib/student-overview";
-
-const nav: PortalNavItem[] = [
-  { id: "overview", label: "Overview", icon: TrendingUp },
-  { id: "assignments", label: "Homework", icon: BookOpenCheck },
-  { id: "attendance", label: "Attendance", icon: CheckCircle2 },
-  { id: "performance", label: "Performance", icon: Award },
-  { id: "announcements", label: "Announcements", icon: Megaphone },
-  { id: "notifications", label: "Notifications", icon: Bell },
-  { id: "billing", label: "Billing", icon: WalletCards },
-];
 
 const statusStyle: Record<AttendanceStatus, string> = {
   present: "bg-emerald-100 text-emerald-700",
@@ -254,7 +233,7 @@ function StudentOverview({
   const { tr, intlLocale, count } = usePortalI18n();
   const greeting = useLocalGreeting();
 
-  const { user } = useAuth();
+  const { user, billingVisible } = useStudentView();
   const data = studentOverviewData(portalData, user?.id ?? "");
   const nextLesson = nextScheduledLesson(data.lessons);
   const latestAnnouncement = data.announcements[0];
@@ -487,9 +466,15 @@ function StudentOverview({
             <WalletCards className="h-5 w-5" />
           </span>
           <div className="portal-support-copy">
-            <p className="mt-7 text-sm text-slate-500">{tr("Lessons covered through")}</p>
+            <p className="mt-7 text-sm text-slate-500">
+              {tr(billingVisible ? "Lessons covered through" : "Billing access")}
+            </p>
             <div className="mt-1 space-y-3">
-              {coverageAccounts.length ? (
+              {!billingVisible ? (
+                <p className="text-sm text-slate-600">
+                  {tr("Full billing history is only available to administrators.")}
+                </p>
+              ) : coverageAccounts.length ? (
                 coverageAccounts.map((account) => (
                   <div key={account.id}>
                     {coverageAccounts.length > 1 && (
@@ -513,19 +498,21 @@ function StudentOverview({
               )}
             </div>
             <p className="mt-4 text-xs text-slate-400">
-              {data.courses
-                ? tr("View balances, covered tuition, and payment history")
-                : billing
-                  ? tr("{value0} / lesson · {value1}% discount", {
-                      value0: formatManualPrice(
-                        { amount: billing.discountedLessonPrice, currency: billing.currency },
-                        intlLocale,
-                      ),
-                      value1: billing.discountPercent,
-                    })
-                  : data.billings.length > 1
-                    ? tr("View prices and covered lessons by class")
-                    : tr("Billing terms are not configured")}
+              {!billingVisible
+                ? tr("View the billing summary available to you")
+                : data.courses
+                  ? tr("View balances, covered tuition, and payment history")
+                  : billing
+                    ? tr("{value0} / lesson · {value1}% discount", {
+                        value0: formatManualPrice(
+                          { amount: billing.discountedLessonPrice, currency: billing.currency },
+                          intlLocale,
+                        ),
+                        value1: billing.discountPercent,
+                      })
+                    : data.billings.length > 1
+                      ? tr("View prices and covered lessons by class")
+                      : tr("Billing terms are not configured")}
             </p>
           </div>
         </Tile>
@@ -536,7 +523,7 @@ function StudentOverview({
 
 function AttendanceView({ data }: { data: StudentPortalData }) {
   const { tr, intlLocale, count } = usePortalI18n();
-  const { user } = useAuth();
+  const { user, readOnly } = useStudentView();
   const activeClassIds = new Set(
     studentOverviewData(data, user?.id ?? "").classes.map((cohort) => cohort.id),
   );
@@ -860,10 +847,36 @@ function BillingView({ data }: { data: StudentPortalData }) {
   );
 }
 
+function StudentCertificateLink({
+  children,
+  className,
+  "aria-label": label,
+}: {
+  children: ReactNode;
+  className: string;
+  "aria-label": string;
+}) {
+  const { readOnly } = useStudentView();
+  return readOnly ? (
+    <div className={className} aria-label={label}>
+      {children}
+    </div>
+  ) : (
+    <Link
+      to="/certificates"
+      search={{ tab: "certificates" }}
+      className={className}
+      aria-label={label}
+    >
+      {children}
+    </Link>
+  );
+}
+
 function PerformanceView({ data, onUpdated }: { data: StudentPortalData; onUpdated: () => void }) {
   const { tr, intlLocale } = usePortalI18n();
 
-  const { user } = useAuth();
+  const { user, readOnly } = useStudentView();
   const { location, open } = usePortalLocation();
   const { refresh } = useNotifications();
   const cohorts = performanceClasses(data, user?.id ?? "");
@@ -885,7 +898,7 @@ function PerformanceView({ data, onUpdated }: { data: StudentPortalData; onUpdat
     <>
       <TeacherEvaluationDialog
         evaluation={
-          evaluationExam?.component && selected && user
+          !readOnly && evaluationExam?.component && selected && user
             ? {
                 classId: selected.id,
                 studentId: user.id,
@@ -1020,6 +1033,12 @@ function PerformanceView({ data, onUpdated }: { data: StudentPortalData; onUpdat
                       {exam.evaluationRequired ? (
                         <button
                           type="button"
+                          disabled={readOnly}
+                          title={
+                            readOnly
+                              ? tr("Student actions are unavailable in this read-only preview.")
+                              : undefined
+                          }
                           onClick={() =>
                             open({
                               view: "performance",
@@ -1027,7 +1046,7 @@ function PerformanceView({ data, onUpdated }: { data: StudentPortalData; onUpdat
                               evaluation: exam.component,
                             })
                           }
-                          className="col-start-2 min-h-11 justify-self-start rounded-xl border border-sky-200 px-3 text-sm font-medium text-sky-800 sm:col-start-auto"
+                          className="col-start-2 min-h-11 justify-self-start rounded-xl border border-sky-200 px-3 text-sm font-medium text-sky-800 disabled:cursor-not-allowed disabled:opacity-50 sm:col-start-auto"
                         >
                           {tr("Evaluate teacher")}
                         </button>
@@ -1053,9 +1072,7 @@ function PerformanceView({ data, onUpdated }: { data: StudentPortalData; onUpdat
                 )}
               </Tile>
             )}
-            <Link
-              to="/certificates"
-              search={{ tab: "certificates" }}
+            <StudentCertificateLink
               aria-label={tr("Certificate portal")}
               className="block rounded-[26px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-700"
             >
@@ -1083,13 +1100,12 @@ function PerformanceView({ data, onUpdated }: { data: StudentPortalData; onUpdat
                   <p className="mt-5 text-sm text-slate-500">{tr("No certificates issued yet.")}</p>
                 )}
               </Tile>
-            </Link>
+            </StudentCertificateLink>
           </div>
         </>
       )}
       {unassignedCertificates.length > 0 && (
-        <Link
-          to="/certificates"
+        <StudentCertificateLink
           aria-label={tr("Certificates without a class")}
           className="mt-5 block rounded-[26px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-700"
         >
@@ -1115,7 +1131,7 @@ function PerformanceView({ data, onUpdated }: { data: StudentPortalData; onUpdat
               </div>
             ))}
           </Tile>
-        </Link>
+        </StudentCertificateLink>
       )}
     </>
   );
@@ -1175,74 +1191,6 @@ function AnnouncementsView({
   );
 }
 
-function previewData(studentId: string): StudentPortalData {
-  const student = demoStudents.find((record) => record.id === studentId) ?? demoStudents[0];
-  const classes = demoClasses.filter((cohort) => student.cohortIds.includes(cohort.id));
-  const now = new Date();
-  const lessons = classes.flatMap((cohort) =>
-    cohort.subjects.flatMap((subject) =>
-      subject.scheduleSlots.map((slot) => {
-        return {
-          id: `preview-${slot.id}`,
-          classId: cohort.id,
-          className: cohort.name,
-          subjectName: subject.name,
-          title: subject.name,
-          startsAt: nextSlotInstant(slot, now),
-          durationMinutes: slot.durationMinutes,
-          status: "scheduled" as const,
-        };
-      }),
-    ),
-  );
-  return {
-    classes,
-    lessons: lessons.sort(
-      (a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime(),
-    ),
-    attendanceRecords: demoAttendanceRecords.filter((record) => record.studentId === student.id),
-    homeworkRecords: createHomeworkRecords(classes, [student]).filter(
-      (record) => record.studentId === student.id,
-    ),
-    performanceRecords: demoMonthlyClasswork.filter((record) => record.studentId === student.id),
-    announcements: loadAnnouncements().filter(
-      (post) =>
-        post.audience === "students" && (!post.classId || student.cohortIds.includes(post.classId)),
-    ),
-    billing: student.cohortIds.length === 1 ? createStudentBilling([student])[0] : null,
-    billings: createStudentBilling([student]),
-    lessonCoverage: [],
-    payments: [
-      {
-        id: "preview-payment-1",
-        classId: student.cohortIds[0],
-        amount: 336,
-        currency: "USD",
-        description: "September tuition · 12 lessons",
-        paidAt: "2026-08-28T10:00:00Z",
-      },
-    ],
-    exams: [
-      {
-        id: "preview-exam-1",
-        classId: classes[0]?.id,
-        title: "Midterm exam",
-        score: 88,
-        className: classes[0]?.name ?? "English",
-      },
-    ],
-    certificates: [
-      {
-        id: "preview-certificate-1",
-        classId: classes[0]?.id,
-        title: "English B1 Certificate",
-        issuedAt: "2026-04-12T10:00:00Z",
-        className: "English B1",
-      },
-    ],
-  };
-}
-
 const emptyStudentData: StudentPortalData = {
   classes: [],
   lessons: [],
@@ -1257,6 +1205,62 @@ const emptyStudentData: StudentPortalData = {
   exams: [],
   certificates: [],
 };
+
+export function StudentPortalContent({
+  data,
+  studentId,
+  active,
+  onNavigate,
+  status,
+  onUpdated,
+}: {
+  data: StudentPortalData | null;
+  studentId: string;
+  active: string;
+  onNavigate: (view: string) => void;
+  status: WidgetStatus;
+  onUpdated: () => void;
+}) {
+  const { tr } = usePortalI18n();
+  const { billingVisible } = useStudentView();
+  if (active === "overview")
+    return (
+      <StudentOverview data={data ?? emptyStudentData} navigate={onNavigate} status={status} />
+    );
+  if (!data) return null;
+  if (active === "attendance") return <AttendanceView data={data} />;
+  if (active === "billing" && !billingVisible)
+    return (
+      <>
+        <Header
+          eyebrow={tr("Your account")}
+          title={tr("Billing & payments")}
+          body={tr("Full billing history is only available to administrators.")}
+        />
+        {data.courses?.state.courses.map((course) => (
+          <section key={course.id} className="portal-card mb-5 rounded-[26px] p-5">
+            <h2 className="text-sm font-semibold">{course.name}</h2>
+            <TeacherStudentBilling
+              accounts={data.courses?.studentBilling?.filter(
+                (account) => account.courseId === course.id,
+              )}
+            />
+          </section>
+        ))}
+      </>
+    );
+  if (active === "billing")
+    return data.courses ? <CourseBilling snapshot={data.courses} /> : <BillingView data={data} />;
+  if (active === "performance") return <PerformanceView data={data} onUpdated={onUpdated} />;
+  if (active === "assignments")
+    return (
+      <StudentHomeworkHistory
+        records={data.homeworkRecords}
+        summaryRecords={studentOverviewData(data, studentId).homeworkRecords}
+      />
+    );
+  return <AnnouncementsView announcements={data.announcements} />;
+}
 
 export function StudentPortal() {
   const { user, demoMode } = useAuth();
@@ -1298,33 +1302,19 @@ export function StudentPortal() {
     error,
     onRetry: () => setRetry((value) => value + 1),
   };
-  const content = (() => {
-    if (studentActive === "overview")
-      return (
-        <StudentOverview
-          data={data ?? emptyStudentData}
-          navigate={setActive}
-          status={widgetStatus}
-        />
-      );
-    if (!data) return null;
-    if (studentActive === "attendance") return <AttendanceView data={data} />;
-    if (studentActive === "billing")
-      return data.courses ? <CourseBilling snapshot={data.courses} /> : <BillingView data={data} />;
-    if (studentActive === "performance")
-      return <PerformanceView data={data} onUpdated={() => setRetry((value) => value + 1)} />;
-    if (studentActive === "assignments")
-      return (
-        <StudentHomeworkHistory
-          records={data.homeworkRecords}
-          summaryRecords={studentOverviewData(data, userId ?? "").homeworkRecords}
-        />
-      );
-    return <AnnouncementsView announcements={data.announcements} />;
-  })();
+  const content = (
+    <StudentPortalContent
+      data={data}
+      studentId={userId ?? ""}
+      active={studentActive}
+      onNavigate={setActive}
+      status={widgetStatus}
+      onUpdated={() => setRetry((value) => value + 1)}
+    />
+  );
 
   return (
-    <PortalShell active={studentActive} onNavigate={setActive} nav={nav}>
+    <PortalShell active={studentActive} onNavigate={setActive} nav={studentNav}>
       {error && data && (
         <BackgroundRefreshNotice error={error} onRetry={() => setRetry((value) => value + 1)} />
       )}
@@ -1333,7 +1323,7 @@ export function StudentPortal() {
       ) : (
         <WidgetBoundary
           {...widgetStatus}
-          label={nav.find((item) => item.id === studentActive)?.label ?? "Overview"}
+          label={studentNav.find((item) => item.id === studentActive)?.label ?? "Overview"}
         >
           {content}
         </WidgetBoundary>

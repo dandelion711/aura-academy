@@ -174,8 +174,13 @@ export async function requestPapers(input: {
   return data as string;
 }
 
-export function loadStudentAssessments(): Promise<Assessment[]> {
-  return loadAssessments(false);
+export async function loadStudentAssessments(previewStudentId?: string): Promise<Assessment[]> {
+  const records = await loadAssessments(Boolean(previewStudentId));
+  // Staff keep their own session; use the existing staff-authorized read and
+  // preserve the selected student's evaluation gates in the preview.
+  return previewStudentId
+    ? records.filter((record) => record.student_id === previewStudentId)
+    : records;
 }
 async function loadAssessments(staff: boolean): Promise<Assessment[]> {
   const all: Assessment[] = [];

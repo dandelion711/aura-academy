@@ -2,7 +2,6 @@ import { WidgetBoundary, type WidgetStatus } from "./WidgetBoundary";
 import { discountFromPrices } from "@/lib/billing";
 import { loadReportProgress, type ReportProgress } from "@/lib/notifications";
 import { usePortalI18n } from "@/i18n/PortalI18n";
-import { ShowInactiveToggle } from "./ShowInactiveToggle";
 import { BackgroundRefreshNotice } from "./BackgroundRefreshNotice";
 import { portalRequestError } from "@/lib/request-error";
 import {
@@ -27,6 +26,8 @@ import {
   type AttendanceMark,
 } from "@/lib/course-platform/attendance-save-queue";
 import { CoursePlatform } from "./CoursePlatform";
+import { usePortalDetail } from "@/hooks/use-portal-detail";
+import { StudentView } from "./StudentView";
 import { TeacherCohorts } from "./TeacherCohorts";
 import { StudentLoginLinkDialog, TeacherLoginLinkDialog } from "./StudentLoginLinkDialog";
 import { CohortSetup } from "./CohortSetup";
@@ -40,6 +41,7 @@ import { PortalErrorMessage } from "./PortalErrorMessage";
 import { useNotifications } from "@/context/NotificationProvider";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
+  Eye,
   BarChart3,
   Bell,
   BookOpenCheck,
@@ -1033,6 +1035,7 @@ function StudentsView({
   role,
   students,
   classes,
+  courseSnapshot,
   onCreate,
   onEdit,
   onDelete,
@@ -1040,6 +1043,7 @@ function StudentsView({
   role: "teacher" | "admin";
   students: StudentRecord[];
   classes: ClassRecord[];
+  courseSnapshot: CoursePortalSnapshot | null;
   onCreate: (value: { name: string; email: string; password: string }) => Promise<void>;
   onEdit: (
     item: StudentRecord,
@@ -1052,36 +1056,56 @@ function StudentsView({
   ) => Promise<void>;
   onDelete: (item: StudentRecord) => Promise<void>;
 }) {
-  const { tr } = usePortalI18n();
+  const { tr, intlLocale } = usePortalI18n();
 
   const [query, setQuery] = useState("");
-  const [showInactive, setShowInactive] = useState(false);
+  const [cohortId, setCohortId] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selectedStudent = students.find((student) => student.id === selectedId);
+  usePortalDetail(
+    selectedStudent ? tr("Student view · {name}", { name: selectedStudent.name }) : undefined,
+    () => setSelectedId(null),
+  );
+
   const filtered = students.filter((item) => {
-    if (!showInactive && item.status !== "active") return false;
     const cohortNames = item.cohortIds
       .map((id) => classes.find((classRecord) => classRecord.id === id)?.name ?? "")
       .join(" ");
+    if (cohortId && !item.cohortIds.includes(cohortId)) return false;
     return `${item.name} ${item.email} ${cohortNames}`.toLowerCase().includes(query.toLowerCase());
   });
+  if (selectedStudent)
+    return (
+      <StudentView
+        key={selectedStudent.id}
+        student={selectedStudent}
+        snapshot={courseSnapshot}
+        onClose={() => setSelectedId(null)}
+      />
+    );
   return (
     <>
       <PageHeader
         eyebrow={tr("People")}
-        title={tr("Students")}
+        title={tr(role === "teacher" ? "My students" : "Students")}
         body={
           role === "admin"
             ? tr(
                 "Create login accounts and edit student information. Cohort membership is managed inside each cohort.",
               )
             : tr(
-                "Update learning profiles for students in your assigned classes. Login and enrollment are managed by administrators.",
+                "Find students in your cohorts and preview their learning experience. Account and enrollment changes are managed in cohort management.",
               )
         }
         action={role === "admin" ? <AccountDialog role="student" onSave={onCreate} /> : undefined}
       />
       <PaginatedDataSection
         title={tr("Student records")}
-        description={tr("Credentials, enrollment, billing coverage, and status")}
+        description={tr(
+          role === "teacher"
+            ? "Learning profiles and student views for your cohorts"
+            : "Credentials, enrollment, billing coverage, and status",
+        )}
         total={filtered.length}
         initialCount={5}
         emptyLabel="No students match this search"
@@ -1092,16 +1116,28 @@ function StudentsView({
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                aria-label={tr("Search every student")}
-                placeholder={tr("Search every student")}
+                aria-label={tr(
+                  role === "teacher" ? "Search your students" : "Search every student",
+                )}
+                placeholder={tr(
+                  role === "teacher" ? "Search your students" : "Search every student",
+                )}
                 className="h-11 w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
               />
             </div>
-            <ShowInactiveToggle
-              records="students"
-              checked={showInactive}
-              onChange={setShowInactive}
-            />
+            <select
+              aria-label={tr("Filter students by cohort")}
+              value={cohortId}
+              onChange={(event) => setCohortId(event.target.value)}
+              className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm sm:w-auto sm:max-w-xs"
+            >
+              <option value="">{tr("All cohorts")}</option>
+              {classes.map((cohort) => (
+                <option key={cohort.id} value={cohort.id}>
+                  {cohort.name}
+                </option>
+              ))}
+            </select>
           </div>
         }
         renderContent={(visibleCount) => (
@@ -1112,90 +1148,104 @@ function StudentsView({
                   <tr className="border-b border-slate-100 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                     <th className="pb-3">{tr("Student")}</th>
                     <th className="pb-3">{tr("Cohorts")}</th>
-                    <th className="pb-3">{tr("Paid through")}</th>
+                    {role === "admin" && <th className="pb-3">{tr("Paid through")}</th>}
                     <th className="pb-3">{tr("Status")}</th>
                     <th className="pb-3 text-right">{tr("Actions")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filtered.slice(0, visibleCount).map((student) => (
-                    <tr
-                      data-record-reveal
-                      role="row"
-                      key={student.id}
-                      className="border-b border-slate-100 last:border-0"
-                    >
-                      <td className="py-4">
-                        <div className="flex items-center gap-3">
-                          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-100 text-[11px] font-semibold text-sky-700">
-                            {student.name
-                              .split(" ")
-                              .map((word) => word[0])
-                              .join("")}
-                          </span>
-                          <span>
-                            <span className="block text-sm font-medium">{student.name}</span>
-                            <span className="block text-xs text-slate-400">{student.email}</span>
-                          </span>
-                        </div>
-                      </td>
-                      <td
-                        role="cell"
-                        data-label={tr("Cohorts")}
-                        className="py-4 text-sm text-slate-600"
+                      <tr
+                        data-record-reveal
+                        role="row"
+                        key={student.id}
+                        className="border-b border-slate-100 last:border-0"
                       >
-                        {student.cohortIds.length
-                          ? student.cohortIds
-                              .map((id) => classes.find((item) => item.id === id)?.name)
-                              .filter(Boolean)
-                              .join(", ")
-                          : tr("Unassigned")}
-                      </td>
-                      <td
-                        role="cell"
-                        data-label={tr("Paid through")}
-                        className="py-4 text-sm text-slate-600"
-                      >
-                        {student.paidThrough}
-                      </td>
-                      <td role="cell" data-label={tr("Status")} className="py-4">
-                        <span
-                          className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase ${student.status === "active" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}
+                        <td className="py-4">
+                          <div className="flex items-center gap-3">
+                            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-100 text-[11px] font-semibold text-sky-700">
+                              {student.name
+                                .split(" ")
+                                .map((word) => word[0])
+                                .join("")}
+                            </span>
+                            <span>
+                              <span className="block text-sm font-medium">{student.name}</span>
+                              <span className="block text-xs text-slate-400">{student.email}</span>
+                            </span>
+                          </div>
+                        </td>
+                        <td
+                          role="cell"
+                          data-label={tr("Cohorts")}
+                          className="py-4 text-sm text-slate-600"
                         >
-                          {student.status === "active" ? tr("Active") : tr("Inactive")}
-                        </span>
-                      </td>
-                      <td role="cell" data-label={tr("Actions")} className="py-4 text-right">
-                        <div className="flex flex-wrap items-center justify-end gap-2">
-                          {role === "admin" && <StudentLoginLinkDialog student={student} />}
-                          {role === "admin" && (
-                            <AccountStatusButton
-                              active={student.status === "active"}
-                              name={student.name}
-                              onToggle={() =>
-                                onEdit(student, {
-                                  name: student.name,
-                                  email: student.email,
-                                  status: student.status === "active" ? "paused" : "active",
-                                })
-                              }
-                            />
-                          )}
-                          <AccountDialog
-                            role="student"
-                            initial={student}
-                            onSave={(value) => onEdit(student, value)}
-                          />
-                          {role === "admin" && (
-                            <DeleteAccountButton
-                              accountRole="student"
-                              name={student.name}
-                              onDelete={() => onDelete(student)}
-                            />
-                          )}
-                        </div>
-                      </td>
-                    </tr>
+                          {student.cohortIds.length
+                            ? student.cohortIds
+                                .map((id) => classes.find((item) => item.id === id)?.name)
+                                .filter(Boolean)
+                                .join(", ")
+                            : tr("Unassigned")}
+                        </td>
+                        {role === "admin" && (
+                          <td
+                            role="cell"
+                            data-label={tr("Paid through")}
+                            className="py-4 text-sm text-slate-600"
+                          >
+                            {student.paidThrough}
+                          </td>
+                        )}
+                        <td role="cell" data-label={tr("Status")} className="py-4">
+                          <span
+                            className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase ${student.status === "active" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}
+                          >
+                            {student.status === "active" ? tr("Active") : tr("Inactive")}
+                          </span>
+                        </td>
+                        <td role="cell" data-label={tr("Actions")} className="py-4 text-right">
+                          <div className="flex flex-wrap items-center justify-end gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="min-h-11 gap-2 rounded-xl"
+                              aria-label={tr("View as {name}", { name: student.name })}
+                              onClick={() => setSelectedId(student.id)}
+                            >
+                              <Eye aria-hidden="true" className="h-4 w-4" />
+                              {tr("Student view")}
+                            </Button>
+                            {role === "admin" && <StudentLoginLinkDialog student={student} />}
+                            {role === "admin" && (
+                              <AccountStatusButton
+                                active={student.status === "active"}
+                                name={student.name}
+                                onToggle={() =>
+                                  onEdit(student, {
+                                    name: student.name,
+                                    email: student.email,
+                                    status: student.status === "active" ? "paused" : "active",
+                                  })
+                                }
+                              />
+                            )}
+                            {role === "admin" && (
+                              <AccountDialog
+                                role="student"
+                                initial={student}
+                                onSave={(value) => onEdit(student, value)}
+                              />
+                            )}
+                            {role === "admin" && (
+                              <DeleteAccountButton
+                                accountRole="student"
+                                name={student.name}
+                                onDelete={() => onDelete(student)}
+                              />
+                            )}
+                          </div>
+                        </td>
+                      </tr>
                   ))}
                 </tbody>
               </table>
@@ -1884,14 +1934,20 @@ export function StaffPortal() {
             ...baseNav.slice(2),
             { id: "cohorts", label: tr("Cohort management"), icon: Settings2 },
           ]
-        : [...baseNav, { id: "cohorts", label: tr("My cohorts"), icon: Settings2 }],
+        : [
+            baseNav[0],
+            baseNav[1],
+            { id: "students", label: tr("My students"), icon: Users },
+            ...baseNav.slice(2),
+            { id: "cohorts", label: tr("My cohorts"), icon: Settings2 },
+          ],
     [role, tr],
   );
   const visibleClasses = useMemo(() => {
-    if (role === "admin") return classes;
+    if (role === "admin" || (!demoMode && courseSnapshot)) return classes;
     const teacher = teachers.find((item) => item.id === user?.id || item.name === user?.name);
     return teacher ? classes.filter((item) => item.teacherIds.includes(teacher.id)) : [];
-  }, [classes, role, teachers, user?.id, user?.name]);
+  }, [classes, role, teachers, user?.id, user?.name, demoMode, courseSnapshot]);
   const visibleClassIds = useMemo(
     () => new Set(visibleClasses.map((item) => item.id)),
     [visibleClasses],
@@ -1900,7 +1956,12 @@ export function StaffPortal() {
     () =>
       role === "admin"
         ? students
-        : students.filter((item) => item.cohortIds.some((id) => visibleClassIds.has(id))),
+        : students
+            .filter((item) => item.cohortIds.some((id) => visibleClassIds.has(id)))
+            .map((item) => ({
+              ...item,
+              cohortIds: item.cohortIds.filter((id) => visibleClassIds.has(id)),
+            })),
     [role, students, visibleClassIds],
   );
   const visibleAttendanceRecords = useMemo(
@@ -2702,9 +2763,10 @@ export function StaffPortal() {
           }
         }}
       />
-    ) : active === "students" && role === "admin" ? (
+    ) : active === "students" ? (
       <StudentsView
         role={role}
+        courseSnapshot={courseSnapshot}
         students={
           demoMode
             ? visibleStudents

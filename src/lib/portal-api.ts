@@ -950,6 +950,7 @@ export async function loadStaffData(
 export async function loadStudentData(
   studentId: string,
   teachingOnly = false,
+  staffPreview = false,
 ): Promise<StudentPortalData | null> {
   if (!canUseSupabase() || !supabase) return null;
   const classSelect =
@@ -1027,7 +1028,7 @@ export async function loadStudentData(
           )
           .eq("student_id", studentId),
     teachingOnly ? Promise.resolve([]) : loadStudentPayments(studentId),
-    loadStudentAssessments().then(
+    loadStudentAssessments(staffPreview ? studentId : undefined).then(
       (data) => ({ data, error: null }),
       (error: unknown) => ({ data: null, error }),
     ),

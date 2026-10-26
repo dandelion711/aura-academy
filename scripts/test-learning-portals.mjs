@@ -18,6 +18,7 @@ const backend = readFileSync(".env.local", "utf8").match(
   /^VITE_SUPABASE_URL=["']?([^"'\n]+)/m,
 )?.[1];
 if (!backend) throw new Error("VITE_SUPABASE_URL is required for the intercepted browser test");
+const studentViewOnly = process.argv.includes("--student-view");
 const billingPricesOnly = process.argv.includes("--billing-prices");
 const cancellationOnly = process.argv.includes("--lesson-cancellation");
 const openEnded = process.argv.includes("--open-ended");
@@ -129,7 +130,7 @@ const profiles = [
     class_teachers: [{ class_id: id(courseId), status: "active" }],
   },
 ];
-if (staffLoadingOnly || financeReviewOnly)
+if (staffLoadingOnly || financeReviewOnly || studentViewOnly)
   profiles.push({
     id: "30000000-0000-4000-8000-000000000001",
     role: "admin",
@@ -137,6 +138,31 @@ if (staffLoadingOnly || financeReviewOnly)
     email: "admin@example.invalid",
     status: "active",
   });
+if (studentViewOnly) {
+  const secondStudent = "10000000-0000-4000-8000-000000000002";
+  profiles.push({
+    ...profiles[0],
+    id: secondStudent,
+    full_name: "Leo Park",
+    email: "leo@example.invalid",
+  });
+  profiles.push({
+    ...profiles[0],
+    id: "10000000-0000-4000-8000-000000000003",
+    full_name: "Unrelated Student",
+    class_enrollments: [],
+  });
+  Object.assign(
+    initial,
+    execute(
+      initial,
+      [command("enrollment.set", { studentId: secondStudent, from: addDays(today, -7) })],
+      { id: "admin", role: "admin", active: true },
+      early,
+      initial.revision,
+    ),
+  );
+}
 const browser = await chromium.launch({
   executablePath:
     process.env.AURA_CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
@@ -145,7 +171,7 @@ const browser = await chromium.launch({
 const errors = [];
 const legacyWrites = [];
 try {
-  for (const role of staffLoadingOnly
+  for (const role of staffLoadingOnly || studentViewOnly
     ? ["teacher", "admin"]
     : financeReviewOnly
       ? ["admin"]
@@ -226,6 +252,79 @@ try {
       if (url.pathname.includes("/auth/v1/"))
         return send({ user: { ...profile, aud: "authenticated" } });
       const table = url.pathname.split("/").at(-1);
+      if (studentViewOnly && table === "staff_course_assessments")
+        return send([
+          {
+            class_id: id(courseId),
+            student_id: student,
+            midterm_score: 99,
+            midterm_url: "",
+            final_score: null,
+            final_url: "",
+            midterm_evaluation_required: true,
+            midterm_evaluation_completed: false,
+          },
+          {
+            class_id: id(courseId),
+            student_id: "10000000-0000-4000-8000-000000000002",
+            midterm_score: 42,
+            midterm_url: "",
+            final_score: null,
+            final_url: "",
+            midterm_evaluation_required: false,
+          },
+        ]);
+      if (studentViewOnly && table === "cohort_report_versions")
+        return send(
+          url.searchParams.get("student_id") === `eq.${student}`
+            ? [
+                {
+                  id: "maya-report",
+                  report_id: "maya-month",
+                  class_id: id(courseId),
+                  class_name: "English B2 · Autumn",
+                  revision: 1,
+                  published_at: now,
+                  snapshot: {
+                    month: today.slice(0, 7),
+                    subjects: [
+                      {
+                        class_id: id(courseId),
+                        class_name: "English B2 · Autumn",
+                        subject_id: id(`${courseId}/speaking`),
+                        subject_name: "Speaking & pronunciation",
+                        teacher_id: teacher,
+                        teacher_name: "Elena Rossi",
+                        score: 85,
+                        note: "Maya saved monthly note",
+                      },
+                    ],
+                  },
+                },
+              ]
+            : [],
+        );
+      if (studentViewOnly && table === "announcements")
+        return send([
+          {
+            id: "shared-announcement",
+            audience: "students",
+            title: "Shared cohort update",
+            body: "Visible to Maya",
+            author_name: "Elena",
+            published_at: now,
+            class_id: id(courseId),
+          },
+          {
+            id: "unrelated-announcement",
+            audience: "students",
+            title: "Unrelated cohort update",
+            body: "Hidden",
+            author_name: "Other teacher",
+            published_at: now,
+            class_id: "unrelated-cohort",
+          },
+        ]);
       if (table === "profiles") {
         if (url.searchParams.has("id")) return send(profile);
         return send(profiles.filter((p) => `eq.${p.role}` === url.searchParams.get("role")));
@@ -356,6 +455,108 @@ try {
       })
       .waitFor({ timeout: 20000 });
     assert.equal(await page.getByText("Course workspace", { exact: true }).count(), 0);
+    if (studentViewOnly) {
+      const staffNav = page.getByRole("navigation", { name: "Portal navigation", exact: true });
+      await staffNav
+        .getByRole("button", { name: role === "teacher" ? "My students" : "Students", exact: true })
+        .click();
+      await page
+        .getByRole("heading", {
+          name: role === "teacher" ? "My students" : "Students",
+          exact: true,
+        })
+        .waitFor();
+      if (role === "teacher") {
+        assert.equal(await page.getByText("Unrelated Student", { exact: true }).count(), 0);
+        assert.equal(
+          await page.getByRole("button", { name: "Edit student", exact: true }).count(),
+          0,
+        );
+        assert.equal(
+          await page.getByRole("columnheader", { name: "Current balance", exact: true }).count(),
+          0,
+        );
+      }
+      const search = page.getByRole("textbox", {
+        name: role === "teacher" ? "Search your students" : "Search every student",
+      });
+      await search.fill("Maya");
+      assert.equal(await page.getByRole("button", { name: /^View as / }).count(), 1);
+      await page.getByLabel("Filter students by cohort").selectOption(id(courseId));
+      await page.getByRole("button", { name: "View as Maya Chen", exact: true }).click();
+      const preview = page.getByRole("region", { name: "Student view", exact: true });
+      await preview
+        .getByRole("heading", { name: /Good (morning|afternoon|evening), Maya/ })
+        .waitFor();
+      assert.ok(page.url().includes("view=students"), "Preview stays in the Students workflow");
+      const previewNav = preview.getByRole("navigation", {
+        name: "Student view navigation",
+        exact: true,
+      });
+      assert.equal(
+        await previewNav.getByRole("button", { name: "Notifications", exact: true }).count(),
+        0,
+      );
+      await previewNav.getByRole("button", { name: "Announcements", exact: true }).click();
+      await preview.getByText("Shared cohort update", { exact: true }).waitFor();
+      assert.equal(await preview.getByText("Unrelated cohort update", { exact: true }).count(), 0);
+      await previewNav.getByRole("button", { name: "Performance", exact: true }).click();
+      await preview.getByRole("button", { name: "Evaluate teacher", exact: true }).waitFor();
+      assert.ok(
+        await preview.getByRole("button", { name: "Evaluate teacher", exact: true }).isDisabled(),
+      );
+      assert.equal(
+        await preview.getByText("99%", { exact: true }).count(),
+        0,
+        "Locked exam score stays hidden",
+      );
+      await preview.getByRole("button", { name: /performance report/ }).click();
+      await preview.getByText("Maya saved monthly note", { exact: true }).waitFor();
+      assert.ok(
+        page.url().includes("view=students"),
+        "Report detail stays inside the student preview",
+      );
+      await preview.getByRole("button", { name: "Back", exact: true }).click();
+      await previewNav.getByRole("button", { name: "Attendance", exact: true }).click();
+      assert.equal(await preview.getByRole("button", { name: /Subscribe/ }).count(), 0);
+      await previewNav.getByRole("button", { name: "Homework", exact: true }).click();
+      await preview.getByRole("heading", { name: "Homework history", exact: true }).waitFor();
+      await previewNav.getByRole("button", { name: "Billing", exact: true }).click();
+      if (role === "teacher")
+        await preview
+          .getByText("Full billing history is only available to administrators.", { exact: true })
+          .waitFor();
+      else
+        await preview.getByRole("heading", { name: "Billing & payments", exact: true }).waitFor();
+      await page.screenshot({ path: `${output}/${role}-student-view-desktop.png`, fullPage: true });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await previewNav.getByRole("button", { name: "Overview", exact: true }).click();
+      assert.ok(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+        "Student view fits mobile",
+      );
+      await page.screenshot({ path: `${output}/${role}-student-view-mobile.png`, fullPage: true });
+      await preview.getByRole("button", { name: "Back to students", exact: true }).click();
+      assert.equal(await search.inputValue(), "Maya", "Returning preserves roster search");
+      assert.equal(await page.getByLabel("Filter students by cohort").inputValue(), id(courseId));
+      await search.fill("Leo");
+      await page.getByRole("button", { name: "View as Leo Park", exact: true }).click();
+      await preview
+        .getByRole("heading", { name: /Good (morning|afternoon|evening), Leo/ })
+        .waitFor();
+      await preview
+        .getByRole("navigation", { name: "Student view navigation" })
+        .getByRole("button", { name: "Performance", exact: true })
+        .click();
+      await preview.getByText("42%", { exact: true }).waitFor();
+      assert.equal(applied, 0, "Student preview never changes courses");
+      assert.ok(
+        !reads.some((read) => /submit_teacher_evaluation|calendar-feed/.test(read.path)),
+        "Preview never calls student-only actions",
+      );
+      await context.close();
+      continue;
+    }
     if (staffLoadingOnly) {
       const homeworkReads = () =>
         reads.filter((r) => r.path.endsWith("/staff_homework_history")).length;
@@ -871,7 +1072,7 @@ try {
     await context.close();
     console.log(`${role}: overview, teaching pages, finances and mobile layouts passed`);
   }
-  if (!billingPricesOnly && !staffLoadingOnly && !financeReviewOnly)
+  if (!billingPricesOnly && !staffLoadingOnly && !financeReviewOnly && !studentViewOnly)
     assert.ok(applied >= 2, "Attendance and cancellation pass through reviewed engine commands");
   assert.deepEqual(errors, []);
   assert.deepEqual(

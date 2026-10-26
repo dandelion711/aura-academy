@@ -1,3 +1,4 @@
+import { studentViewRussian } from "./student-view.ts";
 import { uxWritingRussian } from "./ux-writing.ts";
 import { homeworkLoadingRussian } from "./homework-loading.ts";
 import { learningFeatureRussian } from "./learning-features.ts";
@@ -12,6 +13,7 @@ const messages = {
   "The lesson will remain in your history as cancelled. A replacement will be scheduled. Student charges and teacher earnings may change. This preview does not show financial amounts. Check the payment terms before saving.":
     "Урок останется в истории как отменённый. Будет запланирована замена. Начисления ученикам и заработок преподавателей могут измениться. В этом окне суммы не показаны. Перед сохранением проверьте условия оплаты.",
 
+  ...studentViewRussian,
   "Welcome to": "Добро пожаловать в",
   "Loading {section}…": "Загружаем раздел «{section}»…",
   "Could not load this section. Try again.": "Не удалось загрузить раздел. Попробуйте ещё раз.",
