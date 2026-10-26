@@ -25,3 +25,13 @@ Teachers can collect final payments for cohorts they manage or previously taught
 ## Release
 
 Apply `20261026112200_finished_cohort_state.sql` and then `20261026112355_finished_cohort_guards.sql` as separate migrations. Publish both `course-platform` and `course-maintenance` with the shared lifecycle module. Keep their existing authentication settings. No existing cohort is automatically marked finished by this release.
+
+## Deployed on 26 October 2026
+
+The shared Aura University backend (`vwazzlonsewdakxmqirg`) now runs `course-platform` version **30** and `course-maintenance` version **17**. All 12 and 9 deployed source files respectively were retrieved and matched byte for byte against the release from commit `89683b8`. Existing authentication settings were preserved.
+
+Hosted migration history records `20261026131333_finished_cohort_state` and `20261026131340_finished_cohort_guards`. These correspond to the two local migration files above; apply them individually rather than using a broad migration push against the existing differing history.
+
+Live read-only checks confirmed `{draft,active,finished,archived}`, all three lifecycle triggers, final teacher-receipt support, the finished timetable restriction, and the legacy extension guard. Guard functions are not directly executable by anonymous or signed-in clients. No finished cohort has an inconsistent active flag. Both unauthenticated endpoint probes returned HTTP 401. Security-advisor findings were unchanged from the pre-deployment baseline.
+
+No existing cohort, student account, payment or teaching record was changed for the live verification. The frontend changes are committed for publication through the normal Git release flow; no live frontend interaction was claimed by these backend checks.
