@@ -46,3 +46,9 @@ No existing cohort, student account, payment or teaching record was changed for 
 - TypeScript, both backend Deno checks, targeted lint (with the existing domain explicit-any exception) and the production build passed.
 
 Deploy `20261026134902_finished_cohort_cleanup.sql`, followed by both backend services with `finished-cleanup.ts`. The new lookup is executable only by the service role; private cleanup functions have no direct client execute permission. The legacy cleanup trigger is privileged only to clean the cohort whose status changed and checks active admin access for direct client updates. Existing records are not bulk-deleted by the migration.
+
+### Cleanup deployment
+
+Deployed to the shared Aura University backend on **27 October 2026**. Hosted migration `20261026161726_finished_cohort_cleanup` corresponds to local `20261026134902_finished_cohort_cleanup.sql`. `course-platform` version **32** (13 files) and `course-maintenance` version **18** (10 files) are ACTIVE; all deployed files match commit `2ffb36c` byte for byte, with existing authentication settings preserved.
+
+Live read-only checks verified the commit cleanup hook, legacy trigger, working empty protection lookup and denied direct client execution of cleanup/lookup functions. Both unauthenticated service probes returned HTTP 401. Security-advisor findings were unchanged. No existing finished cohorts were bulk-cleaned by the deployment; future admin finish actions, including reapplying Finished, perform the reviewed cleanup. Frontend review behavior was verified with intercepted desktop/mobile browser tests; live frontend interactions were not exercised.
