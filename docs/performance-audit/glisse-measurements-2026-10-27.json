@@ -1,0 +1,40 @@
+{
+  "date": "2026-10-27",
+  "auraSource": "55f783e",
+  "glisseVersion": "0.4.3",
+  "glisseSource": "61c1f6c63b3c3b165fb4cc7c1ae4ba87be47b1eb",
+  "npmIntegrity": "sha512-m0G5BQ7nPZD17WDW/OfFy9nr6Ub0Lw3brbgE1Y5Exv0Ew2Qk9q1mmqTwbYlykZVyFNxrTBr+mwji9VOHCc+uEg==",
+  "tools": { "node": "25.9.0", "react": "19.2.5", "esbuild": "0.25.12" },
+  "method": {
+    "bundle": "esbuild bundle=true, minify=true, format=esm, platform=browser, write=false; import selected exports from the published dist/index.js and retain them with console.log",
+    "external": ["react", "react-dom", "react/jsx-runtime"],
+    "css": "Complete automatic Glisse stylesheet injection included in JS",
+    "compression": "Node zlib.gzipSync defaults, independently per bundle",
+    "ssr": "ReactDOMServer.renderToString of each export with representative required props; browser globals absent",
+    "contrast": "WCAG sRGB relative luminance and (L1 + 0.05)/(L2 + 0.05), white foreground on opaque default CSS fill; rounded for display only"
+  },
+  "rawEsm": { "bytes": 69510, "gzipBytes": 17964 },
+  "bundles": {
+    "Glass": { "minifiedBytes": 24244, "gzipBytes": 7804 },
+    "Button": { "minifiedBytes": 27476, "gzipBytes": 9121 },
+    "Switch": { "minifiedBytes": 17239, "gzipBytes": 5031 },
+    "allEightExports": { "minifiedBytes": 43967, "gzipBytes": 14306 }
+  },
+  "serverRender": {
+    "Button": { "passes": true, "htmlBytes": 66 },
+    "Glass": { "passes": true, "htmlBytes": 35 },
+    "Input": { "passes": true, "htmlBytes": 72 },
+    "SearchField": { "passes": true, "htmlBytes": 348 },
+    "Slider": { "passes": true, "htmlBytes": 317 },
+    "Switch": { "passes": true, "htmlBytes": 248 },
+    "Menu": { "passes": true, "htmlBytes": 354 },
+    "TabBar": { "passes": true, "htmlBytes": 589 }
+  },
+  "filledButtonContrastAgainstWhite": {
+    "#0088ff": 3.52,
+    "#0091ff": 3.23,
+    "#ff383c": 3.57,
+    "#ff4245": 3.43
+  },
+  "limitations": "Isolated package checks, not integrated Aura bundle deltas, hydration tests, runtime frame-rate measurements, hardware compatibility certification, or battery measurements. Shared component bundles cannot be added together."
+}
