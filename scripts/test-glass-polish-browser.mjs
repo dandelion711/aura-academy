@@ -27,7 +27,11 @@ const output = process.env.AURA_TEST_OUTPUT || "/tmp/aura-glass-polish";
 mkdirSync(output, { recursive: true });
 
 async function prepare(width, mode = "glass") {
-  const context = await browser.newContext({ viewport: { width, height: 900 } });
+  const context = await browser.newContext({
+    viewport: { width, height: 900 },
+    // Keep synthetic request routing independent of the browser worker cache.
+    serviceWorkers: "block",
+  });
   await context.routeWebSocket("**", (socket) => socket.close());
   const fixture = createFixture();
   await context.route(`${backend}/**`, (route) => {

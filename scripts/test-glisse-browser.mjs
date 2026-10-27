@@ -4,15 +4,21 @@ import { createRequire } from "node:module";
 import { backend, createFixture, fixtureHeaders } from "./glisse-browser-fixture.mjs";
 
 const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.AURA_PLAYWRIGHT_PATH || "playwright");
+const { chromium, webkit } = require(process.env.AURA_PLAYWRIGHT_PATH || "playwright");
 const origin = process.env.AURA_TEST_URL || "http://127.0.0.1:4172";
 const output = process.env.AURA_TEST_OUTPUT || "/tmp/aura-glisse-browser";
 mkdirSync(output, { recursive: true });
-const browser = await chromium.launch({ channel: "chrome", headless: true });
+const engine = process.env.AURA_TEST_BROWSER || "chromium";
+const browser =
+  engine === "webkit"
+    ? await webkit.launch()
+    : await chromium.launch({ channel: "chrome", headless: true });
 try {
   for (const width of [1440, 390, 320]) {
     const context = await browser.newContext({
       viewport: { width, height: 900 },
+      // Synthetic backend routing must bypass the worker cache in both engines.
+      serviceWorkers: "block",
       reducedMotion: width === 320 ? "reduce" : "no-preference",
     });
     await context.routeWebSocket("**", (socket) => socket.close());
@@ -74,7 +80,7 @@ try {
           element.getAnimations().map((animation) => animation.finished.catch(() => {})),
         );
       });
-      await page.screenshot({ path: `${output}/notifications-${width}.png` });
+      await page.screenshot({ path: `${output}/${engine}-notifications-${width}.png` });
       await page
         .getByRole("menuitem", { name: "Mark all notifications as read", exact: true })
         .click();
@@ -134,7 +140,10 @@ try {
           ?.textContent?.includes("English B1"),
       );
       assert.match(await performance.textContent(), /English B1/);
-      await page.screenshot({ path: `${output}/performance-${width}.png`, fullPage: true });
+      await page.screenshot({
+        path: `${output}/${engine}-performance-${width}.png`,
+        fullPage: true,
+      });
       await page.goto(`${origin}/portal?view=billing`);
       const billing = page.getByRole("combobox", { name: "Class", exact: true });
       await billing.click();
@@ -157,10 +166,10 @@ try {
       );
       assert.deepEqual(errors, []);
       console.log(
-        `All nine student Glisse controls passed at ${width}px, including keyboard focus and class selection`,
+        `${engine}: all nine student Glisse controls passed at ${width}px, including keyboard focus and class selection`,
       );
     } catch (error) {
-      await page.screenshot({ path: `${output}/failure-${width}.png`, fullPage: true });
+      await page.screenshot({ path: `${output}/${engine}-failure-${width}.png`, fullPage: true });
       throw error;
     } finally {
       await context.close();

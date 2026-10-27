@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type MouseEvent, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
 import type { PageEntranceMode } from "./use-page-entrance";
 import { useSpring } from "@react-spring/web";
 import {
@@ -86,6 +86,7 @@ export function useWidgetNavigation(
   active: string,
 ) {
   const [springs, api] = useSpring(() => ({ expansion: 0, travel: 0 }), []);
+  const [widgetView, setWidgetView] = useState<string | null>(null);
   const origin = useRef<Origin | null>(null);
   const pending = useRef<Pending | null>(null);
   const previous = useRef(viewKey);
@@ -126,8 +127,15 @@ export function useWidgetNavigation(
     if (id === "overview" && active !== "overview" && origin.current && main.current) {
       origin.current.animate = pointer.current;
       pending.current = { direction: "close", page: snapshot(main.current) };
+      setWidgetView(null);
       return true;
     }
+    // Sidebar navigation owns a normal page, even when it selects the section
+    // that was just opened from a widget. Release its moving window first.
+    running.current?.dispose();
+    pending.current = null;
+    origin.current = null;
+    setWidgetView(null);
     return false;
   };
 
@@ -147,14 +155,17 @@ export function useWidgetNavigation(
     if (!request || !source || (request.direction === "close" && active !== "overview")) {
       if (active !== source?.view) {
         origin.current = null;
+        setWidgetView(null);
       }
       return;
     }
     const opening = request.direction === "open";
     if (opening) {
       source.view = active;
+      setWidgetView(active);
       window.scrollTo({ top: 0, behavior: "instant" });
     } else {
+      setWidgetView(null);
       window.scrollTo({ top: source.scroll, behavior: "instant" });
     }
     const trigger = findTrigger(root, source.key);
@@ -168,6 +179,8 @@ export function useWidgetNavigation(
     }
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     const spatial = source.animate && !reduced.matches;
+    const transparentCanvas =
+      getComputedStyle(shell).getPropertyValue("--portal-app-canvas").trim() === "transparent";
     const toolbar = shell.querySelector<HTMLElement>(
       ":scope > .portal-frame > :is(.portal-toolbar, .student-chrome)",
     );
@@ -218,6 +231,8 @@ export function useWidgetNavigation(
     scrim.className = "portal-app-depth";
     host.append(scrim);
     const frame = opening ? liveFrame : document.createElement("div");
+    // This local surface follows the window, not the stationary wallpaper host.
+    frame.dataset.portalSurface = "widget";
     const mask = opening ? root.parentElement! : document.createElement("div");
     const page = opening ? root : request.page.element;
     if (!opening) {
@@ -237,6 +252,10 @@ export function useWidgetNavigation(
     }
     const savedFrameStyle = frame.getAttribute("style");
     const savedRootStyle = root.getAttribute("style");
+    // The overview snapshot owns dismissal until it lands. With a transparent
+    // canvas the real overview would otherwise show through it a second time.
+    // Opacity keeps its hit targets available so a click can reverse dismissal.
+    if (!opening && transparentCanvas) root.style.opacity = "0";
     // Fixing the live window must not collapse the document and remove its scrollbar.
     // Follow late content sizing outside the animation's per-frame paint function.
     const footprint = opening ? document.createElement("div") : null;
@@ -315,7 +334,7 @@ export function useWidgetNavigation(
         tile.style.opacity = String(1 - smooth(0.06, 0.24, p));
         page.style.opacity = String(smooth(0.22, 0.46, p));
         backdrop.style.transform = `translate3d(0, 0, 0) scale(${mix(1, 0.975, p)})`;
-        scrim.style.opacity = String(0.12 * p);
+        scrim.style.opacity = String(transparentCanvas ? 0 : 0.12 * p);
         elevation.style.opacity = String(smooth(0, 0.12, p) * (1 - smooth(0.82, 1, p)));
         contactShadow.style.opacity = String(1 - smooth(0, 0.12, p));
         contactShadow.style.transform = `translate3d(${geometry.x}px, ${geometry.y}px, 0) scale(${(geometry.sx * viewport.width) / bounds.width}, ${(geometry.sy * viewport.height) / bounds.height})`;
@@ -328,6 +347,9 @@ export function useWidgetNavigation(
         elevation.style.opacity = "0";
         contactShadow.style.opacity = "0";
       }
+      // Fade only the overview content; the wallpaper never enters a moving
+      // layer or gets covered by a temporary canvas at the final handoff.
+      backdrop.style.opacity = String(transparentCanvas ? 1 - smooth(0.06, 0.22, p) : 1);
     };
     const dispose = (stop = true) => {
       if (disposed) return;
@@ -343,6 +365,8 @@ export function useWidgetNavigation(
       if (opening) {
         if (savedFrameStyle === null) frame.removeAttribute("style");
         else frame.setAttribute("style", savedFrameStyle);
+      }
+      if (opening || transparentCanvas) {
         if (savedRootStyle === null) root.removeAttribute("style");
         else root.setAttribute("style", savedRootStyle);
       }
@@ -437,5 +461,10 @@ export function useWidgetNavigation(
       running.current?.dispose();
     };
   }, [main]);
-  return { onClickCapture, prepareNavigate, entranceMode };
+  return {
+    onClickCapture,
+    prepareNavigate,
+    entranceMode,
+    surface: widgetView === active && active !== "overview" ? "widget" : "page",
+  };
 }

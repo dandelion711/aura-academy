@@ -254,6 +254,68 @@ input:is([type="date"], [type="time"], [type="datetime-local"])::-webkit-date-an
   background: #f3f6fa;
 }
 
+/* A viewport-sized layer preserves the artwork on long pages without mobile
+   background-attachment: fixed. Vite fingerprints both cacheable assets. */
+.learning-workspace.student-workspace {
+  /* The wallpaper stays behind every view, including moving snapshot layers. */
+  --portal-app-canvas: transparent;
+  position: relative;
+  isolation: isolate;
+}
+
+.student-workspace::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: #0756bd url("./assets/portal/student-waves-desktop.avif") center / cover no-repeat;
+}
+
+.student-workspace > .portal-frame {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.student-workspace .portal-toolbar {
+  flex-shrink: 0;
+}
+
+.student-workspace .portal-app-frame {
+  flex: 1;
+}
+
+/* Only Overview widget launches use a white workflow. Sidebar pages continue
+   to show the wallpaper; the snapshot host always stays outside this surface. */
+.student-workspace :is(.portal-app-frame, .portal-app-window)[data-portal-surface="widget"] {
+  --portal-app-canvas: #fff;
+  background: #fff;
+}
+
+/* Text crosses both bright cyan and deep blue portions of the wallpaper. */
+.student-workspace .portal-page-heading {
+  padding: 16px 20px;
+  border-radius: 22px;
+  background: rgb(250 252 254 / 94%);
+}
+
+@media (max-width: 1023px) {
+  .student-workspace::before {
+    background-image: url("./assets/portal/student-waves-mobile.avif");
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .learning-workspace.student-workspace {
+    --portal-app-canvas: #f3f6fa;
+  }
+
+  .student-workspace::before {
+    display: none;
+  }
+}
+
 /* Safari fills browser-adjacent and overscroll areas from the document canvas. */
 html:has(.learning-workspace),
 body:has(.learning-workspace) {

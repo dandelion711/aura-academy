@@ -33,7 +33,6 @@ const settled = async (page) => {
 const click = async (page, selector) => {
   const button = page.locator(selector).first();
   await button.scrollIntoViewIfNeeded();
-  const bounds = await button.boundingBox();
   await page.evaluate(() =>
     window.addEventListener(
       "click",
@@ -43,7 +42,8 @@ const click = async (page, selector) => {
       { once: true, capture: true },
     ),
   );
-  await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  // Wait for any layout change from scrolling or a motion-preference switch.
+  await button.click();
   return page.evaluate(() => window.__widgetNavigationScroll);
 };
 const back = (page) => click(page, ".portal-overview-back");
@@ -54,7 +54,7 @@ try {
     { width: 390, height: 844 },
     { width: 844, height: 390 },
   ]) {
-    const context = await browser.newContext({ viewport });
+    const context = await browser.newContext({ viewport, serviceWorkers: "block" });
     await context.addInitScript(() => localStorage.setItem("aura-preview-session", "student"));
     const page = await context.newPage();
     const errors = [];
@@ -171,10 +171,10 @@ try {
         .first()
         .evaluate(
           (node) =>
-            getComputedStyle(node).backgroundColor ===
-            getComputedStyle(node.closest(".portal-surface")).backgroundColor,
+            getComputedStyle(node).backgroundColor === "rgb(255, 255, 255)" &&
+            node.closest(".portal-app-frame").dataset.portalSurface === "widget",
         ),
-      "Wide workflow gutters match the canvas instead of exposing the white source card",
+      "Widget workflow gutters keep the same white interior as the moving window",
     );
     await page.waitForFunction(() =>
       window.__widgetEntranceTrace.some(
@@ -213,8 +213,13 @@ try {
     await back(page);
     await page.waitForURL(/view=overview/);
     check(
-      (await page.locator("#portal-content .student-overview-heading h1").innerText()) === greeting,
-      "Returning reads the same greeting immediately without a fallback flash",
+      await page.evaluate(
+        (expected) =>
+          document.querySelector("#portal-content .student-overview-heading h1").textContent ===
+            expected && window.__widgetSnapshotGreeting === expected,
+        greeting,
+      ),
+      "Returning preserves the greeting in the live overview and its visible snapshot",
     );
     check(
       await page.locator('.portal-app-snapshots [data-widget-transition="close"]').count(),
@@ -295,7 +300,10 @@ try {
     await context.close();
   }
   for (const role of ["teacher", "admin"]) {
-    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      serviceWorkers: "block",
+    });
     await context.addInitScript(
       (value) => localStorage.setItem("aura-preview-session", value),
       role,
@@ -316,7 +324,10 @@ try {
     await context.close();
   }
   // Styled native scrollbars exercise macOS with a reserved scrollbar gutter.
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    serviceWorkers: "block",
+  });
   await context.addInitScript(() => localStorage.setItem("aura-preview-session", "student"));
   const page = await context.newPage();
   await page.goto(`${url}/portal`);

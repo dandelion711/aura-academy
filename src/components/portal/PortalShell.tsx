@@ -355,7 +355,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
           </div>
         </header>
 
-        <div className="portal-app-frame">
+        <div className="portal-app-frame" data-portal-surface={widgetNavigation.surface}>
           <div className="portal-app-mask">
             <main
               ref={main}
