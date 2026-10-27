@@ -179,26 +179,28 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
     .sort((a, b) => b.date.localeCompare(a.date));
   return (
     <>
-      <div className="mb-7">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.19em] text-sky-700">
-          {tr("Your account")}
-        </p>
-        <h1 className="mt-2 font-serif text-3xl sm:text-4xl">{tr("Billing & payments")}</h1>
-        <p className="mt-2 text-sm text-slate-500">
-          {tr("Funds in the same currency are shared across all your courses.")}
-        </p>
+      <div className="student-page-heading">
+        <div className="portal-page-heading">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.19em] text-sky-700">
+            {tr("Your account")}
+          </p>
+          <h1 className="mt-2 font-serif text-3xl sm:text-4xl">{tr("Billing & payments")}</h1>
+          <p className="mt-2 text-sm text-slate-500">
+            {tr("Funds in the same currency are shared across all your courses.")}
+          </p>
+        </div>
+        <label className="student-heading-class">
+          <span>{tr("Class")}</span>
+          <GlassClassSelect
+            label={tr("Class")}
+            placeholder={tr("No class accounts")}
+            className="mt-2"
+            value={courseId ?? ""}
+            onValueChange={setSelected}
+            options={state.courses.map((course) => ({ value: course.id, label: course.name }))}
+          />
+        </label>
       </div>
-      <label className="mb-5 block max-w-sm text-sm">
-        {tr("Class")}
-        <GlassClassSelect
-          label={tr("Class")}
-          placeholder={tr("No class accounts")}
-          className="mt-2"
-          value={courseId ?? ""}
-          onValueChange={setSelected}
-          options={state.courses.map((course) => ({ value: course.id, label: course.name }))}
-        />
-      </label>
       {!accounts.length && (
         <div className={card}>{tr("Billing terms have not been configured for this class.")}</div>
       )}

@@ -11,6 +11,7 @@ const browser =
           process.env.AURA_CHROME_PATH ||
           "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
         headless: true,
+        ignoreDefaultArgs: ["--hide-scrollbars"],
       });
 const url = process.env.AURA_TEST_URL || "http://127.0.0.1:8080";
 let checks = 0;
@@ -45,7 +46,7 @@ const click = async (page, selector) => {
   await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
   return page.evaluate(() => window.__widgetNavigationScroll);
 };
-const back = (page) => click(page, "#portal-content > button");
+const back = (page) => click(page, ".portal-overview-back");
 try {
   for (const viewport of [
     { width: 1920, height: 1080 },
@@ -71,8 +72,8 @@ try {
       window.__widgetBackTrace = [];
       let openingSeen = false;
       const sampleBack = () => {
-        const button = document.querySelector("#portal-content > .portal-overview-back");
-        const opening = button?.closest('.portal-app-frame[data-widget-transition="open"]');
+        const button = document.querySelector(".portal-overview-back");
+        const opening = document.querySelector('.portal-app-frame[data-widget-transition="open"]');
         if (button && (opening || openingSeen)) {
           openingSeen = true;
           window.__widgetBackTrace.push({
@@ -84,6 +85,10 @@ try {
         requestAnimationFrame(sampleBack);
       };
       requestAnimationFrame(sampleBack);
+      new MutationObserver(() => {
+        const heading = document.querySelector(".portal-app-backdrop h1");
+        if (heading) window.__widgetSnapshotGreeting = heading.textContent;
+      }).observe(document.querySelector(".portal-surface"), { childList: true, subtree: true });
       const recorded = new Set();
       new MutationObserver((records) => {
         for (const { target } of records) {
@@ -127,11 +132,15 @@ try {
       "Snapshots use unique IDs without breaking SVG references",
     );
     check(
-      await page.locator(".portal-toolbar").evaluate((node) => {
+      await page.locator(".portal-toolbar, .student-chrome").evaluate((node) => {
         const r = node.getBoundingClientRect();
+        const account = node.querySelector('[aria-haspopup="menu"][aria-label]');
+        const target = account?.getBoundingClientRect() ?? r;
         return (
           Math.abs(r.y) < 1 &&
-          node.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+          node.contains(
+            document.elementFromPoint(target.x + target.width / 2, target.y + target.height / 2),
+          )
         );
       }),
       "The toolbar remains stationary and interactive during the transition",
@@ -141,7 +150,7 @@ try {
         await page.locator(".portal-sidebar").evaluate((node) => {
           const r = node.getBoundingClientRect();
           return (
-            r.x === 0 && node.contains(document.elementFromPoint(r.width / 2, innerHeight / 2))
+            r.x >= 0 && node.contains(document.elementFromPoint(r.x + r.width / 2, innerHeight / 2))
           );
         }),
         "The sidebar remains above the moving workflow surface",
@@ -153,7 +162,7 @@ try {
       "Snapshots are inert and hidden from assistive technology",
     );
     check(
-      (await page.locator(".portal-app-backdrop h1").innerText()) === greeting,
+      (await page.evaluate(() => window.__widgetSnapshotGreeting)) === greeting,
       "The overview snapshot keeps its greeting when opening a widget",
     );
     check(
@@ -193,7 +202,7 @@ try {
     );
     await page.keyboard.press("Escape");
     check(
-      await page.locator(".portal-toolbar").isVisible(),
+      await page.locator(".portal-toolbar, .student-chrome").isVisible(),
       "The toolbar stays visible after opening a widget",
     );
     if (viewport.width >= 1024)
@@ -229,7 +238,7 @@ try {
     await click(page, homework);
     await page.waitForURL(/view=assignments/);
     // Reverse while the floating window is still expanding into the workflow.
-    await page.locator("#portal-content > button").dispatchEvent("click", { detail: 1 });
+    await page.locator(".portal-overview-back").dispatchEvent("click", { detail: 1 });
     await page.waitForURL(/view=overview/);
     await click(page, homework);
     await page.waitForURL(/view=assignments/);
@@ -314,7 +323,8 @@ try {
   const homework = '#portal-content [data-widget-open="homework"]';
   await page.locator(homework).waitFor();
   await page.addStyleTag({
-    content: "::-webkit-scrollbar { width: 16px; } ::-webkit-scrollbar-thumb { background: #888; }",
+    content:
+      "html { overflow-y: scroll; scrollbar-gutter: stable; } ::-webkit-scrollbar { width: 16px; } ::-webkit-scrollbar-thumb { background: #888; }",
   });
   await page.waitForTimeout(500);
   check(

@@ -168,7 +168,9 @@ export function useWidgetNavigation(
     }
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     const spatial = source.animate && !reduced.matches;
-    const toolbar = shell.querySelector<HTMLElement>(":scope > .portal-frame > .portal-toolbar");
+    const toolbar = shell.querySelector<HTMLElement>(
+      ":scope > .portal-frame > :is(.portal-toolbar, .student-chrome)",
+    );
     // Match the actual flow box, including any reserved native scrollbar gutter.
     const flowBounds = liveFrame.getBoundingClientRect();
     const left = flowBounds.left;

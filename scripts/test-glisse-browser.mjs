@@ -36,6 +36,7 @@ try {
     try {
       await page.goto(`${origin}/login`);
       const login = page.getByRole("button", { name: "Sign in", exact: true });
+      await page.locator('button[type="submit"].lg-button').waitFor();
       assert.match(await login.getAttribute("class"), /lg-button/);
       await page
         .getByLabel("Email address", { exact: true })

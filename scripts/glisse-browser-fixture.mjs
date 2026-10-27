@@ -171,7 +171,8 @@ export function createFixture() {
 export function fixtureHeaders(count = 0) {
   return {
     "access-control-allow-origin": "*",
-    "access-control-allow-headers": "*",
+    "access-control-allow-headers":
+      "authorization, apikey, content-type, x-client-info, x-supabase-api-version, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
     "access-control-allow-methods": "GET,POST,PATCH,HEAD,OPTIONS",
     "access-control-expose-headers": "content-range",
     "content-range": count ? `0-${count - 1}/${count}` : "*/0",

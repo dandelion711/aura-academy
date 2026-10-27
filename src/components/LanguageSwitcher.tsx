@@ -1,3 +1,4 @@
+import { usePortalAppearance } from "@/hooks/use-portal-appearance";
 import { GlassButton, GlassDropdownContent } from "@/components/ui/portal-glass";
 import { Globe, Check } from "lucide-react";
 import {
@@ -10,7 +11,9 @@ import { useLocale } from "@/i18n/LocaleProvider";
 import { shellMessages } from "@/i18n/shell-messages";
 import { locales, type Locale } from "@/i18n/locales";
 
-export function LanguageSwitcher({ glass = false }: { glass?: boolean }) {
+export function LanguageSwitcher({ glass: requestedGlass = false }: { glass?: boolean }) {
+  const appearance = usePortalAppearance();
+  const glass = requestedGlass && appearance === "glass";
   const Content = glass ? GlassDropdownContent : DropdownMenuContent;
   const { locale, setLocale } = useLocale();
 

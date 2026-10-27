@@ -1,3 +1,4 @@
+import { usePortalAppearance } from "@/hooks/use-portal-appearance";
 import { GlassClassSelect } from "@/components/ui/portal-glass";
 import { previewData } from "@/lib/student-portal-preview";
 import { studentNav } from "./student-navigation";
@@ -83,8 +84,18 @@ function attendanceTone(row: Pick<LessonAttendanceRecord, "lessonStatus" | "stat
   return row.status ? statusStyle[row.status] : "bg-sky-50 text-sky-700";
 }
 
-function Header({ eyebrow, title, body }: { eyebrow: string; title: string; body?: string }) {
-  return (
+function Header({
+  eyebrow,
+  title,
+  body,
+  actions,
+}: {
+  eyebrow: string;
+  title: string;
+  body?: string;
+  actions?: ReactNode;
+}) {
+  const heading = (
     <div data-motion-enter className="portal-page-heading mb-7">
       <p className="text-[11px] font-semibold uppercase tracking-[0.19em] text-sky-700">
         {eyebrow}
@@ -94,6 +105,14 @@ function Header({ eyebrow, title, body }: { eyebrow: string; title: string; body
       </h1>
       {body && <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">{body}</p>}
     </div>
+  );
+  return actions ? (
+    <div className="student-page-heading">
+      {heading}
+      {actions}
+    </div>
+  ) : (
+    heading
   );
 }
 
@@ -728,6 +747,7 @@ function AttendanceView({ data }: { data: StudentPortalData }) {
 
 function BillingView({ data }: { data: StudentPortalData }) {
   const { tr, intlLocale } = usePortalI18n();
+  const glass = usePortalAppearance() === "glass";
 
   const { location, open } = usePortalLocation();
   const classId = location.cohort ?? data.billings[0]?.classId ?? "unassigned";
@@ -737,30 +757,34 @@ function BillingView({ data }: { data: StudentPortalData }) {
   const payments = data.payments.filter((payment) => payment.classId === billing?.classId);
   const lessons = data.lessonCoverage.filter((lesson) => lesson.classId === billing?.classId);
   const unassigned = data.payments.filter((payment) => !payment.classId);
+  const classSelector = (
+    <label className={glass ? "student-heading-class" : "mb-5 block max-w-sm space-y-2 text-sm"}>
+      <span>{tr("Class")}</span>
+      <GlassClassSelect
+        label={tr("Class")}
+        value={billing ? (billing.classId ?? "unassigned") : ""}
+        onValueChange={(cohort) => open({ ...location, view: "billing", cohort })}
+        options={data.billings.map((account) => ({
+          value: account.classId ?? "unassigned",
+          label:
+            account.className ??
+            data.classes.find((cohort) => cohort.id === account.classId)?.name ??
+            tr("Class"),
+        }))}
+      />
+    </label>
+  );
   return (
     <>
       <Header
+        actions={glass ? classSelector : undefined}
         eyebrow={tr("Account")}
         title={tr("Billing & payments")}
         body={tr(
           "Funds in the same currency are shared across all your courses. Prices and coverage remain specific to each class.",
         )}
       />
-      <label className="mb-5 block max-w-sm space-y-2 text-sm">
-        {tr("Class")}
-        <GlassClassSelect
-          label={tr("Class")}
-          value={billing ? (billing.classId ?? "unassigned") : ""}
-          onValueChange={(cohort) => open({ ...location, view: "billing", cohort })}
-          options={data.billings.map((account) => ({
-            value: account.classId ?? "unassigned",
-            label:
-              account.className ??
-              data.classes.find((cohort) => cohort.id === account.classId)?.name ??
-              tr("Class"),
-          }))}
-        />
-      </label>
+      {!glass && classSelector}
       {!!unassigned.length && (
         <div className="mb-5 rounded-xl bg-amber-50 p-4 text-sm">
           <p>{tr("These payments are waiting for your administrator to assign a class:")}</p>
@@ -881,6 +905,7 @@ function StudentCertificateLink({
 
 function PerformanceView({ data, onUpdated }: { data: StudentPortalData; onUpdated: () => void }) {
   const { tr, intlLocale } = usePortalI18n();
+  const glass = usePortalAppearance() === "glass";
 
   const { user, readOnly } = useStudentView();
   const { location, open } = usePortalLocation();
@@ -899,6 +924,18 @@ function PerformanceView({ data, onUpdated }: { data: StudentPortalData; onUpdat
   const unassignedCertificates = data.certificates.filter((certificate) => !certificate.classId);
   const certificates = data.certificates.filter(
     (certificate) => certificate.classId === selected?.id,
+  );
+  const classSelector = (
+    <GlassClassSelect
+      label={tr("Performance class")}
+      value={selected?.id ?? ""}
+      onValueChange={(cohort) => open({ view: "performance", cohort })}
+      className=""
+      options={cohorts.map((cohort) => ({
+        value: cohort.id,
+        label: `${cohort.name} · ${tr(cohort.status)}`,
+      }))}
+    />
   );
   return (
     <>
@@ -921,6 +958,14 @@ function PerformanceView({ data, onUpdated }: { data: StudentPortalData; onUpdat
         }}
       />
       <Header
+        actions={
+          glass && selected ? (
+            <label className="student-heading-class">
+              <span>{tr("Class")}</span>
+              {classSelector}
+            </label>
+          ) : undefined
+        }
         eyebrow={tr("Learning profile")}
         title={tr("Performance & certificates")}
         body={tr("Follow the scores and assessments enabled for each cohort.")}
@@ -931,26 +976,19 @@ function PerformanceView({ data, onUpdated }: { data: StudentPortalData; onUpdat
         </Tile>
       ) : (
         <>
-          <Tile className="mb-5">
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-              <div>
-                <p className="text-sm font-semibold">{tr("Choose a class")}</p>
-                <p className="mt-1 text-xs text-slate-500">
-                  {tr("Scores and reports belong to the selected class.")}
-                </p>
+          {!glass && (
+            <Tile className="mb-5">
+              <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                <div>
+                  <p className="text-sm font-semibold">{tr("Choose a class")}</p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {tr("Scores and reports belong to the selected class.")}
+                  </p>
+                </div>
+                {classSelector}
               </div>
-              <GlassClassSelect
-                label={tr("Performance class")}
-                value={selected.id}
-                onValueChange={(cohort) => open({ view: "performance", cohort })}
-                className="sm:max-w-sm"
-                options={cohorts.map((cohort) => ({
-                  value: cohort.id,
-                  label: `${cohort.name} · ${tr(cohort.status)}`,
-                }))}
-              />
-            </div>
-          </Tile>
+            </Tile>
+          )}
           <div className="grid gap-5 lg:grid-cols-[1fr_.75fr]">
             <Tile>
               <div className="flex items-center justify-between gap-4">

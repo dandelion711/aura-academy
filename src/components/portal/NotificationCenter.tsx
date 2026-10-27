@@ -1,3 +1,4 @@
+import { usePortalAppearance } from "@/hooks/use-portal-appearance";
 import { GlassButton, GlassDropdownContent } from "@/components/ui/portal-glass";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { NotificationOperations } from "./MonthlyEvaluations";
@@ -61,7 +62,9 @@ function NotificationItem({ item, onOpen }: { item: PortalNotification; onOpen: 
   );
 }
 
-export function NotificationBell({ glass = false }: { glass?: boolean }) {
+export function NotificationBell({ glass: requestedGlass = false }: { glass?: boolean }) {
+  const appearance = usePortalAppearance();
+  const glass = requestedGlass && appearance === "glass";
   const Content = glass ? GlassDropdownContent : DropdownMenuContent;
   const { tr, number } = usePortalI18n();
 
@@ -169,7 +172,9 @@ export function NotificationBell({ glass = false }: { glass?: boolean }) {
   );
 }
 
-export function NotificationInbox({ glass = false }: { glass?: boolean }) {
+export function NotificationInbox({ glass: requestedGlass = false }: { glass?: boolean }) {
+  const appearance = usePortalAppearance();
+  const glass = requestedGlass && appearance === "glass";
   const { tr, count } = usePortalI18n();
 
   const { refreshVersion, markRead, unread } = useNotifications();
