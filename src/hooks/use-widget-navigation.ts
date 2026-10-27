@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type MouseEvent, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
 import type { PageEntranceMode } from "./use-page-entrance";
 import { useSpring } from "@react-spring/web";
 import {
@@ -86,6 +86,7 @@ export function useWidgetNavigation(
   active: string,
 ) {
   const [springs, api] = useSpring(() => ({ expansion: 0, travel: 0 }), []);
+  const [widgetView, setWidgetView] = useState<string | null>(null);
   const origin = useRef<Origin | null>(null);
   const pending = useRef<Pending | null>(null);
   const previous = useRef(viewKey);
@@ -126,8 +127,15 @@ export function useWidgetNavigation(
     if (id === "overview" && active !== "overview" && origin.current && main.current) {
       origin.current.animate = pointer.current;
       pending.current = { direction: "close", page: snapshot(main.current) };
+      setWidgetView(null);
       return true;
     }
+    // Sidebar navigation owns a normal page, even when it selects the section
+    // that was just opened from a widget. Release its moving window first.
+    running.current?.dispose();
+    pending.current = null;
+    origin.current = null;
+    setWidgetView(null);
     return false;
   };
 
@@ -147,14 +155,17 @@ export function useWidgetNavigation(
     if (!request || !source || (request.direction === "close" && active !== "overview")) {
       if (active !== source?.view) {
         origin.current = null;
+        setWidgetView(null);
       }
       return;
     }
     const opening = request.direction === "open";
     if (opening) {
       source.view = active;
+      setWidgetView(active);
       window.scrollTo({ top: 0, behavior: "instant" });
     } else {
+      setWidgetView(null);
       window.scrollTo({ top: source.scroll, behavior: "instant" });
     }
     const trigger = findTrigger(root, source.key);
@@ -218,6 +229,8 @@ export function useWidgetNavigation(
     scrim.className = "portal-app-depth";
     host.append(scrim);
     const frame = opening ? liveFrame : document.createElement("div");
+    // This local surface follows the window, not the stationary wallpaper host.
+    frame.dataset.portalSurface = "widget";
     const mask = opening ? root.parentElement! : document.createElement("div");
     const page = opening ? root : request.page.element;
     if (!opening) {
@@ -445,5 +458,10 @@ export function useWidgetNavigation(
       running.current?.dispose();
     };
   }, [main]);
-  return { onClickCapture, prepareNavigate, entranceMode };
+  return {
+    onClickCapture,
+    prepareNavigate,
+    entranceMode,
+    surface: widgetView === active && active !== "overview" ? "widget" : "page",
+  };
 }

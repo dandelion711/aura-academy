@@ -22,6 +22,30 @@ const widget = '#portal-content [data-widget-open="homework"]';
 const back = "#portal-content > .portal-overview-back";
 const settled = (page) =>
   page.waitForFunction(() => !document.querySelector(".portal-app-snapshots"));
+const sidebar = async (page, label) => {
+  const mobile = await page.evaluate(() => innerWidth < 1024);
+  if (mobile) {
+    await page.click('button[aria-label="Portal navigation"]');
+    await page.waitForSelector('[role="dialog"] nav', { visible: true });
+    await page.$eval('[role="dialog"]', async (node) => {
+      await Promise.all(
+        node
+          .getAnimations({ subtree: true })
+          .map((animation) => animation.finished.catch(() => {})),
+      );
+    });
+  }
+  const button = await page.evaluateHandle(
+    (selector, name) =>
+      [...document.querySelectorAll(selector)].find((node) => node.textContent.trim() === name),
+    mobile ? '[role="dialog"] nav button' : ".portal-sidebar nav button",
+    label,
+  );
+  await button.asElement().scrollIntoView();
+  await button.asElement().click();
+  if (mobile) await page.waitForSelector('[role="dialog"] nav', { hidden: true });
+  await settled(page);
+};
 const trace = (page) =>
   page.evaluate(() => {
     window.wallpaperTrace = [];
@@ -71,8 +95,12 @@ const verify = async (page, direction) => {
   );
   assert.ok(frames.every((frame) => frame.wallpaperBounds.every((edge) => edge === "0px")));
   assert.ok(
-    moving.every((frame) => frame.canvases.every((color) => color === "rgba(0, 0, 0, 0)")),
-    "No temporary canvas covers the wallpaper",
+    moving.every((frame) =>
+      frame.canvases.every(
+        (color, index) => color === (index < 2 ? "rgba(0, 0, 0, 0)" : "rgb(255, 255, 255)"),
+      ),
+    ),
+    "The host reveals wallpaper while the moving widget keeps a white interior",
   );
   assert.ok(
     moving.every((frame) => frame.scrim === 0),
@@ -100,11 +128,16 @@ const verify = async (page, direction) => {
   }
   assert.equal(await page.$eval("#portal-content", (node) => node.style.cssText), "");
   assert.equal(
+    await page.$eval(".portal-app-frame", (node) => getComputedStyle(node).backgroundColor),
+    direction === "open" ? "rgb(255, 255, 255)" : "rgba(0, 0, 0, 0)",
+    "The settled page keeps the correct surface after the moving window is released",
+  );
+  assert.equal(
     await page.$eval("#portal-content", (node) => getComputedStyle(node).visibility),
     "visible",
   );
   console.log(
-    `  ${direction}: ${moving.length} frames; stationary wallpaper, transparent canvases, clean handoff`,
+    `  ${direction}: ${moving.length} frames; stationary wallpaper, white widget interior, clean handoff`,
   );
 };
 
@@ -155,6 +188,34 @@ try {
     await settled(page);
     await verify(page, "close");
     assert.equal(await page.$eval(widget, (node) => node === document.activeElement), true);
+
+    // The same section uses wallpaper when selected from navigation, including
+    // selecting its already-active sidebar item while the widget is opening.
+    await page.click(widget);
+    await page.waitForSelector('[data-widget-transition="open"]');
+    const wallpaper = await page.$eval(
+      ".student-workspace",
+      (node) => getComputedStyle(node, "::before").backgroundImage,
+    );
+    for (const label of ["Homework", "Attendance", "Overview"]) {
+      await sidebar(page, label);
+      assert.equal(
+        await page.$eval(".portal-app-frame", (node) => node.dataset.portalSurface),
+        "page",
+      );
+      assert.equal(
+        await page.$eval(".portal-app-frame", (node) => getComputedStyle(node).backgroundColor),
+        "rgba(0, 0, 0, 0)",
+      );
+      assert.equal(
+        await page.$eval(
+          ".student-workspace",
+          (node) => getComputedStyle(node, "::before").backgroundImage,
+        ),
+        wallpaper,
+      );
+    }
+    console.log("  sidebar: same-section and cross-section navigation keep wallpaper");
 
     // Reverse the expanding window, then interrupt dismissal with a viewport change.
     await page.click(widget);

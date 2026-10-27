@@ -272,6 +272,27 @@ input:is([type="date"], [type="time"], [type="datetime-local"])::-webkit-date-an
   background: #0756bd url("./assets/portal/student-waves-desktop.avif") center / cover no-repeat;
 }
 
+.student-workspace > .portal-frame {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.student-workspace .portal-toolbar {
+  flex-shrink: 0;
+}
+
+.student-workspace .portal-app-frame {
+  flex: 1;
+}
+
+/* Only Overview widget launches use a white workflow. Sidebar pages continue
+   to show the wallpaper; the snapshot host always stays outside this surface. */
+.student-workspace :is(.portal-app-frame, .portal-app-window)[data-portal-surface="widget"] {
+  --portal-app-canvas: #fff;
+  background: #fff;
+}
+
 /* Text crosses both bright cyan and deep blue portions of the wallpaper. */
 .student-workspace .portal-page-heading {
   padding: 16px 20px;
