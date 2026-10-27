@@ -28,3 +28,9 @@ Recovery is deliberately outside the frontend. See `docs/deprecated-cohort-data.
 ## Release
 
 This replaces the irreversible cleanup from commit `2ffb36c`. Apply `20261026164321_recoverable_finished_cohort_deprecation.sql`, then deploy both backend services with `finished-deprecation.ts`. The migration retains the prior validation helper internally but wraps all its active-table removals in recoverable storage. The upcoming block is enforced before any move. The old permanent-cleanup helper is no longer directly used by a commit.
+
+## Deployed on 27 October 2026
+
+The shared Aura University backend (`vwazzlonsewdakxmqirg`) now runs `course-platform` version **33** (13 files) and `course-maintenance` version **19** (10 files). All deployed source files were retrieved and matched the release from commit `f3dca74`; existing authentication settings were preserved. Hosted migration `20261027040234_recoverable_finished_cohort_deprecation` corresponds to the local recoverable-deprecation migration above.
+
+Live read-only checks confirmed private-table RLS, denial of frontend read/export/recovery access, exclusion of cold data from normal snapshot loading, the preserving commit wrapper and the upcoming-lesson block. Both unauthenticated service probes returned HTTP 401. External security warnings are unchanged; the two additional informational RLS-without-policy findings are the new intentionally default-deny private storage tables. No production cohort was restored or bulk-deprecated during validation. Frontend behavior was checked with intercepted desktop/mobile tests, not live user interactions.
