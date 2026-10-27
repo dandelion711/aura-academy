@@ -1,0 +1,204 @@
+// Synthetic student data only. Inspect every transition frame, not just its endpoints.
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import puppeteer from "puppeteer";
+import {
+  backend,
+  createFixture,
+  fixtureHeaders,
+  session,
+  storageKey,
+} from "./glisse-browser-fixture.mjs";
+
+const origin = process.env.AURA_TEST_URL || "http://127.0.0.1:4173";
+const output = process.env.AURA_TEST_OUTPUT || "/tmp/aura-widget-wallpaper";
+mkdirSync(output, { recursive: true });
+const browser = await puppeteer.launch({
+  executablePath:
+    process.env.AURA_CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  headless: true,
+});
+const widget = '#portal-content [data-widget-open="homework"]';
+const back = "#portal-content > .portal-overview-back";
+const settled = (page) =>
+  page.waitForFunction(() => !document.querySelector(".portal-app-snapshots"));
+const trace = (page) =>
+  page.evaluate(() => {
+    window.wallpaperTrace = [];
+    window.wallpaperTraceRunning = true;
+    const sample = () => {
+      if (!window.wallpaperTraceRunning) return;
+      const shell = document.querySelector(".student-workspace");
+      const host = document.querySelector(".portal-app-snapshots");
+      const backdrop = host?.querySelector(".portal-app-backdrop");
+      const root = document.querySelector("#portal-content");
+      const moving = document.querySelector("[data-widget-transition]");
+      const wallpaper = getComputedStyle(shell, "::before");
+      window.wallpaperTrace.push({
+        direction: moving?.dataset.widgetTransition,
+        wallpaper: wallpaper.backgroundImage,
+        wallpaperPosition: wallpaper.position,
+        wallpaperBounds: [wallpaper.top, wallpaper.right, wallpaper.bottom, wallpaper.left],
+        canvases:
+          host &&
+          [
+            host,
+            backdrop,
+            moving.querySelector(".portal-app-mask"),
+            moving.querySelector("main"),
+          ].map((node) => getComputedStyle(node).backgroundColor),
+        scrim: host && Number(getComputedStyle(host.querySelector(".portal-app-depth")).opacity),
+        overviewOpacity: backdrop && Number(getComputedStyle(backdrop).opacity),
+        spatial: Boolean(moving?.style.transform),
+        contentOpacity: moving && Number(getComputedStyle(moving.querySelector("main")).opacity),
+        liveVisibility: getComputedStyle(root).visibility,
+      });
+      requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
+const verify = async (page, direction) => {
+  const frames = await page.evaluate(() => {
+    window.wallpaperTraceRunning = false;
+    return window.wallpaperTrace;
+  });
+  const moving = frames.filter((frame) => frame.direction === direction);
+  assert.ok(moving.length > 3, `Sample multiple ${direction} frames`);
+  assert.ok(
+    frames.every(
+      (frame) => frame.wallpaper === frames[0].wallpaper && frame.wallpaperPosition === "fixed",
+    ),
+  );
+  assert.ok(frames.every((frame) => frame.wallpaperBounds.every((edge) => edge === "0px")));
+  assert.ok(
+    moving.every((frame) => frame.canvases.every((color) => color === "rgba(0, 0, 0, 0)")),
+    "No temporary canvas covers the wallpaper",
+  );
+  assert.ok(
+    moving.every((frame) => frame.scrim === 0),
+    "Wallpaper brightness stays constant",
+  );
+  assert.ok(
+    moving.some((frame) => frame.overviewOpacity < 0.05),
+    "Overview fades completely before opening handoff",
+  );
+  assert.ok(
+    moving.every(
+      (frame) => !frame.spatial || frame.contentOpacity < 0.01 || frame.overviewOpacity < 0.01,
+    ),
+    "Overview text fades before workflow text appears",
+  );
+  if (direction === "close") {
+    assert.ok(
+      moving.some((frame) => frame.overviewOpacity > 0.95),
+      "Overview is visible before dismissal hands back to the live page",
+    );
+    assert.ok(
+      moving.every((frame) => frame.liveVisibility === "hidden"),
+      "Only one overview is painted during dismissal",
+    );
+  }
+  assert.equal(await page.$eval("#portal-content", (node) => node.style.cssText), "");
+  assert.equal(
+    await page.$eval("#portal-content", (node) => getComputedStyle(node).visibility),
+    "visible",
+  );
+  console.log(
+    `  ${direction}: ${moving.length} frames; stationary wallpaper, transparent canvases, clean handoff`,
+  );
+};
+
+try {
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+  ]) {
+    const context = await browser.createBrowserContext();
+    const page = await context.newPage();
+    const fixture = createFixture();
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewport(viewport);
+    await page.setRequestInterception(true);
+    page.on("request", (request) => {
+      if (!request.url().startsWith(backend)) return request.continue();
+      const response = fixture.respond(
+        request.url(),
+        request.method(),
+        request.postData() ? JSON.parse(request.postData()) : undefined,
+      );
+      return request.respond({
+        status: 200,
+        headers: fixtureHeaders(response.count),
+        body: JSON.stringify(response.body),
+      });
+    });
+    await page.evaluateOnNewDocument(
+      (key, value) => localStorage.setItem(key, JSON.stringify(value)),
+      storageKey,
+      session,
+    );
+    await page.goto(`${origin}/portal`, { waitUntil: "networkidle0" });
+    await page.waitForSelector('.student-workspace .widget-boundary[data-ready="true"]');
+    console.log(`${viewport.width}×${viewport.height}`);
+    await trace(page);
+    await page.click(widget);
+    await page.waitForSelector('[data-widget-transition="open"]');
+    await page.screenshot({ path: `${output}/${viewport.width}-opening.png` });
+    await settled(page);
+    await verify(page, "open");
+    await page.screenshot({ path: `${output}/${viewport.width}-opened.png` });
+    await trace(page);
+    await page.click(back);
+    await page.waitForSelector('[data-widget-transition="close"]');
+    await settled(page);
+    await verify(page, "close");
+    assert.equal(await page.$eval(widget, (node) => node === document.activeElement), true);
+
+    // Reverse the expanding window, then interrupt dismissal with a viewport change.
+    await page.click(widget);
+    await page.waitForSelector('[data-widget-transition="open"]');
+    await page.$eval(back, (node) =>
+      node.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })),
+    );
+    await page.waitForSelector('[data-widget-transition="close"]');
+    await page.setViewport({ ...viewport, width: viewport.width - 2 });
+    await settled(page);
+    assert.equal(await page.$eval("#portal-content", (node) => node.style.cssText), "");
+    await page.setViewport(viewport);
+
+    await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+    await trace(page);
+    await page.click(widget);
+    await page.waitForSelector('[data-widget-transition="open"]');
+    await settled(page);
+    await verify(page, "open");
+    await page.click(back);
+    await settled(page);
+    await page.emulateMediaFeatures([]);
+
+    const cdp = await page.createCDPSession();
+    await cdp.send("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-reduced-transparency", value: "reduce" }],
+    });
+    assert.equal(
+      await page.$eval(".student-workspace", (node) => getComputedStyle(node, "::before").display),
+      "none",
+    );
+    await page.click(widget);
+    await page.waitForSelector('[data-widget-transition="open"]');
+    assert.equal(
+      await page.$eval(".portal-app-snapshots", (node) => getComputedStyle(node).backgroundColor),
+      "rgb(243, 246, 250)",
+    );
+    await settled(page);
+    await page.click(back);
+    await settled(page);
+    assert.equal(await page.$eval("#portal-content", (node) => node.style.cssText), "");
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+} finally {
+  await browser.close();
+}

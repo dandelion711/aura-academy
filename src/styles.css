@@ -257,6 +257,8 @@ input:is([type="date"], [type="time"], [type="datetime-local"])::-webkit-date-an
 /* A viewport-sized layer preserves the artwork on long pages without mobile
    background-attachment: fixed. Vite fingerprints both cacheable assets. */
 .learning-workspace.student-workspace {
+  /* The wallpaper stays behind every view, including moving snapshot layers. */
+  --portal-app-canvas: transparent;
   position: relative;
   isolation: isolate;
 }
@@ -284,6 +286,10 @@ input:is([type="date"], [type="time"], [type="datetime-local"])::-webkit-date-an
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .learning-workspace.student-workspace {
+    --portal-app-canvas: #f3f6fa;
+  }
+
   .student-workspace::before {
     display: none;
   }

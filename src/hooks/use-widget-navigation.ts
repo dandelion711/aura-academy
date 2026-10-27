@@ -168,6 +168,8 @@ export function useWidgetNavigation(
     }
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     const spatial = source.animate && !reduced.matches;
+    const transparentCanvas =
+      getComputedStyle(shell).getPropertyValue("--portal-app-canvas").trim() === "transparent";
     const toolbar = shell.querySelector<HTMLElement>(":scope > .portal-frame > .portal-toolbar");
     // Match the actual flow box, including any reserved native scrollbar gutter.
     const flowBounds = liveFrame.getBoundingClientRect();
@@ -235,6 +237,9 @@ export function useWidgetNavigation(
     }
     const savedFrameStyle = frame.getAttribute("style");
     const savedRootStyle = root.getAttribute("style");
+    // The overview snapshot owns dismissal until it lands. With a transparent
+    // canvas the real overview would otherwise show through it a second time.
+    if (!opening && transparentCanvas) root.style.visibility = "hidden";
     // Fixing the live window must not collapse the document and remove its scrollbar.
     // Follow late content sizing outside the animation's per-frame paint function.
     const footprint = opening ? document.createElement("div") : null;
@@ -313,7 +318,7 @@ export function useWidgetNavigation(
         tile.style.opacity = String(1 - smooth(0.06, 0.24, p));
         page.style.opacity = String(smooth(0.22, 0.46, p));
         backdrop.style.transform = `translate3d(0, 0, 0) scale(${mix(1, 0.975, p)})`;
-        scrim.style.opacity = String(0.12 * p);
+        scrim.style.opacity = String(transparentCanvas ? 0 : 0.12 * p);
         elevation.style.opacity = String(smooth(0, 0.12, p) * (1 - smooth(0.82, 1, p)));
         contactShadow.style.opacity = String(1 - smooth(0, 0.12, p));
         contactShadow.style.transform = `translate3d(${geometry.x}px, ${geometry.y}px, 0) scale(${(geometry.sx * viewport.width) / bounds.width}, ${(geometry.sy * viewport.height) / bounds.height})`;
@@ -326,6 +331,9 @@ export function useWidgetNavigation(
         elevation.style.opacity = "0";
         contactShadow.style.opacity = "0";
       }
+      // Fade only the overview content; the wallpaper never enters a moving
+      // layer or gets covered by a temporary canvas at the final handoff.
+      backdrop.style.opacity = String(transparentCanvas ? 1 - smooth(0.06, 0.22, p) : 1);
     };
     const dispose = (stop = true) => {
       if (disposed) return;
@@ -341,6 +349,8 @@ export function useWidgetNavigation(
       if (opening) {
         if (savedFrameStyle === null) frame.removeAttribute("style");
         else frame.setAttribute("style", savedFrameStyle);
+      }
+      if (opening || transparentCanvas) {
         if (savedRootStyle === null) root.removeAttribute("style");
         else root.setAttribute("style", savedRootStyle);
       }
