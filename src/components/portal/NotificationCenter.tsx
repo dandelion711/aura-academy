@@ -60,7 +60,7 @@ function NotificationItem({ item, onOpen }: { item: PortalNotification; onOpen: 
   );
 }
 
-export function NotificationBell({ glass = false }: { glass?: boolean }) {
+export function NotificationBell() {
   const { tr, number } = usePortalI18n();
 
   const { recent, unread, error, loading, refresh, markRead } = useNotifications();
@@ -76,7 +76,7 @@ export function NotificationBell({ glass = false }: { glass?: boolean }) {
           }
           variant="ghost"
           size="icon"
-          className={`relative rounded-xl bg-white/40 ${glass ? "student-glass-control student-glass-icon" : ""}`}
+          className="relative rounded-xl bg-white/40"
         >
           <Bell className="h-[18px] w-[18px]" />
           {unread > 0 && (
@@ -88,8 +88,7 @@ export function NotificationBell({ glass = false }: { glass?: boolean }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
-        sideOffset={glass ? 10 : 4}
-        className={`notification-menu w-[min(380px,calc(100vw-24px))] rounded-2xl p-2 ${glass ? "student-glass-menu" : ""}`}
+        className="notification-menu w-[min(380px,calc(100vw-24px))] rounded-2xl p-2"
       >
         <DropdownMenuLabel className="flex justify-between">
           {tr("Notifications")}{" "}
@@ -130,10 +129,7 @@ export function NotificationBell({ glass = false }: { glass?: boolean }) {
         </div>
         <DropdownMenuSeparator />
         {unread > 0 && (
-          <DropdownMenuItem
-            className={glass ? "student-glass-menu-action" : undefined}
-            onSelect={() => void markRead()}
-          >
+          <DropdownMenuItem onSelect={() => void markRead()}>
             <CheckCheck className="h-4 w-4" /> {tr("Mark all read")}
           </DropdownMenuItem>
         )}
@@ -145,7 +141,7 @@ export function NotificationBell({ glass = false }: { glass?: boolean }) {
   );
 }
 
-export function NotificationInbox({ glass = false }: { glass?: boolean }) {
+export function NotificationInbox() {
   const { tr, count } = usePortalI18n();
 
   const { refreshVersion, markRead, unread } = useNotifications();
@@ -201,12 +197,7 @@ export function NotificationInbox({ glass = false }: { glass?: boolean }) {
             <p className="text-xs uppercase tracking-widest text-sky-700">{tr("Your inbox")}</p>
             <h1 className="mt-2 font-serif text-3xl">{tr("Notifications")}</h1>
           </div>
-          <Button
-            variant="outline"
-            className={glass ? "student-glass-control student-glass-wrap" : undefined}
-            disabled={!unread}
-            onClick={() => void markRead()}
-          >
+          <Button variant="outline" disabled={!unread} onClick={() => void markRead()}>
             <CheckCheck className="mr-2 h-4 w-4" /> {tr("Mark all read")}
           </Button>
         </div>

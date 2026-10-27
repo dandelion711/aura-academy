@@ -132,7 +132,7 @@ function LoginPage() {
 
           <section className="pwa-login-form-panel relative flex min-w-0 items-center justify-center p-6 sm:p-12 lg:p-12">
             <div className="pwa-login-tools absolute inset-x-6 top-5 z-30 flex items-center justify-between gap-3 sm:inset-x-10 sm:top-7">
-              <LanguageSwitcher glass />
+              <LanguageSwitcher />
             </div>
             <div className="relative z-10 w-full max-w-md pt-28 sm:pt-32 lg:pt-20">
               <Link
@@ -220,7 +220,7 @@ function LoginPage() {
                 <Button
                   disabled={submitting || loading}
                   type="submit"
-                  className="student-glass-control student-glass-primary h-12 w-full"
+                  className="h-12 w-full rounded-xl bg-[#17324b] text-white hover:bg-[#244a69]"
                 >
                   {submitting ? tr("Signing in…") : tr("Sign in")}
                   {!submitting && <ArrowRight className="ml-2 h-4 w-4" />}

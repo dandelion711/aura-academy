@@ -313,7 +313,7 @@ export function StudentLinkPage({ browserDestination = false }: { browserDestina
                 <AuraLogo sizes="96px" alt="Aura" className="w-24" />
               </Link>
               <div className="ml-auto lg:ml-0">
-                <LanguageSwitcher glass />
+                <LanguageSwitcher />
               </div>
             </div>
             <div className="relative z-10 w-full max-w-md pt-28 sm:pt-32 lg:pt-20">
@@ -413,7 +413,7 @@ export function StudentLinkPage({ browserDestination = false }: { browserDestina
                     <Button
                       onClick={() => void continueSignIn()}
                       disabled={busy || loading || canRetryProfile}
-                      className="student-glass-control student-glass-primary student-glass-wrap min-h-12 py-3 text-base"
+                      className="h-auto min-h-12 whitespace-normal rounded-xl bg-[#173c5a] py-3 text-base text-white hover:bg-[#244d6b]"
                     >
                       <span className="min-w-0 [overflow-wrap:anywhere]">
                         {busy
