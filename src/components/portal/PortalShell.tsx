@@ -183,7 +183,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
                     aria-label={tr("Portal navigation")}
                     variant="ghost"
                     size="icon"
-                    className="h-11 w-11 shrink-0 rounded-xl"
+                    className={`h-11 w-11 shrink-0 rounded-xl ${student ? "student-glass-control student-glass-icon" : ""}`}
                   >
                     <Menu className="h-5 w-5" />
                   </Button>
@@ -192,7 +192,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
                   closeLabel={tr("Close")}
                   side="left"
                   overlayClassName="portal-navigation-backdrop"
-                  className="portal-mobile-navigation w-[280px] border-white/60 bg-[#eef4f5]/95 p-6"
+                  className={`portal-mobile-navigation w-[280px] border-white/60 bg-[#eef4f5]/95 p-6 ${student ? "student-glass-navigation" : ""}`}
                 >
                   <SheetHeader className="sr-only">
                     <SheetTitle>{tr("Portal navigation")}</SheetTitle>
@@ -270,13 +270,15 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
                   {tr("Preview data")}
                 </span>
               )}
-              {(user?.role === "student" || user?.role === "teacher") && <LanguageSwitcher />}
-              <NotificationBell />
+              {(user?.role === "student" || user?.role === "teacher") && (
+                <LanguageSwitcher glass={student} />
+              )}
+              <NotificationBell glass={student} />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
                     aria-label={tr("Your account")}
-                    className="portal-account flex min-h-11 items-center gap-2 rounded-xl p-1.5 pr-2 text-left"
+                    className={`portal-account flex min-h-11 items-center gap-2 rounded-xl p-1.5 pr-2 text-left ${student ? "student-glass-control student-glass-account" : ""}`}
                   >
                     <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#17324b] text-[11px] font-semibold text-white">
                       {user?.initials}
@@ -284,18 +286,32 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
                     <ChevronDown className="hidden h-3.5 w-3.5 text-slate-600 sm:block" />
                   </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56 rounded-xl">
-                  <DropdownMenuLabel>
-                    <span className="block text-sm">{user?.name}</span>
-                    <span className="block truncate text-xs font-normal text-muted-foreground">
-                      {user?.email}
+                <DropdownMenuContent
+                  align="end"
+                  sideOffset={student ? 10 : 4}
+                  className={`w-56 rounded-xl ${student ? "student-glass-menu student-glass-account-menu" : ""}`}
+                >
+                  <DropdownMenuLabel className={student ? "student-glass-identity" : undefined}>
+                    {student && (
+                      <span className="student-glass-avatar" aria-hidden="true">
+                        {user?.initials}
+                      </span>
+                    )}
+                    <span className="min-w-0">
+                      <span className="block break-words text-sm">{user?.name}</span>
+                      <span className="block truncate text-xs font-normal text-muted-foreground">
+                        {user?.email}
+                      </span>
                     </span>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onSelect={() => setSettingsOpen(true)} className="gap-2">
                     <Settings2 className="h-4 w-4" /> {tr("Settings")}
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => void signOut()} className="gap-2">
+                  <DropdownMenuItem
+                    onClick={() => void signOut()}
+                    className={`gap-2 ${student ? "student-glass-signout" : ""}`}
+                  >
                     <LogOut className="h-4 w-4" /> {tr("Sign out")}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -316,7 +332,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
                 <button
                   type="button"
                   onClick={() => navigate("overview")}
-                  className="portal-overview-back sticky top-[calc(5.5rem+env(safe-area-inset-top,0px))] z-10 mb-5 inline-flex min-h-11 items-center gap-2 rounded-full border border-white/70 bg-white/95 px-4 py-2 text-xs font-medium text-slate-600 shadow-sm backdrop-blur transition-colors hover:bg-white hover:text-slate-900"
+                  className={`portal-overview-back sticky top-[calc(5.5rem+env(safe-area-inset-top,0px))] z-10 mb-5 inline-flex min-h-11 items-center gap-2 rounded-full border border-white/70 bg-white/95 px-4 py-2 text-xs font-medium text-slate-600 shadow-sm backdrop-blur transition-colors hover:bg-white hover:text-slate-900 ${student ? "student-glass-control student-glass-wrap" : ""}`}
                 >
                   <ArrowLeft className="h-3.5 w-3.5" /> {tr("Back to overview")}
                 </button>
@@ -324,7 +340,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
               <div ref={content}>
                 <div data-motion-content>
                   {active === "notifications" ? (
-                    <NotificationInbox />
+                    <NotificationInbox glass={student} />
                   ) : location.report || location.lesson || location.announcement ? (
                     <PortalRecordDetail />
                   ) : (

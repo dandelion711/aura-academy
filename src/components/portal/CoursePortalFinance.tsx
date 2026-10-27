@@ -1,3 +1,4 @@
+import { StudentClassSelect } from "./StudentClassSelect";
 import {
   tuitionCoverageRecords,
   tuitionCoverageSummary,
@@ -187,21 +188,17 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
           {tr("Funds in the same currency are shared across all your courses.")}
         </p>
       </div>
-      <label className="mb-5 block max-w-sm text-sm">
-        {tr("Class")}
-        <select
-          className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3"
+      <div className="mb-5 block max-w-sm text-sm">
+        <p>{tr("Class")}</p>
+        <StudentClassSelect
+          label={tr("Class")}
+          className="mt-2"
           value={courseId ?? ""}
-          onChange={(e) => setSelected(e.target.value)}
-        >
-          {!state.courses.length && <option value="">{tr("No class accounts")}</option>}
-          {state.courses.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      </label>
+          onValueChange={setSelected}
+          placeholder={tr("No class accounts")}
+          options={state.courses.map((course) => ({ value: course.id, label: course.name }))}
+        />
+      </div>
       {!accounts.length && (
         <div className={card}>{tr("Billing terms have not been configured for this class.")}</div>
       )}

@@ -1,3 +1,4 @@
+import { StudentClassSelect } from "./StudentClassSelect";
 import { previewData } from "@/lib/student-portal-preview";
 import { studentNav } from "./student-navigation";
 import { useStudentView } from "@/hooks/use-student-view";
@@ -743,22 +744,21 @@ function BillingView({ data }: { data: StudentPortalData }) {
           "Funds in the same currency are shared across all your courses. Prices and coverage remain specific to each class.",
         )}
       />
-      <label className="mb-5 block max-w-sm space-y-2 text-sm">
-        {tr("Class")}
-        <select
-          className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3"
+      <div className="mb-5 block max-w-sm space-y-2 text-sm">
+        <p>{tr("Class")}</p>
+        <StudentClassSelect
+          label={tr("Class")}
           value={billing?.classId ?? ""}
-          onChange={(e) => open({ ...location, view: "billing", cohort: e.target.value })}
-        >
-          {data.billings.map((account) => (
-            <option key={account.classId} value={account.classId}>
-              {account.className ??
-                data.classes.find((cohort) => cohort.id === account.classId)?.name ??
-                tr("Class")}
-            </option>
-          ))}
-        </select>
-      </label>
+          onValueChange={(value) => open({ ...location, view: "billing", cohort: value })}
+          options={data.billings.map((account) => ({
+            value: account.classId,
+            label:
+              account.className ??
+              data.classes.find((cohort) => cohort.id === account.classId)?.name ??
+              tr("Class"),
+          }))}
+        />
+      </div>
       {!!unassigned.length && (
         <div className="mb-5 rounded-xl bg-amber-50 p-4 text-sm">
           <p>{tr("These payments are waiting for your administrator to assign a class:")}</p>
@@ -937,18 +937,16 @@ function PerformanceView({ data, onUpdated }: { data: StudentPortalData; onUpdat
                   {tr("Scores and reports belong to the selected class.")}
                 </p>
               </div>
-              <select
-                aria-label={tr("Performance class")}
+              <StudentClassSelect
+                label={tr("Performance class")}
                 value={selected.id}
-                onChange={(event) => open({ view: "performance", cohort: event.target.value })}
-                className="w-full min-w-0 rounded-xl border bg-white p-3 text-sm sm:max-w-sm"
-              >
-                {cohorts.map((cohort) => (
-                  <option key={cohort.id} value={cohort.id}>
-                    {cohort.name} · {tr(cohort.status)}
-                  </option>
-                ))}
-              </select>
+                onValueChange={(value) => open({ view: "performance", cohort: value })}
+                className="w-full sm:max-w-sm"
+                options={cohorts.map((cohort) => ({
+                  value: cohort.id,
+                  label: `${cohort.name} · ${tr(cohort.status)}`,
+                }))}
+              />
             </div>
           </Tile>
           <div className="grid gap-5 lg:grid-cols-[1fr_.75fr]">

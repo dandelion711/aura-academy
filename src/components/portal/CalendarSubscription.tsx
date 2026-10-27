@@ -84,10 +84,7 @@ export function CalendarSubscription() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <button
-          type="button"
-          className={`${button} border border-sky-100 bg-sky-50 text-sky-800 hover:bg-sky-100`}
-        >
+        <button type="button" className={`${button} student-glass-control student-glass-wrap`}>
           <CalendarPlus className="h-4 w-4" aria-hidden="true" />
           {tr("Subscribe to calendar")}
         </button>
