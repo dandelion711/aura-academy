@@ -1,0 +1,170 @@
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { createRequire } from "node:module";
+import { backend, createFixture, fixtureHeaders } from "./glisse-browser-fixture.mjs";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.AURA_PLAYWRIGHT_PATH || "playwright");
+const origin = process.env.AURA_TEST_URL || "http://127.0.0.1:4172";
+const output = process.env.AURA_TEST_OUTPUT || "/tmp/aura-glisse-browser";
+mkdirSync(output, { recursive: true });
+const browser = await chromium.launch({ channel: "chrome", headless: true });
+try {
+  for (const width of [1440, 390, 320]) {
+    const context = await browser.newContext({
+      viewport: { width, height: 900 },
+      reducedMotion: width === 320 ? "reduce" : "no-preference",
+    });
+    await context.routeWebSocket("**", (socket) => socket.close());
+    const fixture = createFixture();
+    await context.route(`${backend}/**`, async (route) => {
+      const request = route.request();
+      const response = fixture.respond(
+        request.url(),
+        request.method(),
+        request.postData() ? request.postDataJSON() : undefined,
+      );
+      return route.fulfill({
+        status: 200,
+        headers: fixtureHeaders(response.count),
+        body: JSON.stringify(response.body),
+      });
+    });
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    try {
+      await page.goto(`${origin}/login`);
+      const login = page.getByRole("button", { name: "Sign in", exact: true });
+      assert.match(await login.getAttribute("class"), /lg-button/);
+      await page
+        .getByLabel("Email address", { exact: true })
+        .fill("glisse-student@example.invalid");
+      await page.getByLabel("Password", { exact: true }).fill("synthetic-password");
+      await login.click();
+      await page.locator(".student-workspace").waitFor();
+      await page.locator(".widget-boundary[data-ready='true']").first().waitFor();
+      assert.equal(
+        await page.locator(".student-workspace .student-sidebar-glass.lg-glass").count(),
+        1,
+      );
+      const language = page.getByRole("button", { name: "Language", exact: true });
+      await language.click();
+      await page.getByRole("menuitem", { name: "Русский" }).click();
+      await page.locator('[role="menu"]').waitFor({ state: "detached" });
+      await page.getByRole("button", { name: "Язык", exact: true }).click();
+      await page.getByRole("menuitem", { name: "English" }).click();
+      await page.locator('[role="menu"]').waitFor({ state: "detached" });
+      await language.focus();
+      await page.keyboard.press("Enter");
+      await page.getByRole("menu").waitFor();
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(
+        () => document.activeElement?.getAttribute("aria-label") === "Language",
+      );
+      await page.getByRole("button", { name: /Open notifications/ }).click();
+      await page.getByRole("menuitem", { name: /Your class update/ }).waitFor();
+      assert.match(
+        await page.getByRole("menu", { name: /Open notifications/ }).getAttribute("class"),
+        /lg-glass/,
+      );
+      await page.getByRole("menu", { name: /Open notifications/ }).evaluate(async (element) => {
+        await Promise.all(
+          element.getAnimations().map((animation) => animation.finished.catch(() => {})),
+        );
+      });
+      await page.screenshot({ path: `${output}/notifications-${width}.png` });
+      await page
+        .getByRole("menuitem", { name: "Mark all notifications as read", exact: true })
+        .click();
+      await page.getByRole("button", { name: "Open notifications", exact: true }).waitFor();
+      assert.ok(fixture.calls.some((call) => call.path === "/rest/v1/rpc/mark_notifications_read"));
+      await page.getByRole("button", { name: "Your account", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
+      await page.getByRole("dialog").waitFor();
+      await page.getByRole("button", { name: "Close", exact: true }).click();
+      if (width < 1024) {
+        await page.getByRole("button", { name: "Portal navigation", exact: true }).click();
+        assert.equal(
+          await page.locator(".student-glass-navigation .student-sidebar-glass.lg-glass").count(),
+          1,
+        );
+        await page
+          .getByRole("dialog")
+          .getByRole("button", { name: "Attendance", exact: true })
+          .click();
+      } else {
+        await page
+          .getByRole("navigation", { name: "Portal navigation" })
+          .getByRole("button", { name: "Attendance", exact: true })
+          .click();
+      }
+      await page.getByRole("button", { name: "Subscribe to calendar", exact: true }).click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Enable live feed", exact: true })
+        .click();
+      await page.getByRole("link", { name: "Subscribe in Apple Calendar", exact: true }).waitFor();
+      await page.getByRole("button", { name: "Close", exact: true }).click();
+      await page.getByRole("button", { name: "Back to overview", exact: true }).click();
+      await page.waitForURL(
+        (url) => !url.searchParams.has("view") || url.searchParams.get("view") === "overview",
+      );
+      await page.goto(`${origin}/portal?view=performance`);
+      const performance = page.getByRole("combobox", { name: "Performance class", exact: true });
+      await performance.click();
+      await page.getByRole("option", { name: /English B2 · Autumn/ }).click();
+      await page.getByRole("listbox").waitFor({ state: "detached" });
+      assert.match(await performance.textContent(), /English B2/);
+      assert.ok(new URL(page.url()).searchParams.has("cohort"));
+      await performance.focus();
+      await page.keyboard.press("ArrowDown");
+      await page.locator('[role="listbox"][data-state="open"]').waitFor();
+      await page.keyboard.press("Home");
+      await page.waitForFunction(
+        () =>
+          document.activeElement?.getAttribute("role") === "option" &&
+          document.activeElement.textContent?.includes("English B1"),
+      );
+      await page.keyboard.press("Enter");
+      await page.waitForFunction(() =>
+        document
+          .querySelector('[aria-label="Performance class"]')
+          ?.textContent?.includes("English B1"),
+      );
+      assert.match(await performance.textContent(), /English B1/);
+      await page.screenshot({ path: `${output}/performance-${width}.png`, fullPage: true });
+      await page.goto(`${origin}/portal?view=billing`);
+      const billing = page.getByRole("combobox", { name: "Class", exact: true });
+      await billing.click();
+      await page.getByRole("option", { name: /English B1 · Second cohort/ }).click();
+      assert.match(await billing.textContent(), /English B1/);
+      await page.goto(`${origin}/portal?view=notifications`);
+      await page
+        .getByRole("button", { name: "Mark all notifications as read", exact: true })
+        .waitFor();
+      assert.equal(
+        await page
+          .getByRole("button", { name: "Mark all notifications as read", exact: true })
+          .isDisabled(),
+        true,
+      );
+      assert.equal(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        true,
+        "No page overflow",
+      );
+      assert.deepEqual(errors, []);
+      console.log(
+        `All nine student Glisse controls passed at ${width}px, including keyboard focus and class selection`,
+      );
+    } catch (error) {
+      await page.screenshot({ path: `${output}/failure-${width}.png`, fullPage: true });
+      throw error;
+    } finally {
+      await context.close();
+    }
+  }
+} finally {
+  await browser.close();
+}

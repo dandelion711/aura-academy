@@ -525,7 +525,8 @@ try {
       assert.equal(await page.getByRole("button", { name: /performance report/ }).count(), 2);
       await page.getByLabel("Show previous versions").uncheck();
       await page.screenshot({ path: `${output}/student-current-desktop.png`, fullPage: true });
-      await page.getByLabel("Performance class").selectOption(id("audit-second"));
+      await page.getByRole("combobox", { name: "Performance class" }).click();
+      await page.getByRole("option", { name: /English B1 · Second cohort/ }).click();
       await page.getByText("10%", { exact: true }).waitFor();
       await page.getByText("Final exam", { exact: true }).waitFor();
       await page.getByText("83%", { exact: true }).waitFor();
@@ -553,7 +554,10 @@ try {
       await page.screenshot({ path: `${output}/student-report-mobile.png`, fullPage: true });
       await page.getByRole("button", { name: "Back", exact: true }).click();
       await page.getByText("10%", { exact: true }).waitFor();
-      assert.equal(await page.getByLabel("Performance class").inputValue(), id("audit-second"));
+      assert.match(
+        await page.getByRole("combobox", { name: "Performance class" }).textContent(),
+        /English B1 · Second cohort/,
+      );
       await page.goto(`${origin}/portal`);
       await page.getByRole("button", { name: /English B2 · Autumn.*97%/ }).waitFor();
       assert.equal(

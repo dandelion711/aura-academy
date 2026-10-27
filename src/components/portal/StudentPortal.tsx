@@ -730,8 +730,10 @@ function BillingView({ data }: { data: StudentPortalData }) {
   const { tr, intlLocale } = usePortalI18n();
 
   const { location, open } = usePortalLocation();
-  const classId = location.cohort ?? data.billings[0]?.classId;
-  const billing = data.billings.find((account) => account.classId === classId) ?? data.billings[0];
+  const classId = location.cohort ?? data.billings[0]?.classId ?? "unassigned";
+  const billing =
+    data.billings.find((account) => (account.classId ?? "unassigned") === classId) ??
+    data.billings[0];
   const payments = data.payments.filter((payment) => payment.classId === billing?.classId);
   const lessons = data.lessonCoverage.filter((lesson) => lesson.classId === billing?.classId);
   const unassigned = data.payments.filter((payment) => !payment.classId);
@@ -748,10 +750,10 @@ function BillingView({ data }: { data: StudentPortalData }) {
         {tr("Class")}
         <GlassClassSelect
           label={tr("Class")}
-          value={billing?.classId ?? ""}
+          value={billing ? (billing.classId ?? "unassigned") : ""}
           onValueChange={(cohort) => open({ ...location, view: "billing", cohort })}
           options={data.billings.map((account) => ({
-            value: account.classId,
+            value: account.classId ?? "unassigned",
             label:
               account.className ??
               data.classes.find((cohort) => cohort.id === account.classId)?.name ??
