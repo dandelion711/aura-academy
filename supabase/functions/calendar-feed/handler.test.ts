@@ -229,11 +229,25 @@ test("iCalendar text is escaped, folded by UTF-8 octets, and uses absolute UTC i
   assert.match(document, /DTSTART:20261020T130000Z/);
   assert.match(document, /DTEND:20261020T140000Z/);
   assert.match(document, /DTSTAMP:20261018T080000Z/);
-  assert.doesNotMatch(document, /METHOD:|ATTENDEE:|ORGANIZER:|VALARM/);
+  assert.doesNotMatch(document, /METHOD:|ATTENDEE:|ORGANIZER:/);
   assert.equal(calendarDocument([event]), calendarDocument([event]));
   const dst = calendarDocument([
     { ...event, starts_at: "2026-11-01T01:30:00-04:00", duration_minutes: 120 },
   ]);
   assert.match(dst, /DTSTART:20261101T053000Z/);
   assert.match(dst, /DTEND:20261101T073000Z/);
+});
+
+test("feeds suggest daily refresh and include a single one-hour display reminder per lesson", () => {
+  const original = calendarDocument([event]);
+  assert.match(original, /REFRESH-INTERVAL;VALUE=DURATION:P1D\r\n/);
+  assert.match(original, /X-PUBLISHED-TTL:P1D\r\n/);
+  assert.equal(original.match(/BEGIN:VALARM/g)?.length, 1);
+  assert.match(original, /BEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER;RELATED=START:-PT1H\r\n/);
+  assert.match(original, /DESCRIPTION:Mathematics · Evening class\r\nEND:VALARM/);
+  const moved = calendarDocument([{ ...event, starts_at: "2026-10-21T15:00:00Z", revision: 1 }]);
+  assert.match(moved, /DTSTART:20261021T150000Z/);
+  assert.match(moved, /TRIGGER;RELATED=START:-PT1H/);
+  assert.equal(moved.match(/UID:.+/)?.[0], original.match(/UID:.+/)?.[0]);
+  assert.doesNotMatch(calendarDocument([]), /VALARM/);
 });

@@ -49,8 +49,8 @@ export function calendarDocument(events: CalendarEvent[]) {
     "CALSCALE:GREGORIAN",
     "NAME:Aura lessons",
     "X-WR-CALNAME:Aura lessons",
-    "REFRESH-INTERVAL;VALUE=DURATION:PT15M",
-    "X-PUBLISHED-TTL:PT15M",
+    "REFRESH-INTERVAL;VALUE=DURATION:P1D",
+    "X-PUBLISHED-TTL:P1D",
   ];
   for (const event of events) {
     if (
@@ -72,6 +72,11 @@ export function calendarDocument(events: CalendarEvent[]) {
       `SUMMARY:${text(`${event.title} · ${event.class_name}`)}`,
       "STATUS:CONFIRMED",
       "TRANSP:OPAQUE",
+      "BEGIN:VALARM",
+      "ACTION:DISPLAY",
+      "TRIGGER;RELATED=START:-PT1H",
+      `DESCRIPTION:${text(`${event.title} · ${event.class_name}`)}`,
+      "END:VALARM",
       "END:VEVENT",
     );
   }
