@@ -1,3 +1,4 @@
+import { GlassButton } from "@/components/ui/portal-glass";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, KeyRound, Loader2, ShieldCheck } from "lucide-react";
@@ -313,7 +314,7 @@ export function StudentLinkPage({ browserDestination = false }: { browserDestina
                 <AuraLogo sizes="96px" alt="Aura" className="w-24" />
               </Link>
               <div className="ml-auto lg:ml-0">
-                <LanguageSwitcher />
+                <LanguageSwitcher glass />
               </div>
             </div>
             <div className="relative z-10 w-full max-w-md pt-28 sm:pt-32 lg:pt-20">
@@ -410,10 +411,11 @@ export function StudentLinkPage({ browserDestination = false }: { browserDestina
               {(!showGuide || canRetryProfile) && (
                 <div className="mt-7 flex flex-col gap-3">
                   {ready && !showGuide && (
-                    <Button
+                    <GlassButton
+                      variant="filled"
                       onClick={() => void continueSignIn()}
                       disabled={busy || loading || canRetryProfile}
-                      className="h-auto min-h-12 whitespace-normal rounded-xl bg-[#173c5a] py-3 text-base text-white hover:bg-[#244d6b]"
+                      className="aura-glass-sign-in"
                     >
                       <span className="min-w-0 [overflow-wrap:anywhere]">
                         {busy
@@ -423,7 +425,7 @@ export function StudentLinkPage({ browserDestination = false }: { browserDestina
                             : tr("Sign in")}
                       </span>
                       <ArrowRight className="h-4 w-4 shrink-0" />
-                    </Button>
+                    </GlassButton>
                   )}
                   {canRetryProfile && (
                     <Button onClick={() => void retryProfile()} className="min-h-12 rounded-xl">

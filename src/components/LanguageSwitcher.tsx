@@ -1,3 +1,4 @@
+import { GlassButton, GlassDropdownContent } from "@/components/ui/portal-glass";
 import { Globe, Check } from "lucide-react";
 import {
   DropdownMenu,
@@ -9,7 +10,8 @@ import { useLocale } from "@/i18n/LocaleProvider";
 import { shellMessages } from "@/i18n/shell-messages";
 import { locales, type Locale } from "@/i18n/locales";
 
-export function LanguageSwitcher() {
+export function LanguageSwitcher({ glass = false }: { glass?: boolean }) {
+  const Content = glass ? GlassDropdownContent : DropdownMenuContent;
   const { locale, setLocale } = useLocale();
 
   const options = Object.entries(locales).map(([value, metadata]) => ({
@@ -19,14 +21,23 @@ export function LanguageSwitcher() {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground transition-colors hover:text-foreground"
-        aria-label={shellMessages.Language[locale]}
-      >
-        <Globe className="h-3.5 w-3.5" />
-        {locale.toUpperCase()}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-[140px]">
+      {glass ? (
+        <DropdownMenuTrigger asChild>
+          <GlassButton className="aura-glass-language" aria-label={shellMessages.Language[locale]}>
+            <Globe aria-hidden="true" className="h-3.5 w-3.5" />
+            {locale.toUpperCase()}
+          </GlassButton>
+        </DropdownMenuTrigger>
+      ) : (
+        <DropdownMenuTrigger
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground transition-colors hover:text-foreground"
+          aria-label={shellMessages.Language[locale]}
+        >
+          <Globe className="h-3.5 w-3.5" />
+          {locale.toUpperCase()}
+        </DropdownMenuTrigger>
+      )}
+      <Content align="end" className="min-w-[140px]">
         {options.map((o) => (
           <DropdownMenuItem
             key={o.value}
@@ -37,7 +48,7 @@ export function LanguageSwitcher() {
             {locale === o.value && <Check className="h-3.5 w-3.5 text-current" />}
           </DropdownMenuItem>
         ))}
-      </DropdownMenuContent>
+      </Content>
     </DropdownMenu>
   );
 }

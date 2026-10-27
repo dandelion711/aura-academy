@@ -1,3 +1,4 @@
+import { GlassButton } from "@/components/ui/portal-glass";
 import { LoginErrorMessage } from "@/components/auth/LoginErrorMessage";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { useLocale } from "@/i18n/LocaleProvider";
@@ -132,7 +133,7 @@ function LoginPage() {
 
           <section className="pwa-login-form-panel relative flex min-w-0 items-center justify-center p-6 sm:p-12 lg:p-12">
             <div className="pwa-login-tools absolute inset-x-6 top-5 z-30 flex items-center justify-between gap-3 sm:inset-x-10 sm:top-7">
-              <LanguageSwitcher />
+              <LanguageSwitcher glass />
             </div>
             <div className="relative z-10 w-full max-w-md pt-28 sm:pt-32 lg:pt-20">
               <Link
@@ -217,14 +218,15 @@ function LoginPage() {
                   </Button>
                 )}
 
-                <Button
+                <GlassButton
+                  variant="filled"
                   disabled={submitting || loading}
                   type="submit"
-                  className="h-12 w-full rounded-xl bg-[#17324b] text-white hover:bg-[#244a69]"
+                  className="aura-glass-sign-in"
                 >
                   {submitting ? tr("Signing in…") : tr("Sign in")}
                   {!submitting && <ArrowRight className="ml-2 h-4 w-4" />}
-                </Button>
+                </GlassButton>
               </form>
 
               <details className="group mt-5 text-center">

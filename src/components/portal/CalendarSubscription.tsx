@@ -1,3 +1,4 @@
+import { GlassButton } from "@/components/ui/portal-glass";
 import { useEffect, useState } from "react";
 import { CalendarPlus, Check, Copy, LoaderCircle } from "lucide-react";
 import { useAuth } from "@/context/AuthProvider";
@@ -84,13 +85,10 @@ export function CalendarSubscription() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <button
-          type="button"
-          className={`${button} border border-sky-100 bg-sky-50 text-sky-800 hover:bg-sky-100`}
-        >
+        <GlassButton type="button">
           <CalendarPlus className="h-4 w-4" aria-hidden="true" />
           {tr("Subscribe to calendar")}
-        </button>
+        </GlassButton>
       </DialogTrigger>
       <DialogContent closeLabel={tr("Close")} className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>

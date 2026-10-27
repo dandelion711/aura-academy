@@ -1,3 +1,4 @@
+import { GlassClassSelect } from "@/components/ui/portal-glass";
 import {
   tuitionCoverageRecords,
   tuitionCoverageSummary,
@@ -189,18 +190,14 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
       </div>
       <label className="mb-5 block max-w-sm text-sm">
         {tr("Class")}
-        <select
-          className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3"
+        <GlassClassSelect
+          label={tr("Class")}
+          placeholder={tr("No class accounts")}
+          className="mt-2"
           value={courseId ?? ""}
-          onChange={(e) => setSelected(e.target.value)}
-        >
-          {!state.courses.length && <option value="">{tr("No class accounts")}</option>}
-          {state.courses.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
+          onValueChange={setSelected}
+          options={state.courses.map((course) => ({ value: course.id, label: course.name }))}
+        />
       </label>
       {!accounts.length && (
         <div className={card}>{tr("Billing terms have not been configured for this class.")}</div>

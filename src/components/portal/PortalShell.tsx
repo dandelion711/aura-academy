@@ -1,3 +1,4 @@
+import { GlassButton, GlassSurface, GlassDropdownContent } from "@/components/ui/portal-glass";
 import { useWidgetNavigation } from "@/hooks/use-widget-navigation";
 import { usePageEntrance } from "@/hooks/use-page-entrance";
 import { useNavigationIndicator } from "@/hooks/use-navigation-indicator";
@@ -41,7 +42,11 @@ function PortalNavigation({
   active,
   onNavigate,
   motionEnabled = false,
-}: Pick<PortalShellProps, "nav" | "active" | "onNavigate"> & { motionEnabled?: boolean }) {
+  glass = false,
+}: Pick<PortalShellProps, "nav" | "active" | "onNavigate"> & {
+  motionEnabled?: boolean;
+  glass?: boolean;
+}) {
   const { tr } = usePortalI18n();
 
   const navigation = useRef<HTMLElement>(null);
@@ -55,9 +60,12 @@ function PortalNavigation({
         motionEnabled ? "portal-navigation relative isolate flex flex-col gap-1" : "space-y-1"
       }
     >
-      {motionEnabled && (
-        <span data-nav-indicator aria-hidden="true" className="portal-nav-indicator" />
-      )}
+      {motionEnabled &&
+        (glass ? (
+          <GlassSurface data-nav-indicator aria-hidden="true" className="portal-nav-indicator" />
+        ) : (
+          <span data-nav-indicator aria-hidden="true" className="portal-nav-indicator" />
+        ))}
       {nav.map((item) => {
         const Icon = item.icon;
         return (
@@ -103,6 +111,9 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
   const { location } = usePortalLocation();
   const content = useRef<HTMLDivElement>(null);
   const student = user?.role === "student";
+  const AccountButton = student ? GlassButton : "button";
+  const AccountContent = student ? GlassDropdownContent : DropdownMenuContent;
+  const BackButton = student ? GlassButton : "button";
   const viewKey = [
     active,
     location.report,
@@ -129,6 +140,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
         {tr("Skip to content")}
       </a>
       <aside className="portal-sidebar fixed inset-y-0 left-0 z-30 hidden w-[248px] px-5 py-6 lg:flex lg:flex-col">
+        {student && <GlassSurface aria-hidden="true" className="student-sidebar-glass" />}
         <Link to="/" className="portal-brand flex items-center px-2 py-1">
           <AuraLogo alt="Aura" className="h-auto w-36" />
         </Link>
@@ -139,7 +151,13 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
           <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-600">
             {tr("Workspace")}
           </p>
-          <PortalNavigation nav={nav} active={active} onNavigate={navigate} motionEnabled />
+          <PortalNavigation
+            nav={nav}
+            active={active}
+            onNavigate={navigate}
+            motionEnabled
+            glass={student}
+          />
         </div>
 
         <div className="portal-sidebar-tools">
@@ -192,8 +210,9 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
                   closeLabel={tr("Close")}
                   side="left"
                   overlayClassName="portal-navigation-backdrop"
-                  className="portal-mobile-navigation w-[280px] border-white/60 bg-[#eef4f5]/95 p-6"
+                  className={`portal-mobile-navigation w-[280px] border-white/60 bg-[#eef4f5]/95 p-6 ${student ? "student-glass-navigation" : ""}`}
                 >
+                  {student && <GlassSurface aria-hidden="true" className="student-sidebar-glass" />}
                   <SheetHeader className="sr-only">
                     <SheetTitle>{tr("Portal navigation")}</SheetTitle>
                   </SheetHeader>
@@ -202,6 +221,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
                   </Link>
                   <PortalNavigation
                     nav={nav}
+                    glass={student}
                     motionEnabled
                     active={active}
                     onNavigate={(id) => {
@@ -270,11 +290,13 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
                   {tr("Preview data")}
                 </span>
               )}
-              {(user?.role === "student" || user?.role === "teacher") && <LanguageSwitcher />}
-              <NotificationBell />
+              {(user?.role === "student" || user?.role === "teacher") && (
+                <LanguageSwitcher glass={student} />
+              )}
+              <NotificationBell glass={student} />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button
+                  <AccountButton
                     aria-label={tr("Your account")}
                     className="portal-account flex min-h-11 items-center gap-2 rounded-xl p-1.5 pr-2 text-left"
                   >
@@ -282,9 +304,9 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
                       {user?.initials}
                     </span>
                     <ChevronDown className="hidden h-3.5 w-3.5 text-slate-600 sm:block" />
-                  </button>
+                  </AccountButton>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56 rounded-xl">
+                <AccountContent align="end" className="w-56 rounded-xl">
                   <DropdownMenuLabel>
                     <span className="block text-sm">{user?.name}</span>
                     <span className="block truncate text-xs font-normal text-muted-foreground">
@@ -298,7 +320,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
                   <DropdownMenuItem onClick={() => void signOut()} className="gap-2">
                     <LogOut className="h-4 w-4" /> {tr("Sign out")}
                   </DropdownMenuItem>
-                </DropdownMenuContent>
+                </AccountContent>
               </DropdownMenu>
             </div>
           </div>
@@ -313,18 +335,22 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
               className="portal-main mx-auto max-w-[1440px] px-4 pb-14 pt-7 sm:px-7 lg:px-10 lg:pt-9"
             >
               {active !== "overview" && !detail && (
-                <button
+                <BackButton
                   type="button"
                   onClick={() => navigate("overview")}
-                  className="portal-overview-back sticky top-[calc(5.5rem+env(safe-area-inset-top,0px))] z-10 mb-5 inline-flex min-h-11 items-center gap-2 rounded-full border border-white/70 bg-white/95 px-4 py-2 text-xs font-medium text-slate-600 shadow-sm backdrop-blur transition-colors hover:bg-white hover:text-slate-900"
+                  className={
+                    student
+                      ? "portal-overview-back"
+                      : "portal-overview-back sticky top-[calc(5.5rem+env(safe-area-inset-top,0px))] z-10 mb-5 inline-flex min-h-11 items-center gap-2 rounded-full border border-white/70 bg-white/95 px-4 py-2 text-xs font-medium text-slate-600 shadow-sm backdrop-blur transition-colors hover:bg-white hover:text-slate-900"
+                  }
                 >
                   <ArrowLeft className="h-3.5 w-3.5" /> {tr("Back to overview")}
-                </button>
+                </BackButton>
               )}
               <div ref={content}>
                 <div data-motion-content>
                   {active === "notifications" ? (
-                    <NotificationInbox />
+                    <NotificationInbox glass={student} />
                   ) : location.report || location.lesson || location.announcement ? (
                     <PortalRecordDetail />
                   ) : (

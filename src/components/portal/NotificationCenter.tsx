@@ -1,3 +1,4 @@
+import { GlassButton, GlassDropdownContent } from "@/components/ui/portal-glass";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { NotificationOperations } from "./MonthlyEvaluations";
 import { BackgroundRefreshNotice } from "./BackgroundRefreshNotice";
@@ -60,7 +61,8 @@ function NotificationItem({ item, onOpen }: { item: PortalNotification; onOpen: 
   );
 }
 
-export function NotificationBell() {
+export function NotificationBell({ glass = false }: { glass?: boolean }) {
+  const Content = glass ? GlassDropdownContent : DropdownMenuContent;
   const { tr, number } = usePortalI18n();
 
   const { recent, unread, error, loading, refresh, markRead } = useNotifications();
@@ -68,25 +70,43 @@ export function NotificationBell() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button
-          aria-label={
-            unread
-              ? tr("Open notifications. Unread: {count}.", { count: number(unread) })
-              : tr("Open notifications")
-          }
-          variant="ghost"
-          size="icon"
-          className="relative rounded-xl bg-white/40"
-        >
-          <Bell className="h-[18px] w-[18px]" />
-          {unread > 0 && (
-            <span className="absolute -right-1 -top-1 rounded-full bg-sky-700 px-1.5 text-[10px] text-white">
-              {unread > 99 ? "99+" : unread}
-            </span>
-          )}
-        </Button>
+        {glass ? (
+          <GlassButton
+            aria-label={
+              unread
+                ? tr("Open notifications. Unread: {count}.", { count: number(unread) })
+                : tr("Open notifications")
+            }
+            className="aura-glass-icon"
+          >
+            <Bell className="h-[18px] w-[18px]" />
+            {unread > 0 && (
+              <span className="absolute -right-1 -top-1 rounded-full bg-sky-700 px-1.5 text-[10px] text-white">
+                {unread > 99 ? "99+" : unread}
+              </span>
+            )}
+          </GlassButton>
+        ) : (
+          <Button
+            aria-label={
+              unread
+                ? tr("Open notifications. Unread: {count}.", { count: number(unread) })
+                : tr("Open notifications")
+            }
+            variant="ghost"
+            size="icon"
+            className="relative rounded-xl bg-white/40"
+          >
+            <Bell className="h-[18px] w-[18px]" />
+            {unread > 0 && (
+              <span className="absolute -right-1 -top-1 rounded-full bg-sky-700 px-1.5 text-[10px] text-white">
+                {unread > 99 ? "99+" : unread}
+              </span>
+            )}
+          </Button>
+        )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent
+      <Content
         align="end"
         className="notification-menu w-[min(380px,calc(100vw-24px))] rounded-2xl p-2"
       >
@@ -129,19 +149,27 @@ export function NotificationBell() {
         </div>
         <DropdownMenuSeparator />
         {unread > 0 && (
-          <DropdownMenuItem onSelect={() => void markRead()}>
-            <CheckCheck className="h-4 w-4" /> {tr("Mark all read")}
+          <DropdownMenuItem onSelect={() => void markRead()} asChild={glass}>
+            {glass ? (
+              <GlassButton className="w-full justify-start">
+                <CheckCheck className="h-4 w-4" /> {tr("Mark all read")}
+              </GlassButton>
+            ) : (
+              <>
+                <CheckCheck className="h-4 w-4" /> {tr("Mark all read")}
+              </>
+            )}
           </DropdownMenuItem>
         )}
         <DropdownMenuItem onSelect={() => setActive("notifications")}>
           {tr("View all notifications")}
         </DropdownMenuItem>
-      </DropdownMenuContent>
+      </Content>
     </DropdownMenu>
   );
 }
 
-export function NotificationInbox() {
+export function NotificationInbox({ glass = false }: { glass?: boolean }) {
   const { tr, count } = usePortalI18n();
 
   const { refreshVersion, markRead, unread } = useNotifications();
@@ -197,9 +225,15 @@ export function NotificationInbox() {
             <p className="text-xs uppercase tracking-widest text-sky-700">{tr("Your inbox")}</p>
             <h1 className="mt-2 font-serif text-3xl">{tr("Notifications")}</h1>
           </div>
-          <Button variant="outline" disabled={!unread} onClick={() => void markRead()}>
-            <CheckCheck className="mr-2 h-4 w-4" /> {tr("Mark all read")}
-          </Button>
+          {glass ? (
+            <GlassButton disabled={!unread} onClick={() => void markRead()}>
+              <CheckCheck className="h-4 w-4" /> {tr("Mark all read")}
+            </GlassButton>
+          ) : (
+            <Button variant="outline" disabled={!unread} onClick={() => void markRead()}>
+              <CheckCheck className="mr-2 h-4 w-4" /> {tr("Mark all read")}
+            </Button>
+          )}
         </div>
         <div className="my-5 flex flex-wrap gap-3">
           <select
