@@ -90,7 +90,11 @@ export function createCalendarFeedHandler(services: CalendarFeedServices) {
       }
       if (request.method !== "POST") return respond({ error: "method_not_allowed" }, 405);
       // Management is only accepted at the function root, never on a feed URL.
-      if (pathname.replace(/\/$/, "") !== base.pathname.replace(/\/$/, ""))
+      // Supabase strips /functions/v1 before forwarding to the Edge runtime;
+      // keep the public path valid for local serving and direct handler tests.
+      const root = base.pathname.replace(/\/$/, "");
+      const roots = [root, root.replace(/^\/functions\/v1(?=\/)/, "")];
+      if (!roots.includes(pathname.replace(/\/$/, "")))
         return respond({ error: "feed_not_found" }, 404);
       const authorization = request.headers.get("Authorization") ?? "";
       const actor = /^Bearer\s+\S+$/i.test(authorization)

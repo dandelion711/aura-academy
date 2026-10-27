@@ -83,7 +83,9 @@ const moved = execute(
 );
 const cancelled = execute(
   moved,
-  [command("session.cancel", { id: movedLesson.id })],
+  // Teacher cancellation now requires a replacement, which this student's
+  // bounded enrollment cannot cover. Test removal through the admin outcome.
+  [command("session.outcome", { id: movedLesson.id, status: "cancelled" })],
   actor,
   now,
   moved.revision,

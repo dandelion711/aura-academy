@@ -86,6 +86,24 @@ test("a student's feed is persistent, scoped to verified Auth, and fetchable aft
   assert.equal((await f.handler(new Request(url, { method: "HEAD" }))).status, 200);
 });
 
+test("management accepts Supabase gateway paths while still rejecting subpaths", async () => {
+  const f = fixture();
+  const runtimeRoot = "https://edge-runtime.invalid/calendar-feed";
+  const request = (path: string) =>
+    new Request(path, {
+      method: "POST",
+      headers: { Authorization: "Bearer student" },
+      body: JSON.stringify({ action: "status" }),
+    });
+  assert.equal((await f.handler(request(runtimeRoot))).status, 200);
+  assert.equal((await f.handler(request(runtimeRoot + "/"))).status, 200);
+  assert.equal((await f.handler(request(runtimeRoot + "/unrelated"))).status, 404);
+  assert.equal(
+    (await f.handler(request("https://edge-runtime.invalid/another-function"))).status,
+    404,
+  );
+});
+
 test("tampered and malformed credentials fail before reading student data", async () => {
   const f = fixture();
   const url = await f.enable();
