@@ -145,11 +145,11 @@ update private.course_platform_revision set closed_through='${initial.sessions[2
 select throws_ok('select public.course_platform_commit(''${admin}'',1,${json(finished).replaceAll("'", "''")})','P0001','Lesson history changed. Review the finished cohort cleanup again','Closed-period charges cannot be pruned');
 rollback to financial_race;
 select is(public.course_platform_commit('${admin}',1,${json(finished)}),2::bigint,'Finished snapshot persists');
-select is((select count(*)::integer from private.course_platform_records where kind='sessions'),${finished.sessions.length},'Unused private source sessions are erased');
+select is((select count(*)::integer from private.course_platform_records where kind='sessions'),${finished.sessions.length},'Deprecated sessions are excluded from active source storage');
 select is((select count(*)::integer from private.course_platform_records where kind='earnings'),${finished.earnings.length},'Unused payroll forecasts are removed without dangling references');
 select ok(not has_function_privilege('authenticated','public.course_finish_protected_lessons(text[])','execute'),'Protected-history lookup is restricted to the backend');
 select ok(not exists(select 1 from private.course_platform_records r where r.kind='obligations' and exists(select 1 from jsonb_array_elements_text(r.data->'sessionIds') as links(session_id) where not exists(select 1 from private.course_platform_records l where l.kind='sessions' and l.id=links.session_id))),'Remaining charges have no dangling lesson links');
-select is((select count(*)::integer from public.lessons where class_id=private.course_platform_uuid('finished-db')),${finished.sessions.length},'Relational placeholders are deleted together with source records');
+select is((select count(*)::integer from public.lessons where class_id=private.course_platform_uuid('finished-db')),${finished.sessions.length},'Deprecated relational rows are excluded from active tables');
 set constraints check_finished_cohort_lessons immediate;
 select is((select status::text from public.classes where course_platform_id='finished-db'),'finished','Relational cohort carries finished status');
 select ok(not (select is_active from public.classes where course_platform_id='finished-db'),'Finished cohort is inactive in legacy active queries');
@@ -157,8 +157,42 @@ select is((select data->>'status' from private.course_platform_records where kin
 select is((select count(*)::integer from public.lessons where class_id=private.course_platform_uuid('finished-db')),${finished.sessions.length},'Lesson history survives finishing');
 select is((select count(*)::integer from public.lesson_homework where student_id='${student}'),${finished.sessions.length},'Homework history survives finishing');
 select is((select data->>'amount' from private.course_platform_records where kind='events' limit 1),'15000','Original receipt survives finishing');
+select is((select count(*)::integer from private.deprecated_cohort_batches where course_ids @> array['finished-db']),1,'Finish saves a private deprecated batch');
+select is((select jsonb_array_length(b.before_engine) from private.deprecated_cohort_batches b where b.course_ids @> array['finished-db']),${initial.courses.length + initial.plans.length + initial.sessions.length + initial.enrollments.length + initial.terms.length + initial.obligations.length + initial.rates.length + initial.earnings.length},'Complete engine context is preserved');
+select is((select count(*)::integer from private.deprecated_cohort_rows r join private.deprecated_cohort_batches b on b.id=r.batch_id where b.course_ids @> array['finished-db'] and r.schema_name='public' and r.table_name='lessons'),${initial.sessions.length - finished.sessions.length},'Every departing lesson has a recoverable copy');
+select is((select count(*)::integer from private.deprecated_cohort_rows r join private.deprecated_cohort_batches b on b.id=r.batch_id where b.course_ids @> array['finished-db'] and r.table_name='lesson_homework'),${initial.sessions.length - finished.sessions.length},'Empty homework rows are preserved too');
+select ok(not public.course_platform_snapshot() ? 'deprecated','Normal snapshots have no deprecated collection');
+select ok(not has_table_privilege('authenticated','private.deprecated_cohort_rows','select'),'Frontend users cannot read deprecated rows');
+select ok(not has_function_privilege('authenticated','public.export_deprecated_cohort_data(uuid,uuid)','execute'),'Frontend cannot export deprecated data');
+select ok(not has_function_privilege('authenticated','public.restore_deprecated_cohort_data(uuid,uuid,bigint,text)','execute'),'Frontend cannot restore deprecated data');
+savepoint recovery_test;
+select is(public.restore_deprecated_cohort_data('${admin}',(select id from private.deprecated_cohort_batches where course_ids @> array['finished-db']),2,'Verify recovery'),3::bigint,'Backend recovery succeeds atomically');
+select is((select count(*)::integer from private.course_platform_records where kind='sessions'),${initial.sessions.length},'Recovery restores all source lesson records');
+select is((select count(*)::integer from public.lessons where class_id=private.course_platform_uuid('finished-db')),${initial.sessions.length},'Recovery restores SQL lessons');
+select is((select count(*)::integer from public.lesson_homework where student_id='${student}'),${initial.sessions.length},'Recovery restores cascaded homework');
+select is((select count(*)::integer from private.course_platform_records where kind='events'),1,'Recovery preserves receipts');
+select is((select status::text from public.classes where course_platform_id='finished-db'),'active','Recovery restores prior cohort lifecycle');
+select is(private.deprecated_engine_context(array['finished-db']),(select before_engine from private.deprecated_cohort_batches where course_ids @> array['finished-db']),'Recovery restores exact source context');
+select is((select state from private.deprecated_cohort_batches where course_ids @> array['finished-db']),'restored','Batch lifecycle records restoration');
+select ok(exists(select 1 from private.course_platform_records where kind='audit' and data->'command'->>'type'='course.restore_deprecated'),'Recovery is audited');
+select throws_ok('select public.restore_deprecated_cohort_data(''${admin}'',(select id from private.deprecated_cohort_batches where course_ids @> array[''finished-db'']),3,''Duplicate recovery'')','P0001','This deprecated data batch has already been restored','Repeated recovery cannot duplicate records');
+
+rollback to recovery_test;
+savepoint recovery_conflict;
+update private.course_platform_records set data=jsonb_set(data,'{name}','"New cohort name"'::jsonb) where kind='courses' and id='finished-db';
+select throws_ok('select public.restore_deprecated_cohort_data(''${admin}'',(select id from private.deprecated_cohort_batches where course_ids @> array[''finished-db'']),2,''Conflict check'')','P0001','The cohort changed after deprecation. Export the preserved data for manual recovery','Recovery refuses to overwrite newer edits');
+select ok(public.export_deprecated_cohort_data('${admin}',(select id from private.deprecated_cohort_batches where course_ids @> array['finished-db'])) ? 'before_engine','Backend export remains available after later edits');
+rollback to recovery_conflict;
+savepoint recovery_collision;
+insert into public.classes(id,name,status,level) values('fc100000-0000-4000-8000-000000000002','Another class','active','B1');
+insert into public.lessons(id,class_id,title,starts_at,duration_minutes) values(private.course_platform_uuid('${initial.sessions[2].id}'),'fc100000-0000-4000-8000-000000000002','New independent record',now()-interval '1 day',60);
+select throws_ok('select public.restore_deprecated_cohort_data(''${admin}'',(select id from private.deprecated_cohort_batches where course_ids @> array[''finished-db'']),2,''Collision check'')','P0001','An active record conflicts with the deprecated data. Export it for manual recovery','Recovery never overwrites a new active record');
+rollback to recovery_collision;
+
+
 select set_config('request.jwt.claim.sub','${student}',true);
 set local role authenticated;
+select throws_ok('select * from private.deprecated_cohort_rows','42501','permission denied for table deprecated_cohort_rows','Deprecated payloads are inaccessible to frontend accounts');
 select is((select count(*)::integer from public.lessons l join public.classes c on c.id=l.class_id where c.course_platform_id='finished-db'),${finished.sessions.length},'Student RLS retains access to finished lesson history');
 select is((select count(*)::integer from public.lesson_homework where student_id='${student}'),${finished.sessions.length},'Student RLS retains finished homework');
 reset role;
@@ -180,10 +214,17 @@ select is((select count(*)::integer from private.course_platform_records where k
 -- Legacy cohorts receive the same status and future-lesson protections.
 insert into public.classes(id,name,status,level) values('fc100000-0000-4000-8000-000000000001','Legacy finalization','active','B1');
 insert into public.lessons(class_id,title,starts_at,duration_minutes) values('fc100000-0000-4000-8000-000000000001','Upcoming legacy lesson',now()+interval '1 day',60);
+select throws_ok('update public.classes set status=''finished'' where id=''fc100000-0000-4000-8000-000000000001''','P0001','Resolve upcoming or ongoing lessons before marking this cohort as finished','Legacy finish restores the block on upcoming lessons');
+update public.lessons set status='cancelled' where class_id='fc100000-0000-4000-8000-000000000001';
 update public.classes set status='finished' where id='fc100000-0000-4000-8000-000000000001';
-select is((select count(*)::integer from public.lessons where class_id='fc100000-0000-4000-8000-000000000001'),0,'Legacy finishing clears unused upcoming lessons automatically');
+select is((select count(*)::integer from public.lessons where class_id='fc100000-0000-4000-8000-000000000001'),0,'Legacy cancelled slots leave active storage');
 update public.classes set status='finished' where id='fc100000-0000-4000-8000-000000000001';
 select ok(not (select is_active from public.classes where id='fc100000-0000-4000-8000-000000000001'),'Legacy finish synchronizes active flag');
+savepoint legacy_recovery;
+select is(public.restore_deprecated_cohort_data('${admin}',(select id from private.deprecated_cohort_batches where legacy_class_id='fc100000-0000-4000-8000-000000000001' order by created_at,id limit 1),6,'Recover legacy data'),7::bigint,'Legacy deprecation is recoverable');
+select is((select count(*)::integer from public.lessons where class_id='fc100000-0000-4000-8000-000000000001'),1,'Legacy cancelled slot is preserved for recovery');
+rollback to legacy_recovery;
+
 select throws_ok('insert into public.lessons(class_id,title,starts_at,duration_minutes) values(''fc100000-0000-4000-8000-000000000001'',''Unexpected teaching'',now()+interval ''1 day'',60)',
 'P0001','Reopen this finished cohort before adding students or scheduling lessons','Legacy finished cohort rejects future lessons');
 select * from finish();

@@ -1,4 +1,4 @@
-import { cleanupFinishedCourse } from "./finished-cleanup.ts";
+import { deprecateFinishedCourseRecords } from "./finished-deprecation.ts";
 import { discountFromPrices } from "../billing.ts";
 import { COHORT_STATUSES, isInactiveCohort, type CohortStatus } from "../cohort-status.ts";
 import { isSupportedCurrency } from "./currencies.ts";
@@ -1609,7 +1609,13 @@ function applyOne(
       );
       c.status = d.status;
       if (d.status === "finished")
-        cleanupFinishedCourse(s, c.id, localTime(now, c.timezone).slice(0, 10), learningRecordIds);
+        deprecateFinishedCourseRecords(
+          s,
+          c.id,
+          localTime(now, c.timezone).slice(0, 10),
+          now,
+          learningRecordIds,
+        );
       break;
     case "course.clone": {
       requireValue(c, "Choose a cohort");
@@ -3038,9 +3044,9 @@ export function preview(
     (l) => JSON.stringify(before.get(l.id)) !== JSON.stringify(l),
   );
   const retainedIds = new Set(next.sessions.map((lesson) => lesson.id));
-  const removedLessons = state.sessions.filter((lesson) => !retainedIds.has(lesson.id));
+  const deprecatedLessons = state.sessions.filter((lesson) => !retainedIds.has(lesson.id));
   return {
-    ...(removedLessons.length ? { removedLessons } : {}),
+    ...(deprecatedLessons.length ? { deprecatedLessons } : {}),
     revision: state.revision,
     at: now,
     next,

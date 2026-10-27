@@ -237,24 +237,30 @@ test("finished cohorts require reopening for enrollment, timetable, or future le
   );
 });
 
-test("finishing deletes unused scheduled and cancelled slots and releases prepaid forecast money", () => {
+test("finishing deprecates unused past scheduled and cancelled slots and releases prepaid forecasts", () => {
   const state = fixture(false);
   state.sessions[1].status = "cancelled";
-  const reviewed = preview(
-    state,
-    [command("course.status", { status: "finished" })],
-    admin,
-    before,
-  );
-  assert.equal(reviewed.removedLessons?.length, 4);
+  const reviewed = preview(state, [command("course.status", { status: "finished" })], admin, after);
+  assert.equal(reviewed.deprecatedLessons?.length, 4);
   assert.equal(reviewed.next.sessions.length, 0);
   assert.equal(reviewed.next.obligations.length, 0);
   assert.equal(reviewed.next.earnings.length, 0);
   assert.deepEqual(reviewed.next.events, state.events);
   assert.equal(balances(reviewed.next, after)[0].credit, 15000);
-  assert.equal(state.sessions.length, 4, "Review never deletes the live input");
+  assert.equal(state.sessions.length, 4, "Review never changes the live input");
   const renewed = run(reviewed.next, "renew", {}, "2027-01-01T00:00:00Z");
   assert.equal(renewed.sessions.length, 0);
+});
+
+test("upcoming unused lessons block finishing before anything leaves the active state", () => {
+  const state = fixture(false);
+  const original = structuredClone(state);
+  for (const at of [before, "2026-09-28T12:30:00Z"])
+    assert.throws(
+      () => run(state, "course.status", { status: "finished" }, at),
+      /upcoming or ongoing/,
+    );
+  assert.deepEqual(state, original);
 });
 
 test("cleanup keeps actual learning, payouts, explicit charges and closed financial periods", () => {
@@ -299,14 +305,14 @@ test("cleanup keeps actual learning, payouts, explicit charges and closed financ
   }
 });
 
-test("external recorded homework is preserved and invalidates a prior deletion preview", () => {
+test("external recorded homework is preserved and invalidates a prior deprecation preview", () => {
   const state = fixture(false);
   const finish = command("course.status", { status: "finished" });
   const initial = preview(state, [finish], admin, after);
   const withHomework = preview(state, [finish], admin, after, new Set([state.sessions[0].id]));
   assert.equal(withHomework.next.sessions.length, 1);
-  assert.equal(withHomework.removedLessons?.length, 3);
-  assert.notDeepEqual(initial.removedLessons, withHomework.removedLessons);
+  assert.equal(withHomework.deprecatedLessons?.length, 3);
+  assert.notDeepEqual(initial.deprecatedLessons, withHomework.deprecatedLessons);
   assert.ok(withHomework.next.obligations.some((o) => o.sessionIds.includes(state.sessions[0].id)));
 });
 

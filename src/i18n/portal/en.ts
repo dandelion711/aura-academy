@@ -516,6 +516,11 @@ const messages = {
     "Finished cohorts leave active lists. Finishing removes unused scheduled and cancelled lessons and their forecasts. Recorded learning, financial history and final payments remain available. Review the cleanup before saving.",
   "Lesson history changed. Review the finished cohort cleanup again":
     "Lesson history changed. Review the finished cohort cleanup again",
+  "Records to deprecate": "Records to deprecate",
+  "Unused past scheduled and cancelled lessons and their forecasts will be preserved as deprecated data. They are excluded from website loading and remain recoverable through the backend. Recorded learning and financial history stays available.":
+    "Unused past scheduled and cancelled lessons and their forecasts will be preserved as deprecated data. They are excluded from website loading and remain recoverable through the backend. Recorded learning and financial history stays available.",
+  "Resolve upcoming or ongoing lessons before finishing. Unused past scheduled and cancelled lessons and their forecasts become deprecated: preserved privately, excluded from website loading and recoverable through the backend. Recorded history and final payments remain available.":
+    "Resolve upcoming or ongoing lessons before finishing. Unused past scheduled and cancelled lessons and their forecasts become deprecated: preserved privately, excluded from website loading and recoverable through the backend. Recorded history and final payments remain available.",
   archived: "archived",
   "Assign a teacher to": "Assign a teacher to",
   "Assign teacher": "Assign teacher",

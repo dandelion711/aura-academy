@@ -335,7 +335,7 @@ try {
             (command) => command.type === "course.status" && command.data.status === "finished",
           )
             ? {
-                removedLessons: state.sessions.filter((lesson) =>
+                deprecatedLessons: state.sessions.filter((lesson) =>
                   body.commands.some(
                     (command) =>
                       command.type === "course.status" &&
@@ -1016,10 +1016,10 @@ try {
     .getByRole("dialog")
     .getByRole("button", { name: "Review combined impact", exact: true })
     .click();
-  const cleanup = page.getByRole("region", { name: "Lessons to remove", exact: true });
+  const cleanup = page.getByRole("region", { name: "Records to deprecate", exact: true });
   await cleanup.waitFor();
   assert.equal(await cleanup.locator("li").count(), 40);
-  await cleanup.getByText(/Reopening does not restore removed past lessons/).waitFor();
+  await cleanup.getByText(/remain recoverable through the backend/).waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   await page.screenshot({ path: `${output}/finished-cleanup-review-mobile.png`, fullPage: true });
   await page.setViewportSize({ width: 1440, height: 1000 });

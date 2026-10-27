@@ -492,16 +492,32 @@ test("staff cohort snapshots expose inactive status without dropping history or 
   }
 });
 
-test("admin finish preview includes deletions and rechecks learning evidence before saving", async () => {
+test("admin finish restores the upcoming block and reviews only recoverable past deprecation", async () => {
   actor = profiles[1];
   const d = draft("finish-edge");
-  const seeded = buildCohortSetupCommands(d, now, A);
+  const seeded = buildCohortSetupCommands(d, now, T);
   state = execute(emptyState(), seeded, { id: A, role: "admin", active: true }, now, 0);
   const finish = command("course.status", d.id, { status: "finished" });
   protectedFinishIds = [];
+  const blocked = await call({ action: "preview", commands: [finish] });
+  assert.equal(blocked.status, 400);
+  assert.match(blocked.data.error, /upcoming or ongoing/);
+  for (const c of state.courses) {
+    c.start = addDays(c.start, -40);
+    c.end = addDays(c.end, -40);
+  }
+  for (const row of [...state.plans, ...state.enrollments, ...state.terms, ...state.rates]) {
+    row.from = addDays(row.from, -40);
+    if (row.until) row.until = addDays(row.until, -40);
+    if (row.anchor) row.anchor = addDays(row.anchor, -40);
+  }
+  for (const lesson of state.sessions) {
+    lesson.date = addDays(lesson.date, -40);
+    lesson.startsAt = new Date(Date.parse(lesson.startsAt) - 40 * 86400000).toISOString();
+  }
   const checked = await call({ action: "preview", commands: [finish] });
   assert.equal(checked.status, 200, JSON.stringify(checked.data));
-  assert.ok(checked.data.removedLessons.length > 0);
+  assert.ok(checked.data.deprecatedLessons.length > 0);
   const previousCommits = commits;
   protectedFinishIds = [state.sessions[0].id];
   const stale = await call({
@@ -510,8 +526,8 @@ test("admin finish preview includes deletions and rechecks learning evidence bef
     token: checked.data.token,
     acknowledgeIssues: true,
   });
-  // Recorded evidence on a future lesson requires resolution; it cannot be erased.
-  assert.ok([400, 409].includes(stale.status));
+  // New learning evidence changes the reviewed deprecation set.
+  assert.equal(stale.status, 409, JSON.stringify(stale.data));
   assert.equal(commits, previousCommits);
   protectedFinishIds = [];
   const result = await allowed([finish]);

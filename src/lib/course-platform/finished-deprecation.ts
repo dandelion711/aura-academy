@@ -1,12 +1,23 @@
 import type { State } from "./domain.ts";
 
-/** Remove unused teaching slots, preserving evidence and explicit financial agreements. */
-export function cleanupFinishedCourse(
+/** Exclude unused slots from the active state; persistence moves them to private cold storage. */
+export function deprecateFinishedCourseRecords(
   state: State,
   courseId: string,
   today: string,
+  now: string,
   learningRecordIds: ReadonlySet<string> = new Set(),
 ) {
+  // Finishing cannot be used to silently clear planned teaching, even if unused.
+  if (
+    state.sessions.some(
+      (lesson) =>
+        lesson.courseId === courseId &&
+        lesson.status !== "cancelled" &&
+        Date.parse(lesson.startsAt) + lesson.minutes * 60000 > Date.parse(now),
+    )
+  )
+    throw new Error("Resolve upcoming or ongoing lessons before marking this cohort as finished");
   const protectedIds = new Set(learningRecordIds);
   for (const obligation of state.obligations) {
     if (obligation.courseId !== courseId) continue;

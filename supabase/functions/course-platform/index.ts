@@ -266,7 +266,7 @@ Deno.serve(async (request) => {
       return response({ error: "Choose existing student and teacher accounts" }, 400);
     const financial = {
       lessons: result.lessons,
-      removedLessons: result.removedLessons ?? [],
+      deprecatedLessons: result.deprecatedLessons ?? [],
       before: result.before,
       after: result.after,
       teacherAfter: result.teacherAfter,

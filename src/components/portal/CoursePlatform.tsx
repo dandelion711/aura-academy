@@ -1603,21 +1603,21 @@ export function CoursePlatform({
                     attendance, student charge, and teacher earning effects below before applying.
                   </div>
                 )}
-                {!!review.removedLessons?.length && (
+                {!!review.deprecatedLessons?.length && (
                   <section
-                    aria-label={tr("Lessons to remove")}
+                    aria-label={tr("Records to deprecate")}
                     className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm"
                   >
                     <h3 className="font-semibold">
-                      {tr("Lessons to remove")} · {review.removedLessons.length}
+                      {tr("Records to deprecate")} · {review.deprecatedLessons.length}
                     </h3>
                     <p className="mt-2">
                       {tr(
-                        "Finishing permanently removes unused scheduled and cancelled lessons and their forecasts. Recorded learning and financial history is kept. Reopening does not restore removed past lessons.",
+                        "Unused past scheduled and cancelled lessons and their forecasts will be preserved as deprecated data. They are excluded from website loading and remain recoverable through the backend. Recorded learning and financial history stays available.",
                       )}
                     </p>
                     <ul className="mt-3 max-h-48 list-disc overflow-auto pl-5">
-                      {review.removedLessons.map((lesson) => (
+                      {review.deprecatedLessons.map((lesson) => (
                         <li key={lesson.id}>
                           {state.courses.find((c) => c.id === lesson.courseId)?.name} ·{" "}
                           {localTime(lesson.startsAt, displayZone)} {displayZone} ·{" "}
