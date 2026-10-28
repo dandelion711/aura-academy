@@ -68,15 +68,23 @@ function PortalPage() {
     return (
       <div className="aura-startup" role="status" aria-live="polite">
         <p>
-          {locale === "ru"
-            ? "Не удалось загрузить учётную запись. Попробуйте ещё раз или войдите другим способом."
-            : "Could not load your account. Try again or sign in another way."}
+          {
+            {
+              en: "Could not load your account. Try again or sign in another way.",
+              ru: "Не удалось загрузить учётную запись. Попробуйте ещё раз или войдите другим способом.",
+              zh: "无法加载您的账号。请重试或使用其他方式登录。",
+            }[locale]
+          }
         </p>
         <Button onClick={() => void retryProfile()} className="mt-4 min-h-11">
-          {locale === "ru" ? "Повторить попытку" : "Try again"}
+          {{ en: "Try again", ru: "Повторить попытку", zh: "重试" }[locale]}
         </Button>
         <Link to="/login" className="mt-3 inline-flex min-h-11 items-center text-sm underline">
-          {locale === "ru" ? "Войти другим способом" : "Sign in another way"}
+          {
+            { en: "Sign in another way", ru: "Войти другим способом", zh: "使用其他方式登录" }[
+              locale
+            ]
+          }
         </Link>
       </div>
     );
