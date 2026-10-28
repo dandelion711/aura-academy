@@ -4,6 +4,7 @@ import { usePortalI18n } from "@/i18n/PortalI18n";
 import type { HomeworkRecord } from "@/lib/portal-workflows";
 import { studentHomeworkSummary } from "@/lib/student-overview";
 import { WidgetBoundary, type WidgetStatus } from "./WidgetBoundary";
+import { OverviewWidgetMaterial } from "./OverviewWidgetMaterial";
 import "./student-homework-widget.css";
 
 export function StudentHomeworkWidget({
@@ -22,8 +23,9 @@ export function StudentHomeworkWidget({
     <WidgetBoundary
       {...status}
       label="Homework"
-      className={`portal-card portal-homework-widget rounded-[22px] p-5 text-left sm:p-6 ${status.ready ? `portal-card-hover cursor-pointer homework-${summary.tone}` : ""}`}
+      className={`portal-card portal-overview-widget portal-homework-widget rounded-[22px] p-5 text-left sm:p-6 ${status.ready ? `portal-card-hover cursor-pointer homework-${summary.tone}` : ""}`}
     >
+      <OverviewWidgetMaterial />
       <button
         data-widget-open="homework"
         type="button"

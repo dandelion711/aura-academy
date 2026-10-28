@@ -1,3 +1,119 @@
+/* One material behind each overview launcher; content and hit regions stay native. */
+.student-glass-workspace .student-overview-grid > .portal-overview-widget {
+  border: 1px solid rgb(255 255 255 / 64%);
+  border-radius: 28px;
+  background: transparent;
+  box-shadow:
+    0 8px 28px -12px rgb(0 27 69 / 28%),
+    inset 0 1px 0 rgb(255 255 255 / 70%);
+}
+
+.student-glass-workspace .overview-widget-material {
+  --lg-glass: rgb(246 251 255 / 84%);
+  --lg-blur: 24px;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.student-glass-workspace .portal-overview-widget > .widget-content {
+  border-radius: inherit;
+}
+
+.student-glass-workspace .portal-overview-widget:has(> .widget-content > button:focus-visible) {
+  outline: 2px solid #fff;
+  outline-offset: 4px;
+}
+
+.student-glass-workspace
+  .student-overview-grid
+  > .portal-homework-widget:is(.homework-yellow, .homework-red) {
+  border-color: var(--homework-edge);
+}
+
+.student-glass-workspace .portal-next-lesson .overview-widget-material {
+  --lg-glass: rgb(13 43 73 / 80%);
+  --lg-edge: rgb(211 238 255 / 55%);
+}
+
+.student-glass-workspace .student-overview-grid > .portal-next-lesson {
+  border-color: rgb(207 234 255 / 52%);
+}
+
+.student-glass-workspace .portal-overview-widget .portal-tile-icon {
+  border: 1px solid rgb(255 255 255 / 80%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 90%);
+  border-radius: 14px;
+}
+
+.student-glass-workspace .portal-overview-widget .portal-performance-row {
+  min-height: 56px;
+  padding-inline: 10px;
+  margin-inline: -10px;
+  width: calc(100% + 20px);
+}
+
+.student-glass-workspace .portal-overview-widget .portal-performance-row:focus-visible {
+  outline: 2px solid #2575a0;
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .student-glass-workspace .student-overview-grid > .portal-card-hover:hover {
+    background: transparent;
+    border-color: rgb(255 255 255 / 92%);
+    box-shadow:
+      0 12px 30px -10px rgb(0 27 69 / 32%),
+      inset 0 1px 0 #fff;
+  }
+
+  .student-glass-workspace .portal-overview-widget .portal-performance-row:hover {
+    background: rgb(255 255 255 / 45%);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .student-glass-workspace .overview-widget-material {
+    display: none;
+  }
+
+  .student-glass-workspace .student-overview-grid > .portal-overview-widget,
+  .student-glass-workspace .student-overview-grid > .portal-card-hover:hover {
+    background: #fff;
+    border-color: #64748b;
+    box-shadow: none;
+    transition: none;
+  }
+
+  .student-glass-workspace .student-overview-grid > .portal-next-lesson,
+  .student-glass-workspace .student-overview-grid > .portal-next-lesson:hover {
+    background: #173c5a;
+  }
+
+  .student-glass-workspace .portal-overview-widget:has(> .widget-content > button:focus-visible) {
+    outline-color: #173c5a;
+  }
+}
+
+@media (forced-colors: active) {
+  .student-glass-workspace .overview-widget-material {
+    display: none;
+  }
+
+  .student-glass-workspace .student-overview-grid > .portal-overview-widget {
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+    box-shadow: none;
+  }
+
+  .student-glass-workspace .portal-overview-widget:has(> .widget-content > button:focus-visible) {
+    outline-color: Highlight;
+  }
+}
+
 /* Explicit light tokens also reach popups portaled outside the workspace. */
 .aura-glass {
   --lg-foreground: #17324b;

@@ -55,7 +55,11 @@ try {
     { width: 844, height: 390 },
   ]) {
     const context = await browser.newContext({ viewport, serviceWorkers: "block" });
-    await context.addInitScript(() => localStorage.setItem("aura-preview-session", "student"));
+    await context.addInitScript((origin) => {
+      if (location.origin !== origin) return;
+      localStorage.setItem("aura-preview-session", "student");
+      if (!localStorage.getItem("gou-locale")) localStorage.setItem("gou-locale", "en");
+    }, new URL(url).origin);
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", (error) => {
@@ -305,8 +309,12 @@ try {
       serviceWorkers: "block",
     });
     await context.addInitScript(
-      (value) => localStorage.setItem("aura-preview-session", value),
-      role,
+      ({ value, origin }) => {
+        if (location.origin !== origin) return;
+        localStorage.setItem("aura-preview-session", value);
+        if (!localStorage.getItem("gou-locale")) localStorage.setItem("gou-locale", "en");
+      },
+      { value: role, origin: new URL(url).origin },
     );
     const page = await context.newPage();
     await page.goto(`${url}/portal`);
@@ -328,7 +336,11 @@ try {
     viewport: { width: 1440, height: 900 },
     serviceWorkers: "block",
   });
-  await context.addInitScript(() => localStorage.setItem("aura-preview-session", "student"));
+  await context.addInitScript((origin) => {
+    if (location.origin !== origin) return;
+    localStorage.setItem("aura-preview-session", "student");
+    if (!localStorage.getItem("gou-locale")) localStorage.setItem("gou-locale", "en");
+  }, new URL(url).origin);
   const page = await context.newPage();
   await page.goto(`${url}/portal`);
   const homework = '#portal-content [data-widget-open="homework"]';

@@ -1,5 +1,6 @@
 import { usePortalAppearance } from "@/hooks/use-portal-appearance";
 import { GlassClassSelect } from "@/components/ui/portal-glass";
+import { OverviewWidgetMaterial } from "./OverviewWidgetMaterial";
 import { previewData } from "@/lib/student-portal-preview";
 import { studentNav } from "./student-navigation";
 import { useStudentView } from "@/hooks/use-student-view";
@@ -132,7 +133,8 @@ function Tile({
   const classes = `portal-card rounded-[22px] p-5 text-left sm:p-6 ${onClick && (!status || status.ready) ? "portal-card-hover cursor-pointer" : ""} ${className}`;
   if (status)
     return (
-      <WidgetBoundary {...status} label={label} className={classes}>
+      <WidgetBoundary {...status} label={label} className={`portal-overview-widget ${classes}`}>
+        <OverviewWidgetMaterial />
         {onClick ? (
           <button
             data-widget-open={label}
