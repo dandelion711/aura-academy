@@ -6,5 +6,5 @@ export { I18nProvider } from "./LocaleProvider";
 
 export function useI18n() {
   const preference = useLocale();
-  return { ...preference, t: translations[preference.locale] ?? translations.en };
+  return { ...preference, t: translations[preference.locale === "zh" ? "en" : preference.locale] };
 }
