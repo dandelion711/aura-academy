@@ -7,6 +7,7 @@
   display: inline-flex;
   flex: none;
   min-width: 0;
+  --aura-menu-trigger-padding: 0px;
 }
 .aura-action-menu:has(.lg-menu-card) {
   z-index: 50;
@@ -20,12 +21,29 @@
   border-radius: 999px;
   color: #17324b;
 }
+.aura-action-menu:is(.aura-menu-language, .aura-menu-account) {
+  --aura-menu-trigger-padding: 12px;
+}
 .aura-action-menu:is(.aura-menu-language, .aura-menu-account) .lg-menu > .lg-button {
   width: auto;
-  padding-inline: 12px;
+  padding-inline: var(--aura-menu-trigger-padding);
+}
+.aura-action-menu.aura-menu-account {
+  --aura-menu-trigger-padding: 6px 10px;
 }
 .aura-action-menu.aura-menu-account .lg-menu > .lg-button {
-  padding-inline: 6px 10px;
+  padding-inline: var(--aura-menu-trigger-padding);
+}
+/* The morph copy and resting trigger must share one coordinate system.
+   Button's independent press spring otherwise moves the handoff target. */
+.aura-action-menu .lg-menu > .lg-button {
+  scale: 1 !important;
+  translate: none !important;
+}
+.aura-action-menu .lg-menu-glyph {
+  box-sizing: border-box;
+  padding-inline: var(--aura-menu-trigger-padding);
+  color: #17324b;
 }
 .aura-menu-trigger-content {
   position: relative;

@@ -88,9 +88,36 @@ async function closed(page) {
   await page.locator(".lg-menu-card").waitFor({ state: "detached" });
 }
 
+async function triggerHandoff(menu) {
+  const geometry = await menu.evaluate((card) => {
+    const trigger = card.parentElement.querySelector(":scope > button");
+    const glyph = card.querySelector(".lg-menu-glyph");
+    // Inspect the spring's destination, independent of the current frame.
+    const transform = glyph.style.transform;
+    glyph.style.transform = "none";
+    const resting = trigger.firstElementChild.getBoundingClientRect();
+    const closing = glyph.firstElementChild.getBoundingClientRect();
+    glyph.style.transform = transform;
+    return {
+      dx: closing.x - resting.x,
+      dy: closing.y - resting.y,
+      scale: getComputedStyle(trigger).scale,
+      translate: getComputedStyle(trigger).translate,
+      color: getComputedStyle(glyph).color,
+      triggerColor: getComputedStyle(trigger).color,
+    };
+  });
+  assert.ok(Math.abs(geometry.dx) < 0.6 && Math.abs(geometry.dy) < 0.6, JSON.stringify(geometry));
+  assert.equal(geometry.scale, "1");
+  assert.equal(geometry.translate, "none");
+  assert.equal(geometry.color, geometry.triggerColor);
+}
+
 async function glassMaterial(menu) {
   const material = menu.locator(".lg-menu-surface > .aura-menu-material.lg-glass");
   await material.waitFor();
+  await menu.page().waitForTimeout(500);
+  await triggerHandoff(menu);
   // Chromium must receive Glisse's real lens, beyond a translucent CSS fill.
   if (engine === "chromium")
     await material.evaluate(
@@ -147,9 +174,11 @@ try {
     await closed(page);
     assert.equal(await language.evaluate((node) => node === document.activeElement), true);
     await language.click();
+    await page.waitForTimeout(500);
     await page.getByRole("menuitem", { name: "Русский", exact: true }).click();
     await closed(page);
     await page.getByRole("button", { name: "Язык", exact: true }).click();
+    await page.waitForTimeout(500);
     await page.getByRole("menuitem", { name: "English", exact: true }).click();
     await closed(page);
     await language.click();
