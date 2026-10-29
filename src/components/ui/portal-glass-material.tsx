@@ -13,16 +13,27 @@ export const MaterialButton = forwardRef<HTMLButtonElement, ButtonProps>(functio
     const button = root.current;
     const face = visual.current;
     if (!button || !face) return;
-    // Glisse still owns its spring. Move only its visual face: Popper measures
-    // the stationary button instead of chasing every fractional spring step.
+    // This control has no popup anchor: its entire island shares one gesture.
+    const island = button.matches(".student-location-control")
+      ? button.closest<HTMLElement>(".student-location-capsule")
+      : null;
+    const target = island ?? face;
+    // Glisse owns the spring. Popup controls move only their inset face so
+    // Popper keeps a stationary anchor; the navigation island moves as a unit.
     const paint = () => {
-      face.style.scale = button.style.scale;
-      face.style.translate = button.style.translate;
+      target.style.scale = button.style.scale;
+      target.style.translate = button.style.translate;
     };
     const observer = new MutationObserver(paint);
     observer.observe(button, { attributes: true, attributeFilter: ["style"] });
     paint();
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      if (island) {
+        island.style.removeProperty("scale");
+        island.style.removeProperty("translate");
+      }
+    };
   }, []);
   return (
     <Button ref={root} {...props} className={`${props.className ?? ""} aura-stable-button`}>

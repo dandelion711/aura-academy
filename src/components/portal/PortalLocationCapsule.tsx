@@ -23,7 +23,15 @@ export function PortalLocationCapsule({
     const material = face.current;
     if (!element || !material) return;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let target = element.getBoundingClientRect();
+    // Pointer stretch transforms the island; measure its natural layout size.
+    const measure = () =>
+      element.getClientRects().length
+        ? {
+            width: parseFloat(getComputedStyle(element).width),
+            height: parseFloat(getComputedStyle(element).height),
+          }
+        : { width: 0, height: 0 };
+    let target = measure();
     const paint = () => {
       material.style.width = `${springs.width.get()}px`;
       material.style.height = `${springs.height.get()}px`;
@@ -36,7 +44,7 @@ export function PortalLocationCapsule({
     };
     snap();
     const observer = new ResizeObserver(() => {
-      const next = element.getBoundingClientRect();
+      const next = measure();
       if (next.width === target.width && next.height === target.height) return;
       const hidden = next.width <= 0 || target.width <= 0;
       target = next;

@@ -640,6 +640,23 @@ html body:has(.student-glass-workspace) {
   flex-shrink: 0;
   background: transparent;
 }
+.student-location-capsule .student-location-control {
+  min-width: 0;
+  width: 100%;
+  text-align: left;
+}
+.student-location-control .aura-button-visual {
+  padding: 8px 18px 8px 12px;
+}
+.student-location-control .aura-button-content {
+  gap: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .student-location-capsule {
+    scale: 1 !important;
+    translate: none !important;
+  }
+}
 .student-location-capsule .student-location-back .aura-button-face {
   background: transparent;
   box-shadow: none;
@@ -749,8 +766,8 @@ body[data-scroll-locked]:has(.student-workspace) {
   .student-chrome > div {
     gap: 6px;
   }
-  .student-location-capsule .student-location-back.aura-glass-button {
-    width: 34px;
+  .student-location-control .aura-button-visual {
+    padding-inline: 10px;
   }
   .student-location-back .aura-button-content > svg {
     width: 15px;

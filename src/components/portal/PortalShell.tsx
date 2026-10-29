@@ -300,37 +300,28 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
                 <PortalLocationCapsule
                   className={active === "overview" && !detail ? "student-location-overview" : ""}
                 >
-                  {(active !== "overview" || detail) && (
+                  {active !== "overview" || detail ? (
                     <GlassButton
                       aria-label={tr(detail ? "Back" : "Back to overview")}
                       onClick={detail ? detail.onBack : () => navigate("overview")}
-                      className="aura-glass-icon student-location-back portal-overview-back"
+                      className="student-location-back student-location-control portal-overview-back"
                     >
                       <ArrowLeft aria-hidden="true" className="h-4 w-4" />
-                    </GlassButton>
-                  )}
-                  <nav aria-label={tr("Breadcrumb")} className="min-w-0 self-stretch">
-                    {active !== "overview" || detail ? (
-                      <button
-                        type="button"
-                        aria-label={tr(detail ? "Back" : "Back to overview")}
-                        onClick={detail ? detail.onBack : () => navigate("overview")}
-                        className="student-location-label student-location-action h-full w-full text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px]"
-                      >
+                      <span className="student-location-label">
                         <span className="student-location-root">{tr("Learning center")}</span>
                         <span aria-current="page" className="student-location-current">
                           {detail?.title ?? activeLabel}
                         </span>
-                      </button>
-                    ) : (
-                      <div className="student-location-label">
-                        <span className="student-location-root">{tr("Learning center")}</span>
-                        <span aria-current="page" className="student-location-current">
-                          {activeLabel}
-                        </span>
-                      </div>
-                    )}
-                  </nav>
+                      </span>
+                    </GlassButton>
+                  ) : (
+                    <nav aria-label={tr("Breadcrumb")} className="student-location-label">
+                      <span className="student-location-root">{tr("Learning center")}</span>
+                      <span aria-current="page" className="student-location-current">
+                        {activeLabel}
+                      </span>
+                    </nav>
+                  )}
                 </PortalLocationCapsule>
               ) : (
                 <span className="truncate text-sm font-semibold text-slate-800">

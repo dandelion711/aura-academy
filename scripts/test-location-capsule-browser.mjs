@@ -25,6 +25,24 @@ try {
     await page.goto(`${origin}/portal?view=performance`, { waitUntil: "domcontentloaded" });
     await page.locator(".student-location-material.lg-glass").waitFor();
     await page.waitForTimeout(2000);
+    for (const selector of [".student-location-control svg", ".student-location-current"]) {
+      const box = await page.locator(selector).boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2 + 12, box.y + box.height / 2 + 4);
+      await page.waitForTimeout(180);
+      const stretch = await page.locator(".student-location-capsule").evaluate((root) => ({
+        scale: getComputedStyle(root).scale,
+        buttons: root.querySelectorAll("button").length,
+        childScale: getComputedStyle(root.querySelector(".aura-button-visual")).scale,
+      }));
+      assert.equal(stretch.buttons, 1);
+      assert.notEqual(stretch.scale, "1", "The whole island follows presses on arrow and label");
+      assert.equal(stretch.childScale, "none", "No separate stretch on the arrow face");
+      await page.mouse.move(0, 700);
+      await page.mouse.up();
+      await page.waitForTimeout(750);
+    }
     const result = await page.locator(".student-location-capsule").evaluate(async (root) => {
       const label = root.querySelector(".student-location-current");
       const face = root.querySelector(".student-location-face");
@@ -97,7 +115,7 @@ try {
       }),
       true,
     );
-    await page.locator(".student-location-action").focus();
+    await page.locator(".student-location-control").focus();
     await page.keyboard.press("Enter");
     await page.waitForURL(
       (url) => !url.searchParams.has("view") || url.searchParams.get("view") === "overview",
