@@ -153,8 +153,8 @@
 }
 
 .student-glass-workspace .overview-widget-material {
-  --lg-glass: rgb(246 251 255 / 84%);
-  --lg-blur: 24px;
+  --lg-glass: var(--portal-workflow-tint);
+  --lg-blur: var(--portal-workflow-blur);
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -516,6 +516,8 @@
 
 .learning-workspace.student-glass-workspace {
   --portal-app-canvas: transparent;
+  --portal-workflow-tint: rgb(246 251 255 / 84%);
+  --portal-workflow-blur: 24px;
   background-color: #0756bd;
 }
 html:has(body .student-glass-workspace),

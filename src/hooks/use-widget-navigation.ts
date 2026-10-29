@@ -100,6 +100,7 @@ export function useWidgetNavigation(
   main: RefObject<HTMLElement | null>,
   viewKey: string,
   active: string,
+  standaloneView?: string,
 ) {
   const [springs, api] = useSpring(() => ({ expansion: 0, travel: 0 }), []);
   const [widgetView, setWidgetView] = useState<string | null>(null);
@@ -107,7 +108,7 @@ export function useWidgetNavigation(
   const pending = useRef<Pending | null>(null);
   const switching = useRef<string | null>(null);
   const launchers = useRef<{ trigger: HTMLElement; wallpaper: WidgetWallpaper | null }[]>([]);
-  const previous = useRef(viewKey);
+  const previous = useRef("");
   const entrance = useRef<{ viewKey: string; mode: PageEntranceMode }>({ viewKey, mode: "normal" });
   const entranceMode: PageEntranceMode =
     entrance.current.viewKey === viewKey
@@ -184,17 +185,34 @@ export function useWidgetNavigation(
     setSelection(null);
     switching.current = null;
     // Selecting the open widget again must not discard its scene or interrupt it.
-    if (id === active && origin.current?.view === active) return;
-    if (selector && active !== "overview" && origin.current?.view === active) {
+    if (id === active && (origin.current?.view === active || active === standaloneView)) return;
+    // Inbox has no Overview card to expand from or dismiss into. Keep it in
+    // the workflow scene so leaving it can swap content without a new launch.
+    if (id === standaloneView) {
+      running.current?.dispose();
+      pending.current = null;
+      origin.current = null;
+      switching.current = id;
+      onNavigate(id);
+      return;
+    }
+    if (
+      selector &&
+      active !== "overview" &&
+      (origin.current?.view === active || active === standaloneView)
+    ) {
       running.current?.dispose();
       pending.current = null;
       const launcher = launchers.current.find(({ trigger }) => trigger.matches(selector));
       const key = launcher?.trigger.dataset.widgetOpen;
+      const shell = main.current?.closest<HTMLElement>(".portal-surface");
       origin.current = {
         ...origin.current,
         view: id,
-        key: key ?? origin.current.key,
-        wallpaper: launcher?.wallpaper ?? null,
+        key: key ?? origin.current?.key ?? "",
+        scroll: origin.current?.scroll ?? 0,
+        animate: origin.current?.animate ?? false,
+        wallpaper: launcher?.wallpaper ?? (shell ? captureWidgetWallpaper(shell) : null),
         retargeted: true,
       };
       switching.current = id;
@@ -232,8 +250,9 @@ export function useWidgetNavigation(
   };
 
   useLayoutEffect(() => {
-    if (previous.current === viewKey) return;
-    previous.current = viewKey;
+    const sceneKey = `${viewKey}/${standaloneView ?? ""}`;
+    if (previous.current === sceneKey) return;
+    previous.current = sceneKey;
     entrance.current = { viewKey, mode: entranceMode };
     const request = pending.current;
     pending.current = null;
@@ -243,15 +262,17 @@ export function useWidgetNavigation(
     const liveFrame = root?.closest<HTMLElement>(".portal-app-frame");
     const reversing = Boolean(running.current);
     running.current?.dispose(false);
-    if (switching.current === active) {
+    if (switching.current === active || active === standaloneView) {
       switching.current = null;
       releaseWallpaper();
-      if (!root || !shell || !liveFrame || !source) return;
+      if (!root || !shell || !liveFrame) return;
       setWidgetView(active);
-      if (source.wallpaper) {
-        const wallpaper = createWidgetWallpaper(source.wallpaper, shell);
-        const scene = createWidgetWallpaper(source.wallpaper, shell);
-        liveFrame.dataset.widgetWallpaper = source.wallpaper.dark ? "dark" : "light";
+      const material =
+        active === standaloneView ? captureWidgetWallpaper(shell) : source?.wallpaper;
+      if (material) {
+        const wallpaper = createWidgetWallpaper(material, shell);
+        const scene = createWidgetWallpaper(material, shell);
+        liveFrame.dataset.widgetWallpaper = material.dark ? "dark" : "light";
         root.parentElement!.prepend(wallpaper);
         wallpaperLayer.current = wallpaper;
         scene.classList.add("portal-widget-wallpaper-scene");
@@ -615,7 +636,7 @@ export function useWidgetNavigation(
         }
       },
     });
-  }, [viewKey, active, entranceMode, api, main, springs.expansion, springs.travel]);
+  }, [viewKey, active, standaloneView, entranceMode, api, main, springs.expansion, springs.travel]);
 
   useLayoutEffect(() => {
     const root = main.current;
@@ -681,6 +702,8 @@ export function useWidgetNavigation(
       window.removeEventListener("resize", updateWallpaper);
       running.current?.dispose();
       releaseWallpaper();
+      // React can replay layout effects after cleanup on the initial mount.
+      previous.current = "";
     };
   }, [main]);
   return {
@@ -688,7 +711,8 @@ export function useWidgetNavigation(
     navigate,
     entranceMode,
     surface:
-      (widgetView === active || switching.current === active) && active !== "overview"
+      (widgetView === active || switching.current === active || active === standaloneView) &&
+      active !== "overview"
         ? "widget"
         : "page",
   };

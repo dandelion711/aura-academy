@@ -9,25 +9,36 @@ export type WidgetWallpaper = {
 
 export function captureWidgetWallpaper(
   shell: HTMLElement,
-  card: HTMLElement,
+  card?: HTMLElement,
 ): WidgetWallpaper | null {
-  const material = card.querySelector<HTMLElement>(".overview-widget-material");
-  if (!material || !shell.matches(".student-glass-workspace")) return null;
+  const material = card?.querySelector<HTMLElement>(".overview-widget-material");
+  if ((card && !material) || !shell.matches(".student-glass-workspace")) return null;
   const wallpaper = getComputedStyle(shell, "::before");
-  const surface = getComputedStyle(material);
-  if (wallpaper.display === "none" || surface.display === "none") return null;
+  const surface = getComputedStyle(material ?? shell);
+  if (
+    wallpaper.display === "none" ||
+    surface.display === "none" ||
+    window.matchMedia(
+      "(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)",
+    ).matches
+  )
+    return null;
   return {
     background: wallpaper.background,
     inset: `${wallpaper.top} ${wallpaper.right} ${wallpaper.bottom} ${wallpaper.left}`,
     // Glisse's SVG lens is sized to the card and bends its rim. Its face
     // uses 1.5 saturation; keep that color treatment without a card-sized URL
     // filter that clips the full wallpaper or disappears when the card unmounts.
-    filter: (surface.backdropFilter || surface.getPropertyValue("-webkit-backdrop-filter")).replace(
-      /url\([^)]*\)/g,
-      "saturate(1.5)",
-    ),
-    tint: surface.backgroundColor,
-    dark: card.classList.contains("portal-next-lesson"),
+    filter: material
+      ? (surface.backdropFilter || surface.getPropertyValue("-webkit-backdrop-filter")).replace(
+          /url\([^)]*\)/g,
+          "saturate(1.5)",
+        )
+      : `blur(${surface.getPropertyValue("--portal-workflow-blur").trim()}) saturate(1.5)`,
+    tint: material
+      ? surface.backgroundColor
+      : surface.getPropertyValue("--portal-workflow-tint").trim(),
+    dark: card?.classList.contains("portal-next-lesson") ?? false,
   };
 }
 

@@ -126,7 +126,12 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
     motionKey,
   ].join(":");
   const main = useRef<HTMLElement>(null);
-  const widgetNavigation = useWidgetNavigation(main, viewKey, active);
+  const widgetNavigation = useWidgetNavigation(
+    main,
+    viewKey,
+    active,
+    glass ? "notifications" : undefined,
+  );
   usePageEntrance(content, viewKey, true, widgetNavigation.entranceMode);
   const navigate = (id: string) => {
     widgetNavigation.navigate(id, nav.find((item) => item.id === id)?.widget, onNavigate, open);

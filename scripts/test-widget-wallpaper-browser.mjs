@@ -387,7 +387,17 @@ try {
     const widgetScene = await scene(page);
     await sidebar(page, "Homework");
     assert.deepEqual(await scene(page), widgetScene);
-    for (const label of ["Attendance", "Performance", "Announcements", "Billing", "Homework"]) {
+    for (const label of [
+      "Attendance",
+      "Notifications",
+      "Performance",
+      "Notifications",
+      "Announcements",
+      "Notifications",
+      "Billing",
+      "Notifications",
+      "Homework",
+    ]) {
       await switchWorkflow(page, label);
       if (label === "Performance")
         assert.ok(
@@ -399,9 +409,7 @@ try {
     await sidebar(page, "Overview");
     assert.equal((await scene(page)).surface, "page");
     assert.equal(await page.$$(".portal-widget-wallpaper").then((nodes) => nodes.length), 0);
-    console.log(
-      "  sidebar: all five workflow switches retain the expanded scene without reopening",
-    );
+    console.log("  sidebar: all five workflows switch through Notifications without reopening");
 
     for (const [label, selector] of [
       ["Homework", widget],
@@ -431,12 +439,41 @@ try {
     await page.goto(`${origin}/portal?view=assignments`, { waitUntil: "networkidle0" });
     await sidebar(page, "Billing");
     assert.equal((await scene(page)).surface, "widget");
-    await sidebar(page, "Notifications");
-    assert.equal((await scene(page)).surface, "page");
+    await switchWorkflow(page, "Notifications");
+    assert.equal((await scene(page)).wallpaper, "light");
+    await verifySeams(page);
+    await page.screenshot({ path: `${output}/${viewport.width}-notifications.png` });
+    await switchWorkflow(page, "Homework");
+    // A direct inbox load has no cached Overview launcher or widget origin.
+    await page.goto(`${origin}/portal?view=notifications`, { waitUntil: "networkidle0" });
+    await page.waitForSelector(".portal-widget-wallpaper-scene");
+    assert.equal((await scene(page)).wallpaper, "light");
+    await verifySeams(page);
+    await switchWorkflow(page, "Homework");
+    await switchWorkflow(page, "Notifications");
     await sidebar(page, "Overview");
-    console.log(
-      "  five menu workflows match widget scenes; direct loads and non-widget routes work",
+    await sidebar(page, "Notifications");
+    assert.equal((await scene(page)).wallpaper, "light");
+    await switchWorkflow(page, "Homework");
+    await sidebar(page, "Overview");
+    await page.click('#portal-content [data-widget-open="Up next"]');
+    await page.waitForFunction(
+      () => new URLSearchParams(location.search).get("view") === "attendance",
     );
+    await settled(page);
+    await switchWorkflow(page, "Notifications");
+    assert.equal((await scene(page)).wallpaper, "light");
+    await verifySeams(page);
+    await sidebar(page, "Overview");
+    assert.equal(await page.$$(".portal-widget-wallpaper").then((nodes) => nodes.length), 0);
+    console.log(
+      "  five menu workflows match widget scenes; direct inbox, Overview entry and Up next-to-inbox switches work",
+    );
+    if (process.env.AURA_TEST_NOTIFICATIONS_ONLY) {
+      assert.deepEqual(errors, []);
+      await context.close();
+      continue;
+    }
 
     if (viewport.width >= 1024) {
       await trace(page);
