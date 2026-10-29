@@ -596,6 +596,9 @@ export function useWidgetNavigation(
         );
         const opacity = smooth(0, 1, distance);
         frame.style.opacity = String(opacity);
+        // The native tile already supplies its resting shadow. Retire the
+        // reconstructed moving shadow with the window, before DOM cleanup.
+        contactShadow.style.opacity = String(Number(contactShadow.style.opacity) * opacity);
         if (scene) scene.style.opacity = String(opacity);
       }
     };

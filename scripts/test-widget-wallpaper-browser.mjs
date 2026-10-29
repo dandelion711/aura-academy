@@ -190,6 +190,9 @@ const trace = (page) =>
         direction: moving?.dataset.widgetTransition,
         snapshotOpacity: host ? Number(getComputedStyle(host).opacity) : 0,
         windowOpacity: moving ? Number(getComputedStyle(moving).opacity) : 0,
+        shadowOpacity: host
+          ? Number(getComputedStyle(host.querySelector(".portal-app-contact-shadow")).opacity)
+          : 0,
         backdropVisibility: backdrop && getComputedStyle(backdrop).visibility,
         handoff: (() => {
           const rect = (node) => {
@@ -368,6 +371,14 @@ const verify = async (page, direction) => {
       moving.at(-1).windowOpacity < 0.001 && moving.at(-1).sceneOpacity < 0.001,
       "Cleanup removes invisible local window and material layers",
     );
+    assert.ok(
+      moving.at(-1).shadowOpacity < 0.001,
+      "The moving contact shadow is invisible before cleanup above the native resting shadow",
+    );
+    assert.ok(
+      moving.every((frame) => frame.shadowOpacity <= frame.windowOpacity + 0.0001),
+      "Contact shadow retires with the window rather than disappearing at cleanup",
+    );
   }
   assert.ok(
     moving.every(
@@ -504,7 +515,7 @@ try {
     await page.waitForSelector('[data-widget-transition="close"]');
     await page.waitForFunction(() => {
       const frame = document.querySelector('[data-widget-transition="close"]');
-      return frame && Number(getComputedStyle(frame).opacity) < 0.9;
+      return frame && Number(getComputedStyle(frame).opacity) < 0.01;
     });
     const neighborBoxes = await page.evaluate(() =>
       [...document.querySelectorAll("#portal-content [data-widget-open]")]
@@ -520,6 +531,24 @@ try {
         })
         .filter((r) => r.right - r.x > 20 && r.bottom - r.y > 20),
     );
+    const shadowBoxes = await page.$eval(widget, (node) => {
+      const r = node.closest(".portal-card").getBoundingClientRect();
+      return [
+        {
+          x: Math.max(0, r.left + 28),
+          y: r.bottom + 2,
+          right: Math.min(innerWidth, r.right - 28),
+          bottom: Math.min(innerHeight, r.bottom + 20),
+        },
+        {
+          x: Math.max(0, r.left - 20),
+          y: Math.max(0, r.top + 28),
+          right: r.left - 2,
+          bottom: Math.min(innerHeight, r.bottom - 28),
+        },
+      ].filter((box) => box.right - box.x > 5 && box.bottom - box.y > 5);
+    });
+    neighborBoxes.push(...shadowBoxes);
     const before = await page.screenshot({
       encoding: "base64",
       path: `${output}/${viewport.width}-handoff.png`,
@@ -561,9 +590,11 @@ try {
     );
     assert.ok(
       pixelChange.length > 0 && pixelChange.every((delta) => delta < 1),
-      `Neighbors stay visually steady across cleanup: ${JSON.stringify(pixelChange)}`,
+      `Neighbors and outside shadow strips stay steady across cleanup: ${JSON.stringify(pixelChange)}`,
     );
-    console.log(`  neighbor pixel change: ${pixelChange.map((n) => n.toFixed(3)).join(", ")}`);
+    console.log(
+      `  neighbor/shadow pixel change: ${pixelChange.map((n) => n.toFixed(3)).join(", ")}`,
+    );
     await verify(page, "close");
     assert.equal(await page.$eval(widget, (node) => node === document.activeElement), true);
 
