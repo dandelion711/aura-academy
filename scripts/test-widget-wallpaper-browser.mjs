@@ -47,10 +47,51 @@ const sidebar = async (page, label) => {
   if (mobile) await page.waitForSelector('[role="menu"]', { hidden: true });
   await settled(page);
 };
+// Compare pixels across the two boundaries shown in the user's screenshots.
+const verifySeams = async (page) => {
+  const screenshot = await page.screenshot({ encoding: "base64" });
+  const differences = await page.evaluate(async (png) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${png}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(image, 0, 0);
+    const top = Math.round(
+      document.querySelector(".student-chrome").getBoundingClientRect().bottom,
+    );
+    const left = Math.round(
+      document.querySelector(".portal-app-frame").getBoundingClientRect().left,
+    );
+    const pairs = [
+      [
+        [Math.round(innerWidth * 0.6), top - 2],
+        [Math.round(innerWidth * 0.6), top + 2],
+      ],
+    ];
+    if (left > 0)
+      pairs.push([
+        [left - 2, Math.round(innerHeight * 0.6)],
+        [left + 2, Math.round(innerHeight * 0.6)],
+      ]);
+    return pairs.map(([a, b]) => {
+      const first = ctx.getImageData(...a, 1, 1).data,
+        second = ctx.getImageData(...b, 1, 1).data;
+      return Math.max(...[0, 1, 2].map((i) => Math.abs(first[i] - second[i])));
+    });
+  }, screenshot);
+  assert.ok(
+    differences.every((delta) => delta < 12),
+    `Continuous material across toolbar/sidebar edges: ${differences}`,
+  );
+};
 const trace = (page) =>
   page.evaluate(() => {
     window.wallpaperTrace = [];
     window.wallpaperTraceRunning = true;
+    const clipProbe = document.createElement("canvas").getContext("2d");
     const sample = () => {
       if (!window.wallpaperTraceRunning) return;
       const shell = document.querySelector(".student-workspace");
@@ -89,6 +130,22 @@ const trace = (page) =>
             moving.querySelector("main"),
           ].map((node) => getComputedStyle(node).backgroundColor),
         scrim: host && Number(getComputedStyle(host.querySelector(".portal-app-depth")).opacity),
+        overviewClip: backdrop?.style.clipPath,
+        workflowOccluded: (() => {
+          const d = backdrop?.style.clipPath.match(/"(.*)"/)?.[1];
+          if (!d || !moving) return null;
+          const box = moving.getBoundingClientRect(),
+            area = host.getBoundingClientRect();
+          return !clipProbe.isPointInPath(
+            new Path2D(d),
+            box.x + box.width / 2 - area.x,
+            box.y + box.height / 2 - area.y,
+            "evenodd",
+          );
+        })(),
+        sceneOpacity: Number(
+          document.querySelector(".portal-widget-wallpaper-scene")?.style.opacity,
+        ),
         overviewOpacity: backdrop && Number(getComputedStyle(backdrop).opacity),
         spatial: Boolean(moving?.style.transform),
         contentOpacity: moving && Number(getComputedStyle(moving.querySelector("main")).opacity),
@@ -120,14 +177,15 @@ const verify = async (page, direction) => {
     "Wallpaper brightness stays constant",
   );
   assert.ok(
-    moving.some((frame) => frame.overviewOpacity < 0.05),
-    "Overview fades completely before opening handoff",
+    moving.every((frame) => !frame.spatial || frame.overviewOpacity === 1),
+    "Keep neighboring overview widgets fully visible until the window covers them",
   );
   assert.ok(
-    moving.every(
-      (frame) => !frame.spatial || frame.contentOpacity < 0.01 || frame.overviewOpacity < 0.01,
-    ),
-    "Overview text fades before workflow text appears",
+    moving.every((frame) => !frame.spatial || frame.workflowOccluded),
+    "The rounded moving window cuts a hole in the overview so workflow text cannot overlap it",
+  );
+  assert.ok(
+    moving.every((frame) => !frame.spatial || frame.overviewClip.startsWith("path(evenodd,")),
   );
   if (direction === "close") {
     assert.ok(
@@ -163,6 +221,15 @@ const verify = async (page, direction) => {
     await page.$eval("#portal-content", (node) => getComputedStyle(node).visibility),
     "visible",
   );
+  assert.equal(
+    await page.$$(".portal-widget-wallpaper-scene").then((nodes) => nodes.length),
+    direction === "open" ? 1 : 0,
+  );
+  if (direction === "open")
+    assert.equal(
+      await page.$eval(".portal-widget-wallpaper-scene", (node) => Number(node.style.opacity)),
+      1,
+    );
   console.log(
     `  ${direction}: ${moving.length} frames; stationary wallpaper, matched tinted wallpaper, clean handoff`,
   );
@@ -217,6 +284,7 @@ try {
     await page.screenshot({ path: `${output}/${viewport.width}-opening.png` });
     await settled(page);
     await verify(page, "open");
+    await verifySeams(page);
     await page.screenshot({ path: `${output}/${viewport.width}-opened.png` });
     await trace(page);
     await page.click(back);
@@ -304,6 +372,7 @@ try {
         await page.$eval(".portal-app-frame", (node) => node.dataset.widgetWallpaper),
         source.dark ? "dark" : "light",
       );
+      await verifySeams(page);
       if (source.dark)
         await page.screenshot({ path: `${output}/${viewport.width}-dark-opened.png` });
       if (source.dark) {

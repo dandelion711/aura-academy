@@ -40,3 +40,15 @@ export function widgetWindowGeometry(
     radius: `${radius / sx}px / ${radius / sy}px`,
   };
 }
+
+/** Keep the overview visible outside the rounded workflow, without text showing through it. */
+export function widgetBackdropClip(
+  viewport: { width: number; height: number },
+  window: WidgetRect,
+  radius: number,
+) {
+  const { left: x, top: y, width: w, height: h } = window;
+  const r = Math.max(0, Math.min(radius, w / 2, h / 2));
+  const hole = `M${x + r} ${y} H${x + w - r} Q${x + w} ${y} ${x + w} ${y + r} V${y + h - r} Q${x + w} ${y + h} ${x + w - r} ${y + h} H${x + r} Q${x} ${y + h} ${x} ${y + h - r} V${y + r} Q${x} ${y} ${x + r} ${y} Z`;
+  return `path(evenodd, "M0 0 H${viewport.width} V${viewport.height} H0 Z ${hole}")`;
+}

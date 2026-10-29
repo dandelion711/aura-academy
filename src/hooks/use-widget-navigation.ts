@@ -5,6 +5,7 @@ import {
   mix,
   smooth,
   unit,
+  widgetBackdropClip,
   widgetTravelSpring,
   widgetWindowGeometry,
   widgetZoomSpring,
@@ -115,6 +116,7 @@ export function useWidgetNavigation(
   const running = useRef<{ dispose: (stop?: boolean) => void } | null>(null);
   const pointer = useRef(false);
   const wallpaperLayer = useRef<HTMLElement | null>(null);
+  const sceneLayer = useRef<HTMLElement | null>(null);
   const releaseWallpaper = () => {
     const layer = wallpaperLayer.current;
     if (layer) {
@@ -122,6 +124,8 @@ export function useWidgetNavigation(
       layer.remove();
     }
     wallpaperLayer.current = null;
+    sceneLayer.current?.remove();
+    sceneLayer.current = null;
   };
 
   const onClickCapture = (event: MouseEvent<HTMLElement>) => {
@@ -261,6 +265,12 @@ export function useWidgetNavigation(
     const mask = opening ? root.parentElement! : document.createElement("div");
     const page = opening ? root : request.page.element;
     const wallpaper = source.wallpaper ? createWidgetWallpaper(source.wallpaper, shell) : null;
+    const scene = source.wallpaper ? createWidgetWallpaper(source.wallpaper, shell) : null;
+    if (scene) {
+      scene.classList.add("portal-widget-wallpaper-scene");
+      shell.append(scene);
+      sceneLayer.current = scene;
+    }
     if (wallpaper) {
       frame.dataset.widgetWallpaper = source.wallpaper!.dark ? "dark" : "light";
       mask.prepend(wallpaper);
@@ -380,7 +390,20 @@ export function useWidgetNavigation(
         tile.style.transform = `scale(${geometry.scale / (geometry.sx * initialScale)}, ${geometry.scale / (geometry.sy * initialScale)})`;
         tile.style.opacity = String(1 - smooth(0.06, 0.24, p));
         page.style.opacity = String(smooth(0.22, 0.46, p));
-        backdrop.style.transform = `translate3d(0, 0, 0) scale(${mix(1, 0.975, p)})`;
+        backdrop.style.transform = wallpaper
+          ? "none"
+          : `translate3d(0, 0, 0) scale(${mix(1, 0.975, p)})`;
+        if (wallpaper)
+          backdrop.style.clipPath = widgetBackdropClip(
+            viewport,
+            {
+              left: geometry.x,
+              top: geometry.y,
+              width: geometry.sx * viewport.width,
+              height: geometry.sy * viewport.height,
+            },
+            parseFloat(geometry.radius) * geometry.sx,
+          );
         scrim.style.opacity = String(transparentCanvas ? 0 : 0.12 * p);
         elevation.style.opacity = String(smooth(0, 0.12, p) * (1 - smooth(0.82, 1, p)));
         contactShadow.style.opacity = String(1 - smooth(0, 0.12, p));
@@ -394,9 +417,14 @@ export function useWidgetNavigation(
         elevation.style.opacity = "0";
         contactShadow.style.opacity = "0";
       }
-      // Fade only the overview content; the wallpaper never enters a moving
-      // layer or gets covered by a temporary canvas at the final handoff.
-      backdrop.style.opacity = String(transparentCanvas ? 1 - smooth(0.06, 0.22, p) : 1);
+      // With a wallpaper plane, occlude only the area the window actually covers.
+      // Neighboring launchers remain visible throughout expansion and dismissal.
+      backdrop.style.opacity = String(
+        wallpaper && spatial ? 1 : transparentCanvas ? 1 - smooth(0.06, 0.22, p) : 1,
+      );
+      // Extend the same material behind chrome before settling, eliminating the
+      // hard seam at the toolbar/sidebar while preserving the source at takeoff.
+      if (scene) scene.style.opacity = String(spatial ? smooth(0.25, 0.9, p) : p);
     };
     const dispose = (stop = true) => {
       if (disposed) return;
@@ -419,6 +447,10 @@ export function useWidgetNavigation(
       }
       if (opening && wallpaper) {
         wallpaper.removeAttribute("style");
+        if (scene) scene.style.opacity = "1";
+      } else if (scene) {
+        scene.remove();
+        if (sceneLayer.current === scene) sceneLayer.current = null;
       }
       footprint?.remove();
       window.removeEventListener("resize", onResize);
@@ -502,6 +534,7 @@ export function useWidgetNavigation(
       const plane = wallpaperLayer.current;
       const shell = main.current?.closest<HTMLElement>(".portal-surface");
       if (plane && shell) updateWidgetWallpaper(plane, shell);
+      if (sceneLayer.current && shell) updateWidgetWallpaper(sceneLayer.current, shell);
     };
     window.addEventListener("resize", updateWallpaper);
     const onBack = () => {
