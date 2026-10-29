@@ -10,4 +10,4 @@ export const homeworkLoadingRussian = {
 };
 export const homeworkLoadingEnglish = Object.fromEntries(
   Object.keys(homeworkLoadingRussian).map((message) => [message, message]),
-);
+) as { [Key in keyof typeof homeworkLoadingRussian]: Key };

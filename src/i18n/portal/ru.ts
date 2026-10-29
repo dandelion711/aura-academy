@@ -8,7 +8,8 @@ import type { PortalCatalog } from "../portal-messages.ts";
 import { loginLinkRussian } from "./login-links.ts";
 import { calendarSubscriptionRussian } from "./calendar-subscription.ts";
 const messages = {
-  "{amount} remains as credit because there are no unpaid {currency} lessons. It will apply automatically when an eligible {currency} lesson is added.": "{amount} остаётся на балансе, поскольку нет неоплаченных занятий в {currency}. Средства будут применены автоматически, когда будет добавлено подходящее занятие в {currency}.",
+  "{amount} remains as credit because there are no unpaid {currency} lessons. It will apply automatically when an eligible {currency} lesson is added.":
+    "{amount} остаётся на балансе, поскольку нет неоплаченных занятий в {currency}. Средства будут применены автоматически, когда будет добавлено подходящее занятие в {currency}.",
   "Cancel this lesson and schedule a replacement.": "Отменить этот урок и запланировать замену.",
   "The lesson will remain in your history as cancelled. A replacement will be scheduled. Review the effects on student charges and teacher earnings before saving.":
     "Урок останется в истории как отменённый. Будет запланирована замена. Перед сохранением проверьте изменения в начислениях ученикам и заработке преподавателей.",
