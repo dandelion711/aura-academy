@@ -1,0 +1,110 @@
+{
+  "raster": {
+    "pixelIdenticalCases": 54,
+    "rasterMedianMs": {
+      "before": 21.451500000000124,
+      "after": 9.817708000000039
+    },
+    "note": "Raw map generation only; excludes PNG encoding, browser rendering, and device GPU."
+  },
+  "startupBefore": [
+    {
+      "width": 390,
+      "withoutObserver": false,
+      "requests": 5,
+      "pixels": 1378640,
+      "ready": 6,
+      "distant": []
+    },
+    {
+      "width": 390,
+      "withoutObserver": true,
+      "requests": 5,
+      "pixels": 1378640,
+      "ready": 6,
+      "distant": []
+    },
+    {
+      "width": 320,
+      "withoutObserver": false,
+      "requests": 5,
+      "pixels": 1157400,
+      "ready": 6,
+      "distant": ["true"]
+    },
+    {
+      "width": 320,
+      "withoutObserver": true,
+      "requests": 5,
+      "pixels": 1157400,
+      "ready": 6,
+      "distant": ["true"]
+    },
+    {
+      "width": 1440,
+      "withoutObserver": false,
+      "requests": 7,
+      "pixels": 2909964,
+      "ready": 6,
+      "distant": []
+    },
+    {
+      "width": 1440,
+      "withoutObserver": true,
+      "requests": 7,
+      "pixels": 2909964,
+      "ready": 6,
+      "distant": []
+    }
+  ],
+  "startupAfter": [
+    {
+      "width": 390,
+      "withoutObserver": false,
+      "requests": 3,
+      "pixels": 944320,
+      "ready": 4,
+      "distant": ["false", "false"]
+    },
+    {
+      "width": 390,
+      "withoutObserver": true,
+      "requests": 5,
+      "pixels": 1378640,
+      "ready": 6,
+      "distant": ["true", "true"]
+    },
+    {
+      "width": 320,
+      "withoutObserver": false,
+      "requests": 3,
+      "pixels": 768440,
+      "ready": 4,
+      "distant": ["false", "false"]
+    },
+    {
+      "width": 320,
+      "withoutObserver": true,
+      "requests": 5,
+      "pixels": 1157400,
+      "ready": 6,
+      "distant": ["true", "true"]
+    },
+    {
+      "width": 1440,
+      "withoutObserver": false,
+      "requests": 7,
+      "pixels": 2909964,
+      "ready": 6,
+      "distant": []
+    },
+    {
+      "width": 1440,
+      "withoutObserver": true,
+      "requests": 7,
+      "pixels": 2909964,
+      "ready": 6,
+      "distant": []
+    }
+  ]
+}

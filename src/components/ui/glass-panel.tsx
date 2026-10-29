@@ -155,11 +155,15 @@ export const GlassPanel = forwardRef<HTMLDivElement, GlassProps>(function GlassP
     if (!node || fallback) return;
     let generation = 0;
     let active: Lens | undefined;
+    // Keep offscreen panels out of the serial raster queue. The margin warms
+    // their unchanged optics before scrolling brings them into view.
+    let nearby = typeof IntersectionObserver === "undefined";
     const release = () => {
       if (active) active.users--;
       active = undefined;
     };
     const fit = () => {
+      if (!nearby) return;
       const current = ++generation;
       const width = node.offsetWidth;
       const height = node.offsetHeight;
@@ -211,12 +215,29 @@ export const GlassPanel = forwardRef<HTMLDivElement, GlassProps>(function GlassP
     const observer = new ResizeObserver(() => {
       generation++;
       clearTimeout(timer);
-      timer = setTimeout(fit, 80);
+      if (nearby) timer = setTimeout(fit, 80);
     });
+    const visibility =
+      typeof IntersectionObserver === "undefined"
+        ? null
+        : new IntersectionObserver(
+            ([entry]) => {
+              nearby = entry.isIntersecting;
+              if (!nearby) {
+                clearTimeout(timer);
+                return;
+              }
+              clearTimeout(timer);
+              timer = setTimeout(fit, 80);
+            },
+            { rootMargin: "150px" },
+          );
+    visibility?.observe(node);
     observer.observe(node);
     return () => {
       generation++;
       observer.disconnect();
+      visibility?.disconnect();
       clearTimeout(timer);
       release();
       // Snapshots can retain this lens during their closing crossfade.

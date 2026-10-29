@@ -66,11 +66,7 @@ async function prepare(failure) {
 }
 try {
   const { context, page, requests, errors } = await prepare();
-  await page.waitForFunction(
-    () =>
-      document.querySelectorAll('.overview-widget-material[data-material-ready="true"]').length ===
-      6,
-  );
+  await page.locator('.overview-widget-material[data-material-ready="true"]').first().waitFor();
   assert.ok(
     requests.some((u) => /\/glass-panel\.worker-/.test(u)),
     "A real worker must load",
@@ -81,17 +77,23 @@ try {
   );
   for (const width of [390, 320, 768]) {
     await page.setViewportSize({ width, height: 844 });
-    await page.waitForFunction(() =>
-      [...document.querySelectorAll(".overview-widget-material")].every((node) => {
-        const id = /#([^\"]+)/.exec(node.style.getPropertyValue("--lg-filter"))?.[1];
-        const filter = document.getElementById(id);
-        return (
-          filter &&
-          Number(filter.getAttribute("width")) === node.offsetWidth &&
-          Number(filter.getAttribute("height")) === node.offsetHeight
-        );
-      }),
-    );
+    // Distant panels now prepare on approach; inspect each at its current size.
+    for (const material of await page.locator(".overview-widget-material").all()) {
+      await material.scrollIntoViewIfNeeded();
+      await page.waitForFunction(
+        (node) => {
+          const id = /#([^\"]+)/.exec(node.style.getPropertyValue("--lg-filter"))?.[1];
+          const filter = document.getElementById(id);
+          return (
+            filter &&
+            Number(filter.getAttribute("width")) === node.offsetWidth &&
+            Number(filter.getAttribute("height")) === node.offsetHeight
+          );
+        },
+        await material.elementHandle(),
+      );
+    }
+    await page.locator(".overview-widget-material").first().scrollIntoViewIfNeeded();
     const identical = await page
       .locator(".overview-widget-material")
       .first()
@@ -204,13 +206,25 @@ try {
   );
   for (const failure of ["worker-error", "no-worker"]) {
     const { context, page, errors } = await prepare(failure);
-    await page.waitForFunction(
-      () =>
-        [...document.querySelectorAll(".overview-widget-material")].length === 6 &&
-        [...document.querySelectorAll(".overview-widget-material")].every((node) =>
-          /#glisse-/.test(node.style.getPropertyValue("--lg-filter")),
-        ),
-    );
+    assert.equal(await page.locator(".overview-widget-material").count(), 6);
+    for (let index = 0; index < 6; index++) {
+      await page.evaluate(
+        (index) =>
+          document
+            .querySelectorAll(".overview-widget-material")
+            [index].scrollIntoView({ block: "center" }),
+        index,
+      );
+      await page.waitForFunction(
+        (index) =>
+          /#glisse-/.test(
+            document
+              .querySelectorAll(".overview-widget-material")
+              [index].style.getPropertyValue("--lg-filter"),
+          ),
+        index,
+      );
+    }
     await page.locator('[data-widget-open="homework"]').click();
     await page.waitForURL(/view=assignments/);
     assert.deepEqual(errors, []);

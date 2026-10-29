@@ -71,10 +71,26 @@ export async function maps(
   const magnify = shape.zoom > 1 ? context.createImageData(canvas.width, canvas.height) : void 0;
   const reach = Math.max(width, height) / 2;
   const direction = selection ? 1 : -1;
+  // Inside this rectangle there is no displacement and the highlight rounds
+  // to zero in the 8-bit map. Avoid corner normals and exponentials there.
+  const interior = Math.max(radius, bezel, 4);
   for (let y = 0; y < canvas.height; y++)
     for (let x = 0; x < canvas.width; x++) {
       const px = ((x + 0.5) * width) / canvas.width - width / 2;
       const py = ((y + 0.5) * height) / canvas.height - height / 2;
+      const i = (y * canvas.width + x) * 4;
+      if (magnify) {
+        magnify.data[i] = Math.round(127.5 - (px / reach) * 127.5);
+        magnify.data[i + 1] = Math.round(127.5 - (py / reach) * 127.5);
+        magnify.data[i + 2] = 128;
+        magnify.data[i + 3] = 255;
+      }
+      if (Math.abs(px) < width / 2 - interior && Math.abs(py) < height / 2 - interior) {
+        field.data[i] = field.data[i + 1] = field.data[i + 2] = 128;
+        field.data[i + 3] = 255;
+        shine.data[i] = shine.data[i + 1] = shine.data[i + 2] = 255;
+        continue;
+      }
       const qx = Math.abs(px) - (width / 2 - radius);
       const qy = Math.abs(py) - (height / 2 - radius);
       const ox = Math.max(qx, 0);
@@ -90,17 +106,10 @@ export async function maps(
         const a = samples[lower];
         shift = a + (samples[Math.min(lower + 1, samples.length - 1)] - a) * (sample - lower);
       }
-      const i = (y * canvas.width + x) * 4;
       field.data[i] = Math.round(127.5 + ((direction * nx * shift) / maximum) * 127.5);
       field.data[i + 1] = Math.round(127.5 + ((direction * ny * shift) / maximum) * 127.5);
       field.data[i + 2] = 128;
       field.data[i + 3] = 255;
-      if (magnify) {
-        magnify.data[i] = Math.round(127.5 - (px / reach) * 127.5);
-        magnify.data[i + 1] = Math.round(127.5 - (py / reach) * 127.5);
-        magnify.data[i + 2] = 128;
-        magnify.data[i + 3] = 255;
-      }
       const light = -(nx + ny) * Math.SQRT1_2;
       const glint = Math.max(light, 0) ** 3;
       const reflected = Math.max(-light, 0) ** 3;
