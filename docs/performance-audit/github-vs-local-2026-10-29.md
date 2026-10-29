@@ -1,5 +1,7 @@
 # Deployed GitHub build versus local build — 29 October 2026
 
+> Method correction: this historical comparison did not pin the application locale. Chrome language detection could select different languages because the two versions support different locale sets. These measurements are not a language-controlled comparison. The follow-up [mobile optimization audit](mobile-optimization-2026-10-29.md) explicitly pins English for both local versions.
+
 The local build regresses most on the student overview under mobile CPU throttling. Desktop performance is broadly similar, with an improvement on the student performance page. These are controlled loading audits, not field measurements or interaction/frame-rate tests.
 
 ## Versions and method
