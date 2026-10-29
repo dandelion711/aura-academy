@@ -92,13 +92,10 @@ try {
       await page.getByRole("button", { name: "Close", exact: true }).click();
       if (width < 1024) {
         await page.getByRole("button", { name: "Portal navigation", exact: true }).click();
-        assert.equal(
-          await page.locator(".student-glass-navigation .student-sidebar-glass.lg-glass").count(),
-          1,
-        );
+        assert.equal(await page.locator('[role="menu"].aura-glass-menu.lg-glass').count(), 1);
         await page
-          .getByRole("dialog")
-          .getByRole("button", { name: "Attendance", exact: true })
+          .getByRole("menu")
+          .getByRole("menuitem", { name: "Attendance", exact: true })
           .click();
       } else {
         await page

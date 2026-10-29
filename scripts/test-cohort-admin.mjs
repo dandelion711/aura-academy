@@ -993,7 +993,7 @@ try {
   assert.ok(!state.enrollments.some((enrollment) => enrollment.courseId === "cohort-299"));
   const mobileNavigate = async (label) => {
     await page.getByRole("button", { name: "Portal navigation", exact: true }).click();
-    await page.getByRole("dialog").getByRole("button", { name: label, exact: true }).click();
+    await page.getByRole("menu").getByRole("menuitem", { name: label, exact: true }).click();
   };
   await mobileNavigate("Overview");
   await page.getByText("Today’s teaching plan", { exact: true }).waitFor();

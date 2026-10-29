@@ -27,8 +27,8 @@ const sidebar = async (page, label) => {
   const mobile = await page.evaluate(() => innerWidth < 1024);
   if (mobile) {
     await page.click('button[aria-label="Portal navigation"]');
-    await page.waitForSelector('[role="dialog"] nav', { visible: true });
-    await page.$eval('[role="dialog"]', async (node) => {
+    await page.waitForSelector('[role="menu"]', { visible: true });
+    await page.$eval('[role="menu"]', async (node) => {
       await Promise.all(
         node
           .getAnimations({ subtree: true })
@@ -39,12 +39,12 @@ const sidebar = async (page, label) => {
   const button = await page.evaluateHandle(
     (selector, name) =>
       [...document.querySelectorAll(selector)].find((node) => node.textContent.trim() === name),
-    mobile ? '[role="dialog"] nav button' : ".portal-sidebar nav button",
+    mobile ? '[role="menu"] [role="menuitem"]' : ".portal-sidebar nav button",
     label,
   );
   await button.asElement().scrollIntoView();
   await button.asElement().click();
-  if (mobile) await page.waitForSelector('[role="dialog"] nav', { hidden: true });
+  if (mobile) await page.waitForSelector('[role="menu"]', { hidden: true });
   await settled(page);
 };
 const trace = (page) =>

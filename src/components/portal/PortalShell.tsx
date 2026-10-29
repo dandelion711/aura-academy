@@ -26,7 +26,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 export type PortalNavItem = { id: string; label: string; icon: LucideIcon };
 
@@ -117,6 +116,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
   const AccountButton = glass ? GlassButton : "button";
   const AccountContent = glass ? GlassDropdownContent : DropdownMenuContent;
   const BackButton = glass ? GlassButton : "button";
+  const NavigationContent = glass ? GlassDropdownContent : DropdownMenuContent;
   const viewKey = [
     active,
     location.report,
@@ -202,8 +202,8 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
             <div
               className={`flex min-w-0 items-center gap-2 ${glass ? "student-location-group" : "lg:hidden"}`}
             >
-              <Sheet open={mobileNavigationOpen} onOpenChange={setMobileNavigationOpen}>
-                <SheetTrigger asChild>
+              <DropdownMenu open={mobileNavigationOpen} onOpenChange={setMobileNavigationOpen}>
+                <DropdownMenuTrigger asChild>
                   {glass ? (
                     <GlassButton
                       aria-label={tr("Portal navigation")}
@@ -221,50 +221,46 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
                       <Menu aria-hidden="true" className="h-5 w-5" />
                     </Button>
                   )}
-                </SheetTrigger>
-                <SheetContent
-                  closeLabel={tr("Close")}
-                  side="left"
-                  overlayClassName="portal-navigation-backdrop"
-                  className={`portal-mobile-navigation w-[280px] border-white/60 bg-[#eef4f5]/95 p-6 ${glass ? "student-glass-navigation" : ""}`}
-                >
-                  {glass && <GlassSurface aria-hidden="true" className="student-sidebar-glass" />}
-                  <SheetHeader className="sr-only">
-                    <SheetTitle>{tr("Portal navigation")}</SheetTitle>
-                  </SheetHeader>
-                  <Link to="/" className="mb-9 flex items-center py-1">
-                    <AuraLogo alt="Aura" className="h-auto w-36" />
-                  </Link>
-                  <PortalNavigation
-                    nav={nav}
-                    glass={glass}
-                    motionEnabled
-                    active={active}
-                    onNavigate={(id) => {
-                      setMobileNavigationOpen(false);
-                      navigate(id);
-                    }}
-                  />
-                  <Link
-                    to="/certificates"
-                    onClick={() => setMobileNavigationOpen(false)}
-                    className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-500 hover:bg-white/50 hover:text-slate-900"
+                </DropdownMenuTrigger>
+                <NavigationContent align="start" className="w-64 rounded-xl p-1">
+                  <DropdownMenuItem asChild className="min-h-11 rounded-lg px-3">
+                    <Link to="/">
+                      <AuraLogo alt="Aura" className="h-auto w-24" />
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  {nav.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <DropdownMenuItem
+                        key={item.id}
+                        aria-current={active === item.id ? "page" : undefined}
+                        onSelect={() => navigate(item.id)}
+                        className={`min-h-11 gap-3 rounded-lg px-3 ${active === item.id ? "font-medium text-slate-900" : "text-slate-600"}`}
+                      >
+                        <Icon aria-hidden="true" strokeWidth={1.8} />
+                        {tr(item.label)}
+                      </DropdownMenuItem>
+                    );
+                  })}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    asChild
+                    className="min-h-11 gap-3 rounded-lg px-3 text-slate-600"
                   >
-                    <CheckCircle2 className="h-[18px] w-[18px]" strokeWidth={1.8} />
-                    {tr("Certificate portal")}
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileNavigationOpen(false);
-                      setSettingsOpen(true);
-                    }}
-                    className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-500 hover:bg-white/50 hover:text-slate-900"
+                    <Link to="/certificates">
+                      <CheckCircle2 aria-hidden="true" strokeWidth={1.8} />
+                      {tr("Certificate portal")}
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => setSettingsOpen(true)}
+                    className="min-h-11 gap-3 rounded-lg px-3 text-slate-600"
                   >
-                    <Settings2 className="h-[18px] w-[18px]" /> {tr("Settings")}
-                  </button>
-                </SheetContent>
-              </Sheet>
+                    <Settings2 aria-hidden="true" /> {tr("Settings")}
+                  </DropdownMenuItem>
+                </NavigationContent>
+              </DropdownMenu>
               {glass ? (
                 <GlassSurface
                   className={`student-location-capsule ${active === "overview" && !detail ? "student-location-overview" : ""}`}
