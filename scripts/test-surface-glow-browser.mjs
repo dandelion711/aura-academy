@@ -88,20 +88,18 @@ try {
     "Light is decorative and never captures interaction",
   );
   check(
-    await hoveredLight
-      .locator(".surface-reveal-rim")
-      .evaluate((n) => /exclude|xor/.test(getComputedStyle(n).maskComposite)),
-    "Reflection is masked to the rim",
+    (await page.locator(".surface-reveal-rim, .surface-reveal-reflection").count()) === 0,
+    "Cursor light creates no rim reflection layers",
   );
   check(
     (await hoveredLight.getAttribute("data-dark")) === "false",
-    "Light widgets use the blue reflection",
+    "Light widgets use the soft blue light",
   );
   const dark = page.locator(".portal-next-lesson");
   await move(dark, 30, 60);
   check(
     (await hoveredLight.getAttribute("data-dark")) === "true",
-    "Dark widgets use the white/cyan reflection",
+    "Dark widgets use the soft white/cyan light",
   );
   await page.mouse.move(0, 0);
   await visible(false);
@@ -198,7 +196,7 @@ try {
   check(true, "Scrolling clears stale geometry");
   await page.locator("#surface-glow-fixture").evaluate((n) => n.remove());
 
-  // Neighboring cards share one viewport-space light, even without a hovered card.
+  // The cursor illuminates the hovered face without tracing neighboring rims.
   await page.evaluate(() => {
     const group = document.createElement("div");
     group.id = "proximity-fixture";
@@ -223,50 +221,26 @@ try {
     page.locator('.surface-reveal[data-visible="true"]').evaluateAll((nodes) =>
       nodes.map((n) => {
         const rect = n.getBoundingClientRect();
-        const reflection = new DOMMatrix(
-          getComputedStyle(n.querySelector(".surface-reveal-reflection")).transform,
-        );
         return {
           left: rect.left,
           hovered: n.dataset.hovered === "true",
           wash: getComputedStyle(n.querySelector(".surface-reveal-wash")).opacity,
-          sourceX: rect.left + reflection.m41 + 140,
-          sourceY: rect.top + reflection.m42 + 140,
         };
       }),
     );
   await move(page.locator("#near-a"), 175, 70);
-  let projection = await projected();
-  check(projection.length === 2, "Hovered edge illuminates the neighboring card rim");
+  const projection = await projected();
   check(
-    projection.filter((n) => n.hovered).length === 1,
-    "Only the hovered card has interior illumination",
+    projection.length === 1 && projection[0].hovered,
+    "Only the hovered card receives cursor light at its edge",
   );
-  await page.mouse.move(500, 180);
-  await visible(true);
   await page.waitForTimeout(220);
-  projection = await projected();
-  check(
-    projection.length === 2 && projection.every((n) => !n.hovered),
-    "Both facing rims stay illuminated across the card gap",
-  );
-  check(
-    projection.every((n) => Math.abs(n.sourceX - 500) < 1 && Math.abs(n.sourceY - 180) < 1),
-    "Neighbor reflections align to the same light source",
-  );
-  check(
-    projection.every((n) => n.wash === "0"),
-    "Gap lighting preserves the unhovered card interiors",
-  );
-  check(
-    projection.every((n) => n.left < 800),
-    "Distant cards receive no stray light",
-  );
+  check((await projected())[0].wash === "1", "The soft cursor light remains visible");
+  await page.mouse.move(500, 180);
+  await visible(false);
+  check(true, "The gap between cards produces no rim light");
   await move(page.locator("#near-a"), 10, 70);
-  check(
-    (await projected()).length === 1,
-    "Neighbor rim illumination falls away outside the light radius",
-  );
+  check((await projected()).length === 1, "Cursor light remains on the hovered face");
   await media({ reducedMotion: "reduce" });
   await move(page.locator("#near-a"), 175, 70);
   check((await projected()).length === 1, "Reduced motion keeps lighting on the hovered card only");
@@ -296,7 +270,7 @@ try {
   });
   await move(page.locator("#near-a"), 175, 70);
   check(
-    (await projected()).length === 2,
+    (await projected()).length === 1,
     "Nearby surfaces in a separate dialog do not share the page light",
   );
   await page.locator("#separate-glow-dialog").evaluate((n) => n.remove());
@@ -410,13 +384,9 @@ try {
       .count()) === 0,
     "Navigation snapshots never contain light layers",
   );
-  check(
-    await page
-      .locator("#portal-content")
-      .getByRole("heading", { name: "Homework history" })
-      .isVisible(),
-    "The glow preserves the widget click action",
-  );
+  const homeworkHeading = page.getByRole("heading", { name: "Homework history", exact: true });
+  await homeworkHeading.waitFor({ state: "visible" });
+  check(await homeworkHeading.isVisible(), "The glow preserves the widget click action");
   const mobile = await browser.newContext({
     viewport: { width: 390, height: 844 },
     isMobile: true,

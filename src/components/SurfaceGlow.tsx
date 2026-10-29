@@ -6,8 +6,6 @@ const groups =
   '[data-surface-glow-group], [role="dialog"], [role="alertdialog"], #portal-content, #certificate-content, main';
 const unavailable =
   ':disabled, [aria-disabled="true"], [aria-busy="true"], [data-ready="false"], [data-resizing="true"], [data-widget-transition], [inert], [hidden], .portal-app-snapshots, .portal-app-source';
-const reach = 140;
-const maxLights = 8;
 
 type Surface = {
   card: HTMLElement;
@@ -20,7 +18,6 @@ type Surface = {
 type Light = {
   node: HTMLDivElement;
   spot: HTMLElement;
-  reflection: HTMLElement;
   cancelRelease?: () => void;
 };
 
@@ -94,17 +91,16 @@ function createLight(host: HTMLElement, surface: Surface): Light {
   node.setAttribute("aria-hidden", "true");
   node.inert = true;
   node.innerHTML =
-    '<div class="surface-reveal-wash"><span class="surface-reveal-spot"></span></div><div class="surface-reveal-rim"><span class="surface-reveal-reflection"></span></div>';
+    '<div class="surface-reveal-wash"><span class="surface-reveal-spot"></span></div>';
   placeLight(node, surface);
   host.append(node);
   return {
     node,
     spot: node.querySelector<HTMLElement>(".surface-reveal-spot")!,
-    reflection: node.querySelector<HTMLElement>(".surface-reveal-reflection")!,
   };
 }
 
-/** One pointer light projected onto the hovered surface and nearby card rims. */
+/** One soft pointer light projected onto the hovered surface. */
 export function SurfaceGlow() {
   const layer = useRef<HTMLDivElement>(null);
 
@@ -208,32 +204,13 @@ export function SurfaceGlow() {
           ],
         });
       }
-      // All rims sample the same viewport light position, including in the gaps.
-      const nearby = cards
-        .map((surface) => {
-          const rect = surface.visible;
-          const dx = Math.max(rect.left - x, 0, x - rect.right);
-          const dy = Math.max(rect.top - y, 0, y - rect.bottom);
-          return { surface, distance: Math.hypot(dx, dy) };
-        })
-        .filter(
-          ({ surface, distance }) =>
-            (reduced.matches ? surface.card === hovered : distance < reach) &&
-            !(hovered && surface.card !== hovered && surface.card.contains(hovered)),
-        )
-        .sort((a, b) =>
-          a.surface.card === hovered
-            ? -1
-            : b.surface.card === hovered
-              ? 1
-              : a.distance - b.distance,
-        )
-        .slice(0, maxLights);
-      const selected = new Set(nearby.map(({ surface }) => surface.card));
+      // Only the hovered surface receives the cursor's soft light.
+      const illuminated = cards.filter((surface) => surface.card === hovered);
+      const selected = new Set(illuminated.map((surface) => surface.card));
       lights.forEach((light, card) => {
         if (!selected.has(card)) release(card, light);
       });
-      for (const { surface } of nearby) {
+      for (const surface of illuminated) {
         let light = lights.get(surface.card);
         if (!light) {
           light = createLight(host, surface);
@@ -245,7 +222,6 @@ export function SurfaceGlow() {
         const localX = reduced.matches ? surface.bounds.width / 2 : x - surface.bounds.x;
         const localY = reduced.matches ? surface.bounds.height / 2 : y - surface.bounds.y;
         light.spot.style.transform = `translate3d(${localX - 181}px, ${localY - 181}px, 0)`;
-        light.reflection.style.transform = `translate3d(${localX - 140}px, ${localY - 140}px, 0)`;
         light.node.dataset.hovered = String(surface.card === hovered);
         light.node.dataset.visible = "true";
       }

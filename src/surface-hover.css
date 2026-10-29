@@ -1,5 +1,4 @@
-/* Fluent Reveal: a soft surface light and a sharper reflection at the rim.
-   One shared pointer light illuminates the hovered surface and nearby rims. */
+/* A soft cursor light illuminates the hovered surface without tracing its rim. */
 .surface-reveal {
   position: fixed;
   top: 0;
@@ -13,8 +12,7 @@
   transition: opacity 200ms ease;
 }
 
-.surface-reveal-wash,
-.surface-reveal-rim {
+.surface-reveal-wash {
   position: absolute;
   inset: 0;
   overflow: clip;
@@ -33,8 +31,7 @@
 
 /* Move fixed textures rather than rebuilding gradients or updating variables
    inherited by all the card's descendants. */
-.surface-reveal-spot,
-.surface-reveal-reflection {
+.surface-reveal-spot {
   position: absolute;
   top: 0;
   left: 0;
@@ -48,42 +45,11 @@
   );
 }
 
-.surface-reveal-rim {
-  padding: 1.5px;
-  mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  mask-composite: exclude;
-  -webkit-mask-composite: xor;
-}
-
-.surface-reveal-reflection {
-  width: 280px;
-  height: 280px;
-  background: radial-gradient(
-    circle,
-    rgb(63 140 190 / 78%),
-    rgb(111 189 235 / 52%) 28%,
-    rgb(184 225 250 / 16%) 48%,
-    transparent 70%
-  );
-}
-
 .surface-reveal[data-dark="true"] .surface-reveal-spot {
   background: radial-gradient(
     circle,
     rgb(201 233 255 / 14%),
     rgb(126 202 249 / 6%) 36%,
-    transparent 70%
-  );
-}
-
-.surface-reveal[data-dark="true"] .surface-reveal-reflection {
-  background: radial-gradient(
-    circle,
-    rgb(243 251 255 / 95%),
-    rgb(157 216 252 / 72%) 28%,
-    rgb(110 194 246 / 22%) 48%,
     transparent 70%
   );
 }
