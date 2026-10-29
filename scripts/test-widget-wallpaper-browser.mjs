@@ -64,6 +64,22 @@ const trace = (page) =>
         wallpaper: wallpaper.backgroundImage,
         wallpaperPosition: wallpaper.position,
         wallpaperBounds: [wallpaper.top, wallpaper.right, wallpaper.bottom, wallpaper.left],
+        plane:
+          moving &&
+          (() => {
+            const plane = moving.querySelector(".portal-widget-wallpaper");
+            const rect = plane?.getBoundingClientRect();
+            return (
+              plane && {
+                x: rect.x,
+                y: rect.y,
+                width: rect.width,
+                height: rect.height,
+                tint: plane.lastElementChild.style.backgroundColor,
+                filter: plane.firstElementChild.style.filter,
+              }
+            );
+          })(),
         canvases:
           host &&
           [
@@ -96,12 +112,8 @@ const verify = async (page, direction) => {
   );
   assert.ok(frames.every((frame) => frame.wallpaperBounds.every((edge) => parseFloat(edge) < 0)));
   assert.ok(
-    moving.every((frame) =>
-      frame.canvases.every(
-        (color, index) => color === (index < 2 ? "rgba(0, 0, 0, 0)" : "rgb(255, 255, 255)"),
-      ),
-    ),
-    "The host reveals wallpaper while the moving widget keeps a white interior",
+    moving.every((frame) => frame.canvases.every((color, index) => color === "rgba(0, 0, 0, 0)")),
+    "The host and workflow canvases reveal the matched wallpaper plane",
   );
   assert.ok(
     moving.every((frame) => frame.scrim === 0),
@@ -127,10 +139,24 @@ const verify = async (page, direction) => {
       "Only one overview is painted during dismissal",
     );
   }
+  assert.ok(
+    moving.every(
+      (frame) => frame.plane && Math.abs(frame.plane.x) < 1 && Math.abs(frame.plane.y) < 1,
+    ),
+    "Wallpaper stays aligned to the viewport during motion",
+  );
+  assert.ok(
+    moving.every(
+      (frame) =>
+        frame.plane.tint === "rgba(246, 251, 255, 0.84)" &&
+        frame.plane.filter === "blur(24px) saturate(1.5)",
+    ),
+    `Use actual source tint and blur: ${JSON.stringify(moving[0].plane)}`,
+  );
   assert.equal(await page.$eval("#portal-content", (node) => node.style.cssText), "");
   assert.equal(
     await page.$eval(".portal-app-frame", (node) => getComputedStyle(node).backgroundColor),
-    direction === "open" ? "rgb(255, 255, 255)" : "rgba(0, 0, 0, 0)",
+    "rgba(0, 0, 0, 0)",
     "The settled page keeps the correct surface after the moving window is released",
   );
   assert.equal(
@@ -138,7 +164,7 @@ const verify = async (page, direction) => {
     "visible",
   );
   console.log(
-    `  ${direction}: ${moving.length} frames; stationary wallpaper, white widget interior, clean handoff`,
+    `  ${direction}: ${moving.length} frames; stationary wallpaper, matched tinted wallpaper, clean handoff`,
   );
 };
 
@@ -183,6 +209,7 @@ try {
     );
     await page.goto(`${origin}/portal`, { waitUntil: "networkidle0" });
     await page.waitForSelector('.student-workspace .widget-boundary[data-ready="true"]');
+    await page.waitForSelector(".overview-widget-material.lg-glass");
     console.log(`${viewport.width}×${viewport.height}`);
     await trace(page);
     await page.click(widget);
@@ -247,6 +274,63 @@ try {
     await page.click(back);
     await settled(page);
     await page.emulateMediaFeatures([]);
+
+    // Every launcher retains its own material, including the dark Up next card.
+    for (const selector of [
+      '[data-widget-open="Up next"]',
+      '[data-widget-open="Attendance"]',
+      '[data-widget-open^="performance:"]',
+      '[data-widget-open="Announcements"]',
+      '[data-widget-open="Billing"]',
+    ]) {
+      const source = await page.$eval(`#portal-content ${selector}`, (node) => {
+        const card = node.closest(".portal-card");
+        const material = getComputedStyle(card.querySelector(".overview-widget-material"));
+        return {
+          tint: material.backgroundColor,
+          dark: card.classList.contains("portal-next-lesson"),
+        };
+      });
+      await page.click(`#portal-content ${selector}`);
+      await settled(page);
+      assert.equal(
+        await page.$eval(
+          ".portal-app-frame .portal-widget-wallpaper",
+          (node) => node.lastElementChild.style.backgroundColor,
+        ),
+        source.tint,
+      );
+      assert.equal(
+        await page.$eval(".portal-app-frame", (node) => node.dataset.widgetWallpaper),
+        source.dark ? "dark" : "light",
+      );
+      if (source.dark)
+        await page.screenshot({ path: `${output}/${viewport.width}-dark-opened.png` });
+      if (source.dark) {
+        const contrast = await page.createCDPSession();
+        await contrast.send("Emulation.setEmulatedMedia", {
+          features: [{ name: "prefers-contrast", value: "more" }],
+        });
+        assert.equal(
+          await page.$eval(".portal-widget-wallpaper", (node) => getComputedStyle(node).display),
+          "none",
+        );
+        assert.equal(
+          await page.$eval(".portal-page-heading h1", (node) => getComputedStyle(node).color),
+          "rgb(23, 50, 75)",
+        );
+        await contrast.send("Emulation.setEmulatedMedia", { features: [] });
+        await contrast.detach();
+      }
+      await page.click(back);
+      await settled(page);
+      assert.equal(
+        await page.$eval(".portal-app-frame", (node) => node.hasAttribute("data-widget-wallpaper")),
+        false,
+      );
+      assert.equal(await page.$$(".portal-widget-wallpaper").then((nodes) => nodes.length), 0);
+    }
+    console.log("  all six launchers: source tint retained, dismissal cleans up material");
 
     const cdp = await page.createCDPSession();
     await cdp.send("Emulation.setEmulatedMedia", {

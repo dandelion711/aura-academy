@@ -10,10 +10,23 @@ import {
   widgetZoomSpring,
 } from "@/lib/widget-navigation-motion";
 
+import {
+  captureWidgetWallpaper,
+  createWidgetWallpaper,
+  updateWidgetWallpaper,
+  type WidgetWallpaper,
+} from "@/lib/widget-wallpaper";
+
 let snapshotSequence = 0;
 
 type Snapshot = { element: HTMLElement; scroll: number; width: number; height: number };
-type Origin = { key: string; scroll: number; view?: string; animate: boolean };
+type Origin = {
+  key: string;
+  scroll: number;
+  view?: string;
+  animate: boolean;
+  wallpaper?: WidgetWallpaper | null;
+};
 type Pending = {
   direction: "open" | "close";
   page: Snapshot;
@@ -101,6 +114,15 @@ export function useWidgetNavigation(
           : "normal";
   const running = useRef<{ dispose: (stop?: boolean) => void } | null>(null);
   const pointer = useRef(false);
+  const wallpaperLayer = useRef<HTMLElement | null>(null);
+  const releaseWallpaper = () => {
+    const layer = wallpaperLayer.current;
+    if (layer) {
+      delete layer.parentElement?.parentElement?.dataset.widgetWallpaper;
+      layer.remove();
+    }
+    wallpaperLayer.current = null;
+  };
 
   const onClickCapture = (event: MouseEvent<HTMLElement>) => {
     pointer.current = event.detail > 0;
@@ -115,6 +137,7 @@ export function useWidgetNavigation(
       key: trigger.dataset.widgetOpen ?? "",
       scroll: window.scrollY,
       animate: pointer.current,
+      wallpaper: captureWidgetWallpaper(shell, card),
     };
     pending.current = {
       direction: "open",
@@ -133,6 +156,7 @@ export function useWidgetNavigation(
     // Sidebar navigation owns a normal page, even when it selects the section
     // that was just opened from a widget. Release its moving window first.
     running.current?.dispose();
+    releaseWallpaper();
     pending.current = null;
     origin.current = null;
     setWidgetView(null);
@@ -151,6 +175,7 @@ export function useWidgetNavigation(
     const liveFrame = root?.closest<HTMLElement>(".portal-app-frame");
     const reversing = Boolean(running.current);
     running.current?.dispose(false);
+    if (request || active !== source?.view) releaseWallpaper();
     if (!root || !shell || !liveFrame) return;
     if (!request || !source || (request.direction === "close" && active !== "overview")) {
       if (active !== source?.view) {
@@ -235,6 +260,20 @@ export function useWidgetNavigation(
     frame.dataset.portalSurface = "widget";
     const mask = opening ? root.parentElement! : document.createElement("div");
     const page = opening ? root : request.page.element;
+    const wallpaper = source.wallpaper ? createWidgetWallpaper(source.wallpaper, shell) : null;
+    if (wallpaper) {
+      frame.dataset.widgetWallpaper = source.wallpaper!.dark ? "dark" : "light";
+      mask.prepend(wallpaper);
+      if (opening) wallpaperLayer.current = wallpaper;
+      // The material is already baked into the wallpaper plane; don't tint it twice.
+      const face = tile.querySelector<HTMLElement>(".overview-widget-material");
+      if (face)
+        Object.assign(face.style, {
+          backgroundColor: "transparent",
+          backdropFilter: "none",
+          webkitBackdropFilter: "none",
+        });
+    }
     if (!opening) {
       frame.className = "portal-app-window";
       mask.className = "portal-app-mask";
@@ -327,6 +366,14 @@ export function useWidgetNavigation(
       if (spatial) {
         const geometry = widgetWindowGeometry(localBounds, viewport, p, t, radius);
         frame.style.transform = geometry.transform;
+        if (wallpaper) {
+          Object.assign(wallpaper.style, {
+            position: "absolute",
+            width: `${window.innerWidth}px`,
+            height: `${window.innerHeight}px`,
+            transform: `scale(${1 / geometry.sx}, ${1 / geometry.sy}) translate3d(${-geometry.x - left}px, ${-geometry.y - top}px, 0)`,
+          });
+        }
         frame.style.borderRadius = geometry.radius;
         page.style.transform = geometry.contentTransform;
         // The source and the live page share one moving window; neither text layer is squashed.
@@ -369,6 +416,9 @@ export function useWidgetNavigation(
       if (opening || transparentCanvas) {
         if (savedRootStyle === null) root.removeAttribute("style");
         else root.setAttribute("style", savedRootStyle);
+      }
+      if (opening && wallpaper) {
+        wallpaper.removeAttribute("style");
       }
       footprint?.remove();
       window.removeEventListener("resize", onResize);
@@ -448,6 +498,12 @@ export function useWidgetNavigation(
   }, [viewKey, active, entranceMode, api, main, springs.expansion, springs.travel]);
 
   useLayoutEffect(() => {
+    const updateWallpaper = () => {
+      const plane = wallpaperLayer.current;
+      const shell = main.current?.closest<HTMLElement>(".portal-surface");
+      if (plane && shell) updateWidgetWallpaper(plane, shell);
+    };
+    window.addEventListener("resize", updateWallpaper);
     const onBack = () => {
       pointer.current = false;
       if (origin.current?.view && main.current) {
@@ -458,7 +514,9 @@ export function useWidgetNavigation(
     window.addEventListener("popstate", onBack);
     return () => {
       window.removeEventListener("popstate", onBack);
+      window.removeEventListener("resize", updateWallpaper);
       running.current?.dispose();
+      releaseWallpaper();
     };
   }, [main]);
   return {

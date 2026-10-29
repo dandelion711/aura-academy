@@ -514,6 +514,11 @@ html body:has(.student-glass-workspace) {
   color: #3c5366;
   text-shadow: none;
 }
+.student-glass-workspace [data-widget-wallpaper="dark"] .portal-page-heading :is(h1, p),
+.student-glass-workspace [data-widget-wallpaper="dark"] .student-heading-class > span {
+  color: #fff;
+  text-shadow: none;
+}
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .learning-workspace.student-glass-workspace {
     --portal-app-canvas: #f3f6fa;
@@ -636,6 +641,19 @@ body[data-scroll-locked]:has(.student-workspace) {
   .aura-glass.lg-glass {
     border: 1px solid ButtonText;
     background: Canvas;
+    color: CanvasText;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .student-glass-workspace [data-widget-wallpaper="dark"] .portal-page-heading :is(h1, p),
+  .student-glass-workspace [data-widget-wallpaper="dark"] .student-heading-class > span {
+    color: #17324b;
+  }
+}
+@media (forced-colors: active) {
+  .student-glass-workspace [data-widget-wallpaper] .portal-page-heading :is(h1, p),
+  .student-glass-workspace [data-widget-wallpaper] .student-heading-class > span {
     color: CanvasText;
   }
 }
