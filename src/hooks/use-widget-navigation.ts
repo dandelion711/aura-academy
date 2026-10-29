@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } fr
 import type { PageEntranceMode } from "./use-page-entrance";
 import type { PortalNavigation, PortalNavigationOptions } from "./use-portal-location";
 import { useSpring } from "@react-spring/web";
+import { prepareWidgetAnimation } from "@/lib/widget-animation-preparation";
 import {
   mix,
   smooth,
@@ -505,6 +506,7 @@ export function useWidgetNavigation(
     page.style.transformOrigin = "0 0";
     page.style.background = "var(--portal-app-canvas)";
     let disposed = false;
+    let cancelPreparation: (() => void) | undefined;
     const paint = () => {
       if (disposed) return;
       const p = unit(springs.expansion.get());
@@ -605,6 +607,7 @@ export function useWidgetNavigation(
     const dispose = (stop = true) => {
       if (disposed) return;
       disposed = true;
+      cancelPreparation?.();
       if (stop) api.stop(true);
       footprintObserver?.disconnect();
       tile.remove();
@@ -696,20 +699,23 @@ export function useWidgetNavigation(
     reduced.addEventListener("change", finish);
     if (!reversing) api.set({ expansion: opening ? 0 : 1, travel: opening ? 0 : 1 });
     paint();
-    api.start({
-      expansion: opening ? 1 : 0,
-      travel: opening ? 1 : 0,
-      config: (key) =>
-        spatial ? (key === "travel" ? widgetTravelSpring : widgetZoomSpring) : { duration: 140 },
-      onChange: paint,
-      onRest: (result) => {
-        if (result.finished && !disposed) {
-          // A newly mounted overview can grow a few pixels after its first layout.
-          if (!opening) window.scrollTo({ top: source.scroll, behavior: "instant" });
-          finish();
-        }
-      },
-    });
+    const start = () =>
+      api.start({
+        expansion: opening ? 1 : 0,
+        travel: opening ? 1 : 0,
+        config: (key) =>
+          spatial ? (key === "travel" ? widgetTravelSpring : widgetZoomSpring) : { duration: 140 },
+        onChange: paint,
+        onRest: (result) => {
+          if (result.finished && !disposed) {
+            // A newly mounted overview can grow a few pixels after its first layout.
+            if (!opening) window.scrollTo({ top: source.scroll, behavior: "instant" });
+            finish();
+          }
+        },
+      });
+    if (opening && spatial && !reversing) cancelPreparation = prepareWidgetAnimation(root, start);
+    else start();
   }, [viewKey, active, standaloneView, entranceMode, api, main, springs.expansion, springs.travel]);
 
   useLayoutEffect(() => {

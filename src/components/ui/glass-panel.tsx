@@ -226,7 +226,12 @@ export const GlassPanel = forwardRef<HTMLDivElement, GlassProps>(function GlassP
   return fallback ? (
     <Glass ref={element} {...props} />
   ) : (
-    <div {...props} ref={element} className={`lg-glass ${props.className ?? ""}`} />
+    <div
+      {...props}
+      ref={element}
+      data-material-ready="false"
+      className={`lg-glass ${props.className ?? ""}`}
+    />
   );
 });
 
