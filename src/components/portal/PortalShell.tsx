@@ -1,5 +1,5 @@
 import { usePortalAppearance } from "@/hooks/use-portal-appearance";
-import { GlassButton, GlassSurface, GlassDropdownContent } from "@/components/ui/portal-glass";
+import { GlassButton, GlassSurface } from "@/components/ui/portal-glass";
 import { useWidgetNavigation } from "@/hooks/use-widget-navigation";
 import { usePageEntrance } from "@/hooks/use-page-entrance";
 import { useNavigationIndicator } from "@/hooks/use-navigation-indicator";
@@ -9,10 +9,11 @@ import { NotificationBell, NotificationInbox } from "./NotificationCenter";
 import { PortalRecordDetail } from "./MonthlyReports";
 import { usePortalLocation, type PortalNavigationOptions } from "@/hooks/use-portal-location";
 import { PortalDetailProvider } from "./PortalDetail";
+import { PortalActionMenu } from "@/components/ui/portal-action-menu";
 import { PortalLocationCapsule } from "./PortalLocationCapsule";
 import { usePortalDetailInfo } from "@/hooks/use-portal-detail";
 import { useRef, useState, type ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, CheckCircle2, ChevronDown, LogOut, Menu, Settings2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { AuraLogo } from "@/components/AuraLogo";
@@ -114,10 +115,8 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
   const student = user?.role === "student";
   const appearance = usePortalAppearance();
   const glass = student && appearance === "glass";
-  const AccountButton = glass ? GlassButton : "button";
-  const AccountContent = glass ? GlassDropdownContent : DropdownMenuContent;
+  const navigateRoute = useNavigate();
   const BackButton = glass ? GlassButton : "button";
-  const NavigationContent = glass ? GlassDropdownContent : DropdownMenuContent;
   const viewKey = [
     active,
     location.report,
@@ -203,16 +202,49 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
               className={`flex min-w-0 items-center gap-2 ${glass ? "student-location-group" : "lg:hidden"}`}
             >
               <AuraLogo alt="" aria-hidden="true" sizes="96px" className="sr-only" />
-              <DropdownMenu open={mobileNavigationOpen} onOpenChange={setMobileNavigationOpen}>
-                <DropdownMenuTrigger asChild>
-                  {glass ? (
-                    <GlassButton
-                      aria-label={tr("Portal navigation")}
-                      className="aura-glass-icon student-mobile-menu shrink-0 lg:hidden"
-                    >
-                      <Menu aria-hidden="true" className="h-5 w-5" />
-                    </GlassButton>
-                  ) : (
+              {glass ? (
+                <PortalActionMenu
+                  aria-label={tr("Portal navigation")}
+                  className="student-mobile-menu aura-menu-navigation shrink-0 lg:hidden"
+                  align="start"
+                  width={250}
+                  icon={<Menu aria-hidden="true" className="h-5 w-5" />}
+                  items={[
+                    {
+                      label: <AuraLogo alt="Aura" sizes="96px" className="h-auto w-24" />,
+                      onSelect: () => void navigateRoute({ to: "/" }),
+                    },
+                    ...nav.map((item) => {
+                      const Icon = item.icon;
+                      return {
+                        icon: <Icon aria-hidden="true" strokeWidth={1.8} />,
+                        label: (
+                          <span
+                            aria-current={active === item.id ? "page" : undefined}
+                            className={active === item.id ? "font-semibold" : ""}
+                          >
+                            {tr(item.label)}
+                          </span>
+                        ),
+                        onSelect: () => navigate(item.id),
+                      };
+                    }),
+                    "separator",
+                    {
+                      label: tr("Certificate portal"),
+                      icon: <CheckCircle2 aria-hidden="true" />,
+                      onSelect: () => void navigateRoute({ to: "/certificates" }),
+                    },
+                    {
+                      label: tr("Settings"),
+                      icon: <Settings2 aria-hidden="true" />,
+                      onSelect: () => setSettingsOpen(true),
+                    },
+                  ]}
+                />
+              ) : (
+                <DropdownMenu open={mobileNavigationOpen} onOpenChange={setMobileNavigationOpen}>
+                  <DropdownMenuTrigger asChild>
                     <Button
                       aria-label={tr("Portal navigation")}
                       variant="ghost"
@@ -221,49 +253,49 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
                     >
                       <Menu aria-hidden="true" className="h-5 w-5" />
                     </Button>
-                  )}
-                </DropdownMenuTrigger>
-                <NavigationContent
-                  align="start"
-                  className="w-max max-w-[calc(100vw-16px)] rounded-xl p-1"
-                >
-                  <DropdownMenuItem asChild className="min-h-11 rounded-lg px-3">
-                    <Link to="/">
-                      <AuraLogo alt="Aura" sizes="96px" className="h-auto w-24" />
-                    </Link>
-                  </DropdownMenuItem>
-                  {nav.map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <DropdownMenuItem
-                        key={item.id}
-                        aria-current={active === item.id ? "page" : undefined}
-                        onSelect={() => navigate(item.id)}
-                        className={`min-h-11 gap-3 rounded-lg px-3 ${active === item.id ? "!bg-sky-200/80 font-medium text-slate-900" : "text-slate-600"}`}
-                      >
-                        <Icon aria-hidden="true" strokeWidth={1.8} />
-                        <span className="min-w-0 flex-1 break-words">{tr(item.label)}</span>
-                      </DropdownMenuItem>
-                    );
-                  })}
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    asChild
-                    className="min-h-11 gap-3 rounded-lg px-3 text-slate-600"
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="start"
+                    className="w-max max-w-[calc(100vw-16px)] rounded-xl p-1"
                   >
-                    <Link to="/certificates">
-                      <CheckCircle2 aria-hidden="true" strokeWidth={1.8} />
-                      {tr("Certificate portal")}
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onSelect={() => setSettingsOpen(true)}
-                    className="min-h-11 gap-3 rounded-lg px-3 text-slate-600"
-                  >
-                    <Settings2 aria-hidden="true" /> {tr("Settings")}
-                  </DropdownMenuItem>
-                </NavigationContent>
-              </DropdownMenu>
+                    <DropdownMenuItem asChild className="min-h-11 rounded-lg px-3">
+                      <Link to="/">
+                        <AuraLogo alt="Aura" sizes="96px" className="h-auto w-24" />
+                      </Link>
+                    </DropdownMenuItem>
+                    {nav.map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <DropdownMenuItem
+                          key={item.id}
+                          aria-current={active === item.id ? "page" : undefined}
+                          onSelect={() => navigate(item.id)}
+                          className={`min-h-11 gap-3 rounded-lg px-3 ${active === item.id ? "!bg-sky-200/80 font-medium text-slate-900" : "text-slate-600"}`}
+                        >
+                          <Icon aria-hidden="true" strokeWidth={1.8} />
+                          <span className="min-w-0 flex-1 break-words">{tr(item.label)}</span>
+                        </DropdownMenuItem>
+                      );
+                    })}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      asChild
+                      className="min-h-11 gap-3 rounded-lg px-3 text-slate-600"
+                    >
+                      <Link to="/certificates">
+                        <CheckCircle2 aria-hidden="true" strokeWidth={1.8} />
+                        {tr("Certificate portal")}
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={() => setSettingsOpen(true)}
+                      className="min-h-11 gap-3 rounded-lg px-3 text-slate-600"
+                    >
+                      <Settings2 aria-hidden="true" /> {tr("Settings")}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
               {glass ? (
                 <PortalLocationCapsule
                   className={active === "overview" && !detail ? "student-location-overview" : ""}
@@ -349,34 +381,75 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
                 <LanguageSwitcher glass={glass} />
               )}
               <NotificationBell glass={glass} />
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <AccountButton
-                    aria-label={tr("Your account")}
-                    className="portal-account flex min-h-11 items-center gap-2 rounded-xl p-1.5 pr-2 text-left"
-                  >
-                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#17324b] text-[11px] font-semibold text-white">
-                      {user?.initials}
+              {glass ? (
+                <PortalActionMenu
+                  aria-label={tr("Your account")}
+                  className="aura-menu-account"
+                  align="end"
+                  width={250}
+                  icon={
+                    <span className="aura-menu-trigger-content">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#17324b] text-[11px] font-semibold text-white">
+                        {user?.initials}
+                      </span>
+                      <ChevronDown aria-hidden="true" className="hidden h-3.5 w-3.5 sm:block" />
                     </span>
-                    <ChevronDown className="hidden h-3.5 w-3.5 text-slate-600 sm:block" />
-                  </AccountButton>
-                </DropdownMenuTrigger>
-                <AccountContent align="end" className="w-56 rounded-xl">
-                  <DropdownMenuLabel>
-                    <span className="block text-sm">{user?.name}</span>
-                    <span className="block truncate text-xs font-normal text-muted-foreground">
-                      {user?.email}
-                    </span>
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={() => setSettingsOpen(true)} className="gap-2">
-                    <Settings2 className="h-4 w-4" /> {tr("Settings")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => void signOut()} className="gap-2">
-                    <LogOut className="h-4 w-4" /> {tr("Sign out")}
-                  </DropdownMenuItem>
-                </AccountContent>
-              </DropdownMenu>
+                  }
+                  items={[
+                    {
+                      disabled: true,
+                      label: (
+                        <span className="aura-menu-heading">
+                          <span className="block text-sm">{user?.name}</span>
+                          <span className="block break-all text-xs font-normal text-slate-500">
+                            {user?.email}
+                          </span>
+                        </span>
+                      ),
+                    },
+                    "separator",
+                    {
+                      label: tr("Settings"),
+                      icon: <Settings2 aria-hidden="true" />,
+                      onSelect: () => setSettingsOpen(true),
+                    },
+                    {
+                      label: tr("Sign out"),
+                      icon: <LogOut aria-hidden="true" />,
+                      onSelect: () => void signOut(),
+                    },
+                  ]}
+                />
+              ) : (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      aria-label={tr("Your account")}
+                      className="portal-account flex min-h-11 items-center gap-2 rounded-xl p-1.5 pr-2 text-left"
+                    >
+                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#17324b] text-[11px] font-semibold text-white">
+                        {user?.initials}
+                      </span>
+                      <ChevronDown className="hidden h-3.5 w-3.5 text-slate-600 sm:block" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-56 rounded-xl">
+                    <DropdownMenuLabel>
+                      <span className="block text-sm">{user?.name}</span>
+                      <span className="block truncate text-xs font-normal text-muted-foreground">
+                        {user?.email}
+                      </span>
+                    </DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onSelect={() => setSettingsOpen(true)} className="gap-2">
+                      <Settings2 className="h-4 w-4" /> {tr("Settings")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => void signOut()} className="gap-2">
+                      <LogOut className="h-4 w-4" /> {tr("Sign out")}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
             </div>
           </div>
         </header>

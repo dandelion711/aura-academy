@@ -1,10 +1,9 @@
-import { forwardRef, lazy, Suspense, type ComponentPropsWithoutRef } from "react";
+import { forwardRef, lazy, Suspense } from "react";
 import type { ButtonProps, GlassProps } from "glisse";
 import { usePortalAppearance, usePortalMaterialEnabled } from "@/hooks/use-portal-appearance";
 import { Button } from "./button";
 import * as SelectPrimitive from "@radix-ui/react-select";
 import { ChevronDown } from "lucide-react";
-import { DropdownMenuContent } from "./dropdown-menu";
 import { SelectItem, SelectScrollDownButton, SelectScrollUpButton } from "./select";
 import { cn } from "@/lib/utils";
 import "./portal-glass.css";
@@ -63,24 +62,6 @@ export const GlassSurface = forwardRef<HTMLDivElement, GlassProps>(function Glas
     <Suspense fallback={plain}>
       <MaterialSurface ref={ref} className={cn("aura-glass", className)} {...props} />
     </Suspense>
-  );
-});
-
-export const GlassDropdownContent = forwardRef<
-  HTMLDivElement,
-  ComponentPropsWithoutRef<typeof DropdownMenuContent>
->(function GlassDropdownContent({ children, className, ...props }, ref) {
-  const appearance = usePortalAppearance();
-  if (appearance === "classic")
-    return (
-      <DropdownMenuContent {...props} ref={ref} className={className}>
-        {children}
-      </DropdownMenuContent>
-    );
-  return (
-    <DropdownMenuContent {...props} ref={ref} asChild className={cn("aura-glass-menu", className)}>
-      <GlassSurface>{children}</GlassSurface>
-    </DropdownMenuContent>
   );
 });
 

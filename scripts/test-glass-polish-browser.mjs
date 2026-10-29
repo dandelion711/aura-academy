@@ -76,9 +76,8 @@ try {
         assert.equal(
           await page
             .getByRole("button", { name: "Portal navigation", exact: true })
-            .locator(".aura-button-face")
-            .count(),
-          1,
+            .evaluate((node) => node.classList.contains("lg-button")),
+          true,
         );
       }
       await page.waitForFunction(
@@ -98,56 +97,42 @@ try {
       );
       await page.screenshot({ path: `${output}/${engine}-overview-${width}.png`, fullPage: true });
 
-      // A sustained press must animate the face without moving Popper's anchor.
+      // The real Glisse menu grows out of a stable wrapper at its trigger.
       const trigger = page.getByRole("button", { name: "Language", exact: true });
       await trigger.evaluate((node) => {
-        window.__anchorSamples = [];
-        window.__samplingAnchor = true;
-        const sample = () => {
-          const rect = node.getBoundingClientRect();
-          const popup = document.querySelector("[data-radix-popper-content-wrapper]");
-          window.__anchorSamples.push({
-            x: rect.x,
-            y: rect.y,
-            width: rect.width,
-            scale: node.querySelector(".aura-button-visual")?.style.scale,
-            popupX: popup?.getBoundingClientRect().x,
-          });
-          if (window.__samplingAnchor) requestAnimationFrame(sample);
-        };
-        requestAnimationFrame(sample);
-      });
-      const rect = await trigger.boundingBox();
-      await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
-      await page.mouse.down();
-      await page.getByRole("menu").waitFor();
-      await page.waitForTimeout(260);
-      await page.mouse.move(rect.x + rect.width / 2 + 3, rect.y + rect.height / 2 + 2);
-      await page.waitForTimeout(100);
-      await page.mouse.up();
-      await page.waitForTimeout(180);
-      const samples = await page.evaluate(() => {
-        window.__samplingAnchor = false;
-        return window.__anchorSamples;
-      });
-      for (const key of ["x", "y", "width"])
-        assert.ok(
-          Math.max(...samples.map((row) => row[key])) -
-            Math.min(...samples.map((row) => row[key])) <
-            0.2,
-          `Stable ${key} at ${width}px`,
+        const root = node.closest(".aura-action-menu");
+        window.__menuSamples = [];
+        root.addEventListener(
+          "click",
+          () => {
+            const started = performance.now();
+            const sample = () => {
+              const surface = root.querySelector(".lg-menu-surface");
+              if (surface)
+                window.__menuSamples.push({
+                  x: root.getBoundingClientRect().x,
+                  width: surface.getBoundingClientRect().width,
+                });
+              if (performance.now() - started < 500) requestAnimationFrame(sample);
+            };
+            requestAnimationFrame(sample);
+          },
+          { once: true, capture: true },
         );
+      });
+      await trigger.click();
+      await page.getByRole("menu").waitFor();
+      await page.waitForTimeout(550);
+      const samples = await page.evaluate(() => window.__menuSamples);
+      assert.ok(samples.length > 2);
       assert.ok(
-        new Set(samples.map((row) => row.scale).filter(Boolean)).size > 2,
-        "The face still jiggles",
+        Math.max(...samples.map((row) => row.x)) - Math.min(...samples.map((row) => row.x)) < 0.2,
       );
-      const positioned = samples
-        .slice(8)
-        .map((row) => row.popupX)
-        .filter((value) => typeof value === "number" && value >= 0);
       assert.ok(
-        positioned.length > 2 && Math.max(...positioned) - Math.min(...positioned) < 0.5,
-        "Popup avoids subpixel anchor chasing",
+        Math.max(...samples.map((row) => row.width)) -
+          Math.min(...samples.map((row) => row.width)) >
+          10,
+        "Glisse morphs the menu surface from its trigger",
       );
       await page.keyboard.press("Escape");
       await page.getByRole("menu").waitFor({ state: "detached" });
@@ -157,7 +142,7 @@ try {
       await widget.scrollIntoViewIfNeeded();
       await widget.click();
       await page.waitForURL(/view=performance/);
-      const back = page.getByRole("button", { name: "Back to overview", exact: true });
+      const back = page.locator(".portal-overview-back");
       assert.equal(await back.evaluate((node) => node.closest(".portal-app-frame") === null), true);
       assert.equal(
         await back.evaluate((node) => {
@@ -230,7 +215,7 @@ try {
       }
       assert.deepEqual(errors, []);
       console.log(
-        `${engine} ${width}px: transparent headings, floating chrome, immediate back, stable bouncing anchor, no scrollbar shift, inline class controls`,
+        `${engine} ${width}px: transparent headings, floating chrome, immediate back, Glisse menu morph, no scrollbar shift, inline class controls`,
       );
     } catch (error) {
       console.error("Browser errors:", errors);

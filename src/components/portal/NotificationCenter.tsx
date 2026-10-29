@@ -1,5 +1,6 @@
 import { usePortalAppearance } from "@/hooks/use-portal-appearance";
-import { GlassButton, GlassDropdownContent } from "@/components/ui/portal-glass";
+import { GlassButton } from "@/components/ui/portal-glass";
+import { PortalActionMenu, type PortalActionMenuProps } from "@/components/ui/portal-action-menu";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { NotificationOperations } from "./MonthlyEvaluations";
 import { BackgroundRefreshNotice } from "./BackgroundRefreshNotice";
@@ -65,51 +66,117 @@ function NotificationItem({ item, onOpen }: { item: PortalNotification; onOpen: 
 export function NotificationBell({ glass: requestedGlass = false }: { glass?: boolean }) {
   const appearance = usePortalAppearance();
   const glass = requestedGlass && appearance === "glass";
-  const Content = glass ? GlassDropdownContent : DropdownMenuContent;
+
   const { tr, number } = usePortalI18n();
 
   const { recent, unread, error, loading, refresh, markRead } = useNotifications();
   const { open, setActive } = usePortalLocation();
+  if (glass) {
+    const label = unread
+      ? tr("Open notifications. Unread: {count}.", { count: number(unread) })
+      : tr("Open notifications");
+    const items: PortalActionMenuProps["items"] = [
+      {
+        disabled: true,
+        label: (
+          <span className="aura-menu-heading aura-menu-count-heading">
+            {tr("Notifications")}
+            <span className="text-xs text-sky-700" aria-live="polite">
+              {unread} {tr("unread")}
+            </span>
+          </span>
+        ),
+      },
+      "separator",
+    ];
+    if (error)
+      items.push(
+        {
+          disabled: true,
+          label: (
+            <span role="alert" className="aura-menu-heading text-xs text-red-700">
+              <PortalErrorMessage error={error} fallback="Could not load inbox" />
+            </span>
+          ),
+        },
+        { label: tr("Retry"), onSelect: () => void refresh() },
+      );
+    if (!(error && !recent.length)) {
+      if (loading)
+        items.push({
+          disabled: true,
+          label: (
+            <span className="aura-menu-heading" role="status">
+              {tr("Loading…")}
+            </span>
+          ),
+        });
+      else if (!recent.length)
+        items.push({
+          disabled: true,
+          label: <span className="aura-menu-heading">{tr("No notifications yet.")}</span>,
+        });
+      else
+        items.push(
+          ...recent.map((item) => ({
+            label: (
+              <span className="aura-menu-notification">
+                <NotificationSummary item={item} />
+              </span>
+            ),
+            onSelect: () => {
+              open(item.target);
+              void markRead(item.id);
+            },
+          })),
+        );
+    }
+    items.push("separator");
+    if (unread > 0)
+      items.push({
+        label: tr("Mark all read"),
+        icon: <CheckCheck aria-hidden="true" />,
+        onSelect: () => void markRead(),
+      });
+    items.push({ label: tr("View all notifications"), onSelect: () => setActive("notifications") });
+    return (
+      <PortalActionMenu
+        aria-label={label}
+        className="aura-menu-notifications"
+        align="end"
+        width={380}
+        icon={
+          <span className="aura-menu-trigger-content">
+            <Bell aria-hidden="true" />
+            {unread > 0 && <span className="aura-menu-badge">{unread > 99 ? "99+" : unread}</span>}
+          </span>
+        }
+        items={items}
+      />
+    );
+  }
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        {glass ? (
-          <GlassButton
-            aria-label={
-              unread
-                ? tr("Open notifications. Unread: {count}.", { count: number(unread) })
-                : tr("Open notifications")
-            }
-            className="aura-glass-icon"
-          >
-            <Bell className="h-[18px] w-[18px]" />
-            {unread > 0 && (
-              <span className="absolute -right-1 -top-1 rounded-full bg-sky-700 px-1.5 text-[10px] text-white">
-                {unread > 99 ? "99+" : unread}
-              </span>
-            )}
-          </GlassButton>
-        ) : (
-          <Button
-            aria-label={
-              unread
-                ? tr("Open notifications. Unread: {count}.", { count: number(unread) })
-                : tr("Open notifications")
-            }
-            variant="ghost"
-            size="icon"
-            className="relative rounded-xl bg-white/40"
-          >
-            <Bell className="h-[18px] w-[18px]" />
-            {unread > 0 && (
-              <span className="absolute -right-1 -top-1 rounded-full bg-sky-700 px-1.5 text-[10px] text-white">
-                {unread > 99 ? "99+" : unread}
-              </span>
-            )}
-          </Button>
-        )}
+        <Button
+          aria-label={
+            unread
+              ? tr("Open notifications. Unread: {count}.", { count: number(unread) })
+              : tr("Open notifications")
+          }
+          variant="ghost"
+          size="icon"
+          className="relative rounded-xl bg-white/40"
+        >
+          <Bell className="h-[18px] w-[18px]" />
+          {unread > 0 && (
+            <span className="absolute -right-1 -top-1 rounded-full bg-sky-700 px-1.5 text-[10px] text-white">
+              {unread > 99 ? "99+" : unread}
+            </span>
+          )}
+        </Button>
       </DropdownMenuTrigger>
-      <Content
+      <DropdownMenuContent
         align="end"
         className="notification-menu w-[min(380px,calc(100vw-24px))] rounded-2xl p-2"
       >
@@ -152,22 +219,14 @@ export function NotificationBell({ glass: requestedGlass = false }: { glass?: bo
         </div>
         <DropdownMenuSeparator />
         {unread > 0 && (
-          <DropdownMenuItem onSelect={() => void markRead()} asChild={glass}>
-            {glass ? (
-              <GlassButton className="w-full justify-start">
-                <CheckCheck className="h-4 w-4" /> {tr("Mark all read")}
-              </GlassButton>
-            ) : (
-              <>
-                <CheckCheck className="h-4 w-4" /> {tr("Mark all read")}
-              </>
-            )}
+          <DropdownMenuItem onSelect={() => void markRead()}>
+            <CheckCheck className="h-4 w-4" /> {tr("Mark all read")}
           </DropdownMenuItem>
         )}
         <DropdownMenuItem onSelect={() => setActive("notifications")}>
           {tr("View all notifications")}
         </DropdownMenuItem>
-      </Content>
+      </DropdownMenuContent>
     </DropdownMenu>
   );
 }

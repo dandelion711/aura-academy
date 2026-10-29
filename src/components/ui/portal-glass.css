@@ -1,3 +1,134 @@
+.aura-action-menu {
+  --lg-surface: rgb(247 252 255 / 90%);
+  --lg-surface-edge: rgb(255 255 255 / 85%);
+  --lg-highlight: rgb(212 231 244 / 80%);
+  --lg-shadow: rgb(23 60 90 / 24%);
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  min-width: 0;
+}
+.aura-action-menu:has(.lg-menu-card) {
+  z-index: 50;
+}
+.aura-action-menu .lg-menu > .lg-button,
+.aura-action-menu-fallback {
+  min-height: 44px;
+  height: 44px;
+  width: 44px;
+  padding: 0;
+  border-radius: 999px;
+  color: #17324b;
+}
+.aura-action-menu:is(.aura-menu-language, .aura-menu-account) .lg-menu > .lg-button {
+  width: auto;
+  padding-inline: 12px;
+}
+.aura-action-menu.aura-menu-account .lg-menu > .lg-button {
+  padding-inline: 6px 10px;
+}
+.aura-menu-trigger-content {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+}
+.aura-menu-trigger-content > svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.aura-menu-badge {
+  position: absolute;
+  top: -12px;
+  right: -12px;
+  border-radius: 999px;
+  padding: 1px 5px;
+  background: #0369a1;
+  color: #fff;
+  font-size: 10px;
+}
+.aura-action-menu .lg-menu-card {
+  width: min(var(--aura-menu-width), var(--aura-menu-available-width, calc(100vw - 24px)));
+  max-width: calc(100vw - 24px);
+  border-radius: 22px;
+  touch-action: pan-y;
+}
+.aura-action-menu .lg-menu-content {
+  max-height: var(--aura-menu-max-height, calc(100dvh - 24px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 7px;
+  border-radius: inherit;
+  scrollbar-width: thin;
+  clip-path: inset(0 round 22px);
+}
+.aura-action-menu .lg-menu-item {
+  flex: none;
+  min-height: 44px;
+  padding: 10px 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.aura-action-menu .lg-menu-item:has(.aura-menu-heading) {
+  opacity: 1;
+}
+.aura-action-menu .lg-menu-item:has([aria-current="page"]) {
+  background: var(--lg-highlight);
+}
+.aura-menu-heading {
+  display: block;
+  min-width: 0;
+  width: 100%;
+}
+.aura-menu-count-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.aura-menu-notification {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+@media (min-width: 1024px) {
+  .aura-action-menu.student-mobile-menu {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aura-action-menu .lg-button {
+    scale: 1 !important;
+    translate: none !important;
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .aura-action-menu .lg-menu-surface {
+    background: #f2f7fb;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+@media (forced-colors: active) {
+  .aura-action-menu .lg-menu-surface {
+    background: Canvas;
+    border: 1px solid ButtonText;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .aura-action-menu .lg-menu-card {
+    color: CanvasText;
+  }
+}
+
 /* One material behind each overview launcher; content and hit regions stay native. */
 .student-glass-workspace .student-overview-grid > .portal-overview-widget {
   border: 1px solid rgb(255 255 255 / 64%);

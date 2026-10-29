@@ -37,6 +37,9 @@ try {
       });
     });
     const page = await context.newPage();
+    await context.addInitScript((origin) => {
+      if (location.origin === origin) localStorage.setItem("gou-locale", "en");
+    }, new URL(origin).origin);
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     try {
@@ -73,7 +76,7 @@ try {
       await page.getByRole("menuitem", { name: /Your class update/ }).waitFor();
       assert.match(
         await page.getByRole("menu", { name: /Open notifications/ }).getAttribute("class"),
-        /lg-glass/,
+        /lg-menu-card/,
       );
       await page.getByRole("menu", { name: /Open notifications/ }).evaluate(async (element) => {
         await Promise.all(
@@ -85,11 +88,13 @@ try {
         .getByRole("menuitem", { name: "Mark all notifications as read", exact: true })
         .click();
       await page.getByRole("button", { name: "Open notifications", exact: true }).waitFor();
+      await page.getByRole("menu").waitFor({ state: "detached" });
       assert.ok(fixture.calls.some((call) => call.path === "/rest/v1/rpc/mark_notifications_read"));
       await page.getByRole("button", { name: "Your account", exact: true }).click();
       await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
       await page.getByRole("dialog").waitFor();
       await page.getByRole("button", { name: "Close", exact: true }).click();
+      await page.getByRole("menu").waitFor({ state: "detached" });
       if (width < 1024) {
         const preloadedLogo = page.locator('img[aria-hidden="true"][sizes="96px"]');
         await preloadedLogo.waitFor();
@@ -106,7 +111,9 @@ try {
         const selected = menu.locator('[aria-current="page"]');
         assert.equal(await selected.textContent(), "Overview");
         assert.notEqual(
-          await selected.evaluate((item) => getComputedStyle(item).backgroundColor),
+          await selected.evaluate(
+            (item) => getComputedStyle(item.closest('[role="menuitem"]')).backgroundColor,
+          ),
           "rgba(0, 0, 0, 0)",
         );
         assert.equal(
@@ -116,7 +123,7 @@ try {
             .evaluate((item) => item.nextElementSibling?.getAttribute("role")),
           "menuitem",
         );
-        assert.equal(await page.locator('[role="menu"].aura-glass-menu.lg-glass').count(), 1);
+        assert.equal(await page.locator('[role="menu"].lg-menu-card').count(), 1);
         await page
           .getByRole("menu")
           .getByRole("menuitem", { name: "Attendance", exact: true })
@@ -134,7 +141,7 @@ try {
         .click();
       await page.getByRole("link", { name: "Subscribe in Apple Calendar", exact: true }).waitFor();
       await page.getByRole("button", { name: "Close", exact: true }).click();
-      await page.getByRole("button", { name: "Back to overview", exact: true }).click();
+      await page.locator(".portal-overview-back").click();
       await page.waitForURL(
         (url) => !url.searchParams.has("view") || url.searchParams.get("view") === "overview",
       );
