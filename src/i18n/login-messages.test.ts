@@ -5,9 +5,9 @@ import ts from "typescript";
 import { loginMessages, translateLogin, loginErrorPresentation } from "./login-messages.ts";
 import { portalErrorPresentation, translatePortal } from "./portal-messages.ts";
 
-test("the small login catalog preserves existing English and Russian copy", () => {
+test("the small login catalog preserves copy for every supported language", () => {
   for (const [message, values] of Object.entries(loginMessages)) {
-    for (const locale of ["en", "ru"] as const) {
+    for (const locale of ["en", "ru", "zh"] as const) {
       assert.equal(values[locale], translatePortal(locale, message));
       assert.equal(translateLogin(locale, message), values[locale]);
     }
@@ -45,7 +45,7 @@ test("login labels and all role descriptions have lightweight translations", () 
 });
 
 test("sign-in errors keep their translations and unknown failure diagnostics", () => {
-  for (const locale of ["en", "ru"] as const) {
+  for (const locale of ["en", "ru", "zh"] as const) {
     for (const error of [
       "Invalid login credentials",
       "Session: Invalid login credentials (HTTP 400)",

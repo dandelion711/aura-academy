@@ -7,6 +7,9 @@ import { teacherCohortEnglish } from "./teacher-cohorts.ts";
 import { loginLinkEnglish } from "./login-links.ts";
 import { calendarSubscriptionEnglish } from "./calendar-subscription.ts";
 const messages = {
+  "Opening your learning center…": "Opening your learning center…",
+  "Your learning center is open": "Your learning center is open",
+  "Sign in another way": "Sign in another way",
   "Cancel this lesson and schedule a replacement.":
     "Cancel this lesson and schedule a replacement.",
   "The lesson will remain in your history as cancelled. A replacement will be scheduled. Review the effects on student charges and teacher earnings before saving.":

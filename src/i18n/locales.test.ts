@@ -22,7 +22,15 @@ test("invalid saved values fall back to browser detection", () => {
 });
 
 test("unsupported or missing browser preferences default to English", () => {
-  assert.equal(resolveLocalePreference(null, ["zh-CN", "fr-FR"]), "en");
+  assert.equal(resolveLocalePreference(null, ["ja-JP", "fr-FR"]), "en");
   assert.equal(resolveLocalePreference(null, []), "en");
   assert.equal(resolveLocalePreference(null, ["", "constructor"]), "en");
+});
+
+test("Chinese regional preferences resolve to Simplified Chinese and respect saved choices", () => {
+  for (const language of ["zh", "zh-CN", "zh-SG", "zh-Hans", "ZH-cn"])
+    assert.equal(resolveLocalePreference(null, [language, "en"]), "zh");
+  assert.equal(resolveLocalePreference("zh", ["en-GB"]), "zh");
+  assert.equal(resolveLocalePreference("en", ["zh-CN"]), "en");
+  assert.equal(resolveLocalePreference(null, ["en-GB", "zh-CN"]), "en");
 });

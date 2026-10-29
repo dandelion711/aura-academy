@@ -14,7 +14,7 @@ type Notification = {
 /** Dates embedded by the server cannot be localized. Format the saved instant here. */
 export function notificationBody(item: Notification, locale: string, timeZone?: string) {
   if (item.kind === "teacher_evaluation") {
-    const language = locale.startsWith("ru") ? "ru" : "en";
+    const language = locale.startsWith("zh") ? "zh" : locale.startsWith("ru") ? "ru" : "en";
     const exam = translatePortal(
       language,
       item.target.evaluation === "final" ? "Final exam" : "Midterm exam",

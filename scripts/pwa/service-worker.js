@@ -136,12 +136,16 @@ self.addEventListener("push", (event) => {
       await self.registration.showNotification("Aura Academy", {
         body:
           matchesDevice && payload.test === true
-            ? payload.locale === "ru"
-              ? "Уведомления работают на этом устройстве."
-              : "Notifications are working on this device."
-            : matchesDevice && payload.locale === "ru"
-              ? "Новое уведомление в учебном центре."
-              : "You have a new learning center notification.",
+            ? payload.locale === "zh"
+              ? "此设备可以正常接收通知。"
+              : payload.locale === "ru"
+                ? "Уведомления работают на этом устройстве."
+                : "Notifications are working on this device."
+            : matchesDevice && payload.locale === "zh"
+              ? "学习中心有新通知。"
+              : matchesDevice && payload.locale === "ru"
+                ? "Новое уведомление в учебном центре."
+                : "You have a new learning center notification.",
         icon: "/pwa/icon-192.png",
         badge: "/pwa/badge.png",
         tag: matchesDevice && typeof payload.id === "string" ? `aura-${payload.id}` : "aura-notice",

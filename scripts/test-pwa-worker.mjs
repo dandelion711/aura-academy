@@ -163,3 +163,42 @@ test("private, authenticated, query-bearing and non-GET requests bypass asset ca
     assert.equal(f.request(path, options).response, undefined);
   assert.equal(f.calls.length, 0);
 });
+
+test("Chinese push copy follows the owned device locale and hides stale-account payloads", async () => {
+  const handlers = {};
+  const notices = [];
+  runInNewContext(source, {
+    self: {
+      location: { origin },
+      addEventListener: (kind, handler) => {
+        handlers[kind] = handler;
+      },
+      registration: {
+        pushManager: { getSubscription: async () => ({ endpoint: "https://push.example/owned" }) },
+        showNotification: async (title, options) => notices.push({ title, ...options }),
+      },
+    },
+    URL,
+  });
+  for (const [payload, expected] of [
+    [
+      { endpoint: "https://push.example/owned", locale: "zh", test: true },
+      "此设备可以正常接收通知。",
+    ],
+    [{ endpoint: "https://push.example/owned", locale: "zh" }, "学习中心有新通知。"],
+    [
+      { endpoint: "https://push.example/other", locale: "zh", test: true },
+      "You have a new learning center notification.",
+    ],
+  ]) {
+    let pending;
+    handlers.push({
+      data: { json: () => payload },
+      waitUntil: (value) => {
+        pending = value;
+      },
+    });
+    await pending;
+    assert.equal(notices.at(-1).body, expected);
+  }
+});

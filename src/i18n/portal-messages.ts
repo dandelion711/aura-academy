@@ -1,12 +1,13 @@
 import en from "./portal/en.ts";
 import ru from "./portal/ru.ts";
+import zh from "./portal/zh.ts";
 import { defaultLocale, locales, type Locale } from "./locales.ts";
 import { formatPortalCount } from "./portal-counts.ts";
 
 export type PortalMessage = keyof typeof en;
 export type PortalCatalog = Record<PortalMessage, string>;
 export type MessageValues = Record<string, string | number | null | undefined>;
-export const portalCatalogs: Record<Locale, PortalCatalog> = { en, ru };
+export const portalCatalogs: Record<Locale, PortalCatalog> = { en, ru, zh };
 
 /** English source messages are stable catalog keys; unknown server messages fall back verbatim. */
 export function translatePortal(

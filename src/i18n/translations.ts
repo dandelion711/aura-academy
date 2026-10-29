@@ -1,4 +1,7 @@
+import { marketingChinese } from "./marketing-zh.ts";
+
 export const translations = {
+  zh: marketingChinese,
   en: {
     nav: {
       home: "Home",

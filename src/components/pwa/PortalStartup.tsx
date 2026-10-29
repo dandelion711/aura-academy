@@ -161,12 +161,10 @@ export function PortalStartup({ label, readyLabel, ready = false }: PortalStartu
         </div>
         <div className="aura-startup-status">
           <p className="aura-startup-pending-label" aria-hidden={ready}>
-            {label ??
-              (locale === "ru" ? "Открываем учебный портал…" : "Opening your learning center…")}
+            {label ?? shellMessages["Opening your learning center…"][locale]}
           </p>
           <p className="aura-startup-ready-label" aria-hidden={!ready}>
-            {readyLabel ??
-              (locale === "ru" ? "Учебный портал открыт" : "Your learning center is open")}
+            {readyLabel ?? shellMessages["Your learning center is open"][locale]}
           </p>
         </div>
       </div>

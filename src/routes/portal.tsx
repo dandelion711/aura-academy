@@ -1,3 +1,4 @@
+import { shellMessages } from "@/i18n/shell-messages";
 import { PortalLanguageScope } from "@/i18n/PortalI18n";
 import { NotificationProvider } from "@/context/NotificationProvider";
 import type { PortalLocation } from "@/lib/notifications";
@@ -68,15 +69,13 @@ function PortalPage() {
     return (
       <div className="aura-startup" role="status" aria-live="polite">
         <p>
-          {locale === "ru"
-            ? "Не удалось загрузить учётную запись. Попробуйте ещё раз или войдите другим способом."
-            : "Could not load your account. Try again or sign in another way."}
+          {shellMessages["Could not load your account. Try again or sign in another way."][locale]}
         </p>
         <Button onClick={() => void retryProfile()} className="mt-4 min-h-11">
-          {locale === "ru" ? "Повторить попытку" : "Try again"}
+          {shellMessages["Try again"][locale]}
         </Button>
         <Link to="/login" className="mt-3 inline-flex min-h-11 items-center text-sm underline">
-          {locale === "ru" ? "Войти другим способом" : "Sign in another way"}
+          {shellMessages["Sign in another way"][locale]}
         </Link>
       </div>
     );

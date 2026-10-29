@@ -8,6 +8,9 @@ import type { PortalCatalog } from "../portal-messages.ts";
 import { loginLinkRussian } from "./login-links.ts";
 import { calendarSubscriptionRussian } from "./calendar-subscription.ts";
 const messages = {
+  "Opening your learning center…": "Открываем учебный портал…",
+  "Your learning center is open": "Учебный портал открыт",
+  "Sign in another way": "Войти другим способом",
   "Cancel this lesson and schedule a replacement.": "Отменить этот урок и запланировать замену.",
   "The lesson will remain in your history as cancelled. A replacement will be scheduled. Review the effects on student charges and teacher earnings before saving.":
     "Урок останется в истории как отменённый. Будет запланирована замена. Перед сохранением проверьте изменения в начислениях ученикам и заработке преподавателей.",
