@@ -2,7 +2,6 @@
 export const locales = {
   en: { label: "English", intl: "en-GB" },
   ru: { label: "Русский", intl: "ru-RU" },
-  zh: { label: "简体中文", intl: "zh-CN" },
 } as const;
 export type Locale = keyof typeof locales;
 export const defaultLocale: Locale = "en";

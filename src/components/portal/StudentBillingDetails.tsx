@@ -171,13 +171,10 @@ export function BillingTotals({ details }: { details: BillingDetails }) {
       </div>
       {unusedCredit.map(({ currency, summary }) => (
         <p key={currency} className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
-          {tr(
-            "{amount} remains as credit because there are no unpaid {currency} lessons. It will apply automatically when an eligible {currency} lesson is added.",
-            {
-              amount: formatManualPrice({ amount: summary.credit, currency }, intlLocale),
-              currency,
-            },
-          )}
+          {formatManualPrice({ amount: summary.credit, currency }, intlLocale)}{" "}
+          {tr("remains as credit because there are no unpaid")} {currency}{" "}
+          {tr("lessons. It will apply automatically when an eligible")} {currency}
+          {tr("lesson is added.")}
         </p>
       ))}
     </div>

@@ -42,13 +42,6 @@ test("every registered locale has complete message and plural catalogs", () => {
   }
 });
 
-test("Chinese recurrence and fallback messages are readable", () => {
-  assert.equal(formatPortalRecurrence("zh", 1), "每周");
-  assert.equal(formatPortalRecurrence("zh", 5), "每 5 周");
-  assert.equal(formatPortalCount("zh", "students", 3), "3 名学生");
-  assert.equal(translatePortal("zh", "Unknown message"), "Unknown message");
-});
-
 test("Russian recurring lessons keep correct number agreement in the whole phrase", () => {
   for (const [every, expected] of [
     [1, "Каждую неделю"],

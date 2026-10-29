@@ -161,8 +161,6 @@ export type Command = {
   type: string;
   courseId?: string;
   reason: string;
-  // Command payloads vary by type and are interpreted by the command handlers.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   data: Record<string, any>;
 };
 export type State = {

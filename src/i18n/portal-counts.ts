@@ -40,19 +40,7 @@ const ru: Record<CountNoun, Forms> = {
   },
   changes: { one: "изменение", few: "изменения", many: "изменений", other: "изменения" },
 };
-const zh: Record<CountNoun, Forms> = {
-  weeks: { other: "周" },
-  lessons: { other: "节课" },
-  classes: { other: "个班级" },
-  subjects: { other: "门科目" },
-  students: { other: "名学生" },
-  teachers: { other: "名教师" },
-  accounts: { other: "个账号" },
-  records: { other: "条课程记录" },
-  notifications: { other: "条通知" },
-  changes: { other: "项更改" },
-};
-export const countCatalogs: Record<Locale, Record<CountNoun, Forms>> = { en, ru, zh };
+export const countCatalogs: Record<Locale, Record<CountNoun, Forms>> = { en, ru };
 export function formatPortalCount(locale: Locale, noun: CountNoun, value: number) {
   const intl = locales[locale].intl;
   const forms = countCatalogs[locale][noun];
