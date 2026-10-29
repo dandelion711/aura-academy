@@ -21,13 +21,28 @@ const browser = await puppeteer.launch({
 });
 const widget = '#portal-content [data-widget-open="homework"]';
 const back = ".portal-overview-back";
-const settled = (page) =>
-  page.waitForFunction(() => !document.querySelector(".portal-app-snapshots"));
+const settled = async (page) => {
+  await page.waitForFunction(() => !document.querySelector(".portal-app-snapshots"));
+  // Scroll restoration dispatches after the snapshot is removed. Let it finish
+  // before opening a menu that deliberately dismisses itself on scroll.
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+};
 const sidebar = async (page, label, keyboard = false) => {
   const mobile = await page.evaluate(() => innerWidth < 1024);
   if (mobile) {
+    await page.waitForFunction(
+      () => !document.querySelector(".aura-menu-navigation .lg-menu-card"),
+    );
     await page.click('button[aria-label="Portal navigation"]');
     await page.waitForSelector('[role="menu"]', { visible: true });
+    // Glisse's shape spring is driven by JavaScript, so getAnimations() does
+    // not wait for its clipped, moving rows to become stable pointer targets.
+    await page.waitForFunction(() => {
+      const content = document.querySelector(".aura-menu-navigation .lg-menu-content");
+      return !content || content.style.transform === "";
+    });
     await page.$eval('[role="menu"]', async (node) => {
       await Promise.all(
         node
@@ -47,7 +62,12 @@ const sidebar = async (page, label, keyboard = false) => {
     await button.asElement().focus();
     await page.keyboard.press("Enter");
   } else await button.asElement().click();
-  if (mobile) await page.waitForSelector('[role="menu"]', { hidden: true });
+  if (mobile) {
+    await page.waitForSelector('[role="menu"]', { hidden: true });
+    await page.waitForFunction(
+      () => !document.querySelector(".aura-menu-navigation .lg-menu-card"),
+    );
+  }
   const views = {
     Overview: "overview",
     Homework: "assignments",
@@ -73,6 +93,46 @@ const scene = (page) =>
     wallpaper: node.dataset.widgetWallpaper,
     tint: node.querySelector(".portal-widget-wallpaper")?.lastElementChild.style.backgroundColor,
   }));
+const switchWorkflow = async (page, label) => {
+  await page.evaluate(() => {
+    const trace = { overview: false, opening: false, snapshots: false };
+    const inspect = (node) => {
+      if (!(node instanceof Element)) return;
+      for (const [key, selector] of Object.entries({
+        overview: ".student-overview-heading",
+        opening: '[data-widget-transition="open"]',
+        snapshots: ".portal-app-snapshots",
+      })) {
+        if (node.matches(selector) || node.querySelector(selector)) trace[key] = true;
+      }
+    };
+    window.workflowSwitchTrace = trace;
+    window.workflowSwitchObserver = new MutationObserver((records) => {
+      for (const record of records) {
+        if (record.type === "attributes") inspect(record.target);
+        else record.addedNodes.forEach(inspect);
+      }
+    });
+    window.workflowSwitchObserver.observe(document.querySelector(".portal-surface"), {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["data-widget-transition"],
+    });
+  });
+  await sidebar(page, label);
+  const trace = await page.evaluate(async () => {
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    window.workflowSwitchObserver.disconnect();
+    return window.workflowSwitchTrace;
+  });
+  assert.deepEqual(
+    trace,
+    { overview: false, opening: false, snapshots: false },
+    `${label}: direct switch never mounts Overview or an opening animation`,
+  );
+  assert.equal((await scene(page)).surface, "widget");
+};
 // Compare pixels across the two boundaries shown in the user's screenshots.
 const verifySeams = async (page) => {
   const screenshot = await page.screenshot({ encoding: "base64" });
@@ -266,7 +326,9 @@ try {
     { width: 1440, height: 900 },
     { width: 390, height: 844 },
     { width: 844, height: 390 },
-  ]) {
+  ].filter(
+    ({ width }) => !process.env.AURA_TEST_WIDTH || width === Number(process.env.AURA_TEST_WIDTH),
+  )) {
     const context = await browser.createBrowserContext();
     const page = await context.newPage();
     const fixture = createFixture();
@@ -325,13 +387,21 @@ try {
     const widgetScene = await scene(page);
     await sidebar(page, "Homework");
     assert.deepEqual(await scene(page), widgetScene);
-    await sidebar(page, "Attendance");
-    assert.equal((await scene(page)).surface, "widget");
-    await verifySeams(page);
+    for (const label of ["Attendance", "Performance", "Announcements", "Billing", "Homework"]) {
+      await switchWorkflow(page, label);
+      if (label === "Performance")
+        assert.ok(
+          new URL(page.url()).searchParams.get("cohort"),
+          "Switching preserves Performance's cohort selection",
+        );
+      await verifySeams(page);
+    }
     await sidebar(page, "Overview");
     assert.equal((await scene(page)).surface, "page");
     assert.equal(await page.$$(".portal-widget-wallpaper").then((nodes) => nodes.length), 0);
-    console.log("  sidebar: reselect preserves the widget, switching opens the next widget");
+    console.log(
+      "  sidebar: all five workflow switches retain the expanded scene without reopening",
+    );
 
     for (const [label, selector] of [
       ["Homework", widget],
@@ -447,6 +517,9 @@ try {
         );
         await contrast.send("Emulation.setEmulatedMedia", { features: [] });
         await contrast.detach();
+        await switchWorkflow(page, "Homework");
+        assert.equal((await scene(page)).wallpaper, "light");
+        await verifySeams(page);
       }
       await page.click(back);
       await settled(page);
@@ -500,8 +573,7 @@ try {
     await settled(page);
     await sidebar(page, "Payments");
     assert.deepEqual(await scene(page), expected);
-    await sidebar(page, role === "admin" ? "Cohort management" : "Classes");
-    assert.equal((await scene(page)).surface, "widget");
+    await switchWorkflow(page, role === "admin" ? "Cohort management" : "Classes");
     await page.click(back);
     await settled(page);
     console.log(`  ${role}: menu launches match Payments and class-management widgets`);

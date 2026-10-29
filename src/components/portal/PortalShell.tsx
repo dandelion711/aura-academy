@@ -110,7 +110,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
 
   const { user, demoMode, signOut } = useAuth();
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
-  const { location } = usePortalLocation();
+  const { location, open } = usePortalLocation();
   const content = useRef<HTMLDivElement>(null);
   const student = user?.role === "student";
   const appearance = usePortalAppearance();
@@ -129,7 +129,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
   const widgetNavigation = useWidgetNavigation(main, viewKey, active);
   usePageEntrance(content, viewKey, true, widgetNavigation.entranceMode);
   const navigate = (id: string) => {
-    widgetNavigation.navigate(id, nav.find((item) => item.id === id)?.widget, onNavigate);
+    widgetNavigation.navigate(id, nav.find((item) => item.id === id)?.widget, onNavigate, open);
   };
   const activeLabel = tr(nav.find((item) => item.id === active)?.label ?? "Overview");
 

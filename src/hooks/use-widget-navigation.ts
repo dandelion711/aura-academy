@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
 import type { PageEntranceMode } from "./use-page-entrance";
-import type { PortalNavigationOptions } from "./use-portal-location";
+import type { PortalNavigation, PortalNavigationOptions } from "./use-portal-location";
 import { useSpring } from "@react-spring/web";
 import {
   mix,
@@ -28,6 +28,7 @@ type Origin = {
   view?: string;
   animate: boolean;
   wallpaper?: WidgetWallpaper | null;
+  retargeted?: boolean;
 };
 type Pending = {
   direction: "open" | "close";
@@ -104,6 +105,8 @@ export function useWidgetNavigation(
   const [widgetView, setWidgetView] = useState<string | null>(null);
   const origin = useRef<Origin | null>(null);
   const pending = useRef<Pending | null>(null);
+  const switching = useRef<string | null>(null);
+  const launchers = useRef<{ trigger: HTMLElement; wallpaper: WidgetWallpaper | null }[]>([]);
   const previous = useRef(viewKey);
   const entrance = useRef<{ viewKey: string; mode: PageEntranceMode }>({ viewKey, mode: "normal" });
   const entranceMode: PageEntranceMode =
@@ -111,9 +114,11 @@ export function useWidgetNavigation(
       ? entrance.current.mode
       : active === "overview"
         ? "skip"
-        : pending.current?.direction === "open"
-          ? "widget"
-          : "normal";
+        : switching.current === active
+          ? "skip"
+          : pending.current?.direction === "open"
+            ? "widget"
+            : "normal";
   const running = useRef<{ dispose: (stop?: boolean) => void } | null>(null);
   const pointer = useRef(false);
   const [selection, setSelection] = useState<{
@@ -140,6 +145,14 @@ export function useWidgetNavigation(
     const shell = root?.closest<HTMLElement>(".portal-surface");
     if (!root?.contains(trigger) || !shell || trigger.closest('[data-ready="false"]')) return;
     const card = cardFor(trigger);
+    // Keep only launcher identity and material, never stale geometry or screen
+    // copies. Workflow switches can then keep the current window expanded.
+    launchers.current = Array.from(root.querySelectorAll<HTMLElement>("[data-widget-open]")).map(
+      (node) => ({
+        trigger: node.cloneNode(false) as HTMLElement,
+        wallpaper: captureWidgetWallpaper(shell, cardFor(node)),
+      }),
+    );
     origin.current = {
       key: trigger.dataset.widgetOpen ?? "",
       scroll: window.scrollY,
@@ -166,10 +179,29 @@ export function useWidgetNavigation(
     id: string,
     selector: string | undefined,
     onNavigate: (id: string, options?: PortalNavigationOptions) => void,
+    open: PortalNavigation["open"],
   ) => {
     setSelection(null);
+    switching.current = null;
     // Selecting the open widget again must not discard its scene or interrupt it.
     if (id === active && origin.current?.view === active) return;
+    if (selector && active !== "overview" && origin.current?.view === active) {
+      running.current?.dispose();
+      pending.current = null;
+      const launcher = launchers.current.find(({ trigger }) => trigger.matches(selector));
+      const key = launcher?.trigger.dataset.widgetOpen;
+      origin.current = {
+        ...origin.current,
+        view: id,
+        key: key ?? origin.current.key,
+        wallpaper: launcher?.wallpaper ?? null,
+        retargeted: true,
+      };
+      switching.current = id;
+      // Performance rows select a cohort as part of their widget destination.
+      open({ view: id, ...(key?.startsWith("performance:") ? { cohort: key.slice(12) } : {}) });
+      return;
+    }
     if (selector) {
       running.current?.dispose();
       pending.current = null;
@@ -211,6 +243,26 @@ export function useWidgetNavigation(
     const liveFrame = root?.closest<HTMLElement>(".portal-app-frame");
     const reversing = Boolean(running.current);
     running.current?.dispose(false);
+    if (switching.current === active) {
+      switching.current = null;
+      releaseWallpaper();
+      if (!root || !shell || !liveFrame || !source) return;
+      setWidgetView(active);
+      if (source.wallpaper) {
+        const wallpaper = createWidgetWallpaper(source.wallpaper, shell);
+        const scene = createWidgetWallpaper(source.wallpaper, shell);
+        liveFrame.dataset.widgetWallpaper = source.wallpaper.dark ? "dark" : "light";
+        root.parentElement!.prepend(wallpaper);
+        wallpaperLayer.current = wallpaper;
+        scene.classList.add("portal-widget-wallpaper-scene");
+        scene.style.opacity = "1";
+        shell.append(scene);
+        sceneLayer.current = scene;
+      }
+      window.scrollTo({ top: 0, behavior: "instant" });
+      root.focus({ preventScroll: true });
+      return;
+    }
     if (request || active !== source?.view) releaseWallpaper();
     if (!root || !shell || !liveFrame) return;
     if (!request || !source || (request.direction === "close" && active !== "overview")) {
@@ -231,6 +283,10 @@ export function useWidgetNavigation(
     }
     const trigger = findTrigger(root, source.key);
     const currentCard = trigger ? cardFor(trigger) : null;
+    if (!opening && source.retargeted && currentCard) {
+      currentCard.scrollIntoView({ block: "nearest", behavior: "instant" });
+      source.scroll = window.scrollY;
+    }
     const bounds = request.bounds ?? currentCard?.getBoundingClientRect();
     const tile = request.card ?? (currentCard ? snapshot(currentCard).element : null);
     if (!bounds || !tile || bounds.width <= 0 || bounds.height <= 0) {
@@ -571,6 +627,7 @@ export function useWidgetNavigation(
       if (trigger?.closest('[data-ready="false"]')) return false;
       if (!trigger && root.querySelector('[data-ready="false"][data-failed="false"]')) return false;
       setSelection(null);
+      switching.current = null;
       if (trigger) {
         trigger.scrollIntoView({ block: "nearest", behavior: "instant" });
         // Use the widget's own handler too: performance rows, for example,
@@ -611,6 +668,7 @@ export function useWidgetNavigation(
     window.addEventListener("resize", updateWallpaper);
     const onBack = () => {
       setSelection(null);
+      switching.current = null;
       pointer.current = false;
       if (origin.current?.view && main.current) {
         origin.current.animate = false;
@@ -629,6 +687,9 @@ export function useWidgetNavigation(
     onClickCapture,
     navigate,
     entranceMode,
-    surface: widgetView === active && active !== "overview" ? "widget" : "page",
+    surface:
+      (widgetView === active || switching.current === active) && active !== "overview"
+        ? "widget"
+        : "page",
   };
 }
