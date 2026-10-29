@@ -189,6 +189,8 @@ const trace = (page) =>
       window.wallpaperTrace.push({
         direction: moving?.dataset.widgetTransition,
         snapshotOpacity: host ? Number(getComputedStyle(host).opacity) : 0,
+        windowOpacity: moving ? Number(getComputedStyle(moving).opacity) : 0,
+        backdropVisibility: backdrop && getComputedStyle(backdrop).visibility,
         handoff: (() => {
           const rect = (node) => {
             const r = node?.getBoundingClientRect();
@@ -351,24 +353,20 @@ const verify = async (page, direction) => {
   );
   if (direction === "close") {
     assert.ok(
-      moving.some((frame) => frame.overviewOpacity > 0.95),
-      "Overview is visible before dismissal hands back to the live page",
+      moving.every((frame) => frame.liveOpacity === 1 && frame.snapshotOpacity === 1),
+      "Native overview and its parent never fade, keeping neighboring widgets steady",
     );
     assert.ok(
-      moving.every((frame) => Math.abs(frame.liveOpacity + frame.snapshotOpacity - 1) < 0.0001),
-      "Native and snapshot overview opacity stay complementary without a threshold blink",
+      moving.every((frame) => frame.backdropVisibility === "hidden"),
+      "Dismissal paints no cloned overview above the native widgets",
     );
     assert.ok(
-      moving.some((frame) => frame.snapshotOpacity > 0 && frame.snapshotOpacity < 1),
-      "Rasterized copies blend into the native text and edges before cleanup",
+      moving.some((frame) => frame.windowOpacity > 0 && frame.windowOpacity < 1),
+      "Only the closing window blends into its native tile",
     );
     assert.ok(
-      moving.some((frame) => frame.liveOpacity > 0.05 && frame.liveOpacity < 0.95),
-      "The native overview fades in rather than jumping to full opacity",
-    );
-    assert.ok(
-      moving.at(-1).snapshotOpacity < 0.001 && moving.at(-1).liveOpacity > 0.999,
-      "Cleanup removes invisible copies above an already visible native overview",
+      moving.at(-1).windowOpacity < 0.001 && moving.at(-1).sceneOpacity < 0.001,
+      "Cleanup removes invisible local window and material layers",
     );
   }
   assert.ok(
@@ -393,7 +391,7 @@ const verify = async (page, direction) => {
     assert.ok(
       moving.every(
         (frame) =>
-          (frame.sceneOpacity === 1 || (direction === "close" && frame.snapshotOpacity < 1)) &&
+          (frame.sceneOpacity === 1 || (direction === "close" && frame.windowOpacity < 1)) &&
           frame.sceneClip.startsWith("inset("),
       ),
       "One opaque surface expands from the widget across the whole scene",
@@ -504,7 +502,68 @@ try {
     await trace(page);
     await page.click(back);
     await page.waitForSelector('[data-widget-transition="close"]');
+    await page.waitForFunction(() => {
+      const frame = document.querySelector('[data-widget-transition="close"]');
+      return frame && Number(getComputedStyle(frame).opacity) < 0.9;
+    });
+    const neighborBoxes = await page.evaluate(() =>
+      [...document.querySelectorAll("#portal-content [data-widget-open]")]
+        .filter((node) => node.dataset.widgetOpen !== "homework")
+        .map((node) => {
+          const r = node.closest(".portal-card").getBoundingClientRect();
+          return {
+            x: Math.max(0, r.left + 12),
+            y: Math.max(0, r.top + 12),
+            right: Math.min(innerWidth, r.right - 12),
+            bottom: Math.min(innerHeight, r.bottom - 12),
+          };
+        })
+        .filter((r) => r.right - r.x > 20 && r.bottom - r.y > 20),
+    );
+    const before = await page.screenshot({
+      encoding: "base64",
+      path: `${output}/${viewport.width}-handoff.png`,
+    });
     await settled(page);
+    const after = await page.screenshot({ encoding: "base64" });
+    const pixelChange = await page.evaluate(
+      async ({ before, after, boxes }) => {
+        const pixels = async (png) => {
+          const image = new Image();
+          image.src = `data:image/png;base64,${png}`;
+          await image.decode();
+          const canvas = document.createElement("canvas");
+          canvas.width = image.width;
+          canvas.height = image.height;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(image, 0, 0);
+          return {
+            data: ctx.getImageData(0, 0, canvas.width, canvas.height).data,
+            width: canvas.width,
+          };
+        };
+        const a = await pixels(before),
+          b = await pixels(after);
+        return boxes.map((box) => {
+          let difference = 0,
+            count = 0;
+          for (let y = Math.ceil(box.y); y < box.bottom; y++)
+            for (let x = Math.ceil(box.x); x < box.right; x++)
+              for (let c = 0; c < 3; c++) {
+                const i = (y * a.width + x) * 4 + c;
+                difference += Math.abs(a.data[i] - b.data[i]);
+                count++;
+              }
+          return difference / count;
+        });
+      },
+      { before, after, boxes: neighborBoxes },
+    );
+    assert.ok(
+      pixelChange.length > 0 && pixelChange.every((delta) => delta < 1),
+      `Neighbors stay visually steady across cleanup: ${JSON.stringify(pixelChange)}`,
+    );
+    console.log(`  neighbor pixel change: ${pixelChange.map((n) => n.toFixed(3)).join(", ")}`);
     await verify(page, "close");
     assert.equal(await page.$eval(widget, (node) => node === document.activeElement), true);
 

@@ -433,10 +433,16 @@ export function useWidgetNavigation(
     }
     const savedFrameStyle = frame.getAttribute("style");
     const savedRootStyle = root.getAttribute("style");
-    // The overview snapshot owns dismissal until it lands. With a transparent
-    // canvas the real overview would otherwise show through it a second time.
-    // Opacity keeps its hit targets available so a click can reverse dismissal.
-    if (!opening && transparentCanvas) root.style.opacity = "0";
+    // Wallpaper-backed spatial dismissal can uncover the native overview.
+    // Other modes retain the snapshot fallback; opacity keeps its hidden live
+    // hit targets available so a click can still reverse dismissal.
+    const nativeOverview = !opening && spatial && Boolean(scene) && transparentCanvas;
+    if (nativeOverview) {
+      // Keep the actual overview painted throughout dismissal. The opaque
+      // shrinking scene covers it locally; no cloned overview needs a handoff.
+      backdrop.style.visibility = "hidden";
+      scene!.style.zIndex = "13";
+    } else if (!opening && transparentCanvas) root.style.opacity = "0";
     // Fixing the live window must not collapse the document and remove its scrollbar.
     // Follow late content sizing outside the animation's per-frame paint function.
     const footprint = opening ? document.createElement("div") : null;
@@ -578,11 +584,9 @@ export function useWidgetNavigation(
       // Spatial launches reveal the material by expansion, including behind chrome.
       // Reduced motion retains the existing short whole-scene crossfade.
       if (scene) scene.style.opacity = String(spatial ? 1 : p);
-      if (!opening && spatial && transparentCanvas) {
-        // Matching bounds cannot match rasterization: the scaled copy and the
-        // native tile paint text, glass and rounded edges on different layers.
-        // In the last pixel of travel, reveal the native page underneath and
-        // retire every temporary layer together before removing their DOM.
+      if (nativeOverview) {
+        // Retire only the shrinking window and its local material. Neighboring
+        // native tiles keep their opacity, glass sampling and text layers.
         const geometry = widgetWindowGeometry(localBounds, viewport, p, t, radius);
         const distance = Math.max(
           Math.abs(geometry.x - localBounds.left),
@@ -591,11 +595,7 @@ export function useWidgetNavigation(
           Math.abs(geometry.sy * viewport.height - bounds.height),
         );
         const opacity = smooth(0, 1, distance);
-        // Both sides must blend continuously. Switching the live page to
-        // full opacity at the threshold double-paints translucent tile edges
-        // for a frame and produces a blink before the copies fade away.
-        root.style.opacity = String(1 - opacity);
-        host.style.opacity = String(opacity);
+        frame.style.opacity = String(opacity);
         if (scene) scene.style.opacity = String(opacity);
       }
     };
