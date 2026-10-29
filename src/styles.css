@@ -1491,13 +1491,13 @@ body:has(:is(.learning-workspace, #certificate-content, .certificate-public, .pw
     }
   }
 
-  /* Sheets are portalled outside the workspace. Keep their enter/exit lifecycle,
+  /* Popups are portalled outside the workspace. Keep their enter/exit lifecycle,
      replacing the full-screen slide with a short fade in both directions. */
-  :is(.ui-sheet-motion, .ui-popup-motion)[data-state="open"] {
+  .ui-popup-motion[data-state="open"] {
     animation: portal-sheet-in 140ms ease-out;
   }
 
-  :is(.ui-sheet-motion, .ui-popup-motion)[data-state="closed"] {
+  .ui-popup-motion[data-state="closed"] {
     animation: portal-sheet-out 140ms var(--ease-out);
   }
 }

@@ -1,6 +1,6 @@
 # Student glass controls and classic appearance
 
-The student interface supports `glass` (default) and `classic` through `usePortalAppearance`. A future accessibility or lower-effects setting can call `setPortalAppearance("classic")`; `setPortalAppearance("glass")` restores glass. The preference uses the browser key `aura-portal-appearance` and updates mounted controls without replacing authentication or student data. No settings toggle has been added yet.
+The student interface supports `glass` (default) and `classic` through `usePortalAppearance`. The hook reads the browser key `aura-portal-appearance` and subscribes to storage events. Missing or unavailable storage defaults to glass. No settings toggle has been added yet; the unused setter and its session-only fallback were removed during cleanup.
 
 Classic keeps the existing solid toolbar/sidebar, plain Radix menus, shared Button components and native class selectors. The original performance class-selection panel is retained for this appearance. Both login entry points and calendar actions also use the plain button path. Classic browser sessions do not request the optional `portal-glass-material` module, so they do not initialize Glisse springs or refraction surfaces. This prepares a reusable appearance; it is not a claim of a complete accessibility certification or a hardware-performance guarantee.
 
