@@ -105,7 +105,6 @@ try {
         );
         const selected = menu.locator('[aria-current="page"]');
         assert.equal(await selected.textContent(), "Overview");
-        assert.equal(await selected.locator(".lucide-check:not(.invisible)").count(), 1);
         assert.notEqual(
           await selected.evaluate((item) => getComputedStyle(item).backgroundColor),
           "rgba(0, 0, 0, 0)",

@@ -12,7 +12,7 @@ import { PortalDetailProvider } from "./PortalDetail";
 import { usePortalDetailInfo } from "@/hooks/use-portal-detail";
 import { useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, Check, CheckCircle2, ChevronDown, LogOut, Menu, Settings2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ChevronDown, LogOut, Menu, Settings2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { AuraLogo } from "@/components/AuraLogo";
 import { useAuth } from "@/context/AuthProvider";
@@ -239,14 +239,10 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
                         key={item.id}
                         aria-current={active === item.id ? "page" : undefined}
                         onSelect={() => navigate(item.id)}
-                        className={`min-h-11 gap-3 rounded-lg px-3 ${active === item.id ? "bg-sky-100/80 font-medium text-slate-900" : "text-slate-600"}`}
+                        className={`min-h-11 gap-3 rounded-lg px-3 ${active === item.id ? "!bg-sky-200/80 font-medium text-slate-900" : "text-slate-600"}`}
                       >
                         <Icon aria-hidden="true" strokeWidth={1.8} />
                         <span className="min-w-0 flex-1 break-words">{tr(item.label)}</span>
-                        <Check
-                          aria-hidden="true"
-                          className={active === item.id ? "ml-auto" : "invisible ml-auto"}
-                        />
                       </DropdownMenuItem>
                     );
                   })}
