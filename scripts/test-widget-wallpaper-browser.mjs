@@ -216,6 +216,18 @@ const trace = (page) =>
             moving.querySelector("main"),
           ].map((node) => getComputedStyle(node).backgroundColor),
         scrim: host && Number(getComputedStyle(host.querySelector(".portal-app-depth")).opacity),
+        overviewWallpaper: (() => {
+          const plane = backdrop?.querySelector(".portal-overview-wallpaper");
+          const image = plane?.firstElementChild;
+          return image
+            ? {
+                background: getComputedStyle(image).backgroundImage,
+                filter: getComputedStyle(image).filter,
+                x: plane.getBoundingClientRect().x,
+                y: plane.getBoundingClientRect().y,
+              }
+            : null;
+        })(),
         overviewClip: backdrop?.style.clipPath,
         workflowOccluded: (() => {
           const d = backdrop?.style.clipPath.match(/"(.*)"/)?.[1];
@@ -275,6 +287,17 @@ const verify = async (page, direction) => {
   );
   assert.ok(
     moving.every((frame) => !frame.spatial || frame.overviewClip.startsWith("path(evenodd,")),
+  );
+  assert.ok(
+    moving.every(
+      (frame) =>
+        frame.overviewWallpaper &&
+        frame.overviewWallpaper.background === frame.wallpaper &&
+        frame.overviewWallpaper.filter === "none" &&
+        Math.abs(frame.overviewWallpaper.x) < 1 &&
+        Math.abs(frame.overviewWallpaper.y) < 1,
+    ),
+    "Glass can sample aligned raw wallpaper inside the clip from the first transition frame",
   );
   if (direction === "close") {
     assert.ok(
@@ -398,6 +421,12 @@ try {
     await settled(page);
     await verify(page, "close");
     assert.equal(await page.$eval(widget, (node) => node === document.activeElement), true);
+
+    if (process.env.AURA_TEST_TRANSITIONS_ONLY === "1") {
+      assert.deepEqual(errors, []);
+      await context.close();
+      continue;
+    }
 
     // Selecting the active menu item preserves the expanded widget scene.
     await page.click(widget);

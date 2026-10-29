@@ -364,6 +364,28 @@ export function useWidgetNavigation(
       height: `${overview.height}px`,
       margin: "0",
     });
+    // The animated clip creates a backdrop root. Give its glass cards a raw
+    // wallpaper to sample immediately, rather than the tinted workflow scene
+    // outside that root (which makes blur appear only after dismissal settles).
+    const overviewWallpaper = source.wallpaper ? document.createElement("div") : null;
+    if (overviewWallpaper) {
+      overviewWallpaper.className = "portal-overview-wallpaper";
+      Object.assign(overviewWallpaper.style, {
+        position: "absolute",
+        left: `${-left}px`,
+        top: `${-top}px`,
+        width: `${window.innerWidth}px`,
+        height: `${window.innerHeight}px`,
+      });
+      const image = document.createElement("div");
+      Object.assign(image.style, {
+        position: "absolute",
+        inset: source.wallpaper!.inset,
+        background: source.wallpaper!.background,
+      });
+      overviewWallpaper.append(image);
+      backdrop.append(overviewWallpaper);
+    }
     backdrop.append(overview.element);
     host.append(backdrop);
     const scrim = document.createElement("div");
@@ -599,6 +621,10 @@ export function useWidgetNavigation(
       top = nextTop;
       viewport.height = height;
       initialScale = Math.max(bounds.width / viewport.width, bounds.height / viewport.height);
+      if (overviewWallpaper) {
+        overviewWallpaper.style.top = `${-top}px`;
+        overviewWallpaper.style.height = `${window.innerHeight}px`;
+      }
       host.style.top = `${top}px`;
       host.style.height = `${height}px`;
       if (opening) frame.style.top = `${top}px`;
