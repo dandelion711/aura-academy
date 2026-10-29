@@ -1,5 +1,5 @@
 .aura-action-menu {
-  --lg-surface: rgb(247 252 255 / 50%);
+  --lg-surface: rgb(247 252 255 / 72%);
   --lg-surface-edge: rgb(255 255 255 / 85%);
   --lg-highlight: rgb(212 231 244 / 80%);
   --lg-shadow: rgb(23 60 90 / 24%);
@@ -75,7 +75,7 @@
 }
 .aura-action-menu .aura-menu-material {
   --lg-glass: var(--lg-surface);
-  --lg-blur: 12px;
+  --lg-blur: 24px;
   position: absolute;
   inset: 0;
   border-radius: inherit;
