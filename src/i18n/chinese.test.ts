@@ -11,8 +11,11 @@ import {
 import { portalLocale } from "./locales.ts";
 import { notificationBody } from "../lib/notification-presentation.ts";
 
+import { loadPortalCatalog } from "./portal-messages.ts";
+await Promise.all([loadPortalCatalog("ru"), loadPortalCatalog("zh")]);
+
 test("Chinese covers every catalog entry and preserves all interpolation values", () => {
-  for (const [key, value] of Object.entries(portalCatalogs.zh)) {
+  for (const [key, value] of Object.entries(portalCatalogs.zh!)) {
     // English plural suffixes and raw action tokens have no place in Chinese sentences.
     const omitted =
       key === "{value0} account{value1}"

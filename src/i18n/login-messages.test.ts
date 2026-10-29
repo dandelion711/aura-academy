@@ -5,6 +5,9 @@ import ts from "typescript";
 import { loginMessages, translateLogin, loginErrorPresentation } from "./login-messages.ts";
 import { portalErrorPresentation, translatePortal } from "./portal-messages.ts";
 
+import { loadPortalCatalog } from "./portal-messages.ts";
+await Promise.all([loadPortalCatalog("ru"), loadPortalCatalog("zh")]);
+
 test("the small login catalog preserves copy for every supported language", () => {
   for (const [message, values] of Object.entries(loginMessages)) {
     for (const locale of ["en", "ru", "zh"] as const) {

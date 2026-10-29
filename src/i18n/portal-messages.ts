@@ -1,13 +1,35 @@
 import en from "./portal/en.ts";
-import ru from "./portal/ru.ts";
-import zh from "./portal/zh.ts";
 import { defaultLocale, locales, type Locale } from "./locales.ts";
 import { formatPortalCount } from "./portal-counts.ts";
+import { registerLocalePreparation } from "./locale-preparation.ts";
 
 export type PortalMessage = keyof typeof en;
 export type PortalCatalog = Record<PortalMessage, string>;
 export type MessageValues = Record<string, string | number | null | undefined>;
-export const portalCatalogs: Record<Locale, PortalCatalog> = { en, ru, zh };
+export const portalCatalogs: Partial<Record<Locale, PortalCatalog>> & { en: PortalCatalog } = {
+  en,
+};
+const pendingCatalogs = new Map<Locale, Promise<void>>();
+
+/** English is immediately available; fetch other full catalogs only when selected. */
+export function loadPortalCatalog(locale: Locale): Promise<void> {
+  if (portalCatalogs[locale]) return Promise.resolve();
+  const pending = pendingCatalogs.get(locale);
+  if (pending) return pending;
+  const load = locale === "ru" ? import("./portal/ru.ts") : import("./portal/zh.ts");
+  const result = load.then(
+    (module) => {
+      portalCatalogs[locale] = module.default;
+    },
+    (error) => {
+      pendingCatalogs.delete(locale);
+      throw error;
+    },
+  );
+  pendingCatalogs.set(locale, result);
+  return result;
+}
+registerLocalePreparation(loadPortalCatalog);
 
 /** English source messages are stable catalog keys; unknown server messages fall back verbatim. */
 export function translatePortal(
@@ -16,7 +38,7 @@ export function translatePortal(
   values: MessageValues = {},
 ) {
   if (message == null) return "";
-  const catalog = portalCatalogs[locale] ?? portalCatalogs[defaultLocale];
+  const catalog = portalCatalogs[locale] ?? portalCatalogs[defaultLocale] ?? en;
   const template = Object.hasOwn(catalog, message) ? catalog[message as PortalMessage] : message;
   return template.replace(/\{([\w]+)\}/g, (placeholder, key: string) =>
     Object.hasOwn(values, key) ? String(values[key] ?? "") : placeholder,
@@ -52,7 +74,7 @@ export function portalErrorPresentation(
   error: string,
   fallback = "Could not complete this action. Try again.",
 ) {
-  const catalog = portalCatalogs[locale];
+  const catalog = portalCatalogs[locale] ?? en;
   // Errors may already have been translated by a caller.
   if (Object.hasOwn(catalog, error)) return { message: translatePortal(locale, error) };
   if (Object.values(catalog).includes(error)) return { message: error };

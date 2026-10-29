@@ -705,14 +705,14 @@ html body:has(.student-glass-workspace) {
 .student-glass-workspace .portal-page-heading h1 {
   color: #fff;
   text-shadow:
-    0 1px 4px rgb(0 25 64 / 95%),
-    0 0 16px rgb(0 25 64 / 70%);
+    0 1px 9px rgb(0 25 64 / 65%),
+    0 0 18px rgb(0 25 64 / 40%);
 }
 .student-glass-workspace .portal-page-heading p {
   color: #fff;
   text-shadow:
-    0 1px 4px rgb(0 25 64 / 95%),
-    0 0 12px rgb(0 25 64 / 70%);
+    0 1px 9px rgb(0 25 64 / 65%),
+    0 0 16px rgb(0 25 64 / 40%);
 }
 .student-glass-workspace [data-portal-surface="widget"] .portal-page-heading h1 {
   color: #132c42;
@@ -724,7 +724,7 @@ html body:has(.student-glass-workspace) {
 }
 .student-glass-workspace .student-heading-class > span {
   color: #fff;
-  text-shadow: 0 1px 4px #001940;
+  text-shadow: 0 1px 9px rgb(0 25 64 / 65%);
 }
 .student-glass-workspace [data-portal-surface="widget"] .student-heading-class > span {
   color: #3c5366;

@@ -7,8 +7,9 @@ import {
   type ComponentProps,
 } from "react";
 import { createPortal } from "react-dom";
-import { Button, Glass, Menu, type ButtonProps, type GlassProps } from "glisse";
+import { Button, Menu, type ButtonProps, type GlassProps } from "glisse";
 import "glisse/styles.css";
+import { GlassPanel } from "./glass-panel";
 
 export const MaterialButton = forwardRef<HTMLButtonElement, ButtonProps>(function MaterialButton(
   { children, icon, ...props },
@@ -58,7 +59,7 @@ export const MaterialButton = forwardRef<HTMLButtonElement, ButtonProps>(functio
 
 export const MaterialSurface = forwardRef<HTMLDivElement, GlassProps>(
   function MaterialSurface(props, ref) {
-    return <Glass ref={ref} {...props} />;
+    return <GlassPanel ref={ref} {...props} />;
   },
 );
 
@@ -169,7 +170,10 @@ export function MaterialMenu(props: ComponentProps<typeof Menu>) {
     >
       <Menu {...props} className="aura-menu-engine" style={undefined} />
       {surface &&
-        createPortal(<Glass className="aura-menu-material" aria-hidden="true" />, surface)}
+        createPortal(
+          <MaterialSurface className="aura-menu-material" aria-hidden="true" />,
+          surface,
+        )}
     </div>
   );
 }

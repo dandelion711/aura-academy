@@ -3,6 +3,7 @@ import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { usePwa } from "@/context/PwaProvider";
 import { useAuth } from "@/context/AuthProvider";
 import { useLocale } from "@/i18n/LocaleProvider";
+import { usePortalCatalog } from "@/i18n/use-portal-catalog";
 import { translatePortal } from "@/i18n/portal-messages";
 import { disablePush, enablePush, pushPublicKey } from "@/lib/web-push";
 import { canOfferInstallation, installGuide } from "@/lib/pwa-install";
@@ -40,6 +41,7 @@ export function PwaUi() {
   const pwa = usePwa();
   const { user, demoMode } = useAuth();
   const { locale } = useLocale();
+  usePortalCatalog(locale);
   const tr = (message: string) => translatePortal(locale, message);
   const { pathname, search } = useRouterState({ select: (state) => state.location });
   const portalSearch = search as Record<string, unknown>;

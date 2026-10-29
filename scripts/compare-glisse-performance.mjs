@@ -15,6 +15,8 @@ import {
 
 const output = process.env.AURA_COMPARE_OUTPUT || "/tmp/aura-glisse-comparison";
 const runs = Number(process.env.AURA_COMPARE_RUNS || 3);
+const locale = process.env.AURA_COMPARE_LOCALE || "en";
+assert.ok(["en", "ru", "zh"].includes(locale));
 assert.ok(Number.isInteger(runs) && runs >= 1 && runs <= 5);
 const versions = [
   { name: "before", origin: process.env.AURA_BEFORE_URL || "http://127.0.0.1:4171" },
@@ -57,15 +59,18 @@ try {
               body: JSON.stringify(response.body),
             });
           });
-          if (path.startsWith("/portal"))
-            await page.evaluateOnNewDocument(
-              (key, value, origin) => {
-                if (location.origin === origin) localStorage.setItem(key, JSON.stringify(value));
-              },
-              storageKey,
-              session,
-              version.origin,
-            );
+          await page.evaluateOnNewDocument(
+            (key, value, origin, locale, authenticated) => {
+              if (location.origin !== origin) return;
+              localStorage.setItem("gou-locale", locale);
+              if (authenticated) localStorage.setItem(key, JSON.stringify(value));
+            },
+            storageKey,
+            session,
+            version.origin,
+            locale,
+            path.startsWith("/portal"),
+          );
           const url = `${version.origin}${path}`;
           const { lhr, report } = await lighthouse(
             url,
@@ -115,6 +120,7 @@ try {
           );
           const row = {
             version: version.name,
+            locale,
             device,
             path,
             run: run + 1,

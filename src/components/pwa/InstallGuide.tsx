@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { usePwa } from "@/context/PwaProvider";
 import { useLocale } from "@/i18n/LocaleProvider";
+import { usePortalCatalog } from "@/i18n/use-portal-catalog";
 import { translatePortal } from "@/i18n/portal-messages";
 import { installGuide, type InstallGuide as Guide } from "@/lib/pwa-install";
 import { Button } from "@/components/ui/button";
@@ -224,6 +225,7 @@ const instructions = {
 export function InstallGuide() {
   const pwa = usePwa();
   const { locale } = useLocale();
+  usePortalCatalog(locale);
   const tr = (message: string) => translatePortal(locale, message);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);

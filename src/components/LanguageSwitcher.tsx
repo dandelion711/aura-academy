@@ -10,11 +10,17 @@ import {
 import { useLocale } from "@/i18n/LocaleProvider";
 import { shellMessages } from "@/i18n/shell-messages";
 import { locales, type Locale } from "@/i18n/locales";
+import { toast } from "sonner";
 
 export function LanguageSwitcher({ glass: requestedGlass = false }: { glass?: boolean }) {
   const appearance = usePortalAppearance();
   const glass = requestedGlass && appearance === "glass";
   const { locale, setLocale } = useLocale();
+  const select = (value: Locale) => {
+    void setLocale(value).catch(() =>
+      toast.error(shellMessages["Could not complete this action. Try again."][locale]),
+    );
+  };
 
   const options = Object.entries(locales).map(([value, metadata]) => ({
     value: value as Locale,
@@ -41,7 +47,7 @@ export function LanguageSwitcher({ glass: requestedGlass = false }: { glass?: bo
               {locale === option.value && <Check aria-hidden="true" className="h-4 w-4" />}
             </span>
           ),
-          onSelect: () => setLocale(option.value),
+          onSelect: () => select(option.value),
         }))}
       />
     );
@@ -59,7 +65,7 @@ export function LanguageSwitcher({ glass: requestedGlass = false }: { glass?: bo
         {options.map((o) => (
           <DropdownMenuItem
             key={o.value}
-            onClick={() => setLocale(o.value)}
+            onClick={() => select(o.value)}
             className="flex items-center justify-between"
           >
             <span>{o.label}</span>

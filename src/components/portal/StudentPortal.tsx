@@ -253,7 +253,7 @@ function StudentOverview({
   data: StudentPortalData;
   navigate: (id: string) => void;
 }) {
-  const { tr, intlLocale, count } = usePortalI18n();
+  const { tr, intlLocale } = usePortalI18n();
   const greeting = useLocalGreeting();
 
   const { user, billingVisible } = useStudentView();
@@ -284,9 +284,6 @@ function StudentOverview({
   const performanceCohorts = performanceClasses(data, user?.id ?? "").filter((cohort) =>
     data.classes.some((activeCohort) => activeCohort.id === cohort.id),
   );
-  const subjectCount = new Set(
-    data.classes.flatMap((cohort) => cohort.subjects.map((subject) => subject.id)),
-  ).size;
   return (
     <>
       <div className="student-overview-heading mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -299,16 +296,6 @@ function StudentOverview({
           title={tr(greeting, { value0: user?.name.split(" ")[0] ?? "Student" })}
           body={tr("Here’s everything you need for a confident week.")}
         />
-        <div className="flex w-fit shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs text-slate-600">
-          <span className="h-2 w-2 rounded-full bg-emerald-500" />{" "}
-          {status.ready ? (
-            <>
-              {count("classes", data.classes.length)} · {count("subjects", subjectCount)}
-            </>
-          ) : (
-            tr("Learning center")
-          )}
-        </div>
       </div>
 
       <div className="student-overview-grid">

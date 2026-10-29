@@ -14,6 +14,9 @@ import {
 import { countCatalogs, formatPortalCount } from "./portal-counts.ts";
 import { shellMessages } from "./shell-messages.ts";
 
+import { loadPortalCatalog } from "./portal-messages.ts";
+await Promise.all([loadPortalCatalog("ru"), loadPortalCatalog("zh")]);
+
 test("lightweight shell messages preserve the portal translations", () => {
   for (const [message, titles] of Object.entries(shellMessages)) {
     for (const locale of Object.keys(locales) as (keyof typeof locales)[]) {
@@ -25,12 +28,12 @@ test("lightweight shell messages preserve the portal translations", () => {
 test("every registered locale has complete message and plural catalogs", () => {
   const keys = Object.keys(portalCatalogs.en).sort();
   for (const locale of Object.keys(locales) as (keyof typeof locales)[]) {
-    assert.deepEqual(Object.keys(portalCatalogs[locale]).sort(), keys);
+    assert.deepEqual(Object.keys(portalCatalogs[locale]!).sort(), keys);
     assert.deepEqual(
       Object.keys(countCatalogs[locale]).sort(),
       Object.keys(countCatalogs.en).sort(),
     );
-    for (const [key, message] of Object.entries(portalCatalogs[locale])) {
+    for (const [key, message] of Object.entries(portalCatalogs[locale]!)) {
       assert.ok(message.trim(), `Empty message: ${locale}/${key}`);
       for (const placeholder of message.match(/\{\w+\}/g) ?? []) {
         assert.ok(

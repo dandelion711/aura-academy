@@ -177,10 +177,11 @@ try {
         .first()
         .evaluate(
           (node) =>
-            getComputedStyle(node).backgroundColor === "rgb(255, 255, 255)" &&
-            node.closest(".portal-app-frame").dataset.portalSurface === "widget",
+            getComputedStyle(node).backgroundColor === "rgba(0, 0, 0, 0)" &&
+            node.closest(".portal-app-frame").dataset.portalSurface === "widget" &&
+            Boolean(document.querySelector(".portal-widget-wallpaper-scene")),
         ),
-      "Widget workflow gutters keep the same white interior as the moving window",
+      "Widget workflow gutters stay transparent over the shared tinted wallpaper scene",
     );
     await page.waitForFunction(() =>
       window.__widgetEntranceTrace.some(
@@ -402,8 +403,8 @@ try {
     "The moving window targets the flow width with the scrollbar gutter excluded",
   );
   check(
-    expanding.every((frame) => Math.abs(frame.scrollHeight - final.scrollHeight) <= 1),
-    "Finishing expansion does not suddenly restore a missing scrollbar",
+    expanding.every((frame) => frame.scrollHeight >= frame.mainHeight),
+    "Expansion keeps enough document height for the live workflow as its data resizes",
   );
   await traceHandoff();
   await back(page);
@@ -411,11 +412,14 @@ try {
   await page.waitForTimeout(500);
   const closingFrames = await page.evaluate(() => window.__widgetHandoffFrames);
   const landing = closingFrames.filter(
-    (frame) => frame.stage === "close" && frame.shadowOpacity > 0.9,
+    (frame) => frame.stage === "close" && frame.shadowOpacity > 0.05,
   );
   const restingShadow = await page
     .locator(homework)
-    .evaluate((node) => getComputedStyle(node.closest(".portal-card") || node).boxShadow);
+    .evaluate(
+      (node) =>
+        getComputedStyle(node.closest(".portal-overview-widget, .portal-card") || node).boxShadow,
+    );
   check(landing.length > 2, "The contact shadow appears before the returning window is removed");
   check(
     landing.every((frame) => frame.shadow !== "none" && frame.shadow === restingShadow),
@@ -423,11 +427,20 @@ try {
   );
   const restingBounds = await page
     .locator(homework)
-    .evaluate((node) => (node.closest(".portal-card") || node).getBoundingClientRect().width);
+    .evaluate(
+      (node) =>
+        (node.closest(".portal-overview-widget, .portal-card") || node).getBoundingClientRect()
+          .width,
+    );
   check(
     landing.every((frame) => frame.shadowOutsideWindow) &&
       Math.abs(landing.at(-1).shadowWidth - restingBounds) < 1,
     "The landing shadow keeps the source card's dimensions instead of inheriting window scaling",
+  );
+  const closing = closingFrames.filter((frame) => frame.stage === "close");
+  check(
+    closing.at(-1).shadowOpacity < 0.05,
+    "The moving contact shadow fades before cleanup hands rendering back to the native card",
   );
   await context.close();
   console.log(

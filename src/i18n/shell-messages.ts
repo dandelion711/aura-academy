@@ -1,6 +1,11 @@
 /** Titles and offline notices must work without loading the full portal catalogs. */
 export const shellMessages = {
   Language: { en: "Language", ru: "Язык", zh: "语言" },
+  "Could not complete this action. Try again.": {
+    en: "Could not complete this action. Try again.",
+    ru: "Не удалось выполнить действие. Попробуйте ещё раз.",
+    zh: "操作未完成，请重试。",
+  },
   "Welcome to": { en: "Welcome to", ru: "Добро пожаловать в", zh: "欢迎来到" },
   "Learning center": { en: "Learning center", ru: "Учебный портал", zh: "学习中心" },
   "Certificate portal": { en: "Certificates", ru: "Сертификаты", zh: "证书" },

@@ -3,6 +3,7 @@ import { Bell, ChevronLeft, ChevronRight, KeyRound, Smartphone, UserRound } from
 import { usePwa } from "@/context/PwaProvider";
 import { useAuth } from "@/context/AuthProvider";
 import { useLocale } from "@/i18n/LocaleProvider";
+import { usePortalCatalog } from "@/i18n/use-portal-catalog";
 import { translatePortal } from "@/i18n/portal-messages";
 import { pushPublicKey, schedulePushTest } from "@/lib/web-push";
 import { InstallGuide } from "./InstallGuide";
@@ -49,6 +50,7 @@ export function PwaSettingsDialog({
   const pwa = usePwa();
   const { user, demoMode } = useAuth();
   const { locale } = useLocale();
+  usePortalCatalog(locale);
   const tr = (message: string) => translatePortal(locale, message);
   const notificationPermission = pwa.notificationPermission;
   const [settingsView, setSettingsView] = useState<SettingsView>(initialView);

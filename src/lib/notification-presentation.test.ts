@@ -2,6 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { notificationBody } from "./notification-presentation.ts";
 
+import { loadPortalCatalog } from "../i18n/portal-messages.ts";
+await Promise.all([loadPortalCatalog("ru"), loadPortalCatalog("zh")]);
+
 test("homework notifications convert both lesson day and clock time for each student", () => {
   const item = {
     kind: "homework",

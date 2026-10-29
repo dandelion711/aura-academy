@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { useLocale } from "./LocaleProvider";
 import { classScheduleSlots, type ClassRecord } from "@/lib/portal-data";
 import { locales } from "./locales";
+import { usePortalCatalog } from "./use-portal-catalog";
 import {
   translatePortal,
   pluralPortal,
@@ -29,6 +30,7 @@ export function usePortalI18n() {
   const { locale: preference } = useLocale();
   const enabled = useContext(PortalLanguageEnabled);
   const locale = enabled ? preference : "en";
+  usePortalCatalog(locale);
   return useMemo(
     () => ({
       locale,
