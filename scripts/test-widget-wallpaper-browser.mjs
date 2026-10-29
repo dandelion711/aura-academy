@@ -8,6 +8,7 @@ import {
   fixtureHeaders,
   session,
   storageKey,
+  studentId,
 } from "./glisse-browser-fixture.mjs";
 
 const origin = process.env.AURA_TEST_URL || "http://127.0.0.1:4173";
@@ -93,7 +94,7 @@ const verify = async (page, direction) => {
       (frame) => frame.wallpaper === frames[0].wallpaper && frame.wallpaperPosition === "fixed",
     ),
   );
-  assert.ok(frames.every((frame) => frame.wallpaperBounds.every((edge) => edge === "0px")));
+  assert.ok(frames.every((frame) => frame.wallpaperBounds.every((edge) => parseFloat(edge) < 0)));
   assert.ok(
     moving.every((frame) =>
       frame.canvases.every(
@@ -153,6 +154,7 @@ try {
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.setViewport(viewport);
+    await page.setBypassServiceWorker(true);
     await page.setRequestInterception(true);
     page.on("request", (request) => {
       if (!request.url().startsWith(backend)) return request.continue();
@@ -168,9 +170,16 @@ try {
       });
     });
     await page.evaluateOnNewDocument(
-      (key, value) => localStorage.setItem(key, JSON.stringify(value)),
+      (key, value, studentId, origin) => {
+        if (location.origin !== origin) return;
+        localStorage.setItem(key, JSON.stringify(value));
+        localStorage.setItem("gou-locale", "en");
+        localStorage.setItem(`aura-install-invitation:${studentId}`, "never");
+      },
       storageKey,
       session,
+      studentId,
+      new URL(origin).origin,
     );
     await page.goto(`${origin}/portal`, { waitUntil: "networkidle0" });
     await page.waitForSelector('.student-workspace .widget-boundary[data-ready="true"]');

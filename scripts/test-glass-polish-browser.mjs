@@ -48,12 +48,14 @@ async function prepare(width, mode = "glass") {
     });
   });
   await context.addInitScript(
-    ({ key, session, mode, studentId }) => {
+    ({ key, session, mode, studentId, origin }) => {
+      if (location.origin !== origin) return;
       localStorage.setItem(key, JSON.stringify(session));
       localStorage.setItem("aura-portal-appearance", mode);
+      localStorage.setItem("gou-locale", "en");
       localStorage.setItem(`aura-install-invitation:${studentId}`, "never");
     },
-    { key: storageKey, session, mode, studentId },
+    { key: storageKey, session, mode, studentId, origin: new URL(origin).origin },
   );
   const page = await context.newPage();
   const errors = [];
@@ -66,7 +68,19 @@ try {
     const { context, page, errors } = await prepare(width);
     try {
       await page.goto(`${origin}/portal`);
-      await page.locator(".student-glass-workspace .student-location-capsule.lg-glass").waitFor();
+      await page
+        .locator(".student-glass-workspace .student-location-capsule.lg-glass")
+        .waitFor({ state: "attached" });
+      if (width < 1024) {
+        assert.equal(await page.locator(".student-location-overview").isVisible(), false);
+        assert.equal(
+          await page
+            .getByRole("button", { name: "Portal navigation", exact: true })
+            .locator(".aura-button-face")
+            .count(),
+          1,
+        );
+      }
       await page.waitForFunction(
         () => !document.querySelector('.widget-boundary[data-ready="true"] > .widget-cover'),
       );

@@ -425,6 +425,17 @@ html body:has(.student-glass-workspace) {
 .student-location-group {
   flex: 1 1 auto;
 }
+@media (min-width: 1024px) {
+  .student-mobile-menu.aura-glass-button {
+    display: none;
+  }
+}
+@media (max-width: 1023px) {
+  .student-glass-workspace .student-location-overview.aura-glass,
+  .student-glass-workspace .student-location-overview.aura-plain-surface {
+    display: none;
+  }
+}
 .aura-glass.student-location-capsule,
 .aura-plain-surface.student-location-capsule {
   display: flex;

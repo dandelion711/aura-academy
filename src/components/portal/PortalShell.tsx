@@ -204,14 +204,23 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
             >
               <Sheet open={mobileNavigationOpen} onOpenChange={setMobileNavigationOpen}>
                 <SheetTrigger asChild>
-                  <Button
-                    aria-label={tr("Portal navigation")}
-                    variant="ghost"
-                    size="icon"
-                    className="h-11 w-11 shrink-0 rounded-full lg:hidden"
-                  >
-                    <Menu className="h-5 w-5" />
-                  </Button>
+                  {glass ? (
+                    <GlassButton
+                      aria-label={tr("Portal navigation")}
+                      className="aura-glass-icon student-mobile-menu shrink-0 lg:hidden"
+                    >
+                      <Menu aria-hidden="true" className="h-5 w-5" />
+                    </GlassButton>
+                  ) : (
+                    <Button
+                      aria-label={tr("Portal navigation")}
+                      variant="ghost"
+                      size="icon"
+                      className="h-11 w-11 shrink-0 rounded-full lg:hidden"
+                    >
+                      <Menu aria-hidden="true" className="h-5 w-5" />
+                    </Button>
+                  )}
                 </SheetTrigger>
                 <SheetContent
                   closeLabel={tr("Close")}
@@ -257,7 +266,9 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
                 </SheetContent>
               </Sheet>
               {glass ? (
-                <GlassSurface className="student-location-capsule">
+                <GlassSurface
+                  className={`student-location-capsule ${active === "overview" && !detail ? "student-location-overview" : ""}`}
+                >
                   {(active !== "overview" || detail) && (
                     <GlassButton
                       aria-label={tr(detail ? "Back" : "Back to overview")}
