@@ -431,20 +431,39 @@ html body:has(.student-glass-workspace) {
   }
 }
 @media (max-width: 1023px) {
-  .student-glass-workspace .student-location-overview.aura-glass,
-  .student-glass-workspace .student-location-overview.aura-plain-surface {
+  .student-glass-workspace .student-location-overview {
     display: none;
   }
 }
-.aura-glass.student-location-capsule,
-.aura-plain-surface.student-location-capsule {
+.student-location-capsule {
+  position: relative;
+  isolation: isolate;
   display: flex;
+  flex: 0 1 auto;
+  width: max-content;
   align-items: center;
   gap: 8px;
   min-width: 0;
   max-width: 100%;
   padding: 9px 20px;
   border-radius: 26px;
+}
+.student-location-face {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  transform-origin: left center;
+}
+.student-location-face > .student-location-material {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.student-location-material.aura-plain-surface {
+  background: #f2f7fb;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 85%);
 }
 .student-location-label {
   min-width: 0;
@@ -453,6 +472,7 @@ html body:has(.student-glass-workspace) {
   gap: 1px;
 }
 .student-location-root {
+  white-space: nowrap;
   font-size: 10px;
   font-weight: 600;
   color: #455b6c;
@@ -467,7 +487,12 @@ html body:has(.student-glass-workspace) {
   color: #17324b;
 }
 .student-location-capsule:has(.student-location-back) {
-  padding: 0 18px 0 0;
+  padding: 0;
+}
+.student-location-action {
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 18px 8px 0;
 }
 .student-location-capsule .student-location-back.aura-glass-button {
   margin: 0;
@@ -570,13 +595,15 @@ body[data-scroll-locked]:has(.student-workspace) {
   .student-location-root {
     display: none;
   }
-  .aura-glass.student-location-capsule,
-  .aura-plain-surface.student-location-capsule {
+  .student-location-capsule {
     min-height: 44px;
     padding: 8px 12px;
   }
   .student-location-capsule:has(.student-location-back) {
-    padding: 0 10px 0 0;
+    padding: 0;
+  }
+  .student-location-action {
+    padding-right: 10px;
   }
   .student-chrome > div {
     gap: 6px;

@@ -69,7 +69,7 @@ try {
     try {
       await page.goto(`${origin}/portal`);
       await page
-        .locator(".student-glass-workspace .student-location-capsule.lg-glass")
+        .locator(".student-glass-workspace .student-location-material.lg-glass")
         .waitFor({ state: "attached" });
       if (width < 1024) {
         assert.equal(await page.locator(".student-location-overview").isVisible(), false);

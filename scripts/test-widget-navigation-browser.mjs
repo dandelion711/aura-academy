@@ -138,7 +138,9 @@ try {
     check(
       await page.locator(".portal-toolbar, .student-chrome").evaluate((node) => {
         const r = node.getBoundingClientRect();
-        const account = node.querySelector('[aria-haspopup="menu"][aria-label]');
+        const account = [...node.querySelectorAll('[aria-haspopup="menu"][aria-label]')].find(
+          (control) => control.getBoundingClientRect().width > 0,
+        );
         const target = account?.getBoundingClientRect() ?? r;
         return (
           Math.abs(r.y) < 1 &&
