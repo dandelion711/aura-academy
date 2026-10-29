@@ -1,4 +1,12 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, type ComponentProps } from "react";
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ComponentProps,
+} from "react";
+import { createPortal } from "react-dom";
 import { Button, Glass, Menu, type ButtonProps, type GlassProps } from "glisse";
 import "glisse/styles.css";
 
@@ -58,7 +66,19 @@ export const MaterialSurface = forwardRef<HTMLDivElement, GlassProps>(
 // Add the portal's scroll dismissal and keyboard entry/typeahead affordances.
 export function MaterialMenu(props: ComponentProps<typeof Menu>) {
   const root = useRef<HTMLDivElement>(null);
+  const [surface, setSurface] = useState<HTMLElement | null>(null);
   const search = useRef({ text: "", time: 0 });
+  useEffect(() => {
+    const element = root.current;
+    if (!element) return;
+    // Menu owns the expanding shell. Mount Glass inside that shell so its
+    // lens follows the same dimensions without replacing Menu's gestures.
+    const syncSurface = () => setSurface(element.querySelector<HTMLElement>(".lg-menu-surface"));
+    const observer = new MutationObserver(syncSurface);
+    observer.observe(element, { childList: true, subtree: true });
+    syncSurface();
+    return () => observer.disconnect();
+  }, []);
   useEffect(() => {
     const element = root.current;
     if (!element) return;
@@ -148,6 +168,8 @@ export function MaterialMenu(props: ComponentProps<typeof Menu>) {
       }}
     >
       <Menu {...props} className="aura-menu-engine" style={undefined} />
+      {surface &&
+        createPortal(<Glass className="aura-menu-material" aria-hidden="true" />, surface)}
     </div>
   );
 }

@@ -87,6 +87,32 @@ async function prepare(width, mode = "glass", notices = { mode: "normal" }) {
 async function closed(page) {
   await page.locator(".lg-menu-card").waitFor({ state: "detached" });
 }
+
+async function glassMaterial(menu) {
+  const material = menu.locator(".lg-menu-surface > .aura-menu-material.lg-glass");
+  await material.waitFor();
+  // Chromium must receive Glisse's real lens, beyond a translucent CSS fill.
+  if (engine === "chromium")
+    await material.evaluate(
+      (node) =>
+        new Promise((resolve, reject) => {
+          const deadline = performance.now() + 5000;
+          const ready = () => {
+            if (node.style.getPropertyValue("--lg-filter").includes("url(")) resolve();
+            else if (performance.now() > deadline)
+              reject(new Error("Glisse lens did not initialize"));
+            else requestAnimationFrame(ready);
+          };
+          ready();
+        }),
+    );
+  const style = await material.evaluate((node) => {
+    const computed = getComputedStyle(node);
+    return { background: computed.backgroundColor, backdrop: computed.backdropFilter };
+  });
+  assert.equal(style.background, "rgba(247, 252, 255, 0.5)");
+  assert.match(style.backdrop, /blur\(12px\)/);
+}
 try {
   for (const width of [1440, 768, 390, 320]) {
     const { context, page, errors, fixture } = await prepare(width);
@@ -100,6 +126,18 @@ try {
     const menu = page.getByRole("menu", { name: "Language", exact: true });
     await menu.waitFor();
     assert.equal(await menu.locator(".lg-menu-surface").count(), 1);
+    await glassMaterial(menu);
+    if (width === 1440) {
+      await page.screenshot({ path: `${output}/language-${width}.png` });
+      await page.emulateMedia({ contrast: "more" });
+      const accessible = await menu.locator(".aura-menu-material").evaluate((node) => {
+        const style = getComputedStyle(node);
+        return { background: style.backgroundColor, backdrop: style.backdropFilter };
+      });
+      assert.equal(accessible.background, "rgb(242, 247, 251)");
+      assert.equal(accessible.backdrop, "none");
+      await page.emulateMedia({ contrast: "no-preference" });
+    }
     await page.keyboard.press("End");
     await page.keyboard.press("Home");
     await page.keyboard.press("End");
@@ -124,6 +162,7 @@ try {
     await page.getByRole("button", { name: /Open notifications/ }).click();
     const notifications = page.getByRole("menu", { name: /Open notifications/ });
     await notifications.getByRole("menuitem", { name: /Your class update/ }).waitFor();
+    await glassMaterial(notifications);
     await page.waitForTimeout(500);
     const rect = await notifications.boundingBox();
     assert.ok(rect.x >= 11 && rect.x + rect.width <= width - 11, JSON.stringify(rect));
@@ -137,6 +176,7 @@ try {
     await closed(page);
     assert.ok(fixture.calls.some((call) => call.path === "/rest/v1/rpc/mark_notifications_read"));
     await page.getByRole("button", { name: "Your account", exact: true }).click();
+    await glassMaterial(page.getByRole("menu", { name: "Your account", exact: true }));
     await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
     await page.getByRole("dialog").waitFor();
     await page.getByRole("button", { name: "Close", exact: true }).click();
@@ -144,6 +184,7 @@ try {
     if (width < 1024) {
       await page.getByRole("button", { name: "Portal navigation", exact: true }).click();
       const navigation = page.getByRole("menu", { name: "Portal navigation" });
+      await glassMaterial(navigation);
       await navigation.getByRole("menuitem", { name: "Attendance", exact: true }).click();
       await page.waitForURL(/view=attendance/);
       await closed(page);
