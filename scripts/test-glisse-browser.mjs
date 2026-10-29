@@ -91,7 +91,32 @@ try {
       await page.getByRole("dialog").waitFor();
       await page.getByRole("button", { name: "Close", exact: true }).click();
       if (width < 1024) {
+        const preloadedLogo = page.locator('img[aria-hidden="true"][sizes="96px"]');
+        await preloadedLogo.waitFor();
+        assert.ok(
+          await preloadedLogo.evaluate((image) => image.complete && image.naturalWidth > 0),
+        );
+        const preloadedSource = await preloadedLogo.evaluate((image) => image.currentSrc);
         await page.getByRole("button", { name: "Portal navigation", exact: true }).click();
+        const menu = page.getByRole("menu");
+        assert.equal(
+          await menu.locator("img").evaluate((image) => image.currentSrc),
+          preloadedSource,
+        );
+        const selected = menu.locator('[aria-current="page"]');
+        assert.equal(await selected.textContent(), "Overview");
+        assert.equal(await selected.locator(".lucide-check:not(.invisible)").count(), 1);
+        assert.notEqual(
+          await selected.evaluate((item) => getComputedStyle(item).backgroundColor),
+          "rgba(0, 0, 0, 0)",
+        );
+        assert.equal(
+          await menu
+            .locator('[role="menuitem"]')
+            .first()
+            .evaluate((item) => item.nextElementSibling?.getAttribute("role")),
+          "menuitem",
+        );
         assert.equal(await page.locator('[role="menu"].aura-glass-menu.lg-glass').count(), 1);
         await page
           .getByRole("menu")

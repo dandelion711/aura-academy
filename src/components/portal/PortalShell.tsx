@@ -12,7 +12,7 @@ import { PortalDetailProvider } from "./PortalDetail";
 import { usePortalDetailInfo } from "@/hooks/use-portal-detail";
 import { useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, CheckCircle2, ChevronDown, LogOut, Menu, Settings2 } from "lucide-react";
+import { ArrowLeft, Check, CheckCircle2, ChevronDown, LogOut, Menu, Settings2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { AuraLogo } from "@/components/AuraLogo";
 import { useAuth } from "@/context/AuthProvider";
@@ -202,6 +202,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
             <div
               className={`flex min-w-0 items-center gap-2 ${glass ? "student-location-group" : "lg:hidden"}`}
             >
+              <AuraLogo alt="" aria-hidden="true" sizes="96px" className="sr-only" />
               <DropdownMenu open={mobileNavigationOpen} onOpenChange={setMobileNavigationOpen}>
                 <DropdownMenuTrigger asChild>
                   {glass ? (
@@ -222,13 +223,15 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
                     </Button>
                   )}
                 </DropdownMenuTrigger>
-                <NavigationContent align="start" className="w-64 rounded-xl p-1">
+                <NavigationContent
+                  align="start"
+                  className="w-max max-w-[calc(100vw-16px)] rounded-xl p-1"
+                >
                   <DropdownMenuItem asChild className="min-h-11 rounded-lg px-3">
                     <Link to="/">
-                      <AuraLogo alt="Aura" className="h-auto w-24" />
+                      <AuraLogo alt="Aura" sizes="96px" className="h-auto w-24" />
                     </Link>
                   </DropdownMenuItem>
-                  <DropdownMenuSeparator />
                   {nav.map((item) => {
                     const Icon = item.icon;
                     return (
@@ -236,10 +239,14 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
                         key={item.id}
                         aria-current={active === item.id ? "page" : undefined}
                         onSelect={() => navigate(item.id)}
-                        className={`min-h-11 gap-3 rounded-lg px-3 ${active === item.id ? "font-medium text-slate-900" : "text-slate-600"}`}
+                        className={`min-h-11 gap-3 rounded-lg px-3 ${active === item.id ? "bg-sky-100/80 font-medium text-slate-900" : "text-slate-600"}`}
                       >
                         <Icon aria-hidden="true" strokeWidth={1.8} />
-                        {tr(item.label)}
+                        <span className="min-w-0 flex-1 break-words">{tr(item.label)}</span>
+                        <Check
+                          aria-hidden="true"
+                          className={active === item.id ? "ml-auto" : "invisible ml-auto"}
+                        />
                       </DropdownMenuItem>
                     );
                   })}
