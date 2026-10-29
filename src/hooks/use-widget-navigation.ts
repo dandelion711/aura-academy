@@ -591,7 +591,10 @@ export function useWidgetNavigation(
           Math.abs(geometry.sy * viewport.height - bounds.height),
         );
         const opacity = smooth(0, 1, distance);
-        root.style.opacity = distance < 1 ? "1" : "0";
+        // Both sides must blend continuously. Switching the live page to
+        // full opacity at the threshold double-paints translucent tile edges
+        // for a frame and produces a blink before the copies fade away.
+        root.style.opacity = String(1 - opacity);
         host.style.opacity = String(opacity);
         if (scene) scene.style.opacity = String(opacity);
       }

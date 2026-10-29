@@ -355,15 +355,19 @@ const verify = async (page, direction) => {
       "Overview is visible before dismissal hands back to the live page",
     );
     assert.ok(
-      moving.every((frame) => frame.liveOpacity === 0 || frame.snapshotOpacity < 1),
-      "Live overview appears only while the temporary layers retire",
+      moving.every((frame) => Math.abs(frame.liveOpacity + frame.snapshotOpacity - 1) < 0.0001),
+      "Native and snapshot overview opacity stay complementary without a threshold blink",
     );
     assert.ok(
       moving.some((frame) => frame.snapshotOpacity > 0 && frame.snapshotOpacity < 1),
       "Rasterized copies blend into the native text and edges before cleanup",
     );
     assert.ok(
-      moving.at(-1).snapshotOpacity < 0.001 && moving.at(-1).liveOpacity === 1,
+      moving.some((frame) => frame.liveOpacity > 0.05 && frame.liveOpacity < 0.95),
+      "The native overview fades in rather than jumping to full opacity",
+    );
+    assert.ok(
+      moving.at(-1).snapshotOpacity < 0.001 && moving.at(-1).liveOpacity > 0.999,
       "Cleanup removes invisible copies above an already visible native overview",
     );
   }
