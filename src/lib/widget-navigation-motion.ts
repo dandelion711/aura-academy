@@ -1,7 +1,10 @@
 export type WidgetRect = { left: number; top: number; width: number; height: number };
 
-export const widgetZoomSpring = { frequency: 0.4, damping: 1, precision: 0.001 };
-export const widgetTravelSpring = { frequency: 0.46, damping: 1, precision: 0.001 };
+// Progress spans an entire viewport: 0.001 can leave a visible subpixel gap
+// when the animated copy hands back to its live tile. Settle within 0.01px
+// on typical screens so removing the copy does not snap text and icons.
+export const widgetZoomSpring = { frequency: 0.4, damping: 1, precision: 0.00001 };
+export const widgetTravelSpring = { frequency: 0.46, damping: 1, precision: 0.00001 };
 
 export const unit = (value: number) => Math.max(0, Math.min(1, value));
 export const mix = (from: number, to: number, progress: number) => from + (to - from) * progress;
