@@ -591,6 +591,16 @@ html body:has(.student-glass-workspace) {
   position: absolute;
   inset: 0;
   border-radius: inherit;
+  transition: background-color 200ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .student-location-capsule:has(.student-location-back):hover .student-location-material {
+    background-color: var(--lg-glass-active, #deedf7);
+  }
+}
+.student-location-capsule:has(.student-location-back):active .student-location-material {
+  background-color: var(--lg-glass-active, #deedf7);
+  transition-duration: 0s;
 }
 .student-location-material.aura-plain-surface {
   background: #f2f7fb;
@@ -630,7 +640,7 @@ html body:has(.student-glass-workspace) {
   flex-shrink: 0;
   background: transparent;
 }
-.student-location-back .aura-button-face {
+.student-location-capsule .student-location-back .aura-button-face {
   background: transparent;
   box-shadow: none;
   backdrop-filter: none;
