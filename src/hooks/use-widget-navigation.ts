@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
 import type { PageEntranceMode } from "./use-page-entrance";
+import type { PortalNavigationOptions } from "./use-portal-location";
 import { useSpring } from "@react-spring/web";
 import {
   mix,
@@ -115,6 +116,12 @@ export function useWidgetNavigation(
           : "normal";
   const running = useRef<{ dispose: (stop?: boolean) => void } | null>(null);
   const pointer = useRef(false);
+  const [selection, setSelection] = useState<{
+    id: string;
+    selector: string;
+    animate: boolean;
+    navigate: (id: string, options?: PortalNavigationOptions) => void;
+  } | null>(null);
   const wallpaperLayer = useRef<HTMLElement | null>(null);
   const sceneLayer = useRef<HTMLElement | null>(null);
   const releaseWallpaper = () => {
@@ -128,19 +135,15 @@ export function useWidgetNavigation(
     sceneLayer.current = null;
   };
 
-  const onClickCapture = (event: MouseEvent<HTMLElement>) => {
-    pointer.current = event.detail > 0;
-    if (active !== "overview" || !(event.target instanceof Element)) return;
-    const trigger = event.target.closest<HTMLElement>("[data-widget-open]");
+  const prepareOpen = (trigger: HTMLElement, animate: boolean) => {
     const root = main.current;
     const shell = root?.closest<HTMLElement>(".portal-surface");
-    if (!trigger || !root?.contains(trigger) || !shell || trigger.closest('[data-ready="false"]'))
-      return;
+    if (!root?.contains(trigger) || !shell || trigger.closest('[data-ready="false"]')) return;
     const card = cardFor(trigger);
     origin.current = {
       key: trigger.dataset.widgetOpen ?? "",
       scroll: window.scrollY,
-      animate: pointer.current,
+      animate,
       wallpaper: captureWidgetWallpaper(shell, card),
     };
     pending.current = {
@@ -150,21 +153,50 @@ export function useWidgetNavigation(
       bounds: card.getBoundingClientRect(),
     };
   };
-  const prepareNavigate = (id: string) => {
+  const onClickCapture = (event: MouseEvent<HTMLElement>) => {
+    pointer.current = event.detail > 0;
+    if (active !== "overview" || !(event.target instanceof Element)) return;
+    const trigger = event.target.closest<HTMLElement>("[data-widget-open]");
+    if (trigger) {
+      setSelection(null);
+      prepareOpen(trigger, pointer.current);
+    }
+  };
+  const navigate = (
+    id: string,
+    selector: string | undefined,
+    onNavigate: (id: string, options?: PortalNavigationOptions) => void,
+  ) => {
+    setSelection(null);
+    // Selecting the open widget again must not discard its scene or interrupt it.
+    if (id === active && origin.current?.view === active) return;
+    if (selector) {
+      running.current?.dispose();
+      pending.current = null;
+      setSelection({
+        id,
+        selector,
+        animate: pointer.current,
+        navigate: onNavigate,
+      });
+      // Rebuild the real overview before measuring the next widget. This also
+      // works after a direct URL load, rotation, or a change in overview data.
+      if (active !== "overview") onNavigate("overview", { resetScroll: false, replace: true });
+      return;
+    }
     if (id === "overview" && active !== "overview" && origin.current && main.current) {
       origin.current.animate = pointer.current;
       pending.current = { direction: "close", page: snapshot(main.current) };
       setWidgetView(null);
-      return true;
+      onNavigate(id, { resetScroll: false });
+      return;
     }
-    // Sidebar navigation owns a normal page, even when it selects the section
-    // that was just opened from a widget. Release its moving window first.
     running.current?.dispose();
     releaseWallpaper();
     pending.current = null;
     origin.current = null;
     setWidgetView(null);
-    return false;
+    onNavigate(id);
   };
 
   useLayoutEffect(() => {
@@ -530,6 +562,46 @@ export function useWidgetNavigation(
   }, [viewKey, active, entranceMode, api, main, springs.expansion, springs.travel]);
 
   useLayoutEffect(() => {
+    const root = main.current;
+    if (!selection || active !== "overview" || !root) return;
+    const launch = () => {
+      const trigger = root.querySelector<HTMLElement>(selection.selector);
+      // The overview may still be loading. Wait for its live widget boundary
+      // rather than measuring a placeholder or mounting a second data screen.
+      if (trigger?.closest('[data-ready="false"]')) return false;
+      if (!trigger && root.querySelector('[data-ready="false"][data-failed="false"]')) return false;
+      setSelection(null);
+      if (trigger) {
+        trigger.scrollIntoView({ block: "nearest", behavior: "instant" });
+        // Use the widget's own handler too: performance rows, for example,
+        // carry a cohort selection that a plain section route would discard.
+        trigger.dispatchEvent(
+          new MouseEvent("click", {
+            bubbles: true,
+            cancelable: true,
+            detail: selection.animate ? 1 : 0,
+          }),
+        );
+      } else {
+        // Some data sets have no launcher (for example, no performance cohorts).
+        selection.navigate(selection.id, { resetScroll: false, replace: true });
+      }
+      return true;
+    };
+    if (launch()) return;
+    const observer = new MutationObserver(() => {
+      if (launch()) observer.disconnect();
+    });
+    observer.observe(root, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["data-ready", "data-failed"],
+    });
+    return () => observer.disconnect();
+  }, [selection, active, main]);
+
+  useLayoutEffect(() => {
     const updateWallpaper = () => {
       const plane = wallpaperLayer.current;
       const shell = main.current?.closest<HTMLElement>(".portal-surface");
@@ -538,6 +610,7 @@ export function useWidgetNavigation(
     };
     window.addEventListener("resize", updateWallpaper);
     const onBack = () => {
+      setSelection(null);
       pointer.current = false;
       if (origin.current?.view && main.current) {
         origin.current.animate = false;
@@ -554,7 +627,7 @@ export function useWidgetNavigation(
   }, [main]);
   return {
     onClickCapture,
-    prepareNavigate,
+    navigate,
     entranceMode,
     surface: widgetView === active && active !== "overview" ? "widget" : "page",
   };

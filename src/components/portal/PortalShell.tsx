@@ -28,7 +28,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-export type PortalNavItem = { id: string; label: string; icon: LucideIcon };
+export type PortalNavItem = { id: string; label: string; icon: LucideIcon; widget?: string };
 
 type PortalShellProps = {
   active: string;
@@ -130,8 +130,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
   const widgetNavigation = useWidgetNavigation(main, viewKey, active);
   usePageEntrance(content, viewKey, true, widgetNavigation.entranceMode);
   const navigate = (id: string) => {
-    const returningToWidget = widgetNavigation.prepareNavigate(id);
-    onNavigate(id, returningToWidget ? { resetScroll: false } : undefined);
+    widgetNavigation.navigate(id, nav.find((item) => item.id === id)?.widget, onNavigate);
   };
   const activeLabel = tr(nav.find((item) => item.id === active)?.label ?? "Overview");
 

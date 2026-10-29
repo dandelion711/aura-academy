@@ -23,7 +23,7 @@ const widget = '#portal-content [data-widget-open="homework"]';
 const back = ".portal-overview-back";
 const settled = (page) =>
   page.waitForFunction(() => !document.querySelector(".portal-app-snapshots"));
-const sidebar = async (page, label) => {
+const sidebar = async (page, label, keyboard = false) => {
   const mobile = await page.evaluate(() => innerWidth < 1024);
   if (mobile) {
     await page.click('button[aria-label="Portal navigation"]');
@@ -43,10 +43,36 @@ const sidebar = async (page, label) => {
     label,
   );
   await button.asElement().scrollIntoView();
-  await button.asElement().click();
+  if (keyboard) {
+    await button.asElement().focus();
+    await page.keyboard.press("Enter");
+  } else await button.asElement().click();
   if (mobile) await page.waitForSelector('[role="menu"]', { hidden: true });
+  const views = {
+    Overview: "overview",
+    Homework: "assignments",
+    Attendance: "attendance",
+    Performance: "performance",
+    Announcements: "announcements",
+    Billing: "billing",
+    Notifications: "notifications",
+    Payments: "payments",
+    Classes: "classes",
+    "Cohort management": "cohorts",
+  };
+  await page.waitForFunction(
+    (view) => (new URLSearchParams(location.search).get("view") ?? "overview") === view,
+    {},
+    views[label],
+  );
   await settled(page);
 };
+const scene = (page) =>
+  page.$eval(".portal-app-frame", (node) => ({
+    surface: node.dataset.portalSurface,
+    wallpaper: node.dataset.widgetWallpaper,
+    tint: node.querySelector(".portal-widget-wallpaper")?.lastElementChild.style.backgroundColor,
+  }));
 // Compare pixels across the two boundaries shown in the user's screenshots.
 const verifySeams = async (page) => {
   const screenshot = await page.screenshot({ encoding: "base64" });
@@ -293,33 +319,64 @@ try {
     await verify(page, "close");
     assert.equal(await page.$eval(widget, (node) => node === document.activeElement), true);
 
-    // The same section uses wallpaper when selected from navigation, including
-    // selecting its already-active sidebar item while the widget is opening.
+    // Selecting the active menu item preserves the expanded widget scene.
     await page.click(widget);
     await page.waitForSelector('[data-widget-transition="open"]');
-    const wallpaper = await page.$eval(
-      ".student-workspace",
-      (node) => getComputedStyle(node, "::before").backgroundImage,
-    );
-    for (const label of ["Homework", "Attendance", "Overview"]) {
+    const widgetScene = await scene(page);
+    await sidebar(page, "Homework");
+    assert.deepEqual(await scene(page), widgetScene);
+    await sidebar(page, "Attendance");
+    assert.equal((await scene(page)).surface, "widget");
+    await verifySeams(page);
+    await sidebar(page, "Overview");
+    assert.equal((await scene(page)).surface, "page");
+    assert.equal(await page.$$(".portal-widget-wallpaper").then((nodes) => nodes.length), 0);
+    console.log("  sidebar: reselect preserves the widget, switching opens the next widget");
+
+    for (const [label, selector] of [
+      ["Homework", widget],
+      ["Attendance", '#portal-content [data-widget-open="Attendance"]'],
+      ["Performance", '#portal-content [data-widget-open^="performance:"]'],
+      ["Announcements", '#portal-content [data-widget-open="Announcements"]'],
+      ["Billing", '#portal-content [data-widget-open="Billing"]'],
+    ]) {
+      await page.click(selector);
+      await settled(page);
+      const expected = await scene(page);
+      const expectedSearch = new URL(page.url()).search;
+      await page.click(back);
+      await settled(page);
       await sidebar(page, label);
+      assert.deepEqual(await scene(page), expected, `${label}: menu and widget use the same scene`);
       assert.equal(
-        await page.$eval(".portal-app-frame", (node) => node.dataset.portalSurface),
-        "page",
+        new URL(page.url()).search,
+        expectedSearch,
+        `${label}: menu preserves the widget destination`,
       );
-      assert.equal(
-        await page.$eval(".portal-app-frame", (node) => getComputedStyle(node).backgroundColor),
-        "rgba(0, 0, 0, 0)",
-      );
-      assert.equal(
-        await page.$eval(
-          ".student-workspace",
-          (node) => getComputedStyle(node, "::before").backgroundImage,
-        ),
-        wallpaper,
-      );
+      await verifySeams(page);
+      await page.click(back);
+      await settled(page);
     }
-    console.log("  sidebar: same-section and cross-section navigation keep wallpaper");
+    // Switching from a route loaded directly must also find the live widget.
+    await page.goto(`${origin}/portal?view=assignments`, { waitUntil: "networkidle0" });
+    await sidebar(page, "Billing");
+    assert.equal((await scene(page)).surface, "widget");
+    await sidebar(page, "Notifications");
+    assert.equal((await scene(page)).surface, "page");
+    await sidebar(page, "Overview");
+    console.log(
+      "  five menu workflows match widget scenes; direct loads and non-widget routes work",
+    );
+
+    if (viewport.width >= 1024) {
+      await trace(page);
+      await sidebar(page, "Homework", true);
+      assert.equal((await scene(page)).surface, "widget");
+      assert.equal(await page.evaluate(() => wallpaperTrace.some((frame) => frame.spatial)), false);
+      await page.click(back);
+      await settled(page);
+      console.log("  keyboard menu selection opens the widget without spatial motion");
+    }
 
     // Reverse the expanding window, then interrupt dismissal with a viewport change.
     await page.click(widget);
@@ -420,6 +477,34 @@ try {
     await settled(page);
     assert.equal(await page.$eval("#portal-content", (node) => node.style.cssText), "");
     assert.deepEqual(errors, []);
+    await context.close();
+  }
+  for (const role of ["teacher", "admin"]) {
+    const context = await browser.createBrowserContext();
+    const page = await context.newPage();
+    await page.setViewport({ width: 1440, height: 900 });
+    await page.setBypassServiceWorker(true);
+    await page.evaluateOnNewDocument(
+      ({ role, origin }) => {
+        if (location.origin !== origin) return;
+        localStorage.setItem("aura-preview-session", role);
+        localStorage.setItem("gou-locale", "en");
+      },
+      { role, origin: new URL(origin).origin },
+    );
+    await page.goto(`${origin}/portal`, { waitUntil: "networkidle0" });
+    await page.click('#portal-content [data-widget-open="payments"]');
+    await settled(page);
+    const expected = await scene(page);
+    await page.click(back);
+    await settled(page);
+    await sidebar(page, "Payments");
+    assert.deepEqual(await scene(page), expected);
+    await sidebar(page, role === "admin" ? "Cohort management" : "Classes");
+    assert.equal((await scene(page)).surface, "widget");
+    await page.click(back);
+    await settled(page);
+    console.log(`  ${role}: menu launches match Payments and class-management widgets`);
     await context.close();
   }
 } finally {

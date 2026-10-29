@@ -2,7 +2,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { createContext, useCallback, useContext } from "react";
 import type { PortalLocation } from "@/lib/notifications";
 
-export type PortalNavigationOptions = { resetScroll?: boolean };
+export type PortalNavigationOptions = { resetScroll?: boolean; replace?: boolean };
 
 export type PortalNavigation = {
   location: PortalLocation;

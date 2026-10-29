@@ -173,9 +173,14 @@ const baseNav: PortalNavItem[] = [
   { id: "attendance", label: "Attendance", icon: CheckCircle2 },
   { id: "assignments", label: "Homework", icon: BookOpenCheck },
   { id: "performance", label: "Performance", icon: BarChart3 },
-  { id: "announcements", label: "Announcements", icon: Megaphone },
+  {
+    id: "announcements",
+    label: "Announcements",
+    icon: Megaphone,
+    widget: '[data-widget-open="announcements"]',
+  },
   { id: "notifications", label: "Notifications", icon: Bell },
-  { id: "payments", label: "Payments", icon: WalletCards },
+  { id: "payments", label: "Payments", icon: WalletCards, widget: '[data-widget-open="payments"]' },
 ];
 
 const fieldClass = "h-11 rounded-xl border-slate-200 bg-white shadow-none";
@@ -1970,11 +1975,16 @@ export function StaffPortal() {
             { id: "students", label: tr("Students"), icon: Users },
             { id: "teachers", label: tr("Teachers"), icon: ShieldCheck },
             ...baseNav.slice(2),
-            { id: "cohorts", label: tr("Cohort management"), icon: Settings2 },
+            {
+              id: "cohorts",
+              label: tr("Cohort management"),
+              icon: Settings2,
+              widget: '[data-widget-open="classes"]',
+            },
           ]
         : [
             baseNav[0],
-            baseNav[1],
+            { ...baseNav[1], widget: '[data-widget-open="classes"]' },
             { id: "students", label: tr("My students"), icon: Users },
             ...baseNav.slice(2),
             { id: "cohorts", label: tr("My cohorts"), icon: Settings2 },
