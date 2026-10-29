@@ -317,7 +317,6 @@ export function useWidgetNavigation(
     }
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     const spatial = source.animate && !reduced.matches;
-    const sharedMobileScene = window.matchMedia("(max-width: 1023px)").matches;
     const transparentCanvas =
       getComputedStyle(shell).getPropertyValue("--portal-app-canvas").trim() === "transparent";
     const toolbar = shell.querySelector<HTMLElement>(
@@ -411,8 +410,7 @@ export function useWidgetNavigation(
       const face = tile.querySelector<HTMLElement>(".overview-widget-material");
       if (face)
         Object.assign(face.style, {
-          backgroundColor:
-            sharedMobileScene || tile.classList.contains("portal-next-lesson") ? "" : "transparent",
+          backgroundColor: tile.classList.contains("portal-next-lesson") ? "" : "transparent",
           backdropFilter: "none",
           webkitBackdropFilter: "none",
         });
@@ -526,19 +524,40 @@ export function useWidgetNavigation(
         backdrop.style.transform = wallpaper
           ? "none"
           : `translate3d(0, 0, 0) scale(${mix(1, 0.975, p)})`;
-        if (wallpaper)
+        if (scene) {
+          // One rounded material grows from the card to the entire viewport.
+          // Content retains its natural toolbar/sidebar insets above that surface.
+          const sceneViewport = { width: window.innerWidth, height: window.innerHeight };
+          const surface = widgetWindowGeometry(
+            {
+              ...localBounds,
+              left: localBounds.left + left,
+              top: localBounds.top + top,
+            },
+            sceneViewport,
+            p,
+            t,
+            radius,
+          );
+          const width = surface.sx * sceneViewport.width;
+          const height = surface.sy * sceneViewport.height;
+          const corner = parseFloat(surface.radius) * surface.sx;
+          scene.style.clipPath = `inset(${surface.y}px ${sceneViewport.width - surface.x - width}px ${sceneViewport.height - surface.y - height}px ${surface.x}px round ${corner}px)`;
           backdrop.style.clipPath = widgetBackdropClip(
             viewport,
             {
-              left: geometry.x,
-              top: geometry.y,
-              width: geometry.sx * viewport.width,
-              height: geometry.sy * viewport.height,
+              left: surface.x - left,
+              top: surface.y - top,
+              width,
+              height,
             },
-            parseFloat(geometry.radius) * geometry.sx,
+            corner,
           );
+        }
         scrim.style.opacity = String(transparentCanvas ? 0 : 0.12 * p);
-        elevation.style.opacity = String(smooth(0, 0.12, p) * (1 - smooth(0.82, 1, p)));
+        elevation.style.opacity = scene
+          ? "0"
+          : String(smooth(0, 0.12, p) * (1 - smooth(0.82, 1, p)));
         contactShadow.style.opacity = String(1 - smooth(0, 0.12, p));
         contactShadow.style.transform = `translate3d(${geometry.x}px, ${geometry.y}px, 0) scale(${(geometry.sx * viewport.width) / bounds.width}, ${(geometry.sy * viewport.height) / bounds.height})`;
       } else {
@@ -555,12 +574,9 @@ export function useWidgetNavigation(
       backdrop.style.opacity = String(
         wallpaper && spatial ? 1 : transparentCanvas ? 1 - smooth(0.06, 0.22, p) : 1,
       );
-      // Extend the same material behind chrome before settling, eliminating the
-      // hard seam at the toolbar/sidebar while preserving the source at takeoff.
-      if (scene)
-        scene.style.opacity = String(
-          spatial ? (sharedMobileScene ? smooth(0.06, 0.46, p) : smooth(0.25, 0.9, p)) : p,
-        );
+      // Spatial launches reveal the material by expansion, including behind chrome.
+      // Reduced motion retains the existing short whole-scene crossfade.
+      if (scene) scene.style.opacity = String(spatial ? 1 : p);
     };
     const dispose = (stop = true) => {
       if (disposed) return;
@@ -583,7 +599,10 @@ export function useWidgetNavigation(
       }
       if (opening && wallpaper) {
         wallpaper.removeAttribute("style");
-        if (scene) scene.style.opacity = "1";
+        if (scene) {
+          scene.style.opacity = "1";
+          scene.style.clipPath = "none";
+        }
       } else if (scene) {
         scene.remove();
         if (sceneLayer.current === scene) sceneLayer.current = null;

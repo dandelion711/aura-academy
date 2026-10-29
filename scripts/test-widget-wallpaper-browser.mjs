@@ -188,6 +188,31 @@ const trace = (page) =>
       const wallpaper = getComputedStyle(shell, "::before");
       window.wallpaperTrace.push({
         direction: moving?.dataset.widgetTransition,
+        handoff: (() => {
+          const rect = (node) => {
+            const r = node?.getBoundingClientRect();
+            return r && { x: r.x, y: r.y, width: r.width, height: r.height };
+          };
+          return {
+            live: rect(
+              root.querySelector('[data-widget-open="homework"]')?.closest(".portal-card"),
+            ),
+            copy: rect(
+              backdrop?.querySelector('[data-widget-open="homework"]')?.closest(".portal-card"),
+            ),
+            source: rect(moving?.querySelector(".portal-app-source")),
+            liveChildren: [
+              ...(root
+                .querySelector('[data-widget-open="homework"]')
+                ?.closest(".portal-card")
+                ?.querySelectorAll("svg, h3, p") ?? []),
+            ].map(rect),
+            sourceChildren: [
+              ...(moving?.querySelector(".portal-app-source")?.querySelectorAll("svg, h3, p") ??
+                []),
+            ].map(rect),
+          };
+        })(),
         wallpaper: wallpaper.backgroundImage,
         wallpaperPosition: wallpaper.position,
         wallpaperBounds: [wallpaper.top, wallpaper.right, wallpaper.bottom, wallpaper.left],
@@ -244,6 +269,7 @@ const trace = (page) =>
         mobile: innerWidth < 1024,
         localVisibility:
           moving && getComputedStyle(moving.querySelector(".portal-widget-wallpaper")).visibility,
+        sceneClip: document.querySelector(".portal-widget-wallpaper-scene")?.style.clipPath,
         sceneOpacity: Number(
           document.querySelector(".portal-widget-wallpaper-scene")?.style.opacity,
         ),
@@ -262,6 +288,20 @@ const verify = async (page, direction) => {
     return window.wallpaperTrace;
   });
   const moving = frames.filter((frame) => frame.direction === direction);
+  if (direction === "close" && moving.at(-1).spatial) {
+    const last = moving.at(-1).handoff;
+    const resting = frames.at(-1).handoff;
+    for (const [copy, live] of [
+      [last.source, resting.live],
+      ...last.sourceChildren.map((child, index) => [child, resting.liveChildren[index]]),
+    ]) {
+      for (const edge of ["x", "y", "width", "height"])
+        assert.ok(
+          Math.abs(copy[edge] - live[edge]) < 0.02,
+          `Closing handoff ${edge}: ${copy[edge]} versus ${live[edge]}`,
+        );
+    }
+  }
   assert.ok(moving.length > 3, `Sample multiple ${direction} frames`);
   assert.ok(
     frames.every(
@@ -324,14 +364,19 @@ const verify = async (page, direction) => {
     `Use actual source tint and blur: ${JSON.stringify(moving[0].plane)}`,
   );
   assert.ok(
-    moving.every((frame) => !frame.mobile || frame.localVisibility === "hidden"),
-    "Mobile uses a single scene background throughout the animation, without an independently tinted window",
+    moving.every((frame) => frame.localVisibility === "hidden"),
+    "Every viewport uses a single scene background throughout the animation, without an independently tinted window",
   );
-  if (moving[0].mobile && moving[0].spatial)
+  if (moving[0].spatial) {
     assert.ok(
-      moving.some((frame) => frame.sceneOpacity > 0 && frame.sceneOpacity < 1),
-      "Sample the whole-scene tint while it is changing",
+      moving.every((frame) => frame.sceneOpacity === 1 && frame.sceneClip.startsWith("inset(")),
+      "One opaque surface expands from the widget across the whole scene",
     );
+    assert.ok(
+      new Set(moving.map((frame) => frame.sceneClip)).size > 3,
+      "Sample the expanding surface across multiple frames",
+    );
+  }
   assert.equal(await page.$eval("#portal-content", (node) => node.style.cssText), "");
   assert.equal(
     await page.$eval(".portal-app-frame", (node) => getComputedStyle(node).backgroundColor),
@@ -351,6 +396,21 @@ const verify = async (page, direction) => {
       await page.$eval(".portal-widget-wallpaper-scene", (node) => Number(node.style.opacity)),
       1,
     );
+  if (direction === "open") {
+    assert.equal(
+      await page.$eval(".portal-widget-wallpaper-scene", (node) => node.style.clipPath),
+      "none",
+    );
+    assert.ok(
+      await page.$eval(".portal-widget-wallpaper-scene", (node) => {
+        const rect = node.getBoundingClientRect();
+        return (
+          rect.x === 0 && rect.y === 0 && rect.width === innerWidth && rect.height === innerHeight
+        );
+      }),
+      "The final surface covers sidebar and toolbar as well as workflow content",
+    );
+  }
   console.log(
     `  ${direction}: ${moving.length} frames; stationary wallpaper, matched tinted wallpaper, clean handoff`,
   );
