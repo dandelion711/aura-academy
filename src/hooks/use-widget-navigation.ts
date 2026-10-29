@@ -317,6 +317,7 @@ export function useWidgetNavigation(
     }
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     const spatial = source.animate && !reduced.matches;
+    const sharedMobileScene = window.matchMedia("(max-width: 1023px)").matches;
     const transparentCanvas =
       getComputedStyle(shell).getPropertyValue("--portal-app-canvas").trim() === "transparent";
     const toolbar = shell.querySelector<HTMLElement>(
@@ -388,7 +389,8 @@ export function useWidgetNavigation(
       const face = tile.querySelector<HTMLElement>(".overview-widget-material");
       if (face)
         Object.assign(face.style, {
-          backgroundColor: "transparent",
+          backgroundColor:
+            sharedMobileScene || tile.classList.contains("portal-next-lesson") ? "" : "transparent",
           backdropFilter: "none",
           webkitBackdropFilter: "none",
         });
@@ -533,7 +535,10 @@ export function useWidgetNavigation(
       );
       // Extend the same material behind chrome before settling, eliminating the
       // hard seam at the toolbar/sidebar while preserving the source at takeoff.
-      if (scene) scene.style.opacity = String(spatial ? smooth(0.25, 0.9, p) : p);
+      if (scene)
+        scene.style.opacity = String(
+          spatial ? (sharedMobileScene ? smooth(0.06, 0.46, p) : smooth(0.25, 0.9, p)) : p,
+        );
     };
     const dispose = (stop = true) => {
       if (disposed) return;

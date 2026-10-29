@@ -35,10 +35,14 @@ export function captureWidgetWallpaper(
           "saturate(1.5)",
         )
       : `blur(${surface.getPropertyValue("--portal-workflow-blur").trim()}) saturate(1.5)`,
-    tint: material
-      ? surface.backgroundColor
-      : surface.getPropertyValue("--portal-workflow-tint").trim(),
-    dark: card?.classList.contains("portal-next-lesson") ?? false,
+    // Up next is a dark launcher, but its Attendance destination is light.
+    tint: card?.classList.contains("portal-next-lesson")
+      ? getComputedStyle(shell).getPropertyValue("--portal-workflow-tint").trim() ||
+        "rgba(246, 251, 255, 0.84)"
+      : material
+        ? surface.backgroundColor
+        : surface.getPropertyValue("--portal-workflow-tint").trim(),
+    dark: false,
   };
 }
 

@@ -229,6 +229,9 @@ const trace = (page) =>
             "evenodd",
           );
         })(),
+        mobile: innerWidth < 1024,
+        localVisibility:
+          moving && getComputedStyle(moving.querySelector(".portal-widget-wallpaper")).visibility,
         sceneOpacity: Number(
           document.querySelector(".portal-widget-wallpaper-scene")?.style.opacity,
         ),
@@ -297,6 +300,15 @@ const verify = async (page, direction) => {
     ),
     `Use actual source tint and blur: ${JSON.stringify(moving[0].plane)}`,
   );
+  assert.ok(
+    moving.every((frame) => !frame.mobile || frame.localVisibility === "hidden"),
+    "Mobile uses a single scene background throughout the animation, without an independently tinted window",
+  );
+  if (moving[0].mobile && moving[0].spatial)
+    assert.ok(
+      moving.some((frame) => frame.sceneOpacity > 0 && frame.sceneOpacity < 1),
+      "Sample the whole-scene tint while it is changing",
+    );
   assert.equal(await page.$eval("#portal-content", (node) => node.style.cssText), "");
   assert.equal(
     await page.$eval(".portal-app-frame", (node) => getComputedStyle(node).backgroundColor),
@@ -365,6 +377,12 @@ try {
     await page.goto(`${origin}/portal`, { waitUntil: "networkidle0" });
     await page.waitForSelector('.student-workspace .widget-boundary[data-ready="true"]');
     await page.waitForSelector(".overview-widget-material.lg-glass");
+    await page.waitForFunction(() => {
+      const card = document
+        .querySelector('#portal-content [data-widget-open="homework"]')
+        ?.closest(".widget-boundary");
+      return card?.getAttribute("data-ready") === "true" && !card.querySelector(".widget-cover");
+    });
     console.log(`${viewport.width}×${viewport.height}`);
     await trace(page);
     await page.click(widget);
@@ -507,7 +525,7 @@ try {
     await settled(page);
     await page.emulateMediaFeatures([]);
 
-    // Every launcher retains its own material, including the dark Up next card.
+    // Up next keeps its dark launcher, while all expanded workflows use a light material.
     for (const selector of [
       '[data-widget-open="Up next"]',
       '[data-widget-open="Attendance"]',
@@ -519,7 +537,9 @@ try {
         const card = node.closest(".portal-card");
         const material = getComputedStyle(card.querySelector(".overview-widget-material"));
         return {
-          tint: material.backgroundColor,
+          tint: card.classList.contains("portal-next-lesson")
+            ? "rgba(246, 251, 255, 0.84)"
+            : material.backgroundColor,
           dark: card.classList.contains("portal-next-lesson"),
         };
       });
@@ -534,7 +554,7 @@ try {
       );
       assert.equal(
         await page.$eval(".portal-app-frame", (node) => node.dataset.widgetWallpaper),
-        source.dark ? "dark" : "light",
+        "light",
       );
       await verifySeams(page);
       if (source.dark)
@@ -550,7 +570,7 @@ try {
         );
         assert.equal(
           await page.$eval(".portal-page-heading h1", (node) => getComputedStyle(node).color),
-          "rgb(23, 50, 75)",
+          "rgb(19, 44, 66)",
         );
         await contrast.send("Emulation.setEmulatedMedia", { features: [] });
         await contrast.detach();

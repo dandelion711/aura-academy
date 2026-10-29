@@ -2180,3 +2180,11 @@ html:has(.learning-workspace) {
     0 32px 100px rgb(9 27 44 / 0.32),
     0 8px 28px rgb(9 27 44 / 0.18);
 }
+
+/* Mobile uses one viewport-wide tint during motion as well as after settling.
+   A second, fully tinted layer inside the moving window exposes a hard seam. */
+@media (max-width: 1023px) {
+  .portal-app-mask > .portal-widget-wallpaper {
+    visibility: hidden;
+  }
+}
