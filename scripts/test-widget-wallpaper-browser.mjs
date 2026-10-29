@@ -188,6 +188,7 @@ const trace = (page) =>
       const wallpaper = getComputedStyle(shell, "::before");
       window.wallpaperTrace.push({
         direction: moving?.dataset.widgetTransition,
+        snapshotOpacity: host ? Number(getComputedStyle(host).opacity) : 0,
         handoff: (() => {
           const rect = (node) => {
             const r = node?.getBoundingClientRect();
@@ -201,6 +202,14 @@ const trace = (page) =>
               backdrop?.querySelector('[data-widget-open="homework"]')?.closest(".portal-card"),
             ),
             source: rect(moving?.querySelector(".portal-app-source")),
+            sourceBorder:
+              moving && getComputedStyle(moving.querySelector(".portal-app-source")).border,
+            liveBorder: (() => {
+              const card = root
+                .querySelector('[data-widget-open="homework"]')
+                ?.closest(".portal-card");
+              return card && getComputedStyle(card).border;
+            })(),
             liveChildren: [
               ...(root
                 .querySelector('[data-widget-open="homework"]')
@@ -291,6 +300,7 @@ const verify = async (page, direction) => {
   if (direction === "close" && moving.at(-1).spatial) {
     const last = moving.at(-1).handoff;
     const resting = frames.at(-1).handoff;
+    assert.equal(last.sourceBorder, resting.liveBorder, "Snapshot keeps the native tile border");
     for (const [copy, live] of [
       [last.source, resting.live],
       ...last.sourceChildren.map((child, index) => [child, resting.liveChildren[index]]),
@@ -345,8 +355,16 @@ const verify = async (page, direction) => {
       "Overview is visible before dismissal hands back to the live page",
     );
     assert.ok(
-      moving.every((frame) => frame.liveOpacity === 0),
-      "Only one overview is painted during dismissal",
+      moving.every((frame) => frame.liveOpacity === 0 || frame.snapshotOpacity < 1),
+      "Live overview appears only while the temporary layers retire",
+    );
+    assert.ok(
+      moving.some((frame) => frame.snapshotOpacity > 0 && frame.snapshotOpacity < 1),
+      "Rasterized copies blend into the native text and edges before cleanup",
+    );
+    assert.ok(
+      moving.at(-1).snapshotOpacity < 0.001 && moving.at(-1).liveOpacity === 1,
+      "Cleanup removes invisible copies above an already visible native overview",
     );
   }
   assert.ok(
@@ -369,7 +387,11 @@ const verify = async (page, direction) => {
   );
   if (moving[0].spatial) {
     assert.ok(
-      moving.every((frame) => frame.sceneOpacity === 1 && frame.sceneClip.startsWith("inset(")),
+      moving.every(
+        (frame) =>
+          (frame.sceneOpacity === 1 || (direction === "close" && frame.snapshotOpacity < 1)) &&
+          frame.sceneClip.startsWith("inset("),
+      ),
       "One opaque surface expands from the widget across the whole scene",
     );
     assert.ok(

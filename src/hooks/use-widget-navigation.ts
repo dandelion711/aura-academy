@@ -72,6 +72,7 @@ function snapshot(element: HTMLElement): Snapshot {
     copy.style.background = computed.background;
     copy.style.boxShadow = computed.boxShadow;
     copy.style.borderRadius = computed.borderRadius;
+    copy.style.border = computed.border;
   }
   // A transformed snapshot still needs to be laid out at its original, unscaled size.
   copy.style.transform = "none";
@@ -577,6 +578,23 @@ export function useWidgetNavigation(
       // Spatial launches reveal the material by expansion, including behind chrome.
       // Reduced motion retains the existing short whole-scene crossfade.
       if (scene) scene.style.opacity = String(spatial ? 1 : p);
+      if (!opening && spatial && transparentCanvas) {
+        // Matching bounds cannot match rasterization: the scaled copy and the
+        // native tile paint text, glass and rounded edges on different layers.
+        // In the last pixel of travel, reveal the native page underneath and
+        // retire every temporary layer together before removing their DOM.
+        const geometry = widgetWindowGeometry(localBounds, viewport, p, t, radius);
+        const distance = Math.max(
+          Math.abs(geometry.x - localBounds.left),
+          Math.abs(geometry.y - localBounds.top),
+          Math.abs(geometry.sx * viewport.width - bounds.width),
+          Math.abs(geometry.sy * viewport.height - bounds.height),
+        );
+        const opacity = smooth(0, 1, distance);
+        root.style.opacity = distance < 1 ? "1" : "0";
+        host.style.opacity = String(opacity);
+        if (scene) scene.style.opacity = String(opacity);
+      }
     };
     const dispose = (stop = true) => {
       if (disposed) return;
