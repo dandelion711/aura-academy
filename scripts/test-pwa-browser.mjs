@@ -109,6 +109,20 @@ try {
     await navigator.serviceWorker.ready;
   });
   await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+  assert.equal(
+    await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.ready;
+      return (await registration.navigationPreload?.getState())?.enabled;
+    }),
+    true,
+    "Supported browsers enable navigation preload",
+  );
+  const startupImage = await page.evaluate(async () => {
+    const image = document.querySelector("img[src*='/assets/']");
+    const url = image.currentSrc || image.src;
+    await fetch(url);
+    return url;
+  });
   const cachedRelease = await page.evaluate(async () => ({
     manifest: await (await fetch("/manifest.webmanifest")).json(),
     retained: await (await fetch("/assets/retained-regression.js")).text(),
@@ -199,6 +213,11 @@ try {
   await dialog.getByRole("heading", { name: "Aura is installed", exact: true }).waitFor();
   assert.equal(await dialog.getByRole("list", { name: "Installation steps" }).count(), 0);
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
+
+  // Controlled public images remain available without the HTTP cache or network.
+  await context.setOffline(true);
+  assert.equal(await page.evaluate(async (url) => (await fetch(url)).status, startupImage), 200);
+  await context.setOffline(false);
 
   // Network transitions do not reload the page or discard in-memory work.
   await context.setOffline(true);
