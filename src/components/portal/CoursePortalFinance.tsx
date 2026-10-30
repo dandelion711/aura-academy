@@ -1,4 +1,4 @@
-import { GlassClassSelect } from "@/components/ui/portal-glass";
+import { GlassClassSelect } from "@/components/ui/portal-glass-select";
 import {
   tuitionCoverageRecords,
   tuitionCoverageSummary,

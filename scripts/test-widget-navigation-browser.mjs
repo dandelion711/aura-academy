@@ -43,7 +43,11 @@ const click = async (page, selector) => {
     ),
   );
   // Wait for any layout change from scrolling or a motion-preference switch.
+  const previousUrl = page.url();
   await button.click();
+  // A first workflow visit may download its code before committing navigation.
+  // Start checking the expansion only after the destination has been committed.
+  await page.waitForFunction((url) => location.href !== url, previousUrl);
   return page.evaluate(() => window.__widgetNavigationScroll);
 };
 const back = (page) => click(page, ".portal-overview-back");
