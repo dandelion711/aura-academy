@@ -1,3 +1,4 @@
+import { useAuth } from "@/context/AuthProvider";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import type { Exam } from "@/lib/exams/local-store";
 export function useExamCopy() {
@@ -21,13 +22,19 @@ export function ExamStatus({ exam }: { exam: Exam }) {
   );
 }
 export function LocalNotice() {
+  const { demoMode } = useAuth();
   const { t } = useExamCopy();
   return (
     <p className="exam-local-note">
-      {t(
-        "Local preview · schedules and logs stay in this browser. Camera previews are not broadcast.",
-        "Локальный просмотр · расписание и журнал сохраняются в этом браузере. Изображение с камеры не передаётся.",
-      )}
+      {demoMode
+        ? t(
+            "Local preview · schedules and logs stay in this browser. Camera previews are not broadcast.",
+            "Локальный просмотр · расписание и журнал сохраняются в этом браузере. Изображение с камеры не передаётся.",
+          )
+        : t(
+            "Live exam · microphone and recording are off. Session history is available to staff for 30 days.",
+            "Экзамен · микрофон и запись выключены. История доступна сотрудникам 30 дней.",
+          )}
     </p>
   );
 }

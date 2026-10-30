@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import type { ClassRecord, StudentRecord } from "@/lib/portal-data";
-import { readExams, writeExam, type Exam } from "@/lib/exams/local-store";
+import { examRequest, readExams, writeExam, type Exam } from "@/lib/exams/local-store";
 import { useExamCopy } from "./shared";
 
 export function ExamScheduler({
@@ -23,6 +23,39 @@ export function ExamScheduler({
     initial?.students.map((s) => s.id) ?? cohort?.studentIds ?? [],
   );
   const [search, setSearch] = useState("");
+  const [directory, setDirectory] = useState<{ id: string; name: string }[]>([]);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    if (demo || search.trim().length < 2) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      void examRequest("directory", undefined, undefined, { query: search })
+        .then((found) => {
+          if (active)
+            setDirectory((old) => [
+              ...old.filter((s) => !found.some((n: { id: string }) => n.id === s.id)),
+              ...found,
+            ]);
+        })
+        .catch(() => {
+          if (active)
+            setError(
+              t(
+                "Could not search students. Try again.",
+                "Не удалось найти студентов. Повторите поиск.",
+              ),
+            );
+        });
+    }, 250);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [search, demo]);
+  const availableStudents = [
+    ...students,
+    ...directory.filter((s) => !students.some((n) => n.id === s.id)),
+  ];
   const [error, setError] = useState("");
   const local = initial
     ? new Date(
@@ -32,7 +65,7 @@ export function ExamScheduler({
         .toISOString()
         .slice(0, 16)
     : "";
-  const save = (event: FormEvent<HTMLFormElement>) => {
+  const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const start = new Date(String(data.get("start")));
@@ -47,7 +80,10 @@ export function ExamScheduler({
       return;
     }
     const roster = selected
-      .map((id) => students.find((s) => s.id === id) ?? initial?.students.find((s) => s.id === id))
+      .map(
+        (id) =>
+          availableStudents.find((s) => s.id === id) ?? initial?.students.find((s) => s.id === id),
+      )
       .filter((s): s is { id: string; name: string } => Boolean(s));
     if (roster.length !== selected.length) {
       setError(
@@ -60,7 +96,7 @@ export function ExamScheduler({
     }
     try {
       const end = start.getTime() + minutes * 60000;
-      const overlapping = readExams(demo).filter(
+      const overlapping = (demo ? readExams(true) : []).filter(
         (e) => e.id !== initial?.id && !["cancelled", "ended"].includes(e.status),
       );
       const points = [
@@ -86,7 +122,8 @@ export function ExamScheduler({
         );
         return;
       }
-      writeExam(demo, {
+      setSaving(true);
+      await writeExam(demo, {
         ...initial,
         id: initial?.id ?? crypto.randomUUID(),
         title,
@@ -113,12 +150,12 @@ export function ExamScheduler({
         ],
       });
       onClose();
-    } catch {
+    } catch (cause) {
+      setSaving(false);
       setError(
-        t(
-          "Could not save in this browser. Check available storage and try again.",
-          "Не удалось сохранить данные в браузере. Проверьте доступное место и повторите.",
-        ),
+        cause instanceof Error
+          ? cause.message
+          : t("Could not save the exam. Try again.", "Не удалось сохранить экзамен. Повторите."),
       );
     }
   };
@@ -207,7 +244,7 @@ export function ExamScheduler({
           onChange={(e) => setSearch(e.target.value)}
         />
         <div className="exam-roster-picker">
-          {students
+          {availableStudents
             .filter((s) => s.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()))
             .map((s) => (
               <label key={s.id}>
@@ -260,7 +297,7 @@ export function ExamScheduler({
         <button type="button" onClick={onClose}>
           {t("Cancel", "Отмена")}
         </button>
-        <button className="exam-primary" type="submit">
+        <button className="exam-primary" type="submit" disabled={saving}>
           {t("Save exam", "Сохранить экзамен")}
         </button>
       </footer>

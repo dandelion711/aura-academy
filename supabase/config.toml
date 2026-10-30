@@ -31,3 +31,7 @@ verify_jwt = false
 # per-student feed credential and recheck current account access on every fetch.
 [functions.calendar-feed]
 verify_jwt = false
+
+# Validates Auth getUser for tokens; job requests use a private per-project credential.
+[functions.exam-media]
+verify_jwt = false

@@ -1,3 +1,4 @@
+import { ExamMedia } from "./ExamMedia";
 import { useEffect, useRef, useState } from "react";
 import {
   Camera,
@@ -39,7 +40,14 @@ export function StudentExamSetup({
     source: "device" | "network" = "device",
   ) => {
     try {
-      addExamEvent(demo, exam.id, code, source, level, studentId);
+      void addExamEvent(demo, exam.id, code, source, level, studentId).catch(() =>
+        setError(
+          t(
+            "Could not send the diagnostic. Check your connection.",
+            "Не удалось отправить диагностику. Проверьте подключение.",
+          ),
+        ),
+      );
     } catch {
       setError(t("The local log could not be saved.", "Не удалось сохранить локальный журнал."));
     }
@@ -66,10 +74,16 @@ export function StudentExamSetup({
     const visibility = () => {
       if (document.hidden) emit("PAGE_BACKGROUNDED", "info");
     };
+    const runtime = () => emit("CLIENT_RUNTIME_ERROR", "error");
+    const rejection = () => emit("CLIENT_UNHANDLED_REJECTION", "error");
+    window.addEventListener("error", runtime);
+    window.addEventListener("unhandledrejection", rejection);
     window.addEventListener("offline", offline);
     window.addEventListener("online", online);
     document.addEventListener("visibilitychange", visibility);
     return () => {
+      window.removeEventListener("error", runtime);
+      window.removeEventListener("unhandledrejection", rejection);
       window.removeEventListener("offline", offline);
       window.removeEventListener("online", online);
       document.removeEventListener("visibilitychange", visibility);
@@ -261,16 +275,7 @@ export function StudentExamSetup({
         )}
         {step === 3 && (
           <>
-            <p>
-              {t(
-                "Your setup is complete. Live broadcasting will be available when the exam service is connected. Nobody is receiving your camera preview.",
-                "Подготовка завершена. Трансляция станет доступна после подключения сервиса экзаменов. Сейчас изображение с вашей камеры никому не передаётся.",
-              )}
-            </p>
-            <span className="exam-status">
-              <VideoOff size={16} />
-              {t("Broadcast unavailable", "Трансляция недоступна")}
-            </span>
+            <ExamMedia exam={exam} stream={stream ?? undefined} demo={demo} />
           </>
         )}
       </div>
@@ -294,7 +299,6 @@ export function StudentExamSetup({
             onClick={() => {
               if (step === 2) {
                 emit("SETUP_COMPLETE");
-                stop();
               }
               setStep(step + 1);
             }}

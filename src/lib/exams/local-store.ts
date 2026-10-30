@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { canUseSupabase, supabase } from "../supabase";
 
 export type ExamEvent = {
   id: string;
@@ -59,7 +60,28 @@ export function readExams(demo: boolean): Exam[] {
     window.localStorage.setItem(key(demo), JSON.stringify(retained));
   return retained;
 }
-export function writeExam(demo: boolean, exam: Exam) {
+export async function examRequest(
+  action: string,
+  exam?: Exam,
+  id?: string,
+  event?: Record<string, unknown>,
+) {
+  if (!supabase || !canUseSupabase()) throw new Error("Sign in to manage exams");
+  const { data, error } = await supabase.rpc("live_exam_api", {
+    p_action: action,
+    p_exam: exam ?? null,
+    p_id: id ?? null,
+    p_event: event ?? null,
+  });
+  if (error) throw new Error(error.message);
+  return data;
+}
+export async function writeExam(demo: boolean, exam: Exam) {
+  if (!demo) {
+    await examRequest(exam.status === "scheduled" ? "save" : "transition", exam, exam.id);
+    window.dispatchEvent(new Event(changed));
+    return;
+  }
   const existing = readExams(demo);
   window.localStorage.setItem(
     key(demo),
@@ -67,7 +89,7 @@ export function writeExam(demo: boolean, exam: Exam) {
   );
   window.dispatchEvent(new Event(changed));
 }
-export function addExamEvent(
+export async function addExamEvent(
   demo: boolean,
   id: string,
   code: string,
@@ -75,9 +97,26 @@ export function addExamEvent(
   level: ExamEvent["level"] = "info",
   studentId?: string,
 ) {
+  if (!demo) {
+    const uid = (await supabase!.auth.getSession()).data.session?.user.id;
+    try {
+      await examRequest("event", undefined, id, { code, source, level });
+    } catch (error) {
+      const pending = JSON.parse(sessionStorage.getItem("aura-exam-outbox") ?? "[]");
+      sessionStorage.setItem(
+        "aura-exam-outbox",
+        JSON.stringify(
+          [...pending, { uid, id, event: { code, source, level }, at: Date.now() }].slice(-500),
+        ),
+      );
+      throw error;
+    }
+    window.dispatchEvent(new Event(changed));
+    return;
+  }
   const exam = readExams(demo).find((e) => e.id === id);
   if (!exam) return;
-  writeExam(demo, {
+  await writeExam(demo, {
     ...exam,
     events: [
       ...exam.events,
@@ -89,19 +128,46 @@ export function useExams(demo: boolean) {
   const [exams, setExams] = useState<Exam[]>([]);
   const [storageError, setStorageError] = useState(false);
   useEffect(() => {
-    const refresh = () => {
+    let active = true;
+    let sequence = 0;
+    const refresh = async () => {
+      const request = ++sequence;
       try {
-        setExams(readExams(demo));
+        if (!demo) {
+          const uid = (await supabase!.auth.getSession()).data.session?.user.id;
+          const pending = JSON.parse(sessionStorage.getItem("aura-exam-outbox") ?? "[]");
+          const remaining = [];
+          for (const item of pending) {
+            if (item.uid !== uid || Date.now() - item.at > 30 * 86400000) continue;
+            try {
+              await examRequest("event", undefined, item.id, item.event);
+            } catch {
+              remaining.push(item);
+            }
+          }
+          sessionStorage.setItem("aura-exam-outbox", JSON.stringify(remaining));
+        }
+        const data = demo ? readExams(true) : await examRequest("list");
+        if (!active || request !== sequence) return;
+        setExams(data);
         setStorageError(false);
       } catch {
-        setStorageError(true);
+        if (active && request === sequence) setStorageError(true);
       }
     };
     refresh();
+    const auth = !demo
+      ? supabase?.auth.onAuthStateChange(() => {
+          setExams([]);
+          void refresh();
+        })
+      : undefined;
     window.addEventListener(changed, refresh);
     window.addEventListener("storage", refresh);
-    const interval = window.setInterval(refresh, 30000);
+    const interval = window.setInterval(refresh, demo ? 30000 : 5000);
     return () => {
+      active = false;
+      auth?.data.subscription.unsubscribe();
       window.removeEventListener(changed, refresh);
       window.removeEventListener("storage", refresh);
       clearInterval(interval);
@@ -109,5 +175,4 @@ export function useExams(demo: boolean) {
   }, [demo]);
   return { exams: exams.sort((a, b) => a.startsAt.localeCompare(b.startsAt)), storageError };
 }
-// Local persistence is a stage-1 adapter, not an authorization boundary. Step 2
-// replaces it with authenticated storage, server retention and media transport.
+// Preview data stays local; live accounts always use the authorized backend.

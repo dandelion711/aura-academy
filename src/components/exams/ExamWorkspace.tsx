@@ -1,9 +1,10 @@
+import { ExamMedia } from "./ExamMedia";
 import { useState } from "react";
 import { CalendarDays, Plus, VideoOff, ArrowLeft, Search, Download, Maximize2 } from "lucide-react";
 import { useAuth } from "@/context/AuthProvider";
 import { useStudentView } from "@/hooks/use-student-view";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { useExams, readExams, writeExam, type Exam } from "@/lib/exams/local-store";
+import { useExams, writeExam, type Exam } from "@/lib/exams/local-store";
 import type { ClassRecord, StudentRecord } from "@/lib/portal-data";
 import { ExamScheduler } from "./ExamScheduler";
 import { StudentExamSetup } from "./StudentExamSetup";
@@ -93,7 +94,7 @@ export function ExamWorkspace({
   const { exams, storageError } = useExams(demoMode);
   const [editor, setEditor] = useState<Exam | "new" | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const [focus, setFocus] = useState<string | null>(null);
+
   const [history, setHistory] = useState(false);
   const [error, setError] = useState("");
   const [confirmation, setConfirmation] = useState<"ended" | "cancelled" | null>(null);
@@ -101,14 +102,14 @@ export function ExamWorkspace({
     (e) => user?.role === "admin" || classes.some((c) => c.id === e.classId),
   );
   const exam = visible.find((e) => e.id === selected);
-  const change = (status: Exam["status"]) => {
+  const change = async (status: Exam["status"]) => {
     if (!exam) return;
     try {
-      const current = readExams(demoMode).find((e) => e.id === exam.id);
+      const current = exam;
       if (!current) return;
       if (
         status === "open" &&
-        readExams(demoMode).filter((e) => e.status === "open" && e.id !== exam.id).length >= 3
+        exams.filter((e) => e.status === "open" && e.id !== exam.id).length >= 3
       ) {
         setError(
           t(
@@ -119,7 +120,7 @@ export function ExamWorkspace({
         return;
       }
       const at = new Date().toISOString();
-      writeExam(demoMode, {
+      await writeExam(demoMode, {
         ...current,
         status,
         ...(status === "open" ? { startsAt: at } : { endedAt: at }),
@@ -139,8 +140,8 @@ export function ExamWorkspace({
     } catch {
       setError(
         t(
-          "Could not save the change in this browser.",
-          "Не удалось сохранить изменение в браузере.",
+          "Could not save the change. Check your connection and try again.",
+          "Не удалось сохранить изменение. Проверьте подключение и повторите.",
         ),
       );
     }
@@ -178,8 +179,8 @@ export function ExamWorkspace({
         <p className="exam-error" role="alert">
           {error ||
             t(
-              "Local exam data could not be loaded. Browser storage may be unavailable.",
-              "Не удалось загрузить экзамены. Хранилище браузера может быть недоступно.",
+              "Exam information could not be loaded. Check your connection and try again.",
+              "Не удалось загрузить экзамены. Проверьте подключение и повторите.",
             )}
         </p>
       )}
@@ -189,7 +190,6 @@ export function ExamWorkspace({
             <button
               onClick={() => {
                 setSelected(null);
-                setFocus(null);
               }}
             >
               <ArrowLeft size={16} />
@@ -203,7 +203,7 @@ export function ExamWorkspace({
               <>
                 <button onClick={() => setEditor(exam)}>{t("Edit", "Изменить")}</button>
                 <button className="exam-primary" onClick={() => change("open")}>
-                  {t("Open room locally", "Открыть комнату локально")}
+                  {t("Open room", "Открыть комнату")}
                 </button>
                 <button onClick={() => setConfirmation("cancelled")}>
                   {t("Cancel exam", "Отменить экзамен")}
@@ -220,25 +220,9 @@ export function ExamWorkspace({
             <span>
               {exam.students.length} {t("expected", "участников")}
             </span>
-            <span>{t("No video service connected", "Видеосервис не подключён")}</span>
+            <span>{t("Camera connection overview", "Обзор подключения камер")}</span>
           </div>
-          <div className="exam-monitor-grid">
-            {exam.students.map((s) => (
-              <button
-                key={s.id}
-                className={`exam-feed ${focus === s.id ? "exam-feed-focused" : ""}`}
-                onClick={() => setFocus(focus === s.id ? null : s.id)}
-                aria-pressed={focus === s.id}
-              >
-                <span className="exam-feed-top">
-                  {s.name}
-                  <Maximize2 size={16} />
-                </span>
-                <VideoOff size={30} strokeWidth={1} />
-                <span>{t("Awaiting video connection", "Ожидание видеоподключения")}</span>
-              </button>
-            ))}
-          </div>
+          <ExamMedia exam={exam} demo={demoMode} />
           <ExamLog exam={exam} />
         </>
       ) : (
@@ -304,8 +288,8 @@ export function ExamWorkspace({
           <DialogTitle>{t("Schedule an exam", "Запланировать экзамен")}</DialogTitle>
           <DialogDescription>
             {t(
-              "Choose when, who and how. Saved in this browser for now.",
-              "Выберите время, участников и формат. Пока данные сохраняются в этом браузере.",
+              "Choose when, who and how. Shared with the exam participants.",
+              "Выберите время, участников и формат. Данные доступны участникам экзамена.",
             )}
           </DialogDescription>
           {editor && (
