@@ -30,6 +30,9 @@ self.addEventListener("activate", (event) => {
         await self.clients.claim();
         return;
       }
+      // Start network-first HTML while the worker wakes; unsupported browsers
+      // retain the ordinary fetch path. A denied preload must not block activation.
+      await self.registration.navigationPreload?.enable().catch(() => {});
       // Retain old immutable chunks for tabs still using an earlier release.
       // Bound the number of releases rather than deleting another tab's assets.
       const releases = (await caches.keys()).filter((key) => key.startsWith("aura-public-"));
@@ -73,7 +76,10 @@ self.addEventListener("fetch", (event) => {
     // Never persist portal/login HTML or route-loader responses. Online 4xx/5xx
     // retain their real status; only a network failure shows the offline screen.
     event.respondWith(
-      fetch(request).catch(async () => {
+      (async () => {
+        const preloaded = await event.preloadResponse?.catch(() => undefined);
+        return preloaded || fetch(request);
+      })().catch(async () => {
         const fallback = await (await caches.open(CACHE)).match("/offline.html");
         return (
           fallback || new Response("You are offline. Reconnect and try again.", { status: 503 })
@@ -85,7 +91,7 @@ self.addEventListener("fetch", (event) => {
   if (url.search || request.headers.has("authorization")) return;
   const core = CORE.includes(url.pathname);
   const currentAsset = ASSETS.has(url.pathname);
-  const generatedAsset = /^\/assets\/[^/]+\.(?:js|css|woff2?)$/.test(url.pathname);
+  const generatedAsset = /^\/assets\/[^/]+\.(?:js|css|woff2?|webp|avif|png)$/.test(url.pathname);
   if (!core && !currentAsset && !generatedAsset) return;
   let cacheWrite = Promise.resolve();
   const responsePromise = (async () => {

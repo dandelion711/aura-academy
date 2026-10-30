@@ -8,7 +8,7 @@ const origin = "https://pwa-test.invalid";
 const source = readFileSync("scripts/pwa/service-worker.js", "utf8")
   .replace("__AURA_VERSION__", '"current"')
   .replace("__AURA_DEVELOPMENT__", "false")
-  .replace("__AURA_ASSETS__", '["/assets/current.js"]');
+  .replace("__AURA_ASSETS__", '["/assets/current.js","/assets/student-waves-test.avif"]');
 
 function deferred() {
   let resolve;
@@ -17,7 +17,7 @@ function deferred() {
   });
   return { promise, resolve };
 }
-function fixture({ putGate, putError, readError } = {}) {
+function fixture({ putGate, putError, readError, networkError, navigationPreload } = {}) {
   const entries = new Map();
   const calls = [];
   const handlers = {};
@@ -34,6 +34,7 @@ function fixture({ putGate, putError, readError } = {}) {
       return entries.get(cacheName)?.get(new URL(request.url).pathname)?.clone();
     },
     open: async (cacheName) => ({
+      match: async (path) => entries.get(cacheName)?.get(path)?.clone(),
       put: async (request, value) => {
         calls.push({ type: "put", cacheName, path: new URL(request.url).pathname });
         if (putGate) await putGate;
@@ -47,6 +48,8 @@ function fixture({ putGate, putError, readError } = {}) {
   runInNewContext(source, {
     self: {
       location: { origin },
+      registration: { navigationPreload },
+      clients: { claim: async () => calls.push({ type: "claim" }) },
       addEventListener: (type, handler) => {
         handlers[type] = handler;
       },
@@ -54,6 +57,7 @@ function fixture({ putGate, putError, readError } = {}) {
     caches,
     fetch: async (request) => {
       calls.push({ type: "fetch", path: new URL(request.url).pathname });
+      if (networkError) throw new Error("Offline");
       return response("network");
     },
     URL,
@@ -61,16 +65,29 @@ function fixture({ putGate, putError, readError } = {}) {
   });
   return {
     calls,
+    activate: () => {
+      let task;
+      handlers.activate({
+        waitUntil: (value) => {
+          task = value;
+        },
+      });
+      return task;
+    },
     seed: (name, path, body) => {
       const values = entries.get(name) || new Map();
       values.set(path, response(body));
       entries.set(name, values);
     },
-    request: (path, options) => {
+    request: (path, options, preloadResponse) => {
       let responsePromise;
       let background;
       handlers.fetch({
-        request: new Request(origin + path, options),
+        request:
+          options?.mode === "navigate"
+            ? { url: origin + path, method: "GET", mode: "navigate", headers: new Headers() }
+            : new Request(origin + path, options),
+        preloadResponse,
         respondWith: (value) => {
           responsePromise = value;
         },
@@ -201,4 +218,82 @@ test("Chinese push copy follows the owned device locale and hides stale-account 
     await pending;
     assert.equal(notices.at(-1).body, expected);
   }
+});
+
+test("navigation preload is optional and activation survives enable failures", async () => {
+  let enabled = 0;
+  for (const navigationPreload of [
+    undefined,
+    {
+      enable: async () => {
+        enabled++;
+      },
+    },
+    {
+      enable: async () => {
+        throw new Error("Denied");
+      },
+    },
+  ]) {
+    const f = fixture({ navigationPreload });
+    await f.activate();
+    assert.ok(f.calls.some((call) => call.type === "claim"));
+  }
+  assert.equal(enabled, 1);
+});
+
+test("preloaded navigation responses keep errors and never trigger duplicate fetches", async () => {
+  for (const status of [200, 404, 503]) {
+    const f = fixture();
+    const request = f.request(
+      "/portal",
+      { mode: "navigate" },
+      Promise.resolve(new Response("preloaded", { status })),
+    );
+    assert.equal((await request.response).status, status);
+    assert.equal(f.calls.filter((call) => call.type === "fetch").length, 0);
+    assert.equal(f.calls.filter((call) => call.type === "put").length, 0);
+  }
+});
+
+test("absent or rejected preloads use the network and offline navigation uses only the public fallback", async () => {
+  for (const preload of [
+    undefined,
+    Promise.resolve(undefined),
+    Promise.reject(new Error("Preload failed")),
+  ]) {
+    const f = fixture();
+    assert.equal(
+      await (await f.request("/portal", { mode: "navigate" }, preload).response).text(),
+      "network",
+    );
+    assert.equal(f.calls.filter((call) => call.type === "fetch").length, 1);
+  }
+  const f = fixture({ networkError: true });
+  f.seed("aura-public-current", "/offline.html", "offline screen");
+  assert.equal(
+    await (await f.request("/portal", { mode: "navigate" }).response).text(),
+    "offline screen",
+  );
+});
+
+test("only release-allowlisted images are stored and authenticated image requests bypass caching", async () => {
+  const f = fixture();
+  const first = f.request("/assets/student-waves-test.avif");
+  await first.response;
+  await first.background;
+  await f.request("/assets/student-waves-test.avif").response;
+  assert.equal(f.calls.filter((c) => c.type === "fetch").length, 1);
+  const unknown = f.request("/assets/private-upload.avif");
+  await unknown.response;
+  await unknown.background;
+  assert.equal(
+    f.calls.filter((c) => c.type === "put" && c.path.includes("private-upload")).length,
+    0,
+  );
+  assert.equal(
+    f.request("/assets/student-waves-test.avif", { headers: { authorization: "Bearer test" } })
+      .response,
+    undefined,
+  );
 });

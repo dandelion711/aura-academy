@@ -30,7 +30,13 @@ export function pwaPlugin(): Plugin {
       if (this.environment.name !== "client") return;
       const source = readFileSync(new URL("./service-worker.js", import.meta.url), "utf8");
       const assets = Object.keys(bundle)
-        .filter((name) => /\.(?:js|css|woff2?)$/.test(name))
+        .filter(
+          (name) =>
+            /\.(?:js|css|woff2?)$/.test(name) ||
+            /^assets\/(?:student-waves-|aura-university-(?:logo|icon)-|mascot-(?:loading|home-screen|lean-greet)-).*\.(?:avif|webp|png)$/.test(
+              name,
+            ),
+        )
         .map((name) => `/${name}`)
         .sort();
       // Include all outputs, including images, in the release identity.
