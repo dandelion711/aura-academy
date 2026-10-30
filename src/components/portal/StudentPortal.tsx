@@ -1,3 +1,4 @@
+import { StudentExamOverview } from "../exams/ExamWorkspace";
 import { usePortalAppearance } from "@/hooks/use-portal-appearance";
 import { GlassClassSelect } from "@/components/ui/portal-glass";
 import { OverviewWidgetMaterial } from "./OverviewWidgetMaterial";
@@ -299,6 +300,7 @@ function StudentOverview({
       </div>
 
       <div className="student-overview-grid">
+        <StudentExamOverview />
         <Tile
           status={status}
           label="Up next"
