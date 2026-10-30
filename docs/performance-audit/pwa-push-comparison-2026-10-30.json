@@ -1,0 +1,2494 @@
+{
+  "date": "2026-10-30",
+  "before": "55f783e74d77c98059ca9c113db31f5712d14b04",
+  "after": "134319185fb4cecf3a136779d3d3e38f7927f523",
+  "locale": "en",
+  "method": "Three runs per version/page/device, fresh Chromium contexts, alternating order; standalone Node production servers, uncompressed responses, intercepted synthetic student APIs. Cache probe separate, HTTP cache disabled. Not physical installed-device testing.",
+  "baselineRebuild": "Fresh archive rebuild has byte-identical contents and names for all 63 baseline JavaScript/CSS files used in the reused standalone production artifact.",
+  "environment": {
+    "chrome": "Chrome/156.0.8078.48",
+    "lighthouse": "12.6.1"
+  },
+  "runs": [
+    {
+      "version": "before",
+      "locale": "en",
+      "device": "mobile",
+      "path": "/login",
+      "run": 1,
+      "scores": {
+        "performance": 62,
+        "accessibility": 95,
+        "best-practices": 100,
+        "seo": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 6007.103999999999,
+        "largest-contentful-paint": 6953.104,
+        "speed-index": 6007.103999999999,
+        "total-blocking-time": 21,
+        "cumulative-layout-shift": 0,
+        "interactive": 7246.604000000001
+      },
+      "scriptBytes": 777989,
+      "scriptTransferBytes": 781634,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "after",
+      "locale": "en",
+      "device": "mobile",
+      "path": "/login",
+      "run": 1,
+      "scores": {
+        "performance": 61,
+        "accessibility": 95,
+        "best-practices": 100,
+        "seo": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 6307.783600000001,
+        "largest-contentful-paint": 7313.783600000001,
+        "speed-index": 6307.783600000001,
+        "total-blocking-time": 6,
+        "cumulative-layout-shift": 0,
+        "interactive": 7584.783600000001
+      },
+      "scriptBytes": 848318,
+      "scriptTransferBytes": 853289,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "after",
+      "locale": "en",
+      "device": "mobile",
+      "path": "/login",
+      "run": 2,
+      "scores": {
+        "performance": 61,
+        "accessibility": 95,
+        "best-practices": 100,
+        "seo": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 6306.8771,
+        "largest-contentful-paint": 7281.8771,
+        "speed-index": 6306.8771,
+        "total-blocking-time": 0,
+        "cumulative-layout-shift": 0,
+        "interactive": 7289.3771
+      },
+      "scriptBytes": 848318,
+      "scriptTransferBytes": 853289,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "before",
+      "locale": "en",
+      "device": "mobile",
+      "path": "/login",
+      "run": 2,
+      "scores": {
+        "performance": 62,
+        "accessibility": 95,
+        "best-practices": 100,
+        "seo": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 6004.9781,
+        "largest-contentful-paint": 6904.9781,
+        "speed-index": 6004.9781,
+        "total-blocking-time": 0,
+        "cumulative-layout-shift": 0,
+        "interactive": 6904.9781
+      },
+      "scriptBytes": 777989,
+      "scriptTransferBytes": 781634,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "before",
+      "locale": "en",
+      "device": "mobile",
+      "path": "/login",
+      "run": 3,
+      "scores": {
+        "performance": 62,
+        "accessibility": 95,
+        "best-practices": 100,
+        "seo": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 6004.0952,
+        "largest-contentful-paint": 6904.0952,
+        "speed-index": 6004.0952,
+        "total-blocking-time": 0,
+        "cumulative-layout-shift": 0,
+        "interactive": 6904.0952
+      },
+      "scriptBytes": 777989,
+      "scriptTransferBytes": 781634,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "after",
+      "locale": "en",
+      "device": "mobile",
+      "path": "/login",
+      "run": 3,
+      "scores": {
+        "performance": 61,
+        "accessibility": 95,
+        "best-practices": 100,
+        "seo": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 6305.221100000001,
+        "largest-contentful-paint": 7280.221100000001,
+        "speed-index": 6305.221100000001,
+        "total-blocking-time": 0,
+        "cumulative-layout-shift": 0,
+        "interactive": 7287.721100000001
+      },
+      "scriptBytes": 848318,
+      "scriptTransferBytes": 853289,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "before",
+      "locale": "en",
+      "device": "mobile",
+      "path": "/portal",
+      "run": 1,
+      "scores": {
+        "performance": 59,
+        "accessibility": 95,
+        "best-practices": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 6156.136375,
+        "largest-contentful-paint": 14747.36365,
+        "speed-index": 6798.490300999321,
+        "total-blocking-time": 56,
+        "cumulative-layout-shift": 0,
+        "interactive": 14754.86365
+      },
+      "scriptBytes": 1911779,
+      "scriptTransferBytes": 1917526,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "after",
+      "locale": "en",
+      "device": "mobile",
+      "path": "/portal",
+      "run": 1,
+      "scores": {
+        "performance": 49,
+        "accessibility": 95,
+        "best-practices": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 5254.3021,
+        "largest-contentful-paint": 14681.453150000001,
+        "speed-index": 7060.114365084117,
+        "total-blocking-time": 418,
+        "cumulative-layout-shift": 0.02953125975822193,
+        "interactive": 14696.453150000003
+      },
+      "scriptBytes": 1850249,
+      "scriptTransferBytes": 1815771,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "after",
+      "locale": "en",
+      "device": "mobile",
+      "path": "/portal",
+      "run": 2,
+      "scores": {
+        "performance": 54,
+        "accessibility": 95,
+        "best-practices": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 5253.6808,
+        "largest-contentful-paint": 14677.5212,
+        "speed-index": 6974.804340551139,
+        "total-blocking-time": 271,
+        "cumulative-layout-shift": 0.02953125975822193,
+        "interactive": 14692.5212
+      },
+      "scriptBytes": 1850249,
+      "scriptTransferBytes": 1815771,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "before",
+      "locale": "en",
+      "device": "mobile",
+      "path": "/portal",
+      "run": 2,
+      "scores": {
+        "performance": 59,
+        "accessibility": 95,
+        "best-practices": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 5254.099099999999,
+        "largest-contentful-paint": 14745.14865,
+        "speed-index": 6797.74766342397,
+        "total-blocking-time": 63,
+        "cumulative-layout-shift": 0,
+        "interactive": 14752.648650000001
+      },
+      "scriptBytes": 1911779,
+      "scriptTransferBytes": 1917526,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "before",
+      "locale": "en",
+      "device": "mobile",
+      "path": "/portal",
+      "run": 3,
+      "scores": {
+        "performance": 59,
+        "accessibility": 95,
+        "best-practices": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 5253.1044999999995,
+        "largest-contentful-paint": 14913.656749999998,
+        "speed-index": 6799.104666886382,
+        "total-blocking-time": 83,
+        "cumulative-layout-shift": 0,
+        "interactive": 14921.156749999998
+      },
+      "scriptBytes": 1911779,
+      "scriptTransferBytes": 1917526,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "after",
+      "locale": "en",
+      "device": "mobile",
+      "path": "/portal",
+      "run": 3,
+      "scores": {
+        "performance": 52,
+        "accessibility": 95,
+        "best-practices": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 5255.7015,
+        "largest-contentful-paint": 14742.552249999997,
+        "speed-index": 6220.811924478218,
+        "total-blocking-time": 349,
+        "cumulative-layout-shift": 0.02953125975822193,
+        "interactive": 14757.552249999997
+      },
+      "scriptBytes": 1850249,
+      "scriptTransferBytes": 1815771,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "before",
+      "locale": "en",
+      "device": "mobile",
+      "path": "/portal?view=performance",
+      "run": 1,
+      "scores": {
+        "performance": 61,
+        "accessibility": 95,
+        "best-practices": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 5254.7717,
+        "largest-contentful-paint": 14824.157549999996,
+        "speed-index": 5291.42644505854,
+        "total-blocking-time": 74,
+        "cumulative-layout-shift": 0.034817707617013714,
+        "interactive": 14831.657549999996
+      },
+      "scriptBytes": 1909243,
+      "scriptTransferBytes": 1917526,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "after",
+      "locale": "en",
+      "device": "mobile",
+      "path": "/portal?view=performance",
+      "run": 1,
+      "scores": {
+        "performance": 59,
+        "accessibility": 95,
+        "best-practices": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 5255.0921,
+        "largest-contentful-paint": 14613.638149999997,
+        "speed-index": 6160.578497874909,
+        "total-blocking-time": 136,
+        "cumulative-layout-shift": 0.026386882039241315,
+        "interactive": 14621.138149999999
+      },
+      "scriptBytes": 1847710,
+      "scriptTransferBytes": 1815771,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "after",
+      "locale": "en",
+      "device": "mobile",
+      "path": "/portal?view=performance",
+      "run": 2,
+      "scores": {
+        "performance": 54,
+        "accessibility": 95,
+        "best-practices": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 5253.3073,
+        "largest-contentful-paint": 14617.96095,
+        "speed-index": 6171.96229929925,
+        "total-blocking-time": 283,
+        "cumulative-layout-shift": 0.024850036442759516,
+        "interactive": 14625.46095
+      },
+      "scriptBytes": 1847710,
+      "scriptTransferBytes": 1815771,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "before",
+      "locale": "en",
+      "device": "mobile",
+      "path": "/portal?view=performance",
+      "run": 2,
+      "scores": {
+        "performance": 62,
+        "accessibility": 95,
+        "best-practices": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 5254.202,
+        "largest-contentful-paint": 14837.302999999996,
+        "speed-index": 5254.202,
+        "total-blocking-time": 63,
+        "cumulative-layout-shift": 0.025567869344144425,
+        "interactive": 14844.802999999996
+      },
+      "scriptBytes": 1909243,
+      "scriptTransferBytes": 1917526,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "before",
+      "locale": "en",
+      "device": "mobile",
+      "path": "/portal?view=performance",
+      "run": 3,
+      "scores": {
+        "performance": 62,
+        "accessibility": 95,
+        "best-practices": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 5252.8207,
+        "largest-contentful-paint": 14821.23105,
+        "speed-index": 5252.8207,
+        "total-blocking-time": 62,
+        "cumulative-layout-shift": 0.019535524905243518,
+        "interactive": 14828.73105
+      },
+      "scriptBytes": 1909243,
+      "scriptTransferBytes": 1917526,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "after",
+      "locale": "en",
+      "device": "mobile",
+      "path": "/portal?view=performance",
+      "run": 3,
+      "scores": {
+        "performance": 56,
+        "accessibility": 95,
+        "best-practices": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 5254.586,
+        "largest-contentful-paint": 14611.878999999995,
+        "speed-index": 6589.768859760819,
+        "total-blocking-time": 218,
+        "cumulative-layout-shift": 0.025213320016916247,
+        "interactive": 14619.378999999997
+      },
+      "scriptBytes": 1847710,
+      "scriptTransferBytes": 1815771,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "before",
+      "locale": "en",
+      "device": "desktop",
+      "path": "/login",
+      "run": 1,
+      "scores": {
+        "performance": 94,
+        "accessibility": 95,
+        "best-practices": 100,
+        "seo": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 1122.9418,
+        "largest-contentful-paint": 1287.4418,
+        "speed-index": 1122.9418,
+        "total-blocking-time": 0,
+        "cumulative-layout-shift": 0,
+        "interactive": 1287.8918
+      },
+      "scriptBytes": 777989,
+      "scriptTransferBytes": 781634,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "after",
+      "locale": "en",
+      "device": "desktop",
+      "path": "/login",
+      "run": 1,
+      "scores": {
+        "performance": 93,
+        "accessibility": 95,
+        "best-practices": 100,
+        "seo": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 1204.6498000000001,
+        "largest-contentful-paint": 1324.6498000000001,
+        "speed-index": 1204.6498000000001,
+        "total-blocking-time": 0,
+        "cumulative-layout-shift": 0,
+        "interactive": 1324.6498000000001
+      },
+      "scriptBytes": 848318,
+      "scriptTransferBytes": 853289,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "after",
+      "locale": "en",
+      "device": "desktop",
+      "path": "/login",
+      "run": 2,
+      "scores": {
+        "performance": 93,
+        "accessibility": 95,
+        "best-practices": 100,
+        "seo": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 1204.8009000000002,
+        "largest-contentful-paint": 1324.8009,
+        "speed-index": 1204.8009000000002,
+        "total-blocking-time": 0,
+        "cumulative-layout-shift": 0,
+        "interactive": 1324.8009
+      },
+      "scriptBytes": 848318,
+      "scriptTransferBytes": 853289,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "before",
+      "locale": "en",
+      "device": "desktop",
+      "path": "/login",
+      "run": 2,
+      "scores": {
+        "performance": 94,
+        "accessibility": 95,
+        "best-practices": 100,
+        "seo": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 1124.4973,
+        "largest-contentful-paint": 1249.9973,
+        "speed-index": 1124.4973,
+        "total-blocking-time": 0,
+        "cumulative-layout-shift": 0,
+        "interactive": 1250.5473000000002
+      },
+      "scriptBytes": 777989,
+      "scriptTransferBytes": 781634,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "before",
+      "locale": "en",
+      "device": "desktop",
+      "path": "/login",
+      "run": 3,
+      "scores": {
+        "performance": 95,
+        "accessibility": 95,
+        "best-practices": 100,
+        "seo": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 1122.5772832832154,
+        "largest-contentful-paint": 1242.5772832832154,
+        "speed-index": 1122.5772832832154,
+        "total-blocking-time": 0,
+        "cumulative-layout-shift": 0,
+        "interactive": 1242.5772832832154
+      },
+      "scriptBytes": 777989,
+      "scriptTransferBytes": 781634,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "after",
+      "locale": "en",
+      "device": "desktop",
+      "path": "/login",
+      "run": 3,
+      "scores": {
+        "performance": 93,
+        "accessibility": 95,
+        "best-practices": 100,
+        "seo": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 1205.8227,
+        "largest-contentful-paint": 1325.8227000000002,
+        "speed-index": 1205.8227,
+        "total-blocking-time": 0,
+        "cumulative-layout-shift": 0,
+        "interactive": 1325.8227000000002
+      },
+      "scriptBytes": 848318,
+      "scriptTransferBytes": 853289,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "before",
+      "locale": "en",
+      "device": "desktop",
+      "path": "/portal",
+      "run": 1,
+      "scores": {
+        "performance": 80,
+        "accessibility": 95,
+        "best-practices": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 1105.596125,
+        "largest-contentful-paint": 2768.7153500000004,
+        "speed-index": 1678.5847032931479,
+        "total-blocking-time": 0,
+        "cumulative-layout-shift": 0.0004375920467801454,
+        "interactive": 2768.7153500000004
+      },
+      "scriptBytes": 1911779,
+      "scriptTransferBytes": 1917526,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "after",
+      "locale": "en",
+      "device": "desktop",
+      "path": "/portal",
+      "run": 1,
+      "scores": {
+        "performance": 81,
+        "accessibility": 95,
+        "best-practices": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 965.0047999999999,
+        "largest-contentful-paint": 2764.507199999999,
+        "speed-index": 1777.854344814698,
+        "total-blocking-time": 40.99999999999977,
+        "cumulative-layout-shift": 0.0018408986611690955,
+        "interactive": 2766.507199999999
+      },
+      "scriptBytes": 1850249,
+      "scriptTransferBytes": 1815771,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "after",
+      "locale": "en",
+      "device": "desktop",
+      "path": "/portal",
+      "run": 2,
+      "scores": {
+        "performance": 81,
+        "accessibility": 95,
+        "best-practices": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 962.3241,
+        "largest-contentful-paint": 2723.486150000001,
+        "speed-index": 1736.4101929913056,
+        "total-blocking-time": 37,
+        "cumulative-layout-shift": 0.0018403083455549717,
+        "interactive": 2725.4861500000015
+      },
+      "scriptBytes": 1850249,
+      "scriptTransferBytes": 1815771,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "before",
+      "locale": "en",
+      "device": "desktop",
+      "path": "/portal",
+      "run": 2,
+      "scores": {
+        "performance": 81,
+        "accessibility": 95,
+        "best-practices": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 963.6781000000001,
+        "largest-contentful-paint": 2763.5171500000006,
+        "speed-index": 1630.6133220628794,
+        "total-blocking-time": 0,
+        "cumulative-layout-shift": 0.0004502915417995997,
+        "interactive": 2765.5171500000006
+      },
+      "scriptBytes": 1911779,
+      "scriptTransferBytes": 1917526,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "before",
+      "locale": "en",
+      "device": "desktop",
+      "path": "/portal",
+      "run": 3,
+      "scores": {
+        "performance": 81,
+        "accessibility": 95,
+        "best-practices": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 962.5849000000001,
+        "largest-contentful-paint": 2757.877349999999,
+        "speed-index": 1612.3334573327065,
+        "total-blocking-time": 0,
+        "cumulative-layout-shift": 0.0004502915417995997,
+        "interactive": 2759.877349999999
+      },
+      "scriptBytes": 1911779,
+      "scriptTransferBytes": 1917526,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "after",
+      "locale": "en",
+      "device": "desktop",
+      "path": "/portal",
+      "run": 3,
+      "scores": {
+        "performance": 81,
+        "accessibility": 95,
+        "best-practices": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 965.2771,
+        "largest-contentful-paint": 2767.9156500000013,
+        "speed-index": 1685.2874052274685,
+        "total-blocking-time": 21.000000000000227,
+        "cumulative-layout-shift": 0.0022611383083895615,
+        "interactive": 2769.9156500000017
+      },
+      "scriptBytes": 1850249,
+      "scriptTransferBytes": 1815771,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "before",
+      "locale": "en",
+      "device": "desktop",
+      "path": "/portal?view=performance",
+      "run": 1,
+      "scores": {
+        "performance": 83,
+        "accessibility": 95,
+        "best-practices": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 963.3172999999999,
+        "largest-contentful-paint": 2777.975950000001,
+        "speed-index": 1284.8203703657746,
+        "total-blocking-time": 0,
+        "cumulative-layout-shift": 0.0030026535649732857,
+        "interactive": 2779.975950000001
+      },
+      "scriptBytes": 1909243,
+      "scriptTransferBytes": 1917526,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "after",
+      "locale": "en",
+      "device": "desktop",
+      "path": "/portal?view=performance",
+      "run": 1,
+      "scores": {
+        "performance": 81,
+        "accessibility": 96,
+        "best-practices": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 963.7069,
+        "largest-contentful-paint": 2740.5603499999993,
+        "speed-index": 1686.5677540408842,
+        "total-blocking-time": 32,
+        "cumulative-layout-shift": 0.002446806729016689,
+        "interactive": 2744.5603499999993
+      },
+      "scriptBytes": 1847710,
+      "scriptTransferBytes": 1815771,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "after",
+      "locale": "en",
+      "device": "desktop",
+      "path": "/portal?view=performance",
+      "run": 2,
+      "scores": {
+        "performance": 82,
+        "accessibility": 96,
+        "best-practices": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 963.0579,
+        "largest-contentful-paint": 2721.5868499999997,
+        "speed-index": 1663.2373975611592,
+        "total-blocking-time": 23,
+        "cumulative-layout-shift": 0.0024490773529390305,
+        "interactive": 2723.5868499999997
+      },
+      "scriptBytes": 1847710,
+      "scriptTransferBytes": 1815771,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "before",
+      "locale": "en",
+      "device": "desktop",
+      "path": "/portal?view=performance",
+      "run": 2,
+      "scores": {
+        "performance": 83,
+        "accessibility": 95,
+        "best-practices": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 962.8386,
+        "largest-contentful-paint": 2777.2579000000005,
+        "speed-index": 1267.1268870601027,
+        "total-blocking-time": 0,
+        "cumulative-layout-shift": 0.0032309565813466333,
+        "interactive": 2779.2579000000005
+      },
+      "scriptBytes": 1909243,
+      "scriptTransferBytes": 1917526,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "before",
+      "locale": "en",
+      "device": "desktop",
+      "path": "/portal?view=performance",
+      "run": 3,
+      "scores": {
+        "performance": 83,
+        "accessibility": 95,
+        "best-practices": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 964.6221,
+        "largest-contentful-paint": 2749.93315,
+        "speed-index": 1241.4712250524547,
+        "total-blocking-time": 0,
+        "cumulative-layout-shift": 0.0030093058273217015,
+        "interactive": 2751.93315
+      },
+      "scriptBytes": 1909243,
+      "scriptTransferBytes": 1917526,
+      "warnings": [],
+      "failedAudits": []
+    },
+    {
+      "version": "after",
+      "locale": "en",
+      "device": "desktop",
+      "path": "/portal?view=performance",
+      "run": 3,
+      "scores": {
+        "performance": 81,
+        "accessibility": 96,
+        "best-practices": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 963.553,
+        "largest-contentful-paint": 2718.3294999999994,
+        "speed-index": 1675.2215158486447,
+        "total-blocking-time": 21,
+        "cumulative-layout-shift": 0.002484868105419727,
+        "interactive": 2720.3294999999994
+      },
+      "scriptBytes": 1847710,
+      "scriptTransferBytes": 1815771,
+      "warnings": [],
+      "failedAudits": []
+    }
+  ],
+  "medians": [
+    {
+      "version": "before",
+      "device": "mobile",
+      "path": "/login",
+      "runs": 3,
+      "scores": {
+        "performance": 62,
+        "accessibility": 95,
+        "best-practices": 100,
+        "seo": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 6004.9781,
+        "largest-contentful-paint": 6904.9781,
+        "speed-index": 6004.9781,
+        "total-blocking-time": 0,
+        "cumulative-layout-shift": 0,
+        "interactive": 6904.9781
+      },
+      "scriptBytes": 777989,
+      "scriptTransferBytes": 781634
+    },
+    {
+      "version": "before",
+      "device": "mobile",
+      "path": "/portal",
+      "runs": 3,
+      "scores": {
+        "performance": 59,
+        "accessibility": 95,
+        "best-practices": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 5254.099099999999,
+        "largest-contentful-paint": 14747.36365,
+        "speed-index": 6798.490300999321,
+        "total-blocking-time": 63,
+        "cumulative-layout-shift": 0,
+        "interactive": 14754.86365
+      },
+      "scriptBytes": 1911779,
+      "scriptTransferBytes": 1917526
+    },
+    {
+      "version": "before",
+      "device": "mobile",
+      "path": "/portal?view=performance",
+      "runs": 3,
+      "scores": {
+        "performance": 62,
+        "accessibility": 95,
+        "best-practices": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 5254.202,
+        "largest-contentful-paint": 14824.157549999996,
+        "speed-index": 5254.202,
+        "total-blocking-time": 63,
+        "cumulative-layout-shift": 0.025567869344144425,
+        "interactive": 14831.657549999996
+      },
+      "scriptBytes": 1909243,
+      "scriptTransferBytes": 1917526
+    },
+    {
+      "version": "before",
+      "device": "desktop",
+      "path": "/login",
+      "runs": 3,
+      "scores": {
+        "performance": 94,
+        "accessibility": 95,
+        "best-practices": 100,
+        "seo": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 1122.9418,
+        "largest-contentful-paint": 1249.9973,
+        "speed-index": 1122.9418,
+        "total-blocking-time": 0,
+        "cumulative-layout-shift": 0,
+        "interactive": 1250.5473000000002
+      },
+      "scriptBytes": 777989,
+      "scriptTransferBytes": 781634
+    },
+    {
+      "version": "before",
+      "device": "desktop",
+      "path": "/portal",
+      "runs": 3,
+      "scores": {
+        "performance": 81,
+        "accessibility": 95,
+        "best-practices": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 963.6781000000001,
+        "largest-contentful-paint": 2763.5171500000006,
+        "speed-index": 1630.6133220628794,
+        "total-blocking-time": 0,
+        "cumulative-layout-shift": 0.0004502915417995997,
+        "interactive": 2765.5171500000006
+      },
+      "scriptBytes": 1911779,
+      "scriptTransferBytes": 1917526
+    },
+    {
+      "version": "before",
+      "device": "desktop",
+      "path": "/portal?view=performance",
+      "runs": 3,
+      "scores": {
+        "performance": 83,
+        "accessibility": 95,
+        "best-practices": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 963.3172999999999,
+        "largest-contentful-paint": 2777.2579000000005,
+        "speed-index": 1267.1268870601027,
+        "total-blocking-time": 0,
+        "cumulative-layout-shift": 0.0030093058273217015,
+        "interactive": 2779.2579000000005
+      },
+      "scriptBytes": 1909243,
+      "scriptTransferBytes": 1917526
+    },
+    {
+      "version": "after",
+      "device": "mobile",
+      "path": "/login",
+      "runs": 3,
+      "scores": {
+        "performance": 61,
+        "accessibility": 95,
+        "best-practices": 100,
+        "seo": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 6306.8771,
+        "largest-contentful-paint": 7281.8771,
+        "speed-index": 6306.8771,
+        "total-blocking-time": 0,
+        "cumulative-layout-shift": 0,
+        "interactive": 7289.3771
+      },
+      "scriptBytes": 848318,
+      "scriptTransferBytes": 853289
+    },
+    {
+      "version": "after",
+      "device": "mobile",
+      "path": "/portal",
+      "runs": 3,
+      "scores": {
+        "performance": 52,
+        "accessibility": 95,
+        "best-practices": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 5254.3021,
+        "largest-contentful-paint": 14681.453150000001,
+        "speed-index": 6974.804340551139,
+        "total-blocking-time": 349,
+        "cumulative-layout-shift": 0.02953125975822193,
+        "interactive": 14696.453150000003
+      },
+      "scriptBytes": 1850249,
+      "scriptTransferBytes": 1815771
+    },
+    {
+      "version": "after",
+      "device": "mobile",
+      "path": "/portal?view=performance",
+      "runs": 3,
+      "scores": {
+        "performance": 56,
+        "accessibility": 95,
+        "best-practices": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 5254.586,
+        "largest-contentful-paint": 14613.638149999997,
+        "speed-index": 6171.96229929925,
+        "total-blocking-time": 218,
+        "cumulative-layout-shift": 0.025213320016916247,
+        "interactive": 14621.138149999999
+      },
+      "scriptBytes": 1847710,
+      "scriptTransferBytes": 1815771
+    },
+    {
+      "version": "after",
+      "device": "desktop",
+      "path": "/login",
+      "runs": 3,
+      "scores": {
+        "performance": 93,
+        "accessibility": 95,
+        "best-practices": 100,
+        "seo": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 1204.8009000000002,
+        "largest-contentful-paint": 1324.8009,
+        "speed-index": 1204.8009000000002,
+        "total-blocking-time": 0,
+        "cumulative-layout-shift": 0,
+        "interactive": 1324.8009
+      },
+      "scriptBytes": 848318,
+      "scriptTransferBytes": 853289
+    },
+    {
+      "version": "after",
+      "device": "desktop",
+      "path": "/portal",
+      "runs": 3,
+      "scores": {
+        "performance": 81,
+        "accessibility": 95,
+        "best-practices": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 965.0047999999999,
+        "largest-contentful-paint": 2764.507199999999,
+        "speed-index": 1736.4101929913056,
+        "total-blocking-time": 37,
+        "cumulative-layout-shift": 0.0018408986611690955,
+        "interactive": 2766.507199999999
+      },
+      "scriptBytes": 1850249,
+      "scriptTransferBytes": 1815771
+    },
+    {
+      "version": "after",
+      "device": "desktop",
+      "path": "/portal?view=performance",
+      "runs": 3,
+      "scores": {
+        "performance": 81,
+        "accessibility": 96,
+        "best-practices": 100
+      },
+      "metrics": {
+        "first-contentful-paint": 963.553,
+        "largest-contentful-paint": 2721.5868499999997,
+        "speed-index": 1675.2215158486447,
+        "total-blocking-time": 23,
+        "cumulative-layout-shift": 0.0024490773529390305,
+        "interactive": 2723.5868499999997
+      },
+      "scriptBytes": 1847710,
+      "scriptTransferBytes": 1815771
+    }
+  ],
+  "requestedAssets": [
+    {
+      "version": "before",
+      "page": "login",
+      "files": [
+        {
+          "path": "/assets/index-D5ub9CjE.js",
+          "bytes": 649057,
+          "gzipBytes": 192906
+        },
+        {
+          "path": "/assets/login-5Lsz53mK.js",
+          "bytes": 14483,
+          "gzipBytes": 4960
+        },
+        {
+          "path": "/assets/LanguageSwitcher-CDlMZLqZ.js",
+          "bytes": 54532,
+          "gzipBytes": 18859
+        },
+        {
+          "path": "/assets/button-BLnZyNwN.js",
+          "bytes": 30746,
+          "gzipBytes": 9997
+        },
+        {
+          "path": "/assets/input-BCoz9dV0.js",
+          "bytes": 599,
+          "gzipBytes": 381
+        },
+        {
+          "path": "/assets/label--8bRWkFT.js",
+          "bytes": 916,
+          "gzipBytes": 560
+        },
+        {
+          "path": "/assets/LoginMascot-CSx2X5QF.js",
+          "bytes": 536,
+          "gzipBytes": 380
+        },
+        {
+          "path": "/assets/arrow-left-DT_qkkLz.js",
+          "bytes": 166,
+          "gzipBytes": 164
+        },
+        {
+          "path": "/assets/eye-C_o9oNl5.js",
+          "bytes": 639,
+          "gzipBytes": 343
+        },
+        {
+          "path": "/assets/arrow-right-p3TTUOSU.js",
+          "bytes": 166,
+          "gzipBytes": 160
+        },
+        {
+          "path": "/assets/index-D3FUX89h.js",
+          "bytes": 26149,
+          "gzipBytes": 9359
+        },
+        {
+          "path": "/assets/styles-D5hiEvIy.css",
+          "bytes": 125002,
+          "gzipBytes": 23290
+        }
+      ],
+      "jsBytes": 777989,
+      "jsGzipBytes": 238069,
+      "cssBytes": 125002,
+      "cssGzipBytes": 23290
+    },
+    {
+      "version": "before",
+      "page": "portal",
+      "files": [
+        {
+          "path": "/assets/index-D5ub9CjE.js",
+          "bytes": 649057,
+          "gzipBytes": 192906
+        },
+        {
+          "path": "/assets/portal-yk2JuryL.js",
+          "bytes": 7723,
+          "gzipBytes": 3580
+        },
+        {
+          "path": "/assets/PortalI18n-CDPA1WAo.js",
+          "bytes": 1235,
+          "gzipBytes": 727
+        },
+        {
+          "path": "/assets/button-BLnZyNwN.js",
+          "bytes": 30746,
+          "gzipBytes": 9997
+        },
+        {
+          "path": "/assets/styles-D5hiEvIy.css",
+          "bytes": 125002,
+          "gzipBytes": 23290
+        },
+        {
+          "path": "/assets/portal-messages-CheHZrul.js",
+          "bytes": 344337,
+          "gzipBytes": 80141
+        },
+        {
+          "path": "/assets/StudentPortal-BPxHKb-b.js",
+          "bytes": 663796,
+          "gzipBytes": 193433
+        },
+        {
+          "path": "/assets/circle-check-Btzvc-i-.js",
+          "bytes": 580,
+          "gzipBytes": 362
+        },
+        {
+          "path": "/assets/api-DtZtS6ka.js",
+          "bytes": 8539,
+          "gzipBytes": 3319
+        },
+        {
+          "path": "/assets/TeacherEvaluation-CdtSKdAt.js",
+          "bytes": 33147,
+          "gzipBytes": 10970
+        },
+        {
+          "path": "/assets/motion-CQTOZ-8t.js",
+          "bytes": 70846,
+          "gzipBytes": 27746
+        },
+        {
+          "path": "/assets/dialog-32MltgJE.js",
+          "bytes": 9632,
+          "gzipBytes": 3739
+        },
+        {
+          "path": "/assets/index-D3FUX89h.js",
+          "bytes": 26149,
+          "gzipBytes": 9359
+        },
+        {
+          "path": "/assets/x-CcADyfxZ.js",
+          "bytes": 155,
+          "gzipBytes": 148
+        },
+        {
+          "path": "/assets/input-BCoz9dV0.js",
+          "bytes": 599,
+          "gzipBytes": 381
+        },
+        {
+          "path": "/assets/download-SvXPW2ws.js",
+          "bytes": 233,
+          "gzipBytes": 191
+        },
+        {
+          "path": "/assets/shield-check-DlNerQ-I.js",
+          "bytes": 316,
+          "gzipBytes": 247
+        },
+        {
+          "path": "/assets/chevron-down-Cy4FzhN_.js",
+          "bytes": 129,
+          "gzipBytes": 139
+        },
+        {
+          "path": "/assets/loader-circle-BuV4m_9O.js",
+          "bytes": 140,
+          "gzipBytes": 152
+        },
+        {
+          "path": "/assets/label--8bRWkFT.js",
+          "bytes": 916,
+          "gzipBytes": 560
+        },
+        {
+          "path": "/assets/arrow-left-DT_qkkLz.js",
+          "bytes": 166,
+          "gzipBytes": 164
+        },
+        {
+          "path": "/assets/LanguageSwitcher-CDlMZLqZ.js",
+          "bytes": 54532,
+          "gzipBytes": 18859
+        },
+        {
+          "path": "/assets/textarea-C5yRpzQJ.js",
+          "bytes": 497,
+          "gzipBytes": 344
+        },
+        {
+          "path": "/assets/menu-Cc3LRhf_.js",
+          "bytes": 190,
+          "gzipBytes": 156
+        },
+        {
+          "path": "/assets/copy-D2K0d_iX.js",
+          "bytes": 232,
+          "gzipBytes": 202
+        },
+        {
+          "path": "/assets/StudentPortal-BhenIbEh.css",
+          "bytes": 1116,
+          "gzipBytes": 398
+        },
+        {
+          "path": "/assets/PwaUi-COHoOtIP.js",
+          "bytes": 5351,
+          "gzipBytes": 2342
+        },
+        {
+          "path": "/assets/InstallInvitation-D58iLXM5.js",
+          "bytes": 2123,
+          "gzipBytes": 1142
+        },
+        {
+          "path": "/assets/use-invitation-preference-qgY8IvK6.js",
+          "bytes": 413,
+          "gzipBytes": 275
+        }
+      ],
+      "jsBytes": 1911779,
+      "jsGzipBytes": 561581,
+      "cssBytes": 126118,
+      "cssGzipBytes": 23688
+    },
+    {
+      "version": "before",
+      "page": "performance",
+      "files": [
+        {
+          "path": "/assets/index-D5ub9CjE.js",
+          "bytes": 649057,
+          "gzipBytes": 192906
+        },
+        {
+          "path": "/assets/portal-yk2JuryL.js",
+          "bytes": 7723,
+          "gzipBytes": 3580
+        },
+        {
+          "path": "/assets/PortalI18n-CDPA1WAo.js",
+          "bytes": 1235,
+          "gzipBytes": 727
+        },
+        {
+          "path": "/assets/button-BLnZyNwN.js",
+          "bytes": 30746,
+          "gzipBytes": 9997
+        },
+        {
+          "path": "/assets/styles-D5hiEvIy.css",
+          "bytes": 125002,
+          "gzipBytes": 23290
+        },
+        {
+          "path": "/assets/portal-messages-CheHZrul.js",
+          "bytes": 344337,
+          "gzipBytes": 80141
+        },
+        {
+          "path": "/assets/StudentPortal-BPxHKb-b.js",
+          "bytes": 663796,
+          "gzipBytes": 193433
+        },
+        {
+          "path": "/assets/circle-check-Btzvc-i-.js",
+          "bytes": 580,
+          "gzipBytes": 362
+        },
+        {
+          "path": "/assets/api-DtZtS6ka.js",
+          "bytes": 8539,
+          "gzipBytes": 3319
+        },
+        {
+          "path": "/assets/TeacherEvaluation-CdtSKdAt.js",
+          "bytes": 33147,
+          "gzipBytes": 10970
+        },
+        {
+          "path": "/assets/motion-CQTOZ-8t.js",
+          "bytes": 70846,
+          "gzipBytes": 27746
+        },
+        {
+          "path": "/assets/dialog-32MltgJE.js",
+          "bytes": 9632,
+          "gzipBytes": 3739
+        },
+        {
+          "path": "/assets/index-D3FUX89h.js",
+          "bytes": 26149,
+          "gzipBytes": 9359
+        },
+        {
+          "path": "/assets/x-CcADyfxZ.js",
+          "bytes": 155,
+          "gzipBytes": 148
+        },
+        {
+          "path": "/assets/input-BCoz9dV0.js",
+          "bytes": 599,
+          "gzipBytes": 381
+        },
+        {
+          "path": "/assets/download-SvXPW2ws.js",
+          "bytes": 233,
+          "gzipBytes": 191
+        },
+        {
+          "path": "/assets/shield-check-DlNerQ-I.js",
+          "bytes": 316,
+          "gzipBytes": 247
+        },
+        {
+          "path": "/assets/chevron-down-Cy4FzhN_.js",
+          "bytes": 129,
+          "gzipBytes": 139
+        },
+        {
+          "path": "/assets/loader-circle-BuV4m_9O.js",
+          "bytes": 140,
+          "gzipBytes": 152
+        },
+        {
+          "path": "/assets/label--8bRWkFT.js",
+          "bytes": 916,
+          "gzipBytes": 560
+        },
+        {
+          "path": "/assets/arrow-left-DT_qkkLz.js",
+          "bytes": 166,
+          "gzipBytes": 164
+        },
+        {
+          "path": "/assets/LanguageSwitcher-CDlMZLqZ.js",
+          "bytes": 54532,
+          "gzipBytes": 18859
+        },
+        {
+          "path": "/assets/textarea-C5yRpzQJ.js",
+          "bytes": 497,
+          "gzipBytes": 344
+        },
+        {
+          "path": "/assets/menu-Cc3LRhf_.js",
+          "bytes": 190,
+          "gzipBytes": 156
+        },
+        {
+          "path": "/assets/copy-D2K0d_iX.js",
+          "bytes": 232,
+          "gzipBytes": 202
+        },
+        {
+          "path": "/assets/StudentPortal-BhenIbEh.css",
+          "bytes": 1116,
+          "gzipBytes": 398
+        },
+        {
+          "path": "/assets/PwaUi-COHoOtIP.js",
+          "bytes": 5351,
+          "gzipBytes": 2342
+        }
+      ],
+      "jsBytes": 1909243,
+      "jsGzipBytes": 560164,
+      "cssBytes": 126118,
+      "cssGzipBytes": 23688
+    },
+    {
+      "version": "after",
+      "page": "login",
+      "files": [
+        {
+          "path": "/assets/LanguageSwitcher-kh6Bsdef.css",
+          "bytes": 17823,
+          "gzipBytes": 3810
+        },
+        {
+          "path": "/assets/index-D2_ZTXdb.js",
+          "bytes": 650065,
+          "gzipBytes": 193419
+        },
+        {
+          "path": "/assets/login-DKFKr9v7.js",
+          "bytes": 15816,
+          "gzipBytes": 5797
+        },
+        {
+          "path": "/assets/portal-glass-COJoYKIE.js",
+          "bytes": 2466,
+          "gzipBytes": 1065
+        },
+        {
+          "path": "/assets/LanguageSwitcher-F_AQd64P.js",
+          "bytes": 56403,
+          "gzipBytes": 19561
+        },
+        {
+          "path": "/assets/button-C1WK2BNb.js",
+          "bytes": 30746,
+          "gzipBytes": 9997
+        },
+        {
+          "path": "/assets/input-CriPYPUS.js",
+          "bytes": 599,
+          "gzipBytes": 384
+        },
+        {
+          "path": "/assets/label-DnuJNbxP.js",
+          "bytes": 916,
+          "gzipBytes": 562
+        },
+        {
+          "path": "/assets/LoginMascot-RCtgxlRg.js",
+          "bytes": 536,
+          "gzipBytes": 381
+        },
+        {
+          "path": "/assets/arrow-left-DoIWmaU3.js",
+          "bytes": 166,
+          "gzipBytes": 164
+        },
+        {
+          "path": "/assets/eye-BqZNwXw8.js",
+          "bytes": 639,
+          "gzipBytes": 345
+        },
+        {
+          "path": "/assets/arrow-right-CrPtWcG4.js",
+          "bytes": 166,
+          "gzipBytes": 161
+        },
+        {
+          "path": "/assets/select-PkIz3dT7.js",
+          "bytes": 22636,
+          "gzipBytes": 7989
+        },
+        {
+          "path": "/assets/index-BNm9HReo.js",
+          "bytes": 26149,
+          "gzipBytes": 9358
+        },
+        {
+          "path": "/assets/chevron-down-kTStCICP.js",
+          "bytes": 129,
+          "gzipBytes": 141
+        },
+        {
+          "path": "/assets/styles-BfA_6_kv.css",
+          "bytes": 124312,
+          "gzipBytes": 23186
+        },
+        {
+          "path": "/assets/portal-glass-material-CfHkaSlw.js",
+          "bytes": 40886,
+          "gzipBytes": 13155
+        },
+        {
+          "path": "/assets/portal-glass-material-9kmgZm-6.css",
+          "bytes": 13342,
+          "gzipBytes": 3043
+        }
+      ],
+      "jsBytes": 848318,
+      "jsGzipBytes": 262479,
+      "cssBytes": 155477,
+      "cssGzipBytes": 30039
+    },
+    {
+      "version": "after",
+      "page": "portal",
+      "files": [
+        {
+          "path": "/assets/index-D2_ZTXdb.js",
+          "bytes": 650065,
+          "gzipBytes": 193419
+        },
+        {
+          "path": "/assets/portal-GXDvmbSf.js",
+          "bytes": 7577,
+          "gzipBytes": 3415
+        },
+        {
+          "path": "/assets/PortalI18n-zM23hY29.js",
+          "bytes": 1255,
+          "gzipBytes": 738
+        },
+        {
+          "path": "/assets/button-C1WK2BNb.js",
+          "bytes": 30746,
+          "gzipBytes": 9997
+        },
+        {
+          "path": "/assets/styles-BfA_6_kv.css",
+          "bytes": 124312,
+          "gzipBytes": 23186
+        },
+        {
+          "path": "/assets/use-portal-catalog-CI1mNEbh.js",
+          "bytes": 200310,
+          "gzipBytes": 42475
+        },
+        {
+          "path": "/assets/StudentPortal-sliG0LZ8.js",
+          "bytes": 675117,
+          "gzipBytes": 196663
+        },
+        {
+          "path": "/assets/LanguageSwitcher-F_AQd64P.js",
+          "bytes": 56403,
+          "gzipBytes": 19561
+        },
+        {
+          "path": "/assets/index-BNm9HReo.js",
+          "bytes": 26149,
+          "gzipBytes": 9358
+        },
+        {
+          "path": "/assets/LanguageSwitcher-kh6Bsdef.css",
+          "bytes": 17823,
+          "gzipBytes": 3810
+        },
+        {
+          "path": "/assets/portal-glass-COJoYKIE.js",
+          "bytes": 2466,
+          "gzipBytes": 1065
+        },
+        {
+          "path": "/assets/select-PkIz3dT7.js",
+          "bytes": 22636,
+          "gzipBytes": 7989
+        },
+        {
+          "path": "/assets/chevron-down-kTStCICP.js",
+          "bytes": 129,
+          "gzipBytes": 141
+        },
+        {
+          "path": "/assets/circle-check-CMafiL2z.js",
+          "bytes": 580,
+          "gzipBytes": 365
+        },
+        {
+          "path": "/assets/api-BwS2lo4E.js",
+          "bytes": 8542,
+          "gzipBytes": 3324
+        },
+        {
+          "path": "/assets/TeacherEvaluation-DDb4-fnR.js",
+          "bytes": 33147,
+          "gzipBytes": 10970
+        },
+        {
+          "path": "/assets/motion-BpjmpEhP.js",
+          "bytes": 70846,
+          "gzipBytes": 27746
+        },
+        {
+          "path": "/assets/dialog-D33DEEGs.js",
+          "bytes": 9632,
+          "gzipBytes": 3735
+        },
+        {
+          "path": "/assets/x-BbTFctjc.js",
+          "bytes": 155,
+          "gzipBytes": 148
+        },
+        {
+          "path": "/assets/input-CriPYPUS.js",
+          "bytes": 599,
+          "gzipBytes": 384
+        },
+        {
+          "path": "/assets/download-C8ZlBFvE.js",
+          "bytes": 233,
+          "gzipBytes": 191
+        },
+        {
+          "path": "/assets/shield-check-wizZBmNU.js",
+          "bytes": 316,
+          "gzipBytes": 248
+        },
+        {
+          "path": "/assets/loader-circle-BU7xMUXJ.js",
+          "bytes": 140,
+          "gzipBytes": 153
+        },
+        {
+          "path": "/assets/label-DnuJNbxP.js",
+          "bytes": 916,
+          "gzipBytes": 562
+        },
+        {
+          "path": "/assets/arrow-left-DoIWmaU3.js",
+          "bytes": 166,
+          "gzipBytes": 164
+        },
+        {
+          "path": "/assets/textarea-BY_cq5Q1.js",
+          "bytes": 497,
+          "gzipBytes": 345
+        },
+        {
+          "path": "/assets/menu-E2r73-1g.js",
+          "bytes": 190,
+          "gzipBytes": 156
+        },
+        {
+          "path": "/assets/copy-DUUMk3hU.js",
+          "bytes": 232,
+          "gzipBytes": 202
+        },
+        {
+          "path": "/assets/StudentPortal-BhenIbEh.css",
+          "bytes": 1116,
+          "gzipBytes": 398
+        },
+        {
+          "path": "/assets/PwaUi-PwHgWWa6.js",
+          "bytes": 5377,
+          "gzipBytes": 2355
+        },
+        {
+          "path": "/assets/portal-glass-material-CfHkaSlw.js",
+          "bytes": 40886,
+          "gzipBytes": 13155
+        },
+        {
+          "path": "/assets/portal-glass-material-9kmgZm-6.css",
+          "bytes": 13342,
+          "gzipBytes": 3043
+        },
+        {
+          "path": "/assets/InstallInvitation-BnEN5vyB.js",
+          "bytes": 2126,
+          "gzipBytes": 1143
+        },
+        {
+          "path": "/assets/use-invitation-preference-BHQOtvOr.js",
+          "bytes": 413,
+          "gzipBytes": 275
+        },
+        {
+          "path": "/assets/glass-panel.worker-DupgKddw.js",
+          "bytes": 2403,
+          "gzipBytes": 1179
+        }
+      ],
+      "jsBytes": 1850249,
+      "jsGzipBytes": 551621,
+      "cssBytes": 156593,
+      "cssGzipBytes": 30437
+    },
+    {
+      "version": "after",
+      "page": "performance",
+      "files": [
+        {
+          "path": "/assets/index-D2_ZTXdb.js",
+          "bytes": 650065,
+          "gzipBytes": 193419
+        },
+        {
+          "path": "/assets/portal-GXDvmbSf.js",
+          "bytes": 7577,
+          "gzipBytes": 3415
+        },
+        {
+          "path": "/assets/PortalI18n-zM23hY29.js",
+          "bytes": 1255,
+          "gzipBytes": 738
+        },
+        {
+          "path": "/assets/button-C1WK2BNb.js",
+          "bytes": 30746,
+          "gzipBytes": 9997
+        },
+        {
+          "path": "/assets/styles-BfA_6_kv.css",
+          "bytes": 124312,
+          "gzipBytes": 23186
+        },
+        {
+          "path": "/assets/use-portal-catalog-CI1mNEbh.js",
+          "bytes": 200310,
+          "gzipBytes": 42475
+        },
+        {
+          "path": "/assets/StudentPortal-sliG0LZ8.js",
+          "bytes": 675117,
+          "gzipBytes": 196663
+        },
+        {
+          "path": "/assets/LanguageSwitcher-F_AQd64P.js",
+          "bytes": 56403,
+          "gzipBytes": 19561
+        },
+        {
+          "path": "/assets/index-BNm9HReo.js",
+          "bytes": 26149,
+          "gzipBytes": 9358
+        },
+        {
+          "path": "/assets/LanguageSwitcher-kh6Bsdef.css",
+          "bytes": 17823,
+          "gzipBytes": 3810
+        },
+        {
+          "path": "/assets/portal-glass-COJoYKIE.js",
+          "bytes": 2466,
+          "gzipBytes": 1065
+        },
+        {
+          "path": "/assets/select-PkIz3dT7.js",
+          "bytes": 22636,
+          "gzipBytes": 7989
+        },
+        {
+          "path": "/assets/chevron-down-kTStCICP.js",
+          "bytes": 129,
+          "gzipBytes": 141
+        },
+        {
+          "path": "/assets/circle-check-CMafiL2z.js",
+          "bytes": 580,
+          "gzipBytes": 365
+        },
+        {
+          "path": "/assets/api-BwS2lo4E.js",
+          "bytes": 8542,
+          "gzipBytes": 3324
+        },
+        {
+          "path": "/assets/TeacherEvaluation-DDb4-fnR.js",
+          "bytes": 33147,
+          "gzipBytes": 10970
+        },
+        {
+          "path": "/assets/motion-BpjmpEhP.js",
+          "bytes": 70846,
+          "gzipBytes": 27746
+        },
+        {
+          "path": "/assets/dialog-D33DEEGs.js",
+          "bytes": 9632,
+          "gzipBytes": 3735
+        },
+        {
+          "path": "/assets/x-BbTFctjc.js",
+          "bytes": 155,
+          "gzipBytes": 148
+        },
+        {
+          "path": "/assets/input-CriPYPUS.js",
+          "bytes": 599,
+          "gzipBytes": 384
+        },
+        {
+          "path": "/assets/download-C8ZlBFvE.js",
+          "bytes": 233,
+          "gzipBytes": 191
+        },
+        {
+          "path": "/assets/shield-check-wizZBmNU.js",
+          "bytes": 316,
+          "gzipBytes": 248
+        },
+        {
+          "path": "/assets/loader-circle-BU7xMUXJ.js",
+          "bytes": 140,
+          "gzipBytes": 153
+        },
+        {
+          "path": "/assets/label-DnuJNbxP.js",
+          "bytes": 916,
+          "gzipBytes": 562
+        },
+        {
+          "path": "/assets/arrow-left-DoIWmaU3.js",
+          "bytes": 166,
+          "gzipBytes": 164
+        },
+        {
+          "path": "/assets/textarea-BY_cq5Q1.js",
+          "bytes": 497,
+          "gzipBytes": 345
+        },
+        {
+          "path": "/assets/menu-E2r73-1g.js",
+          "bytes": 190,
+          "gzipBytes": 156
+        },
+        {
+          "path": "/assets/copy-DUUMk3hU.js",
+          "bytes": 232,
+          "gzipBytes": 202
+        },
+        {
+          "path": "/assets/StudentPortal-BhenIbEh.css",
+          "bytes": 1116,
+          "gzipBytes": 398
+        },
+        {
+          "path": "/assets/PwaUi-PwHgWWa6.js",
+          "bytes": 5377,
+          "gzipBytes": 2355
+        },
+        {
+          "path": "/assets/portal-glass-material-CfHkaSlw.js",
+          "bytes": 40886,
+          "gzipBytes": 13155
+        },
+        {
+          "path": "/assets/portal-glass-material-9kmgZm-6.css",
+          "bytes": 13342,
+          "gzipBytes": 3043
+        },
+        {
+          "path": "/assets/glass-panel.worker-DupgKddw.js",
+          "bytes": 2403,
+          "gzipBytes": 1179
+        }
+      ],
+      "jsBytes": 1847710,
+      "jsGzipBytes": 550203,
+      "cssBytes": 156593,
+      "cssGzipBytes": 30437
+    }
+  ],
+  "cacheProbe": [
+    {
+      "version": "before",
+      "first": {
+        "urls": [
+          "/manifest.webmanifest",
+          "/offline.html",
+          "/pwa/apple-touch-icon.png",
+          "/pwa/badge.png",
+          "/pwa/icon-192.png",
+          "/pwa/icon-512.png",
+          "/pwa/icon-maskable-512.png"
+        ],
+        "controlled": true,
+        "navigationPreload": {
+          "enabled": false,
+          "headerValue": "true"
+        }
+      },
+      "warm": {
+        "urls": [
+          "/assets/InstallInvitation-D58iLXM5.js",
+          "/assets/LanguageSwitcher-CDlMZLqZ.js",
+          "/assets/PortalI18n-CDPA1WAo.js",
+          "/assets/PwaUi-COHoOtIP.js",
+          "/assets/StudentPortal-BPxHKb-b.js",
+          "/assets/StudentPortal-BhenIbEh.css",
+          "/assets/TeacherEvaluation-CdtSKdAt.js",
+          "/assets/api-DtZtS6ka.js",
+          "/assets/arrow-left-DT_qkkLz.js",
+          "/assets/button-BLnZyNwN.js",
+          "/assets/chevron-down-Cy4FzhN_.js",
+          "/assets/circle-check-Btzvc-i-.js",
+          "/assets/copy-D2K0d_iX.js",
+          "/assets/dialog-32MltgJE.js",
+          "/assets/download-SvXPW2ws.js",
+          "/assets/fraunces-latin-BOz5zopO.woff2",
+          "/assets/index-D3FUX89h.js",
+          "/assets/index-D5ub9CjE.js",
+          "/assets/input-BCoz9dV0.js",
+          "/assets/inter-latin-8kRkwJBP.woff2",
+          "/assets/label--8bRWkFT.js",
+          "/assets/loader-circle-BuV4m_9O.js",
+          "/assets/menu-Cc3LRhf_.js",
+          "/assets/motion-CQTOZ-8t.js",
+          "/assets/portal-messages-CheHZrul.js",
+          "/assets/portal-yk2JuryL.js",
+          "/assets/shield-check-DlNerQ-I.js",
+          "/assets/styles-D5hiEvIy.css",
+          "/assets/textarea-C5yRpzQJ.js",
+          "/assets/use-invitation-preference-qgY8IvK6.js",
+          "/assets/x-CcADyfxZ.js",
+          "/manifest.webmanifest",
+          "/offline.html",
+          "/pwa/apple-touch-icon.png",
+          "/pwa/badge.png",
+          "/pwa/icon-192.png",
+          "/pwa/icon-512.png",
+          "/pwa/icon-maskable-512.png"
+        ],
+        "controlled": true,
+        "navigationPreload": {
+          "enabled": false,
+          "headerValue": "true"
+        }
+      },
+      "warmResponses": [
+        {
+          "url": "/portal",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/aura-university-logo-288-CAnl2jda.webp",
+          "serviceWorker": false
+        },
+        {
+          "url": "/assets/mascot-loading-256-3kAaOjmc.webp",
+          "serviceWorker": false
+        },
+        {
+          "url": "/assets/PortalI18n-CDPA1WAo.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/portal-yk2JuryL.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/button-BLnZyNwN.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/styles-D5hiEvIy.css",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/inter-latin-8kRkwJBP.woff2",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/fraunces-latin-BOz5zopO.woff2",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/index-D5ub9CjE.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/aura-university-icon-DIJt9T53.png",
+          "serviceWorker": false
+        },
+        {
+          "url": "/assets/portal-messages-CheHZrul.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/circle-check-Btzvc-i-.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/dialog-32MltgJE.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/api-DtZtS6ka.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/TeacherEvaluation-CdtSKdAt.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/StudentPortal-BhenIbEh.css",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/x-CcADyfxZ.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/input-BCoz9dV0.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/index-D3FUX89h.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/download-SvXPW2ws.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/shield-check-DlNerQ-I.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/chevron-down-Cy4FzhN_.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/motion-CQTOZ-8t.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/loader-circle-BuV4m_9O.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/label--8bRWkFT.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/arrow-left-DT_qkkLz.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/textarea-C5yRpzQJ.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/menu-Cc3LRhf_.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/copy-D2K0d_iX.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/PwaUi-COHoOtIP.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/LanguageSwitcher-CDlMZLqZ.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/StudentPortal-BPxHKb-b.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/InstallInvitation-D58iLXM5.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/use-invitation-preference-qgY8IvK6.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/mascot-home-screen-864-CJLoO6sS.webp",
+          "serviceWorker": false
+        }
+      ],
+      "offlineAssets": [],
+      "offlineTitle": "Aura Academy — Offline",
+      "offlineText": "You’re offline"
+    },
+    {
+      "version": "after",
+      "first": {
+        "urls": [
+          "/assets/glass-panel.worker-DupgKddw.js",
+          "/assets/portal-glass-material-9kmgZm-6.css",
+          "/assets/portal-glass-material-CfHkaSlw.js",
+          "/manifest.webmanifest",
+          "/offline.html",
+          "/pwa/apple-touch-icon.png",
+          "/pwa/badge.png",
+          "/pwa/icon-192.png",
+          "/pwa/icon-512.png",
+          "/pwa/icon-maskable-512.png"
+        ],
+        "controlled": true,
+        "navigationPreload": {
+          "enabled": false,
+          "headerValue": "true"
+        }
+      },
+      "warm": {
+        "urls": [
+          "/assets/InstallInvitation-BnEN5vyB.js",
+          "/assets/LanguageSwitcher-F_AQd64P.js",
+          "/assets/LanguageSwitcher-kh6Bsdef.css",
+          "/assets/PortalI18n-zM23hY29.js",
+          "/assets/PwaUi-PwHgWWa6.js",
+          "/assets/StudentPortal-BhenIbEh.css",
+          "/assets/StudentPortal-sliG0LZ8.js",
+          "/assets/TeacherEvaluation-DDb4-fnR.js",
+          "/assets/api-BwS2lo4E.js",
+          "/assets/arrow-left-DoIWmaU3.js",
+          "/assets/button-C1WK2BNb.js",
+          "/assets/chevron-down-kTStCICP.js",
+          "/assets/circle-check-CMafiL2z.js",
+          "/assets/copy-DUUMk3hU.js",
+          "/assets/dialog-D33DEEGs.js",
+          "/assets/download-C8ZlBFvE.js",
+          "/assets/fraunces-latin-BOz5zopO.woff2",
+          "/assets/glass-panel.worker-DupgKddw.js",
+          "/assets/index-BNm9HReo.js",
+          "/assets/index-D2_ZTXdb.js",
+          "/assets/input-CriPYPUS.js",
+          "/assets/inter-latin-8kRkwJBP.woff2",
+          "/assets/label-DnuJNbxP.js",
+          "/assets/loader-circle-BU7xMUXJ.js",
+          "/assets/menu-E2r73-1g.js",
+          "/assets/motion-BpjmpEhP.js",
+          "/assets/portal-GXDvmbSf.js",
+          "/assets/portal-glass-COJoYKIE.js",
+          "/assets/portal-glass-material-9kmgZm-6.css",
+          "/assets/portal-glass-material-CfHkaSlw.js",
+          "/assets/select-PkIz3dT7.js",
+          "/assets/shield-check-wizZBmNU.js",
+          "/assets/styles-BfA_6_kv.css",
+          "/assets/textarea-BY_cq5Q1.js",
+          "/assets/use-invitation-preference-BHQOtvOr.js",
+          "/assets/use-portal-catalog-CI1mNEbh.js",
+          "/assets/x-BbTFctjc.js",
+          "/manifest.webmanifest",
+          "/offline.html",
+          "/pwa/apple-touch-icon.png",
+          "/pwa/badge.png",
+          "/pwa/icon-192.png",
+          "/pwa/icon-512.png",
+          "/pwa/icon-maskable-512.png"
+        ],
+        "controlled": true,
+        "navigationPreload": {
+          "enabled": false,
+          "headerValue": "true"
+        }
+      },
+      "warmResponses": [
+        {
+          "url": "/portal",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/aura-university-logo-288-CAnl2jda.webp",
+          "serviceWorker": false
+        },
+        {
+          "url": "/assets/mascot-loading-256-3kAaOjmc.webp",
+          "serviceWorker": false
+        },
+        {
+          "url": "/assets/portal-GXDvmbSf.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/PortalI18n-zM23hY29.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/button-C1WK2BNb.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/styles-BfA_6_kv.css",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/inter-latin-8kRkwJBP.woff2",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/fraunces-latin-BOz5zopO.woff2",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/index-D2_ZTXdb.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/aura-university-icon-DIJt9T53.png",
+          "serviceWorker": false
+        },
+        {
+          "url": "/assets/use-portal-catalog-CI1mNEbh.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/LanguageSwitcher-F_AQd64P.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/LanguageSwitcher-kh6Bsdef.css",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/portal-glass-COJoYKIE.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/index-BNm9HReo.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/chevron-down-kTStCICP.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/select-PkIz3dT7.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/circle-check-CMafiL2z.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/api-BwS2lo4E.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/StudentPortal-BhenIbEh.css",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/StudentPortal-sliG0LZ8.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/TeacherEvaluation-DDb4-fnR.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/dialog-D33DEEGs.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/x-BbTFctjc.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/motion-BpjmpEhP.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/input-CriPYPUS.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/shield-check-wizZBmNU.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/download-C8ZlBFvE.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/loader-circle-BU7xMUXJ.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/label-DnuJNbxP.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/arrow-left-DoIWmaU3.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/textarea-BY_cq5Q1.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/menu-E2r73-1g.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/copy-DUUMk3hU.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/PwaUi-PwHgWWa6.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/portal-glass-material-9kmgZm-6.css",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/portal-glass-material-CfHkaSlw.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/InstallInvitation-BnEN5vyB.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/use-invitation-preference-BHQOtvOr.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/student-waves-mobile-q1KO-4h8.avif",
+          "serviceWorker": false
+        },
+        {
+          "url": "/assets/glass-panel.worker-DupgKddw.js",
+          "serviceWorker": true
+        },
+        {
+          "url": "/assets/mascot-home-screen-864-CJLoO6sS.webp",
+          "serviceWorker": false
+        }
+      ],
+      "offlineAssets": [
+        {
+          "url": "/assets/student-waves-mobile-q1KO-4h8.avif",
+          "status": "network-failure"
+        },
+        {
+          "url": "/assets/glass-panel.worker-DupgKddw.js",
+          "status": 200
+        }
+      ],
+      "offlineTitle": "Aura Academy — Offline",
+      "offlineText": "You’re offline"
+    }
+  ],
+  "liveHeaders": [
+    {
+      "path": "/build-info.json",
+      "status": 200,
+      "headers": {
+        "cache-control": "no-store",
+        "content-encoding": "br",
+        "content-type": "application/json",
+        "x-content-type-options": "nosniff"
+      },
+      "build": {
+        "commit": "134319185fb4cecf3a136779d3d3e38f7927f523",
+        "builtAt": "2026-10-29T13:56:50.197Z"
+      }
+    },
+    {
+      "path": "/assets/index-BtUs9xsg.js",
+      "status": 200,
+      "headers": {
+        "cache-control": "public, max-age=31536000, immutable",
+        "content-encoding": "br",
+        "content-type": "text/javascript",
+        "x-content-type-options": "nosniff"
+      }
+    },
+    {
+      "path": "/sw.js",
+      "status": 200,
+      "headers": {
+        "cache-control": "no-cache",
+        "content-encoding": "br",
+        "content-type": "text/javascript",
+        "x-content-type-options": "nosniff"
+      }
+    }
+  ]
+}

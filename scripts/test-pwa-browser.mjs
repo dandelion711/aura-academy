@@ -82,7 +82,11 @@ try {
     headless: true,
   });
   const context = await browser.newContext({ ...devices["Pixel 7"], serviceWorkers: "allow" });
-  await context.addInitScript(() => localStorage.setItem("aura-preview-session", "student"));
+  await context.addInitScript(() => {
+    localStorage.setItem("aura-preview-session", "student");
+    // English selectors must not depend on the machine's detected language.
+    localStorage.setItem("gou-locale", "en");
+  });
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
