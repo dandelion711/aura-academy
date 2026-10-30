@@ -46,7 +46,7 @@ export function readExams(demo: boolean): Exam[] {
           30 * 86400000
       );
     })
-    .map((e) =>
+    .map((e): Exam =>
       e.status === "open" && now >= new Date(e.startsAt).getTime() + e.minutes * 60000
         ? {
             ...e,
