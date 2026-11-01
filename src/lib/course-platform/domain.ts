@@ -1418,6 +1418,9 @@ export function findReplacement(s: State, lesson: Session, now: string) {
       if (
         plan.teachers.some(
           (id) =>
+            s.rates.some(
+              (r) => r.courseId === owner.id && r.teacherId === id && inPeriod(lesson.date, r),
+            ) &&
             !s.rates.some(
               (r) => r.courseId === owner.id && r.teacherId === id && inPeriod(date, r),
             ),
