@@ -1,6 +1,8 @@
+import { ExamButton, ExamInput, ExamSwitch, ExamMaterial } from "./ExamControls";
+import { OverviewWidgetMaterial } from "../portal/OverviewWidgetMaterial";
 import { ExamMedia } from "./ExamMedia";
 import { useState } from "react";
-import { CalendarDays, Plus, VideoOff, ArrowLeft, Search, Download, Maximize2 } from "lucide-react";
+import { CalendarDays, Plus, ArrowLeft, Search, Download } from "lucide-react";
 import { useAuth } from "@/context/AuthProvider";
 import { useStudentView } from "@/hooks/use-student-view";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -44,24 +46,25 @@ function ExamLog({ exam }: { exam: Exam }) {
       <div className="exam-actions">
         <label className="exam-search">
           <Search size={16} />
-          <input
+          <ExamInput
+            aria-label={t("Search code or student", "Код события или студент")}
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onValueChange={setQuery}
             placeholder={t("Search code or student", "Код события или студент")}
           />
         </label>
         <label className="exam-check">
-          <input
-            type="checkbox"
+          <ExamSwitch
             checked={errorsOnly}
-            onChange={(e) => setErrorsOnly(e.target.checked)}
+            onCheckedChange={setErrorsOnly}
+            label={t("Errors only", "Только ошибки")}
           />
           {t("Errors only", "Только ошибки")}
         </label>
-        <button onClick={download}>
+        <ExamButton onClick={download}>
           <Download size={16} />
           {t("Export full log", "Скачать полный журнал")}
-        </button>
+        </ExamButton>
       </div>
       <div className="exam-log-rows">
         {events.length ? (
@@ -148,6 +151,7 @@ export function ExamWorkspace({
   };
   return (
     <section className="exam-workspace">
+      <ExamMaterial />
       <header className="exam-heading">
         <div>
           <span className="exam-eyebrow">AURA · {t("EXAMS", "ЭКЗАМЕНЫ")}</span>
@@ -164,14 +168,14 @@ export function ExamWorkspace({
           </p>
         </div>
         {!exam && (
-          <button
+          <ExamButton
             className="exam-primary"
             disabled={!classes.length}
             onClick={() => setEditor("new")}
           >
             <Plus size={18} />
             {t("Schedule exam", "Запланировать экзамен")}
-          </button>
+          </ExamButton>
         )}
       </header>
       <LocalNotice />
@@ -187,33 +191,33 @@ export function ExamWorkspace({
       {exam ? (
         <>
           <div className="exam-actions">
-            <button
+            <ExamButton
               onClick={() => {
                 setSelected(null);
               }}
             >
               <ArrowLeft size={16} />
               {t("All exams", "Все экзамены")}
-            </button>
+            </ExamButton>
             <ExamStatus exam={exam} />
             <span>
               {exam.className} · {exam.resolution} · {exam.fps} FPS
             </span>
             {exam.status === "scheduled" && (
               <>
-                <button onClick={() => setEditor(exam)}>{t("Edit", "Изменить")}</button>
-                <button className="exam-primary" onClick={() => change("open")}>
+                <ExamButton onClick={() => setEditor(exam)}>{t("Edit", "Изменить")}</ExamButton>
+                <ExamButton className="exam-primary" onClick={() => change("open")}>
                   {t("Open room", "Открыть комнату")}
-                </button>
-                <button onClick={() => setConfirmation("cancelled")}>
+                </ExamButton>
+                <ExamButton onClick={() => setConfirmation("cancelled")}>
                   {t("Cancel exam", "Отменить экзамен")}
-                </button>
+                </ExamButton>
               </>
             )}
             {exam.status === "open" && (
-              <button onClick={() => setConfirmation("ended")}>
+              <ExamButton onClick={() => setConfirmation("ended")}>
                 {t("End exam", "Завершить экзамен")}
-              </button>
+              </ExamButton>
             )}
           </div>
           <div className="exam-monitor-caption">
@@ -228,18 +232,22 @@ export function ExamWorkspace({
       ) : (
         <>
           <div className="exam-actions">
-            <button aria-pressed={!history} onClick={() => setHistory(false)}>
+            <ExamButton aria-pressed={!history} onClick={() => setHistory(false)}>
               {t("Upcoming & open", "Предстоящие и открытые")}
-            </button>
-            <button aria-pressed={history} onClick={() => setHistory(true)}>
+            </ExamButton>
+            <ExamButton aria-pressed={history} onClick={() => setHistory(true)}>
               {t("History · 30 days", "История · 30 дней")}
-            </button>
+            </ExamButton>
           </div>
           <div className="exam-list">
             {visible
               .filter((e) => history === ["ended", "cancelled"].includes(e.status))
               .map((e) => (
-                <button className="exam-session-card" key={e.id} onClick={() => setSelected(e.id)}>
+                <ExamButton
+                  className="exam-session-card"
+                  key={e.id}
+                  onClick={() => setSelected(e.id)}
+                >
                   <CalendarDays size={26} />
                   <div>
                     <h2>{e.title}</h2>
@@ -252,7 +260,7 @@ export function ExamWorkspace({
                     </small>
                   </div>
                   <ExamStatus exam={e} />
-                </button>
+                </ExamButton>
               ))}
           </div>
           {!visible.some((e) => history === ["ended", "cancelled"].includes(e.status)) && (
@@ -285,6 +293,7 @@ export function ExamWorkspace({
         }}
       >
         <DialogContent className="exam-dialog !max-w-3xl" closeLabel={t("Close", "Закрыть")}>
+          <ExamMaterial />
           <DialogTitle>{t("Schedule an exam", "Запланировать экзамен")}</DialogTitle>
           <DialogDescription>
             {t(
@@ -311,6 +320,7 @@ export function ExamWorkspace({
         }}
       >
         <DialogContent className="exam-dialog">
+          <ExamMaterial />
           <DialogTitle>{t("Close this exam?", "Закрыть этот экзамен?")}</DialogTitle>
           <DialogDescription>
             {t(
@@ -319,12 +329,15 @@ export function ExamWorkspace({
             )}
           </DialogDescription>
           <div className="exam-actions">
-            <button onClick={() => setConfirmation(null)}>
+            <ExamButton onClick={() => setConfirmation(null)}>
               {t("Keep open", "Оставить открытым")}
-            </button>
-            <button className="exam-primary" onClick={() => confirmation && change(confirmation)}>
+            </ExamButton>
+            <ExamButton
+              className="exam-primary"
+              onClick={() => confirmation && change(confirmation)}
+            >
               {t("Close exam", "Закрыть экзамен")}
-            </button>
+            </ExamButton>
           </div>
         </DialogContent>
       </Dialog>
@@ -338,11 +351,16 @@ export function StudentExamOverview() {
   const { exams, storageError } = useExams(demoMode);
   const [selected, setSelected] = useState<string | null>(null);
   const mine = exams.filter(
-    (e) => e.students.some((s) => s.id === user?.id) && !["cancelled", "ended"].includes(e.status),
+    (e) =>
+      e.students.some((s) => s.id === user?.id) &&
+      ["scheduled", "open"].includes(e.status) &&
+      Date.parse(e.startsAt) + e.minutes * 60000 > Date.now(),
   );
   const exam = mine.find((e) => e.id === selected);
+  if (!mine.length) return null;
   return (
     <section className="exam-student-widget">
+      <OverviewWidgetMaterial />
       <div className="exam-student-widget-heading">
         <span className="exam-eyebrow">{t("YOUR NEXT CHAPTER", "ВАШ СЛЕДУЮЩИЙ ШАГ")}</span>
         <CalendarDays size={22} />
@@ -357,7 +375,7 @@ export function StudentExamOverview() {
         </p>
       ) : mine.length ? (
         mine.map((e) => (
-          <button
+          <ExamButton
             key={e.id}
             disabled={readOnly}
             className="exam-student-session"
@@ -370,7 +388,7 @@ export function StudentExamOverview() {
               </small>
             </span>
             <span>{t("Prepare →", "Подготовиться →")}</span>
-          </button>
+          </ExamButton>
         ))
       ) : (
         <p>
@@ -398,6 +416,7 @@ export function StudentExamOverview() {
           className="exam-dialog exam-setup-dialog !max-w-3xl"
           closeLabel={t("Close setup", "Закрыть подготовку")}
         >
+          <ExamMaterial />
           <DialogTitle>{exam?.title}</DialogTitle>
           <DialogDescription>
             {t(

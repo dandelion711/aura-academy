@@ -530,3 +530,178 @@
     --exam-line: #ffffff80;
   }
 }
+
+/* Reuse the portal's real Glisse lenses; interactive content stays outside them. */
+.exam-workspace,
+.exam-dialog,
+.exam-student-widget {
+  isolation: isolate;
+  --lg-glass: rgb(33 43 59 / 72%);
+  --lg-glass-active: rgb(62 75 94 / 86%);
+  --lg-foreground: var(--exam-ink);
+  --lg-muted: var(--exam-muted);
+  --lg-edge: rgb(255 255 255 / 24%);
+}
+.exam-workspace,
+.exam-student-widget {
+  position: relative;
+}
+.exam-material {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  --lg-glass: rgb(25 34 49 / 80%);
+  --lg-blur: 24px;
+}
+.exam-workspace:has(> .exam-material),
+.exam-dialog:has(> .exam-material) {
+  background: transparent !important;
+}
+.exam-workspace .exam-glass-button,
+.exam-dialog .exam-glass-button {
+  color: var(--exam-ink);
+  background: transparent;
+  border: 0;
+  padding: 0;
+  border-radius: 999px;
+}
+.exam-glass-button.exam-primary {
+  background: transparent !important;
+  color: #282016 !important;
+}
+.exam-glass-button.exam-primary .aura-button-face {
+  background-color: rgb(255 210 156 / 90%);
+}
+.exam-actions > .exam-glass-button[aria-pressed="true"] .aura-button-face {
+  background-color: rgb(255 255 255 / 20%);
+}
+.exam-glass-button .aura-button-content {
+  flex-wrap: wrap;
+}
+.exam-dialog .exam-glass-select {
+  width: 100%;
+  color: var(--exam-ink);
+  min-width: 0;
+  text-align: left;
+  --lg-glass: rgb(255 255 255 / 10%);
+}
+.exam-dialog .exam-glass-input,
+.exam-workspace .exam-glass-input {
+  width: 100%;
+  min-width: 0;
+  --lg-glass: rgb(255 255 255 / 10%);
+}
+.exam-dialog .exam-glass-input input,
+.exam-workspace .exam-glass-input input {
+  background: transparent;
+  color: var(--exam-ink);
+  border: 0;
+  font-size: 16px;
+}
+.exam-glass-switch {
+  flex-shrink: 0;
+}
+.exam-student-widget {
+  --exam-ink: #173c5a;
+  --exam-muted: #526475;
+  --exam-accent: #173c5a;
+  --lg-glass: rgb(255 255 255 / 35%);
+  background: #edf4f9;
+  border: 1px solid rgb(255 255 255 / 64%);
+  border-radius: 28px;
+  box-shadow: 0 8px 28px -12px rgb(0 27 69 / 28%);
+}
+.student-glass-workspace .exam-student-widget:has(> .overview-widget-material) {
+  background: transparent;
+}
+.exam-student-widget > .overview-widget-material {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+}
+.exam-student-widget .exam-student-session {
+  margin-top: 12px;
+  color: var(--exam-ink);
+  border: 0;
+  border-radius: 18px;
+  padding: 0;
+  --lg-glass: rgb(255 255 255 / 35%);
+}
+.exam-student-session .aura-button-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  text-align: left;
+  white-space: normal;
+}
+.exam-student-session .aura-button-content > span:last-child {
+  color: var(--exam-accent);
+  font-size: 14px;
+}
+.exam-student-session > .aura-button-visual {
+  color: var(--exam-ink);
+}
+@media (max-width: 700px) {
+  .exam-student-session .aura-button-content {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .exam-workspace > .exam-material,
+  .exam-dialog > .exam-material,
+  .exam-student-widget > .overview-widget-material {
+    display: none;
+  }
+  .exam-workspace:has(> .exam-material),
+  .exam-dialog:has(> .exam-material) {
+    background: #1b202a !important;
+  }
+  .exam-student-widget:has(> .overview-widget-material) {
+    background: #edf4f9 !important;
+  }
+  .exam-workspace,
+  .exam-dialog {
+    --lg-glass: #273244;
+  }
+  .exam-student-widget {
+    --lg-glass: #edf4f9;
+  }
+  .exam-glass-input,
+  .exam-glass-select {
+    --lg-glass: #273244 !important;
+  }
+}
+@media (forced-colors: active) {
+  .exam-material,
+  .exam-student-widget > .overview-widget-material {
+    display: none;
+  }
+  .exam-workspace,
+  .exam-dialog,
+  .exam-student-widget {
+    background: Canvas !important;
+    color: CanvasText;
+    --exam-ink: CanvasText;
+    --exam-muted: CanvasText;
+    --exam-accent: LinkText;
+    --lg-foreground: ButtonText;
+    --lg-glass: Canvas;
+    border: 1px solid CanvasText;
+  }
+}
+.exam-glass-button.exam-primary.aura-plain-button {
+  background: var(--exam-accent) !important;
+  color: #282016 !important;
+}
+.exam-dialog select.exam-glass-select.aura-classic-select {
+  background: #273244;
+  color: var(--exam-ink);
+  border-color: var(--exam-line);
+}

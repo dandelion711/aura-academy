@@ -1,3 +1,5 @@
+import { ExamInput, ExamSelect } from "./ExamControls";
+import { ExamButton } from "./ExamControls";
 import { useEffect, useState, type FormEvent } from "react";
 import type { ClassRecord, StudentRecord } from "@/lib/portal-data";
 import { examRequest, readExams, writeExam, type Exam } from "@/lib/exams/local-store";
@@ -164,7 +166,7 @@ export function ExamScheduler({
       <div className="exam-form-grid">
         <label>
           {t("Exam title", "Название экзамена")}
-          <input
+          <ExamInput
             name="title"
             defaultValue={initial?.title}
             required
@@ -174,56 +176,63 @@ export function ExamScheduler({
         </label>
         <label>
           {t("Cohort", "Группа")}
-          <select
+          <ExamSelect
+            label={t("Cohort", "Группа")}
             value={classId}
-            onChange={(e) => {
-              setClassId(e.target.value);
-              setSelected(classes.find((c) => c.id === e.target.value)?.studentIds ?? []);
+            onValueChange={(id) => {
+              setClassId(id);
+              setSelected(classes.find((c) => c.id === id)?.studentIds ?? []);
             }}
-          >
-            {classes.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+            options={classes.map((c) => ({ value: c.id, label: c.name }))}
+          />
         </label>
         <label>
           {t("Start · your time zone", "Начало · ваш часовой пояс")}
-          <input type="datetime-local" name="start" required defaultValue={local} />
+          <ExamInput type="datetime-local" name="start" required defaultValue={local} />
           <small>{Intl.DateTimeFormat().resolvedOptions().timeZone}</small>
         </label>
         <label>
           {t("Duration", "Длительность")}
-          <select name="minutes" defaultValue={initial?.minutes ?? 90}>
-            {[60, 75, 90].map((n) => (
-              <option key={n} value={n}>
-                {n} {t("minutes", "минут")}
-              </option>
-            ))}
-          </select>
+          <ExamSelect
+            name="minutes"
+            defaultValue={String(initial?.minutes ?? 90)}
+            label={t("Duration", "Длительность")}
+            options={[60, 75, 90].map((n) => ({
+              value: String(n),
+              label: `${n} ${t("minutes", "минут")}`,
+            }))}
+          />
         </label>
         <label>
           {t("Exam format", "Формат экзамена")}
-          <select name="format" defaultValue={initial?.format ?? "paper"}>
-            <option value="paper">{t("On paper", "На бумаге")}</option>
-            <option value="computer">{t("On a computer", "На компьютере")}</option>
-          </select>
+          <ExamSelect
+            name="format"
+            defaultValue={initial?.format ?? "paper"}
+            label={t("Exam format", "Формат экзамена")}
+            options={[
+              { value: "paper", label: t("On paper", "На бумаге") },
+              { value: "computer", label: t("On a computer", "На компьютере") },
+            ]}
+          />
         </label>
         <div className="exam-form-grid">
           <label>
             {t("Camera quality", "Качество камеры")}
-            <select name="resolution" defaultValue={initial?.resolution ?? "720p"}>
-              <option>720p</option>
-              <option>1080p</option>
-            </select>
+            <ExamSelect
+              name="resolution"
+              defaultValue={initial?.resolution ?? "720p"}
+              label={t("Camera quality", "Качество камеры")}
+              options={["720p", "1080p"].map((value) => ({ value, label: value }))}
+            />
           </label>
           <label>
             {t("Frame rate", "Частота кадров")}
-            <select name="fps" defaultValue={initial?.fps ?? 20}>
-              <option value="20">20 FPS</option>
-              <option value="30">30 FPS</option>
-            </select>
+            <ExamSelect
+              name="fps"
+              defaultValue={String(initial?.fps ?? 20)}
+              label={t("Frame rate", "Частота кадров")}
+              options={[20, 30].map((n) => ({ value: String(n), label: `${n} FPS` }))}
+            />
           </label>
         </div>
       </div>
@@ -237,11 +246,11 @@ export function ExamScheduler({
             "Сначала выбраны студенты группы. Уберите лишних или добавьте других из доступного списка портала.",
           )}
         </p>
-        <input
+        <ExamInput
           aria-label={t("Find a student", "Найти студента")}
           placeholder={t("Find a student…", "Найти студента…")}
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onValueChange={setSearch}
         />
         <div className="exam-roster-picker">
           {availableStudents
@@ -294,12 +303,12 @@ export function ExamScheduler({
         </p>
       )}
       <footer className="exam-actions">
-        <button type="button" onClick={onClose}>
+        <ExamButton type="button" onClick={onClose}>
           {t("Cancel", "Отмена")}
-        </button>
-        <button className="exam-primary" type="submit" disabled={saving}>
+        </ExamButton>
+        <ExamButton className="exam-primary" type="submit" disabled={saving}>
           {t("Save exam", "Сохранить экзамен")}
-        </button>
+        </ExamButton>
       </footer>
     </form>
   );

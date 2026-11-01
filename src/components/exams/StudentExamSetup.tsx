@@ -1,3 +1,4 @@
+import { ExamButton } from "./ExamControls";
 import { ExamMedia } from "./ExamMedia";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -212,13 +213,13 @@ export function StudentExamSetup({
                 "Используйте основную камеру телефона. Микрофон выключен. Предпросмотр виден только на вашем устройстве.",
               )}
             </p>
-            <button className="exam-primary" onClick={camera} disabled={busy || closed}>
+            <ExamButton className="exam-primary" onClick={camera} disabled={busy || closed}>
               {busy
                 ? t("Opening camera…", "Включаем камеру…")
                 : stream
                   ? t("Restart camera", "Перезапустить камеру")
                   : t("Open camera", "Включить камеру")}
-            </button>
+            </ExamButton>
             {stream && <small>{settings}</small>}
           </>
         )}
@@ -286,12 +287,12 @@ export function StudentExamSetup({
         </p>
       )}
       <footer className="exam-actions">
-        <button onClick={() => (step ? setStep(step === 3 ? 0 : step - 1) : onClose())}>
+        <ExamButton onClick={() => (step ? setStep(step === 3 ? 0 : step - 1) : onClose())}>
           <ArrowLeft size={16} />
           {step ? t("Back", "Назад") : t("Close", "Закрыть")}
-        </button>
+        </ExamButton>
         {step < 3 ? (
-          <button
+          <ExamButton
             className="exam-primary"
             disabled={
               closed || !stream || (step === 1 && !positioned) || (step === 2 && !acknowledged)
@@ -305,11 +306,11 @@ export function StudentExamSetup({
           >
             {t("Continue", "Продолжить")}
             <ArrowRight size={16} />
-          </button>
+          </ExamButton>
         ) : (
-          <button className="exam-primary" onClick={onClose}>
+          <ExamButton className="exam-primary" onClick={onClose}>
             {t("Return to overview", "Вернуться к обзору")}
-          </button>
+          </ExamButton>
         )}
       </footer>
     </div>

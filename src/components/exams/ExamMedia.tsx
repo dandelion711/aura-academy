@@ -1,3 +1,4 @@
+import { ExamButton } from "./ExamControls";
 import { useEffect, useRef, useState } from "react";
 import { Room, RoomEvent, Track, type RemoteTrack } from "livekit-client";
 import { supabase } from "@/lib/supabase";
@@ -184,9 +185,9 @@ export function ExamMedia({
       {error && (
         <p role="alert" className="exam-error">
           {error}{" "}
-          <button onClick={() => setRetry((n) => n + 1)}>
+          <ExamButton onClick={() => setRetry((n) => n + 1)}>
             {t("Reconnect", "Подключиться снова")}
-          </button>
+          </ExamButton>
         </p>
       )}
       {stream ? (
@@ -202,13 +203,13 @@ export function ExamMedia({
             const current = tracks.find((v) => v.identity === student.id);
             return (
               <div key={student.id} className={focus === student.id ? "exam-feed-focused" : ""}>
-                <button
+                <ExamButton
                   className="exam-actions"
                   aria-pressed={focus === student.id}
                   onClick={() => setFocus(focus === student.id ? null : student.id)}
                 >
                   {student.name} · {t("Enlarge / restore", "Увеличить / вернуть")}
-                </button>
+                </ExamButton>
                 {current ? (
                   <Feed track={current.track} name={student.name} />
                 ) : (
