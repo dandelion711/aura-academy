@@ -70,7 +70,7 @@ Source: `supabase/functions/web-push/index.ts:38–102`; confirmed live cron `au
 | October 31 | 118 | 9.636 s |
 | November 1 | 19 | 2.686 s |
 
-Peak inspected hour: **October 29, 16:00–17:00 Asia/Shanghai**, 222 requests, three distinct authenticated actor values, mean 1,203 ms and maximum **10,714 ms**. The busy 24-hour window had no function 5xx responses; maximum recorded course-function CPU was only 322 ms per shutdown. Logs do not include action bodies, so they cannot prove how many requests were reads, previews, writes, tests, or duplicate client refreshes.
+Peak inspected hour: **October 29, 16:00–17:00 Asia/Shanghai**, 222 requests, mean 1,203 ms and maximum **10,714 ms**. Follow-up method-level inspection identified 217 POSTs from two signed-in accounts plus five anonymous OPTIONS preflights; the original three actor values included the empty preflight actor. The busy 24-hour window had no function 5xx responses; maximum recorded course-function CPU was only 322 ms per shutdown. Logs do not include action bodies, so they cannot prove how many requests were reads, previews, writes, tests, or duplicate client refreshes. See [the follow-up](backend-compute-followup-2026-11-01.md) for attribution and the slowest request's downstream trace.
 
 **Code-level amplification:** the local course handler retrieves the entire course snapshot before branching by action, including student lookup, then normalizes and filters it. Even a small authorized lookup can incur full-state work. The live database has approximately 2,138 course records. This identifies a likely scaling risk; it does not prove the October 29 burst was caused by that implementation or quantify database CPU during it.
 
