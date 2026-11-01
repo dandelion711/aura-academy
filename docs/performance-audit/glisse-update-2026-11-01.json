@@ -1,0 +1,3945 @@
+{
+  "generatedAt": "2026-11-01T08:13:03.118144+00:00",
+  "before": {
+    "commit": "6dbcbdfd421cdc8c921ed09cf9e7a72740a2270e",
+    "glisse": "0.4.3"
+  },
+  "after": {
+    "commit": "5aaad88578be6a06cae7458a1a5829544f7fa2a3",
+    "glisse": "0.5.0"
+  },
+  "chrome": "Chrome/156.0.8078.76",
+  "lighthouse": "12.6.1",
+  "node": "v25.9.0",
+  "method": {
+    "loadingRuns": 36,
+    "interactionRuns": 24,
+    "locale": "en",
+    "backend": "synthetic intercepted fixtures",
+    "serviceWorker": "bypassed",
+    "installInvitation": "dismissed",
+    "order": "before-after, after-before, before-after",
+    "mobileInteraction": {
+      "width": 390,
+      "height": 844,
+      "density": 2,
+      "cpuSlowdown": 4
+    },
+    "desktopInteraction": {
+      "width": 1440,
+      "height": 900,
+      "density": 1,
+      "cpuSlowdown": 1
+    },
+    "rawArtifacts": "/tmp/aura-glisse-update-performance-2026-11-01",
+    "limitations": [
+      "Local responses are uncompressed, unlike deployed CDN responses.",
+      "rAF intervals are not actual GPU-presented frame counts or field INP.",
+      "CPU slowdown does not emulate a real phone GPU.",
+      "Three repeats do not establish statistical significance."
+    ]
+  },
+  "build": [
+    {
+      "version": "before",
+      "commit": "6dbcbdf",
+      "glisse": "0.4.3",
+      "buildJsBytes": 4202752,
+      "buildJsGzipBytes": 1240700,
+      "upstreamJsBytes": 69510,
+      "upstreamJsGzipBytes": 17897,
+      "worker": [
+        {
+          "file": "glass-panel.worker-DupgKddw.js",
+          "bytes": 2403,
+          "sha256": "59ae078df526ed7ba0579d1aea37923d27cc269e6b804dca598b916334e37ff6"
+        }
+      ],
+      "newLensMarkersInBuiltAssets": []
+    },
+    {
+      "version": "after",
+      "commit": "5aaad88",
+      "glisse": "0.5.0",
+      "buildJsBytes": 4216153,
+      "buildJsGzipBytes": 1244853,
+      "upstreamJsBytes": 100050,
+      "upstreamJsGzipBytes": 25628,
+      "worker": [
+        {
+          "file": "glass-panel.worker-DupgKddw.js",
+          "bytes": 2403,
+          "sha256": "59ae078df526ed7ba0579d1aea37923d27cc269e6b804dca598b916334e37ff6"
+        }
+      ],
+      "newLensMarkersInBuiltAssets": ["portal-glass-material-BeP1SBKS.js"]
+    }
+  ],
+  "loading": {
+    "summary": [
+      {
+        "version": "before",
+        "device": "mobile",
+        "path": "/login",
+        "runs": 3,
+        "scores": {
+          "performance": 61,
+          "accessibility": 95,
+          "best-practices": 100,
+          "seo": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 6152.56209741066,
+          "largest-contentful-paint": 7052.56209741066,
+          "speed-index": 6152.56209741066,
+          "total-blocking-time": 0,
+          "cumulative-layout-shift": 0,
+          "interactive": 7052.5620974106605
+        },
+        "scriptBytes": 824284,
+        "scriptTransferBytes": 828593,
+        "ranges": {
+          "first-contentful-paint": {
+            "min": 6152.04,
+            "max": 6153.3709935517845
+          },
+          "largest-contentful-paint": {
+            "min": 7052.04,
+            "max": 7082.870993551785
+          },
+          "speed-index": {
+            "min": 6152.04,
+            "max": 6153.3709935517845
+          },
+          "total-blocking-time": {
+            "min": 0,
+            "max": 4.5
+          },
+          "cumulative-layout-shift": {
+            "min": 0,
+            "max": 0
+          },
+          "interactive": {
+            "min": 7052.040000000001,
+            "max": 7427.370993551785
+          }
+        },
+        "performanceRange": [61, 61]
+      },
+      {
+        "version": "before",
+        "device": "mobile",
+        "path": "/portal",
+        "runs": 3,
+        "scores": {
+          "performance": 51,
+          "accessibility": 95,
+          "best-practices": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 5252.908100000001,
+          "largest-contentful-paint": 15375.700500000003,
+          "speed-index": 7148.9427219133195,
+          "total-blocking-time": 334,
+          "cumulative-layout-shift": 0.001175014445303982,
+          "interactive": 15398.200500000003
+        },
+        "scriptBytes": 1942993,
+        "scriptTransferBytes": 1949207,
+        "ranges": {
+          "first-contentful-paint": {
+            "min": 5252.826,
+            "max": 5778.083750000001
+          },
+          "largest-contentful-paint": {
+            "min": 15372.362150000003,
+            "max": 15455.239000000001
+          },
+          "speed-index": {
+            "min": 7121.259606024163,
+            "max": 7233.259592905517
+          },
+          "total-blocking-time": {
+            "min": 316,
+            "max": 377
+          },
+          "cumulative-layout-shift": {
+            "min": 0.001174991152784351,
+            "max": 0.0014219259037859546
+          },
+          "interactive": {
+            "min": 15394.862150000004,
+            "max": 15485.239000000001
+          }
+        },
+        "performanceRange": [50, 52]
+      },
+      {
+        "version": "before",
+        "device": "mobile",
+        "path": "/portal?view=performance",
+        "runs": 3,
+        "scores": {
+          "performance": 52,
+          "accessibility": 95,
+          "best-practices": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 5252.932136359439,
+          "largest-contentful-paint": 17828.076200000003,
+          "speed-index": 6504.765952156415,
+          "total-blocking-time": 373,
+          "cumulative-layout-shift": 0,
+          "interactive": 17843.076200000003
+        },
+        "scriptBytes": 2444848,
+        "scriptTransferBytes": 2453714,
+        "ranges": {
+          "first-contentful-paint": {
+            "min": 5252.0381,
+            "max": 5253.3387999999995
+          },
+          "largest-contentful-paint": {
+            "min": 17812.864272718878,
+            "max": 17831.677600000003
+          },
+          "speed-index": {
+            "min": 5634.394888895259,
+            "max": 6879.906622890009
+          },
+          "total-blocking-time": {
+            "min": 224,
+            "max": 401
+          },
+          "cumulative-layout-shift": {
+            "min": 0,
+            "max": 0
+          },
+          "interactive": {
+            "min": 17827.864272718878,
+            "max": 17846.677600000006
+          }
+        },
+        "performanceRange": [50, 55]
+      },
+      {
+        "version": "before",
+        "device": "desktop",
+        "path": "/login",
+        "runs": 3,
+        "scores": {
+          "performance": 94,
+          "accessibility": 95,
+          "best-practices": 100,
+          "seo": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 1162.2353869337949,
+          "largest-contentful-paint": 1288.2019,
+          "speed-index": 1162.2353869337949,
+          "total-blocking-time": 0,
+          "cumulative-layout-shift": 0,
+          "interactive": 1288.7019
+        },
+        "scriptBytes": 824284,
+        "scriptTransferBytes": 828593,
+        "ranges": {
+          "first-contentful-paint": {
+            "min": 1124.5150999999998,
+            "max": 1163.2019
+          },
+          "largest-contentful-paint": {
+            "min": 1282.2353869337949,
+            "max": 1329.5151
+          },
+          "speed-index": {
+            "min": 1124.5150999999998,
+            "max": 1163.2019
+          },
+          "total-blocking-time": {
+            "min": 0,
+            "max": 0
+          },
+          "cumulative-layout-shift": {
+            "min": 0,
+            "max": 0
+          },
+          "interactive": {
+            "min": 1282.2353869337949,
+            "max": 1330.0151
+          }
+        },
+        "performanceRange": [94, 94]
+      },
+      {
+        "version": "before",
+        "device": "desktop",
+        "path": "/portal",
+        "runs": 3,
+        "scores": {
+          "performance": 80,
+          "accessibility": 95,
+          "best-practices": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 962.6986176638438,
+          "largest-contentful-paint": 2826.24221116333,
+          "speed-index": 1762.826019439101,
+          "total-blocking-time": 29,
+          "cumulative-layout-shift": 0.0014388644858352694,
+          "interactive": 2830.498652279663
+        },
+        "scriptBytes": 1942993,
+        "scriptTransferBytes": 1949207,
+        "ranges": {
+          "first-contentful-paint": {
+            "min": 961.7852,
+            "max": 963.0163
+          },
+          "largest-contentful-paint": {
+            "min": 2822.088861163331,
+            "max": 2836.0479264957653
+          },
+          "speed-index": {
+            "min": 1721.688780034117,
+            "max": 1790.2812859092483
+          },
+          "total-blocking-time": {
+            "min": 24,
+            "max": 45
+          },
+          "cumulative-layout-shift": {
+            "min": 0.001437833372552024,
+            "max": 0.0017190939159953888
+          },
+          "interactive": {
+            "min": 2826.345302279664,
+            "max": 2840.0479264957653
+          }
+        },
+        "performanceRange": [80, 81]
+      },
+      {
+        "version": "before",
+        "device": "desktop",
+        "path": "/portal?view=performance",
+        "runs": 3,
+        "scores": {
+          "performance": 78,
+          "accessibility": 96,
+          "best-practices": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 963.0328,
+          "largest-contentful-paint": 3238.5997733265967,
+          "speed-index": 1718.2622933257892,
+          "total-blocking-time": 4.999999999999773,
+          "cumulative-layout-shift": 0.0003442586427975901,
+          "interactive": 3242.85621444293
+        },
+        "scriptBytes": 2444848,
+        "scriptTransferBytes": 2453714,
+        "ranges": {
+          "first-contentful-paint": {
+            "min": 963.0176810816332,
+            "max": 1042.4285
+          },
+          "largest-contentful-paint": {
+            "min": 3236.4500111633297,
+            "max": 3239.63001116333
+          },
+          "speed-index": {
+            "min": 1643.0684565940385,
+            "max": 1722.74881114132
+          },
+          "total-blocking-time": {
+            "min": 0,
+            "max": 22.000000000000227
+          },
+          "cumulative-layout-shift": {
+            "min": 0.0003442560384670372,
+            "max": 0.000344261247128143
+          },
+          "interactive": {
+            "min": 3240.706452279663,
+            "max": 3243.8864522796634
+          }
+        },
+        "performanceRange": [78, 79]
+      },
+      {
+        "version": "after",
+        "device": "mobile",
+        "path": "/login",
+        "runs": 3,
+        "scores": {
+          "performance": 61,
+          "accessibility": 95,
+          "best-practices": 100,
+          "seo": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 6152.902643371179,
+          "largest-contentful-paint": 7052.902643371179,
+          "speed-index": 6152.902643371179,
+          "total-blocking-time": 0,
+          "cumulative-layout-shift": 0,
+          "interactive": 7052.902643371179
+        },
+        "scriptBytes": 837685,
+        "scriptTransferBytes": 841994,
+        "ranges": {
+          "first-contentful-paint": {
+            "min": 6152.8833,
+            "max": 6154.310399999999
+          },
+          "largest-contentful-paint": {
+            "min": 7052.883300000001,
+            "max": 7054.3104
+          },
+          "speed-index": {
+            "min": 6152.8833,
+            "max": 6154.310399999999
+          },
+          "total-blocking-time": {
+            "min": 0,
+            "max": 2
+          },
+          "cumulative-layout-shift": {
+            "min": 0,
+            "max": 0
+          },
+          "interactive": {
+            "min": 7052.883300000001,
+            "max": 7599.99576
+          }
+        },
+        "performanceRange": [61, 61]
+      },
+      {
+        "version": "after",
+        "device": "mobile",
+        "path": "/portal",
+        "runs": 3,
+        "scores": {
+          "performance": 52,
+          "accessibility": 95,
+          "best-practices": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 5252.9757,
+          "largest-contentful-paint": 15520.075949999999,
+          "speed-index": 7215.648559391866,
+          "total-blocking-time": 307,
+          "cumulative-layout-shift": 0.001176458581521103,
+          "interactive": 15542.575950000002
+        },
+        "scriptBytes": 1956394,
+        "scriptTransferBytes": 1962608,
+        "ranges": {
+          "first-contentful-paint": {
+            "min": 5252.4884999999995,
+            "max": 5778.396625
+          },
+          "largest-contentful-paint": {
+            "min": 15515.73275,
+            "max": 15526.463549999999
+          },
+          "speed-index": {
+            "min": 7180.35161330326,
+            "max": 7232.8151988558875
+          },
+          "total-blocking-time": {
+            "min": 300,
+            "max": 408
+          },
+          "cumulative-layout-shift": {
+            "min": 0.00117496786026472,
+            "max": 0.001265400171865827
+          },
+          "interactive": {
+            "min": 15538.23275,
+            "max": 15548.96355
+          }
+        },
+        "performanceRange": [49, 52]
+      },
+      {
+        "version": "after",
+        "device": "mobile",
+        "path": "/portal?view=performance",
+        "runs": 3,
+        "scores": {
+          "performance": 48,
+          "accessibility": 95,
+          "best-practices": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 5252.6186,
+          "largest-contentful-paint": 17979.4548,
+          "speed-index": 5861.134362660316,
+          "total-blocking-time": 501,
+          "cumulative-layout-shift": 0,
+          "interactive": 17994.4548
+        },
+        "scriptBytes": 2458249,
+        "scriptTransferBytes": 2467115,
+        "ranges": {
+          "first-contentful-paint": {
+            "min": 5252.2274,
+            "max": 5252.9319
+          },
+          "largest-contentful-paint": {
+            "min": 17967.237200000003,
+            "max": 17980.8638
+          },
+          "speed-index": {
+            "min": 5834.146078018515,
+            "max": 6202.421246116807
+          },
+          "total-blocking-time": {
+            "min": 479,
+            "max": 590
+          },
+          "cumulative-layout-shift": {
+            "min": 0,
+            "max": 0
+          },
+          "interactive": {
+            "min": 17982.237200000003,
+            "max": 17995.8638
+          }
+        },
+        "performanceRange": [45, 49]
+      },
+      {
+        "version": "after",
+        "device": "desktop",
+        "path": "/login",
+        "runs": 3,
+        "scores": {
+          "performance": 94,
+          "accessibility": 95,
+          "best-practices": 100,
+          "seo": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 1161.7873,
+          "largest-contentful-paint": 1283.6342,
+          "speed-index": 1161.7873,
+          "total-blocking-time": 0,
+          "cumulative-layout-shift": 0,
+          "interactive": 1283.6342
+        },
+        "scriptBytes": 837685,
+        "scriptTransferBytes": 841994,
+        "ranges": {
+          "first-contentful-paint": {
+            "min": 1124.4942950218829,
+            "max": 1163.6342
+          },
+          "largest-contentful-paint": {
+            "min": 1281.7873,
+            "max": 1288.9942950218829
+          },
+          "speed-index": {
+            "min": 1124.4942950218829,
+            "max": 1163.6342
+          },
+          "total-blocking-time": {
+            "min": 0,
+            "max": 0
+          },
+          "cumulative-layout-shift": {
+            "min": 0,
+            "max": 0
+          },
+          "interactive": {
+            "min": 1281.7873,
+            "max": 1289.4442950218831
+          }
+        },
+        "performanceRange": [94, 94]
+      },
+      {
+        "version": "after",
+        "device": "desktop",
+        "path": "/portal",
+        "runs": 3,
+        "scores": {
+          "performance": 80,
+          "accessibility": 95,
+          "best-practices": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 963.3189,
+          "largest-contentful-paint": 2867.29211116333,
+          "speed-index": 1791.534879566487,
+          "total-blocking-time": 78,
+          "cumulative-layout-shift": 0.0017726744995526906,
+          "interactive": 2871.4985522796633
+        },
+        "scriptBytes": 1956394,
+        "scriptTransferBytes": 1962608,
+        "ranges": {
+          "first-contentful-paint": {
+            "min": 962.1518,
+            "max": 963.4274
+          },
+          "largest-contentful-paint": {
+            "min": 2848.7055111633304,
+            "max": 2868.542761163331
+          },
+          "speed-index": {
+            "min": 1784.8069281036342,
+            "max": 1805.8712189518615
+          },
+          "total-blocking-time": {
+            "min": 59,
+            "max": 140
+          },
+          "cumulative-layout-shift": {
+            "min": 0.0016284126641085592,
+            "max": 0.0018179556337207434
+          },
+          "interactive": {
+            "min": 2850.961952279664,
+            "max": 2872.7992022796643
+          }
+        },
+        "performanceRange": [77, 80]
+      },
+      {
+        "version": "after",
+        "device": "desktop",
+        "path": "/portal?view=performance",
+        "runs": 3,
+        "scores": {
+          "performance": 79,
+          "accessibility": 96,
+          "best-practices": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 962.7734534422299,
+          "largest-contentful-paint": 3278.1113180477896,
+          "speed-index": 1604.9827199548004,
+          "total-blocking-time": 48,
+          "cumulative-layout-shift": 0.000344261247128143,
+          "interactive": 3282.3677591641226
+        },
+        "scriptBytes": 2458249,
+        "scriptTransferBytes": 2467115,
+        "ranges": {
+          "first-contentful-paint": {
+            "min": 962.3607,
+            "max": 963.0375
+          },
+          "largest-contentful-paint": {
+            "min": 2863.12066116333,
+            "max": 3278.2858111633304
+          },
+          "speed-index": {
+            "min": 1596.317425813358,
+            "max": 1607.0862244371392
+          },
+          "total-blocking-time": {
+            "min": 26,
+            "max": 48
+          },
+          "cumulative-layout-shift": {
+            "min": 0.0003442586427975901,
+            "max": 0.000344261247128143
+          },
+          "interactive": {
+            "min": 2867.3771022796636,
+            "max": 3282.5422522796634
+          }
+        },
+        "performanceRange": [79, 81]
+      }
+    ],
+    "runs": [
+      {
+        "version": "before",
+        "locale": "en",
+        "device": "mobile",
+        "path": "/login",
+        "run": 1,
+        "scores": {
+          "performance": 61,
+          "accessibility": 95,
+          "best-practices": 100,
+          "seo": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 6153.3709935517845,
+          "largest-contentful-paint": 7082.870993551785,
+          "speed-index": 6153.3709935517845,
+          "total-blocking-time": 4.5,
+          "cumulative-layout-shift": 0,
+          "interactive": 7427.370993551785
+        },
+        "scriptBytes": 824284,
+        "scriptTransferBytes": 828593,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "after",
+        "locale": "en",
+        "device": "mobile",
+        "path": "/login",
+        "run": 1,
+        "scores": {
+          "performance": 61,
+          "accessibility": 95,
+          "best-practices": 100,
+          "seo": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 6154.310399999999,
+          "largest-contentful-paint": 7054.3104,
+          "speed-index": 6154.310399999999,
+          "total-blocking-time": 2,
+          "cumulative-layout-shift": 0,
+          "interactive": 7599.99576
+        },
+        "scriptBytes": 837685,
+        "scriptTransferBytes": 841994,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "after",
+        "locale": "en",
+        "device": "mobile",
+        "path": "/login",
+        "run": 2,
+        "scores": {
+          "performance": 61,
+          "accessibility": 95,
+          "best-practices": 100,
+          "seo": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 6152.902643371179,
+          "largest-contentful-paint": 7052.902643371179,
+          "speed-index": 6152.902643371179,
+          "total-blocking-time": 0,
+          "cumulative-layout-shift": 0,
+          "interactive": 7052.902643371179
+        },
+        "scriptBytes": 837685,
+        "scriptTransferBytes": 841994,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "before",
+        "locale": "en",
+        "device": "mobile",
+        "path": "/login",
+        "run": 2,
+        "scores": {
+          "performance": 61,
+          "accessibility": 95,
+          "best-practices": 100,
+          "seo": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 6152.56209741066,
+          "largest-contentful-paint": 7052.56209741066,
+          "speed-index": 6152.56209741066,
+          "total-blocking-time": 0,
+          "cumulative-layout-shift": 0,
+          "interactive": 7052.5620974106605
+        },
+        "scriptBytes": 824284,
+        "scriptTransferBytes": 828593,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "before",
+        "locale": "en",
+        "device": "mobile",
+        "path": "/login",
+        "run": 3,
+        "scores": {
+          "performance": 61,
+          "accessibility": 95,
+          "best-practices": 100,
+          "seo": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 6152.04,
+          "largest-contentful-paint": 7052.04,
+          "speed-index": 6152.04,
+          "total-blocking-time": 0,
+          "cumulative-layout-shift": 0,
+          "interactive": 7052.040000000001
+        },
+        "scriptBytes": 824284,
+        "scriptTransferBytes": 828593,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "after",
+        "locale": "en",
+        "device": "mobile",
+        "path": "/login",
+        "run": 3,
+        "scores": {
+          "performance": 61,
+          "accessibility": 95,
+          "best-practices": 100,
+          "seo": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 6152.8833,
+          "largest-contentful-paint": 7052.883300000001,
+          "speed-index": 6152.8833,
+          "total-blocking-time": 0,
+          "cumulative-layout-shift": 0,
+          "interactive": 7052.883300000001
+        },
+        "scriptBytes": 837685,
+        "scriptTransferBytes": 841994,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "before",
+        "locale": "en",
+        "device": "mobile",
+        "path": "/portal",
+        "run": 1,
+        "scores": {
+          "performance": 50,
+          "accessibility": 95,
+          "best-practices": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 5778.083750000001,
+          "largest-contentful-paint": 15375.700500000003,
+          "speed-index": 7121.259606024163,
+          "total-blocking-time": 377,
+          "cumulative-layout-shift": 0.0014219259037859546,
+          "interactive": 15398.200500000003
+        },
+        "scriptBytes": 1942993,
+        "scriptTransferBytes": 1949207,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "after",
+        "locale": "en",
+        "device": "mobile",
+        "path": "/portal",
+        "run": 1,
+        "scores": {
+          "performance": 52,
+          "accessibility": 95,
+          "best-practices": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 5252.9757,
+          "largest-contentful-paint": 15526.463549999999,
+          "speed-index": 7215.648559391866,
+          "total-blocking-time": 307,
+          "cumulative-layout-shift": 0.001176458581521103,
+          "interactive": 15548.96355
+        },
+        "scriptBytes": 1956394,
+        "scriptTransferBytes": 1962608,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "after",
+        "locale": "en",
+        "device": "mobile",
+        "path": "/portal",
+        "run": 2,
+        "scores": {
+          "performance": 52,
+          "accessibility": 95,
+          "best-practices": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 5252.4884999999995,
+          "largest-contentful-paint": 15515.73275,
+          "speed-index": 7232.8151988558875,
+          "total-blocking-time": 300,
+          "cumulative-layout-shift": 0.00117496786026472,
+          "interactive": 15538.23275
+        },
+        "scriptBytes": 1956394,
+        "scriptTransferBytes": 1962608,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "before",
+        "locale": "en",
+        "device": "mobile",
+        "path": "/portal",
+        "run": 2,
+        "scores": {
+          "performance": 52,
+          "accessibility": 95,
+          "best-practices": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 5252.908100000001,
+          "largest-contentful-paint": 15372.362150000003,
+          "speed-index": 7148.9427219133195,
+          "total-blocking-time": 316,
+          "cumulative-layout-shift": 0.001174991152784351,
+          "interactive": 15394.862150000004
+        },
+        "scriptBytes": 1942993,
+        "scriptTransferBytes": 1949207,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "before",
+        "locale": "en",
+        "device": "mobile",
+        "path": "/portal",
+        "run": 3,
+        "scores": {
+          "performance": 51,
+          "accessibility": 95,
+          "best-practices": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 5252.826,
+          "largest-contentful-paint": 15455.239000000001,
+          "speed-index": 7233.259592905517,
+          "total-blocking-time": 334,
+          "cumulative-layout-shift": 0.001175014445303982,
+          "interactive": 15485.239000000001
+        },
+        "scriptBytes": 1942993,
+        "scriptTransferBytes": 1949207,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "after",
+        "locale": "en",
+        "device": "mobile",
+        "path": "/portal",
+        "run": 3,
+        "scores": {
+          "performance": 49,
+          "accessibility": 95,
+          "best-practices": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 5778.396625,
+          "largest-contentful-paint": 15520.075949999999,
+          "speed-index": 7180.35161330326,
+          "total-blocking-time": 408,
+          "cumulative-layout-shift": 0.001265400171865827,
+          "interactive": 15542.575950000002
+        },
+        "scriptBytes": 1956394,
+        "scriptTransferBytes": 1962608,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "before",
+        "locale": "en",
+        "device": "mobile",
+        "path": "/portal?view=performance",
+        "run": 1,
+        "scores": {
+          "performance": 50,
+          "accessibility": 95,
+          "best-practices": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 5253.3387999999995,
+          "largest-contentful-paint": 17831.677600000003,
+          "speed-index": 6504.765952156415,
+          "total-blocking-time": 401,
+          "cumulative-layout-shift": 0,
+          "interactive": 17846.677600000006
+        },
+        "scriptBytes": 2444848,
+        "scriptTransferBytes": 2453714,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "after",
+        "locale": "en",
+        "device": "mobile",
+        "path": "/portal?view=performance",
+        "run": 1,
+        "scores": {
+          "performance": 49,
+          "accessibility": 95,
+          "best-practices": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 5252.6186,
+          "largest-contentful-paint": 17967.237200000003,
+          "speed-index": 5834.146078018515,
+          "total-blocking-time": 479,
+          "cumulative-layout-shift": 0,
+          "interactive": 17982.237200000003
+        },
+        "scriptBytes": 2458249,
+        "scriptTransferBytes": 2467115,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "after",
+        "locale": "en",
+        "device": "mobile",
+        "path": "/portal?view=performance",
+        "run": 2,
+        "scores": {
+          "performance": 48,
+          "accessibility": 95,
+          "best-practices": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 5252.9319,
+          "largest-contentful-paint": 17980.8638,
+          "speed-index": 5861.134362660316,
+          "total-blocking-time": 501,
+          "cumulative-layout-shift": 0,
+          "interactive": 17995.8638
+        },
+        "scriptBytes": 2458249,
+        "scriptTransferBytes": 2467115,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "before",
+        "locale": "en",
+        "device": "mobile",
+        "path": "/portal?view=performance",
+        "run": 2,
+        "scores": {
+          "performance": 55,
+          "accessibility": 95,
+          "best-practices": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 5252.932136359439,
+          "largest-contentful-paint": 17812.864272718878,
+          "speed-index": 6879.906622890009,
+          "total-blocking-time": 224,
+          "cumulative-layout-shift": 0,
+          "interactive": 17827.864272718878
+        },
+        "scriptBytes": 2444848,
+        "scriptTransferBytes": 2453714,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "before",
+        "locale": "en",
+        "device": "mobile",
+        "path": "/portal?view=performance",
+        "run": 3,
+        "scores": {
+          "performance": 52,
+          "accessibility": 95,
+          "best-practices": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 5252.0381,
+          "largest-contentful-paint": 17828.076200000003,
+          "speed-index": 5634.394888895259,
+          "total-blocking-time": 373,
+          "cumulative-layout-shift": 0,
+          "interactive": 17843.076200000003
+        },
+        "scriptBytes": 2444848,
+        "scriptTransferBytes": 2453714,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "after",
+        "locale": "en",
+        "device": "mobile",
+        "path": "/portal?view=performance",
+        "run": 3,
+        "scores": {
+          "performance": 45,
+          "accessibility": 95,
+          "best-practices": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 5252.2274,
+          "largest-contentful-paint": 17979.4548,
+          "speed-index": 6202.421246116807,
+          "total-blocking-time": 590,
+          "cumulative-layout-shift": 0,
+          "interactive": 17994.4548
+        },
+        "scriptBytes": 2458249,
+        "scriptTransferBytes": 2467115,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "before",
+        "locale": "en",
+        "device": "desktop",
+        "path": "/login",
+        "run": 1,
+        "scores": {
+          "performance": 94,
+          "accessibility": 95,
+          "best-practices": 100,
+          "seo": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 1124.5150999999998,
+          "largest-contentful-paint": 1329.5151,
+          "speed-index": 1124.5150999999998,
+          "total-blocking-time": 0,
+          "cumulative-layout-shift": 0,
+          "interactive": 1330.0151
+        },
+        "scriptBytes": 824284,
+        "scriptTransferBytes": 828593,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "after",
+        "locale": "en",
+        "device": "desktop",
+        "path": "/login",
+        "run": 1,
+        "scores": {
+          "performance": 94,
+          "accessibility": 95,
+          "best-practices": 100,
+          "seo": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 1163.6342,
+          "largest-contentful-paint": 1283.6342,
+          "speed-index": 1163.6342,
+          "total-blocking-time": 0,
+          "cumulative-layout-shift": 0,
+          "interactive": 1283.6342
+        },
+        "scriptBytes": 837685,
+        "scriptTransferBytes": 841994,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "after",
+        "locale": "en",
+        "device": "desktop",
+        "path": "/login",
+        "run": 2,
+        "scores": {
+          "performance": 94,
+          "accessibility": 95,
+          "best-practices": 100,
+          "seo": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 1161.7873,
+          "largest-contentful-paint": 1281.7873,
+          "speed-index": 1161.7873,
+          "total-blocking-time": 0,
+          "cumulative-layout-shift": 0,
+          "interactive": 1281.7873
+        },
+        "scriptBytes": 837685,
+        "scriptTransferBytes": 841994,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "before",
+        "locale": "en",
+        "device": "desktop",
+        "path": "/login",
+        "run": 2,
+        "scores": {
+          "performance": 94,
+          "accessibility": 95,
+          "best-practices": 100,
+          "seo": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 1163.2019,
+          "largest-contentful-paint": 1288.2019,
+          "speed-index": 1163.2019,
+          "total-blocking-time": 0,
+          "cumulative-layout-shift": 0,
+          "interactive": 1288.7019
+        },
+        "scriptBytes": 824284,
+        "scriptTransferBytes": 828593,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "before",
+        "locale": "en",
+        "device": "desktop",
+        "path": "/login",
+        "run": 3,
+        "scores": {
+          "performance": 94,
+          "accessibility": 95,
+          "best-practices": 100,
+          "seo": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 1162.2353869337949,
+          "largest-contentful-paint": 1282.2353869337949,
+          "speed-index": 1162.2353869337949,
+          "total-blocking-time": 0,
+          "cumulative-layout-shift": 0,
+          "interactive": 1282.2353869337949
+        },
+        "scriptBytes": 824284,
+        "scriptTransferBytes": 828593,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "after",
+        "locale": "en",
+        "device": "desktop",
+        "path": "/login",
+        "run": 3,
+        "scores": {
+          "performance": 94,
+          "accessibility": 95,
+          "best-practices": 100,
+          "seo": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 1124.4942950218829,
+          "largest-contentful-paint": 1288.9942950218829,
+          "speed-index": 1124.4942950218829,
+          "total-blocking-time": 0,
+          "cumulative-layout-shift": 0,
+          "interactive": 1289.4442950218831
+        },
+        "scriptBytes": 837685,
+        "scriptTransferBytes": 841994,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "before",
+        "locale": "en",
+        "device": "desktop",
+        "path": "/portal",
+        "run": 1,
+        "scores": {
+          "performance": 80,
+          "accessibility": 95,
+          "best-practices": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 962.6986176638438,
+          "largest-contentful-paint": 2836.0479264957653,
+          "speed-index": 1721.688780034117,
+          "total-blocking-time": 29,
+          "cumulative-layout-shift": 0.0017190939159953888,
+          "interactive": 2840.0479264957653
+        },
+        "scriptBytes": 1942993,
+        "scriptTransferBytes": 1949207,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "after",
+        "locale": "en",
+        "device": "desktop",
+        "path": "/portal",
+        "run": 1,
+        "scores": {
+          "performance": 77,
+          "accessibility": 95,
+          "best-practices": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 963.3189,
+          "largest-contentful-paint": 2868.542761163331,
+          "speed-index": 1784.8069281036342,
+          "total-blocking-time": 140,
+          "cumulative-layout-shift": 0.0017726744995526906,
+          "interactive": 2872.7992022796643
+        },
+        "scriptBytes": 1956394,
+        "scriptTransferBytes": 1962608,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "after",
+        "locale": "en",
+        "device": "desktop",
+        "path": "/portal",
+        "run": 2,
+        "scores": {
+          "performance": 80,
+          "accessibility": 95,
+          "best-practices": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 962.1518,
+          "largest-contentful-paint": 2867.29211116333,
+          "speed-index": 1805.8712189518615,
+          "total-blocking-time": 59,
+          "cumulative-layout-shift": 0.0016284126641085592,
+          "interactive": 2871.4985522796633
+        },
+        "scriptBytes": 1956394,
+        "scriptTransferBytes": 1962608,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "before",
+        "locale": "en",
+        "device": "desktop",
+        "path": "/portal",
+        "run": 2,
+        "scores": {
+          "performance": 81,
+          "accessibility": 95,
+          "best-practices": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 963.0163,
+          "largest-contentful-paint": 2822.088861163331,
+          "speed-index": 1762.826019439101,
+          "total-blocking-time": 24,
+          "cumulative-layout-shift": 0.001437833372552024,
+          "interactive": 2826.345302279664
+        },
+        "scriptBytes": 1942993,
+        "scriptTransferBytes": 1949207,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "before",
+        "locale": "en",
+        "device": "desktop",
+        "path": "/portal",
+        "run": 3,
+        "scores": {
+          "performance": 80,
+          "accessibility": 95,
+          "best-practices": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 961.7852,
+          "largest-contentful-paint": 2826.24221116333,
+          "speed-index": 1790.2812859092483,
+          "total-blocking-time": 45,
+          "cumulative-layout-shift": 0.0014388644858352694,
+          "interactive": 2830.498652279663
+        },
+        "scriptBytes": 1942993,
+        "scriptTransferBytes": 1949207,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "after",
+        "locale": "en",
+        "device": "desktop",
+        "path": "/portal",
+        "run": 3,
+        "scores": {
+          "performance": 80,
+          "accessibility": 95,
+          "best-practices": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 963.4274,
+          "largest-contentful-paint": 2848.7055111633304,
+          "speed-index": 1791.534879566487,
+          "total-blocking-time": 78,
+          "cumulative-layout-shift": 0.0018179556337207434,
+          "interactive": 2850.961952279664
+        },
+        "scriptBytes": 1956394,
+        "scriptTransferBytes": 1962608,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "before",
+        "locale": "en",
+        "device": "desktop",
+        "path": "/portal?view=performance",
+        "run": 1,
+        "scores": {
+          "performance": 78,
+          "accessibility": 96,
+          "best-practices": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 963.0176810816332,
+          "largest-contentful-paint": 3238.5997733265967,
+          "speed-index": 1718.2622933257892,
+          "total-blocking-time": 4.999999999999773,
+          "cumulative-layout-shift": 0.0003442560384670372,
+          "interactive": 3242.85621444293
+        },
+        "scriptBytes": 2444848,
+        "scriptTransferBytes": 2453714,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "after",
+        "locale": "en",
+        "device": "desktop",
+        "path": "/portal?view=performance",
+        "run": 1,
+        "scores": {
+          "performance": 79,
+          "accessibility": 96,
+          "best-practices": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 962.7734534422299,
+          "largest-contentful-paint": 3278.1113180477896,
+          "speed-index": 1596.317425813358,
+          "total-blocking-time": 26,
+          "cumulative-layout-shift": 0.0003442586427975901,
+          "interactive": 3282.3677591641226
+        },
+        "scriptBytes": 2458249,
+        "scriptTransferBytes": 2467115,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "after",
+        "locale": "en",
+        "device": "desktop",
+        "path": "/portal?view=performance",
+        "run": 2,
+        "scores": {
+          "performance": 79,
+          "accessibility": 96,
+          "best-practices": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 962.3607,
+          "largest-contentful-paint": 3278.2858111633304,
+          "speed-index": 1604.9827199548004,
+          "total-blocking-time": 48,
+          "cumulative-layout-shift": 0.000344261247128143,
+          "interactive": 3282.5422522796634
+        },
+        "scriptBytes": 2458249,
+        "scriptTransferBytes": 2467115,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "before",
+        "locale": "en",
+        "device": "desktop",
+        "path": "/portal?view=performance",
+        "run": 2,
+        "scores": {
+          "performance": 79,
+          "accessibility": 96,
+          "best-practices": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 963.0328,
+          "largest-contentful-paint": 3239.63001116333,
+          "speed-index": 1643.0684565940385,
+          "total-blocking-time": 0,
+          "cumulative-layout-shift": 0.0003442586427975901,
+          "interactive": 3243.8864522796634
+        },
+        "scriptBytes": 2444848,
+        "scriptTransferBytes": 2453714,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "before",
+        "locale": "en",
+        "device": "desktop",
+        "path": "/portal?view=performance",
+        "run": 3,
+        "scores": {
+          "performance": 78,
+          "accessibility": 96,
+          "best-practices": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 1042.4285,
+          "largest-contentful-paint": 3236.4500111633297,
+          "speed-index": 1722.74881114132,
+          "total-blocking-time": 22.000000000000227,
+          "cumulative-layout-shift": 0.000344261247128143,
+          "interactive": 3240.706452279663
+        },
+        "scriptBytes": 2444848,
+        "scriptTransferBytes": 2453714,
+        "warnings": [],
+        "failedAudits": []
+      },
+      {
+        "version": "after",
+        "locale": "en",
+        "device": "desktop",
+        "path": "/portal?view=performance",
+        "run": 3,
+        "scores": {
+          "performance": 81,
+          "accessibility": 96,
+          "best-practices": 100
+        },
+        "metrics": {
+          "first-contentful-paint": 963.0375,
+          "largest-contentful-paint": 2863.12066116333,
+          "speed-index": 1607.0862244371392,
+          "total-blocking-time": 48,
+          "cumulative-layout-shift": 0.000344261247128143,
+          "interactive": 2867.3771022796636
+        },
+        "scriptBytes": 2458249,
+        "scriptTransferBytes": 2467115,
+        "warnings": [],
+        "failedAudits": []
+      }
+    ],
+    "mobilePerformanceDiagnostics": [
+      {
+        "version": "before",
+        "device": "mobile",
+        "path": "/portal?view=performance",
+        "run": 1,
+        "mainThreadBreakdown": [
+          {
+            "group": "scriptEvaluation",
+            "groupLabel": "Script Evaluation",
+            "duration": 983.6760000000065
+          },
+          {
+            "group": "other",
+            "groupLabel": "Other",
+            "duration": 645.1960000000054
+          },
+          {
+            "group": "styleLayout",
+            "groupLabel": "Style & Layout",
+            "duration": 291.68799999999976
+          },
+          {
+            "group": "paintCompositeRender",
+            "groupLabel": "Rendering",
+            "duration": 99.61600000000121
+          },
+          {
+            "group": "garbageCollection",
+            "groupLabel": "Garbage Collection",
+            "duration": 17.69999999999998
+          },
+          {
+            "group": "scriptParseCompile",
+            "groupLabel": "Script Parsing & Compilation",
+            "duration": 11.067999999999996
+          },
+          {
+            "group": "parseHTML",
+            "groupLabel": "Parse HTML & CSS",
+            "duration": 9.056
+          }
+        ]
+      },
+      {
+        "version": "before",
+        "device": "mobile",
+        "path": "/portal?view=performance",
+        "run": 2,
+        "mainThreadBreakdown": [
+          {
+            "group": "scriptEvaluation",
+            "groupLabel": "Script Evaluation",
+            "duration": 822.3400000000037
+          },
+          {
+            "group": "other",
+            "groupLabel": "Other",
+            "duration": 607.5000000000064
+          },
+          {
+            "group": "styleLayout",
+            "groupLabel": "Style & Layout",
+            "duration": 259.37199999999996
+          },
+          {
+            "group": "paintCompositeRender",
+            "groupLabel": "Rendering",
+            "duration": 95.3320000000008
+          },
+          {
+            "group": "garbageCollection",
+            "groupLabel": "Garbage Collection",
+            "duration": 14.651999999999992
+          },
+          {
+            "group": "scriptParseCompile",
+            "groupLabel": "Script Parsing & Compilation",
+            "duration": 11.047999999999998
+          },
+          {
+            "group": "parseHTML",
+            "groupLabel": "Parse HTML & CSS",
+            "duration": 9.488000000000001
+          }
+        ]
+      },
+      {
+        "version": "before",
+        "device": "mobile",
+        "path": "/portal?view=performance",
+        "run": 3,
+        "mainThreadBreakdown": [
+          {
+            "group": "other",
+            "groupLabel": "Other",
+            "duration": 1272.928000000005
+          },
+          {
+            "group": "scriptEvaluation",
+            "groupLabel": "Script Evaluation",
+            "duration": 837.7040000000042
+          },
+          {
+            "group": "styleLayout",
+            "groupLabel": "Style & Layout",
+            "duration": 268.4959999999999
+          },
+          {
+            "group": "paintCompositeRender",
+            "groupLabel": "Rendering",
+            "duration": 91.17200000000082
+          },
+          {
+            "group": "garbageCollection",
+            "groupLabel": "Garbage Collection",
+            "duration": 12.107999999999997
+          },
+          {
+            "group": "scriptParseCompile",
+            "groupLabel": "Script Parsing & Compilation",
+            "duration": 10.599999999999994
+          },
+          {
+            "group": "parseHTML",
+            "groupLabel": "Parse HTML & CSS",
+            "duration": 9.644
+          }
+        ]
+      },
+      {
+        "version": "after",
+        "device": "mobile",
+        "path": "/portal?view=performance",
+        "run": 1,
+        "mainThreadBreakdown": [
+          {
+            "group": "scriptEvaluation",
+            "groupLabel": "Script Evaluation",
+            "duration": 1154.6079999999947
+          },
+          {
+            "group": "other",
+            "groupLabel": "Other",
+            "duration": 569.4040000000127
+          },
+          {
+            "group": "styleLayout",
+            "groupLabel": "Style & Layout",
+            "duration": 274.1039999999999
+          },
+          {
+            "group": "paintCompositeRender",
+            "groupLabel": "Rendering",
+            "duration": 91.44400000000103
+          },
+          {
+            "group": "garbageCollection",
+            "groupLabel": "Garbage Collection",
+            "duration": 18.624000000000002
+          },
+          {
+            "group": "scriptParseCompile",
+            "groupLabel": "Script Parsing & Compilation",
+            "duration": 10.719999999999995
+          },
+          {
+            "group": "parseHTML",
+            "groupLabel": "Parse HTML & CSS",
+            "duration": 9.771999999999998
+          }
+        ]
+      },
+      {
+        "version": "after",
+        "device": "mobile",
+        "path": "/portal?view=performance",
+        "run": 2,
+        "mainThreadBreakdown": [
+          {
+            "group": "scriptEvaluation",
+            "groupLabel": "Script Evaluation",
+            "duration": 1187.1119999999894
+          },
+          {
+            "group": "other",
+            "groupLabel": "Other",
+            "duration": 555.3680000000022
+          },
+          {
+            "group": "styleLayout",
+            "groupLabel": "Style & Layout",
+            "duration": 290.46399999999994
+          },
+          {
+            "group": "paintCompositeRender",
+            "groupLabel": "Rendering",
+            "duration": 94.29600000000069
+          },
+          {
+            "group": "garbageCollection",
+            "groupLabel": "Garbage Collection",
+            "duration": 18.708000000000002
+          },
+          {
+            "group": "scriptParseCompile",
+            "groupLabel": "Script Parsing & Compilation",
+            "duration": 10.679999999999993
+          },
+          {
+            "group": "parseHTML",
+            "groupLabel": "Parse HTML & CSS",
+            "duration": 10.007999999999997
+          }
+        ]
+      },
+      {
+        "version": "after",
+        "device": "mobile",
+        "path": "/portal?view=performance",
+        "run": 3,
+        "mainThreadBreakdown": [
+          {
+            "group": "scriptEvaluation",
+            "groupLabel": "Script Evaluation",
+            "duration": 1224.6959999999929
+          },
+          {
+            "group": "other",
+            "groupLabel": "Other",
+            "duration": 753.1560000000094
+          },
+          {
+            "group": "styleLayout",
+            "groupLabel": "Style & Layout",
+            "duration": 281.86799999999994
+          },
+          {
+            "group": "paintCompositeRender",
+            "groupLabel": "Rendering",
+            "duration": 88.0120000000008
+          },
+          {
+            "group": "garbageCollection",
+            "groupLabel": "Garbage Collection",
+            "duration": 19.203999999999997
+          },
+          {
+            "group": "scriptParseCompile",
+            "groupLabel": "Script Parsing & Compilation",
+            "duration": 10.451999999999995
+          },
+          {
+            "group": "parseHTML",
+            "groupLabel": "Parse HTML & CSS",
+            "duration": 9.828000000000001
+          }
+        ]
+      }
+    ]
+  },
+  "interaction": {
+    "chrome": "Chrome/156.0.8078.76",
+    "runs": [
+      {
+        "version": "before",
+        "device": "mobile",
+        "scenario": "worker",
+        "run": 1,
+        "cpuRate": 4,
+        "heapBytes": 12444736,
+        "startupLongTaskCount": 2,
+        "startupLongTaskMs": 258,
+        "startupBlockingMs": 158,
+        "startupLongestTaskMs": 132,
+        "segments": [
+          {
+            "label": "menus",
+            "elapsedMs": 3728.3999999910593,
+            "scriptMs": 179.08500000000004,
+            "taskMs": 1003.6530000000001,
+            "layoutMs": 86.585,
+            "styleMs": 255.24,
+            "longTaskCount": 1,
+            "longTaskMs": 58,
+            "maxLongTaskMs": 58,
+            "frameCount": 222,
+            "frameP95Ms": 16.800000000000182,
+            "frameMaxMs": 49.900000000000546,
+            "framesOver33ms": 1
+          },
+          {
+            "label": "widget-roundtrip",
+            "elapsedMs": 3256.2999999970198,
+            "scriptMs": 405.973,
+            "taskMs": 1257.7720000000002,
+            "layoutMs": 50.445000000000014,
+            "styleMs": 278.19199999999995,
+            "longTaskCount": 2,
+            "longTaskMs": 291,
+            "maxLongTaskMs": 172,
+            "frameCount": 178,
+            "frameP95Ms": 16.700000000000728,
+            "frameMaxMs": 183.30000000000018,
+            "framesOver33ms": 2
+          }
+        ]
+      },
+      {
+        "version": "after",
+        "device": "mobile",
+        "scenario": "worker",
+        "run": 1,
+        "cpuRate": 4,
+        "heapBytes": 12133444,
+        "startupLongTaskCount": 2,
+        "startupLongTaskMs": 237,
+        "startupBlockingMs": 137,
+        "startupLongestTaskMs": 121,
+        "segments": [
+          {
+            "label": "menus",
+            "elapsedMs": 3712.7000000029802,
+            "scriptMs": 178.98800000000003,
+            "taskMs": 1019.504,
+            "layoutMs": 93.676,
+            "styleMs": 260.791,
+            "longTaskCount": 1,
+            "longTaskMs": 61,
+            "maxLongTaskMs": 61,
+            "frameCount": 219,
+            "frameP95Ms": 16.799999999999272,
+            "frameMaxMs": 50,
+            "framesOver33ms": 1
+          },
+          {
+            "label": "widget-roundtrip",
+            "elapsedMs": 3408.1000000089407,
+            "scriptMs": 533.907,
+            "taskMs": 1549.6180000000002,
+            "layoutMs": 58.877999999999986,
+            "styleMs": 348.30300000000005,
+            "longTaskCount": 2,
+            "longTaskMs": 369,
+            "maxLongTaskMs": 209,
+            "frameCount": 178,
+            "frameP95Ms": 16.799999999999272,
+            "frameMaxMs": 233.39999999999964,
+            "framesOver33ms": 3
+          }
+        ]
+      },
+      {
+        "version": "after",
+        "device": "mobile",
+        "scenario": "worker",
+        "run": 2,
+        "cpuRate": 4,
+        "heapBytes": 12179248,
+        "startupLongTaskCount": 2,
+        "startupLongTaskMs": 237,
+        "startupBlockingMs": 137,
+        "startupLongestTaskMs": 121,
+        "segments": [
+          {
+            "label": "menus",
+            "elapsedMs": 3711.0999999940395,
+            "scriptMs": 170.0649999999999,
+            "taskMs": 953.2130000000001,
+            "layoutMs": 88.657,
+            "styleMs": 248.116,
+            "longTaskCount": 1,
+            "longTaskMs": 55,
+            "maxLongTaskMs": 55,
+            "frameCount": 218,
+            "frameP95Ms": 16.800000000000182,
+            "frameMaxMs": 50,
+            "framesOver33ms": 1
+          },
+          {
+            "label": "widget-roundtrip",
+            "elapsedMs": 3272.5999999940395,
+            "scriptMs": 433.145,
+            "taskMs": 1318.581,
+            "layoutMs": 50.757999999999996,
+            "styleMs": 289.82899999999995,
+            "longTaskCount": 2,
+            "longTaskMs": 295,
+            "maxLongTaskMs": 176,
+            "frameCount": 176,
+            "frameP95Ms": 16.799999999999272,
+            "frameMaxMs": 200.0000000000009,
+            "framesOver33ms": 2
+          }
+        ]
+      },
+      {
+        "version": "before",
+        "device": "mobile",
+        "scenario": "worker",
+        "run": 2,
+        "cpuRate": 4,
+        "heapBytes": 14404276,
+        "startupLongTaskCount": 2,
+        "startupLongTaskMs": 235,
+        "startupBlockingMs": 135,
+        "startupLongestTaskMs": 120,
+        "segments": [
+          {
+            "label": "menus",
+            "elapsedMs": 3698.1000000089407,
+            "scriptMs": 176.06199999999995,
+            "taskMs": 969.6960000000001,
+            "layoutMs": 88.381,
+            "styleMs": 254.23800000000003,
+            "longTaskCount": 1,
+            "longTaskMs": 56,
+            "maxLongTaskMs": 56,
+            "frameCount": 219,
+            "frameP95Ms": 16.800000000000182,
+            "frameMaxMs": 49.899999999999636,
+            "framesOver33ms": 1
+          },
+          {
+            "label": "widget-roundtrip",
+            "elapsedMs": 3273.2000000029802,
+            "scriptMs": 404.937,
+            "taskMs": 1267.9139999999998,
+            "layoutMs": 49.04299999999998,
+            "styleMs": 288.581,
+            "longTaskCount": 2,
+            "longTaskMs": 293,
+            "maxLongTaskMs": 171,
+            "frameCount": 179,
+            "frameP95Ms": 16.700000000000728,
+            "frameMaxMs": 183.39999999999964,
+            "framesOver33ms": 2
+          }
+        ]
+      },
+      {
+        "version": "before",
+        "device": "mobile",
+        "scenario": "worker",
+        "run": 3,
+        "cpuRate": 4,
+        "heapBytes": 14352296,
+        "startupLongTaskCount": 2,
+        "startupLongTaskMs": 232,
+        "startupBlockingMs": 132,
+        "startupLongestTaskMs": 117,
+        "segments": [
+          {
+            "label": "menus",
+            "elapsedMs": 3704.2000000029802,
+            "scriptMs": 160.864,
+            "taskMs": 905.1239999999998,
+            "layoutMs": 81.54299999999999,
+            "styleMs": 239.18200000000002,
+            "longTaskCount": 1,
+            "longTaskMs": 55,
+            "maxLongTaskMs": 55,
+            "frameCount": 220,
+            "frameP95Ms": 16.800000000000182,
+            "frameMaxMs": 50.100000000000364,
+            "framesOver33ms": 1
+          },
+          {
+            "label": "widget-roundtrip",
+            "elapsedMs": 3260.8999999910593,
+            "scriptMs": 415.75300000000004,
+            "taskMs": 1286.764,
+            "layoutMs": 47.54900000000001,
+            "styleMs": 291.40799999999996,
+            "longTaskCount": 2,
+            "longTaskMs": 288,
+            "maxLongTaskMs": 173,
+            "frameCount": 179,
+            "frameP95Ms": 16.700000000000728,
+            "frameMaxMs": 183.30000000000018,
+            "framesOver33ms": 2
+          }
+        ]
+      },
+      {
+        "version": "after",
+        "device": "mobile",
+        "scenario": "worker",
+        "run": 3,
+        "cpuRate": 4,
+        "heapBytes": 12186688,
+        "startupLongTaskCount": 2,
+        "startupLongTaskMs": 252,
+        "startupBlockingMs": 152,
+        "startupLongestTaskMs": 126,
+        "segments": [
+          {
+            "label": "menus",
+            "elapsedMs": 3713.3999999910593,
+            "scriptMs": 173.89600000000004,
+            "taskMs": 962.974,
+            "layoutMs": 93.208,
+            "styleMs": 252.035,
+            "longTaskCount": 1,
+            "longTaskMs": 60,
+            "maxLongTaskMs": 60,
+            "frameCount": 218,
+            "frameP95Ms": 16.800000000000182,
+            "frameMaxMs": 50,
+            "framesOver33ms": 1
+          },
+          {
+            "label": "widget-roundtrip",
+            "elapsedMs": 3323.2999999970198,
+            "scriptMs": 449.89,
+            "taskMs": 1350.035,
+            "layoutMs": 52.927,
+            "styleMs": 306.08899999999994,
+            "longTaskCount": 2,
+            "longTaskMs": 323,
+            "maxLongTaskMs": 197,
+            "frameCount": 180,
+            "frameP95Ms": 16.799999999999272,
+            "frameMaxMs": 200,
+            "framesOver33ms": 2
+          }
+        ]
+      },
+      {
+        "version": "before",
+        "device": "mobile",
+        "scenario": "fallback",
+        "run": 1,
+        "cpuRate": 4,
+        "heapBytes": 11761820,
+        "startupLongTaskCount": 8,
+        "startupLongTaskMs": 1273,
+        "startupBlockingMs": 873,
+        "startupLongestTaskMs": 277,
+        "segments": [
+          {
+            "label": "menus",
+            "elapsedMs": 4325,
+            "scriptMs": 1611.8860000000002,
+            "taskMs": 2426.5619999999994,
+            "layoutMs": 73.99000000000001,
+            "styleMs": 261.64,
+            "longTaskCount": 12,
+            "longTaskMs": 1254,
+            "maxLongTaskMs": 214,
+            "frameCount": 191,
+            "frameP95Ms": 50,
+            "frameMaxMs": 199.89999999999964,
+            "framesOver33ms": 13
+          },
+          {
+            "label": "widget-roundtrip",
+            "elapsedMs": 3389.3999999910593,
+            "scriptMs": 491.6289999999997,
+            "taskMs": 1541.1799999999998,
+            "layoutMs": 53.946999999999996,
+            "styleMs": 316.96500000000003,
+            "longTaskCount": 3,
+            "longTaskMs": 412,
+            "maxLongTaskMs": 197,
+            "frameCount": 176,
+            "frameP95Ms": 16.80000000000109,
+            "frameMaxMs": 216.60000000000036,
+            "framesOver33ms": 3
+          }
+        ]
+      },
+      {
+        "version": "after",
+        "device": "mobile",
+        "scenario": "fallback",
+        "run": 1,
+        "cpuRate": 4,
+        "heapBytes": 10679068,
+        "startupLongTaskCount": 14,
+        "startupLongTaskMs": 3228,
+        "startupBlockingMs": 2528,
+        "startupLongestTaskMs": 990,
+        "segments": [
+          {
+            "label": "menus",
+            "elapsedMs": 6215.4000000059605,
+            "scriptMs": 1302.6709999999996,
+            "taskMs": 3193.1819999999993,
+            "layoutMs": 242.34900000000002,
+            "styleMs": 307.488,
+            "longTaskCount": 15,
+            "longTaskMs": 1887,
+            "maxLongTaskMs": 302,
+            "frameCount": 105,
+            "frameP95Ms": 133.3000000000011,
+            "frameMaxMs": 1000,
+            "framesOver33ms": 46
+          },
+          {
+            "label": "widget-roundtrip",
+            "elapsedMs": 5546.5999999940395,
+            "scriptMs": 603.7340000000003,
+            "taskMs": 1497.8660000000002,
+            "layoutMs": 122.61999999999995,
+            "styleMs": 290.25100000000003,
+            "longTaskCount": 3,
+            "longTaskMs": 604,
+            "maxLongTaskMs": 385,
+            "frameCount": 101,
+            "frameP95Ms": 83.29999999999927,
+            "frameMaxMs": 1466.5,
+            "framesOver33ms": 44
+          }
+        ]
+      },
+      {
+        "version": "after",
+        "device": "mobile",
+        "scenario": "fallback",
+        "run": 2,
+        "cpuRate": 4,
+        "heapBytes": 11990640,
+        "startupLongTaskCount": 12,
+        "startupLongTaskMs": 1710,
+        "startupBlockingMs": 1110,
+        "startupLongestTaskMs": 308,
+        "segments": [
+          {
+            "label": "menus",
+            "elapsedMs": 4363.20000000298,
+            "scriptMs": 1243.217,
+            "taskMs": 2742.32,
+            "layoutMs": 115.55399999999999,
+            "styleMs": 269.233,
+            "longTaskCount": 13,
+            "longTaskMs": 1483,
+            "maxLongTaskMs": 261,
+            "frameCount": 92,
+            "frameP95Ms": 116.69999999999982,
+            "frameMaxMs": 216.59999999999945,
+            "framesOver33ms": 54
+          },
+          {
+            "label": "widget-roundtrip",
+            "elapsedMs": 3702,
+            "scriptMs": 517.4369999999997,
+            "taskMs": 1351.2250000000004,
+            "layoutMs": 125.63200000000002,
+            "styleMs": 272.466,
+            "longTaskCount": 3,
+            "longTaskMs": 608,
+            "maxLongTaskMs": 367,
+            "frameCount": 106,
+            "frameP95Ms": 50.100000000000364,
+            "frameMaxMs": 366.7000000000007,
+            "framesOver33ms": 36
+          }
+        ]
+      },
+      {
+        "version": "before",
+        "device": "mobile",
+        "scenario": "fallback",
+        "run": 2,
+        "cpuRate": 4,
+        "heapBytes": 9955580,
+        "startupLongTaskCount": 9,
+        "startupLongTaskMs": 1587,
+        "startupBlockingMs": 1137,
+        "startupLongestTaskMs": 302,
+        "segments": [
+          {
+            "label": "menus",
+            "elapsedMs": 3974,
+            "scriptMs": 1604.7710000000002,
+            "taskMs": 2380.6920000000005,
+            "layoutMs": 77.551,
+            "styleMs": 270.0640000000001,
+            "longTaskCount": 13,
+            "longTaskMs": 1300,
+            "maxLongTaskMs": 194,
+            "frameCount": 175,
+            "frameP95Ms": 66.59999999999945,
+            "frameMaxMs": 183.39999999999964,
+            "framesOver33ms": 14
+          },
+          {
+            "label": "widget-roundtrip",
+            "elapsedMs": 3336.7999999970198,
+            "scriptMs": 462.599,
+            "taskMs": 1421.2870000000005,
+            "layoutMs": 51.71599999999999,
+            "styleMs": 319.86199999999997,
+            "longTaskCount": 2,
+            "longTaskMs": 314,
+            "maxLongTaskMs": 194,
+            "frameCount": 181,
+            "frameP95Ms": 16.799999999999272,
+            "frameMaxMs": 216.60000000000036,
+            "framesOver33ms": 2
+          }
+        ]
+      },
+      {
+        "version": "before",
+        "device": "mobile",
+        "scenario": "fallback",
+        "run": 3,
+        "cpuRate": 4,
+        "heapBytes": 9368780,
+        "startupLongTaskCount": 7,
+        "startupLongTaskMs": 1085,
+        "startupBlockingMs": 735,
+        "startupLongestTaskMs": 287,
+        "segments": [
+          {
+            "label": "menus",
+            "elapsedMs": 4012.4000000059605,
+            "scriptMs": 1635.317,
+            "taskMs": 2371.12,
+            "layoutMs": 69.948,
+            "styleMs": 255.75099999999995,
+            "longTaskCount": 11,
+            "longTaskMs": 1227,
+            "maxLongTaskMs": 192,
+            "frameCount": 171,
+            "frameP95Ms": 66.69999999999982,
+            "frameMaxMs": 183.29999999999927,
+            "framesOver33ms": 13
+          },
+          {
+            "label": "widget-roundtrip",
+            "elapsedMs": 3274.6000000089407,
+            "scriptMs": 420.8989999999999,
+            "taskMs": 1291.9280000000003,
+            "layoutMs": 44.07,
+            "styleMs": 295.70500000000004,
+            "longTaskCount": 2,
+            "longTaskMs": 290,
+            "maxLongTaskMs": 173,
+            "frameCount": 178,
+            "frameP95Ms": 16.80000000000109,
+            "frameMaxMs": 199.89999999999964,
+            "framesOver33ms": 2
+          }
+        ]
+      },
+      {
+        "version": "after",
+        "device": "mobile",
+        "scenario": "fallback",
+        "run": 3,
+        "cpuRate": 4,
+        "heapBytes": 11335220,
+        "startupLongTaskCount": 8,
+        "startupLongTaskMs": 1442,
+        "startupBlockingMs": 1042,
+        "startupLongestTaskMs": 334,
+        "segments": [
+          {
+            "label": "menus",
+            "elapsedMs": 3991.9000000059605,
+            "scriptMs": 1234.501,
+            "taskMs": 2058.4439999999995,
+            "layoutMs": 66.104,
+            "styleMs": 241.28,
+            "longTaskCount": 11,
+            "longTaskMs": 965,
+            "maxLongTaskMs": 188,
+            "frameCount": 117,
+            "frameP95Ms": 66.69999999999982,
+            "frameMaxMs": 150,
+            "framesOver33ms": 47
+          },
+          {
+            "label": "widget-roundtrip",
+            "elapsedMs": 3532.9000000059605,
+            "scriptMs": 427.187,
+            "taskMs": 1495.6630000000005,
+            "layoutMs": 52.929,
+            "styleMs": 248.66299999999995,
+            "longTaskCount": 3,
+            "longTaskMs": 427,
+            "maxLongTaskMs": 218,
+            "frameCount": 105,
+            "frameP95Ms": 50.100000000000364,
+            "frameMaxMs": 233.39999999999964,
+            "framesOver33ms": 34
+          }
+        ]
+      },
+      {
+        "version": "before",
+        "device": "desktop",
+        "scenario": "worker",
+        "run": 1,
+        "cpuRate": 1,
+        "heapBytes": 12248988,
+        "startupLongTaskCount": 1,
+        "startupLongTaskMs": 57,
+        "startupBlockingMs": 7,
+        "startupLongestTaskMs": 57,
+        "segments": [
+          {
+            "label": "menus",
+            "elapsedMs": 3516.2000000029802,
+            "scriptMs": 37.586000000000034,
+            "taskMs": 224.18300000000002,
+            "layoutMs": 22.113,
+            "styleMs": 45.123999999999995,
+            "longTaskCount": 0,
+            "longTaskMs": 0,
+            "maxLongTaskMs": 0,
+            "frameCount": 211,
+            "frameP95Ms": 16.799999999999272,
+            "frameMaxMs": 16.800000000000182,
+            "framesOver33ms": 0
+          },
+          {
+            "label": "widget-roundtrip",
+            "elapsedMs": 3001,
+            "scriptMs": 101.42199999999995,
+            "taskMs": 372.89099999999996,
+            "layoutMs": 15.013000000000005,
+            "styleMs": 79.60700000000001,
+            "longTaskCount": 0,
+            "longTaskMs": 0,
+            "maxLongTaskMs": 0,
+            "frameCount": 179,
+            "frameP95Ms": 16.700000000000728,
+            "frameMaxMs": 16.800000000000182,
+            "framesOver33ms": 0
+          }
+        ]
+      },
+      {
+        "version": "after",
+        "device": "desktop",
+        "scenario": "worker",
+        "run": 1,
+        "cpuRate": 1,
+        "heapBytes": 14381636,
+        "startupLongTaskCount": 1,
+        "startupLongTaskMs": 50,
+        "startupBlockingMs": 0,
+        "startupLongestTaskMs": 50,
+        "segments": [
+          {
+            "label": "menus",
+            "elapsedMs": 3517.800000011921,
+            "scriptMs": 46.957,
+            "taskMs": 267.27799999999996,
+            "layoutMs": 24.799000000000003,
+            "styleMs": 52.379,
+            "longTaskCount": 0,
+            "longTaskMs": 0,
+            "maxLongTaskMs": 0,
+            "frameCount": 211,
+            "frameP95Ms": 16.700000000000728,
+            "frameMaxMs": 16.800000000000182,
+            "framesOver33ms": 0
+          },
+          {
+            "label": "widget-roundtrip",
+            "elapsedMs": 2998.9000000059605,
+            "scriptMs": 113.869,
+            "taskMs": 383.66099999999994,
+            "layoutMs": 15.702999999999994,
+            "styleMs": 81.947,
+            "longTaskCount": 0,
+            "longTaskMs": 0,
+            "maxLongTaskMs": 0,
+            "frameCount": 178,
+            "frameP95Ms": 16.799999999999272,
+            "frameMaxMs": 33.30000000000018,
+            "framesOver33ms": 0
+          }
+        ]
+      },
+      {
+        "version": "after",
+        "device": "desktop",
+        "scenario": "worker",
+        "run": 2,
+        "cpuRate": 1,
+        "heapBytes": 13349544,
+        "startupLongTaskCount": 1,
+        "startupLongTaskMs": 67,
+        "startupBlockingMs": 17,
+        "startupLongestTaskMs": 67,
+        "segments": [
+          {
+            "label": "menus",
+            "elapsedMs": 3507.300000011921,
+            "scriptMs": 38.87799999999999,
+            "taskMs": 225.055,
+            "layoutMs": 22.328,
+            "styleMs": 45.393,
+            "longTaskCount": 0,
+            "longTaskMs": 0,
+            "maxLongTaskMs": 0,
+            "frameCount": 211,
+            "frameP95Ms": 16.700000000000728,
+            "frameMaxMs": 16.800000000000182,
+            "framesOver33ms": 0
+          },
+          {
+            "label": "widget-roundtrip",
+            "elapsedMs": 3001.0999999940395,
+            "scriptMs": 112.80000000000001,
+            "taskMs": 387.2070000000001,
+            "layoutMs": 15.693999999999999,
+            "styleMs": 80.24499999999998,
+            "longTaskCount": 0,
+            "longTaskMs": 0,
+            "maxLongTaskMs": 0,
+            "frameCount": 179,
+            "frameP95Ms": 16.700000000000728,
+            "frameMaxMs": 16.80000000000109,
+            "framesOver33ms": 0
+          }
+        ]
+      },
+      {
+        "version": "before",
+        "device": "desktop",
+        "scenario": "worker",
+        "run": 2,
+        "cpuRate": 1,
+        "heapBytes": 12370084,
+        "startupLongTaskCount": 0,
+        "startupLongTaskMs": 0,
+        "startupBlockingMs": 0,
+        "startupLongestTaskMs": 0,
+        "segments": [
+          {
+            "label": "menus",
+            "elapsedMs": 3514.5999999940395,
+            "scriptMs": 36.971000000000004,
+            "taskMs": 219.70900000000003,
+            "layoutMs": 21.567000000000004,
+            "styleMs": 44.823,
+            "longTaskCount": 0,
+            "longTaskMs": 0,
+            "maxLongTaskMs": 0,
+            "frameCount": 211,
+            "frameP95Ms": 16.799999999999272,
+            "frameMaxMs": 16.800000000000182,
+            "framesOver33ms": 0
+          },
+          {
+            "label": "widget-roundtrip",
+            "elapsedMs": 3001.0999999940395,
+            "scriptMs": 104.00600000000001,
+            "taskMs": 369.748,
+            "layoutMs": 14.275999999999996,
+            "styleMs": 78.88600000000001,
+            "longTaskCount": 0,
+            "longTaskMs": 0,
+            "maxLongTaskMs": 0,
+            "frameCount": 179,
+            "frameP95Ms": 16.800000000000182,
+            "frameMaxMs": 16.80000000000109,
+            "framesOver33ms": 0
+          }
+        ]
+      },
+      {
+        "version": "before",
+        "device": "desktop",
+        "scenario": "worker",
+        "run": 3,
+        "cpuRate": 1,
+        "heapBytes": 12060964,
+        "startupLongTaskCount": 1,
+        "startupLongTaskMs": 61,
+        "startupBlockingMs": 11,
+        "startupLongestTaskMs": 61,
+        "segments": [
+          {
+            "label": "menus",
+            "elapsedMs": 3511.9000000059605,
+            "scriptMs": 37.03000000000001,
+            "taskMs": 224.44499999999994,
+            "layoutMs": 22.627000000000002,
+            "styleMs": 45.252999999999986,
+            "longTaskCount": 0,
+            "longTaskMs": 0,
+            "maxLongTaskMs": 0,
+            "frameCount": 211,
+            "frameP95Ms": 16.799999999999272,
+            "frameMaxMs": 16.800000000000182,
+            "framesOver33ms": 0
+          },
+          {
+            "label": "widget-roundtrip",
+            "elapsedMs": 3000.3999999910593,
+            "scriptMs": 103.84000000000002,
+            "taskMs": 374.08199999999994,
+            "layoutMs": 14.954999999999997,
+            "styleMs": 79.18200000000002,
+            "longTaskCount": 0,
+            "longTaskMs": 0,
+            "maxLongTaskMs": 0,
+            "frameCount": 179,
+            "frameP95Ms": 16.700000000000728,
+            "frameMaxMs": 16.800000000000182,
+            "framesOver33ms": 0
+          }
+        ]
+      },
+      {
+        "version": "after",
+        "device": "desktop",
+        "scenario": "worker",
+        "run": 3,
+        "cpuRate": 1,
+        "heapBytes": 13452236,
+        "startupLongTaskCount": 1,
+        "startupLongTaskMs": 70,
+        "startupBlockingMs": 20,
+        "startupLongestTaskMs": 70,
+        "segments": [
+          {
+            "label": "menus",
+            "elapsedMs": 3521.7000000029802,
+            "scriptMs": 39.64400000000001,
+            "taskMs": 226.118,
+            "layoutMs": 22.521000000000004,
+            "styleMs": 46.135999999999996,
+            "longTaskCount": 0,
+            "longTaskMs": 0,
+            "maxLongTaskMs": 0,
+            "frameCount": 212,
+            "frameP95Ms": 16.799999999999727,
+            "frameMaxMs": 16.800000000000182,
+            "framesOver33ms": 0
+          },
+          {
+            "label": "widget-roundtrip",
+            "elapsedMs": 3001.4000000059605,
+            "scriptMs": 109.238,
+            "taskMs": 375.84199999999987,
+            "layoutMs": 15.197000000000003,
+            "styleMs": 80.573,
+            "longTaskCount": 0,
+            "longTaskMs": 0,
+            "maxLongTaskMs": 0,
+            "frameCount": 179,
+            "frameP95Ms": 16.799999999999272,
+            "frameMaxMs": 16.800000000000182,
+            "framesOver33ms": 0
+          }
+        ]
+      },
+      {
+        "version": "before",
+        "device": "desktop",
+        "scenario": "fallback",
+        "run": 1,
+        "cpuRate": 1,
+        "heapBytes": 11827936,
+        "startupLongTaskCount": 1,
+        "startupLongTaskMs": 94,
+        "startupBlockingMs": 44,
+        "startupLongestTaskMs": 94,
+        "segments": [
+          {
+            "label": "menus",
+            "elapsedMs": 3514.0999999940395,
+            "scriptMs": 626.807,
+            "taskMs": 896.334,
+            "layoutMs": 23.389000000000003,
+            "styleMs": 95.715,
+            "longTaskCount": 0,
+            "longTaskMs": 0,
+            "maxLongTaskMs": 0,
+            "frameCount": 211,
+            "frameP95Ms": 16.799999999999272,
+            "frameMaxMs": 16.800000000000182,
+            "framesOver33ms": 0
+          },
+          {
+            "label": "widget-roundtrip",
+            "elapsedMs": 3001,
+            "scriptMs": 217.7960000000001,
+            "taskMs": 509.92400000000026,
+            "layoutMs": 14.660999999999994,
+            "styleMs": 93.76700000000001,
+            "longTaskCount": 0,
+            "longTaskMs": 0,
+            "maxLongTaskMs": 0,
+            "frameCount": 179,
+            "frameP95Ms": 16.700000000000728,
+            "frameMaxMs": 16.800000000000182,
+            "framesOver33ms": 0
+          }
+        ]
+      },
+      {
+        "version": "after",
+        "device": "desktop",
+        "scenario": "fallback",
+        "run": 1,
+        "cpuRate": 1,
+        "heapBytes": 11375424,
+        "startupLongTaskCount": 4,
+        "startupLongTaskMs": 1176,
+        "startupBlockingMs": 976,
+        "startupLongestTaskMs": 677,
+        "segments": [
+          {
+            "label": "menus",
+            "elapsedMs": 3681.2999999970198,
+            "scriptMs": 366.20199999999994,
+            "taskMs": 554.9580000000001,
+            "layoutMs": 19.192,
+            "styleMs": 66.20799999999998,
+            "longTaskCount": 0,
+            "longTaskMs": 0,
+            "maxLongTaskMs": 0,
+            "frameCount": 117,
+            "frameP95Ms": 66.59999999999945,
+            "frameMaxMs": 66.70000000000073,
+            "framesOver33ms": 46
+          },
+          {
+            "label": "widget-roundtrip",
+            "elapsedMs": 3285.6000000089407,
+            "scriptMs": 444.5060000000001,
+            "taskMs": 1064.4400000000003,
+            "layoutMs": 12.450000000000003,
+            "styleMs": 63.08699999999999,
+            "longTaskCount": 1,
+            "longTaskMs": 282,
+            "maxLongTaskMs": 282,
+            "frameCount": 97,
+            "frameP95Ms": 50.100000000000364,
+            "frameMaxMs": 250.10000000000036,
+            "framesOver33ms": 40
+          }
+        ]
+      },
+      {
+        "version": "after",
+        "device": "desktop",
+        "scenario": "fallback",
+        "run": 2,
+        "cpuRate": 1,
+        "heapBytes": 12601000,
+        "startupLongTaskCount": 4,
+        "startupLongTaskMs": 267,
+        "startupBlockingMs": 67,
+        "startupLongestTaskMs": 93,
+        "segments": [
+          {
+            "label": "menus",
+            "elapsedMs": 3646.3999999910593,
+            "scriptMs": 380.46599999999995,
+            "taskMs": 575.57,
+            "layoutMs": 19.944,
+            "styleMs": 67.22900000000001,
+            "longTaskCount": 0,
+            "longTaskMs": 0,
+            "maxLongTaskMs": 0,
+            "frameCount": 118,
+            "frameP95Ms": 50.100000000000364,
+            "frameMaxMs": 66.69999999999982,
+            "framesOver33ms": 48
+          },
+          {
+            "label": "widget-roundtrip",
+            "elapsedMs": 3103.5999999940395,
+            "scriptMs": 212.974,
+            "taskMs": 413.5209999999998,
+            "layoutMs": 13.860999999999999,
+            "styleMs": 66.86699999999998,
+            "longTaskCount": 0,
+            "longTaskMs": 0,
+            "maxLongTaskMs": 0,
+            "frameCount": 96,
+            "frameP95Ms": 50.100000000000364,
+            "frameMaxMs": 66.69999999999982,
+            "framesOver33ms": 43
+          }
+        ]
+      },
+      {
+        "version": "before",
+        "device": "desktop",
+        "scenario": "fallback",
+        "run": 2,
+        "cpuRate": 1,
+        "heapBytes": 11446548,
+        "startupLongTaskCount": 2,
+        "startupLongTaskMs": 176,
+        "startupBlockingMs": 76,
+        "startupLongestTaskMs": 118,
+        "segments": [
+          {
+            "label": "menus",
+            "elapsedMs": 3557.0999999940395,
+            "scriptMs": 640.11,
+            "taskMs": 927.625,
+            "layoutMs": 30.168,
+            "styleMs": 99.30099999999999,
+            "longTaskCount": 0,
+            "longTaskMs": 0,
+            "maxLongTaskMs": 0,
+            "frameCount": 214,
+            "frameP95Ms": 16.799999999999272,
+            "frameMaxMs": 16.800000000000182,
+            "framesOver33ms": 0
+          },
+          {
+            "label": "widget-roundtrip",
+            "elapsedMs": 2999.6000000089407,
+            "scriptMs": 227.98600000000002,
+            "taskMs": 549.3830000000002,
+            "layoutMs": 19.977999999999994,
+            "styleMs": 102.004,
+            "longTaskCount": 0,
+            "longTaskMs": 0,
+            "maxLongTaskMs": 0,
+            "frameCount": 178,
+            "frameP95Ms": 16.700000000000728,
+            "frameMaxMs": 33.30000000000018,
+            "framesOver33ms": 0
+          }
+        ]
+      },
+      {
+        "version": "before",
+        "device": "desktop",
+        "scenario": "fallback",
+        "run": 3,
+        "cpuRate": 1,
+        "heapBytes": 10825016,
+        "startupLongTaskCount": 1,
+        "startupLongTaskMs": 57,
+        "startupBlockingMs": 7,
+        "startupLongestTaskMs": 57,
+        "segments": [
+          {
+            "label": "menus",
+            "elapsedMs": 3529.5999999940395,
+            "scriptMs": 598.084,
+            "taskMs": 883.3989999999999,
+            "layoutMs": 23.661,
+            "styleMs": 93.522,
+            "longTaskCount": 0,
+            "longTaskMs": 0,
+            "maxLongTaskMs": 0,
+            "frameCount": 212,
+            "frameP95Ms": 16.800000000000182,
+            "frameMaxMs": 16.800000000000182,
+            "framesOver33ms": 0
+          },
+          {
+            "label": "widget-roundtrip",
+            "elapsedMs": 3001.8999999910593,
+            "scriptMs": 226.09400000000002,
+            "taskMs": 522.5980000000001,
+            "layoutMs": 17.15,
+            "styleMs": 93.97299999999997,
+            "longTaskCount": 0,
+            "longTaskMs": 0,
+            "maxLongTaskMs": 0,
+            "frameCount": 178,
+            "frameP95Ms": 16.799999999999272,
+            "frameMaxMs": 33.399999999999636,
+            "framesOver33ms": 0
+          }
+        ]
+      },
+      {
+        "version": "after",
+        "device": "desktop",
+        "scenario": "fallback",
+        "run": 3,
+        "cpuRate": 1,
+        "heapBytes": 12478804,
+        "startupLongTaskCount": 4,
+        "startupLongTaskMs": 246,
+        "startupBlockingMs": 46,
+        "startupLongestTaskMs": 86,
+        "segments": [
+          {
+            "label": "menus",
+            "elapsedMs": 3658.9000000059605,
+            "scriptMs": 372.83500000000004,
+            "taskMs": 565.3180000000001,
+            "layoutMs": 19.871000000000002,
+            "styleMs": 67.62400000000001,
+            "longTaskCount": 0,
+            "longTaskMs": 0,
+            "maxLongTaskMs": 0,
+            "frameCount": 117,
+            "frameP95Ms": 50.099999999999454,
+            "frameMaxMs": 66.69999999999982,
+            "framesOver33ms": 49
+          },
+          {
+            "label": "widget-roundtrip",
+            "elapsedMs": 3098.7000000029802,
+            "scriptMs": 175.817,
+            "taskMs": 367.68,
+            "layoutMs": 13.066999999999995,
+            "styleMs": 65.15799999999999,
+            "longTaskCount": 0,
+            "longTaskMs": 0,
+            "maxLongTaskMs": 0,
+            "frameCount": 102,
+            "frameP95Ms": 50.100000000000364,
+            "frameMaxMs": 66.59999999999945,
+            "framesOver33ms": 39
+          }
+        ]
+      }
+    ],
+    "summary": [
+      {
+        "version": "before",
+        "device": "mobile",
+        "scenario": "worker",
+        "runs": 3,
+        "startupLongTaskCount": 2,
+        "startupLongTaskMs": 235,
+        "startupBlockingMs": 135,
+        "startupLongestTaskMs": 120,
+        "heapBytes": 14352296,
+        "segments": [
+          {
+            "label": "menus",
+            "elapsedMs": 3704.2000000029802,
+            "scriptMs": 176.06199999999995,
+            "taskMs": 969.6960000000001,
+            "layoutMs": 86.585,
+            "styleMs": 254.23800000000003,
+            "longTaskCount": 1,
+            "longTaskMs": 56,
+            "maxLongTaskMs": 56,
+            "frameCount": 220,
+            "frameP95Ms": 16.800000000000182,
+            "frameMaxMs": 49.900000000000546,
+            "framesOver33ms": 1,
+            "ranges": {
+              "scriptMs": [160.864, 179.08500000000004],
+              "frameP95Ms": [16.800000000000182, 16.800000000000182],
+              "framesOver33ms": [1, 1]
+            }
+          },
+          {
+            "label": "widget-roundtrip",
+            "elapsedMs": 3260.8999999910593,
+            "scriptMs": 405.973,
+            "taskMs": 1267.9139999999998,
+            "layoutMs": 49.04299999999998,
+            "styleMs": 288.581,
+            "longTaskCount": 2,
+            "longTaskMs": 291,
+            "maxLongTaskMs": 172,
+            "frameCount": 179,
+            "frameP95Ms": 16.700000000000728,
+            "frameMaxMs": 183.30000000000018,
+            "framesOver33ms": 2,
+            "ranges": {
+              "scriptMs": [404.937, 415.75300000000004],
+              "frameP95Ms": [16.700000000000728, 16.700000000000728],
+              "framesOver33ms": [2, 2]
+            }
+          }
+        ],
+        "ranges": {
+          "startupBlockingMs": [132, 158],
+          "startupLongTaskCount": [2, 2]
+        }
+      },
+      {
+        "version": "after",
+        "device": "mobile",
+        "scenario": "worker",
+        "runs": 3,
+        "startupLongTaskCount": 2,
+        "startupLongTaskMs": 237,
+        "startupBlockingMs": 137,
+        "startupLongestTaskMs": 121,
+        "heapBytes": 12179248,
+        "segments": [
+          {
+            "label": "menus",
+            "elapsedMs": 3712.7000000029802,
+            "scriptMs": 173.89600000000004,
+            "taskMs": 962.974,
+            "layoutMs": 93.208,
+            "styleMs": 252.035,
+            "longTaskCount": 1,
+            "longTaskMs": 60,
+            "maxLongTaskMs": 60,
+            "frameCount": 218,
+            "frameP95Ms": 16.800000000000182,
+            "frameMaxMs": 50,
+            "framesOver33ms": 1,
+            "ranges": {
+              "scriptMs": [170.0649999999999, 178.98800000000003],
+              "frameP95Ms": [16.799999999999272, 16.800000000000182],
+              "framesOver33ms": [1, 1]
+            }
+          },
+          {
+            "label": "widget-roundtrip",
+            "elapsedMs": 3323.2999999970198,
+            "scriptMs": 449.89,
+            "taskMs": 1350.035,
+            "layoutMs": 52.927,
+            "styleMs": 306.08899999999994,
+            "longTaskCount": 2,
+            "longTaskMs": 323,
+            "maxLongTaskMs": 197,
+            "frameCount": 178,
+            "frameP95Ms": 16.799999999999272,
+            "frameMaxMs": 200.0000000000009,
+            "framesOver33ms": 2,
+            "ranges": {
+              "scriptMs": [433.145, 533.907],
+              "frameP95Ms": [16.799999999999272, 16.799999999999272],
+              "framesOver33ms": [2, 3]
+            }
+          }
+        ],
+        "ranges": {
+          "startupBlockingMs": [137, 152],
+          "startupLongTaskCount": [2, 2]
+        }
+      },
+      {
+        "version": "before",
+        "device": "mobile",
+        "scenario": "fallback",
+        "runs": 3,
+        "startupLongTaskCount": 8,
+        "startupLongTaskMs": 1273,
+        "startupBlockingMs": 873,
+        "startupLongestTaskMs": 287,
+        "heapBytes": 9955580,
+        "segments": [
+          {
+            "label": "menus",
+            "elapsedMs": 4012.4000000059605,
+            "scriptMs": 1611.8860000000002,
+            "taskMs": 2380.6920000000005,
+            "layoutMs": 73.99000000000001,
+            "styleMs": 261.64,
+            "longTaskCount": 12,
+            "longTaskMs": 1254,
+            "maxLongTaskMs": 194,
+            "frameCount": 175,
+            "frameP95Ms": 66.59999999999945,
+            "frameMaxMs": 183.39999999999964,
+            "framesOver33ms": 13,
+            "ranges": {
+              "scriptMs": [1604.7710000000002, 1635.317],
+              "frameP95Ms": [50, 66.69999999999982],
+              "framesOver33ms": [13, 14]
+            }
+          },
+          {
+            "label": "widget-roundtrip",
+            "elapsedMs": 3336.7999999970198,
+            "scriptMs": 462.599,
+            "taskMs": 1421.2870000000005,
+            "layoutMs": 51.71599999999999,
+            "styleMs": 316.96500000000003,
+            "longTaskCount": 2,
+            "longTaskMs": 314,
+            "maxLongTaskMs": 194,
+            "frameCount": 178,
+            "frameP95Ms": 16.80000000000109,
+            "frameMaxMs": 216.60000000000036,
+            "framesOver33ms": 2,
+            "ranges": {
+              "scriptMs": [420.8989999999999, 491.6289999999997],
+              "frameP95Ms": [16.799999999999272, 16.80000000000109],
+              "framesOver33ms": [2, 3]
+            }
+          }
+        ],
+        "ranges": {
+          "startupBlockingMs": [735, 1137],
+          "startupLongTaskCount": [7, 9]
+        }
+      },
+      {
+        "version": "after",
+        "device": "mobile",
+        "scenario": "fallback",
+        "runs": 3,
+        "startupLongTaskCount": 12,
+        "startupLongTaskMs": 1710,
+        "startupBlockingMs": 1110,
+        "startupLongestTaskMs": 334,
+        "heapBytes": 11335220,
+        "segments": [
+          {
+            "label": "menus",
+            "elapsedMs": 4363.20000000298,
+            "scriptMs": 1243.217,
+            "taskMs": 2742.32,
+            "layoutMs": 115.55399999999999,
+            "styleMs": 269.233,
+            "longTaskCount": 13,
+            "longTaskMs": 1483,
+            "maxLongTaskMs": 261,
+            "frameCount": 105,
+            "frameP95Ms": 116.69999999999982,
+            "frameMaxMs": 216.59999999999945,
+            "framesOver33ms": 47,
+            "ranges": {
+              "scriptMs": [1234.501, 1302.6709999999996],
+              "frameP95Ms": [66.69999999999982, 133.3000000000011],
+              "framesOver33ms": [46, 54]
+            }
+          },
+          {
+            "label": "widget-roundtrip",
+            "elapsedMs": 3702,
+            "scriptMs": 517.4369999999997,
+            "taskMs": 1495.6630000000005,
+            "layoutMs": 122.61999999999995,
+            "styleMs": 272.466,
+            "longTaskCount": 3,
+            "longTaskMs": 604,
+            "maxLongTaskMs": 367,
+            "frameCount": 105,
+            "frameP95Ms": 50.100000000000364,
+            "frameMaxMs": 366.7000000000007,
+            "framesOver33ms": 36,
+            "ranges": {
+              "scriptMs": [427.187, 603.7340000000003],
+              "frameP95Ms": [50.100000000000364, 83.29999999999927],
+              "framesOver33ms": [34, 44]
+            }
+          }
+        ],
+        "ranges": {
+          "startupBlockingMs": [1042, 2528],
+          "startupLongTaskCount": [8, 14]
+        }
+      },
+      {
+        "version": "before",
+        "device": "desktop",
+        "scenario": "worker",
+        "runs": 3,
+        "startupLongTaskCount": 1,
+        "startupLongTaskMs": 57,
+        "startupBlockingMs": 7,
+        "startupLongestTaskMs": 57,
+        "heapBytes": 12248988,
+        "segments": [
+          {
+            "label": "menus",
+            "elapsedMs": 3514.5999999940395,
+            "scriptMs": 37.03000000000001,
+            "taskMs": 224.18300000000002,
+            "layoutMs": 22.113,
+            "styleMs": 45.123999999999995,
+            "longTaskCount": 0,
+            "longTaskMs": 0,
+            "maxLongTaskMs": 0,
+            "frameCount": 211,
+            "frameP95Ms": 16.799999999999272,
+            "frameMaxMs": 16.800000000000182,
+            "framesOver33ms": 0,
+            "ranges": {
+              "scriptMs": [36.971000000000004, 37.586000000000034],
+              "frameP95Ms": [16.799999999999272, 16.799999999999272],
+              "framesOver33ms": [0, 0]
+            }
+          },
+          {
+            "label": "widget-roundtrip",
+            "elapsedMs": 3001,
+            "scriptMs": 103.84000000000002,
+            "taskMs": 372.89099999999996,
+            "layoutMs": 14.954999999999997,
+            "styleMs": 79.18200000000002,
+            "longTaskCount": 0,
+            "longTaskMs": 0,
+            "maxLongTaskMs": 0,
+            "frameCount": 179,
+            "frameP95Ms": 16.700000000000728,
+            "frameMaxMs": 16.800000000000182,
+            "framesOver33ms": 0,
+            "ranges": {
+              "scriptMs": [101.42199999999995, 104.00600000000001],
+              "frameP95Ms": [16.700000000000728, 16.800000000000182],
+              "framesOver33ms": [0, 0]
+            }
+          }
+        ],
+        "ranges": {
+          "startupBlockingMs": [0, 11],
+          "startupLongTaskCount": [0, 1]
+        }
+      },
+      {
+        "version": "after",
+        "device": "desktop",
+        "scenario": "worker",
+        "runs": 3,
+        "startupLongTaskCount": 1,
+        "startupLongTaskMs": 67,
+        "startupBlockingMs": 17,
+        "startupLongestTaskMs": 67,
+        "heapBytes": 13452236,
+        "segments": [
+          {
+            "label": "menus",
+            "elapsedMs": 3517.800000011921,
+            "scriptMs": 39.64400000000001,
+            "taskMs": 226.118,
+            "layoutMs": 22.521000000000004,
+            "styleMs": 46.135999999999996,
+            "longTaskCount": 0,
+            "longTaskMs": 0,
+            "maxLongTaskMs": 0,
+            "frameCount": 211,
+            "frameP95Ms": 16.700000000000728,
+            "frameMaxMs": 16.800000000000182,
+            "framesOver33ms": 0,
+            "ranges": {
+              "scriptMs": [38.87799999999999, 46.957],
+              "frameP95Ms": [16.700000000000728, 16.799999999999727],
+              "framesOver33ms": [0, 0]
+            }
+          },
+          {
+            "label": "widget-roundtrip",
+            "elapsedMs": 3001.0999999940395,
+            "scriptMs": 112.80000000000001,
+            "taskMs": 383.66099999999994,
+            "layoutMs": 15.693999999999999,
+            "styleMs": 80.573,
+            "longTaskCount": 0,
+            "longTaskMs": 0,
+            "maxLongTaskMs": 0,
+            "frameCount": 179,
+            "frameP95Ms": 16.799999999999272,
+            "frameMaxMs": 16.80000000000109,
+            "framesOver33ms": 0,
+            "ranges": {
+              "scriptMs": [109.238, 113.869],
+              "frameP95Ms": [16.700000000000728, 16.799999999999272],
+              "framesOver33ms": [0, 0]
+            }
+          }
+        ],
+        "ranges": {
+          "startupBlockingMs": [0, 20],
+          "startupLongTaskCount": [1, 1]
+        }
+      },
+      {
+        "version": "before",
+        "device": "desktop",
+        "scenario": "fallback",
+        "runs": 3,
+        "startupLongTaskCount": 1,
+        "startupLongTaskMs": 94,
+        "startupBlockingMs": 44,
+        "startupLongestTaskMs": 94,
+        "heapBytes": 11446548,
+        "segments": [
+          {
+            "label": "menus",
+            "elapsedMs": 3529.5999999940395,
+            "scriptMs": 626.807,
+            "taskMs": 896.334,
+            "layoutMs": 23.661,
+            "styleMs": 95.715,
+            "longTaskCount": 0,
+            "longTaskMs": 0,
+            "maxLongTaskMs": 0,
+            "frameCount": 212,
+            "frameP95Ms": 16.799999999999272,
+            "frameMaxMs": 16.800000000000182,
+            "framesOver33ms": 0,
+            "ranges": {
+              "scriptMs": [598.084, 640.11],
+              "frameP95Ms": [16.799999999999272, 16.800000000000182],
+              "framesOver33ms": [0, 0]
+            }
+          },
+          {
+            "label": "widget-roundtrip",
+            "elapsedMs": 3001,
+            "scriptMs": 226.09400000000002,
+            "taskMs": 522.5980000000001,
+            "layoutMs": 17.15,
+            "styleMs": 93.97299999999997,
+            "longTaskCount": 0,
+            "longTaskMs": 0,
+            "maxLongTaskMs": 0,
+            "frameCount": 178,
+            "frameP95Ms": 16.700000000000728,
+            "frameMaxMs": 33.30000000000018,
+            "framesOver33ms": 0,
+            "ranges": {
+              "scriptMs": [217.7960000000001, 227.98600000000002],
+              "frameP95Ms": [16.700000000000728, 16.799999999999272],
+              "framesOver33ms": [0, 0]
+            }
+          }
+        ],
+        "ranges": {
+          "startupBlockingMs": [7, 76],
+          "startupLongTaskCount": [1, 2]
+        }
+      },
+      {
+        "version": "after",
+        "device": "desktop",
+        "scenario": "fallback",
+        "runs": 3,
+        "startupLongTaskCount": 4,
+        "startupLongTaskMs": 267,
+        "startupBlockingMs": 67,
+        "startupLongestTaskMs": 93,
+        "heapBytes": 12478804,
+        "segments": [
+          {
+            "label": "menus",
+            "elapsedMs": 3658.9000000059605,
+            "scriptMs": 372.83500000000004,
+            "taskMs": 565.3180000000001,
+            "layoutMs": 19.871000000000002,
+            "styleMs": 67.22900000000001,
+            "longTaskCount": 0,
+            "longTaskMs": 0,
+            "maxLongTaskMs": 0,
+            "frameCount": 117,
+            "frameP95Ms": 50.100000000000364,
+            "frameMaxMs": 66.69999999999982,
+            "framesOver33ms": 48,
+            "ranges": {
+              "scriptMs": [366.20199999999994, 380.46599999999995],
+              "frameP95Ms": [50.099999999999454, 66.59999999999945],
+              "framesOver33ms": [46, 49]
+            }
+          },
+          {
+            "label": "widget-roundtrip",
+            "elapsedMs": 3103.5999999940395,
+            "scriptMs": 212.974,
+            "taskMs": 413.5209999999998,
+            "layoutMs": 13.066999999999995,
+            "styleMs": 65.15799999999999,
+            "longTaskCount": 0,
+            "longTaskMs": 0,
+            "maxLongTaskMs": 0,
+            "frameCount": 97,
+            "frameP95Ms": 50.100000000000364,
+            "frameMaxMs": 66.69999999999982,
+            "framesOver33ms": 40,
+            "ranges": {
+              "scriptMs": [175.817, 444.5060000000001],
+              "frameP95Ms": [50.100000000000364, 50.100000000000364],
+              "framesOver33ms": [39, 43]
+            }
+          }
+        ],
+        "ranges": {
+          "startupBlockingMs": [46, 976],
+          "startupLongTaskCount": [4, 4]
+        }
+      }
+    ]
+  },
+  "renderingTraceBreakdown": [
+    {
+      "version": "after",
+      "device": "desktop",
+      "scenario": "fallback",
+      "run": 1,
+      "segments": [
+        {
+          "label": "menus",
+          "PaintMs": 11.775,
+          "LayoutMs": 18.72,
+          "UpdateLayoutTreeMs": 69.851,
+          "PrePaintMs": 12.836,
+          "browserRasterTaskMs": 18.117,
+          "browserGPUTaskMs": 172.241
+        },
+        {
+          "label": "widget-roundtrip",
+          "PaintMs": 23.988,
+          "LayoutMs": 19.255,
+          "UpdateLayoutTreeMs": 59.254,
+          "PrePaintMs": 14.046,
+          "browserRasterTaskMs": 65.422,
+          "browserGPUTaskMs": 169.087
+        }
+      ]
+    },
+    {
+      "version": "before",
+      "device": "desktop",
+      "scenario": "fallback",
+      "run": 3,
+      "segments": [
+        {
+          "label": "menus",
+          "PaintMs": 23.634,
+          "LayoutMs": 22.775,
+          "UpdateLayoutTreeMs": 95.856,
+          "PrePaintMs": 21.121,
+          "browserRasterTaskMs": 47.843,
+          "browserGPUTaskMs": 241.599
+        },
+        {
+          "label": "widget-roundtrip",
+          "PaintMs": 52.659,
+          "LayoutMs": 23.308,
+          "UpdateLayoutTreeMs": 90.649,
+          "PrePaintMs": 24.4,
+          "browserRasterTaskMs": 129.527,
+          "browserGPUTaskMs": 321.21
+        }
+      ]
+    },
+    {
+      "version": "before",
+      "device": "desktop",
+      "scenario": "worker",
+      "run": 3,
+      "segments": [
+        {
+          "label": "menus",
+          "PaintMs": 20.88,
+          "LayoutMs": 22.032,
+          "UpdateLayoutTreeMs": 47.201,
+          "PrePaintMs": 13.079,
+          "browserRasterTaskMs": 39.348,
+          "browserGPUTaskMs": 103.803
+        },
+        {
+          "label": "widget-roundtrip",
+          "PaintMs": 54.847,
+          "LayoutMs": 21.408,
+          "UpdateLayoutTreeMs": 75.031,
+          "PrePaintMs": 22.397,
+          "browserRasterTaskMs": 129.851,
+          "browserGPUTaskMs": 265.831
+        }
+      ]
+    },
+    {
+      "version": "before",
+      "device": "mobile",
+      "scenario": "worker",
+      "run": 1,
+      "segments": [
+        {
+          "label": "menus",
+          "PaintMs": 92.837,
+          "LayoutMs": 83.168,
+          "UpdateLayoutTreeMs": 266.577,
+          "PrePaintMs": 64.547,
+          "browserRasterTaskMs": 46.98,
+          "browserGPUTaskMs": 128.117
+        },
+        {
+          "label": "widget-roundtrip",
+          "PaintMs": 142.113,
+          "LayoutMs": 78.884,
+          "UpdateLayoutTreeMs": 260.437,
+          "PrePaintMs": 69.064,
+          "browserRasterTaskMs": 100.567,
+          "browserGPUTaskMs": 220.676
+        }
+      ]
+    },
+    {
+      "version": "before",
+      "device": "mobile",
+      "scenario": "fallback",
+      "run": 1,
+      "segments": [
+        {
+          "label": "menus",
+          "PaintMs": 68.193,
+          "LayoutMs": 70.497,
+          "UpdateLayoutTreeMs": 271.17,
+          "PrePaintMs": 58.672,
+          "browserRasterTaskMs": 37.94,
+          "browserGPUTaskMs": 148.118
+        },
+        {
+          "label": "widget-roundtrip",
+          "PaintMs": 153.556,
+          "LayoutMs": 89.024,
+          "UpdateLayoutTreeMs": 292.701,
+          "PrePaintMs": 78.06,
+          "browserRasterTaskMs": 185.511,
+          "browserGPUTaskMs": 280.178
+        }
+      ]
+    },
+    {
+      "version": "after",
+      "device": "desktop",
+      "scenario": "fallback",
+      "run": 3,
+      "segments": [
+        {
+          "label": "menus",
+          "PaintMs": 12.15,
+          "LayoutMs": 19.361,
+          "UpdateLayoutTreeMs": 71.364,
+          "PrePaintMs": 13.375,
+          "browserRasterTaskMs": 17.693,
+          "browserGPUTaskMs": 171.682
+        },
+        {
+          "label": "widget-roundtrip",
+          "PaintMs": 25.697,
+          "LayoutMs": 20.046,
+          "UpdateLayoutTreeMs": 61.032,
+          "PrePaintMs": 13.913,
+          "browserRasterTaskMs": 64.413,
+          "browserGPUTaskMs": 172.788
+        }
+      ]
+    },
+    {
+      "version": "after",
+      "device": "desktop",
+      "scenario": "worker",
+      "run": 2,
+      "segments": [
+        {
+          "label": "menus",
+          "PaintMs": 20.644,
+          "LayoutMs": 21.714,
+          "UpdateLayoutTreeMs": 48.61,
+          "PrePaintMs": 14.799,
+          "browserRasterTaskMs": 38.09,
+          "browserGPUTaskMs": 102.101
+        },
+        {
+          "label": "widget-roundtrip",
+          "PaintMs": 57.969,
+          "LayoutMs": 22.286,
+          "UpdateLayoutTreeMs": 76.487,
+          "PrePaintMs": 22.606,
+          "browserRasterTaskMs": 146.341,
+          "browserGPUTaskMs": 281.239
+        }
+      ]
+    },
+    {
+      "version": "before",
+      "device": "desktop",
+      "scenario": "fallback",
+      "run": 1,
+      "segments": [
+        {
+          "label": "menus",
+          "PaintMs": 22.608,
+          "LayoutMs": 22.536,
+          "UpdateLayoutTreeMs": 97.981,
+          "PrePaintMs": 17.478,
+          "browserRasterTaskMs": 45.249,
+          "browserGPUTaskMs": 236.147
+        },
+        {
+          "label": "widget-roundtrip",
+          "PaintMs": 52.537,
+          "LayoutMs": 20.97,
+          "UpdateLayoutTreeMs": 89.966,
+          "PrePaintMs": 23.571,
+          "browserRasterTaskMs": 125.264,
+          "browserGPUTaskMs": 311.841
+        }
+      ]
+    },
+    {
+      "version": "before",
+      "device": "desktop",
+      "scenario": "worker",
+      "run": 1,
+      "segments": [
+        {
+          "label": "menus",
+          "PaintMs": 20.858,
+          "LayoutMs": 21.5,
+          "UpdateLayoutTreeMs": 47.158,
+          "PrePaintMs": 12.886,
+          "browserRasterTaskMs": 39.302,
+          "browserGPUTaskMs": 105.88
+        },
+        {
+          "label": "widget-roundtrip",
+          "PaintMs": 55.322,
+          "LayoutMs": 21.512,
+          "UpdateLayoutTreeMs": 75.5,
+          "PrePaintMs": 22.186,
+          "browserRasterTaskMs": 135.155,
+          "browserGPUTaskMs": 286.236
+        }
+      ]
+    },
+    {
+      "version": "after",
+      "device": "mobile",
+      "scenario": "worker",
+      "run": 2,
+      "segments": [
+        {
+          "label": "menus",
+          "PaintMs": 97.347,
+          "LayoutMs": 86.256,
+          "UpdateLayoutTreeMs": 260.417,
+          "PrePaintMs": 61.659,
+          "browserRasterTaskMs": 42.979,
+          "browserGPUTaskMs": 100.069
+        },
+        {
+          "label": "widget-roundtrip",
+          "PaintMs": 143.613,
+          "LayoutMs": 80.717,
+          "UpdateLayoutTreeMs": 274.367,
+          "PrePaintMs": 78.101,
+          "browserRasterTaskMs": 101.378,
+          "browserGPUTaskMs": 202.89
+        }
+      ]
+    },
+    {
+      "version": "before",
+      "device": "mobile",
+      "scenario": "fallback",
+      "run": 3,
+      "segments": [
+        {
+          "label": "menus",
+          "PaintMs": 66.757,
+          "LayoutMs": 68.436,
+          "UpdateLayoutTreeMs": 264.018,
+          "PrePaintMs": 54.054,
+          "browserRasterTaskMs": 26.954,
+          "browserGPUTaskMs": 127.934
+        },
+        {
+          "label": "widget-roundtrip",
+          "PaintMs": 134.518,
+          "LayoutMs": 79.551,
+          "UpdateLayoutTreeMs": 269.999,
+          "PrePaintMs": 68.219,
+          "browserRasterTaskMs": 97.741,
+          "browserGPUTaskMs": 194.57
+        }
+      ]
+    },
+    {
+      "version": "after",
+      "device": "mobile",
+      "scenario": "fallback",
+      "run": 2,
+      "segments": [
+        {
+          "label": "menus",
+          "PaintMs": 69.25,
+          "LayoutMs": 113.554,
+          "UpdateLayoutTreeMs": 289.113,
+          "PrePaintMs": 220.768,
+          "browserRasterTaskMs": 27.235,
+          "browserGPUTaskMs": 145.517
+        },
+        {
+          "label": "widget-roundtrip",
+          "PaintMs": 101.674,
+          "LayoutMs": 170.128,
+          "UpdateLayoutTreeMs": 240.728,
+          "PrePaintMs": 56.229,
+          "browserRasterTaskMs": 81.286,
+          "browserGPUTaskMs": 125.017
+        }
+      ]
+    },
+    {
+      "version": "before",
+      "device": "mobile",
+      "scenario": "worker",
+      "run": 3,
+      "segments": [
+        {
+          "label": "menus",
+          "PaintMs": 93.657,
+          "LayoutMs": 79.347,
+          "UpdateLayoutTreeMs": 247.538,
+          "PrePaintMs": 60.51,
+          "browserRasterTaskMs": 40.308,
+          "browserGPUTaskMs": 101.669
+        },
+        {
+          "label": "widget-roundtrip",
+          "PaintMs": 148.126,
+          "LayoutMs": 77.226,
+          "UpdateLayoutTreeMs": 266.855,
+          "PrePaintMs": 75.79,
+          "browserRasterTaskMs": 98.604,
+          "browserGPUTaskMs": 201.441
+        }
+      ]
+    },
+    {
+      "version": "after",
+      "device": "mobile",
+      "scenario": "worker",
+      "run": 1,
+      "segments": [
+        {
+          "label": "menus",
+          "PaintMs": 92.045,
+          "LayoutMs": 90.853,
+          "UpdateLayoutTreeMs": 272.518,
+          "PrePaintMs": 70.217,
+          "browserRasterTaskMs": 54.307,
+          "browserGPUTaskMs": 107.981
+        },
+        {
+          "label": "widget-roundtrip",
+          "PaintMs": 157.368,
+          "LayoutMs": 97.859,
+          "UpdateLayoutTreeMs": 321.371,
+          "PrePaintMs": 83.136,
+          "browserRasterTaskMs": 119.223,
+          "browserGPUTaskMs": 231.425
+        }
+      ]
+    },
+    {
+      "version": "before",
+      "device": "desktop",
+      "scenario": "worker",
+      "run": 2,
+      "segments": [
+        {
+          "label": "menus",
+          "PaintMs": 20.73,
+          "LayoutMs": 20.999,
+          "UpdateLayoutTreeMs": 46.867,
+          "PrePaintMs": 12.692,
+          "browserRasterTaskMs": 38.248,
+          "browserGPUTaskMs": 102.315
+        },
+        {
+          "label": "widget-roundtrip",
+          "PaintMs": 52.697,
+          "LayoutMs": 21.098,
+          "UpdateLayoutTreeMs": 74.389,
+          "PrePaintMs": 21.468,
+          "browserRasterTaskMs": 123.134,
+          "browserGPUTaskMs": 263.044
+        }
+      ]
+    },
+    {
+      "version": "after",
+      "device": "desktop",
+      "scenario": "worker",
+      "run": 1,
+      "segments": [
+        {
+          "label": "menus",
+          "PaintMs": 23.604,
+          "LayoutMs": 24.063,
+          "UpdateLayoutTreeMs": 55.941,
+          "PrePaintMs": 17.513,
+          "browserRasterTaskMs": 43.207,
+          "browserGPUTaskMs": 109.026
+        },
+        {
+          "label": "widget-roundtrip",
+          "PaintMs": 52.776,
+          "LayoutMs": 22.414,
+          "UpdateLayoutTreeMs": 78.035,
+          "PrePaintMs": 21.721,
+          "browserRasterTaskMs": 122.12,
+          "browserGPUTaskMs": 273.063
+        }
+      ]
+    },
+    {
+      "version": "before",
+      "device": "desktop",
+      "scenario": "fallback",
+      "run": 2,
+      "segments": [
+        {
+          "label": "menus",
+          "PaintMs": 23.588,
+          "LayoutMs": 29.268,
+          "UpdateLayoutTreeMs": 101.699,
+          "PrePaintMs": 18.194,
+          "browserRasterTaskMs": 47.761,
+          "browserGPUTaskMs": 251.052
+        },
+        {
+          "label": "widget-roundtrip",
+          "PaintMs": 56.561,
+          "LayoutMs": 26.35,
+          "UpdateLayoutTreeMs": 98.452,
+          "PrePaintMs": 25.539,
+          "browserRasterTaskMs": 143.131,
+          "browserGPUTaskMs": 351.394
+        }
+      ]
+    },
+    {
+      "version": "after",
+      "device": "mobile",
+      "scenario": "fallback",
+      "run": 1,
+      "segments": [
+        {
+          "label": "menus",
+          "PaintMs": 79.538,
+          "LayoutMs": 239.498,
+          "UpdateLayoutTreeMs": 325.997,
+          "PrePaintMs": 125.058,
+          "browserRasterTaskMs": 36.433,
+          "browserGPUTaskMs": 148.453
+        },
+        {
+          "label": "widget-roundtrip",
+          "PaintMs": 101.995,
+          "LayoutMs": 167.129,
+          "UpdateLayoutTreeMs": 259.983,
+          "PrePaintMs": 59.736,
+          "browserRasterTaskMs": 82.012,
+          "browserGPUTaskMs": 2039.604
+        }
+      ]
+    },
+    {
+      "version": "after",
+      "device": "desktop",
+      "scenario": "worker",
+      "run": 3,
+      "segments": [
+        {
+          "label": "menus",
+          "PaintMs": 20.433,
+          "LayoutMs": 21.916,
+          "UpdateLayoutTreeMs": 49.365,
+          "PrePaintMs": 14.966,
+          "browserRasterTaskMs": 37.929,
+          "browserGPUTaskMs": 103.654
+        },
+        {
+          "label": "widget-roundtrip",
+          "PaintMs": 53.397,
+          "LayoutMs": 21.77,
+          "UpdateLayoutTreeMs": 76.817,
+          "PrePaintMs": 21.801,
+          "browserRasterTaskMs": 169.752,
+          "browserGPUTaskMs": 283.127
+        }
+      ]
+    },
+    {
+      "version": "after",
+      "device": "mobile",
+      "scenario": "worker",
+      "run": 3,
+      "segments": [
+        {
+          "label": "menus",
+          "PaintMs": 84.671,
+          "LayoutMs": 89.794,
+          "UpdateLayoutTreeMs": 265.492,
+          "PrePaintMs": 65.891,
+          "browserRasterTaskMs": 44.417,
+          "browserGPUTaskMs": 101.379
+        },
+        {
+          "label": "widget-roundtrip",
+          "PaintMs": 153.279,
+          "LayoutMs": 86.628,
+          "UpdateLayoutTreeMs": 286.822,
+          "PrePaintMs": 74.148,
+          "browserRasterTaskMs": 102.909,
+          "browserGPUTaskMs": 203.374
+        }
+      ]
+    },
+    {
+      "version": "after",
+      "device": "mobile",
+      "scenario": "fallback",
+      "run": 3,
+      "segments": [
+        {
+          "label": "menus",
+          "PaintMs": 56.734,
+          "LayoutMs": 64.728,
+          "UpdateLayoutTreeMs": 259.477,
+          "PrePaintMs": 71.116,
+          "browserRasterTaskMs": 20.951,
+          "browserGPUTaskMs": 136.144
+        },
+        {
+          "label": "widget-roundtrip",
+          "PaintMs": 90.838,
+          "LayoutMs": 88.474,
+          "UpdateLayoutTreeMs": 225.706,
+          "PrePaintMs": 57.192,
+          "browserRasterTaskMs": 76.9,
+          "browserGPUTaskMs": 125.127
+        }
+      ]
+    },
+    {
+      "version": "before",
+      "device": "mobile",
+      "scenario": "fallback",
+      "run": 2,
+      "segments": [
+        {
+          "label": "menus",
+          "PaintMs": 78.174,
+          "LayoutMs": 75.122,
+          "UpdateLayoutTreeMs": 281.794,
+          "PrePaintMs": 66.328,
+          "browserRasterTaskMs": 29.405,
+          "browserGPUTaskMs": 130.44
+        },
+        {
+          "label": "widget-roundtrip",
+          "PaintMs": 159.417,
+          "LayoutMs": 87.643,
+          "UpdateLayoutTreeMs": 293.422,
+          "PrePaintMs": 79.749,
+          "browserRasterTaskMs": 109.557,
+          "browserGPUTaskMs": 212.863
+        }
+      ]
+    },
+    {
+      "version": "before",
+      "device": "mobile",
+      "scenario": "worker",
+      "run": 2,
+      "segments": [
+        {
+          "label": "menus",
+          "PaintMs": 94.63,
+          "LayoutMs": 85.027,
+          "UpdateLayoutTreeMs": 262.65,
+          "PrePaintMs": 61.116,
+          "browserRasterTaskMs": 45.744,
+          "browserGPUTaskMs": 108.001
+        },
+        {
+          "label": "widget-roundtrip",
+          "PaintMs": 149.277,
+          "LayoutMs": 80.056,
+          "UpdateLayoutTreeMs": 266.638,
+          "PrePaintMs": 72.316,
+          "browserRasterTaskMs": 99.914,
+          "browserGPUTaskMs": 197.363
+        }
+      ]
+    },
+    {
+      "version": "after",
+      "device": "desktop",
+      "scenario": "fallback",
+      "run": 2,
+      "segments": [
+        {
+          "label": "menus",
+          "PaintMs": 12.69,
+          "LayoutMs": 19.437,
+          "UpdateLayoutTreeMs": 70.983,
+          "PrePaintMs": 13.799,
+          "browserRasterTaskMs": 18.222,
+          "browserGPUTaskMs": 182.831
+        },
+        {
+          "label": "widget-roundtrip",
+          "PaintMs": 26.542,
+          "LayoutMs": 21.381,
+          "UpdateLayoutTreeMs": 62.342,
+          "PrePaintMs": 14.771,
+          "browserRasterTaskMs": 68.953,
+          "browserGPUTaskMs": 187.002
+        }
+      ]
+    }
+  ]
+}

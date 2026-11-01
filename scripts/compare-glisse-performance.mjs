@@ -11,6 +11,7 @@ import {
   fixtureHeaders,
   session,
   storageKey,
+  studentId,
 } from "./glisse-browser-fixture.mjs";
 
 const output = process.env.AURA_COMPARE_OUTPUT || "/tmp/aura-glisse-comparison";
@@ -40,6 +41,7 @@ try {
         for (const version of run % 2 ? [...versions].reverse() : versions) {
           const context = await browser.createBrowserContext();
           const page = await context.newPage();
+          await page.setBypassServiceWorker(true);
           const fixture = createFixture();
           const errors = [];
           page.on("pageerror", (error) => errors.push(error.message));
@@ -60,19 +62,23 @@ try {
             });
           });
           await page.evaluateOnNewDocument(
-            (key, value, origin, locale, authenticated) => {
+            (key, value, origin, locale, authenticated, dismissInstall, studentId) => {
               if (location.origin !== origin) return;
               localStorage.setItem("gou-locale", locale);
               if (authenticated) localStorage.setItem(key, JSON.stringify(value));
+              if (dismissInstall)
+                localStorage.setItem(`aura-install-invitation:${studentId}`, "never");
             },
             storageKey,
             session,
             version.origin,
             locale,
             path.startsWith("/portal"),
+            process.env.AURA_COMPARE_DISMISS_INSTALL === "1",
+            studentId,
           );
           const url = `${version.origin}${path}`;
-          const { lhr, report } = await lighthouse(
+          const { lhr, report, artifacts } = await lighthouse(
             url,
             {
               logLevel: "error",
@@ -154,6 +160,13 @@ try {
           const name = `${version.name}-${device}-${path.includes("performance") ? "performance" : path.slice(1)}-${run + 1}`;
           writeFileSync(join(output, `${name}.json`), report[0]);
           writeFileSync(join(output, `${name}.html`), report[1]);
+          if (process.env.AURA_COMPARE_SAVE_TRACES === "1") {
+            writeFileSync(join(output, `${name}.trace.json`), JSON.stringify(artifacts.Trace));
+            writeFileSync(
+              join(output, `${name}.devtoolslog.json`),
+              JSON.stringify(artifacts.DevtoolsLog),
+            );
+          }
           writeFileSync(
             join(output, "runs.json"),
             JSON.stringify(
