@@ -145,7 +145,7 @@ function prune() {
   }
 }
 
-/** Same Glisse optics, computed off the main thread for the large static panels. */
+/** Retains Glisse 0.4.3 optics off the main thread for the large static panels. */
 export const GlassPanel = forwardRef<HTMLDivElement, GlassProps>(function GlassPanel(props, ref) {
   const element = useRef<HTMLDivElement>(null);
   const [fallback, setFallback] = useState(() => !supportsGlassPanel());

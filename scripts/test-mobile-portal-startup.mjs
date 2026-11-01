@@ -14,11 +14,8 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.AURA_PLAYWRIGHT_PATH || "playwright");
 const browser = await chromium.launch({ channel: "chrome" });
 const origin = process.env.AURA_TEST_URL || "http://127.0.0.1:4272";
-const upstream = readFileSync("node_modules/glisse/dist/index.js", "utf8");
-const optics = upstream.slice(
-  upstream.indexOf("function profile(bezel, thickness)"),
-  upstream.indexOf("function lens(width, height, radius"),
-);
+// The worker intentionally retains the 0.4.3 material; controls use installed Glisse.
+const optics = readFileSync(new URL("./fixtures/glisse-0.4.3-optics.txt", import.meta.url), "utf8");
 async function prepare(failure) {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },

@@ -1,4 +1,4 @@
-// Compare raw pixels against installed Glisse, without PNG encoding or a GPU.
+// Compare raw pixels against the frozen Glisse 0.4.3 reference, without PNG encoding or a GPU.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
@@ -39,11 +39,8 @@ const current = new Function(
     }
   },
 );
-const upstream = readFileSync("node_modules/glisse/dist/index.js", "utf8");
-const optics = upstream.slice(
-  upstream.indexOf("function profile(bezel, thickness)"),
-  upstream.indexOf("function lens(width, height, radius"),
-);
+// The worker intentionally retains the 0.4.3 material; controls use installed Glisse.
+const optics = readFileSync(new URL("./fixtures/glisse-0.4.3-optics.txt", import.meta.url), "utf8");
 const original = (density) =>
   new Function(
     "document",
