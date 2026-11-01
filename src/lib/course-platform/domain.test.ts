@@ -2069,6 +2069,28 @@ test("A replacement cannot silently lose an enrolled learner or use an expired t
   }
 });
 
+test("Teachers can cancel and replace lessons when no pay rate is configured", () => {
+  const state = pay(fixture());
+  state.rates = [];
+  state.earnings = [];
+  const lesson = active(state)[0];
+  const command = cmd("session.cancel_replace", { id: lesson.id });
+  const teacher = { id: "teacher", role: "teacher", active: true };
+  const review = preview(state, [command], teacher, now);
+  const next = execute(state, [command], teacher, now, state.revision);
+  const replacement = next.sessions.find((item) => item.predecessors.includes(lesson.id))!;
+  assert.equal(replacement.date, "2026-10-05");
+  assert.equal(next.sessions.find((item) => item.id === lesson.id)?.status, "cancelled");
+  assert.ok(review.lessons.some((item) => item.after.id === replacement.id));
+  assert.ok(
+    next.obligations
+      .find((item) => item.sessionIds.includes(lesson.id))
+      ?.sessionIds.includes(replacement.id),
+  );
+  assert.equal(next.earnings.length, 0);
+  assert.deepEqual(execute(next, [command], teacher, now, next.revision), next);
+});
+
 test("Automatic replacement picks the earliest slot across subject series", () => {
   let state = fixture();
   state = run(state, "plan.set", {
