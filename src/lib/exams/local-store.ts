@@ -47,14 +47,15 @@ export function readExams(demo: boolean): Exam[] {
           30 * 86400000
       );
     })
-    .map((e): Exam =>
-      e.status === "open" && now >= new Date(e.startsAt).getTime() + e.minutes * 60000
-        ? {
-            ...e,
-            status: "ended",
-            endedAt: new Date(new Date(e.startsAt).getTime() + e.minutes * 60000).toISOString(),
-          }
-        : e,
+    .map(
+      (e): Exam =>
+        e.status === "open" && now >= new Date(e.startsAt).getTime() + e.minutes * 60000
+          ? {
+              ...e,
+              status: "ended",
+              endedAt: new Date(new Date(e.startsAt).getTime() + e.minutes * 60000).toISOString(),
+            }
+          : e,
     );
   if (JSON.stringify(retained) !== raw)
     window.localStorage.setItem(key(demo), JSON.stringify(retained));
@@ -67,12 +68,17 @@ export async function examRequest(
   event?: Record<string, unknown>,
 ) {
   if (!supabase || !canUseSupabase()) throw new Error("Sign in to manage exams");
-  const { data, error } = await supabase.rpc("live_exam_api", {
-    p_action: action,
-    p_exam: exam ?? null,
-    p_id: id ?? null,
-    p_event: event ?? null,
-  });
+  const { data, error } =
+    action === "list"
+      ? await supabase.rpc("portal_live_exam_list", {
+          p_include_history: event?.includeHistory === true,
+        })
+      : await supabase.rpc("live_exam_api", {
+          p_action: action,
+          p_exam: exam ?? null,
+          p_id: id ?? null,
+          p_event: event ?? null,
+        });
   if (error) throw new Error(error.message);
   return data;
 }
@@ -124,7 +130,7 @@ export async function addExamEvent(
     ],
   });
 }
-export function useExams(demo: boolean) {
+export function useExams(demo: boolean, includeHistory = false) {
   const [exams, setExams] = useState<Exam[]>([]);
   const [storageError, setStorageError] = useState(false);
   useEffect(() => {
@@ -147,7 +153,9 @@ export function useExams(demo: boolean) {
           }
           sessionStorage.setItem("aura-exam-outbox", JSON.stringify(remaining));
         }
-        const data = demo ? readExams(true) : await examRequest("list");
+        const data = demo
+          ? readExams(true)
+          : await examRequest("list", undefined, undefined, { includeHistory });
         if (!active || request !== sequence) return;
         setExams(data);
         setStorageError(false);
@@ -172,7 +180,7 @@ export function useExams(demo: boolean) {
       window.removeEventListener("storage", refresh);
       clearInterval(interval);
     };
-  }, [demo]);
+  }, [demo, includeHistory]);
   return { exams: exams.sort((a, b) => a.startsAt.localeCompare(b.startsAt)), storageError };
 }
 // Preview data stays local; live accounts always use the authorized backend.

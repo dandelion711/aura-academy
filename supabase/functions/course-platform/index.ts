@@ -1,3 +1,4 @@
+import { scopePortalState } from "../../../src/lib/course-platform/read-scope.ts";
 import {
   filterCourseState,
   visibleCourseBalances,
@@ -102,7 +103,34 @@ Deno.serve(async (request) => {
       });
     }
     if (body.action === "load") {
-      const safe = filterCourseState(state, profile.id, profile.role);
+      const authorized = filterCourseState(state, profile.id, profile.role);
+      let requestedCourseIds: string[] | undefined;
+      if (body.courseIds !== undefined) {
+        if (
+          !Array.isArray(body.courseIds) ||
+          body.courseIds.length > 250 ||
+          body.courseIds.some((id: unknown) => typeof id !== "string")
+        )
+          return response({ error: "Invalid cohort selection" }, 400);
+        const headers = await admin.rpc("course_portal_identities", {
+          p_ids: authorized.courses.map((course) => course.id),
+        });
+        if (headers.error) throw headers.error;
+        requestedCourseIds = authorized.courses
+          .filter(
+            (course) =>
+              body.courseIds.includes(course.id) ||
+              body.courseIds.includes(headers.data[course.id]),
+          )
+          .map((course) => course.id);
+      }
+      const scoped = scopePortalState(
+        authorized,
+        body.scope === "current" ? "current" : "history",
+        requestedCourseIds,
+      );
+      const safe = scoped.state;
+      const deferred = new Set(scoped.deferredCourseIds);
       let people: { id: string; full_name: string; role: string; status: string }[] = [];
       if (profile.role === "admin") {
         for (let from = 0; ; from += 1000) {
@@ -156,9 +184,15 @@ Deno.serve(async (request) => {
       return response({
         identities,
         meetingUrls,
+        deferredCourseIds: scoped.deferredCourseIds,
+        cohortTeachers: scoped.cohortTeachers,
         state: safe,
-        balances: visibleCourseBalances(state, profile.id, profile.role, now),
-        studentBilling: visibleTeacherStudentBilling(state, profile.id, profile.role, now),
+        balances: visibleCourseBalances(state, profile.id, profile.role, now).filter(
+          (account) => !deferred.has(account.courseId),
+        ),
+        studentBilling: visibleTeacherStudentBilling(state, profile.id, profile.role, now).filter(
+          (account) => !deferred.has(account.courseId),
+        ),
         now,
         unpricedCourseIds:
           profile.role === "teacher"

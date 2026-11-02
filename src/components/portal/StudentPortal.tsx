@@ -400,7 +400,7 @@ const emptyStudentData: StudentPortalData = {
 export function StudentPortal() {
   const { user, demoMode } = useAuth();
   const userId = user?.id;
-  const { active, setActive } = usePortalLocation();
+  const { location, active, setActive } = usePortalLocation();
   const { dataVersion } = useNotifications();
   const [data, setData] = useState<StudentPortalData | null>(() =>
     demoMode && user ? previewData(user.id) : null,
@@ -408,6 +408,13 @@ export function StudentPortal() {
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   const studentActive = active === "schedule" ? "attendance" : active;
+  const readScope = studentActive === "overview" ? "current" : "history";
+  const historySelection =
+    studentActive === "performance"
+      ? (location.cohort ?? (data ? performanceClasses(data, userId ?? "")[0]?.id : "") ?? "")
+      : undefined;
+  const readKey = `${userId}/${readScope}/${historySelection ?? "*"}`;
+  const [loadedScope, setLoadedScope] = useState<string>(demoMode ? readKey : "");
   const navigationRequest = useRef(0);
   useEffect(
     () => () => {
@@ -439,9 +446,24 @@ export function StudentPortal() {
     if (!userId || demoMode) return;
     let alive = true;
     setError("");
-    Promise.all([loadStudentData(userId, true), loadCourses()])
+    Promise.all([
+      loadStudentData(
+        userId,
+        true,
+        false,
+        readScope,
+        historySelection === undefined ? undefined : [historySelection].filter(Boolean),
+      ),
+      loadCourses(
+        readScope,
+        historySelection === undefined ? undefined : [historySelection].filter(Boolean),
+      ),
+    ])
       .then(([result, snapshot]) => {
-        if (alive && result) setData(integrateStudent(result, snapshot, userId));
+        if (alive && result) {
+          setData(integrateStudent(result, snapshot, userId));
+          setLoadedScope(readKey);
+        }
       })
       .catch((caught) => {
         if (!alive) return;
@@ -454,10 +476,10 @@ export function StudentPortal() {
     };
     // Navigation consumes the loaded workspace. Saves/retries, account changes
     // and bounded notification/focus invalidations still refresh authoritative data.
-  }, [demoMode, userId, dataVersion, retry]);
+  }, [demoMode, userId, dataVersion, retry, readScope, historySelection, readKey]);
 
   const widgetStatus: WidgetStatus = {
-    ready: Boolean(data),
+    ready: Boolean(data) && (demoMode || loadedScope === readKey),
     error,
     onRetry: () => setRetry((value) => value + 1),
   };

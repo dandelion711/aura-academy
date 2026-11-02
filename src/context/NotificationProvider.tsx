@@ -95,7 +95,10 @@ function NotificationSession({
         const [list, count] =
           demoMode || !userId
             ? [{ items: [] as PortalNotification[], total: 0 }, 0]
-            : await Promise.all([loadNotifications({ size: 6 }), unreadNotificationCount()]);
+            : await Promise.all([
+                loadNotifications({ size: 6, unread: true }),
+                unreadNotificationCount(),
+              ]);
         if (!request.isCurrent()) return;
         const key = `${list.total}/${contentKey(list.items)}`;
         contentChanged = previousKey !== undefined && key !== previousKey;

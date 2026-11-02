@@ -1,3 +1,4 @@
+import type { PortalReadScope } from "./course-platform/read-scope.ts";
 import { loadStudentAssessments } from "./certificates/api";
 import { labels, safeUrl, evaluationLocked, type Assessment } from "./certificates/domain";
 import { allRows } from "./pagination";
@@ -198,6 +199,7 @@ export type StudentCertificate = {
 };
 
 export type StudentPortalData = {
+  historyClasses?: { id: string; name: string; level: string; status: string }[];
   publishedReports?: MonthlyReportVersion[];
   courses?: import("./course-platform/api").CoursePortalSnapshot;
   classes: ClassRecord[];
@@ -714,17 +716,25 @@ function mapHomeworkRows(rows: HomeworkRegisterRow[]): HomeworkRecord[] {
 }
 
 const homeworkReads = createInFlightRead<HomeworkRecord[]>();
-export async function loadStaffHomework(): Promise<HomeworkRecord[]> {
+export async function loadStaffHomework(
+  scope: PortalReadScope = "history",
+): Promise<HomeworkRecord[]> {
   if (!canUseSupabase() || !supabase) return [];
   const { data, error } = await supabase.auth.getSession();
   if (error) throw portalRequestError(error, "Session");
-  if (!data.session) return readStaffHomework();
-  return structuredClone(await homeworkReads.read(data.session.access_token, readStaffHomework));
+  if (!data.session) return readStaffHomework(scope);
+  return structuredClone(
+    await homeworkReads.read(`${data.session.access_token}/${scope}`, () =>
+      readStaffHomework(scope),
+    ),
+  );
 }
-async function readStaffHomework(): Promise<HomeworkRecord[]> {
+async function readStaffHomework(scope: PortalReadScope): Promise<HomeworkRecord[]> {
   // One JSON result preserves complete history without repeating the view's
   // RLS checks and sorting for every 500-row page.
-  const { data, error } = await supabase!.rpc("staff_homework_history");
+  const { data, error } = await supabase!.rpc("staff_homework_history", {
+    p_include_history: scope === "history",
+  });
   if (error) throw portalRequestError(error, "Homework");
   if (!Array.isArray(data)) throw portalRequestError("Invalid homework response", "Homework");
   return mapHomeworkRows(data as HomeworkRegisterRow[]);
@@ -732,12 +742,22 @@ async function readStaffHomework(): Promise<HomeworkRecord[]> {
 
 export async function loadStaffData(
   teachingOnly = false,
-  { courseManaged = false, includeHomework = true } = {},
+  { courseManaged = false, includeHomework = true, scope = "history" as PortalReadScope } = {},
 ) {
   if (!canUseSupabase() || !supabase) return null;
   // Managed portals obtain cohorts, attendance and finances from loadCourses().
   // Retain the full legacy loader for callers without that authoritative snapshot.
   const skipLegacyData = teachingOnly || courseManaged;
+  const current = scope === "current";
+  const directory = current
+    ? await supabase.from("classes").select("id").eq("status", "active")
+    : null;
+  if (directory?.error) throw portalRequestError(directory.error, "Cohorts");
+  const currentIds = (directory?.data ?? []).map((cohort) => cohort.id);
+  const scopedRows = <T>(query: T, column = "class_id"): T =>
+    current
+      ? (query as unknown as { in: (column: string, values: string[]) => T }).in(column, currentIds)
+      : query;
   const [
     classResponse,
     studentResponse,
@@ -783,9 +803,10 @@ export async function loadStaffData(
         ),
     // Submission metadata is optional until the notification migration is applied.
     allRows(
-      supabase
-        .from("subject_performance")
-        .select("*,class_subjects(class_id)")
+      scopedRows(
+        supabase.from("subject_performance").select("*,class_subjects!inner(class_id)"),
+        "class_subjects.class_id",
+      )
         .order("class_subject_id")
         .order("student_id")
         .order("period_start"),
@@ -799,12 +820,17 @@ export async function loadStaffData(
           .from("cohort_teacher_payment_rates")
           .select("class_id,teacher_id,hourly_rate,currency"),
     includeHomework
-      ? supabase.rpc("staff_homework_history")
+      ? supabase.rpc("staff_homework_history", { p_include_history: !current })
       : Promise.resolve({ data: [], error: null }),
     supabase
       .from("announcements")
       .select("id,audience,title,body,author_name,published_at,class_id,classes(name)")
-      .order("published_at", { ascending: false }),
+      .order("published_at", { ascending: false })
+      .or(
+        current
+          ? `class_id.is.null,class_id.in.(${currentIds.join(",") || "00000000-0000-0000-0000-000000000000"})`
+          : "class_id.is.null,class_id.not.is.null",
+      ),
     skipLegacyData
       ? Promise.resolve({ data: [], error: null })
       : allRows(
@@ -964,8 +990,31 @@ export async function loadStudentData(
   studentId: string,
   teachingOnly = false,
   staffPreview = false,
+  scope: PortalReadScope = "history",
+  historyClassIds?: string[],
 ): Promise<StudentPortalData | null> {
   if (!canUseSupabase() || !supabase) return null;
+  const current = scope === "current";
+  const restricted = current || historyClassIds !== undefined;
+  const directory = restricted
+    ? await supabase.rpc("portal_student_history_directory", { p_student: studentId })
+    : null;
+  if (directory?.error) throw portalRequestError(directory.error, "Cohorts");
+  const historyClasses = (directory?.data ?? []) as NonNullable<
+    StudentPortalData["historyClasses"]
+  >;
+  const currentIds = [
+    ...new Set([
+      ...historyClasses
+        .filter((cohort) => cohort.status !== "finished" && cohort.status !== "archived")
+        .map((cohort) => cohort.id),
+      ...(current ? [] : (historyClassIds ?? [])),
+    ]),
+  ];
+  const scopedRows = <T>(query: T, column = "class_id"): T =>
+    restricted
+      ? (query as unknown as { in: (column: string, values: string[]) => T }).in(column, currentIds)
+      : query;
   const classSelect =
     "id,course_platform_id,learning_features,name,term,starts_on,ends_on,regular_ends_on,status,language,level,color,class_enrollments(student_id,status),class_teachers(teacher_id,status),class_subjects(id,color,status,subject:subjects(name),teaching_assignments(id,teacher_id,hourly_rate,status),subject_schedule_slots(id,class_id,class_subject_id,teaching_assignment_id,day_of_week,starts_at,duration_minutes,timezone,effective_from,effective_until,repeat_weeks,schedule_changes(id,revision,effective_from,effective_until,settings,reason,created_at)))";
   const [
@@ -1008,20 +1057,24 @@ export async function loadStudentData(
             .order("student_id"),
         ),
     allRows(
-      supabase
-        .from("lesson_homework_register")
-        .select(
-          "lesson_id,class_id,class_name,class_subject_id,subject_name,starts_at,student_id,student_name,status",
-        )
+      scopedRows(
+        supabase
+          .from("lesson_homework_register")
+          .select(
+            "lesson_id,class_id,class_name,class_subject_id,subject_name,starts_at,student_id,student_name,status",
+          ),
+      )
         .eq("student_id", studentId)
         .order("starts_at", { ascending: false })
         .order("lesson_id")
         .order("student_id"),
     ),
     allRows(
-      supabase
-        .from("cohort_report_versions")
-        .select("id,report_id,revision,snapshot,published_at,class_id,class_name")
+      scopedRows(
+        supabase
+          .from("cohort_report_versions")
+          .select("id,report_id,revision,snapshot,published_at,class_id,class_name"),
+      )
         .eq("student_id", studentId)
         .order("report_id")
         .order("revision")
@@ -1031,7 +1084,12 @@ export async function loadStudentData(
       .from("announcements")
       .select("id,audience,title,body,author_name,published_at,class_id,classes(name)")
       .eq("audience", "students")
-      .order("published_at", { ascending: false }),
+      .order("published_at", { ascending: false })
+      .or(
+        restricted
+          ? `class_id.is.null,class_id.in.(${currentIds.join(",") || "00000000-0000-0000-0000-000000000000"})`
+          : "class_id.is.null,class_id.not.is.null",
+      ),
     teachingOnly
       ? Promise.resolve({ data: [], error: null })
       : supabase
@@ -1041,15 +1099,28 @@ export async function loadStudentData(
           )
           .eq("student_id", studentId),
     teachingOnly ? Promise.resolve([]) : loadStudentPayments(studentId),
-    loadStudentAssessments(staffPreview ? studentId : undefined).then(
+    (current
+      ? Promise.resolve([])
+      : loadStudentAssessments(
+          staffPreview ? studentId : undefined,
+          restricted ? currentIds : undefined,
+        )
+    ).then(
       (data) => ({ data, error: null }),
       (error: unknown) => ({ data: null, error }),
     ),
-    supabase
-      .from("certificates")
-      .select("id,class_id,title,issued_at,file_url,classes(name)")
-      .eq("student_id", studentId)
-      .order("issued_at", { ascending: false }),
+    current
+      ? Promise.resolve({ data: [], error: null })
+      : supabase
+          .from("certificates")
+          .select("id,class_id,title,issued_at,file_url,classes(name)")
+          .eq("student_id", studentId)
+          .order("issued_at", { ascending: false })
+          .or(
+            restricted
+              ? `class_id.is.null,class_id.in.(${currentIds.join(",") || "00000000-0000-0000-0000-000000000000"})`
+              : "class_id.is.null,class_id.not.is.null",
+          ),
   ]);
   const failure = [
     ["Cohorts", classResponse.error],
@@ -1168,6 +1239,7 @@ export async function loadStudentData(
     };
   });
   return {
+    historyClasses,
     classes,
     lessons,
     attendanceRecords,

@@ -8,7 +8,7 @@ import { usePortalI18n } from "@/i18n/PortalI18n";
 import { loadStudentData, type StudentPortalData } from "@/lib/portal-api";
 import type { StudentRecord } from "@/lib/portal-data";
 import type { PortalLocation } from "@/lib/notifications";
-import type { CoursePortalSnapshot } from "@/lib/course-platform/api";
+import { loadCourses, type CoursePortalSnapshot } from "@/lib/course-platform/api";
 import { studentViewData } from "@/lib/student-view";
 import { portalRequestError } from "@/lib/request-error";
 import { StudentPortalContent } from "./StudentPortal";
@@ -65,9 +65,9 @@ export function StudentView({
       setError("Could not load this section. Try again.");
       return;
     }
-    void loadStudentData(student.id, true, true)
-      .then((result) => {
-        if (alive && result) setData(studentViewData(result, snapshot, student.id));
+    void Promise.all([loadStudentData(student.id, true, true), loadCourses("history")])
+      .then(([result, history]) => {
+        if (alive && result) setData(studentViewData(result, history, student.id));
         else if (alive) setError("Could not load this section. Try again.");
       })
       .catch((failure) => {

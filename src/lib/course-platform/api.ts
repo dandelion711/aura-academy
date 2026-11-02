@@ -1,3 +1,4 @@
+import type { PortalReadScope } from "./read-scope.ts";
 import { supabase, canUseSupabase } from "../supabase";
 import { portalRequestError } from "../request-error";
 import { authenticatedRead } from "../authenticated-read";
@@ -23,6 +24,8 @@ async function call(body: Record<string, unknown>) {
 }
 export type CoursePortalSnapshot = {
   state: State;
+  deferredCourseIds?: string[];
+  cohortTeachers?: Record<string, string[]>;
   balances: AccountSummary[];
   studentBilling?: TeacherStudentBilling[];
   now: string;
@@ -33,19 +36,28 @@ export type CoursePortalSnapshot = {
 };
 let sessionRecovery: Promise<void> | null = null;
 const courseReads = createInFlightRead<CoursePortalSnapshot>();
-export async function loadCourses(): Promise<CoursePortalSnapshot> {
-  if (!supabase || !canUseSupabase()) return readCourses();
+export async function loadCourses(
+  scope: PortalReadScope = "current",
+  courseIds?: string[],
+): Promise<CoursePortalSnapshot> {
+  if (!supabase || !canUseSupabase()) return readCourses(scope, courseIds);
   const { data, error } = await supabase.auth.getSession();
   if (error) throw portalRequestError(error, "Session");
   // This is a pending-request key, not an authorization decision. The backend
   // still verifies Auth and current permissions. Token changes isolate sessions.
-  if (!data.session) return readCourses();
-  const result = await courseReads.read(data.session.access_token, readCourses);
+  if (!data.session) return readCourses(scope, courseIds);
+  const result = await courseReads.read(
+    `${data.session.access_token}/${scope}/${JSON.stringify(courseIds ?? null)}`,
+    () => readCourses(scope, courseIds),
+  );
   return structuredClone(result);
 }
-async function readCourses(): Promise<CoursePortalSnapshot> {
+async function readCourses(
+  scope: PortalReadScope,
+  courseIds?: string[],
+): Promise<CoursePortalSnapshot> {
   return authenticatedRead(
-    () => call({ action: "load" }),
+    () => call({ action: "load", scope, courseIds }),
     () => {
       // Concurrent readers share recovery; only an explicitly rejected session
       // is cleared. Transient failures retain the loaded workspace.

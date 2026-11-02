@@ -94,7 +94,7 @@ export function ExamWorkspace({
 }) {
   const { user, demoMode } = useAuth();
   const { t, locale } = useExamCopy();
-  const { exams, storageError } = useExams(demoMode);
+  const { exams, storageError } = useExams(demoMode, true);
   const [editor, setEditor] = useState<Exam | "new" | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
 
