@@ -12,6 +12,7 @@ import { useAuth } from "./AuthProvider";
 import { usePwa } from "./PwaProvider";
 import { supabase } from "@/lib/supabase";
 import { createRefreshQueue } from "@/lib/refresh-queue";
+import { createPortalFreshness } from "@/lib/portal-freshness";
 import { updateAppBadge } from "@/lib/pwa";
 import {
   loadNotifications,
@@ -87,6 +88,7 @@ function NotificationSession({
   useEffect(() => {
     let previousKey: string | undefined;
     let latest: PortalNotification[] = [];
+    const freshness = createPortalFreshness();
     const queue = createRefreshQueue(async (request) => {
       let contentChanged = false;
       try {
@@ -112,19 +114,30 @@ function NotificationSession({
       } finally {
         if (request.isCurrent()) {
           setLoading(false);
-          if (request.refreshPortal || contentChanged) setDataVersion((value) => value + 1);
+          if (request.refreshPortal || contentChanged) {
+            freshness.refreshed();
+            setDataVersion((value) => value + 1);
+          }
         }
       }
     });
     queueRef.current = queue;
     void queue.request();
     const onFocus = () => {
+      if (document.visibilityState === "visible")
+        void queue.request({ refreshPortal: freshness.due("focus") });
+    };
+    const onOnline = () => {
       if (document.visibilityState === "visible") void queue.request({ refreshPortal: true });
     };
+    const onPoll = () => {
+      if (document.visibilityState === "visible")
+        void queue.request({ refreshPortal: freshness.due("poll") });
+    };
     window.addEventListener("focus", onFocus);
-    window.addEventListener("online", onFocus);
+    window.addEventListener("online", onOnline);
     document.addEventListener("visibilitychange", onFocus);
-    const timer = window.setInterval(onFocus, 60_000);
+    const timer = window.setInterval(onPoll, 60_000);
     const channel =
       !demoMode && userId && supabase
         ? supabase
@@ -156,7 +169,7 @@ function NotificationSession({
       if (queueRef.current === queue) queueRef.current = null;
       window.clearInterval(timer);
       window.removeEventListener("focus", onFocus);
-      window.removeEventListener("online", onFocus);
+      window.removeEventListener("online", onOnline);
       document.removeEventListener("visibilitychange", onFocus);
       if (channel) void supabase?.removeChannel(channel);
     };
