@@ -79,7 +79,8 @@ export function LessonCancellation({
   const { user } = useAuth();
   const [lessons, setLessons] = useState<Awaited<ReturnType<typeof loadCancellableLessons>>>([]);
   const [lessonId, setLessonId] = useState("");
-  const [reason, setReason] = useState("");
+  const [reasonDraft, setReason] = useState<string | null>(null);
+  const reason = reasonDraft ?? (user?.role === "teacher" ? tr("Changed by teacher") : "");
   const [action, setAction] = useState<LessonChangeAction>("reschedule");
   const [draft, setDraft] = useState<{ lessonId: string; date: string; time: string } | null>(null);
   const [review, setReview] = useState<LessonChangePreview | null>(null);

@@ -24,7 +24,8 @@ export function CourseLessonCancellation({
 }) {
   const { tr, intlLocale } = usePortalI18n();
   const { user } = useAuth();
-  const [reason, setReason] = useState("");
+  const [reasonDraft, setReason] = useState<string | null>(null);
+  const reason = reasonDraft ?? (user?.role === "teacher" ? tr("Changed by teacher") : "");
   const [selected, setSelected] = useState(lessonId ?? "");
   const [action, setAction] = useState<LessonChangeAction>("reschedule");
   const [draft, setDraft] = useState<{ lessonId: string; date: string; time: string } | null>(null);
@@ -68,7 +69,7 @@ export function CourseLessonCancellation({
               },
             },
           ]);
-          setReason("");
+          setReason(null);
           setDraft(null);
           toast.success(
             tr(

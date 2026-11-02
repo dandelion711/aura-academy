@@ -78,6 +78,7 @@ const messages = {
   "Date and time use the cohort timezone:": "Date and time use the cohort timezone:",
   "The lesson stays in your history as cancelled. No replacement will be added. Billing and teacher pay follow the existing rules.":
     "The lesson stays in your history as cancelled. No replacement will be added. Billing and teacher pay follow the existing rules.",
+  "Changed by teacher": "Changed by teacher",
   "Briefly explain this change": "Briefly explain this change",
   "Choose a new date or cancel the lesson.": "Choose a new date or cancel the lesson.",
   "Keep lesson": "Keep lesson",

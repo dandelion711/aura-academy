@@ -77,6 +77,7 @@ const messages = {
   "Date and time use the cohort timezone:": "Дата и время указаны в часовом поясе группы:",
   "The lesson stays in your history as cancelled. No replacement will be added. Billing and teacher pay follow the existing rules.":
     "Занятие сохранится в истории как отменённое. Замена не назначается. Оплата обучения и работа преподавателя рассчитываются по действующим правилам.",
+  "Changed by teacher": "Изменено преподавателем",
   "Briefly explain this change": "Кратко объясните причину изменения",
   "Choose a new date or cancel the lesson.": "Выберите новую дату или отмените занятие.",
   "Keep lesson": "Оставить занятие",

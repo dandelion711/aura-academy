@@ -1050,7 +1050,10 @@ try {
       await page.setViewportSize({ width: 1440, height: 1050 });
       await page.getByRole("radio", { name: "Cancel lesson", exact: true }).check();
       const lessonCountBeforeCancellation = state.sessions.length;
-      await page.getByLabel("Reason", { exact: true }).fill("Past lesson did not take place");
+      assert.equal(
+        await page.getByLabel("Reason", { exact: true }).inputValue(),
+        "Changed by teacher",
+      );
       await page.getByRole("button", { name: "Review cancellation", exact: true }).click();
       await page
         .getByRole("dialog")
@@ -1085,7 +1088,10 @@ try {
       await page.getByRole("button", { name: "Change lesson", exact: true }).click();
       await page.getByLabel("New lesson date", { exact: true }).fill(addDays(today, 2));
       await page.getByLabel("Start time", { exact: true }).fill("17:30");
-      await page.getByLabel("Reason", { exact: true }).fill("Upcoming lesson moved");
+      assert.equal(
+        await page.getByLabel("Reason", { exact: true }).inputValue(),
+        "Changed by teacher",
+      );
       await page.screenshot({
         path: `${output}/teacher-attendance-reschedule-form.png`,
         fullPage: true,

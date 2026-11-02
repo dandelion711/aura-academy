@@ -673,6 +673,7 @@ const messages = {
   "Date and time use the cohort timezone:": "日期与时间使用班级时区：",
   "The lesson stays in your history as cancelled. No replacement will be added. Billing and teacher pay follow the existing rules.":
     "本节课将在历史记录中标记为已取消，不安排补课。学费和教师课酬按现行规则计算。",
+  "Changed by teacher": "由教师修改",
   "Briefly explain this change": "简要说明调整原因",
   "Choose a new date or cancel the lesson.": "请选择新日期，或取消本节课。",
   "Keep lesson": "保留本节课",
