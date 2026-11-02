@@ -8,6 +8,7 @@ import { notificationErrorMessage } from "./notification-schema";
 import { latestPerformanceReports } from "./performance";
 import type { MonthlyReportVersion } from "./notifications";
 import { canUseSupabase, supabase } from "./supabase";
+import { createInFlightRead } from "./in-flight-read.ts";
 import {
   type AttendanceStatus,
   type ClassRecord,
@@ -650,17 +651,22 @@ export async function saveHomeworkStatuses(
   updatedBy: string,
 ) {
   if (!canUseSupabase() || !supabase) return;
-  const { error } = await supabase.from("lesson_homework").upsert(
-    records.map((record) => ({
-      lesson_id: record.lessonId,
-      student_id: record.studentId,
-      status: record.status,
-      updated_by: updatedBy,
-      updated_at: new Date().toISOString(),
-    })),
-    { onConflict: "lesson_id,student_id" },
-  );
-  if (error) throw error;
+  homeworkReads.invalidate();
+  try {
+    const { error } = await supabase.from("lesson_homework").upsert(
+      records.map((record) => ({
+        lesson_id: record.lessonId,
+        student_id: record.studentId,
+        status: record.status,
+        updated_by: updatedBy,
+        updated_at: new Date().toISOString(),
+      })),
+      { onConflict: "lesson_id,student_id" },
+    );
+    if (error) throw error;
+  } finally {
+    homeworkReads.invalidate();
+  }
 }
 
 export async function publishAnnouncement(announcement: Announcement, authorId: string) {
@@ -707,11 +713,18 @@ function mapHomeworkRows(rows: HomeworkRegisterRow[]): HomeworkRecord[] {
   }));
 }
 
+const homeworkReads = createInFlightRead<HomeworkRecord[]>();
 export async function loadStaffHomework(): Promise<HomeworkRecord[]> {
   if (!canUseSupabase() || !supabase) return [];
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw portalRequestError(error, "Session");
+  if (!data.session) return readStaffHomework();
+  return structuredClone(await homeworkReads.read(data.session.access_token, readStaffHomework));
+}
+async function readStaffHomework(): Promise<HomeworkRecord[]> {
   // One JSON result preserves complete history without repeating the view's
   // RLS checks and sorting for every 500-row page.
-  const { data, error } = await supabase.rpc("staff_homework_history");
+  const { data, error } = await supabase!.rpc("staff_homework_history");
   if (error) throw portalRequestError(error, "Homework");
   if (!Array.isArray(data)) throw portalRequestError("Invalid homework response", "Homework");
   return mapHomeworkRows(data as HomeworkRegisterRow[]);

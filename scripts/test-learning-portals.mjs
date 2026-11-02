@@ -23,6 +23,7 @@ const billingPricesOnly = process.argv.includes("--billing-prices");
 const cancellationOnly = process.argv.includes("--lesson-cancellation");
 const openEnded = process.argv.includes("--open-ended");
 const staffLoadingOnly = process.argv.includes("--staff-loading");
+const studentLoadingOnly = process.argv.includes("--student-loading");
 const financeReviewOnly = process.argv.includes("--finance-review");
 const origin = process.env.AURA_TEST_URL || "http://127.0.0.1:8080";
 const output = process.env.AURA_TEST_OUTPUT || "/tmp/aura-portal-browser";
@@ -175,7 +176,7 @@ try {
     ? ["teacher", "admin"]
     : financeReviewOnly
       ? ["admin"]
-      : billingPricesOnly
+      : billingPricesOnly || studentLoadingOnly
         ? ["student"]
         : cancellationOnly
           ? ["teacher"]
@@ -414,7 +415,9 @@ try {
     });
     const storageKey = `sb-${new URL(backend).hostname.split(".")[0]}-auth-token`;
     await context.addInitScript(
-      ({ storageKey, profile }) => {
+      ({ storageKey, profile, origin }) => {
+        if (location.origin !== origin) return;
+        if (!localStorage.getItem("gou-locale")) localStorage.setItem("gou-locale", "en");
         const payload = btoa(
           JSON.stringify({
             sub: profile.id,
@@ -441,7 +444,7 @@ try {
           }),
         );
       },
-      { storageKey, profile },
+      { storageKey, profile, origin },
     );
     await page.goto(`${origin}/portal`);
     await page
@@ -453,7 +456,11 @@ try {
               ? /Good (morning|afternoon|evening), Alex/
               : /Good (morning|afternoon|evening), Elena/,
       })
-      .waitFor({ timeout: 20000 });
+      .waitFor({ timeout: 20000 })
+      .catch(async (error) => {
+        console.error("Portal startup failed", await page.locator("body").innerText(), errors);
+        throw error;
+      });
     assert.equal(await page.getByText("Course workspace", { exact: true }).count(), 0);
     if (studentViewOnly) {
       const staffNav = page.getByRole("navigation", { name: "Portal navigation", exact: true });
@@ -628,7 +635,7 @@ try {
       );
       const nav = page.getByRole("navigation", { name: "Portal navigation", exact: true }).first();
       await nav.getByRole("button", { name: "Homework", exact: true }).click();
-      await page.getByText("Loading homework…", { exact: true }).waitFor();
+      await page.locator('[aria-busy="true"]').first().waitFor();
       assert.equal(
         await page.getByText("No scheduled lessons yet", { exact: true }).count(),
         0,
@@ -667,7 +674,19 @@ try {
         "Homework writes update the current register without rereading history",
       );
       failHomeworkPage = true;
-      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      // Fresh focus/visibility bursts must not invalidate the loaded register.
+      await page.evaluate(() => {
+        window.dispatchEvent(new Event("focus"));
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      await page.waitForTimeout(400);
+      assert.equal(homeworkReads(), initialHomework, "Fresh focus reuses homework");
+      assert.equal(courseReads(), initialCourses, "Fresh focus reuses the snapshot");
+      await page.evaluate(() => {
+        const now = Date.now() + 31_000;
+        Date.now = () => now;
+        window.dispatchEvent(new Event("focus"));
+      });
       await page.getByRole("button", { name: "Retry", exact: true }).waitFor();
       assert.equal(
         homeworkReads(),
@@ -697,7 +716,7 @@ try {
       homeworkGate = new Promise((resolve) => {
         releaseHomework = resolve;
       });
-      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await page.evaluate(() => window.dispatchEvent(new Event("online")));
       await page.getByText("Updating homework…", { exact: true }).waitFor();
       await page.getByRole("button", { name: "Needs work", exact: true }).click();
       await page
@@ -720,7 +739,7 @@ try {
         releaseHomework = resolve;
       });
       state.sessions[502].status = "cancelled";
-      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await page.evaluate(() => window.dispatchEvent(new Event("online")));
       await page.getByText("Updating homework…", { exact: true }).waitFor();
       await page.getByText("Boundary homework", { exact: true }).waitFor({ state: "hidden" });
       releaseHomework();
@@ -739,7 +758,7 @@ try {
       await page.getByRole("alert").waitFor();
       assert.equal(await page.getByText("No scheduled lessons yet", { exact: true }).count(), 0);
       failHomeworkPage = false;
-      await page.getByRole("button", { name: "Retry homework", exact: true }).click();
+      await page.getByRole("button", { name: "Try again", exact: true }).click();
       await page.getByRole("heading", { name: "Homework tracker", exact: true }).waitFor();
       await page.screenshot({ path: `${output}/${role}-background-homework.png`, fullPage: true });
       await context.close();
@@ -798,9 +817,52 @@ try {
     if (role === "student") {
       assert.doesNotMatch(await page.locator("main").innerText(), /\bcohorts?\b/i);
       assert.equal(await page.getByRole("button", { name: "Schedule", exact: true }).count(), 0);
+      await page.waitForTimeout(400);
+      const beforeNavigation = reads.filter((r) =>
+        r.path.includes("/functions/v1/course-platform"),
+      ).length;
+      const homeworkBeforeNavigation = reads.filter((r) =>
+        r.path.endsWith("/lesson_homework_register"),
+      ).length;
       await page.locator('button[data-widget-open="Up next"]').click();
       await page.getByRole("heading", { name: "Attendance", exact: true }).waitFor();
       assert.ok(new URL(page.url()).searchParams.get("view") === "attendance");
+      await page.waitForTimeout(400);
+      assert.equal(
+        reads.filter((r) => r.path.includes("/functions/v1/course-platform")).length,
+        beforeNavigation,
+        "Student navigation reuses the course snapshot",
+      );
+      assert.equal(
+        reads.filter((r) => r.path.endsWith("/lesson_homework_register")).length,
+        homeworkBeforeNavigation,
+        "Student navigation reuses loaded homework",
+      );
+      if (studentLoadingOnly) {
+        const nav = page
+          .getByRole("navigation", { name: "Portal navigation", exact: true })
+          .first();
+        for (const name of ["Overview", "Homework", "Overview", "Attendance", "Overview"])
+          await nav.getByRole("button", { name, exact: true }).click();
+        await page.waitForTimeout(400);
+        assert.equal(
+          reads.filter((r) => r.path.includes("/functions/v1/course-platform")).length,
+          beforeNavigation,
+          "Repeated student navigation does not refetch the workspace",
+        );
+        await page.evaluate(() => window.dispatchEvent(new Event("online")));
+        await page.waitForResponse((response) =>
+          new URL(response.url()).pathname.includes("/functions/v1/course-platform"),
+        );
+        assert.equal(
+          reads.filter((r) => r.path.includes("/functions/v1/course-platform")).length,
+          beforeNavigation + 1,
+          "Reconnect still refreshes the student workspace",
+        );
+        await context.close();
+        console.log("Student: navigation reuses loaded data and reconnect refreshes the workspace");
+        continue;
+      }
       await page.goto(`${origin}/portal?view=schedule`);
       await page.getByRole("heading", { name: "Attendance", exact: true }).waitFor();
       await page.waitForURL(/view=attendance/);
@@ -1072,7 +1134,13 @@ try {
     await context.close();
     console.log(`${role}: overview, teaching pages, finances and mobile layouts passed`);
   }
-  if (!billingPricesOnly && !staffLoadingOnly && !financeReviewOnly && !studentViewOnly)
+  if (
+    !billingPricesOnly &&
+    !staffLoadingOnly &&
+    !studentLoadingOnly &&
+    !financeReviewOnly &&
+    !studentViewOnly
+  )
     assert.ok(applied >= 2, "Attendance and cancellation pass through reviewed engine commands");
   assert.deepEqual(errors, []);
   assert.deepEqual(

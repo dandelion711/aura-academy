@@ -452,7 +452,9 @@ export function StudentPortal() {
     return () => {
       alive = false;
     };
-  }, [demoMode, userId, dataVersion, active, retry]);
+    // Navigation consumes the loaded workspace. Saves/retries, account changes
+    // and bounded notification/focus invalidations still refresh authoritative data.
+  }, [demoMode, userId, dataVersion, retry]);
 
   const widgetStatus: WidgetStatus = {
     ready: Boolean(data),

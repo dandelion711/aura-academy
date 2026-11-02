@@ -1,6 +1,7 @@
 import { supabase, canUseSupabase } from "../supabase";
 import { portalRequestError } from "../request-error";
 import { authenticatedRead } from "../authenticated-read";
+import { createInFlightRead } from "../in-flight-read.ts";
 import { courseFunctionError } from "./function-error";
 import type { State, Command, AccountSummary, preview } from "./domain";
 import type { TeacherStudentBilling } from "./teacher-billing";
@@ -31,7 +32,18 @@ export type CoursePortalSnapshot = {
   meetingUrls?: Record<string, string>;
 };
 let sessionRecovery: Promise<void> | null = null;
+const courseReads = createInFlightRead<CoursePortalSnapshot>();
 export async function loadCourses(): Promise<CoursePortalSnapshot> {
+  if (!supabase || !canUseSupabase()) return readCourses();
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw portalRequestError(error, "Session");
+  // This is a pending-request key, not an authorization decision. The backend
+  // still verifies Auth and current permissions. Token changes isolate sessions.
+  if (!data.session) return readCourses();
+  const result = await courseReads.read(data.session.access_token, readCourses);
+  return structuredClone(result);
+}
+async function readCourses(): Promise<CoursePortalSnapshot> {
   return authenticatedRead(
     () => call({ action: "load" }),
     () => {
@@ -69,6 +81,15 @@ export async function loadCourses(): Promise<CoursePortalSnapshot> {
     },
   );
 }
+async function mutate(body: Record<string, unknown>) {
+  courseReads.invalidate();
+  try {
+    return await call(body);
+  } finally {
+    // A timeout may still have committed. Never reuse an earlier pending read.
+    courseReads.invalidate();
+  }
+}
 export async function reviewCourses(commands: Command[]): Promise<Review> {
   return call({ action: "preview", commands });
 }
@@ -81,14 +102,14 @@ export async function applyCourses(
   token: string,
   acknowledgeIssues: boolean,
 ): Promise<{ state: State; balances: AccountSummary[] }> {
-  return call({ action: "apply", commands, token, acknowledgeIssues });
+  return mutate({ action: "apply", commands, token, acknowledgeIssues });
 }
 export async function saveCourseDraft(id: string, commands: Command[], remove = false) {
-  return call({ action: "draft", id, commands, remove });
+  return mutate({ action: "draft", id, commands, remove });
 }
 
 export async function deleteCourseDraft(id: string) {
-  return call({ action: "draft", id, commands: [], remove: true });
+  return mutate({ action: "draft", id, commands: [], remove: true });
 }
 
 export async function eraseCourse(
@@ -99,5 +120,5 @@ export async function eraseCourse(
   state: State;
   balances: AccountSummary[];
 }> {
-  return call({ action: "erase", courseId, revision, confirmation });
+  return mutate({ action: "erase", courseId, revision, confirmation });
 }
