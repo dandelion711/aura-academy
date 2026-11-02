@@ -35,7 +35,8 @@ import { StudentView } from "./StudentView";
 import { TeacherCohorts } from "./TeacherCohorts";
 import { StudentLoginLinkDialog, TeacherLoginLinkDialog } from "./StudentLoginLinkDialog";
 import { CohortSetup } from "./CohortSetup";
-import { emptyState, execute, preview } from "@/lib/course-platform/domain";
+import { emptyState, execute, localTime, preview } from "@/lib/course-platform/domain";
+import { enrollmentStatus } from "@/lib/course-platform/admin-directory";
 import { browserTimezone } from "@/lib/course-platform/timezones";
 import { courseLanguageName } from "@/lib/course-platform/languages";
 import { PerformanceEditor } from "./MonthlyEvaluations";
@@ -389,9 +390,29 @@ function Overview({
       : [];
   });
   const performanceAttention = classes.flatMap((classRecord) => {
+    const course = courseSnapshot?.state.courses.find((item) => item.id === classRecord.engineId);
+    const enrollmentDay = course ? localTime(today.toISOString(), course.timezone).slice(0, 10) : "";
+    const classStudents = students.filter(
+      (student) =>
+        student.status === "active" &&
+        (courseSnapshot && classRecord.engineId
+          ? courseSnapshot.state.enrollments.some((enrollment) => {
+              return (
+                enrollment.courseId === classRecord.engineId &&
+                enrollment.studentId === student.id &&
+                !!course &&
+                enrollmentStatus(enrollment, enrollmentDay) === "Active"
+              );
+            })
+          : student.cohortIds.includes(classRecord.id)),
+    );
     if (!demoMode) {
       const missing = reportProgress
-        .filter((report) => report.class_id === classRecord.id)
+        .filter(
+          (report) =>
+            report.class_id === classRecord.id &&
+            classStudents.some((student) => student.id === report.student_id),
+        )
         .reduce(
           (sum, report) =>
             sum +
@@ -402,9 +423,6 @@ function Overview({
         ? [{ classRecord, count: missing, meta: tr("{value0} missing", { value0: missing }) }]
         : [];
     }
-    const classStudents = students.filter(
-      (student) => student.cohortIds.includes(classRecord.id) && student.status === "active",
-    );
     const missing = classRecord.subjects
       .filter(
         (subject) =>

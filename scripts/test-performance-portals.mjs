@@ -161,6 +161,9 @@ const browser = await chromium.launch({
 const errors = [];
 const evaluations = [];
 let withdrawSecond = false;
+let reportSubmitted = true;
+let attentionControl = false;
+const controlStudent = "10000000-0000-4000-8000-000000000002";
 const legacyWrites = [];
 try {
   for (const role of ["student", "teacher"]) {
@@ -174,6 +177,7 @@ try {
     const context = await browser.newContext({
       viewport: { width: 1440, height: 1050 },
       timezoneId: "Asia/Dubai",
+      locale: "en-US",
     });
     await context.routeWebSocket("**", (socket) => socket.close());
     const page = await context.newPage();
@@ -300,26 +304,29 @@ try {
         const expectedMonth = latestCompletedSchoolMonth() + "-01";
         return send(
           month === expectedMonth
-            ? [courseId, "audit-second"].map((course) => ({
-                class_id: id(course),
-                class_name: state.courses.find((c) => c.id === course).name,
-                student_id: student,
-                student_name: "Maya Chen",
-                report_id: `report-${course}`,
-                revision: 1,
-                published_at: early,
-                subjects: [
-                  {
-                    class_id: id(course),
-                    class_name: state.courses.find((c) => c.id === course).name,
-                    subject_id: id(`${course}/speaking`),
-                    subject_name: "Speaking & pronunciation",
-                    submitted: true,
-                    can_edit: true,
-                  },
-                ],
-                current_subjects: [],
-              }))
+            ? [courseId, "audit-second", ...(attentionControl ? ["control"] : [])].map((entry) => {
+                const course = entry === "control" ? courseId : entry;
+                return {
+                  class_id: id(course),
+                  class_name: state.courses.find((c) => c.id === course).name,
+                  student_id: entry === "control" ? controlStudent : student,
+                  student_name: entry === "control" ? "Active Student" : "Maya Chen",
+                  report_id: `report-${entry}`,
+                  revision: 1,
+                  published_at: early,
+                  subjects: [
+                    {
+                      class_id: id(course),
+                      class_name: state.courses.find((c) => c.id === course).name,
+                      subject_id: id(`${course}/speaking`),
+                      subject_name: "Speaking & pronunciation",
+                      submitted: reportSubmitted,
+                      can_edit: true,
+                    },
+                  ],
+                  current_subjects: [],
+                };
+              })
             : [],
         );
       }
@@ -717,6 +724,42 @@ try {
         .getByText("No eligible lessons or assigned subjects for this class and month.")
         .waitFor();
       assert.equal(await page.getByLabel("Maya Chen evaluation score").count(), 0);
+
+      // Historical report requirements remain available, but only current participants
+      // should contribute to the dashboard's missing evaluation count.
+      reportSubmitted = false;
+      attentionControl = true;
+      profiles.push({ ...profiles[0], id: controlStudent, full_name: "Active Student" });
+      state.enrollments.push({
+        ...structuredClone(state.enrollments.find((e) => e.courseId === courseId)),
+        id: "control-enrollment",
+        studentId: controlStudent,
+      });
+      await page.goto(`${origin}/portal`);
+      const performanceAttention = page.getByRole("button", { name: /^Performance\s+2$/ });
+      await performanceAttention.waitFor();
+      await performanceAttention.click();
+      await page.getByText("2 missing", { exact: true }).waitFor();
+      profiles[0].status = "paused";
+      const progressLoaded = page.waitForResponse((response) =>
+        response.url().includes("monthly_report_progress"),
+      );
+      await page.reload();
+      await progressLoaded;
+      await page.getByRole("button", { name: /^Performance\s+1$/ }).waitFor();
+      profiles[0].status = "active";
+      state.enrollments
+        .find((e) => e.courseId === courseId)
+        .pauses.push({ from: today, until: null });
+      const pausedProgressLoaded = page.waitForResponse((response) =>
+        response.url().includes("monthly_report_progress"),
+      );
+      await page.reload();
+      await pausedProgressLoaded;
+      await page.getByRole("button", { name: /^Performance\s+1$/ }).waitFor();
+      state.enrollments.find((e) => e.courseId === courseId).pauses[0].until = today;
+      await page.reload();
+      await page.getByRole("button", { name: /^Performance\s+2$/ }).waitFor();
     }
     await context.close();
   }
