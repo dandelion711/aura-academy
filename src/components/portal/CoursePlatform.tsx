@@ -187,7 +187,7 @@ export function CoursePlatform({
   const [eraseConfirmation, setEraseConfirmation] = useState("");
   const [eraseError, setEraseError] = useState("");
   const refresh = async () => {
-    const loaded = await loadCourses();
+    const loaded = await loadCourses("history");
     setState(loaded.state);
     setUnpricedIds(loaded.unpricedCourseIds ?? []);
     setAccounts(loaded.balances);
@@ -200,7 +200,7 @@ export function CoursePlatform({
   };
   useEffect(() => {
     let alive = true;
-    loadCourses()
+    loadCourses("history")
       .then((result) => {
         if (alive) {
           setState(result.state);

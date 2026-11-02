@@ -537,3 +537,64 @@ test("admin finish restores the upcoming block and reviews only recoverable past
   assert.equal(replay.status, 200);
   protectedFinishIds = [];
 });
+
+test("startup defers finished and archived payloads; history restores the same role-authorized data", async () => {
+  const original = structuredClone(state);
+  const originalActor = actor;
+  try {
+    state = execute(
+      emptyState(),
+      buildCohortSetupCommands(draft("scope-test"), now, T),
+      { id: T, role: "teacher", active: true },
+      now,
+      0,
+    );
+    state = execute(
+      state,
+      buildCohortSetupCommands(draft("scope-current"), now, T),
+      { id: T, role: "teacher", active: true },
+      now,
+      state.revision,
+    );
+    const scopedCourseIds = new Set(["scope-test"]);
+    state.courses.find((c) => scopedCourseIds.has(c.id)).status = "finished";
+    for (actor of [profiles[0], profiles[1], profiles[2]]) {
+      const history = await call({ action: "load", scope: "history" });
+      const startup = await call({ action: "load", scope: "current" });
+      assert.equal(history.status, 200);
+      assert.equal(startup.status, 200);
+      assert.deepEqual(startup.data.state.courses, history.data.state.courses);
+      for (const key of ["sessions", "plans", "terms", "obligations", "rates", "earnings"]) {
+        assert.deepEqual(
+          startup.data.state[key],
+          history.data.state[key].filter((row) => !scopedCourseIds.has(row.courseId)),
+        );
+      }
+      assert.equal(startup.data.state.audit.length, 0);
+      assert.equal(startup.data.state.outbox.length, 0);
+      assert.deepEqual(
+        startup.data.balances,
+        history.data.balances.filter((row) => !scopedCourseIds.has(row.courseId)),
+        "current totals keep the complete shared-wallet allocation",
+      );
+      assert.deepEqual(
+        startup.data.studentBilling,
+        history.data.studentBilling.filter((row) => !scopedCourseIds.has(row.courseId)),
+      );
+      assert.deepEqual(
+        startup.data.deferredCourseIds.sort(),
+        history.data.state.courses
+          .filter((c) => scopedCourseIds.has(c.id))
+          .map((c) => c.id)
+          .sort(),
+      );
+      const repeated = await call({ action: "load", scope: "history" });
+      assert.deepEqual(repeated.data.state, history.data.state);
+      assert.deepEqual(repeated.data.balances, history.data.balances);
+    }
+    assert.ok(state.sessions.length > 0, "scoped reads never clean canonical storage");
+  } finally {
+    state = original;
+    actor = originalActor;
+  }
+});

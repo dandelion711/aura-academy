@@ -174,13 +174,30 @@ export async function requestPapers(input: {
   return data as string;
 }
 
-export async function loadStudentAssessments(previewStudentId?: string): Promise<Assessment[]> {
-  const records = await loadAssessments(Boolean(previewStudentId));
+export async function loadStudentAssessments(
+  previewStudentId?: string,
+  classIds?: string[],
+): Promise<Assessment[]> {
+  const records =
+    classIds === undefined
+      ? await loadAssessments(Boolean(previewStudentId))
+      : await scopedAssessments(classIds, previewStudentId);
   // Staff keep their own session; use the existing staff-authorized read and
   // preserve the selected student's evaluation gates in the preview.
   return previewStudentId
     ? records.filter((record) => record.student_id === previewStudentId)
     : records;
+}
+async function scopedAssessments(
+  classIds: string[],
+  previewStudentId?: string,
+): Promise<Assessment[]> {
+  const { data, error } = await client().rpc("portal_course_assessments", {
+    p_class_ids: classIds,
+    p_preview_student: previewStudentId ?? null,
+  });
+  if (error) throw new Error(error.message);
+  return data ?? [];
 }
 async function loadAssessments(staff: boolean): Promise<Assessment[]> {
   const all: Assessment[] = [];

@@ -49,6 +49,7 @@ export function portalClasses(snapshot: CoursePortalSnapshot): ClassRecord[] {
       ],
       teacherIds: [
         ...new Set([
+          ...(snapshot.cohortTeachers?.[c.id] ?? []),
           ...sessions.flatMap((l) => l.teachers),
           ...state.plans.filter((p) => p.courseId === c.id).flatMap((p) => p.teachers),
         ]),

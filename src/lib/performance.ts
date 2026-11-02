@@ -145,6 +145,21 @@ export function performanceClasses(
                 : "Current";
     return { id: c.id, name: c.name, level: c.level, status };
   });
+  // Small authorized headers keep historical cohorts discoverable before detail loads.
+  for (const cohort of data.historyClasses ?? []) {
+    if (!result.some((item) => item.id === cohort.id))
+      result.push({
+        id: cohort.id,
+        name: cohort.name,
+        level: cohort.level,
+        status:
+          cohort.status === "archived"
+            ? "Archived"
+            : cohort.status === "active"
+              ? "Current"
+              : "Finished",
+      });
+  }
   // Historical reports remain accessible even when a course leaves the current snapshot.
   for (const report of data.publishedReports ?? []) {
     if (report.class_id && !result.some((c) => c.id === report.class_id))

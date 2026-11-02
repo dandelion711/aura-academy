@@ -391,7 +391,9 @@ function Overview({
   });
   const performanceAttention = classes.flatMap((classRecord) => {
     const course = courseSnapshot?.state.courses.find((item) => item.id === classRecord.engineId);
-    const enrollmentDay = course ? localTime(today.toISOString(), course.timezone).slice(0, 10) : "";
+    const enrollmentDay = course
+      ? localTime(today.toISOString(), course.timezone).slice(0, 10)
+      : "";
     const classStudents = students.filter(
       (student) =>
         student.status === "active" &&
@@ -1814,6 +1816,9 @@ export function StaffPortal() {
   const { active, setActive } = usePortalLocation();
   const { dataVersion } = useNotifications();
   const [dataRevision, setRefreshVersion] = useState(0);
+  const readScope = active === "overview" ? "current" : "history";
+  const readKey = `${user?.id}/${role}/${readScope}`;
+  const [loadedScope, setLoadedScope] = useState<string>(demoMode ? readKey : "");
   const [courseSnapshot, setCourseSnapshot] = useState<CoursePortalSnapshot | null>(null);
   const courseSnapshotRef = useRef<CoursePortalSnapshot | null>(null);
   const attendanceRevisionRef = useRef(0);
@@ -1880,8 +1885,12 @@ export function StaffPortal() {
     setPortalLoading(true);
     // Courses supply the authoritative cohorts and attendance for both staff roles.
     Promise.all([
-      loadStaffData(role === "teacher", { courseManaged: true, includeHomework: false }),
-      loadCourses(),
+      loadStaffData(role === "teacher", {
+        courseManaged: true,
+        includeHomework: false,
+        scope: readScope,
+      }),
+      loadCourses(readScope),
     ])
       .then(([data, snapshot]) => {
         if (!alive) return;
@@ -1923,6 +1932,7 @@ export function StaffPortal() {
         setLessonEarnings(data.lessonEarnings);
         setAnnouncements(data.announcements);
         setHasLoaded(true);
+        setLoadedScope(readKey);
       })
       .catch((error) => {
         if (!alive) return;
@@ -1936,14 +1946,14 @@ export function StaffPortal() {
     return () => {
       alive = false;
     };
-  }, [demoMode, role, user?.id, dataVersion, dataRevision]);
+  }, [demoMode, role, user?.id, dataVersion, dataRevision, readScope, readKey]);
   useEffect(() => {
     if (demoMode) return;
     let alive = true;
     const startedBeforeRevision = homeworkMutationRevision.current;
     setHomeworkLoading(true);
     setHomeworkError("");
-    void loadStaffHomework()
+    void loadStaffHomework(readScope)
       .then((records) => {
         if (!alive) return;
         setHomeworkRecords(
@@ -1965,7 +1975,7 @@ export function StaffPortal() {
     return () => {
       alive = false;
     };
-  }, [demoMode, role, user?.id, dataVersion, dataRevision, homeworkRetry]);
+  }, [demoMode, role, user?.id, dataVersion, dataRevision, homeworkRetry, readScope]);
   // Reconcile independently loaded history with the latest cohort snapshot.
   // Cancellations/enrollment changes must take effect even if homework is late.
   const workspaceHomework = useMemo(() => {
@@ -2604,7 +2614,7 @@ export function StaffPortal() {
     visibleClasses.find((item) => item.id === selectedClassId) ?? visibleClasses[0];
   const retryWorkspace = () => setRefreshVersion((value) => value + 1);
   const workspaceStatus: WidgetStatus = {
-    ready: hasLoaded,
+    ready: hasLoaded && (demoMode || loadedScope === readKey),
     error: portalLoading ? undefined : loadError,
     onRetry: retryWorkspace,
   };

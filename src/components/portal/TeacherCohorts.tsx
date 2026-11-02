@@ -126,7 +126,7 @@ export function TeacherCohorts({
     }
     setLoading(true);
     try {
-      setSnapshot(await loadCourses());
+      setSnapshot(await loadCourses("history"));
       setError("");
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Could not load cohorts");
