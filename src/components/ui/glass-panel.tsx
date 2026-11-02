@@ -24,7 +24,25 @@ function stopWorker() {
   pending.clear();
 }
 
+let fallbackQueue = Promise.resolve();
+function generateLocally(request: Omit<PanelRequest, "id">): Promise<PanelMaps> {
+  const result = fallbackQueue.then(async () => {
+    const { maps } = await import("@/lib/glass-panel-maps");
+    await new Promise<void>((resolve) => {
+      if ("requestIdleCallback" in window) requestIdleCallback(() => resolve(), { timeout: 500 });
+      else setTimeout(resolve, 50);
+    });
+    return maps(request.width, request.height, request.radius, request.density, request.shape);
+  });
+  fallbackQueue = result.then(
+    () => {},
+    () => {},
+  );
+  return result;
+}
+
 function generate(request: Omit<PanelRequest, "id">) {
+  if (failed || typeof Worker === "undefined") return generateLocally(request);
   return new Promise<PanelMaps>((resolve, reject) => {
     if (failed) return reject();
     try {
@@ -51,7 +69,7 @@ function generate(request: Omit<PanelRequest, "id">) {
       stopWorker();
       reject();
     }
-  });
+  }).catch(() => generateLocally(request));
 }
 
 async function lens(request: Omit<PanelRequest, "id">): Promise<Lens> {
@@ -259,7 +277,6 @@ export const GlassPanel = forwardRef<HTMLDivElement, GlassProps>(function GlassP
 function supportsGlassPanel() {
   // Preserve Glisse's full copy renderer if a consumer marks a live backdrop.
   return (
-    typeof Worker !== "undefined" &&
     typeof OffscreenCanvas !== "undefined" &&
     (/Chrom(?:e|ium)\//.test(navigator.userAgent) ||
       !document.querySelector("[data-glisse-backdrop]"))

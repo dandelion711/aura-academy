@@ -31,7 +31,14 @@ export type PanelShape = {
 };
 const clamp$2 = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 async function dataUrl(canvas: OffscreenCanvas) {
-  return new FileReaderSync().readAsDataURL(await canvas.convertToBlob());
+  const blob = await canvas.convertToBlob();
+  if (typeof FileReaderSync !== "undefined") return new FileReaderSync().readAsDataURL(blob);
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
 }
 function profile(bezel: number, thickness: number) {
   const samples = /* @__PURE__ */ new Float32Array(128);

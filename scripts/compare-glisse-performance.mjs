@@ -23,7 +23,11 @@ const versions = [
   { name: "before", origin: process.env.AURA_BEFORE_URL || "http://127.0.0.1:4171" },
   { name: "after", origin: process.env.AURA_AFTER_URL || "http://127.0.0.1:4172" },
 ];
-const pages = ["/login", "/portal", "/portal?view=performance"];
+const pages = (process.env.AURA_COMPARE_PAGES || "/login,/portal,/portal?view=performance").split(
+  ",",
+);
+const devices = (process.env.AURA_COMPARE_DEVICES || "mobile,desktop").split(",");
+assert.ok(devices.every((device) => ["mobile", "desktop"].includes(device)));
 mkdirSync(output, { recursive: true });
 const results = [];
 const chromePath =
@@ -35,7 +39,7 @@ const browser = await puppeteer.launch({
 });
 try {
   // Alternate version order on each repetition to reduce order/temperature bias.
-  for (const device of ["mobile", "desktop"])
+  for (const device of devices)
     for (const path of pages)
       for (let run = 0; run < runs; run++)
         for (const version of run % 2 ? [...versions].reverse() : versions) {
@@ -195,7 +199,7 @@ const median = (values) => {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 };
 const summary = versions.flatMap((version) =>
-  ["mobile", "desktop"].flatMap((device) =>
+  devices.flatMap((device) =>
     pages.map((path) => {
       const matched = results.filter(
         (row) => row.version === version.name && row.device === device && row.path === path,

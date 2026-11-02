@@ -46,6 +46,8 @@ async function prepare(failure) {
       localStorage.setItem("gou-locale", "en");
       localStorage.setItem(`aura-install-invitation:${studentId}`, "never");
       if (failure === "no-worker") Object.defineProperty(window, "Worker", { value: undefined });
+      if (failure === "no-canvas")
+        Object.defineProperty(window, "OffscreenCanvas", { value: undefined });
     },
     { session, storageKey, studentId, failure, origin: new URL(origin).origin },
   );
@@ -201,7 +203,7 @@ try {
   console.log(
     "Catalogs load only when selected; a delayed language load preserves the workspace; a loaded language switches offline",
   );
-  for (const failure of ["worker-error", "no-worker"]) {
+  for (const failure of ["worker-error", "no-worker", "no-canvas"]) {
     const { context, page, errors } = await prepare(failure);
     assert.equal(await page.locator(".overview-widget-material").count(), 6);
     for (let index = 0; index < 6; index++) {
@@ -213,22 +215,20 @@ try {
         index,
       );
       await page.waitForFunction(
-        (index) =>
-          /#glisse-/.test(
+        ({ index, failure }) =>
+          (failure === "no-canvas" ? /#glisse-/ : /#aura-panel-/).test(
             document
               .querySelectorAll(".overview-widget-material")
               [index].style.getPropertyValue("--lg-filter"),
           ),
-        index,
+        { index, failure },
       );
     }
     await page.locator('[data-widget-open="homework"]').click();
     await page.waitForURL(/view=assignments/);
     assert.deepEqual(errors, []);
     await context.close();
-    console.log(
-      `${failure}: original Glisse fallback initializes and the native widget control works`,
-    );
+    console.log(`${failure}: appropriate lens initializes and the native widget control works`);
   }
 } finally {
   await browser.close();

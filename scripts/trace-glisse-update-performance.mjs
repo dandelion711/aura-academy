@@ -34,7 +34,11 @@ const browser = await puppeteer.launch({
 });
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 try {
-  for (const device of devices)
+  for (const device of devices.filter(
+    (device) =>
+      !process.env.AURA_TRACE_DEVICES ||
+      process.env.AURA_TRACE_DEVICES.split(",").includes(device.name),
+  ))
     for (const scenario of scenarios)
       for (let run = 0; run < runs; run++)
         for (const version of run % 2 ? [...versions].reverse() : versions) {
@@ -99,15 +103,14 @@ try {
             assert.ok(fixture.calls.some((call) => call.path === "/functions/v1/course-platform"));
             const startup = await page.evaluate(() => ({
               longTasks: window.__glisseLongTasks,
+              workerAvailable: typeof Worker !== "undefined",
               workerPanels: document.querySelectorAll(
                 '.overview-widget-material[data-material-ready="true"]',
               ).length,
               fallbackPanels: document.querySelectorAll(".overview-widget-material[data-rim]")
                 .length,
             }));
-            assert.ok(
-              scenario === "worker" ? startup.workerPanels > 0 : startup.workerPanels === 0,
-            );
+            assert.ok(scenario === "worker" ? startup.workerPanels > 0 : !startup.workerAvailable);
             const startupWallMs = performance.now() - start;
             const segments = [];
             async function measure(label, action) {
