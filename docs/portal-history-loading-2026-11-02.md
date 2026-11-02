@@ -25,3 +25,7 @@ The canonical snapshot remains complete on the backend for permissions, financia
 - Supabase migration 20261102034746 and course-platform version 37 are active with JWT verification preserved. Actual enrolled-student/assigned-teacher read-only checks retain the finished cohort directory, assessment and 35 lessons; the teacher homework response contains zero finished rows in current scope and all 35 in history scope. Security-advisor counts are unchanged.
 
 Source entry points: src/lib/course-platform/read-scope.ts; supabase/functions/course-platform/index.ts; src/lib/portal-api.ts; src/components/portal/StudentPortal.tsx; src/components/portal/StaffPortal.tsx; supabase/migrations/20261102034746_portal_history_read_scope.sql.
+
+## Production rollout
+
+Release f563712 was pushed to the production branch and verified at https://aura-academy.uk/build-info.json. The live frontend passed the new intercepted history browser scenarios for student desktop/390px and teacher/admin views. The production release also passes full TypeScript, 362 tests, 41 read-only security checks, and 868 database assertions across 28 SQL test files. The existing broad performance browser suite passes after updating its read endpoint, full-certificate fixture and current UI selectors. A separate older cohort-feature browser test stops on its certificate-progress Performance label assertion; that suite is not reported as passing.

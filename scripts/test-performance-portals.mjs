@@ -270,7 +270,7 @@ try {
         return send({ courses: [], people: [], enrollments: [] });
       if (table === "exam_results")
         throw new Error("Performance must use certificate portal assessments, not legacy exams");
-      if (table === "student_course_assessments")
+      if (table === "student_course_assessments" || table === "portal_course_assessments")
         return send([
           {
             class_id: id(courseId),
@@ -382,6 +382,15 @@ try {
         return send([
           {
             id: "unassigned-certificate",
+            credential_code: "HISTORY-UNASSIGNED",
+            verification_token: "history-unassigned",
+            student_id: student,
+            language_code: "ENG",
+            document_language: "en",
+            details: {},
+            issuer: null,
+            revoked_at: null,
+            revocation_reason: null,
             class_id: null,
             title: "Legacy achievement",
             issued_at: early,
@@ -390,6 +399,15 @@ try {
           },
           {
             id: "first-certificate",
+            credential_code: "HISTORY-FIRST",
+            verification_token: "history-first",
+            student_id: student,
+            language_code: "ENG",
+            document_language: "en",
+            details: {},
+            issuer: null,
+            revoked_at: null,
+            revocation_reason: null,
             class_id: id(courseId),
             title: "First class achievement",
             issued_at: early,
@@ -524,7 +542,7 @@ try {
       );
       await page.getByText("First class achievement", { exact: true }).click();
       await page.waitForURL((url) => url.pathname === "/certificates");
-      await page.getByRole("heading", { name: "Certificate portal", exact: true }).waitFor();
+      await page.getByRole("heading", { name: "Certificates", exact: true }).waitFor();
       await page.goBack();
       await page.getByText("97%", { exact: true }).waitFor();
       assert.equal(await page.getByRole("button", { name: /performance report/ }).count(), 1);
@@ -559,7 +577,7 @@ try {
       await page.getByText("Feedback audit-second 1", { exact: true }).waitFor();
       assert.equal(await page.getByText("Feedback browser-cohort 2", { exact: true }).count(), 0);
       await page.screenshot({ path: `${output}/student-report-mobile.png`, fullPage: true });
-      await page.getByRole("button", { name: "Back", exact: true }).click();
+      await page.getByText("Back", { exact: true }).click();
       await page.getByText("10%", { exact: true }).waitFor();
       assert.match(
         await page.getByRole("combobox", { name: "Performance class" }).textContent(),
