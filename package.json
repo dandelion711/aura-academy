@@ -50,6 +50,7 @@
     "test:pwa:experience": "node scripts/test-pwa-experience.mjs",
     "pwa:keys": "node scripts/pwa/generate-keys.mjs",
     "test:pwa:worker": "node --test scripts/test-pwa-worker.mjs",
+    "test:pwa:wallpaper": "node scripts/test-wallpaper-pwa-browser.mjs",
     "test:pwa:push": "node --test scripts/test-web-push-client.mjs",
     "verify:pwa:deployment": "node scripts/verify-pwa-handoff-deployment.mjs",
     "test:pwa:auth": "node --experimental-strip-types --test src/lib/in-app-browser.test.ts src/lib/pwa-install.test.ts src/lib/pwa-android.test.ts src/lib/auth-session.test.ts src/lib/pwa-handoff.test.ts supabase/functions/pwa-session-handoff/handler.test.ts && node scripts/test-database.mjs supabase/tests/pwa_session_handoffs_test.sql && node --experimental-strip-types scripts/test-auth-restoration.mjs",
