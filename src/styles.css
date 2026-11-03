@@ -266,7 +266,8 @@ input:is([type="date"], [type="time"], [type="datetime-local"])::-webkit-date-an
 .student-workspace::before {
   content: "";
   position: fixed;
-  inset: -20vmax;
+  /* Five percent on each edge makes cover exactly 10% larger on both axes. */
+  inset: -5%;
   z-index: -1;
   pointer-events: none;
   background: #0756bd url("./assets/portal/student-waves-desktop.avif") center / cover no-repeat;
