@@ -5,6 +5,8 @@ import {
 } from "../../../src/lib/course-platform/domain.ts";
 import { buildReport, validateQuery, type Person } from "../../../src/lib/analytics/report.ts";
 
+import { officialRupRate } from "../../../src/lib/analytics/rup.ts";
+
 type Dependencies = {
   authorize: (authorization: string) => Promise<{ role: string; status: string } | null>;
   load: () => Promise<{ state: State; people: Person[] }>;
@@ -36,7 +38,15 @@ export function createAnalyticsHandler(deps: Dependencies) {
       try {
         const body = await request.text();
         if (body.length > 4096) return reply({ error: "This request is too large." }, 413);
-        query = validateQuery(JSON.parse(body));
+        const input = JSON.parse(body);
+        if (input?.action === "rup-rate") {
+          try {
+            return reply(await officialRupRate(request.signal));
+          } catch {
+            return reply({ error: "A current official RUP rate is unavailable. Try again." }, 503);
+          }
+        }
+        query = validateQuery(input);
       } catch (error) {
         return reply(
           { error: error instanceof Error ? error.message : "Choose a valid report." },

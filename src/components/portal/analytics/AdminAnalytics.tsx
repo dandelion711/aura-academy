@@ -260,7 +260,7 @@ export default function AdminAnalytics({
   const rateDates = [...new Set(rates.map((rate) => rate.date))].sort();
   const rateDescription =
     useConversion && rates.length
-      ? `Frankfurter reference rates · ${rateDates.length === 1 ? date(rateDates[0]) : `${date(rateDates[0])} – ${date(rateDates.at(-1)!)}`}. Current-rate estimates, including historical periods.`
+      ? `${currencies.includes("RUP") || target === "RUP" ? "Frankfurter + Bank of Pridnestrovie reference rates (RUP via USD)" : "Frankfurter reference rates"} · ${rateDates.length === 1 ? date(rateDates[0]) : `${date(rateDates[0])} – ${date(rateDates.at(-1)!)}`}. Current-rate estimates, including historical periods.`
       : "Amounts are shown in their original currencies.";
   const exportReport = async (details: boolean) => {
     if (!data || exporting) return;

@@ -36,3 +36,31 @@ test("rates fetch is cached, current-only, and contains no financial/customer in
   assert.equal(requests.length, 2);
   assert.deepEqual(await latestRates("USD", ["USD"], signal), []);
 });
+
+test("RUP uses verified USD bridge in both directions", async (t) => {
+  const date = new Date().toISOString().slice(0, 10);
+  t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL) => {
+    const url = String(input);
+    assert.ok(!url.includes("RUP"));
+    return new Response(
+      JSON.stringify([
+        {
+          date,
+          base: url.includes("base=EUR") ? "EUR" : "USD",
+          quote: url.includes("base=EUR") ? "USD" : "EUR",
+          rate: url.includes("base=EUR") ? 1.2 : 0.8,
+        },
+      ]),
+    );
+  });
+  const loader = async () => ({ date, base: "USD", quote: "RUP", rate: 16.1 });
+  const signal = new AbortController().signal;
+  assert.equal((await latestRates("EUR", ["RUP"], signal, true, loader))[0].rate, 16.1 * 1.2);
+  assert.equal((await latestRates("RUP", ["EUR"], signal, true, loader))[0].rate, 0.8 / 16.1);
+  await assert.rejects(
+    latestRates("USD", ["RUP"], signal, true, async () => {
+      throw Error("missing official rate");
+    }),
+    /missing official/,
+  );
+});

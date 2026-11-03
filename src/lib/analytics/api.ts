@@ -40,3 +40,13 @@ export async function loadAnalytics(
     },
   );
 }
+
+export async function loadRupRate(signal: AbortSignal) {
+  if (!supabase) throw new Error("Sign in to view exchange rates.");
+  const { data, error } = await supabase.functions.invoke("admin-analytics", {
+    body: { action: "rup-rate" },
+    signal,
+  });
+  if (error) throw new Error("A current official RUP rate is unavailable. Try again.");
+  return data;
+}
