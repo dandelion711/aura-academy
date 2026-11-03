@@ -1,0 +1,51 @@
+# Admin analytics implementation
+
+Admin navigation now includes **Analytics** (`/portal?view=analytics`). It opens the current calendar month and supports previous/next month, a month picker, and an inclusive custom period of up to 366 days. A cohort filter includes retained finished/archived cohorts.
+
+## What is implemented
+
+- Four financial totals: student payments after refunds/reversals, committed tuition billed, committed teacher earnings by lesson date, and teacher payments by recording date.
+- Overview: daily cash movement (weekly buckets for periods longer than 62 days), current unpaid/unfunded amounts for the period, lesson delivery, and attention indicators.
+- Student and teacher registers: searchable, server-paginated 25 rows per page, one row per person/original currency. Summary totals remain independent of register search.
+- Insights: attendance and register completeness, missing marks, absences/excused marks, cancelled lessons, enrollment starts, recorded administrative changes, teacher workload, current overdue tuition, and shared prepaid wallets.
+- CSV summary and complete filtered register exports. Multi-page exports reject ledger revision changes instead of quietly mixing snapshots. Names are escaped against spreadsheet formulas; original currencies and conversion metadata remain available.
+- Glisse buttons, segmented controls, menus, inputs, and switches, plus existing cohort selectors. Classic appearance retains native controls. Financial cards use quiet translucent surfaces; charts do not animate on each filter update. A narrow-screen section selector is implemented.
+
+## Money and date definitions
+
+Amounts stay in integer minor units until display. Currency conversion respects each currency's decimal precision. Committed tuition uses obligation dates; teacher earnings use cohort-local lesson dates. Student receipts use their saved dates. Teacher payment commands use the administrator's device timezone, shown in the report definitions and CSV.
+
+An earning and a payment are distinct: paying in November for an October lesson increases November's **Teacher payments**, not November's **Teacher earnings**. Advances count as payments; recoveries subtract from them. Opening balances and internal transfers do not count as cash receipts. No net-profit claim is made: overhead, fees and taxes are not in the ledger.
+
+Unpaid/unfunded/overdue/prepaid figures describe the current ledger, not reconstructed historical month-end balances. Wallet allocation is calculated over the complete retained ledger before cohort/date filtering. Shared wallets are counted once per student/currency. A filtered cohort's shared wallet may also fund other cohorts.
+
+Missing attendance is unknown, never an absence. Expected marks use dated enrollments and pauses. Excused marks are excluded from the attendance-rate denominator. Scheduled durations are identified when actual durations are absent. Automatically seeded homework status is not treated as verified completion.
+
+## Currency conversion
+
+**One currency** fetches the latest published Frankfurter v2 reference rates on demand, including when viewing historical periods. These are current-rate estimates, not historical bookkeeping or bank settlement rates. The interface shows the rate date(s). Requests contain only currency codes, never amounts or identities; browser credentials and referrers are omitted.
+
+Rates are validated for currency, direction, positivity, uniqueness, completeness, valid dates and freshness (maximum seven days), then cached for 15 minutes. A missing/unsupported currency, stale response or request failure leaves original amounts visible with a retry action; no partial converted total is presented. Refresh also refreshes rates. No exchange rates or converted values modify saved financial records.
+
+## Loading and access
+
+`StaffPortal` lazy-loads Analytics. The feature has its own CSS chunk and lazy chart chunk. Opening it skips the staff workspace/history and homework reads. Queries are cancelled when superseded; register search is debounced and matching responses cached in the mounted page for 30 seconds. Leaving the page drops its financial cache. Chart bucket counts and rendered register rows are bounded.
+
+The new `admin-analytics` Edge Function validates the caller using Auth and checks the current profile's active admin role before loading financial records. It uses the existing private snapshot and authoritative balance engine; it adds no tables, migrations or ledger writes. Only aggregate data, cohort labels, workload and one register page reach the client; raw audit entries and ledger state are not returned. JWT verification remains enabled.
+
+This first implementation calculates reports from the full retained ledger on the server. It does not make database loading proportional to one page. A synthetic run with 300 cohorts, 600 students, 2,400 lessons and 4,800 charges took approximately 74 ms for balances and 24 ms for aggregation locally, returning a 29 KB report rather than a 3.57 MB raw ledger. These are local synthetic timings, not production latency guarantees. Database reads/profile resolution and network time are additional.
+
+## Release and validation
+
+The implementation is committed locally; this work does not publish the frontend or deploy the new Edge Function. Deploy `admin-analytics` with its relative `src/lib` dependencies before using the feature against the hosted backend. `supabase/config.toml` requires JWT verification. Existing functions and database schema do not need replacement.
+
+Verified under the hood:
+
+- 592 automated tests pass, including 13 new analytics/rate/authorization cases and 312 existing course-ledger cases.
+- Production client/server build passes.
+- `deno check --no-config supabase/functions/admin-analytics/index.ts` passes.
+- Targeted lint passes for the new analytics files.
+- `node scripts/test-analytics-loading.mjs` verifies that Analytics and its chart are absent from the staff startup static-import graph, with a separate CSS chunk and guards for unrelated staff reads.
+- Full TypeScript check reports two pre-existing exam errors: `ExamMedia.tsx` is missing `maxBitrate`; `StudentExamSetup.tsx` has unused `VideoOff`. No analytics errors were reported.
+
+The user reserved desktop and phone screen checks for themselves. No browser, screenshot, visual, real-device or live endpoint checks are claimed. Cold-storage deprecated cohorts and erased records are excluded; this report covers the retained course ledger.

@@ -45,7 +45,7 @@ import { usePortalLocation } from "@/hooks/use-portal-location";
 import { useLocalGreeting } from "@/hooks/use-local-greeting";
 import { PortalErrorMessage } from "./PortalErrorMessage";
 import { useNotifications } from "@/context/NotificationProvider";
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   Eye,
   BarChart3,
@@ -168,6 +168,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+
+const AdminAnalytics = lazy(() => import("./analytics/AdminAnalytics"));
 
 const baseNav: PortalNavItem[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
@@ -1817,7 +1819,8 @@ export function StaffPortal() {
   const { active, setActive } = usePortalLocation();
   const { dataVersion } = useNotifications();
   const [dataRevision, setRefreshVersion] = useState(0);
-  const readScope = active === "overview" ? "current" : "history";
+  const analyticsActive = role === "admin" && active === "analytics";
+  const readScope = active === "overview" || analyticsActive ? "current" : "history";
   const readKey = `${user?.id}/${role}/${readScope}`;
   const [loadedScope, setLoadedScope] = useState<string>(demoMode ? readKey : "");
   const [courseSnapshot, setCourseSnapshot] = useState<CoursePortalSnapshot | null>(null);
@@ -1878,7 +1881,7 @@ export function StaffPortal() {
     createAttendanceSaveQueue((marks) => attendanceBatchSaveRef.current(marks)),
   );
   useEffect(() => {
-    if (demoMode) return;
+    if (demoMode || analyticsActive) return;
     // Navigation uses the loaded workspace. Saves and notification/focus refreshes
     // invalidate it through dataRevision/dataVersion without refetching on every tab.
     let alive = true;
@@ -1947,9 +1950,9 @@ export function StaffPortal() {
     return () => {
       alive = false;
     };
-  }, [demoMode, role, user?.id, dataVersion, dataRevision, readScope, readKey]);
+  }, [demoMode, role, user?.id, dataVersion, dataRevision, readScope, readKey, analyticsActive]);
   useEffect(() => {
-    if (demoMode) return;
+    if (demoMode || analyticsActive) return;
     let alive = true;
     const startedBeforeRevision = homeworkMutationRevision.current;
     setHomeworkLoading(true);
@@ -1976,7 +1979,7 @@ export function StaffPortal() {
     return () => {
       alive = false;
     };
-  }, [demoMode, role, user?.id, dataVersion, dataRevision, homeworkRetry, readScope]);
+  }, [demoMode, role, user?.id, dataVersion, dataRevision, homeworkRetry, readScope, analyticsActive]);
   // Reconcile independently loaded history with the latest cohort snapshot.
   // Cancellations/enrollment changes must take effect even if homework is late.
   const workspaceHomework = useMemo(() => {
@@ -2000,6 +2003,7 @@ export function StaffPortal() {
       role === "admin"
         ? [
             baseNav[0],
+            { id: "analytics", label: "Analytics", icon: BarChart3 },
             baseNav[1],
             { id: "students", label: tr("Students"), icon: Users },
             { id: "teachers", label: tr("Teachers"), icon: ShieldCheck },
@@ -2629,8 +2633,11 @@ export function StaffPortal() {
     error: portalLoading ? undefined : loadError,
     onRetry: retryWorkspace,
   };
-  const content =
-    demoMode && active === "cohorts" && demoCohortSetup && role === "admin" ? (
+  const content = analyticsActive ? (
+    <Suspense fallback={<div role="status" className="p-6 text-sm text-slate-600">Opening analytics…</div>}>
+      <AdminAnalytics key={user?.id} demoMode={demoMode} onNavigate={setActive} />
+    </Suspense>
+  ) : demoMode && active === "cohorts" && demoCohortSetup && role === "admin" ? (
       <CohortSetup
         students={students}
         teachers={teachers}
@@ -3046,10 +3053,10 @@ export function StaffPortal() {
       }}
       nav={nav}
     >
-      {loadError && hasLoaded && (
+      {!analyticsActive && loadError && hasLoaded && (
         <BackgroundRefreshNotice error={loadError} onRetry={retryWorkspace} />
       )}
-      {active === "overview" ? (
+      {active === "overview" || analyticsActive ? (
         content
       ) : (
         <WidgetBoundary
