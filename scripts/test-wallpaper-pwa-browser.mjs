@@ -98,11 +98,14 @@ try {
     const expected = assets.find((asset) => asset.kind === (width < 1024 ? "mobile" : "desktop"));
     assert.equal(actual.path, expected.path, `${width}px selects the expected artwork`);
     assert.equal(actual.backgroundSize, "cover");
-    const overscan = 0.4 * Math.max(width, height);
-    assert.ok(Math.abs(actual.width - (width + overscan)) < 1, "Horizontal overscan is unchanged");
-    assert.ok(Math.abs(actual.height - (height + overscan)) < 1, "Vertical overscan is unchanged");
+    assert.ok(Math.abs(actual.width - width * 1.1) < 1, "Wallpaper is 10% wider than the viewport");
+    assert.ok(
+      Math.abs(actual.height - height * 1.1) < 1,
+      "Wallpaper is 10% taller than the viewport",
+    );
     const scale = Math.max(actual.width / actual.sourceWidth, actual.height / actual.sourceHeight);
     const normalScale = Math.max(width / actual.sourceWidth, height / actual.sourceHeight);
+    assert.ok(Math.abs(scale / normalScale - 1.1) < 0.001, "Artwork enlargement is exactly 10%");
     measurements.push({
       viewport: `${width}x${height}@${deviceScaleFactor}`,
       source: `${actual.sourceWidth}x${actual.sourceHeight}`,

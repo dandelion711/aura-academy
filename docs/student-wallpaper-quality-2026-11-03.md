@@ -2,17 +2,17 @@
 
 ## Enlargement
 
-The October 29 change changed the fixed wallpaper from `inset: 0` to
-`inset: -20vmax`. Each edge now extends beyond the viewport by 20% of its
-longer dimension. `background-size: cover` then scales the image to cover
-that larger rectangle. The framing is unchanged by this quality update.
+At the user's request, the fixed wallpaper now uses `inset: -5%`.
+Each edge extends by 5% of its corresponding viewport dimension, so the
+rectangle is 110% as wide and 110% as tall as the viewport. With
+`background-size: cover`, the artwork is exactly 10% larger than ordinary
+screen coverage at every viewport proportion.
 
-At 1920×1080, that rectangle is 2688×1848 CSS pixels. The 1672×941 desktop
-image renders at approximately 3284×1848, rather than 1920×1081: about
-71% larger in each dimension than ordinary screen coverage, and 1.96 screen
-pixels per source pixel on a standard-density display. High-density displays
-increase the physical-pixel requirement further. The enlargement varies with
-viewport proportions; it is not a universal 40% image zoom.
+Previously, `inset: -20vmax` extended each edge by 20% of the longer viewport
+dimension. That enlarged the artwork by approximately 71% at 1920×1080 and
+64% at 1440×900. At 1920×1080, the new rectangle is 2112×1188 CSS pixels,
+down from 2688×1848. This reduces cropping and stretching while preserving
+full-screen coverage and the higher-quality image encoding below.
 
 ## Implemented
 
@@ -49,7 +49,7 @@ sessions receive the new version according to the current PWA update policy.
 a temporary persistent Chrome profile. It checks actual student preview
 wallpaper selection and decoding at 1920×1080@1, 2560×1440@1, 1440×900@2,
 1024×768@1, 1023×768@1, 390×844@3 and 844×390@2. It checks the existing
-overscan dimensions and both sides of the 1024px artwork breakpoint.
+10% enlargement on both axes and both sides of the 1024px artwork breakpoint.
 
 With HTTP caching disabled, it waits for the real worker to store each
 wallpaper, closes Chrome, and starts a new Chrome process using the same
@@ -72,3 +72,10 @@ PWA browser suite, 11 worker tests, changed-script lint and formatting pass.
 Project-wide type checking remains blocked by existing exam errors:
 `ExamMedia.tsx:131` omits a required `VideoEncoding.maxBitrate`, and
 `StudentExamSetup.tsx:11` imports unused `VideoOff`. Neither file changed here.
+
+After reducing enlargement to 10%, the production build, all seven enlargement
+checks, offline browser-restart cache check, changed-script lint and formatting
+pass again. The broader widget-wallpaper suite passes the desktop opening trace
+but times out waiting for the closing transition at line 515. Restoring the old
+`-20vmax` rule in the same production fixture reproduces that timeout, so this
+run does not establish full transition-suite coverage for either framing.
