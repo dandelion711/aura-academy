@@ -154,3 +154,65 @@ test("date ranges and CSV values reject invalid dates and spreadsheet formulas",
   assert.equal(csvCell(-10), '"-10"');
   assert.equal(csvCell('Maya "Chen"'), '"Maya ""Chen"""');
 });
+
+test("funded future and elapsed unconfirmed lessons never inflate delivered charges or earnings", () => {
+  const { state, people, accounts } = fixture();
+  const first = state.sessions[0];
+  const next = state.sessions[1];
+  for (const lesson of state.sessions.filter((s) => s.date === next.date))
+    lesson.status = "planned";
+  const charges = state.obligations.filter((o) => o.sessionIds.includes(next.id));
+  assert.ok(charges.every((o) => o.committed));
+  state.obligations.find((o) => o.sessionIds.includes(first.id))!.date = "2026-10-31";
+  const result = buildReport(
+    state,
+    accounts,
+    people,
+    { ...query, from: "2026-11-01", to: "2026-11-04", tab: "lessons" },
+    now,
+  );
+  assert.equal(result.summary.billed.AED, 240000);
+  assert.equal(result.summary.billed.USD, 36000);
+  assert.equal(result.daily.find((d) => d.date === "2026-11-04")!.billed.AED, undefined);
+  assert.equal(result.daily.find((d) => d.date === "2026-11-04")!.cost.AED, undefined);
+  assert.ok(result.lessonRows.every((r) => r.date === "2026-11-01" || r.date === "2026-11-04"));
+});
+test("replacement links never repeat a purchase and non-lesson purchases are separate", () => {
+  const { state, people, accounts } = fixture();
+  const o = state.obligations[0],
+    old = state.sessions[0];
+  const replacement = {
+    ...structuredClone(old),
+    id: "replacement",
+    date: "2026-11-02",
+    startsAt: "2026-11-02T08:00:00Z",
+  };
+  old.status = "cancelled";
+  state.sessions.push(replacement);
+  o.sessionIds.push(replacement.id, replacement.id);
+  const result = buildReport(state, accounts, people, query, now);
+  assert.equal(result.daily.find((d) => d.date === "2026-11-02")!.billed.AED, o.amount);
+  o.basis = "package";
+  const separated = buildReport(state, accounts, people, query, now);
+  assert.equal(separated.summary.nonLessonBilling.AED, o.amount);
+  assert.equal(separated.summary.billed.AED, result.summary.billed.AED - o.amount);
+});
+test("two delivered RUB 1500 charges sum to RUB 3000 on the lesson date", () => {
+  const { state, people, accounts } = fixture();
+  const session = state.sessions[0];
+  for (const o of state.obligations.filter((o) => o.sessionIds.includes(session.id))) {
+    o.amount = 150000;
+    o.currency = "RUB";
+  }
+  const result = buildReport(
+    state,
+    accounts,
+    people,
+    { ...query, courseId: session.courseId, from: session.date, to: session.date, tab: "lessons" },
+    now,
+  );
+  assert.equal(result.summary.billed.RUB, 300000);
+  assert.equal(result.daily[0].billed.RUB, 300000);
+  assert.equal(result.lessonRows.filter((r) => r.currency === "RUB")[0].billed, 300000);
+  assert.equal(result.lessonTotalRows, 2); // student RUB charges, teacher AED earnings
+});

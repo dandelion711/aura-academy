@@ -51,3 +51,11 @@ Verified under the hood:
 Live HTTP verification confirms: missing/invalid tokens return 401; existing student and teacher audit accounts return 403; the existing active admin audit account receives a valid report with paged rows and no raw state/audit; invalid periods return 400. Production Analytics JS, CSS and chart assets return 200 with the expected content types. Test sign-in sessions were signed out afterward.
 
 The user reserved desktop and phone screen checks for themselves. No browser, screenshot, visual or real-device checks are claimed. Cold-storage deprecated cohorts and erased records are excluded; this report covers the retained course ledger.
+
+## Delivered-lesson reporting correction (November 3)
+
+The owner chose confirmed delivered lessons only. Student lesson/hour charges now use the surviving delivered session's date, rather than the obligation's earliest/purchase date or its funded/committed flag. Teacher earnings also require a delivered session. Planned lessons remain excluded even if prepaid or their scheduled time has passed. Replacement chains attribute an obligation once. The overview chart now plots daily student lesson charges and teacher earnings; receipts and recorded payouts retain their separate cards/register columns.
+
+The new Lesson activity register provides one row per lesson and original currency, with cohort, subject, local time, student charges, current payment coverage and teacher earnings. It supports search, server pagination and complete CSV export. Daily sums and monthly cards use the same source rows. Two RUB 1500 charges produce RUB 3000 on that lesson date.
+
+Monthly, package and whole-course student purchases remain separate under Insights → Financial context. Their complete purchase price is not duplicated on each lesson or assigned an invented per-lesson split. This correction changes analytics interpretation only; the canonical ledger, payment events and shared-wallet allocation are unchanged.

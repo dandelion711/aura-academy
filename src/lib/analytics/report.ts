@@ -8,6 +8,7 @@ export type FinancialRow = {
   date: string;
   currency: string;
   amount: number;
+  sessionId?: string;
   settled: number;
   kind: string;
 };
@@ -18,7 +19,7 @@ export type AnalyticsQuery = {
   to: string;
   timezone: string;
   courseId: string;
-  tab: "students" | "teachers";
+  tab: "students" | "teachers" | "lessons";
   page: number;
   search: string;
 };
@@ -69,7 +70,8 @@ export function validateQuery(value: unknown): AnalyticsQuery {
   }
   if (q.courseId !== undefined && (typeof q.courseId !== "string" || q.courseId.length > 200))
     throw new Error("Choose a valid cohort.");
-  if (q.tab !== "students" && q.tab !== "teachers") throw new Error("Choose a valid report.");
+  if (!["students", "teachers", "lessons"].includes(String(q.tab)))
+    throw new Error("Choose a valid report.");
   if (!Number.isInteger(q.page) || Number(q.page) < 1 || Number(q.page) > 100000)
     throw new Error("Choose a valid page.");
   return {
@@ -77,7 +79,7 @@ export function validateQuery(value: unknown): AnalyticsQuery {
     to: q.to,
     timezone,
     courseId: String(q.courseId ?? ""),
-    tab: q.tab,
+    tab: q.tab as AnalyticsQuery["tab"],
     page: Number(q.page),
     search: typeof q.search === "string" ? q.search.trim().slice(0, 120) : "",
   };
@@ -119,6 +121,7 @@ export function aggregate(
   const scope = (id: string) => !courseId || id === courseId;
   const day = dayFormatter(timezone);
   const sessions = new Map(state.sessions.map((s) => [s.id, s]));
+  const termsById = new Map(state.terms.map((t) => [t.id, t]));
   const earningsById = new Map(state.earnings.map((e) => [e.id, e]));
   const receipts: FinancialRow[] = state.events
     .filter(
@@ -143,24 +146,74 @@ export function aggregate(
       ),
     );
   const coverage = new Map(accounts.flatMap((a) => a.coverage.map((c) => [c.id, c.paid] as const)));
-  const charges: FinancialRow[] = state.obligations
-    .filter((o) => o.active && o.committed && !o.retired && scope(o.courseId) && within(o.date))
-    .map((o) => ({
-      id: o.id,
-      person: o.studentId,
-      courseId: o.courseId,
-      date: o.date,
-      currency: o.currency,
-      amount: Math.max(0, o.amount + o.adjustment),
-      settled: coverage.get(o.id) ?? 0,
-      kind: "tuition",
-    }));
+  const eligibleCharges = state.obligations.filter(
+    (o) => o.active && o.committed && !o.retired && scope(o.courseId),
+  );
+  const nonLessonBilling = sum(
+    eligibleCharges
+      .filter(
+        (o) =>
+          within(o.date) &&
+          ["month", "package", "course"].includes(
+            o.basis ?? termsById.get(o.termId)?.basis ?? "lesson",
+          ),
+      )
+      .map((o) => ({
+        id: o.id,
+        person: o.studentId,
+        courseId: o.courseId,
+        date: o.date,
+        currency: o.currency,
+        amount: Math.max(0, o.amount + o.adjustment),
+        settled: 0,
+        kind: "purchase",
+      })),
+  );
+  const charges: FinancialRow[] = eligibleCharges.flatMap((o) => {
+    const basis = o.basis ?? termsById.get(o.termId)?.basis ?? "lesson";
+    if (!["lesson", "hour"].includes(basis)) return [];
+    // Replacement chains share an obligation. Attribute it once to its surviving lesson.
+    const candidates = [...new Set(o.sessionIds)]
+      .map((id) => sessions.get(id))
+      .filter(
+        (s) =>
+          s &&
+          s.status !== "cancelled" &&
+          s.studentCharge &&
+          s.attendance?.[o.studentId]?.charge !== false,
+      );
+    const delivered = candidates
+      .filter((s) => s!.status === "delivered")
+      .sort((a, b) => a!.startsAt.localeCompare(b!.startsAt));
+    const lesson = delivered[0];
+    if (!lesson || !within(lesson.date)) return [];
+    return [
+      {
+        id: o.id,
+        person: o.studentId,
+        courseId: o.courseId,
+        sessionId: lesson.id,
+        date: lesson.date,
+        startsAt: lesson.startsAt,
+        timezone: lesson.timezone,
+        currency: o.currency,
+        amount: Math.max(0, o.amount + o.adjustment),
+        settled: coverage.get(o.id) ?? 0,
+        kind: "tuition",
+      },
+    ];
+  });
   const earnings: FinancialRow[] = state.earnings
     .filter(
-      (e) => e.committed && scope(e.courseId) && within(sessions.get(e.sessionId)?.date ?? ""),
+      (e) =>
+        e.committed &&
+        scope(e.courseId) &&
+        sessions.get(e.sessionId)?.status === "delivered" &&
+        within(sessions.get(e.sessionId)?.date ?? ""),
     )
     .map((e) => ({
       id: e.id,
+      sessionId: e.sessionId,
       person: e.teacherId,
       courseId: e.courseId,
       date: sessions.get(e.sessionId)!.date,
@@ -266,6 +319,7 @@ export function aggregate(
       (r) => -r.amount,
     ),
     billed: sum(charges),
+    nonLessonBilling,
     cost: sum(earnings),
     paidInPeriod: sum(payouts),
     unpaid: sum(earnings, (r) => Math.max(0, r.amount - r.settled)),
@@ -337,7 +391,7 @@ export function buildReport(
     if (!row.courses.includes(course)) row.courses.push(course);
     return row;
   };
-  if (query.tab === "students") {
+  if (query.tab !== "teachers") {
     for (const item of charges) {
       const row = group(item);
       row.billed += item.amount;
@@ -382,6 +436,60 @@ export function buildReport(
       const bucket = daily.get(row.date)![key];
       bucket[row.currency] = (bucket[row.currency] ?? 0) + row.amount;
     }
+  const lessonSessions = new Map(state.sessions.map((s) => [s.id, s]));
+  const lessonCourses = new Map(state.courses.map((c) => [c.id, c]));
+  const lessonGroups = new Map<
+    string,
+    {
+      id: string;
+      date: string;
+      startsAt: string;
+      timezone: string;
+      cohort: string;
+      subject: string;
+      currency: string;
+      billed: number;
+      funded: number;
+      earned: number;
+    }
+  >();
+  for (const [kind, records] of [
+    ["billed", charges],
+    ["earned", earnings],
+  ] as const)
+    for (const record of records) {
+      const lesson = lessonSessions.get(record.sessionId!)!;
+      const key = `${lesson.id}/${record.currency}`;
+      const row = lessonGroups.get(key) ?? {
+        id: key,
+        date: lesson.date,
+        startsAt: lesson.startsAt,
+        timezone: lesson.timezone,
+        cohort: courseNames.get(lesson.courseId) ?? "Former cohort",
+        subject:
+          lessonCourses.get(lesson.courseId)?.subjects.find((s) => s.id === lesson.subjectId)
+            ?.name ?? "Lesson",
+        currency: record.currency,
+        billed: 0,
+        funded: 0,
+        earned: 0,
+      };
+      row[kind] += record.amount;
+      if (kind === "billed") row.funded += record.settled;
+      lessonGroups.set(key, row);
+    }
+  const lessonRows = [...lessonGroups.values()]
+    .filter((r) =>
+      `${r.date} ${r.cohort} ${r.subject} ${r.currency}`.toLocaleLowerCase().includes(search),
+    )
+    .sort(
+      (a, b) =>
+        a.date.localeCompare(b.date) ||
+        a.cohort.localeCompare(b.cohort) ||
+        a.id.localeCompare(b.id),
+    );
+  const lessonPages = Math.max(1, Math.ceil(lessonRows.length / pageSize)),
+    lessonPage = Math.min(query.page, lessonPages);
   return {
     query,
     generatedAt: now,
@@ -395,6 +503,10 @@ export function buildReport(
       ),
     ].sort(),
     daily: [...daily.values()],
+    lessonRows: lessonRows.slice((lessonPage - 1) * pageSize, lessonPage * pageSize),
+    lessonTotalRows: lessonRows.length,
+    lessonPages,
+    lessonPage,
     cohorts: state.courses
       .map((c) => ({ id: c.id, name: c.name, status: c.status }))
       .sort((a, b) => a.name.localeCompare(b.name)),

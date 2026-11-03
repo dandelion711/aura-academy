@@ -37,6 +37,7 @@ import "./analytics.css";
 const CashflowChart = lazy(() => import("./CashflowChart"));
 const tabs = [
   { value: "overview", label: "Overview" },
+  { value: "lessons", label: "Lesson activity" },
   { value: "students", label: "Student billing" },
   { value: "teachers", label: "Teacher payments" },
   { value: "insights", label: "Insights" },
@@ -114,9 +115,12 @@ export default function AdminAnalytics({
       ...range,
       timezone,
       courseId,
-      tab: tab === "teachers" ? "teachers" : "students",
-      page: tab === "students" || tab === "teachers" ? page : 1,
-      search: tab === "students" || tab === "teachers" ? searchQuery.trim().slice(0, 120) : "",
+      tab: tab === "teachers" ? "teachers" : tab === "lessons" ? "lessons" : "students",
+      page: tab === "students" || tab === "teachers" || tab === "lessons" ? page : 1,
+      search:
+        tab === "students" || tab === "teachers" || tab === "lessons"
+          ? searchQuery.trim().slice(0, 120)
+          : "",
     }),
     [range, timezone, courseId, tab, page, searchQuery],
   );
@@ -200,7 +204,7 @@ export default function AdminAnalytics({
       const value = converted(totals, target, rates);
       return value === null ? "Unavailable" : money(value, target);
     }
-    const entries = Object.entries(totals).filter(([, value]) => value !== 0);
+    const entries = Object.entries(totals);
     return entries.length
       ? entries
           .map(([currency, value]) => money(value / 10 ** currencyDigits(currency), currency))
@@ -287,7 +291,8 @@ export default function AdminAnalytics({
         );
         for (const [label, totals] of [
           ["Student payments (net)", data.summary.cash],
-          ["Tuition billed", data.summary.billed],
+          ["Tuition billed (delivered lessons)", data.summary.billed],
+          ["Other tuition purchases", data.summary.nonLessonBilling],
           ["Teacher earnings", data.summary.cost],
           ["Teacher payments recorded", data.summary.paidInPeriod],
           ["Period teacher earnings unpaid now", data.summary.unpaid],
@@ -305,6 +310,55 @@ export default function AdminAnalytics({
                 ? converted({ [currency]: value }, target, rates)!
                 : value / 10 ** currencyDigits(currency),
             ]);
+      } else if (query.tab === "lessons") {
+        const all = [...data.lessonRows];
+        for (let next = 1; next <= data.lessonPages; next++) {
+          if (next === data.lessonPage) continue;
+          const other = demoMode
+            ? (await import("@/lib/analytics/demo")).demoAnalytics({ ...query, page: next })
+            : await loadAnalytics({ ...query, page: next }, controller.signal);
+          if (other.revision !== data.revision || other.lessonTotalRows !== data.lessonTotalRows)
+            throw new Error("The records changed during export. Refresh and export again.");
+          all.push(...other.lessonRows);
+        }
+        rows.push(
+          [],
+          [
+            "Date",
+            "Cohort",
+            "Subject",
+            "Original currency",
+            "Lesson ID",
+            "Starts at",
+            "Lesson timezone",
+            "Student charges",
+            "Covered now",
+            "Teacher earnings",
+            "Display currency",
+            "Converted charges",
+            "Converted covered",
+            "Converted earnings",
+          ],
+        );
+        for (const r of all.sort(
+          (a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id),
+        ))
+          rows.push([
+            r.date,
+            r.cohort,
+            r.subject,
+            r.currency,
+            r.id,
+            r.startsAt,
+            r.timezone,
+            ...[r.billed, r.funded, r.earned].map((v) => v / 10 ** currencyDigits(r.currency)),
+            useConversion ? target : r.currency,
+            ...[r.billed, r.funded, r.earned].map((v) =>
+              useConversion
+                ? converted({ [r.currency]: v }, target, rates)!
+                : v / 10 ** currencyDigits(r.currency),
+            ),
+          ]);
       } else {
         const all = [...data.rows];
         // Export every filtered page from one course revision; never silently truncate.
@@ -403,7 +457,12 @@ export default function AdminAnalytics({
                 onSelect: () => void exportReport(false),
               },
               {
-                label: query.tab === "teachers" ? "Export teacher report" : "Export student report",
+                label:
+                  query.tab === "teachers"
+                    ? "Export teacher report"
+                    : query.tab === "lessons"
+                      ? "Export lesson report"
+                      : "Export student report",
                 disabled: !data || exporting || (combined && !fxReady),
                 onSelect: () => void exportReport(true),
               },
@@ -606,14 +665,14 @@ export default function AdminAnalytics({
                 {
                   label: "Tuition billed",
                   value: s!.billed,
-                  note: "Committed charges dated in this period",
+                  note: "Confirmed delivered lessons in this period",
                   icon: <Wallet size={18} />,
                   tone: "blue",
                 },
                 {
                   label: "Teacher earnings",
                   value: s!.cost,
-                  note: "Committed earnings by lesson date",
+                  note: "Confirmed delivered lessons by lesson date",
                   icon: <GraduationCap size={18} />,
                   tone: "green",
                 },
@@ -645,8 +704,8 @@ export default function AdminAnalytics({
                 <Panel className="analytics-flow">
                   <div className="analytics-panel-heading">
                     <div>
-                      <h2>Money in, money out</h2>
-                      <p>Student payments and recorded teacher payments</p>
+                      <h2>Daily lesson activity</h2>
+                      <p>Student charges and teacher earnings for confirmed delivered lessons</p>
                     </div>
                     {!useConversion && (
                       <GlassClassSelect
@@ -663,11 +722,11 @@ export default function AdminAnalytics({
                   <div className="analytics-legend">
                     <span>
                       <i className="analytics-dot-blue" />
-                      Student payments
+                      Student charges
                     </span>
                     <span>
                       <i className="analytics-dot-green" />
-                      Teacher payments
+                      Teacher earnings
                     </span>
                     <small>
                       {activeCurrency}
@@ -766,6 +825,90 @@ export default function AdminAnalytics({
               </div>
             </>
           )}
+          {tab === "lessons" && (
+            <Panel className="analytics-register">
+              <div className="analytics-panel-heading">
+                <div>
+                  <h2>Delivered lesson activity</h2>
+                  <p>
+                    One row per lesson and original currency. Covered charges reflect current
+                    prepaid allocation.
+                  </p>
+                </div>
+                <AnalyticsInput
+                  type="search"
+                  aria-label="Search lessons"
+                  placeholder="Search date, cohort, subject"
+                  value={search}
+                  onValueChange={setSearch}
+                />
+              </div>
+              <div className="analytics-table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Lesson / cohort</th>
+                      <th>Currency</th>
+                      <th>Student charges</th>
+                      <th>Covered by payments</th>
+                      <th>Teacher earnings</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.lessonRows.map((row) => (
+                      <tr key={row.id}>
+                        <td>
+                          {date(row.date)}
+                          <small>
+                            {new Date(row.startsAt).toLocaleTimeString(intlLocale, {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                              timeZone: row.timezone,
+                            })}{" "}
+                            · {row.timezone}
+                          </small>
+                        </td>
+                        <th scope="row">
+                          {row.subject}
+                          <small>{row.cohort}</small>
+                        </th>
+                        <td>{row.currency}</td>
+                        <td>{rowAmount(row.billed, row.currency)}</td>
+                        <td>{rowAmount(row.funded, row.currency)}</td>
+                        <td>{rowAmount(row.earned, row.currency)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {!data.lessonRows.length && (
+                  <p className="analytics-empty">
+                    No matching delivered-lesson financial activity.
+                  </p>
+                )}
+              </div>
+              <div className="analytics-pagination">
+                <span>{data.lessonTotalRows} lesson/currency records</span>
+                <div>
+                  <GlassButton
+                    aria-label="Previous lesson page"
+                    disabled={busy || data.lessonPage === 1}
+                    onClick={() => setPage(data.lessonPage - 1)}
+                    icon={<ChevronLeft size={16} />}
+                  />
+                  <span>
+                    {data.lessonPage} / {data.lessonPages}
+                  </span>
+                  <GlassButton
+                    aria-label="Next lesson page"
+                    disabled={busy || data.lessonPage === data.lessonPages}
+                    onClick={() => setPage(data.lessonPage + 1)}
+                    icon={<ChevronRight size={16} />}
+                  />
+                </div>
+              </div>
+            </Panel>
+          )}
           {(tab === "students" || tab === "teachers") && (
             <Panel className="analytics-register">
               <div className="analytics-panel-heading">
@@ -773,8 +916,8 @@ export default function AdminAnalytics({
                   <h2>{tab === "students" ? "Student billing" : "Teacher payments"}</h2>
                   <p>
                     {tab === "students"
-                      ? "Charges and receipts in the period; funding reflects today’s shared-wallet allocation."
-                      : "Earnings by lesson date; payments by their recording date. Unpaid amounts reflect today."}
+                      ? "Delivered-lesson charges and period receipts; funding reflects today’s shared-wallet allocation."
+                      : "Delivered-lesson earnings by lesson date; payouts by recording date. Unpaid amounts reflect today."}
                   </p>
                 </div>
                 <AnalyticsInput
@@ -984,6 +1127,11 @@ export default function AdminAnalytics({
                     },
                     { label: "Refunds & reversals", value: s!.returned, note: "Selected period" },
                     {
+                      label: "Other tuition purchases",
+                      value: s!.nonLessonBilling,
+                      note: "Monthly, package and whole-course charges by purchase date; excluded from lesson totals",
+                    },
+                    {
                       label: "Overdue tuition now",
                       value: s!.overdue,
                       note: "All retained dates, selected cohorts",
@@ -1011,16 +1159,24 @@ export default function AdminAnalytics({
               earnings. Payment totals are incomplete.
             </div>
           )}
+          {Object.values(s!.nonLessonBilling).some((v) => v !== 0) && (
+            <p className="analytics-footnote">
+              Monthly, package or whole-course student purchases are excluded from lesson charges.
+              Their recorded purchase totals are available in Insights → Financial context.
+            </p>
+          )}
           <details className="analytics-definitions">
             <summary>
               <Info size={15} /> How to read this report
             </summary>
             <div>
               <p>
-                Billing and earnings use their recorded cohort-local dates. Teacher payments use the
-                date they were recorded in {timezone}. Payments include advances and subtract
-                recoveries; receipts subtract refunds, reversals and chargebacks. Transfers and
-                opening balances are excluded from cash movement.
+                Student charges and teacher earnings count confirmed delivered lessons only, using
+                their cohort-local lesson dates. Monthly, package and whole-course student purchases
+                are shown separately in Financial context; no per-lesson allocation is invented.
+                Teacher payments use the date they were recorded in {timezone}. Payments include
+                advances and subtract recoveries; receipts subtract refunds, reversals and
+                chargebacks. Transfers and opening balances are excluded from cash movement.
               </p>
               <p>
                 Unpaid, unfunded, overdue and prepaid amounts reflect the current ledger, not a

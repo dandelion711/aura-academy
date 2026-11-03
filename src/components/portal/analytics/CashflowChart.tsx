@@ -22,11 +22,11 @@ export default function CashflowChart({
       const date = daily[Math.floor(i / step) * step].date;
       const row = buckets.get(date) ?? { date, received: 0, paid: 0 };
       row.received += combine
-        ? (converted(item.cash, currency, rates) ?? 0)
-        : (item.cash[currency] ?? 0) / 10 ** currencyDigits(currency);
+        ? (converted(item.billed, currency, rates) ?? 0)
+        : (item.billed[currency] ?? 0) / 10 ** currencyDigits(currency);
       row.paid += combine
-        ? (converted(item.payouts, currency, rates) ?? 0)
-        : (item.payouts[currency] ?? 0) / 10 ** currencyDigits(currency);
+        ? (converted(item.cost, currency, rates) ?? 0)
+        : (item.cost[currency] ?? 0) / 10 ** currencyDigits(currency);
       buckets.set(date, row);
     });
     return [...buckets.values()];
@@ -48,7 +48,7 @@ export default function CashflowChart({
       <div
         className="analytics-chart"
         role="figure"
-        aria-label={`Student payments and teacher payments in ${currency}. ${daily.length > 62 ? "Weekly" : "Daily"} totals. A data table follows.`}
+        aria-label={`Student charges and teacher earnings in ${currency}. ${daily.length > 62 ? "Weekly" : "Daily"} totals. A data table follows.`}
       >
         <ResponsiveContainer width="100%" height="100%">
           <BarChart
@@ -91,7 +91,7 @@ export default function CashflowChart({
             />
             <Bar
               dataKey="received"
-              name="Student payments"
+              name="Student charges"
               fill="var(--analytics-blue)"
               radius={[3, 3, 0, 0]}
               isAnimationActive={false}
@@ -99,7 +99,7 @@ export default function CashflowChart({
             />
             <Bar
               dataKey="paid"
-              name="Teacher payments"
+              name="Teacher earnings"
               fill="var(--analytics-green)"
               radius={[3, 3, 0, 0]}
               isAnimationActive={false}
@@ -118,8 +118,8 @@ export default function CashflowChart({
             <thead>
               <tr>
                 <th>Date</th>
-                <th>Student payments</th>
-                <th>Teacher payments</th>
+                <th>Student charges</th>
+                <th>Teacher earnings</th>
               </tr>
             </thead>
             <tbody>
