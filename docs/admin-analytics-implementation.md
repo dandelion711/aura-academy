@@ -37,7 +37,7 @@ This first implementation calculates reports from the full retained ledger on th
 
 ## Release and validation
 
-The implementation is committed locally; this work does not publish the frontend or deploy the new Edge Function. Deploy `admin-analytics` with its relative `src/lib` dependencies before using the feature against the hosted backend. `supabase/config.toml` requires JWT verification. Existing functions and database schema do not need replacement.
+Feature commit `0189d0cece34ceff54a0971551bb053f1c725f9c` was deployed on November 3, 2026. The production site at `https://aura-academy.uk` reports this exact commit. Cloudflare Worker version: `57e288b2-6f7e-4b0e-a5c6-b9ac04612437`. The new `admin-analytics` Edge Function is ACTIVE at version 1 in the existing Aura University project, with JWT verification enabled and all relative dependencies included. No database migration was required. Deployment used the existing Cloudflare account directly. The final build was made from a clean archive of the feature commit to exclude concurrent local edits; older unpublished Git commits were not pushed as part of the release. Production build-info and Analytics asset hashes match that isolated build.
 
 Verified under the hood:
 
@@ -48,4 +48,6 @@ Verified under the hood:
 - `node scripts/test-analytics-loading.mjs` verifies that Analytics and its chart are absent from the staff startup static-import graph, with a separate CSS chunk and guards for unrelated staff reads.
 - Full TypeScript check reports two pre-existing exam errors: `ExamMedia.tsx` is missing `maxBitrate`; `StudentExamSetup.tsx` has unused `VideoOff`. No analytics errors were reported.
 
-The user reserved desktop and phone screen checks for themselves. No browser, screenshot, visual, real-device or live endpoint checks are claimed. Cold-storage deprecated cohorts and erased records are excluded; this report covers the retained course ledger.
+Live HTTP verification confirms: missing/invalid tokens return 401; existing student and teacher audit accounts return 403; the existing active admin audit account receives a valid report with paged rows and no raw state/audit; invalid periods return 400. Production Analytics JS, CSS and chart assets return 200 with the expected content types. Test sign-in sessions were signed out afterward.
+
+The user reserved desktop and phone screen checks for themselves. No browser, screenshot, visual or real-device checks are claimed. Cold-storage deprecated cohorts and erased records are excluded; this report covers the retained course ledger.
