@@ -1070,8 +1070,8 @@ const messages = {
   "Reopen this finished cohort before adding students or scheduling lessons":
     "请先恢复已结课班级，再添加学员或安排课程",
   "Publish this draft before marking it as finished": "请先发布草稿，再结束班级",
-  "Resolve upcoming or ongoing lessons before marking this cohort as finished":
-    "结束班级前，请核对未来和正在进行的课程",
+  "Resolve lessons awaiting confirmation before marking this cohort as finished":
+    "结束班级前，请先确认待确认课程的结果",
   "Teaching has finished. History and final payments remain available. Reopen the cohort to resume teaching.":
     "本班已结课，仍可查看历史记录和收取尾款。如需继续授课，请恢复班级。",
   "Finished cohorts cannot be extended. Reopen the cohort first":
@@ -1084,10 +1084,10 @@ const messages = {
   "Lesson history changed. Review the finished cohort cleanup again":
     "课程记录已变化，请重新核对已结课班级的待删除记录",
   "Records to deprecate": "将转为非当前数据的记录",
-  "Unused past scheduled and cancelled lessons and their forecasts will be preserved as deprecated data. They are excluded from website loading and remain recoverable through the backend. Recorded learning and financial history stays available.":
-    "过去未使用的待上课、已取消课程及预估费用将转为非当前数据，保存在后台，不再由网站加载，可通过服务器恢复。教学和财务记录仍可查看。",
-  "Resolve upcoming or ongoing lessons before finishing. Unused past scheduled and cancelled lessons and their forecasts become deprecated: preserved privately, excluded from website loading and recoverable through the backend. Recorded history and final payments remain available.":
-    "结束班级前，请核对未来和正在进行的课程。过去未使用的课程及预估费用将转为非当前数据，保存在受限存储中，网站不再加载，可通过服务器恢复。历史记录和尾款收取仍可使用。",
+  "Upcoming lessons will be cancelled. Unused cancelled lessons and their forecasts will be moved out of active records. Recorded learning and financial history stays available.":
+    "未来课程将被取消。未使用的已取消课程及预估费用将移出当前记录。已保存的教学和财务记录仍可查看。",
+  "Finishing cancels all upcoming lessons. Resolve lessons awaiting confirmation first. Recorded history and final payments remain available.":
+    "结束班级会取消所有未来课程。请先确认待确认课程的结果。历史记录和尾款收取仍可使用。",
   archived: "已归档",
   "Assign a teacher to": "分配教师至",
   "Assign teacher": "分配教师",

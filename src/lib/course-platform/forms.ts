@@ -132,7 +132,7 @@ export const operations: Operation[] = [
     type: "course.status",
     label: "Publish, finish, archive, or reopen",
     group: "Course",
-    help: "Resolve upcoming or ongoing lessons before finishing. Unused past scheduled and cancelled lessons and their forecasts become deprecated: preserved privately, excluded from website loading and recoverable through the backend. Recorded history and final payments remain available.",
+    help: "Finishing cancels all upcoming lessons. Resolve lessons awaiting confirmation first. Recorded history and final payments remain available.",
     fields: [{ key: "status", label: "Status", options: ["active", "finished", "archived"] }],
   },
   {

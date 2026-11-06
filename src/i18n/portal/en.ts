@@ -507,8 +507,8 @@ const messages = {
     "Reopen this finished cohort before adding students or scheduling lessons",
   "Publish this draft before marking it as finished":
     "Publish this draft before marking it as finished",
-  "Resolve upcoming or ongoing lessons before marking this cohort as finished":
-    "Resolve upcoming or ongoing lessons before marking this cohort as finished",
+  "Resolve lessons awaiting confirmation before marking this cohort as finished":
+    "Resolve lessons awaiting confirmation before marking this cohort as finished",
   "Teaching has finished. History and final payments remain available. Reopen the cohort to resume teaching.":
     "Teaching has finished. History and final payments remain available. Reopen the cohort to resume teaching.",
   "Finished cohorts cannot be extended. Reopen the cohort first":
@@ -521,10 +521,10 @@ const messages = {
   "Lesson history changed. Review the finished cohort cleanup again":
     "Lesson history changed. Review the finished cohort cleanup again",
   "Records to deprecate": "Records to deprecate",
-  "Unused past scheduled and cancelled lessons and their forecasts will be preserved as deprecated data. They are excluded from website loading and remain recoverable through the backend. Recorded learning and financial history stays available.":
-    "Unused past scheduled and cancelled lessons and their forecasts will be preserved as deprecated data. They are excluded from website loading and remain recoverable through the backend. Recorded learning and financial history stays available.",
-  "Resolve upcoming or ongoing lessons before finishing. Unused past scheduled and cancelled lessons and their forecasts become deprecated: preserved privately, excluded from website loading and recoverable through the backend. Recorded history and final payments remain available.":
-    "Resolve upcoming or ongoing lessons before finishing. Unused past scheduled and cancelled lessons and their forecasts become deprecated: preserved privately, excluded from website loading and recoverable through the backend. Recorded history and final payments remain available.",
+  "Upcoming lessons will be cancelled. Unused cancelled lessons and their forecasts will be moved out of active records. Recorded learning and financial history stays available.":
+    "Upcoming lessons will be cancelled. Unused cancelled lessons and their forecasts will be moved out of active records. Recorded learning and financial history stays available.",
+  "Finishing cancels all upcoming lessons. Resolve lessons awaiting confirmation first. Recorded history and final payments remain available.":
+    "Finishing cancels all upcoming lessons. Resolve lessons awaiting confirmation first. Recorded history and final payments remain available.",
   archived: "archived",
   "Assign a teacher to": "Assign a teacher to",
   "Assign teacher": "Assign teacher",

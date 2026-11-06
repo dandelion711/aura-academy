@@ -492,16 +492,16 @@ test("staff cohort snapshots expose inactive status without dropping history or 
   }
 });
 
-test("admin finish restores the upcoming block and reviews only recoverable past deprecation", async () => {
+test("admin finish cancels upcoming lessons, blocks awaiting confirmation and reviews recoverable deprecation", async () => {
   actor = profiles[1];
   const d = draft("finish-edge");
   const seeded = buildCohortSetupCommands(d, now, T);
   state = execute(emptyState(), seeded, { id: A, role: "admin", active: true }, now, 0);
   const finish = command("course.status", d.id, { status: "finished" });
   protectedFinishIds = [];
-  const blocked = await call({ action: "preview", commands: [finish] });
-  assert.equal(blocked.status, 400);
-  assert.match(blocked.data.error, /upcoming or ongoing/);
+  const upcoming = await call({ action: "preview", commands: [finish] });
+  assert.equal(upcoming.status, 200, JSON.stringify(upcoming.data));
+  assert.ok(upcoming.data.deprecatedLessons.length > 0);
   for (const c of state.courses) {
     c.start = addDays(c.start, -40);
     c.end = addDays(c.end, -40);
@@ -515,6 +515,10 @@ test("admin finish restores the upcoming block and reviews only recoverable past
     lesson.date = addDays(lesson.date, -40);
     lesson.startsAt = new Date(Date.parse(lesson.startsAt) - 40 * 86400000).toISOString();
   }
+  const blocked = await call({ action: "preview", commands: [finish] });
+  assert.equal(blocked.status, 400);
+  assert.match(blocked.data.error, /awaiting confirmation/);
+  for (const lesson of state.sessions) lesson.status = "cancelled";
   const checked = await call({ action: "preview", commands: [finish] });
   assert.equal(checked.status, 200, JSON.stringify(checked.data));
   assert.ok(checked.data.deprecatedLessons.length > 0);

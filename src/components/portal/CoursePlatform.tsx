@@ -1613,7 +1613,7 @@ export function CoursePlatform({
                     </h3>
                     <p className="mt-2">
                       {tr(
-                        "Unused past scheduled and cancelled lessons and their forecasts will be preserved as deprecated data. They are excluded from website loading and remain recoverable through the backend. Recorded learning and financial history stays available.",
+                        "Upcoming lessons will be cancelled. Unused cancelled lessons and their forecasts will be moved out of active records. Recorded learning and financial history stays available.",
                       )}
                     </p>
                     <ul className="mt-3 max-h-48 list-disc overflow-auto pl-5">
