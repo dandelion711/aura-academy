@@ -77,6 +77,12 @@ function fixture(recorded = true) {
     : state;
 }
 
+function cancelledFixture() {
+  const state = fixture(false);
+  for (const lesson of state.sessions) lesson.status = "cancelled";
+  return run(state, "renew");
+}
+
 test("finished is inactive; finishing preserves records, receipts, debt and prepaid funds", () => {
   const s = fixture();
   const finished = run(s, "course.status", { status: "finished" });
@@ -101,14 +107,12 @@ test("finished is inactive; finishing preserves records, receipts, debt and prep
   );
 });
 
-test("finishing rejects drafts, upcoming and ongoing teaching without mutating input", () => {
-  const s = fixture();
-  for (const at of [before, "2026-09-28T12:30:00Z"])
-    assert.throws(() => run(s, "course.status", { status: "finished" }, at), /upcoming or ongoing/);
-  const draft = structuredClone(s);
+test("finishing rejects drafts without mutating input", () => {
+  const draft = fixture();
   draft.courses[0].status = "draft";
+  const original = structuredClone(draft);
   assert.throws(() => run(draft, "course.status", { status: "finished" }), /Publish this draft/);
-  assert.equal(s.courses[0].status, "active");
+  assert.deepEqual(draft, original);
 });
 
 test("finished rolling cohorts do not generate lessons until an explicit reopen", () => {
@@ -224,7 +228,7 @@ test("finished cohorts require reopening for enrollment, timetable, or future le
         date: "2026-10-02",
         time: "12:00",
       }),
-    /upcoming or ongoing/,
+    /Reopen this finished/,
   );
   assert.throws(
     () =>
@@ -237,9 +241,8 @@ test("finished cohorts require reopening for enrollment, timetable, or future le
   );
 });
 
-test("finishing deprecates unused past scheduled and cancelled slots and releases prepaid forecasts", () => {
-  const state = fixture(false);
-  state.sessions[1].status = "cancelled";
+test("finishing deprecates unused cancelled slots and releases prepaid forecasts", () => {
+  const state = cancelledFixture();
   const reviewed = preview(state, [command("course.status", { status: "finished" })], admin, after);
   assert.equal(reviewed.deprecatedLessons?.length, 4);
   assert.equal(reviewed.next.sessions.length, 0);
@@ -252,15 +255,82 @@ test("finishing deprecates unused past scheduled and cancelled slots and release
   assert.equal(renewed.sessions.length, 0);
 });
 
-test("upcoming unused lessons block finishing before anything leaves the active state", () => {
+test("finishing cancels upcoming lessons, releases forecasts and does not regenerate teaching", () => {
   const state = fixture(false);
   const original = structuredClone(state);
-  for (const at of [before, "2026-09-28T12:30:00Z"])
+  const finish = command("course.status", { status: "finished" });
+  const reviewed = preview(state, [finish], admin, before);
+  assert.equal(reviewed.deprecatedLessons?.length, state.sessions.length);
+  assert.equal(reviewed.next.sessions.length, 0);
+  assert.equal(reviewed.next.obligations.length, 0);
+  assert.equal(reviewed.next.earnings.length, 0);
+  assert.deepEqual(reviewed.next.events, state.events);
+  assert.equal(balances(reviewed.next, before)[0].credit, 15000);
+  assert.deepEqual(state, original, "Preview leaves the input unchanged");
+  const finished = execute(state, [finish], admin, before, state.revision);
+  assert.deepEqual(finished, reviewed.next);
+  assert.deepEqual(execute(finished, [finish], admin, before, state.revision), finished);
+  assert.equal(run(finished, "renew").sessions.length, 0);
+});
+
+test("finishing preserves protected upcoming lessons as permanent, unpaid cancellations", () => {
+  const state = fixture(false);
+  const lesson = state.sessions[0];
+  // External homework keeps the slot in active history so its cancellation is inspectable.
+  const finished = execute(
+    state,
+    [command("course.status", { status: "finished" })],
+    admin,
+    lesson.startsAt,
+    state.revision,
+    new Set([lesson.id]),
+  );
+  assert.equal(finished.sessions.length, 1);
+  assert.equal(finished.sessions[0].status, "cancelled");
+  assert.equal(finished.sessions[0].cancelledWithoutReplacement, true);
+  assert.equal(finished.sessions[0].exception, true);
+  assert.equal(finished.sessions[0].studentCharge, false);
+  assert.equal(finished.sessions[0].teacherPay, false);
+  assert.equal(finished.sessions[0].reason, "Finish cohort test");
+  assert.equal(run(finished, "renew").sessions.length, 1);
+});
+
+test("awaiting confirmation blocks finishing atomically, including ongoing lessons", () => {
+  const state = fixture(false);
+  const original = structuredClone(state);
+  for (const at of ["2026-09-07T12:00:00.001Z", "2026-09-07T12:30:00Z", after]) {
+    assert.throws(
+      () => preview(state, [command("course.status", { status: "finished" })], admin, at),
+      /awaiting confirmation/,
+    );
     assert.throws(
       () => run(state, "course.status", { status: "finished" }, at),
-      /upcoming or ongoing/,
+      /awaiting confirmation/,
     );
-  assert.deepEqual(state, original);
+    assert.deepEqual(
+      state,
+      original,
+      "Failed finishing cannot cancel future lessons or change finances",
+    );
+  }
+});
+
+test("a batch can resolve awaiting lessons before finishing and keep delivered history", () => {
+  const state = fixture(false);
+  const lesson = state.sessions[0];
+  const finished = execute(
+    state,
+    [
+      command("session.outcome", { id: lesson.id, status: "delivered", historical: true }),
+      command("course.status", { status: "finished" }),
+    ],
+    admin,
+    "2026-09-07T13:00:00Z",
+    state.revision,
+  );
+  assert.equal(finished.sessions.length, 1);
+  assert.equal(finished.sessions[0].status, "delivered");
+  assert.deepEqual(finished.events, state.events);
 });
 
 test("cleanup keeps actual learning, payouts, explicit charges and closed financial periods", () => {
@@ -297,7 +367,7 @@ test("cleanup keeps actual learning, payouts, explicit charges and closed financ
     },
   ];
   for (const guard of guards) {
-    const state = fixture(false);
+    const state = cancelledFixture();
     guard(state);
     const finished = run(state, "course.status", { status: "finished" });
     assert.ok(finished.sessions.some((l) => l.id === state.sessions[0].id));
@@ -306,7 +376,7 @@ test("cleanup keeps actual learning, payouts, explicit charges and closed financ
 });
 
 test("external recorded homework is preserved and invalidates a prior deprecation preview", () => {
-  const state = fixture(false);
+  const state = cancelledFixture();
   const finish = command("course.status", { status: "finished" });
   const initial = preview(state, [finish], admin, after);
   const withHomework = preview(state, [finish], admin, after, new Set([state.sessions[0].id]));
@@ -317,7 +387,7 @@ test("external recorded homework is preserved and invalidates a prior deprecatio
 });
 
 test("cleanup removes cancelled predecessor links without changing delivered replacement tuition", () => {
-  const state = fixture(false);
+  const state = cancelledFixture();
   const original = state.sessions[0],
     replacement = state.sessions[1];
   original.status = "cancelled";
@@ -335,4 +405,14 @@ test("cleanup removes cancelled predecessor links without changing delivered rep
   assert.deepEqual(finished.sessions[0].predecessors, []);
   assert.deepEqual(finished.obligations[0].sessionIds, [replacement.id]);
   assert.equal(finished.obligations[0].amount, state.obligations[0].amount);
+});
+
+test("older finished cohorts with protected unconfirmed history do not block unrelated saves", () => {
+  const state = fixture(false);
+  state.courses[0].status = "finished";
+  state.sessions[0].attendance = { student: { status: "present", charge: true } };
+  const renewed = run(state, "renew");
+  assert.equal(renewed.courses[0].status, "finished");
+  assert.deepEqual(renewed.sessions, state.sessions);
+  assert.throws(() => run(state, "course.status", { status: "finished" }), /awaiting confirmation/);
 });

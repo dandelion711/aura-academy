@@ -5,6 +5,9 @@ import { readFileSync, readdirSync } from "node:fs";
 const db = new PGlite();
 try {
   await db.exec(`create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create schema extensions;
+-- Register scheduled jobs without running background work in isolated tests.
+create schema cron;
+create function cron.schedule(text,text,text) returns bigint language sql as $$select 0::bigint$$;
 create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,raw_app_meta_data jsonb,raw_user_meta_data jsonb,banned_until timestamptz);
 create table auth.sessions(id uuid primary key,user_id uuid references auth.users(id),not_after timestamptz);
 create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;

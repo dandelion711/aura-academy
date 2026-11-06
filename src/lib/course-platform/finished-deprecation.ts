@@ -7,17 +7,27 @@ export function deprecateFinishedCourseRecords(
   today: string,
   now: string,
   learningRecordIds: ReadonlySet<string> = new Set(),
+  reason = "Cohort finished",
 ) {
-  // Finishing cannot be used to silently clear planned teaching, even if unused.
+  // Started, unconfirmed lessons need an outcome; future teaching is cancelled.
   if (
     state.sessions.some(
       (lesson) =>
         lesson.courseId === courseId &&
-        lesson.status !== "cancelled" &&
-        Date.parse(lesson.startsAt) + lesson.minutes * 60000 > Date.parse(now),
+        lesson.status === "planned" &&
+        Date.parse(lesson.startsAt) < Date.parse(now),
     )
   )
-    throw new Error("Resolve upcoming or ongoing lessons before marking this cohort as finished");
+    throw new Error("Resolve lessons awaiting confirmation before marking this cohort as finished");
+  for (const lesson of state.sessions) {
+    if (lesson.courseId !== courseId || lesson.status !== "planned") continue;
+    lesson.status = "cancelled";
+    lesson.studentCharge = false;
+    lesson.teacherPay = false;
+    lesson.exception = true;
+    lesson.cancelledWithoutReplacement = true;
+    lesson.reason = reason;
+  }
   const protectedIds = new Set(learningRecordIds);
   for (const obligation of state.obligations) {
     if (obligation.courseId !== courseId) continue;

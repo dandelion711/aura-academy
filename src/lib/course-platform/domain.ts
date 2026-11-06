@@ -1618,6 +1618,7 @@ function applyOne(
           localTime(now, c.timezone).slice(0, 10),
           now,
           learningRecordIds,
+          cmd.reason,
         );
       break;
     case "course.clone": {
@@ -2286,6 +2287,10 @@ function applyOne(
         "teacherMinutes",
       ] as const)
         if (d[k] !== undefined) Object.assign(l, { [k]: d[k] });
+      requireValue(
+        c?.status !== "finished" || l.status === "cancelled" || l.startsAt <= now,
+        "Reopen this finished cohort before adding students or scheduling lessons",
+      );
       l.exception = true;
       l.reason = cmd.reason;
       break;
@@ -2973,6 +2978,11 @@ export function execute(
     "Duplicate command request identity",
   );
   const historicalCourses = new Set<string>();
+  const finishingCourses = new Set(
+    commands
+      .filter((cmd) => cmd.type === "course.status" && cmd.data.status === "finished")
+      .map((cmd) => cmd.courseId),
+  );
   const creating = new Set<string>();
   const refresh = () => {
     validate(s);
@@ -2981,10 +2991,10 @@ export function execute(
         !s.sessions.some(
           (l) =>
             l.courseId === c.id &&
-            l.status !== "cancelled" &&
-            Date.parse(l.startsAt) + l.minutes * 60000 > Date.parse(now),
+            l.status === "planned" &&
+            (finishingCourses.has(c.id) || Date.parse(l.startsAt) >= Date.parse(now)),
         ),
-        "Resolve upcoming or ongoing lessons before marking this cohort as finished",
+        "Reopen this finished cohort before adding students or scheduling lessons",
       );
     regenerate(s, now, historicalCourses);
     reconcile(s, now);

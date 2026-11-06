@@ -509,8 +509,8 @@ const messages = {
     "Возобновите завершённую группу, чтобы добавлять студентов или планировать занятия",
   "Publish this draft before marking it as finished":
     "Опубликуйте черновик, прежде чем завершить группу",
-  "Resolve upcoming or ongoing lessons before marking this cohort as finished":
-    "Проверьте будущие и текущие занятия, прежде чем завершить группу",
+  "Resolve lessons awaiting confirmation before marking this cohort as finished":
+    "Подтвердите результаты занятий, ожидающих подтверждения, прежде чем завершить группу",
   "Teaching has finished. History and final payments remain available. Reopen the cohort to resume teaching.":
     "Обучение завершено. История и приём последних платежей остаются доступны. Чтобы продолжить обучение, возобновите группу.",
   "Finished cohorts cannot be extended. Reopen the cohort first":
@@ -523,10 +523,10 @@ const messages = {
   "Lesson history changed. Review the finished cohort cleanup again":
     "Записи занятия изменились. Проверьте удаляемые записи завершённой группы ещё раз",
   "Records to deprecate": "Записи для переноса в неактуальные",
-  "Unused past scheduled and cancelled lessons and their forecasts will be preserved as deprecated data. They are excluded from website loading and remain recoverable through the backend. Recorded learning and financial history stays available.":
-    "Прошлые неиспользованные запланированные и отменённые занятия и прогнозы начислений сохранятся как неактуальные данные. Они не загружаются на сайте и доступны для восстановления через сервер. Учебные и финансовые записи остаются доступны.",
-  "Resolve upcoming or ongoing lessons before finishing. Unused past scheduled and cancelled lessons and their forecasts become deprecated: preserved privately, excluded from website loading and recoverable through the backend. Recorded history and final payments remain available.":
-    "Проверьте будущие и текущие занятия, прежде чем завершить группу. Прошлые неиспользованные занятия и прогнозы начислений станут неактуальными: они сохранятся в закрытом хранилище, не будут загружаться на сайте и останутся доступны для восстановления через сервер. История и приём последних платежей остаются доступны.",
+  "Upcoming lessons will be cancelled. Unused cancelled lessons and their forecasts will be moved out of active records. Recorded learning and financial history stays available.":
+    "Будущие занятия будут отменены. Неиспользованные отменённые занятия и прогнозы начислений будут перенесены из текущих записей. Учебные и финансовые записи останутся доступны.",
+  "Finishing cancels all upcoming lessons. Resolve lessons awaiting confirmation first. Recorded history and final payments remain available.":
+    "При завершении группы все будущие занятия отменяются. Сначала подтвердите результаты занятий, ожидающих подтверждения. История и приём последних платежей остаются доступны.",
   archived: "в архиве",
   "Assign a teacher to": "Назначить преподавателя на",
   "Assign teacher": "Назначить преподавателя",

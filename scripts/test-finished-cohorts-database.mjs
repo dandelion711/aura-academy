@@ -57,7 +57,20 @@ const initial = execute(
   before,
   0,
 );
+for (const lesson of initial.sessions) lesson.status = "cancelled";
 initial.sessions[0].status = "delivered";
+// Include upcoming slots both with and without protected learning evidence.
+initial.courses[0].end = addDays(today, 2);
+initial.enrollments[0].until = addDays(today, 2);
+for (const [index, time] of [
+  [1, "14:00"],
+  [initial.sessions.length - 1, "16:00"],
+]) {
+  const lesson = initial.sessions[index];
+  lesson.status = "planned";
+  lesson.date = addDays(today, 1);
+  lesson.startsAt = `${lesson.date}T${time}:00Z`;
+}
 const protectedIds = new Set([initial.sessions[1].id]);
 const invalidDeletion = structuredClone(initial);
 invalidDeletion.revision++;
@@ -65,6 +78,23 @@ invalidDeletion.sessions.pop();
 const finished = execute(
   initial,
   [command("course.status", { status: "finished" })],
+  actor,
+  now,
+  initial.revision,
+  protectedIds,
+);
+const awaitingState = structuredClone(initial);
+awaitingState.sessions[2].status = "planned";
+const resolvedFinish = execute(
+  awaitingState,
+  [
+    command("session.outcome", {
+      id: initial.sessions[2].id,
+      status: "cancelled",
+      historical: true,
+    }),
+    command("course.status", { status: "finished" }),
+  ],
   actor,
   now,
   initial.revision,
@@ -130,6 +160,13 @@ select is(public.course_platform_commit('${admin}',0,${json(initial)}),1::bigint
 select throws_ok('select public.course_platform_commit(''${admin}'',1,${json(invalidDeletion).replaceAll("'", "''")})','P0001','Historical records cannot be deleted','Removing history without a finish remains prohibited');
 update public.lesson_homework set updated_by='${teacher}',note='Recorded work' where lesson_id=private.course_platform_uuid('${initial.sessions[1].id}');
 select is(cardinality(public.course_finish_protected_lessons(array['finished-db'])),2,'Learning evidence lookup protects delivery and marked homework');
+savepoint awaiting_confirmation;
+update private.course_platform_records set data=jsonb_set(data,'{status}','"planned"'::jsonb) where kind='sessions' and id='${initial.sessions[2].id}';
+select throws_ok('select public.course_platform_commit(''${admin}'',1,${json(finished).replaceAll("'", "''")})','P0001','Resolve lessons awaiting confirmation before marking this cohort as finished','A stale backend cannot silently remove a lesson awaiting confirmation');
+select is((select status::text from public.classes where course_platform_id='finished-db'),'active','Blocked finish leaves the cohort active');
+select is(public.course_platform_commit('${admin}',1,${json(resolvedFinish)}),2::bigint,'A reviewed batch can resolve an awaiting lesson and finish atomically');
+set constraints check_finished_cohort_lessons immediate;
+rollback to awaiting_confirmation;
 savepoint homework_race;
 update public.lesson_homework set updated_by='${teacher}',note='New work after review' where lesson_id=private.course_platform_uuid('${initial.sessions[2].id}');
 select throws_ok('select public.course_platform_commit(''${admin}'',1,${json(finished).replaceAll("'", "''")})','P0001','Lesson history changed. Review the finished cohort cleanup again','A new homework marking invalidates cleanup atomically');
@@ -146,6 +183,8 @@ select throws_ok('select public.course_platform_commit(''${admin}'',1,${json(fin
 rollback to financial_race;
 select is(public.course_platform_commit('${admin}',1,${json(finished)}),2::bigint,'Finished snapshot persists');
 select is((select count(*)::integer from private.course_platform_records where kind='sessions'),${finished.sessions.length},'Deprecated sessions are excluded from active source storage');
+select is((select status::text from public.lessons where id=private.course_platform_uuid('${initial.sessions[1].id}')),'cancelled','Protected upcoming lesson is retained as cancelled');
+select is((select count(*)::integer from public.lessons l join public.classes c on c.id=l.class_id where c.course_platform_id='finished-db' and l.status='scheduled'),0,'Finishing leaves no scheduled teaching');
 select is((select count(*)::integer from private.course_platform_records where kind='earnings'),${finished.earnings.length},'Unused payroll forecasts are removed without dangling references');
 select ok(not has_function_privilege('authenticated','public.course_finish_protected_lessons(text[])','execute'),'Protected-history lookup is restricted to the backend');
 select ok(not exists(select 1 from private.course_platform_records r where r.kind='obligations' and exists(select 1 from jsonb_array_elements_text(r.data->'sessionIds') as links(session_id) where not exists(select 1 from private.course_platform_records l where l.kind='sessions' and l.id=links.session_id))),'Remaining charges have no dangling lesson links');
@@ -214,10 +253,12 @@ select is((select count(*)::integer from private.course_platform_records where k
 -- Legacy cohorts receive the same status and future-lesson protections.
 insert into public.classes(id,name,status,level) values('fc100000-0000-4000-8000-000000000001','Legacy finalization','active','B1');
 insert into public.lessons(class_id,title,starts_at,duration_minutes) values('fc100000-0000-4000-8000-000000000001','Upcoming legacy lesson',now()+interval '1 day',60);
-select throws_ok('update public.classes set status=''finished'' where id=''fc100000-0000-4000-8000-000000000001''','P0001','Resolve upcoming or ongoing lessons before marking this cohort as finished','Legacy finish restores the block on upcoming lessons');
-update public.lessons set status='cancelled' where class_id='fc100000-0000-4000-8000-000000000001';
+insert into public.lessons(class_id,title,starts_at,duration_minutes) values('fc100000-0000-4000-8000-000000000001','Awaiting legacy lesson',now()-interval '30 minutes',60);
+select throws_ok('update public.classes set status=''finished'' where id=''fc100000-0000-4000-8000-000000000001''','P0001','Resolve lessons awaiting confirmation before marking this cohort as finished','Legacy ongoing lesson requires confirmation');
+select is((select count(*)::integer from public.lessons where class_id='fc100000-0000-4000-8000-000000000001' and status='scheduled'),2,'Blocked legacy finish does not cancel upcoming teaching');
+delete from public.lessons where class_id='fc100000-0000-4000-8000-000000000001' and starts_at<now();
 update public.classes set status='finished' where id='fc100000-0000-4000-8000-000000000001';
-select is((select count(*)::integer from public.lessons where class_id='fc100000-0000-4000-8000-000000000001'),0,'Legacy cancelled slots leave active storage');
+select is((select count(*)::integer from public.lessons where class_id='fc100000-0000-4000-8000-000000000001'),0,'Legacy finish cancels upcoming slots and moves them out of active storage');
 update public.classes set status='finished' where id='fc100000-0000-4000-8000-000000000001';
 select ok(not (select is_active from public.classes where id='fc100000-0000-4000-8000-000000000001'),'Legacy finish synchronizes active flag');
 savepoint legacy_recovery;
