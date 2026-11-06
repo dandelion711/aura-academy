@@ -4,7 +4,11 @@ import type { StudentPortalData } from "./portal-api";
 import { emptyState } from "./course-platform/domain.ts";
 import { cohortPerformance } from "./performance.ts";
 import { weightedAttendanceRate } from "./student-performance.ts";
-import { studentHomeworkSummary, studentOverviewData } from "./student-overview.ts";
+import {
+  studentHomeworkSummary,
+  studentNextLesson,
+  studentOverviewData,
+} from "./student-overview.ts";
 
 const now = new Date("2026-10-01T12:00:00Z");
 
@@ -153,6 +157,42 @@ test("overview cards include only active cohorts with a current student enrollme
   assert.equal(original.classes.length, 7);
   assert.equal(original.courses?.balances.length, 7);
   assert.equal(original.homeworkRecords.length, 7);
+});
+
+test("next lesson includes a future enrollment while current summaries stay empty", () => {
+  const data = fixture();
+  data.classes = data.classes.filter((c) => c.engineId === "future");
+  data.classes[0].startsOn = "2026-11-01";
+  data.lessons = [
+    {
+      ...data.lessons[0],
+      id: "first-future-lesson",
+      classId: "class-future",
+      startsAt: "2026-11-01T10:00:00Z",
+    },
+  ];
+  assert.equal(studentOverviewData(data, "student", now).lessons.length, 0);
+  assert.equal(studentNextLesson(data, "student", now)?.id, "first-future-lesson");
+  assert.equal(studentNextLesson(data, "former-student", now), undefined);
+  data.classes[0].status = "finished";
+  assert.equal(studentNextLesson(data, "student", now), undefined);
+});
+
+test("next lesson sorts current and upcoming lessons and excludes cancelled and inactive cohorts", () => {
+  const data = fixture();
+  for (const lesson of data.lessons) lesson.startsAt = "2026-11-02T10:00:00Z";
+  const upcoming = data.lessons.find((l) => l.classId === "class-future")!;
+  upcoming.startsAt = "2026-11-01T10:00:00Z";
+  const originalOrder = data.lessons.map((l) => l.id);
+  assert.equal(studentNextLesson(data, "student", now)?.id, upcoming.id);
+  upcoming.status = "cancelled";
+  assert.equal(studentNextLesson(data, "student", now)?.classId, "class-current");
+  data.lessons.find((l) => l.classId === "class-current")!.startsAt = "2026-09-01T10:00:00Z";
+  assert.equal(studentNextLesson(data, "student", now), undefined);
+  assert.deepEqual(
+    data.lessons.map((l) => l.id),
+    originalOrder,
+  );
 });
 
 test("students without an active cohort see empty summaries instead of historical data", () => {

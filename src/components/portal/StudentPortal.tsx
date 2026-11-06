@@ -13,10 +13,10 @@ import {
   performanceAttendanceRecords,
   performanceClasses,
 } from "@/lib/performance";
-import { loadStudentData, type StudentLesson, type StudentPortalData } from "@/lib/portal-api";
+import { loadStudentData, type StudentPortalData } from "@/lib/portal-api";
 import { formatManualPrice } from "@/lib/portal-workflows";
 import { portalRequestError } from "@/lib/request-error";
-import { studentOverviewData } from "@/lib/student-overview";
+import { studentNextLesson, studentOverviewData } from "@/lib/student-overview";
 import { weightedAttendanceRate } from "@/lib/student-performance";
 import { previewData } from "@/lib/student-portal-preview";
 import { tuitionCoverageSummary } from "@/lib/tuition-coverage";
@@ -60,7 +60,7 @@ function StudentOverview({
 
   const { user, billingVisible } = useStudentView();
   const data = studentOverviewData(portalData, user?.id ?? "");
-  const nextLesson = nextScheduledLesson(data.lessons);
+  const nextLesson = studentNextLesson(portalData, user?.id ?? "");
   const latestAnnouncement = data.announcements[0];
   const billing = data.billing;
   const coverageAccounts = data.courses
@@ -331,13 +331,6 @@ function StudentOverview({
         </Tile>
       </div>
     </>
-  );
-}
-
-function nextScheduledLesson(lessons: StudentLesson[]) {
-  const now = Date.now();
-  return lessons.find(
-    (lesson) => lesson.status === "scheduled" && new Date(lesson.startsAt).getTime() >= now,
   );
 }
 

@@ -2,6 +2,36 @@ import type { StudentPortalData } from "./portal-api";
 import type { HomeworkRecord } from "./portal-workflows";
 import { performanceClasses } from "./performance.ts";
 
+/** A learner can prepare for an enrolled cohort before their first day. */
+export function studentNextLesson(data: StudentPortalData, studentId: string, now = new Date()) {
+  const scheduledCohorts = new Set(
+    performanceClasses(data, studentId, now)
+      .filter((cohort) => cohort.status === "Current" || cohort.status === "Upcoming")
+      .map((cohort) => cohort.id),
+  );
+  const classIds = new Set(
+    data.classes
+      .filter(
+        (cohort) =>
+          cohort.status === "active" &&
+          scheduledCohorts.has(cohort.id) &&
+          (!data.courses ||
+            data.courses.state.enrollments.some(
+              (e) => e.courseId === cohort.engineId && e.studentId === studentId,
+            )),
+      )
+      .map((cohort) => cohort.id),
+  );
+  return data.lessons
+    .filter(
+      (lesson) =>
+        classIds.has(lesson.classId) &&
+        lesson.status === "scheduled" &&
+        Date.parse(lesson.startsAt) >= now.getTime(),
+    )
+    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))[0];
+}
+
 /** Match the homework history: upcoming lessons and unassigned work are not results. */
 export function studentHomeworkSummary(
   records: Pick<HomeworkRecord, "startsAt" | "status">[],
