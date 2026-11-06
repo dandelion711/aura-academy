@@ -29,7 +29,7 @@ import {
   Video,
   WalletCards,
 } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { StudentExamOverview } from "../exams/ExamWorkspace";
 import { BackgroundRefreshNotice } from "./BackgroundRefreshNotice";
 import { PortalShell } from "./PortalShell";
@@ -407,7 +407,19 @@ export function StudentPortal() {
       ? (location.cohort ?? (data ? performanceClasses(data, userId ?? "")[0]?.id : "") ?? "")
       : undefined;
   const readKey = `${userId}/${readScope}/${historySelection ?? "*"}`;
-  const [loadedScope, setLoadedScope] = useState<string>(demoMode ? readKey : "");
+  // Successful snapshots survive route changes and background revalidation.
+  const [workspaces, setWorkspaces] = useState<Map<string, StudentPortalData>>(() => new Map());
+  const requests = useMemo(
+    () => ({
+      userId,
+      demoMode,
+      dataVersion,
+      retry,
+      reads: new Map<string, Promise<StudentPortalData | null>>(),
+    }),
+    [userId, demoMode, dataVersion, retry],
+  );
+  const visibleData = demoMode ? data : (workspaces.get(readKey) ?? null);
   const navigationRequest = useRef(0);
   useEffect(
     () => () => {
@@ -439,23 +451,34 @@ export function StudentPortal() {
     if (!userId || demoMode) return;
     let alive = true;
     setError("");
-    Promise.all([
-      loadStudentData(
-        userId,
-        true,
-        false,
-        readScope,
-        historySelection === undefined ? undefined : [historySelection].filter(Boolean),
-      ),
-      loadCourses(
-        readScope,
-        historySelection === undefined ? undefined : [historySelection].filter(Boolean),
-      ),
-    ])
-      .then(([result, snapshot]) => {
+    const load = (scope: "current" | "history", selection?: string) => {
+      const key = `${userId}/${scope}/${selection ?? "*"}`;
+      let request = requests.reads.get(key);
+      if (!request) {
+        const ids = selection === undefined ? undefined : [selection].filter(Boolean);
+        request = Promise.all([
+          loadStudentData(userId, true, false, scope, ids),
+          loadCourses(scope, ids),
+        ]).then(([result, snapshot]) => result && integrateStudent(result, snapshot, userId));
+        requests.reads.set(key, request);
+        // Failed reads remain retryable; successful/in-flight reads are shared.
+        void request.catch(() => requests.reads.delete(key));
+      }
+      return request.then((result) => {
         if (alive && result) {
-          setData(integrateStudent(result, snapshot, userId));
-          setLoadedScope(readKey);
+          setWorkspaces((current) => new Map(current).set(key, result));
+          if (key === readKey) setData(result);
+        }
+        return result;
+      });
+    };
+    void load(readScope, historySelection)
+      .then(() => {
+        if (alive && readScope === "current") {
+          // Prepare the calendar and workflow code after the first scene is usable.
+          // This request is retained even if navigation subscribes before it finishes.
+          void loadStudentWorkflow().catch(() => undefined);
+          void load("history").catch(() => undefined);
         }
       })
       .catch((caught) => {
@@ -467,18 +490,16 @@ export function StudentPortal() {
     return () => {
       alive = false;
     };
-    // Navigation consumes the loaded workspace. Saves/retries, account changes
-    // and bounded notification/focus invalidations still refresh authoritative data.
-  }, [demoMode, userId, dataVersion, retry, readScope, historySelection, readKey]);
+  }, [demoMode, userId, requests, readScope, historySelection, readKey]);
 
   const widgetStatus: WidgetStatus = {
-    ready: Boolean(data) && (demoMode || loadedScope === readKey),
+    ready: Boolean(visibleData),
     error,
     onRetry: () => setRetry((value) => value + 1),
   };
   const content = (
     <StudentPortalContent
-      data={data}
+      data={visibleData}
       studentId={userId ?? ""}
       active={studentActive}
       onNavigate={navigate}

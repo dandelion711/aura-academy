@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
 import type { PageEntranceMode } from "./use-page-entrance";
 import type { PortalNavigation, PortalNavigationOptions } from "./use-portal-location";
+import { useRouter } from "@tanstack/react-router";
 import { useSpring } from "@react-spring/web";
 import { prepareWidgetAnimation } from "@/lib/widget-animation-preparation";
 import {
@@ -104,6 +105,7 @@ export function useWidgetNavigation(
   active: string,
   standaloneView?: string,
 ) {
+  const router = useRouter();
   const [springs, api] = useSpring(() => ({ expansion: 0, travel: 0 }), []);
   const [widgetView, setWidgetView] = useState<string | null>(null);
   const origin = useRef<Origin | null>(null);
@@ -771,13 +773,29 @@ export function useWidgetNavigation(
       setSelection(null);
       switching.current = null;
       pointer.current = false;
-      if (origin.current?.view && main.current) {
-        origin.current.animate = false;
-        pending.current = { direction: "close", page: snapshot(main.current) };
-      }
     };
+    // Router lifecycle runs before React replaces the outgoing screen; the
+    // native popstate listener can run after the router's synchronous commit.
+    const unsubscribe = router.subscribe("onBeforeNavigate", ({ fromLocation, toLocation }) => {
+      const from = fromLocation?.search as { view?: string } | undefined;
+      const to = toLocation.search as { view?: string };
+      if (
+        toLocation.pathname === "/portal" &&
+        toLocation.state.__TSR_index !== fromLocation?.state.__TSR_index &&
+        (!to.view || to.view === "overview") &&
+        from?.view === origin.current?.view &&
+        origin.current &&
+        main.current &&
+        !pending.current
+      ) {
+        origin.current.animate = true;
+        pending.current = { direction: "close", page: snapshot(main.current) };
+        main.current.focus({ preventScroll: true });
+      }
+    });
     window.addEventListener("popstate", onBack);
     return () => {
+      unsubscribe();
       window.removeEventListener("popstate", onBack);
       window.removeEventListener("resize", updateWallpaper);
       running.current?.dispose();
@@ -785,7 +803,7 @@ export function useWidgetNavigation(
       // React can replay layout effects after cleanup on the initial mount.
       previous.current = "";
     };
-  }, [main]);
+  }, [main, router]);
   return {
     onClickCapture,
     navigate,

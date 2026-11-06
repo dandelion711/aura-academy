@@ -221,8 +221,18 @@ try {
         await page.locator(".portal-sidebar").isVisible(),
         "The desktop sidebar stays visible after opening a widget",
       );
-    await back(page);
-    await page.waitForURL(/view=overview/);
+    await page.evaluate(() => window.history.back());
+    await page.waitForURL(
+      (url) => !url.searchParams.get("view") || url.searchParams.get("view") === "overview",
+    );
+    check(
+      await page
+        .locator(
+          '.portal-app-snapshots [data-widget-transition="close"][data-widget-entrance="waiting"]',
+        )
+        .count(),
+      "Browser Back plays the closing transition",
+    );
     check(
       await page.evaluate(
         (expected) =>
@@ -337,6 +347,11 @@ try {
     await back(page);
     await settled(page);
     await context.close();
+  }
+  if (process.argv.includes("--return-only")) {
+    await browser.close();
+    console.log(`Passed ${checks} widget return checks`);
+    process.exit(0);
   }
   // Styled native scrollbars exercise macOS with a reserved scrollbar gutter.
   const context = await browser.newContext({
