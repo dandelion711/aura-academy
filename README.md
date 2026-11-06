@@ -461,9 +461,12 @@ time. CSV includes ID, date, course, exam and all six answers; it excludes stude
 Submitted answers are immutable. Completing one exam's evaluation does not unlock the other.
 
 The student assessment RPC masks pending scores, links and shared feedback. RLS also
-blocks raw assessment and issued-evidence reads while requirements are pending, and new
-certificates cannot publish those scores until the evaluations are complete. The learning
-center shows a lock and opens the evaluation directly in Performance. A notification opens
+blocks raw assessment and issued-evidence reads while requirements are pending. Teachers
+and administrators can issue certificates with saved grades even when evaluations are
+unfinished; the certificate and its public verification page publish the grade snapshot.
+Certificate issuance does not mark evaluations complete or unlock original exam records.
+Apply `20261106115215_allow_certificate_without_evaluation.sql` to enable this issuance policy.
+The learning center shows a lock and opens the evaluation directly in Performance. A notification opens
 the matching course and exam form; submission resolves the notification and reveals the result.
 
 Apply `20261010125509_certificate_teacher_evaluations.sql` followed by
