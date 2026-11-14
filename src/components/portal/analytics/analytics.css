@@ -284,7 +284,7 @@
   margin: 13px 0 7px;
   overflow-wrap: anywhere;
 }
-.analytics-metric > p {
+.analytics-metric > .analytics-metric-note {
   font-size: 11px;
   color: var(--analytics-muted);
   line-height: 1.6;
@@ -891,7 +891,7 @@
     font-size: 20px;
     margin-top: 10px;
   }
-  .analytics-metric > p {
+  .analytics-metric > .analytics-metric-note {
     font-size: 11px;
   }
   .analytics-freshness {
@@ -968,11 +968,40 @@
   }
 }
 
-.analytics-billing-toggle {
+.analytics-metric {
   color: inherit;
-  font: inherit;
   text-align: left;
   cursor: pointer;
-  text-decoration: underline dotted;
-  text-underline-offset: 4px;
+  isolation: isolate;
+}
+.analytics-metric-note {
+  display: block;
+}
+.analytics-metric:has(> .overview-widget-material) {
+  background: transparent;
+}
+.analytics-metric > .overview-widget-material {
+  --lg-glass: var(--portal-workflow-tint);
+  --lg-blur: var(--portal-workflow-blur);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.analytics-metric:active {
+  transform: scale(0.98);
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .analytics-metric > .overview-widget-material {
+    display: none;
+  }
+  .analytics-metric:has(> .overview-widget-material) {
+    background: var(--analytics-solid);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .analytics-metric:active {
+    transform: none;
+  }
 }

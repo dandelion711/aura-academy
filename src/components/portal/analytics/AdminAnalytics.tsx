@@ -15,6 +15,7 @@ import {
   CircleAlert,
   Check,
 } from "lucide-react";
+import { OverviewWidgetMaterial } from "../OverviewWidgetMaterial";
 import { GlassButton } from "@/components/ui/portal-glass";
 import { GlassClassSelect } from "@/components/ui/portal-glass-select";
 import { PortalActionMenu } from "@/components/ui/portal-action-menu";
@@ -200,7 +201,8 @@ export default function AdminAnalytics({
       currencyDisplay: "code",
       maximumFractionDigits: currencyDigits(currency),
     }).format(value);
-  const amount = (totals: Totals) => {
+  const amount = (totals: Totals | null | undefined) => {
+    if (!totals) return "Unavailable";
     if (useConversion) {
       const value = converted(totals, target, rates);
       return value === null ? "Unavailable" : money(value, target);
@@ -302,7 +304,7 @@ export default function AdminAnalytics({
           ["All-date overdue now", data.summary.overdue],
           ["Shared prepaid wallets now", data.summary.prepaid],
         ] as const)
-          for (const [currency, value] of Object.entries(totals))
+          for (const [currency, value] of Object.entries(totals ?? {}))
             rows.push([
               label,
               currency,
@@ -689,29 +691,23 @@ export default function AdminAnalytics({
                   tone: "green",
                 },
               ].map((item, index) => (
-                <Panel key={index} className={`analytics-metric analytics-metric-${item.tone}`}>
-                  <div className="analytics-metric-label">
-                    {item.toggleBilling ? (
-                      <button
-                        type="button"
-                        className="analytics-billing-toggle"
-                        aria-pressed={billingProjection}
-                        aria-label="Billing projection"
-                        title={
-                          billingProjection ? "Show tuition billed" : "Show billing projection"
-                        }
-                        onClick={() => setBillingProjection((value) => !value)}
-                      >
-                        {item.label}
-                      </button>
-                    ) : (
-                      item.label
-                    )}
-                    <span>{item.icon}</span>
-                  </div>
+                <button
+                  key={index}
+                  type="button"
+                  className={`analytics-panel analytics-metric analytics-metric-${item.tone}`}
+                  aria-pressed={item.toggleBilling ? billingProjection : undefined}
+                  onClick={
+                    item.toggleBilling ? () => setBillingProjection((value) => !value) : undefined
+                  }
+                >
+                  <OverviewWidgetMaterial />
+                  <span className="analytics-metric-label">
+                    {item.label}
+                    <span aria-hidden="true">{item.icon}</span>
+                  </span>
                   <strong>{amount(item.value)}</strong>
-                  <p>{item.note}</p>
-                </Panel>
+                  <span className="analytics-metric-note">{item.note}</span>
+                </button>
               ))}
             </div>
           )}
