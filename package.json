@@ -79,7 +79,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
-    "glisse": "0.5.0",
+    "glisse": "0.6.0",
     "gsap": "^3.15.0",
     "html-to-image": "^1.11.13",
     "inapp-spy": "5.0.10",
