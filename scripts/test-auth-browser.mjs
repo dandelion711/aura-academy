@@ -47,7 +47,14 @@ const browser = await chromium.launch({
   headless: true,
 });
 try {
-  for (const scenario of ["success", "temporary-failure", "inactive"]) {
+  for (const scenario of [
+    "success",
+    "temporary-failure",
+    "jwt-clock-skew",
+    "jwt-clock-skew-persistent",
+    "invalid-jwt",
+    "inactive",
+  ]) {
     let context = await browser.newContext();
     await context.routeWebSocket(`${backend.replace(/^http/, "ws")}/**`, (socket) =>
       socket.close(),
@@ -85,6 +92,13 @@ try {
       if (url.pathname === "/auth/v1/user") return send(user);
       if (url.pathname === "/rest/v1/profiles" && url.searchParams.has("id")) {
         profileCalls++;
+        if (scenario === "invalid-jwt")
+          return send({ code: "PGRST303", message: "JWT expired" }, 401);
+        if (
+          (scenario === "jwt-clock-skew" && profileCalls === 1) ||
+          (scenario === "jwt-clock-skew-persistent" && profileCalls <= 2)
+        )
+          return send({ code: "PGRST303", message: "JWT issued at future" }, 401);
         if (failProfiles) return send({ message: "Temporary timeout" }, 408);
         return send({ ...profile, status: scenario === "inactive" ? "inactive" : "active" });
       }
@@ -100,7 +114,7 @@ try {
     await page.getByLabel("Email address", { exact: true }).fill(profile.email);
     await page.getByLabel("Password", { exact: true }).fill("synthetic-password");
     await page.getByRole("button", { name: "Sign in" }).click();
-    if (scenario === "temporary-failure") {
+    if (scenario === "temporary-failure" || scenario === "jwt-clock-skew-persistent") {
       await page.getByRole("button", { name: "Retry loading your account" }).waitFor();
       assert.equal(passwordCalls, 1);
       assert.equal(profileCalls, 2);
@@ -108,8 +122,16 @@ try {
       failProfiles = false;
       await page.getByRole("button", { name: "Retry loading your account" }).click();
     }
-    if (scenario === "inactive") {
-      await page.getByRole("alert").filter({ hasText: "Your account is inactive." }).waitFor();
+    if (scenario === "inactive" || scenario === "invalid-jwt") {
+      await page
+        .getByRole("alert")
+        .filter({
+          hasText:
+            scenario === "inactive"
+              ? "Your account is inactive."
+              : "Your account profile could not be loaded.",
+        })
+        .waitFor();
       assert.equal(new URL(page.url()).pathname, "/login");
       assert.equal(profileCalls, 1);
       assert.equal(
@@ -120,7 +142,10 @@ try {
       await page.waitForURL(`${origin}/certificates`);
       await page.getByRole("button", { name: "Sign out", exact: true }).waitFor({ timeout: 10000 });
       assert.match(await page.locator("body").innerText(), /Auth Test Student/);
-      assert.equal(profileCalls, scenario === "success" ? 1 : 3);
+      assert.equal(
+        profileCalls,
+        scenario === "success" ? 1 : scenario === "jwt-clock-skew" ? 2 : 3,
+      );
       assert.equal(logoutCalls, 0);
     }
     if (scenario === "success") {

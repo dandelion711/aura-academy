@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { Session } from "@supabase/supabase-js";
 import type { PortalUser } from "./portal-data.ts";
 import { createAuthSession, initialAuthState, ProfileLoadError } from "./auth-session.ts";
-import { passwordVerificationMessage } from "./auth-errors.ts";
+import { isRetryableProfileFailure, passwordVerificationMessage } from "./auth-errors.ts";
 
 test("password verification distinguishes rejected credentials from service and rate-limit failures", () => {
   assert.equal(
@@ -389,4 +389,42 @@ test("invalid credentials leave a usable login form", async () => {
   assert.equal(h.state().loading, false);
   assert.equal(h.state().canRetry, false);
   assert.equal(h.profileCalls(), 0);
+});
+
+test("profile recovery retries only temporary JWT validation failures", async () => {
+  const clockSkew = { code: "PGRST303", message: "JWT issued at future" };
+  for (const status of [0, 408, 429, 500, 503])
+    assert.equal(isRetryableProfileFailure(status, null), true);
+  assert.equal(isRetryableProfileFailure(401, clockSkew), true);
+  for (const [status, error] of [
+    [401, { code: "PGRST303", message: "JWT expired" }],
+    [401, { code: "PGRST301", message: "JWT issued at future" }],
+    [401, null],
+    [403, clockSkew],
+    [406, null],
+  ] as const)
+    assert.equal(isRetryableProfileFailure(status, error), false);
+
+  let calls = 0;
+  const tokens: string[] = [];
+  const h = setup({
+    loadProfile: async (next) => {
+      tokens.push(next.access_token);
+      if (++calls === 1)
+        throw new ProfileLoadError(
+          "Your account profile could not be loaded.",
+          isRetryableProfileFailure(401, clockSkew),
+        );
+      return student;
+    },
+  });
+  assert.equal(await h.auth.signIn("test@example.invalid", "password"), student);
+  assert.equal(calls, 2);
+  assert.equal(h.passwordCalls(), 1);
+  assert.equal(
+    tokens[0],
+    tokens[1],
+    "retry the existing token rather than minting another future token",
+  );
+  assert.equal(h.state().canRetry, false);
 });

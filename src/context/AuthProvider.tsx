@@ -7,7 +7,7 @@ import { disablePush } from "@/lib/web-push";
 import { normalizeProfileInput } from "@/lib/profile";
 import { redeemLoginLink } from "@/lib/login-links";
 import { createPwaHandoffClient } from "@/lib/pwa-handoff";
-import { passwordVerificationMessage } from "@/lib/auth-errors";
+import { isRetryableProfileFailure, passwordVerificationMessage } from "@/lib/auth-errors";
 
 type AuthContextValue = {
   user: PortalUser | null;
@@ -51,7 +51,7 @@ async function profileFromSession(session: Session): Promise<PortalUser> {
   if (error || !data)
     throw new ProfileLoadError(
       "Your account profile could not be loaded.",
-      status === 0 || status === 408 || status === 429 || status >= 500,
+      isRetryableProfileFailure(status, error),
     );
   if (data.status !== "active")
     throw new ProfileLoadError(
