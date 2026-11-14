@@ -88,6 +88,7 @@ export default function AdminAnalytics({
   const [busy, setBusy] = useState(true),
     [error, setError] = useState(""),
     [dateError, setDateError] = useState("");
+  const [billingProjection, setBillingProjection] = useState(false);
   const [combined, setCombined] = useState(false),
     [target, setTarget] = useState("USD"),
     [chartCurrency, setChartCurrency] = useState("");
@@ -292,6 +293,7 @@ export default function AdminAnalytics({
         for (const [label, totals] of [
           ["Student payments (net)", data.summary.cash],
           ["Tuition billed (delivered lessons)", data.summary.billed],
+          ["Billing projection (excluding cancelled lessons)", data.summary.billingProjection],
           ["Other tuition purchases", data.summary.nonLessonBilling],
           ["Teacher earnings", data.summary.cost],
           ["Teacher payments recorded", data.summary.paidInPeriod],
@@ -663,9 +665,12 @@ export default function AdminAnalytics({
                   tone: "blue",
                 },
                 {
-                  label: "Tuition billed",
-                  value: s!.billed,
-                  note: "Confirmed delivered lessons in this period",
+                  label: billingProjection ? "Billing projection" : "Tuition billed",
+                  value: billingProjection ? s!.billingProjection : s!.billed,
+                  note: billingProjection
+                    ? "Planned, awaiting confirmation and delivered lessons; cancelled excluded"
+                    : "Confirmed delivered lessons in this period",
+                  toggleBilling: true,
                   icon: <Wallet size={18} />,
                   tone: "blue",
                 },
@@ -683,13 +688,25 @@ export default function AdminAnalytics({
                   icon: <ArrowUpRight size={18} />,
                   tone: "green",
                 },
-              ].map((item) => (
-                <Panel
-                  key={item.label}
-                  className={`analytics-metric analytics-metric-${item.tone}`}
-                >
+              ].map((item, index) => (
+                <Panel key={index} className={`analytics-metric analytics-metric-${item.tone}`}>
                   <div className="analytics-metric-label">
-                    {item.label}
+                    {item.toggleBilling ? (
+                      <button
+                        type="button"
+                        className="analytics-billing-toggle"
+                        aria-pressed={billingProjection}
+                        aria-label="Billing projection"
+                        title={
+                          billingProjection ? "Show tuition billed" : "Show billing projection"
+                        }
+                        onClick={() => setBillingProjection((value) => !value)}
+                      >
+                        {item.label}
+                      </button>
+                    ) : (
+                      item.label
+                    )}
                     <span>{item.icon}</span>
                   </div>
                   <strong>{amount(item.value)}</strong>

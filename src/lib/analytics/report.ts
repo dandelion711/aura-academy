@@ -169,7 +169,8 @@ export function aggregate(
         kind: "purchase",
       })),
   );
-  const charges: FinancialRow[] = eligibleCharges.flatMap((o) => {
+  const projectedCharges: FinancialRow[] = state.obligations.flatMap((o) => {
+    if (!o.active || o.retired || !scope(o.courseId)) return [];
     const basis = o.basis ?? termsById.get(o.termId)?.basis ?? "lesson";
     if (!["lesson", "hour"].includes(basis)) return [];
     // Replacement chains share an obligation. Attribute it once to its surviving lesson.
@@ -182,10 +183,12 @@ export function aggregate(
           s.studentCharge &&
           s.attendance?.[o.studentId]?.charge !== false,
       );
-    const delivered = candidates
-      .filter((s) => s!.status === "delivered")
-      .sort((a, b) => a!.startsAt.localeCompare(b!.startsAt));
-    const lesson = delivered[0];
+    const ordered = candidates.sort(
+      (a, b) =>
+        Number(b!.status === "delivered") - Number(a!.status === "delivered") ||
+        a!.startsAt.localeCompare(b!.startsAt),
+    );
+    const lesson = ordered[0];
     if (!lesson || !within(lesson.date)) return [];
     return [
       {
@@ -203,6 +206,10 @@ export function aggregate(
       },
     ];
   });
+  const committedIds = new Set(eligibleCharges.map((o) => o.id));
+  const charges = projectedCharges.filter(
+    (r) => committedIds.has(r.id) && sessions.get(r.sessionId!)?.status === "delivered",
+  );
   const earnings: FinancialRow[] = state.earnings
     .filter(
       (e) =>
@@ -319,6 +326,7 @@ export function aggregate(
       (r) => -r.amount,
     ),
     billed: sum(charges),
+    billingProjection: sum(projectedCharges),
     nonLessonBilling,
     cost: sum(earnings),
     paidInPeriod: sum(payouts),
@@ -499,7 +507,11 @@ export function buildReport(
       ...new Set(
         [...receipts, ...charges, ...earnings, ...payouts]
           .map((r) => r.currency)
-          .concat(Object.keys(summary.overdue), Object.keys(summary.prepaid)),
+          .concat(
+            Object.keys(summary.overdue),
+            Object.keys(summary.prepaid),
+            Object.keys(summary.billingProjection),
+          ),
       ),
     ].sort(),
     daily: [...daily.values()],

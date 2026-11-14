@@ -216,3 +216,44 @@ test("two delivered RUB 1500 charges sum to RUB 3000 on the lesson date", () => 
   assert.equal(result.lessonRows.filter((r) => r.currency === "RUB")[0].billed, 300000);
   assert.equal(result.lessonTotalRows, 2); // student RUB charges, teacher AED earnings
 });
+
+test("billing projection includes planned, awaiting and delivered charges but excludes cancellations", () => {
+  const { state, people, accounts } = fixture();
+  const template = structuredClone(state.obligations[0]);
+  const lesson = structuredClone(state.sessions.find((s) => s.id === template.sessionIds[0])!);
+  state.obligations = [];
+  state.sessions = [];
+  for (const [id, status, date] of [
+    ["delivered", "delivered", "2026-11-02"],
+    ["awaiting", "planned", "2026-11-03"],
+    ["future", "planned", "2026-11-28"],
+    ["cancelled", "cancelled", "2026-11-04"],
+    ["outside", "planned", "2026-12-01"],
+  ] as const) {
+    state.sessions.push({ ...lesson, id, status, date, startsAt: `${date}T08:00:00Z` });
+    state.obligations.push({
+      ...template,
+      id,
+      sessionIds: [id, id],
+      amount: 10000,
+      adjustment: 500,
+      committed: status === "delivered",
+      active: true,
+      retired: false,
+    });
+  }
+  const report = () => buildReport(state, accounts, people, query, now).summary;
+  assert.equal(report().billingProjection[template.currency], 31500);
+  assert.equal(report().billed[template.currency], 10500);
+  state.obligations[2].sessionIds.push("cancelled");
+  assert.equal(report().billingProjection[template.currency], 31500);
+  state.obligations[2].retired = true;
+  assert.equal(report().billingProjection[template.currency], 21000);
+  state.obligations[1].active = false;
+  assert.equal(report().billingProjection[template.currency], 10500);
+  assert.deepEqual(
+    buildReport(state, accounts, people, { ...query, courseId: "other" }, now).summary
+      .billingProjection,
+    {},
+  );
+});

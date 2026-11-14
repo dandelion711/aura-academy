@@ -967,3 +967,12 @@
     background: #eef3f6;
   }
 }
+
+.analytics-billing-toggle {
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 4px;
+}
