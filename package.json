@@ -84,7 +84,6 @@
     "html-to-image": "^1.11.13",
     "inapp-spy": "5.0.10",
     "jspdf": "^4.2.1",
-    "livekit-client": "2.22.3",
     "lucide-react": "^0.575.0",
     "qrcode.react": "4.2.0",
     "react": "^19.2.0",

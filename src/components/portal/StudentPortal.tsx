@@ -30,7 +30,6 @@ import {
   WalletCards,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { StudentExamOverview } from "../exams/ExamWorkspace";
 import { BackgroundRefreshNotice } from "./BackgroundRefreshNotice";
 import { PortalShell } from "./PortalShell";
 import { studentNav } from "./student-navigation";
@@ -101,7 +100,6 @@ function StudentOverview({
       </div>
 
       <div className="student-overview-grid">
-        <StudentExamOverview />
         <Tile
           status={status}
           label="Up next"

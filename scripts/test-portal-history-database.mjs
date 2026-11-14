@@ -33,15 +33,6 @@ try {
       if not exists(select 1 from public.profiles where id=auth.uid() and role in ('teacher','admin')) then raise exception 'Staff required'; end if;
       return public.student_course_assessments(p_offset);
     end $$;
-    -- Models the existing exam endpoint's authorization boundary. The wrapper
-    -- must preserve its output and rejection, rather than reading private rows.
-    create function public.live_exam_api(p_action text) returns jsonb language plpgsql as $$
-    begin
-      if auth.uid() is null then raise exception 'Active account required'; end if;
-      return '[{"id":"open","status":"open","events":[{"code":"CURRENT"}]},{"id":"old","status":"ended","events":[{"code":"HISTORY"}]}]'::jsonb;
-    end $$;
-    revoke all on function public.live_exam_api(text) from public;
-    grant execute on function public.live_exam_api(text) to authenticated;
   `);
   await db.exec(
     readFileSync("supabase/migrations/20261102034746_portal_history_read_scope.sql", "utf8"),
@@ -55,11 +46,6 @@ try {
     ["Current"],
   );
   assert.deepEqual(history.map((r) => r.class_name).sort(), ["Current", "Finished"]);
-  const exams = await scalar("select public.portal_live_exam_list(false) as value");
-  assert.deepEqual(exams, [{ id: "open", status: "open", events: [] }]);
-  const examHistory = await scalar("select public.portal_live_exam_list(true) as value");
-  assert.equal(examHistory.length, 2);
-  assert.ok(examHistory.some((exam) => exam.events.some((event) => event.code === "HISTORY")));
   const directory = await scalar(
     `select public.portal_student_history_directory('${student}') as value`,
   );
@@ -98,12 +84,8 @@ try {
     scalar("select public.staff_homework_history(true) as value"),
     /permission denied/,
   );
-  await assert.rejects(
-    scalar("select public.portal_live_exam_list(true) as value"),
-    /permission denied/,
-  );
   console.log(
-    "Portal history SQL passed: current/history split, source RLS, active staff checks, exam logs and anonymous denials.",
+    "Portal history SQL passed: current/history split, source RLS, active staff checks, anonymous denials.",
   );
 } finally {
   await db.close();

@@ -1,4 +1,3 @@
-import { ExamWorkspace } from "../exams/ExamWorkspace";
 import { WidgetBoundary, type WidgetStatus } from "./WidgetBoundary";
 import { discountFromPrices } from "@/lib/billing";
 import { loadReportProgress, type ReportProgress } from "@/lib/notifications";
@@ -2007,11 +2006,6 @@ export function StaffPortal() {
             baseNav[1],
             { id: "students", label: tr("Students"), icon: Users },
             { id: "teachers", label: tr("Teachers"), icon: ShieldCheck },
-            {
-              id: "live-exams",
-              label: intlLocale.startsWith("ru") ? "Экзамены" : "Exams",
-              icon: CalendarDays,
-            },
             ...baseNav.slice(2),
             {
               id: "cohorts",
@@ -2024,15 +2018,10 @@ export function StaffPortal() {
             baseNav[0],
             { ...baseNav[1], widget: '[data-widget-open="classes"]' },
             { id: "students", label: tr("My students"), icon: Users },
-            {
-              id: "live-exams",
-              label: intlLocale.startsWith("ru") ? "Экзамены" : "Exams",
-              icon: CalendarDays,
-            },
             ...baseNav.slice(2),
             { id: "cohorts", label: tr("My cohorts"), icon: Settings2 },
           ],
-    [role, tr, intlLocale],
+    [role, tr],
   );
   const visibleClasses = useMemo(() => {
     if (role === "admin" || (!demoMode && courseSnapshot)) return classes;
@@ -2807,8 +2796,6 @@ export function StaffPortal() {
       />
     ) : !demoMode && role === "admin" && active === "cohorts" ? (
       <CoursePlatform view={active} students={students} teachers={teachers} />
-    ) : active === "live-exams" ? (
-      <ExamWorkspace classes={visibleClasses} students={students} />
     ) : active === "overview" ? (
       <Overview
         status={workspaceStatus}

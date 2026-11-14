@@ -22,18 +22,6 @@ $$;
 revoke all on function public.staff_homework_history(boolean) from public, anon, authenticated;
 grant execute on function public.staff_homework_history(boolean) to authenticated;
 
--- Reuse the authoritative exam API's profile/membership/invitation checks.
--- Overview readers receive current rooms, never old sessions or diagnostic logs.
-create function public.portal_live_exam_list(p_include_history boolean default false)
-returns jsonb language sql security invoker set search_path = '' as $$
-  select coalesce(jsonb_agg(case when p_include_history then item
-    else item || jsonb_build_object('events', '[]'::jsonb) end order by item->>'startsAt'), '[]'::jsonb)
-  from jsonb_array_elements(public.live_exam_api('list')) item
-  where p_include_history or item->>'status' in ('scheduled', 'open');
-$$;
-revoke all on function public.portal_live_exam_list(boolean) from public, anon, authenticated;
-grant execute on function public.portal_live_exam_list(boolean) to authenticated;
-
 -- Historical names remain discoverable, including cohorts represented only by
 -- legacy reports or credentials. No report snapshots or evidence URLs are sent.
 create function public.portal_student_history_directory(p_student uuid)
