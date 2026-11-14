@@ -256,14 +256,14 @@ input:is([type="date"], [type="time"], [type="datetime-local"])::-webkit-date-an
 
 /* A viewport-sized layer preserves the artwork on long pages without mobile
    background-attachment: fixed. Vite fingerprints both cacheable assets. */
-.learning-workspace.student-workspace {
+.learning-workspace {
   /* The wallpaper stays behind every view, including moving snapshot layers. */
   --portal-app-canvas: transparent;
   position: relative;
   isolation: isolate;
 }
 
-.student-workspace::before {
+.learning-workspace::before {
   content: "";
   position: fixed;
   /* Five percent on each edge makes cover exactly 10% larger on both axes. */
@@ -273,29 +273,29 @@ input:is([type="date"], [type="time"], [type="datetime-local"])::-webkit-date-an
   background: #0756bd url("./assets/portal/student-waves-desktop.avif") center / cover no-repeat;
 }
 
-.student-workspace > .portal-frame {
+.learning-workspace > .portal-frame {
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
 }
 
-.student-workspace .portal-toolbar {
+.learning-workspace .portal-toolbar {
   flex-shrink: 0;
 }
 
-.student-workspace .portal-app-frame {
+.learning-workspace .portal-app-frame {
   flex: 1;
 }
 
 /* Only Overview widget launches use a white workflow. Sidebar pages continue
    to show the wallpaper; the snapshot host always stays outside this surface. */
-.student-workspace :is(.portal-app-frame, .portal-app-window)[data-portal-surface="widget"] {
+.learning-workspace :is(.portal-app-frame, .portal-app-window)[data-portal-surface="widget"] {
   --portal-app-canvas: #fff;
   background: #fff;
 }
 
 /* The source material persists through expansion, settling and dismissal. */
-.student-workspace :is(.portal-app-frame, .portal-app-window)[data-widget-wallpaper] {
+.learning-workspace :is(.portal-app-frame, .portal-app-window)[data-widget-wallpaper] {
   --portal-app-canvas: transparent;
   background: transparent;
 }
@@ -315,31 +315,31 @@ input:is([type="date"], [type="time"], [type="datetime-local"])::-webkit-date-an
   .portal-widget-wallpaper {
     display: none;
   }
-  .student-workspace :is(.portal-app-frame, .portal-app-window)[data-widget-wallpaper] {
+  .learning-workspace :is(.portal-app-frame, .portal-app-window)[data-widget-wallpaper] {
     --portal-app-canvas: #fff;
     background: #fff;
   }
 }
 
 /* Text crosses both bright cyan and deep blue portions of the wallpaper. */
-.student-workspace .portal-page-heading {
+.learning-workspace .portal-page-heading {
   padding: 16px 20px;
   border-radius: 22px;
   background: rgb(250 252 254 / 94%);
 }
 
 @media (max-width: 1023px) {
-  .student-workspace::before {
+  .learning-workspace::before {
     background-image: url("./assets/portal/student-waves-mobile.avif");
   }
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .learning-workspace.student-workspace {
+  .learning-workspace {
     --portal-app-canvas: #f3f6fa;
   }
 
-  .student-workspace::before {
+  .learning-workspace::before {
     display: none;
   }
 }
