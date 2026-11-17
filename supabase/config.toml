@@ -15,6 +15,9 @@ verify_jwt = false
 [functions.course-platform]
 verify_jwt = true
 
+[functions.admin-analytics]
+verify_jwt = true
+
 # Authenticated by an unguessable private database maintenance credential.
 [functions.course-maintenance]
 verify_jwt = false
