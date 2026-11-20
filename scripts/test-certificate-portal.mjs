@@ -127,7 +127,10 @@ try {
       email: `${role}@example.invalid`,
       status: "active",
     };
-    const context = await browser.newContext({ viewport: { width: 1440, height: 1050 } });
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 1050 },
+      locale: "en-GB",
+    });
     const page = await context.newPage();
     page.on("pageerror", (e) => errors.push(`${role}: ${e.message}`));
     await context.route(`${backend}/**`, async (route) => {
@@ -601,7 +604,21 @@ try {
         await page.getByRole("dialog").waitFor({ state: "hidden" });
         assert.equal(assessment.final_score, 95);
         assert.equal(assessment.final_url, "");
+        assessment.midterm_evaluation_required = true;
+        assessment.final_evaluation_required = true;
+        evaluations.length = 0;
+        await page.reload();
         await page.getByRole("button", { name: "Issue certificate", exact: true }).click();
+        assert.equal(
+          await page
+            .getByText(
+              "The student must complete required teacher evaluations before certificate issuance",
+              { exact: true },
+            )
+            .count(),
+          0,
+          "Pending evaluations do not warn against certificate issuance",
+        );
         assert.equal(await page.getByRole("option", { name: "Draft course" }).count(), 0);
         assert.equal(await page.getByLabel("Institution address").count(), 0);
         assert.equal(await page.getByLabel("Place of issue").count(), 0);
@@ -624,6 +641,9 @@ try {
         assert.equal(certificates.length, 2);
         assert.equal(certificates[1].language_code, "ENG");
         assert.equal(certificates[1].details.issue_date, new Date().toISOString().slice(0, 10));
+        assert.equal(evaluations.length, 0, "Issuance does not fabricate evaluation responses");
+        assert.equal(assessment.midterm_evaluation_required, true);
+        assert.equal(assessment.final_evaluation_required, true);
         await page.getByRole("button", { name: "Templates", exact: true }).click();
         await page.getByRole("button", { name: "Add template", exact: true }).click();
         await page.getByLabel("Template name", { exact: true }).fill("Diploma");

@@ -20,15 +20,6 @@ const origin = process.env.AURA_TEST_URL || "http://127.0.0.1:8080";
 const output = "/tmp/aura-portal-history";
 mkdirSync(output, { recursive: true });
 const state = structuredClone(snapshot.state);
-const upcomingOnly = process.argv.includes("--upcoming-enrollment");
-if (upcomingOnly) {
-  const cohort = state.courses[0];
-  const start = new Date(Date.now() + 4 * 86400000).toISOString().slice(0, 10);
-  cohort.start = start;
-  for (const enrollment of state.enrollments)
-    if (enrollment.courseId === cohort.id) enrollment.from = start;
-  state.sessions = state.sessions.filter((l) => l.courseId !== cohort.id || l.date >= start);
-}
 const old = state.courses[1];
 old.status = "finished";
 const teacherId = snapshot.people.find((p) => p.role === "teacher").id;
@@ -83,7 +74,6 @@ try {
     ["admin", 1440],
     ["student", 390],
   ]) {
-    if (upcomingOnly && role !== "student") continue;
     const id = role === "student" ? studentId : role === "teacher" ? teacherId : adminId;
     const profile = {
       id,
@@ -101,7 +91,6 @@ try {
     await context.routeWebSocket("**", (socket) => socket.close());
     const calls = [];
     let failHistory = false;
-    let delayWorkspace = false;
     const failures = [];
     const page = await context.newPage();
     debugPage = page;
@@ -141,7 +130,6 @@ try {
         );
       }
       if (table === "course-platform") {
-        if (delayWorkspace) await new Promise((resolve) => setTimeout(resolve, 1500));
         assert.equal(body.action, "load", "browser checks never mutate production or fixtures");
         if (failHistory && body.courseIds?.includes(oldClass)) {
           failHistory = false;
@@ -245,19 +233,13 @@ try {
     await page.goto(`${origin}/portal`);
     await page.locator('.widget-boundary[data-ready="true"]').first().waitFor({ timeout: 30000 });
     assert.ok(calls.some((c) => c.table === "course-platform" && c.body.scope === "current"));
-    if (!upcomingOnly) {
-      assert.ok(
-        role === "student" ||
-          !calls.some((c) => c.table === "course-platform" && c.body.scope === "history"),
-        `${role}: staff history stays deferred`,
-      );
-      assert.ok(
-        role === "student" ||
-          !calls.some(
-            (c) => c.table === "certificates" || c.table === "student_course_assessments",
-          ),
-      );
-    }
+    assert.ok(
+      !calls.some((c) => c.table === "course-platform" && c.body.scope === "history"),
+      `${role}: no automatic historical fetch`,
+    );
+    assert.ok(
+      !calls.some((c) => c.table === "certificates" || c.table === "student_course_assessments"),
+    );
     if (role !== "student")
       assert.ok(
         calls.some(
@@ -265,78 +247,7 @@ try {
         ),
       );
     await page.screenshot({ path: `${output}/${role}-${width}-startup.png`, fullPage: true });
-    if (upcomingOnly) {
-      const next = state.sessions
-        .filter((l) => l.courseId !== old.id && l.status === "planned")
-        .sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0];
-      assert.ok(next, "fixture has a lesson after future enrollment begins");
-      await page.getByRole("heading", { name: "Speaking", exact: true }).waitFor();
-      assert.equal(await page.getByText("No lesson scheduled", { exact: true }).count(), 0);
-      await page.getByText(state.courses[0].name, { exact: false }).first().waitFor();
-      await page
-        .getByRole("button", { name: /^Up next/ })
-        .first()
-        .click();
-      await page.getByText("Attendance calendar", { exact: true }).waitFor();
-      const day = new Date(next.startsAt).toLocaleDateString("en-GB", {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      });
-      await page
-        .getByRole("button", { name: new RegExp(day) })
-        .first()
-        .click();
-      await page.getByText(state.courses[0].name, { exact: false }).first().waitFor();
-      assert.deepEqual(failures, []);
-      await page.screenshot({ path: `${output}/upcoming-${width}.png`, fullPage: true });
-      console.log(
-        `student ${width}px: future enrollment shows next lesson and attendance schedule`,
-      );
-      await context.close();
-      continue;
-    }
     if (role === "student") {
-      // Preparation finishes without opening Attendance. Both destinations then
-      // remain ready even when the network is slow or focus requests a refresh.
-      await page.waitForFunction(() =>
-        performance
-          .getEntriesByType("resource")
-          .some((entry) => entry.name.includes("/certificates")),
-      );
-      await page.waitForTimeout(800);
-      const before = calls.filter((c) => c.table === "course-platform").length;
-      await page.getByText("View schedule", { exact: true }).click();
-      await page.getByText("Attendance calendar", { exact: true }).waitFor();
-      await page.waitForFunction(() => !document.querySelector(".portal-app-snapshots"));
-      await page.locator(".portal-overview-back").click();
-      await page.waitForURL(/view=overview/);
-      assert.equal(
-        await page.locator('#portal-content [data-ready="false"]').count(),
-        0,
-        "returning overview never replaces loaded widgets with covers",
-      );
-      await page.waitForFunction(() => !document.querySelector(".portal-app-snapshots"));
-      await page.getByText("View schedule", { exact: true }).click();
-      await page.getByText("Attendance calendar", { exact: true }).waitFor();
-      assert.equal(
-        calls.filter((c) => c.table === "course-platform").length,
-        before,
-        "opening Attendance and returning reuse prepared data",
-      );
-      delayWorkspace = true;
-      await page.evaluate(() => window.dispatchEvent(new Event("online")));
-      await page.waitForTimeout(500);
-      assert.equal(
-        await page.locator('#portal-content [data-ready="false"]').count(),
-        0,
-        "background revalidation keeps Attendance visible",
-      );
-      assert.ok(
-        calls.filter((c) => c.table === "course-platform").length > before,
-        "online invalidation still refreshes authoritative data",
-      );
-      delayWorkspace = false;
       await page.goto(`${origin}/portal?view=performance`);
       await page
         .getByRole("heading", { name: "Performance & certificates", exact: true })
@@ -376,7 +287,7 @@ try {
     );
     await page.screenshot({ path: `${output}/${role}-${width}-history.png`, fullPage: true });
     console.log(
-      `${role} ${width}px: retained student workspace and explicit cohort history checks passed`,
+      `${role} ${width}px: startup excludes archived detail; explicit history remains available`,
     );
     await context.close();
   }

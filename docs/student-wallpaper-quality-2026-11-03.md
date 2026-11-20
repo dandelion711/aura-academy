@@ -67,15 +67,26 @@ Browser storage eviction or clearing site data can remove cached images;
 installation alone is not a permanent-storage guarantee. See the
 [MDN PWA caching guidance](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Caching).
 
-The Yandex production build, seven-viewport wallpaper/cache test, existing
-PWA browser suite, 11 worker tests, changed-script lint and formatting pass.
-Project-wide type checking remains blocked by existing exam errors:
+In the original local checkout, the Yandex production build, seven-viewport
+wallpaper/cache test, existing PWA browser suite, 11 worker tests, changed-script
+lint and formatting passed. Its project-wide type checking reported exam errors:
 `ExamMedia.tsx:131` omits a required `VideoEncoding.maxBitrate`, and
 `StudentExamSetup.tsx:11` imports unused `VideoOff`. Neither file changed here.
 
-After reducing enlargement to 10%, the production build, all seven enlargement
+After reducing enlargement to 10% in that checkout, the production build, all seven enlargement
 checks, offline browser-restart cache check, changed-script lint and formatting
 pass again. The broader widget-wallpaper suite passes the desktop opening trace
 but times out waiting for the closing transition at line 515. Restoring the old
 `-20vmax` rule in the same production fixture reproduces that timeout, so this
 run does not establish full transition-suite coverage for either framing.
+
+## Selected release scope
+
+The owner requested publishing only this chat's changes to remote `main`.
+The two wallpaper commits were applied to a fresh checkout of `origin/main`,
+excluding the original checkout's unrelated local commits and edits. The
+selected version's production build and full type check pass. The exam errors
+above belong to the original local checkout, not this selected version.
+The selected version also passes all seven viewport/enlargement checks, both
+wallpapers' offline browser-restart hash and decoding checks, the existing PWA
+browser suite, 11 worker tests, changed-script lint and formatting.

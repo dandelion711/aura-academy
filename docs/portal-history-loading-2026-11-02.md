@@ -12,7 +12,7 @@ Student Performance requests the selected cohort. Opening current performance ke
 
 Attendance, homework, billing and announcement histories load when their workflows are opened. Staff cohort, roster, finance and learning workspaces request authorized history when opened; full existing APIs remain available. These aggregate workspaces can load multiple historical cohorts together. Staff student previews retain staff authentication and the existing student projection. No access is inferred from browser claims or an unfiltered course ID.
 
-The overview exam list returns current sessions without diagnostic logs; the exam workspace can request closed sessions and logs. The notification bell requests unread actionable entries; previous notifications remain in the full inbox. Historical file bytes continue to load through their existing links when opened, not as new eager downloads.
+The development checkout scopes its optional exam overview to current sessions without diagnostic logs. The production release preserves the existing exclusion of the exam interface; its optional SQL read wrapper is installed only when the exam backend already exists. The notification bell requests unread actionable entries; previous notifications remain in the full inbox. Historical file bytes continue to load through their existing links when opened, not as new eager downloads.
 
 The canonical snapshot remains complete on the backend for permissions, financial calculations, preview/apply and command idempotency. This change reduces browser startup payloads; it does not claim to eliminate every server-side scan of historical finance data.
 
@@ -21,7 +21,11 @@ The canonical snapshot remains complete on the backend for permissions, financia
 - 349 course/certificate/performance/preview tests passed; ten real Edge-handler tests passed, including role-specific full-history equivalence and full-wallet current totals.
 - The isolated PostgreSQL test exercises the real migration queries: scope selection, source RLS, active-account checks, assessment locks and anonymous rejection.
 - Intercepted Chromium checks pass for student desktop and 390px, teacher/admin startup and historical cohort discovery. Student checks select a finished cohort, load its scores/report/certificate, retry a simulated 503 and reload its direct link. These are targeted screens, not certification of every workflow or a physical phone.
-- The Yandex production build passes. Full TypeScript checking remains blocked by two pre-existing errors in ExamMedia.tsx (missing maxBitrate) and StudentExamSetup.tsx (unused VideoOff); touched-source lint has no errors and the existing NotificationProvider Fast Refresh warning.
+- The Yandex production build passes. The production release passes full TypeScript checking. The development checkout still has its two pre-existing unpublished exam errors (missing maxBitrate and unused VideoOff). Touched-source lint has no errors and the existing NotificationProvider Fast Refresh warning.
 - Supabase migration 20261102034746 and course-platform version 37 are active with JWT verification preserved. Actual enrolled-student/assigned-teacher read-only checks retain the finished cohort directory, assessment and 35 lessons; the teacher homework response contains zero finished rows in current scope and all 35 in history scope. Security-advisor counts are unchanged.
 
 Source entry points: src/lib/course-platform/read-scope.ts; supabase/functions/course-platform/index.ts; src/lib/portal-api.ts; src/components/portal/StudentPortal.tsx; src/components/portal/StaffPortal.tsx; supabase/migrations/20261102034746_portal_history_read_scope.sql.
+
+## Production rollout
+
+Release f563712 was pushed to the production branch and verified at https://aura-academy.uk/build-info.json. The live frontend passed the new intercepted history browser scenarios for student desktop/390px and teacher/admin views. The production release also passes full TypeScript, 362 tests, 41 read-only security checks, and 868 database assertions across 28 SQL test files. The existing broad performance browser suite passes after updating its read endpoint, full-certificate fixture and current UI selectors. A separate older cohort-feature browser test stops on its certificate-progress Performance label assertion; that suite is not reported as passing.

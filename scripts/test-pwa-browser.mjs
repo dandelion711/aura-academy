@@ -84,7 +84,6 @@ try {
   const context = await browser.newContext({ ...devices["Pixel 7"], serviceWorkers: "allow" });
   await context.addInitScript(() => {
     localStorage.setItem("aura-preview-session", "student");
-    // English selectors must not depend on the machine's detected language.
     localStorage.setItem("gou-locale", "en");
   });
   const page = await context.newPage();

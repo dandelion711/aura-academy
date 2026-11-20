@@ -410,13 +410,6 @@ export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => voi
     template = data.templates.find((t) => t.id === templateId);
   const a = data.assessments.find((a) => a.class_id === course && a.student_id === selected),
     weights = data.grading.find((g) => g.class_id === course) ?? defaultWeights;
-  const evaluationPending =
-    enabledComponents(c?.learning_features).includes("midterm") &&
-    a &&
-    (["midterm", "final"] as const).some(
-      (component) =>
-        a[`${component}_evaluation_required`] && !a[`${component}_evaluation_completed`],
-    );
   const enabled = enabledComponents(c?.learning_features);
   const ready = assessmentsReady(a, c?.learning_features);
   const appliedWeights = effectiveWeights(weights, c?.learning_features);
@@ -437,10 +430,6 @@ export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => voi
       onDone={onDone}
       submit={async (f) => {
         if (!ready) throw new Error("Save all enabled scores before issuing.");
-        if (evaluationPending)
-          throw new Error(
-            "The student must complete required teacher evaluations before certificate issuance",
-          );
         if (!course || !selected) throw new Error("Select a published course and student.");
         if (!f.get("language_code"))
           throw new Error("Choose the course language from the official code suggestions.");
@@ -463,11 +452,6 @@ export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => voi
           "Enter certificate text in English and use the academy's approved public name. Your name, grades, serial number and verification QR code are added automatically. This course certificate does not claim government accreditation. Issued documents cannot be edited.",
         )}
       </div>
-      {evaluationPending && (
-        <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-          {tr("The student must complete required teacher evaluations before certificate issuance")}
-        </p>
-      )}
       <label className="block text-sm">
         {tr("Template")}
         <select

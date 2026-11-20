@@ -27,7 +27,10 @@ select throws_ok($$select public.submit_teacher_evaluation('e2000000-0000-4000-8
 select set_config('request.jwt.claim.sub','e1000000-0000-4000-8000-000000000004',true);
 update public.course_assessments set midterm_score=0,midterm_url='https://example.invalid/locked-midterm',final_score=88,final_url='https://example.invalid/open-final',performance_score=75,feedback='Protected shared feedback';
 select throws_ok($$update public.course_assessments set midterm_evaluation_required=false$$,'P0001','Confirm administrator approval before disabling the midterm evaluation requirement','Teacher cannot waive without confirming approval');
-select throws_ok($$insert into public.certificates(student_id,class_id,title,credential_code,template_id,language_code,details) values('e1000000-0000-4000-8000-000000000002','e2000000-0000-4000-8000-000000000001','','','00000000-0000-4000-8000-000000000001','ENG','{"course_name":"Evaluation course","student_name":"Evaluation Student","awarding_organization":"Aura Academy","qualification":"B2","starts_on":"2026-01-01","ends_on":"2026-06-01","hours":"120","issue_date":"2026-09-29","issuer_position":"Teacher","issuer_email":"teacher@example.invalid"}')$$,'P0001','The student must complete required teacher evaluations before certificate issuance','Certificates cannot publish scores that still require evaluation');
+insert into public.certificates(student_id,class_id,title,credential_code,template_id,language_code,details) values('e1000000-0000-4000-8000-000000000002','e2000000-0000-4000-8000-000000000001','','','00000000-0000-4000-8000-000000000001','ENG','{"course_name":"Evaluation course","student_name":"Evaluation Student","awarding_organization":"Aura Academy","qualification":"B2","starts_on":"2026-01-01","ends_on":"2026-06-01","hours":"120","issue_date":"2026-09-29","issuer_position":"Teacher","issuer_email":"teacher@example.invalid"}');
+select is((select count(*) from public.certificates),1::bigint,'Assigned teacher can issue a certificate with a pending midterm evaluation');
+select is((select details->>'midterm_score' from public.certificates),'0.00','Certificate snapshots the saved zero score before evaluation');
+select is(public.staff_course_assessments()->0->>'midterm_evaluation_completed','false','Issuance does not complete the midterm evaluation');
 select set_config('request.jwt.claim.sub','e1000000-0000-4000-8000-000000000002',true);
 select is((select count(*) from public.course_assessments),0::bigint,'Raw REST reads cannot reveal locked records');
 select is(public.student_course_assessments()->0->>'midterm_available','true','A zero score counts as an uploaded record');
@@ -52,6 +55,11 @@ select throws_ok($$update public.teacher_evaluations set attitude=20$$,'42501','
 select throws_ok($$delete from public.teacher_evaluations$$,'42501','permission denied for table teacher_evaluations','Submitted evaluations cannot be deleted');
 select set_config('request.jwt.claim.sub','e1000000-0000-4000-8000-000000000004',true);
 update public.course_assessments set final_evaluation_required=true;
+select set_config('request.jwt.claim.sub','e1000000-0000-4000-8000-000000000001',true);
+insert into public.certificates(student_id,class_id,title,credential_code,template_id,language_code,details) values('e1000000-0000-4000-8000-000000000002','e2000000-0000-4000-8000-000000000001','','','00000000-0000-4000-8000-000000000001','ENG','{"course_name":"Evaluation course","student_name":"Evaluation Student","awarding_organization":"Aura Academy","qualification":"B2","starts_on":"2026-01-01","ends_on":"2026-06-01","hours":"120","issue_date":"2026-09-29","issuer_position":"Teacher","issuer_email":"teacher@example.invalid"}');
+select is((select count(*) from public.certificates),2::bigint,'Administrator can issue a certificate with a pending final evaluation');
+select is(public.staff_course_assessments()->0->>'final_evaluation_completed','false','Issuance does not complete the final evaluation');
+select set_config('request.jwt.claim.sub','e1000000-0000-4000-8000-000000000004',true);
 select is((select count(*) from public.teacher_evaluations),0::bigint,'Assigned teacher cannot read evaluation answers');
 select throws_ok($$select public.submit_teacher_evaluation('e2000000-0000-4000-8000-000000000001','final',20,20,40,20)$$,'P0001','Active student account required','Teachers cannot submit answers for students');
 select is(public.staff_course_assessments()->0->>'midterm_evaluation_completed','true','Teachers get completion status separately from answers');
