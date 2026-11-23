@@ -1,80 +1,164 @@
-import { z } from "zod";
 import type { CohortSetupDraft } from "./cohort-setup.ts";
 
-// Explicit fields keep session-only passwords, login links and review tokens out of storage.
-const person = z.object({
-  id: z.string(),
-  name: z.string(),
-  email: z.string().optional(),
-  status: z.string().optional(),
-});
-const draftSchema = z.object({
-  id: z.string().uuid(),
-  name: z.string(),
-  level: z.string(),
-  languageCode: z.string(),
-  color: z.string(),
-  start: z.string(),
-  end: z.string(),
-  endRule: z.enum(["date", "sessions", "minutes"]),
-  target: z.string(),
-  payExcusedStudents: z.boolean(),
-  learningFeatures: z
-    .object({
-      classwork: z.boolean(),
-      homework: z.boolean(),
-      attendance: z.boolean(),
-      exams: z.boolean(),
-    })
-    .strict()
-    .default({ classwork: true, homework: true, attendance: true, exams: true }),
-  timezone: z.string(),
-  timetables: z.array(
-    z.object({
-      id: z.string(),
-      subject: z.string(),
-      days: z.array(z.number()),
-      time: z.string(),
-      minutes: z.string(),
-      every: z.string(),
-      from: z.string(),
-      end: z.string(),
-      timezone: z.string(),
-      teachers: z.array(z.string()),
-    }),
-  ),
-  students: z.array(
-    person.extend({
-      from: z.string(),
-      amount: z.string(),
-      paid: z.string(),
-      paymentDate: z.string(),
-      reference: z.string(),
-    }),
-  ),
-  currency: z.string(),
-  amount: z.string(),
-  basis: z.enum(["lesson", "hour", "month", "course", "package"]),
-  units: z.string(),
-  dueDays: z.string(),
-  rates: z.record(
-    z.object({ amount: z.string(), currency: z.string(), basis: z.enum(["hour", "lesson"]) }),
-  ),
-  status: z.enum(["draft", "active"]),
-});
-export const setupPayloadSchema = z.object({
-  schemaVersion: z.literal(1),
-  draft: draftSchema,
-  reviewedAt: z.string().datetime().nullable(),
-  studentAccount: z.object({ name: z.string(), email: z.string() }),
-});
-export type SetupSnapshot = { payload: z.infer<typeof setupPayloadSchema>; step: number };
+export type SetupPayload = {
+  schemaVersion: 1;
+  draft: CohortSetupDraft;
+  reviewedAt: string | null;
+  studentAccount: { name: string; email: string };
+};
+
+export type SetupSnapshot = { payload: SetupPayload; step: number };
 export type SavedSetupDraft = SetupSnapshot & {
   id: string;
   owner_id: string;
   version: number;
   updated_at: string;
 };
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isoDateTimePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+const endRules = new Set(["date", "sessions", "minutes"] as const);
+const tuitionBases = new Set(["lesson", "hour", "month", "course", "package"] as const);
+const rateBases = new Set(["hour", "lesson"] as const);
+const draftStatuses = new Set(["draft", "active"] as const);
+const learningFeatureKeys = new Set(["classwork", "homework", "attendance", "exams"]);
+
+function obj(value: unknown, label: string): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new Error(`Invalid ${label}`);
+  return value as Record<string, unknown>;
+}
+function str(value: unknown, label: string): string {
+  if (typeof value !== "string") throw new Error(`Invalid ${label}`);
+  return value;
+}
+function optStr(value: unknown, label: string): string | undefined {
+  if (value === undefined) return undefined;
+  return str(value, label);
+}
+function bool(value: unknown, label: string): boolean {
+  if (typeof value !== "boolean") throw new Error(`Invalid ${label}`);
+  return value;
+}
+function oneOf<T extends string>(value: unknown, allowed: ReadonlySet<T>, label: string): T {
+  if (typeof value !== "string" || !allowed.has(value as T)) throw new Error(`Invalid ${label}`);
+  return value as T;
+}
+
+// Explicit fields keep session-only passwords, login links and review tokens out of storage.
+function parseSetupPayload(input: unknown): SetupPayload {
+  const root = obj(input, "setup payload");
+  if (root.schemaVersion !== 1) throw new Error("Unsupported setup schema version");
+  const d = obj(root.draft, "draft");
+  const id = str(d.id, "draft.id");
+  if (!uuidPattern.test(id)) throw new Error("Invalid draft.id");
+
+  let learningFeatures = { classwork: true, homework: true, attendance: true, exams: true };
+  if (d.learningFeatures !== undefined) {
+    const lf = obj(d.learningFeatures, "draft.learningFeatures");
+    if (Object.keys(lf).some((key) => !learningFeatureKeys.has(key)))
+      throw new Error("Invalid draft.learningFeatures");
+    learningFeatures = {
+      classwork: bool(lf.classwork, "learningFeatures.classwork"),
+      homework: bool(lf.homework, "learningFeatures.homework"),
+      attendance: bool(lf.attendance, "learningFeatures.attendance"),
+      exams: bool(lf.exams, "learningFeatures.exams"),
+    };
+  }
+
+  if (!Array.isArray(d.timetables)) throw new Error("Invalid draft.timetables");
+  const timetables = d.timetables.map((entry) => {
+    const row = obj(entry, "timetable");
+    if (!Array.isArray(row.days) || row.days.some((day) => typeof day !== "number"))
+      throw new Error("Invalid timetable.days");
+    if (!Array.isArray(row.teachers) || row.teachers.some((t) => typeof t !== "string"))
+      throw new Error("Invalid timetable.teachers");
+    return {
+      id: str(row.id, "timetable.id"),
+      subject: str(row.subject, "timetable.subject"),
+      days: [...(row.days as number[])],
+      time: str(row.time, "timetable.time"),
+      minutes: str(row.minutes, "timetable.minutes"),
+      every: str(row.every, "timetable.every"),
+      from: str(row.from, "timetable.from"),
+      end: str(row.end, "timetable.end"),
+      timezone: str(row.timezone, "timetable.timezone"),
+      teachers: [...(row.teachers as string[])],
+    };
+  });
+
+  if (!Array.isArray(d.students)) throw new Error("Invalid draft.students");
+  const students = d.students.map((entry) => {
+    const row = obj(entry, "student");
+    const email = optStr(row.email, "student.email");
+    const status = optStr(row.status, "student.status");
+    return {
+      id: str(row.id, "student.id"),
+      name: str(row.name, "student.name"),
+      ...(email !== undefined ? { email } : {}),
+      ...(status !== undefined ? { status } : {}),
+      from: str(row.from, "student.from"),
+      amount: str(row.amount, "student.amount"),
+      paid: str(row.paid, "student.paid"),
+      paymentDate: str(row.paymentDate, "student.paymentDate"),
+      reference: str(row.reference, "student.reference"),
+    };
+  });
+
+  const rawRates = obj(d.rates, "draft.rates");
+  const rates: CohortSetupDraft["rates"] = {};
+  for (const [teacherId, entry] of Object.entries(rawRates)) {
+    const row = obj(entry, "rate");
+    rates[teacherId] = {
+      amount: str(row.amount, "rate.amount"),
+      currency: str(row.currency, "rate.currency"),
+      basis: oneOf(row.basis, rateBases, "rate.basis"),
+    };
+  }
+
+  let reviewedAt: string | null = null;
+  if (root.reviewedAt !== null) {
+    const value = str(root.reviewedAt, "reviewedAt");
+    if (!isoDateTimePattern.test(value) || !Number.isFinite(Date.parse(value)))
+      throw new Error("Invalid reviewedAt");
+    reviewedAt = value;
+  }
+
+  const account = obj(root.studentAccount, "studentAccount");
+  return {
+    schemaVersion: 1,
+    draft: {
+      id,
+      name: str(d.name, "draft.name"),
+      level: str(d.level, "draft.level"),
+      languageCode: str(d.languageCode, "draft.languageCode"),
+      color: str(d.color, "draft.color"),
+      start: str(d.start, "draft.start"),
+      end: str(d.end, "draft.end"),
+      endRule: oneOf(d.endRule, endRules, "draft.endRule"),
+      target: str(d.target, "draft.target"),
+      payExcusedStudents: bool(d.payExcusedStudents, "draft.payExcusedStudents"),
+      learningFeatures,
+      timezone: str(d.timezone, "draft.timezone"),
+      timetables,
+      students,
+      currency: str(d.currency, "draft.currency"),
+      amount: str(d.amount, "draft.amount"),
+      basis: oneOf(d.basis, tuitionBases, "draft.basis"),
+      units: str(d.units, "draft.units"),
+      dueDays: str(d.dueDays, "draft.dueDays"),
+      rates,
+      status: oneOf(d.status, draftStatuses, "draft.status"),
+    },
+    reviewedAt,
+    studentAccount: {
+      name: str(account.name, "studentAccount.name"),
+      email: str(account.email, "studentAccount.email"),
+    },
+  };
+}
+
+export const setupPayloadSchema = { parse: parseSetupPayload };
 
 export function setupSnapshot(
   draft: CohortSetupDraft,

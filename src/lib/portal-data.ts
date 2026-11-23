@@ -127,7 +127,7 @@ export type TeacherRecord = {
   email: string;
   cohortIds: string[];
   classCount: number;
-  status: "active" | "paused" | "invited";
+  status: "active" | "paused";
 };
 
 export const demoUsers: Record<UserRole, PortalUser> = {

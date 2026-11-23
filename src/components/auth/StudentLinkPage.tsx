@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { InAppBrowserGuide } from "@/components/auth/InAppBrowserGuide";
 import { useAuth } from "@/context/AuthProvider";
 import { usePortalI18n } from "@/i18n/PortalI18n";
-import { gsap, useGSAP } from "@/lib/motion";
+import { animateEntrance } from "@/lib/motion";
 import {
   inspectLoginLink,
   LoginLinkError,
@@ -165,42 +165,23 @@ export function StudentLinkPage({ browserDestination = false }: { browserDestina
     if (submitted && !loading && user) void navigate({ to: "/portal" });
   }, [submitted, loading, user, navigate]);
 
-  useGSAP(
-    () => {
-      const media = gsap.matchMedia();
-      media.add("(prefers-reduced-motion: no-preference)", () => {
-        const targets = gsap.utils
-          .toArray<HTMLElement>("[data-link-entrance]")
-          .filter((element) => element.getClientRects().length > 0);
-        gsap.from(targets, {
-          y: 18,
-          opacity: 0,
-          duration: 0.6,
-          stagger: 0.07,
-          ease: "power3.out",
-          clearProps: "transform,opacity",
-        });
-      });
-      return () => media.revert();
-    },
-    { scope: root },
-  );
-  useGSAP(
-    () => {
-      const media = gsap.matchMedia();
-      media.add("(prefers-reduced-motion: no-preference)", () => {
-        gsap.from("[data-link-state]", {
-          y: 8,
-          opacity: 0,
-          duration: 0.3,
-          ease: "power2.out",
-          clearProps: "transform,opacity",
-        });
-      });
-      return () => media.revert();
-    },
-    { scope: root, dependencies: [state, browser?.isInApp, forcedGuide], revertOnUpdate: true },
-  );
+  useEffect(() => {
+    const container = root.current;
+    if (!container) return;
+    const targets = Array.from(
+      container.querySelectorAll<HTMLElement>("[data-link-entrance]"),
+    ).filter((element) => element.getClientRects().length > 0);
+    return animateEntrance(targets, { y: 16, duration: 300, staggerMs: 55 });
+  }, []);
+  useEffect(() => {
+    const container = root.current;
+    if (!container) return;
+    return animateEntrance(container.querySelectorAll<HTMLElement>("[data-link-state]"), {
+      y: 8,
+      duration: 240,
+      staggerMs: 0,
+    });
+  }, [state, browser?.isInApp, forcedGuide]);
 
   const continueSignIn = useCallback(async () => {
     if (!token || retainedToken.current !== token || attempting.current) return;

@@ -6,9 +6,11 @@ export function parseRupRate(html: string, now = Date.now()) {
   const usd = /<h12>USD<\/h12>\s*<\/td>\s*<td[^>]*>\s*<h12>(\d+(?:\.\d+)?)<\/h12>/i.exec(section);
   const date = dateParts ? `${dateParts[3]}-${dateParts[2]}-${dateParts[1]}` : "";
   const rate = Number(usd?.[1]);
+  // CBPMR publishes in UTC+2/+3 and posts next-business-day rates in the afternoon.
+  const maxDate = new Date(now + 86400000).toISOString().slice(0, 10);
   if (
     !date ||
-    !validRange(date, new Date(now).toISOString().slice(0, 10)) ||
+    !validRange(date, maxDate) ||
     now - Date.parse(date) > 7 * 86400000 ||
     !Number.isFinite(rate) ||
     rate <= 0

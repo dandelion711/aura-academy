@@ -2239,6 +2239,16 @@ const messages = {
   "Name must contain at most 200 characters.": "姓名不能超过200个字符。",
   "Enter a valid birth date.": "请输入有效的出生日期。",
   "Birth date cannot be in the future.": "出生日期不能晚于今天。",
+  "Teacher archived": "教师已归档",
+  "{value0} can no longer sign in, and past records remain intact.":
+    "{value0} 将无法再登录，历史记录会完整保留。",
+  "Could not archive teacher": "无法归档教师账号",
+  "Archive {value0}": "归档 {value0}",
+  "Archive {value0}?": "要归档 {value0} 吗？",
+  "This disables the teacher's sign-in and hides them from active lists. Past lessons, cohort records, and payment history stay intact.":
+    "归档后将停用该教师的登录权限并将其从活跃列表中隐藏。过往课程、班级记录和薪酬历史将完整保留。",
+  "Archiving…": "正在归档…",
+  "Archive teacher": "归档教师",
 } satisfies PortalCatalog & Record<string, string>;
 
 export default messages;

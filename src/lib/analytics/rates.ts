@@ -8,9 +8,11 @@ export function validateRates(
 ): Rate[] {
   if (!Array.isArray(value)) throw new Error("Exchange rates are unavailable.");
   const seen = new Set<string>(),
-    today = new Date(now).toISOString().slice(0, 10);
+    today = new Date(now).toISOString().slice(0, 10),
+    nextDay = new Date(now + 86400000).toISOString().slice(0, 10);
   const rows: Rate[] = [];
   for (const row of value) {
+    const maxDate = base === "RUP" || row?.quote === "RUP" ? nextDay : today;
     if (
       !row ||
       row.base !== base ||
@@ -20,7 +22,7 @@ export function validateRates(
       !Number.isFinite(row.rate) ||
       row.rate <= 0 ||
       typeof row.date !== "string" ||
-      !validRange(row.date, today) ||
+      !validRange(row.date, maxDate) ||
       now - Date.parse(row.date) > 7 * 86400000
     )
       throw new Error("Current exchange rates are unavailable.");

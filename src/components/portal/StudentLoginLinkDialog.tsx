@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Copy, KeyRound, Link2, Loader2, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,7 +19,7 @@ import {
   revokeStudentLoginLink,
   type CreatedLoginLink,
 } from "@/lib/login-links";
-import { gsap, useGSAP } from "@/lib/motion";
+import { animateEntrance } from "@/lib/motion";
 import { StudentLoginDetails, type StudentLoginDetailsProps } from "./StudentLoginDetails";
 import { portalLoginAction } from "./action-styles";
 
@@ -53,23 +53,16 @@ function SignInLinkDialog({
   const content = useRef<HTMLDivElement>(null);
   const pending = useRef(false);
   const revision = useRef(0);
-  useGSAP(
-    () => {
-      const media = gsap.matchMedia();
-      media.add("(prefers-reduced-motion: no-preference)", () => {
-        gsap.from("[data-created-link]", {
-          y: 10,
-          opacity: 0,
-          duration: 0.35,
-          stagger: 0.06,
-          ease: "power3.out",
-          clearProps: "transform,opacity",
-        });
-      });
-      return () => media.revert();
-    },
-    { scope: content, dependencies: [link?.id, open], revertOnUpdate: true },
-  );
+  useEffect(() => {
+    if (!open) return;
+    const container = content.current;
+    if (!container) return;
+    return animateEntrance(container.querySelectorAll<HTMLElement>("[data-created-link]"), {
+      y: 10,
+      duration: 260,
+      staggerMs: 50,
+    });
+  }, [link?.id, open]);
   const create = async () => {
     if (pending.current) return;
     pending.current = true;

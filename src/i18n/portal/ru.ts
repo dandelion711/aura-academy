@@ -1741,5 +1741,15 @@ const messages = {
   "Name must contain at most 200 characters.": "Имя должно содержать не более 200 символов.",
   "Enter a valid birth date.": "Введите корректную дату рождения.",
   "Birth date cannot be in the future.": "Дата рождения не может быть в будущем.",
+  "Teacher archived": "Преподаватель в архиве",
+  "{value0} can no longer sign in, and past records remain intact.":
+    "{value0} больше не может войти в систему, а прежние записи сохранены.",
+  "Could not archive teacher": "Не удалось архивировать преподавателя",
+  "Archive {value0}": "Архивировать {value0}",
+  "Archive {value0}?": "Архивировать {value0}?",
+  "This disables the teacher's sign-in and hides them from active lists. Past lessons, cohort records, and payment history stay intact.":
+    "Доступ преподавателя к системе отключится, и он исчезнет из активных списков. Прошедшие занятия, данные групп и история выплат сохранятся.",
+  "Archiving…": "Архивация…",
+  "Archive teacher": "Архивировать",
 } satisfies PortalCatalog;
 export default messages;

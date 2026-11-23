@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 
@@ -104,10 +104,15 @@ globalThis.Deno = {
 };
 const folder = mkdtempSync(join(tmpdir(), "aura-account-handler-"));
 try {
-  const source = readFileSync("supabase/functions/manage-user/index.ts", "utf8").replace(
-    /import \{ createClient \} from "npm:[^"]+";/,
-    "const createClient = globalThis.__accountCreateClient;",
-  );
+  const source = readFileSync("supabase/functions/manage-user/index.ts", "utf8")
+    .replace(
+      /import \{ createClient \} from "npm:[^"]+";/,
+      "const createClient = globalThis.__accountCreateClient;",
+    )
+    .replace(
+      /from "(\.\/[^"]+)"/g,
+      (_, rel) => `from "${pathToFileURL(resolve("supabase/functions/manage-user", rel)).href}"`,
+    );
   const file = join(folder, "handler.mjs");
   writeFileSync(
     file,

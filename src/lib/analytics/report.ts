@@ -1,5 +1,6 @@
 import type { State, AccountSummary } from "../course-platform/domain.ts";
 import { currencyDigits } from "../course-platform/currencies.ts";
+export { csvCell } from "../csv.ts";
 export type Totals = Record<string, number>;
 export type FinancialRow = {
   id: string;
@@ -549,9 +550,4 @@ export function converted(totals: Totals, target: string, rates: Rate[]): number
     total += minor / 10 ** currencyDigits(currency) / rate;
   }
   return Number.isFinite(total) ? total : null;
-}
-export function csvCell(value: string | number) {
-  let s = String(value);
-  if (/^\s*[=+@\-\t\r]/.test(s) && typeof value !== "number") s = `'${s}`;
-  return `"${s.replaceAll('"', '""')}"`;
 }

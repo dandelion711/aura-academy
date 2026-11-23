@@ -1,5 +1,6 @@
 import { isInactiveCohort } from "../cohort-status.ts";
-import { localTime, type Command, type State } from "./domain.ts";
+import { localTime } from "./time.ts";
+import type { Command, State } from "./types.ts";
 
 /** Membership comes from the authoritative course state, never browser claims. */
 export function teacherCanManage(

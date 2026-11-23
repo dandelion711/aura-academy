@@ -291,11 +291,8 @@ export type CohortDetailsInput = Pick<
   "name" | "term" | "language" | "level" | "color" | "status"
 >;
 
-export async function createManagedAccount(input: ManagedAccountInput) {
-  if (!canUseSupabase() || !supabase) return { id: crypto.randomUUID() };
-  const { data, error } = await supabase.functions.invoke("manage-user", {
-    body: { action: "create", ...input },
-  });
+async function invokeManageUser(body: Record<string, unknown>) {
+  const { data, error } = await supabase!.functions.invoke("manage-user", { body });
   if (error) {
     let message = error.message;
     try {
@@ -307,6 +304,12 @@ export async function createManagedAccount(input: ManagedAccountInput) {
     throw new Error(message);
   }
   if (data?.error) throw new Error(data.error);
+  return data;
+}
+
+export async function createManagedAccount(input: ManagedAccountInput) {
+  if (!canUseSupabase() || !supabase) return { id: crypto.randomUUID() };
+  const data = await invokeManageUser({ action: "create", ...input });
   return data.user as { id: string };
 }
 
@@ -315,20 +318,17 @@ export async function updateManagedAccount(
   input: { fullName: string; email: string; password?: string; status?: string },
 ) {
   if (!canUseSupabase() || !supabase) return;
-  const { data, error } = await supabase.functions.invoke("manage-user", {
-    body: { action: "update", userId: id, ...input },
-  });
-  if (error) throw error;
-  if (data?.error) throw new Error(data.error);
+  await invokeManageUser({ action: "update", userId: id, ...input });
+}
+
+export async function archiveManagedTeacher(id: string) {
+  if (!canUseSupabase() || !supabase) return;
+  await invokeManageUser({ action: "archive", userId: id });
 }
 
 export async function deleteManagedAccount(id: string) {
   if (!canUseSupabase() || !supabase) return;
-  const { data, error } = await supabase.functions.invoke("manage-user", {
-    body: { action: "delete", userId: id },
-  });
-  if (error) throw error;
-  if (data?.error) throw new Error(data.error);
+  await invokeManageUser({ action: "delete", userId: id });
 }
 
 export async function createClassRecord(input: CohortDetailsInput) {
@@ -777,18 +777,25 @@ export async function loadStaffData(
           .select(
             "id,course_platform_id,learning_features,name,term,starts_on,ends_on,regular_ends_on,status,language,level,color,class_enrollments(student_id,status),class_teachers(teacher_id,status),class_subjects(id,color,status,subject:subjects(name),teaching_assignments(id,teacher_id,hourly_rate,status),subject_schedule_slots(id,class_id,class_subject_id,teaching_assignment_id,day_of_week,starts_at,duration_minutes,timezone,effective_from,effective_until,repeat_weeks,schedule_changes(id,revision,effective_from,effective_until,settings,reason,created_at)))",
           ),
-    supabase
-      .from("profiles")
-      .select(
-        skipLegacyData
-          ? "id,full_name,email,status,class_enrollments(class_id,status,classes(level))"
-          : "id,full_name,email,status,class_enrollments(class_id,status,classes(level)),billing_accounts(default_lesson_price,discounted_lesson_price,discount_percent,currency,paid_through,opening_paid_through),cohort_student_billing(class_id,class_name,classes(name),default_lesson_price,discounted_lesson_price,discount_percent,currency,paid_through,opening_paid_through)",
-      )
-      .eq("role", "student"),
-    supabase
-      .from("profiles")
-      .select("id,full_name,email,status,class_teachers(class_id,status)")
-      .eq("role", "teacher"),
+    allRows(
+      supabase
+        .from("profiles")
+        .select(
+          skipLegacyData
+            ? "id,full_name,email,status,class_enrollments(class_id,status,classes(level))"
+            : "id,full_name,email,status,class_enrollments(class_id,status,classes(level)),billing_accounts(default_lesson_price,discounted_lesson_price,discount_percent,currency,paid_through,opening_paid_through),cohort_student_billing(class_id,class_name,classes(name),default_lesson_price,discounted_lesson_price,discount_percent,currency,paid_through,opening_paid_through)",
+        )
+        .eq("role", "student")
+        .order("id"),
+    ),
+    allRows(
+      supabase
+        .from("profiles")
+        .select("id,full_name,email,status,class_teachers(class_id,status)")
+        .eq("role", "teacher")
+        .neq("status", "archived")
+        .order("id"),
+    ),
     skipLegacyData
       ? Promise.resolve({ data: [], error: null })
       : allRows(
@@ -900,7 +907,7 @@ export async function loadStaffData(
       email: row.email,
       cohortIds,
       classCount: cohortIds.length,
-      status: row.status === "paused" ? "paused" : row.status === "invited" ? "invited" : "active",
+      status: row.status === "paused" ? "paused" : "active",
     };
   });
   const attendanceRecords = mapAttendanceRows(attendanceRows);

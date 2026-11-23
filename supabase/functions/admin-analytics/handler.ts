@@ -3,13 +3,19 @@ import {
   normalizeCohortTimezones,
   type State,
 } from "../../../src/lib/course-platform/domain.ts";
-import { buildReport, validateQuery, type Person } from "../../../src/lib/analytics/report.ts";
+import {
+  buildReport,
+  validateQuery,
+  type Person,
+  type Rate,
+} from "../../../src/lib/analytics/report.ts";
 
 import { officialRupRate } from "../../../src/lib/analytics/rup.ts";
 
 type Dependencies = {
   authorize: (authorization: string) => Promise<{ role: string; status: string } | null>;
   load: () => Promise<{ state: State; people: Person[] }>;
+  rupRate?: (signal: AbortSignal) => Promise<Rate>;
   now?: () => string;
 };
 const cors = {
@@ -41,7 +47,7 @@ export function createAnalyticsHandler(deps: Dependencies) {
         const input = JSON.parse(body);
         if (input?.action === "rup-rate") {
           try {
-            return reply(await officialRupRate(request.signal));
+            return reply(await (deps.rupRate ?? officialRupRate)(request.signal));
           } catch {
             return reply({ error: "A current official RUP rate is unavailable. Try again." }, 503);
           }

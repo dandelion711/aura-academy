@@ -1739,5 +1739,15 @@ const messages = {
   "Name must contain at most 200 characters.": "Name must contain at most 200 characters.",
   "Enter a valid birth date.": "Enter a valid birth date.",
   "Birth date cannot be in the future.": "Birth date cannot be in the future.",
+  "Teacher archived": "Teacher archived",
+  "{value0} can no longer sign in, and past records remain intact.":
+    "{value0} can no longer sign in, and past records remain intact.",
+  "Could not archive teacher": "Could not archive teacher",
+  "Archive {value0}": "Archive {value0}",
+  "Archive {value0}?": "Archive {value0}?",
+  "This disables the teacher's sign-in and hides them from active lists. Past lessons, cohort records, and payment history stay intact.":
+    "This disables the teacher's sign-in and hides them from active lists. Past lessons, cohort records, and payment history stay intact.",
+  "Archiving…": "Archiving…",
+  "Archive teacher": "Archive teacher",
 };
 export default messages;

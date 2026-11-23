@@ -1,11 +1,6 @@
 import { evaluationQuestions, labels, type Course, type TeacherEvaluation } from "./domain.ts";
+import { csvCell } from "../csv.ts";
 
-// Quote every field and prevent comments/course names from becoming spreadsheet formulas.
-function csvCell(value: string | number) {
-  const text = String(value);
-  const safe = /^[\s\uFEFF]*[=+\-@]/.test(text) ? `'${text}` : text;
-  return `"${safe.replaceAll('"', '""')}"`;
-}
 export function evaluationCsv(
   evaluations: TeacherEvaluation[],
   courses: Pick<Course, "id" | "name">[],

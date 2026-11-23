@@ -3104,3 +3104,16 @@ test("Attendance cancellation restores prepaid balance and negates teacher earni
     }
   }
 });
+
+test("recovered teacher advances can be advanced again when earnings are restored", () => {
+  let state = fixture();
+  const earningId = state.earnings[0].id;
+  const full = state.earnings[0].amount;
+  state = run(state, "earning.advance", { id: earningId, amount: full });
+  state = run(state, "earning.adjust", { id: earningId, amount: -4000 });
+  state = run(state, "earning.recover", { id: earningId, amount: 4000 });
+  state = run(state, "earning.adjust", { id: earningId, amount: 4000 });
+  state = run(state, "earning.advance", { id: earningId, amount: 4000 });
+  const earning = state.earnings.find((item) => item.id === earningId)!;
+  assert.equal(earning.paid - (earning.recovered ?? 0), full);
+});

@@ -1,7 +1,9 @@
 import { createClient } from "npm:@supabase/supabase-js@2.114.0";
 import { createAnalyticsHandler } from "./handler.ts";
 import type { State } from "../../../src/lib/course-platform/domain.ts";
-import type { Person } from "../../../src/lib/analytics/report.ts";
+import type { Person, Rate } from "../../../src/lib/analytics/report.ts";
+import { officialRupRate, RUP_SOURCE } from "../../../src/lib/analytics/rup.ts";
+import { validateRates } from "../../../src/lib/analytics/rates.ts";
 
 const url = Deno.env.get("SUPABASE_URL")!;
 const key = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -51,6 +53,30 @@ Deno.serve(
         );
       }
       return { state, people };
+    },
+    async rupRate(signal) {
+      const { data: stored } = await admin.rpc("get_exchange_rate", {
+        p_base: "USD",
+        p_quote: "RUP",
+      });
+      if (stored && typeof stored === "object") {
+        try {
+          return validateRates([stored as Rate], "USD", ["RUP"])[0];
+        } catch {
+          // Stored quote is stale or invalid; refresh from CBPMR below.
+        }
+      }
+      const fresh = await officialRupRate(signal);
+      await admin
+        .rpc("upsert_exchange_rate", {
+          p_base: fresh.base,
+          p_quote: fresh.quote,
+          p_rate: fresh.rate,
+          p_date: fresh.date,
+          p_source: RUP_SOURCE,
+        })
+        .catch(() => {});
+      return fresh;
     },
   }),
 );

@@ -1,8 +1,8 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Compass, Copy, ExternalLink, MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { usePortalI18n } from "@/i18n/PortalI18n";
-import { gsap, useGSAP } from "@/lib/motion";
+import { animateEntrance } from "@/lib/motion";
 import {
   browserOpeningInstructions,
   externalBrowserUrl,
@@ -39,23 +39,15 @@ export function InAppBrowserGuide({
   const safari = context.platform === "ios";
   const toolbar = context.guidance === "safari-toolbar";
   const instructions = browserOpeningInstructions(context);
-  useGSAP(
-    () => {
-      const media = gsap.matchMedia();
-      media.add("(prefers-reduced-motion: no-preference)", () => {
-        gsap.from("[data-browser-guide]", {
-          y: 10,
-          opacity: 0,
-          duration: 0.42,
-          stagger: 0.05,
-          ease: "power3.out",
-          clearProps: "transform,opacity",
-        });
-      });
-      return () => media.revert();
-    },
-    { scope: root, dependencies: [manualFallback], revertOnUpdate: true },
-  );
+  useEffect(() => {
+    const container = root.current;
+    if (!container) return;
+    return animateEntrance(container.querySelectorAll<HTMLElement>("[data-browser-guide]"), {
+      y: 10,
+      duration: 280,
+      staggerMs: 45,
+    });
+  }, [manualFallback]);
   const open = () => {
     if (busy || (manualFallback && !inactiveLinkTitle)) return;
     onHandoff();

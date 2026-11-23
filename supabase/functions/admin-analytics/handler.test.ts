@@ -78,3 +78,23 @@ test("infrastructure errors never expose privileged details", async () => {
   assert.equal(response.status, 500);
   assert.equal((await response.text()).includes("secret"), false);
 });
+test("rup-rate action serves the stored backend exchange rate immediately", async () => {
+  let loadedLedger = false;
+  const handler = createAnalyticsHandler({
+    authorize: async () => ({ role: "admin", status: "active" }),
+    load: async () => {
+      loadedLedger = true;
+      return analyticsFixture(now);
+    },
+    rupRate: async () => ({ date: "2026-11-23", base: "USD", quote: "RUP", rate: 16.1 }),
+  });
+  const response = await handler(request({ action: "rup-rate" }));
+  assert.equal(response.status, 200);
+  assert.equal(loadedLedger, false);
+  assert.deepEqual(await response.json(), {
+    date: "2026-11-23",
+    base: "USD",
+    quote: "RUP",
+    rate: 16.1,
+  });
+});

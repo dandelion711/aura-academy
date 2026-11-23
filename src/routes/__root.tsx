@@ -70,13 +70,11 @@ export const Route = createRootRoute({
       },
       {
         property: "og:image",
-        content:
-          "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/61847c1a-460c-480e-adf3-47ec6ef67b63",
+        content: "https://aura-academy.uk/pwa/icon-512.png",
       },
       {
         name: "twitter:image",
-        content:
-          "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/61847c1a-460c-480e-adf3-47ec6ef67b63",
+        content: "https://aura-academy.uk/pwa/icon-512.png",
       },
     ],
     links: [

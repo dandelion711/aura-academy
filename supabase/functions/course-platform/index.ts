@@ -72,8 +72,29 @@ Deno.serve(async (request) => {
       !["load", "students", "preview"].includes(body.action)
     )
       return response({ error: "Audit accounts are read-only" }, 403);
+    if (body.action === "students" && (profile.role === "admin" || !body.courseId)) {
+      if (!["admin", "teacher"].includes(profile.role))
+        return response(
+          { error: "You can only enroll students in your own or assigned cohorts" },
+          403,
+        );
+      const query = typeof body.query === "string" ? body.query.trim().slice(0, 80) : "";
+      const found = await admin
+        .from("profiles")
+        .select("id,full_name,status")
+        .eq("role", "student")
+        .eq("status", "active")
+        .ilike("full_name", `%${query.replace(/[\\%_]/g, "\\$&")}%`)
+        .order("full_name")
+        .order("id")
+        .limit(20);
+      if (found.error) throw Object.assign(new Error("rpc_failed"), { internal: true });
+      return response({
+        students: found.data.map((p) => ({ id: p.id, name: p.full_name, status: p.status })),
+      });
+    }
     const { data, error } = await admin.rpc("course_platform_snapshot");
-    if (error) throw error;
+    if (error) throw Object.assign(new Error("rpc_failed"), { internal: true });
     const now = new Date().toISOString();
     const state = normalizeCohortTimezones(data as State, now);
     if (body.action === "students") {
@@ -97,7 +118,7 @@ Deno.serve(async (request) => {
         .order("full_name")
         .order("id")
         .limit(20);
-      if (found.error) throw found.error;
+      if (found.error) throw Object.assign(new Error("rpc_failed"), { internal: true });
       return response({
         students: found.data.map((p) => ({ id: p.id, name: p.full_name, status: p.status })),
       });
@@ -131,7 +152,7 @@ Deno.serve(async (request) => {
       );
       const safe = scoped.state;
       const deferred = new Set(scoped.deferredCourseIds);
-      let people: { id: string; full_name: string; role: string; status: string }[] = [];
+      const people: { id: string; full_name: string; role: string; status: string }[] = [];
       if (profile.role === "admin") {
         for (let from = 0; ; from += 1000) {
           const result = await admin
@@ -139,7 +160,7 @@ Deno.serve(async (request) => {
             .select("id,full_name,role,status")
             .order("id")
             .range(from, from + 999);
-          if (result.error) throw result.error;
+          if (result.error) throw Object.assign(new Error("rpc_failed"), { internal: true });
           people.push(...result.data);
           if (result.data.length < 1000) break;
         }
@@ -152,13 +173,13 @@ Deno.serve(async (request) => {
             ...safe.plans.flatMap((p) => p.teachers),
           ]),
         ];
-        if (ids.length) {
+        for (let start = 0; start < ids.length; start += 200) {
           const result = await admin
             .from("profiles")
             .select("id,full_name,role,status")
-            .in("id", ids);
-          if (result.error) throw result.error;
-          people = result.data;
+            .in("id", ids.slice(start, start + 200));
+          if (result.error) throw Object.assign(new Error("rpc_failed"), { internal: true });
+          people.push(...result.data);
         }
       }
       const ids = [
@@ -167,7 +188,7 @@ Deno.serve(async (request) => {
         ...safe.sessions.map((l) => l.id),
       ];
       const mapped = await admin.rpc("course_portal_identities", { p_ids: ids });
-      if (mapped.error) throw mapped.error;
+      if (mapped.error) throw Object.assign(new Error("rpc_failed"), { internal: true });
       const identities = mapped.data as Record<string, string>;
       const meetingUrls: Record<string, string> = {};
       for (let start = 0; start < safe.sessions.length; start += 200) {
@@ -178,7 +199,7 @@ Deno.serve(async (request) => {
             "id",
             safe.sessions.slice(start, start + 200).map((l) => identities[l.id]),
           );
-        if (rows.error) throw rows.error;
+        if (rows.error) throw Object.assign(new Error("rpc_failed"), { internal: true });
         for (const row of rows.data) if (row.meeting_url) meetingUrls[row.id] = row.meeting_url;
       }
       return response({
@@ -198,12 +219,14 @@ Deno.serve(async (request) => {
           profile.role === "teacher"
             ? []
             : unpricedCourses(state, profile.role === "student" ? profile.id : undefined),
-        people: people.map((p) => ({
-          id: p.id,
-          name: p.full_name,
-          role: p.role,
-          status: p.status,
-        })),
+        people: people
+          .filter((p) => p.status !== "archived")
+          .map((p) => ({
+            id: p.id,
+            name: p.full_name,
+            role: p.role,
+            status: p.status,
+          })),
       });
     }
     if (
@@ -267,7 +290,9 @@ Deno.serve(async (request) => {
     }
     const result = preview(state, commands, actor, now, learningRecordIds);
     const students = new Set(people.filter((p) => p.role === "student").map((p) => p.id));
-    const teachers = new Set(people.filter((p) => p.role === "teacher").map((p) => p.id));
+    const teachers = new Set(
+      people.filter((p) => p.role === "teacher" && p.status !== "archived").map((p) => p.id),
+    );
     const activeTeachers = new Set(
       people.filter((p) => p.role === "teacher" && p.status === "active").map((p) => p.id),
     );
@@ -293,9 +318,16 @@ Deno.serve(async (request) => {
       )
     )
       return response({ error: "Choose an active existing student account" }, 400);
+    const existingEnrollments = new Set(state.enrollments.map((e) => `${e.id}:${e.studentId}`));
+    const existingSessionTeachers = new Map(state.sessions.map((l) => [l.id, new Set(l.teachers)]));
     if (
-      result.next.enrollments.some((e) => !students.has(e.studentId)) ||
-      result.next.sessions.some((l) => l.teachers.some((t) => !teachers.has(t)))
+      result.next.enrollments.some(
+        (e) => !existingEnrollments.has(`${e.id}:${e.studentId}`) && !students.has(e.studentId),
+      ) ||
+      result.next.sessions.some((l) => {
+        const previous = existingSessionTeachers.get(l.id);
+        return l.teachers.some((t) => !previous?.has(t) && !teachers.has(t));
+      })
     )
       return response({ error: "Choose existing student and teacher accounts" }, 400);
     const financial = {
@@ -355,14 +387,16 @@ Deno.serve(async (request) => {
       studentBilling: visibleTeacherStudentBilling(result.next, profile.id, profile.role, now),
     });
   } catch (error) {
-    return response(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : ((error as { message?: string }).message ?? "Unable to complete this change"),
-      },
-      400,
-    );
+    if (error && typeof error === "object" && "internal" in error) {
+      return response({ error: "Unable to complete this change. Try again." }, 503);
+    }
+    if (error instanceof Error) {
+      return response({ error: error.message || "Unable to complete this change" }, 400);
+    }
+    const dbError = error as { code?: string; message?: string } | null;
+    if (dbError?.message && (dbError.code === "P0001" || dbError.code === "42501")) {
+      return response({ error: dbError.message }, dbError.code === "42501" ? 403 : 400);
+    }
+    return response({ error: "Unable to complete this change. Try again." }, 503);
   }
 });
