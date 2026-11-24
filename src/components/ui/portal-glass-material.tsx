@@ -57,7 +57,7 @@ export const MaterialButton = forwardRef<HTMLButtonElement, ButtonProps>(functio
   );
 });
 
-export const MaterialSurface = forwardRef<HTMLDivElement, GlassProps>(
+export const MaterialSurface = forwardRef<HTMLDivElement, GlassProps & { eager?: boolean }>(
   function MaterialSurface(props, ref) {
     return <GlassPanel ref={ref} {...props} />;
   },
@@ -68,17 +68,39 @@ export const MaterialSurface = forwardRef<HTMLDivElement, GlassProps>(
 export function MaterialMenu(props: ComponentProps<typeof Menu>) {
   const root = useRef<HTMLDivElement>(null);
   const [surface, setSurface] = useState<HTMLElement | null>(null);
+  const [settled, setSettled] = useState(false);
   const search = useRef({ text: "", time: 0 });
   useEffect(() => {
     const element = root.current;
     if (!element) return;
-    // Menu owns the expanding shell. Mount Glass inside that shell so its
-    // lens follows the same dimensions without replacing Menu's gestures.
-    const syncSurface = () => setSurface(element.querySelector<HTMLElement>(".lg-menu-surface"));
+    let styleObserver: MutationObserver | null = null;
+    let observedSurface: HTMLElement | null = null;
+    // Menu owns the expanding shell. Mount Glass inside that shell once the
+    // morph settles so its rim/lens fit runs at the final size without jitter.
+    const syncSurface = () => {
+      const next = element.querySelector<HTMLElement>(".lg-menu-surface");
+      if (next !== observedSurface) {
+        styleObserver?.disconnect();
+        styleObserver = null;
+        observedSurface = next;
+        if (next) {
+          const checkSettled = () => setSettled(!next.style.width && !next.style.height);
+          checkSettled();
+          styleObserver = new MutationObserver(checkSettled);
+          styleObserver.observe(next, { attributes: true, attributeFilter: ["style"] });
+        } else {
+          setSettled(false);
+        }
+      }
+      setSurface(next);
+    };
     const observer = new MutationObserver(syncSurface);
     observer.observe(element, { childList: true, subtree: true });
     syncSurface();
-    return () => observer.disconnect();
+    return () => {
+      styleObserver?.disconnect();
+      observer.disconnect();
+    };
   }, []);
   useEffect(() => {
     const element = root.current;
@@ -171,7 +193,11 @@ export function MaterialMenu(props: ComponentProps<typeof Menu>) {
       <Menu {...props} className="aura-menu-engine" style={undefined} />
       {surface &&
         createPortal(
-          <MaterialSurface className="aura-menu-material" aria-hidden="true" />,
+          settled ? (
+            <MaterialSurface eager className="aura-menu-material" aria-hidden="true" />
+          ) : (
+            <div className="lg-glass aura-menu-material" aria-hidden="true" />
+          ),
           surface,
         )}
     </div>

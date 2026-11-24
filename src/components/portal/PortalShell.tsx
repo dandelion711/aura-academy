@@ -126,11 +126,13 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
     motionKey,
   ].join(":");
   const main = useRef<HTMLElement>(null);
+  const activeWidgetSelector = nav.find((item) => item.id === active)?.widget;
   const widgetNavigation = useWidgetNavigation(
     main,
     viewKey,
     active,
     glass ? "notifications" : undefined,
+    activeWidgetSelector,
   );
   usePageEntrance(content, viewKey, true, widgetNavigation.entranceMode);
   const navigate = (id: string) => {
@@ -140,6 +142,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
 
   return (
     <div
+      onPointerDownCapture={widgetNavigation.onPointerDownCapture}
       onClickCapture={widgetNavigation.onClickCapture}
       className={`portal-surface learning-workspace min-h-screen text-slate-800 ${student ? `student-workspace ${glass ? "student-glass-workspace" : "student-classic-workspace"}` : "staff-workspace"}`}
     >
@@ -152,7 +155,9 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
           <AuraLogo alt="Aura" className="h-auto w-36" />
         </Link>
 
-        <p className="mt-4 px-3 text-xs font-medium text-slate-500">{tr("Learning center")}</p>
+        {!glass && (
+          <p className="mt-4 px-3 text-xs font-medium text-slate-500">{tr("Learning center")}</p>
+        )}
 
         <div className="mt-8 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6">
           <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-600">
@@ -165,27 +170,27 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
             motionEnabled
             glass={glass}
           />
+          <div className="portal-sidebar-tools mt-5">
+            <Link
+              to="/certificates"
+              className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-500 hover:bg-white/50 hover:text-slate-900"
+            >
+              <CheckCircle2 aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={1.8} />
+              {tr("Certificate portal")}
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-500 transition-colors hover:bg-white/60 hover:text-slate-900"
+            >
+              <Settings2 aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={1.8} />{" "}
+              {tr("Settings")}
+            </button>
+          </div>
         </div>
 
-        <div className="portal-sidebar-tools">
-          <Link
-            to="/certificates"
-            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-500 hover:bg-white/50 hover:text-slate-900"
-          >
-            <CheckCircle2 className="h-[18px] w-[18px]" strokeWidth={1.8} />
-            {tr("Certificate portal")}
-          </Link>
-
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            className="mb-3 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-500 transition-colors hover:bg-white/60 hover:text-slate-900"
-          >
-            <Settings2 className="h-[18px] w-[18px]" strokeWidth={1.8} /> {tr("Settings")}
-          </button>
-        </div>
-
-        <div className="portal-profile rounded-2xl p-3">
+        <div className="portal-profile mt-3 rounded-2xl p-3">
           <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#d7e9f4] text-xs font-semibold text-[#315e7d]">
               {user?.initials}
@@ -367,7 +372,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
               </nav>
             )}
 
-            <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+            <div className="ml-auto flex shrink-0 items-center gap-2">
               {demoMode && (
                 <span className="hidden rounded-full bg-amber-100/80 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-amber-700 sm:inline">
                   {tr("Preview data")}

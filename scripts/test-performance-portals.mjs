@@ -701,7 +701,7 @@ try {
       };
       await page.reload();
       await page
-        .getByText("Performance scores are disabled for this cohort.", { exact: true })
+        .getByText("Performance scores are disabled for this class.", { exact: true })
         .waitFor();
       assert.equal(await page.getByText("100%", { exact: true }).count(), 0);
       await page.goto(`${origin}/portal?view=attendance`);

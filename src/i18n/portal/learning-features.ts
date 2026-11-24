@@ -40,11 +40,17 @@ export const learningFeatureRussian = {
   "Performance scores are disabled for this cohort":
     "Оценки успеваемости отключены для этой группы",
 };
+const learningFeatureEnglishOverrides: Record<string, string> = {
+  "Attendance scores are disabled for your current cohorts.":
+    "Attendance scores are disabled for your current classes.",
+  "Follow the scores and assessments enabled for each cohort.":
+    "Follow scores and assessments for each class.",
+  "Performance scores are disabled for this cohort.":
+    "Performance scores are disabled for this class.",
+};
 export const learningFeatureEnglish = Object.fromEntries(
   Object.keys(learningFeatureRussian).map((key) => [
     key,
-    key === "Follow the scores and assessments enabled for each cohort."
-      ? "Follow your scores and assessments for each class."
-      : key,
+    learningFeatureEnglishOverrides[key] ?? key,
   ]),
 ) as { [Key in keyof typeof learningFeatureRussian]: string };

@@ -16,12 +16,14 @@ import {
   ArrowLeft,
   Award,
   Bell,
+  CalendarDays,
   CheckCircle2,
   ChevronRight,
   Download,
   FileCheck2,
   LockKeyhole,
   Megaphone,
+  WalletCards,
 } from "lucide-react";
 import { useId, useState, type CSSProperties, type ReactNode } from "react";
 import { AttendanceCalendar } from "./AttendanceCalendar";
@@ -198,6 +200,7 @@ function AttendanceView({ data }: { data: StudentPortalData }) {
       <ExpandableDataSection
         title={tr("Lesson history")}
         description={tr("Attendance status by class date")}
+        icon={CalendarDays}
         total={rows.length}
         initialCount={5}
         className="mt-5"
@@ -360,6 +363,8 @@ function BillingView({ data }: { data: StudentPortalData }) {
       <ExpandableDataSection
         title={tr("Payment history")}
         description={tr("Recorded tuition payments")}
+        icon={WalletCards}
+        defaultOpen
         total={payments.length}
         initialCount={5}
         className="mt-5"
@@ -594,8 +599,9 @@ function PerformanceView({ data, onUpdated }: { data: StudentPortalData; onUpdat
                           target="_blank"
                           rel="noreferrer"
                           aria-label={tr("Download {value0}", { value0: tr(exam.title) })}
+                          className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
                         >
-                          <Download className="h-4 w-4 text-slate-500" />
+                          <Download className="h-4 w-4" aria-hidden="true" />
                         </a>
                       )}
                     </div>
@@ -774,6 +780,7 @@ function AnnouncementsView({
       <ExpandableDataSection
         title={tr("Updates")}
         defaultOpen
+        icon={Megaphone}
         description={tr("Messages from your teachers and Aura team")}
         total={announcements.length}
         initialCount={4}
@@ -830,7 +837,7 @@ export function StudentWorkflow({
     return (
       <>
         <Header
-          eyebrow={tr("Your account")}
+          eyebrow={tr("Account")}
           title={tr("Billing & payments")}
           body={tr("Full billing history is only available to administrators.")}
         />

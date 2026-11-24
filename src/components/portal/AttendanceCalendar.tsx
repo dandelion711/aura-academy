@@ -117,11 +117,11 @@ export function AttendanceCalendar({
 
   return (
     <div className="portal-calendar">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <p className="font-serif text-xl text-slate-900">
+      <div className="portal-calendar-header mb-5">
+        <p className="min-w-0 font-serif text-xl text-slate-900">
           {month.toLocaleDateString(intlLocale, { month: "long", year: "numeric" })}
         </p>
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           <GlassButton
             type="button"
             icon={<ChevronLeft className="h-4 w-4" />}
@@ -210,7 +210,7 @@ export function AttendanceCalendar({
             </span>
             {status === "incomplete"
               ? mode === "homework"
-                ? tr("Exceptions")
+                ? tr("Needs attention")
                 : tr("Needs marking")
               : status === "neutral"
                 ? tr("No homework")

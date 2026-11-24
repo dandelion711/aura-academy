@@ -1752,5 +1752,9 @@ const messages = {
     "Доступ преподавателя к системе отключится, и он исчезнет из активных списков. Прошедшие занятия, данные групп и история выплат сохранятся.",
   "Archiving…": "Архивация…",
   "Archive teacher": "Архивировать",
+  "Show all notifications": "Показать все уведомления",
+  "Open performance & certificates": "Открыть успеваемость и сертификаты",
+  chargeback: "возврат по спору",
+  opening: "начальный остаток",
 } satisfies PortalCatalog;
 export default messages;

@@ -64,12 +64,22 @@ export function usePageEntrance(
         // A short fade preserves feedback without spatial movement in reduced mode.
         // Never hide records completely during frequent navigation.
         cleanups.push(
-          animateEntrance(items, {
-            y: 10,
-            fromOpacity: 0.8,
-            duration: 280,
-            maxStaggerMs: 90,
-          }),
+          animateEntrance(
+            items,
+            mode === "widget"
+              ? {
+                  y: 4,
+                  fromOpacity: 0.96,
+                  duration: 160,
+                  maxStaggerMs: 32,
+                }
+              : {
+                  y: 10,
+                  fromOpacity: 0.8,
+                  duration: 280,
+                  maxStaggerMs: 90,
+                },
+          ),
         );
       }
 

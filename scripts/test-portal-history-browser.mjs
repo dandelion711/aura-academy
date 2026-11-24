@@ -260,7 +260,7 @@ try {
       assert.ok(next, "fixture has a lesson after future enrollment begins");
       assert.equal(
         await page
-          .getByText("Attendance scores are disabled for your current cohorts.", { exact: true })
+          .getByText("Attendance scores are disabled for your current classes.", { exact: true })
           .count(),
         0,
       );

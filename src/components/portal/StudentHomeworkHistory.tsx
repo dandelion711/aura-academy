@@ -8,6 +8,7 @@ import { AttendanceCalendar } from "./AttendanceCalendar";
 import { StatusMixChart, type StatusMixItem } from "./StatusMixChart";
 import { statusMeta, formatLessonDate } from "./homework-shared";
 import { Panel } from "./HomeworkPanel";
+import { Header } from "./StudentPortalShared";
 
 export function StudentHomeworkHistory({
   records,
@@ -16,7 +17,7 @@ export function StudentHomeworkHistory({
   records: HomeworkRecord[];
   summaryRecords: HomeworkRecord[];
 }) {
-  const { tr, intlLocale } = usePortalI18n();
+  const { tr, intlLocale, count } = usePortalI18n();
 
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const visible = [...records].sort(
@@ -40,17 +41,11 @@ export function StudentHomeworkHistory({
     : [];
   return (
     <>
-      <div className="mb-7">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.19em] text-sky-700">
-          {tr("Learning habits")}
-        </p>
-        <h1 className="mt-2 font-serif text-3xl font-light tracking-tight text-slate-900 sm:text-4xl">
-          {tr("Homework history")}
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-          {tr("Nothing to upload or hunt for. This is your lesson-by-lesson completion record.")}
-        </p>
-      </div>
+      <Header
+        eyebrow={tr("Learning habits")}
+        title={tr("Homework history")}
+        body={tr("Nothing to upload or hunt for. This is your lesson-by-lesson completion record.")}
+      />
       <div className="mb-5 grid gap-5 lg:grid-cols-[1.2fr_.8fr]">
         <Panel>
           <p className="mb-1 text-sm font-semibold">{tr("Homework calendar")}</p>
@@ -101,8 +96,7 @@ export function StudentHomeworkHistory({
                     })}
                   </p>
                   <p className="mt-0.5 text-xs text-slate-400">
-                    {selectedRecords.length} {tr("subject")}
-                    {selectedRecords.length === 1 ? "" : "s"}
+                    {count("subjects", selectedRecords.length)}
                   </p>
                 </div>
               </div>
@@ -163,6 +157,8 @@ export function StudentHomeworkHistory({
       <ExpandableDataSection
         title={tr("Recent lessons")}
         description={tr("Homework completion history")}
+        icon={BookOpenCheck}
+        defaultOpen
         total={visible.length}
         initialCount={5}
         renderContent={(visibleCount) => (

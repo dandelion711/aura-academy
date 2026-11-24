@@ -473,6 +473,7 @@ try {
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.setViewport(viewport);
+    await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
     await page.setBypassServiceWorker(true);
     await page.setRequestInterception(true);
     page.on("request", (request) => {
@@ -728,7 +729,10 @@ try {
     assert.equal(await page.$eval("#portal-content", (node) => node.style.cssText), "");
     await page.setViewport(viewport);
 
-    await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+    await page.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: "light" },
+      { name: "prefers-reduced-motion", value: "reduce" },
+    ]);
     await trace(page);
     await page.click(widget);
     await page.waitForSelector('[data-widget-transition="open"]');
@@ -736,7 +740,7 @@ try {
     await verify(page, "open");
     await page.click(back);
     await settled(page);
-    await page.emulateMediaFeatures([]);
+    await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
 
     // Up next keeps its dark launcher, while all expanded workflows use a light material.
     for (const selector of [

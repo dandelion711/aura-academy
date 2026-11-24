@@ -9,6 +9,8 @@ import {
   smooth,
   unit,
   widgetBackdropClip,
+  widgetCloseTravelSpring,
+  widgetCloseZoomSpring,
   widgetTravelSpring,
   widgetWindowGeometry,
   widgetZoomSpring,
@@ -26,6 +28,7 @@ let snapshotSequence = 0;
 type Snapshot = { element: HTMLElement; scroll: number; width: number; height: number };
 type Origin = {
   key: string;
+  selector?: string;
   scroll: number;
   view?: string;
   animate: boolean;
@@ -89,10 +92,14 @@ function snapshot(element: HTMLElement): Snapshot {
   };
 }
 
-function findTrigger(root: HTMLElement, key: string) {
-  return Array.from(root.querySelectorAll<HTMLElement>("[data-widget-open]")).find(
-    (element) => element.dataset.widgetOpen === key,
-  );
+function findTrigger(root: HTMLElement, key: string, selector?: string) {
+  if (key) {
+    const match = Array.from(root.querySelectorAll<HTMLElement>("[data-widget-open]")).find(
+      (element) => element.dataset.widgetOpen === key,
+    );
+    if (match || !selector) return match;
+  }
+  return selector ? (root.querySelector<HTMLElement>(selector) ?? undefined) : undefined;
 }
 function cardFor(trigger: HTMLElement) {
   return trigger.closest<HTMLElement>(".portal-card") ?? trigger;
@@ -104,6 +111,7 @@ export function useWidgetNavigation(
   viewKey: string,
   active: string,
   standaloneView?: string,
+  activeWidgetSelector?: string,
 ) {
   const router = useRouter();
   const [springs, api] = useSpring(() => ({ expansion: 0, travel: 0 }), []);
@@ -170,6 +178,9 @@ export function useWidgetNavigation(
       card: snapshot(card).element,
       bounds: card.getBoundingClientRect(),
     };
+  };
+  const onPointerDownCapture = () => {
+    pointer.current = true;
   };
   const onClickCapture = (event: MouseEvent<HTMLElement>) => {
     pointer.current = event.detail > 0;
@@ -238,12 +249,25 @@ export function useWidgetNavigation(
       if (active !== "overview") onNavigate("overview", { resetScroll: false, replace: true });
       return;
     }
-    if (id === "overview" && active !== "overview" && origin.current && main.current) {
-      origin.current.animate = pointer.current;
-      pending.current = { direction: "close", page: snapshot(main.current) };
-      setWidgetView(null);
-      onNavigate(id, { resetScroll: false });
-      return;
+    if (id === "overview" && active !== "overview" && main.current) {
+      if (!origin.current && activeWidgetSelector) {
+        const shell = main.current.closest<HTMLElement>(".portal-surface");
+        origin.current = {
+          key: "",
+          selector: activeWidgetSelector,
+          scroll: 0,
+          view: active,
+          animate: pointer.current,
+          wallpaper: shell ? captureWidgetWallpaper(shell) : null,
+          retargeted: true,
+        };
+      }
+      if (origin.current) {
+        origin.current.animate = pointer.current;
+        pending.current = { direction: "close", page: snapshot(main.current) };
+        onNavigate(id, { resetScroll: false });
+        return;
+      }
     }
     running.current?.dispose();
     releaseWallpaper();
@@ -306,7 +330,7 @@ export function useWidgetNavigation(
       setWidgetView(null);
       window.scrollTo({ top: source.scroll, behavior: "instant" });
     }
-    const trigger = findTrigger(root, source.key);
+    const trigger = findTrigger(root, source.key, source.selector);
     const currentCard = trigger ? cardFor(trigger) : null;
     if (!opening && source.retargeted && currentCard) {
       currentCard.scrollIntoView({ block: "nearest", behavior: "instant" });
@@ -417,6 +441,7 @@ export function useWidgetNavigation(
           backgroundColor: tile.classList.contains("portal-next-lesson") ? "" : "transparent",
           backdropFilter: "none",
           webkitBackdropFilter: "none",
+          boxShadow: "none",
         });
     }
     if (!opening) {
@@ -490,6 +515,7 @@ export function useWidgetNavigation(
       boxShadow: tile.style.boxShadow,
       transformOrigin: "0 0",
     });
+    const sourceBorderColor = tile.style.borderColor;
     // Keep source shadow lengths in source pixels, outside the scaled window too.
     host.append(contactShadow);
     tile.classList.add("portal-app-source");
@@ -501,19 +527,21 @@ export function useWidgetNavigation(
       height: `${bounds.height}px`,
       minHeight: "0",
       margin: "0",
+      boxShadow: "none",
       transformOrigin: "0 0",
       pointerEvents: "none",
     });
     mask.append(tile);
     page.style.transformOrigin = "0 0";
     page.style.background = "var(--portal-app-canvas)";
+    page.style.willChange = spatial ? "transform, opacity" : "opacity";
     let disposed = false;
     let cancelPreparation: (() => void) | undefined;
     const paint = () => {
       if (disposed) return;
       const p = unit(springs.expansion.get());
       const t = unit(springs.travel.get());
-      if (opening && spatial && p >= 0.5 && frame.dataset.widgetEntrance === "waiting")
+      if (opening && spatial && p >= 0.22 && frame.dataset.widgetEntrance === "waiting")
         frame.dataset.widgetEntrance = "ready";
       if (spatial) {
         const geometry = widgetWindowGeometry(localBounds, viewport, p, t, radius);
@@ -530,38 +558,46 @@ export function useWidgetNavigation(
         page.style.transform = geometry.contentTransform;
         // The source and the live page share one moving window; neither text layer is squashed.
         tile.style.transform = `scale(${geometry.scale / (geometry.sx * initialScale)}, ${geometry.scale / (geometry.sy * initialScale)})`;
-        tile.style.opacity = String(1 - smooth(0.06, 0.24, p));
-        page.style.opacity = String(smooth(0.22, 0.46, p));
+        // Hide the clone's inner border while aspect ratios diverge from the
+        // outer rounded window, restoring the exact native border at rest.
+        if (sourceBorderColor)
+          tile.style.borderColor = p > 0.01 ? "transparent" : sourceBorderColor;
+        if (opening) {
+          tile.style.opacity = String(1 - smooth(0.02, 0.14, p));
+          page.style.opacity = String(smooth(0.03, 0.2, p));
+        } else {
+          tile.style.opacity = String(1 - smooth(0.06, 0.38, p));
+          page.style.opacity = String(smooth(0.1, 0.44, p));
+        }
         backdrop.style.transform = wallpaper
           ? "none"
           : `translate3d(0, 0, 0) scale(${mix(1, 0.975, p)})`;
         if (scene) {
           // One rounded material grows from the card to the entire viewport.
-          // Content retains its natural toolbar/sidebar insets above that surface.
+          // Quartic easing stays locked to the moving frame near takeoff/landing
+          // and smoothly expands across sidebar and chrome without a piecewise kink.
           const sceneViewport = {
             width: scene.offsetWidth || window.innerWidth,
             height: scene.offsetHeight || window.innerHeight,
           };
-          const surface = widgetWindowGeometry(
-            {
-              ...localBounds,
-              left: localBounds.left + left,
-              top: localBounds.top + top,
-            },
-            sceneViewport,
-            p,
-            t,
-            radius,
-          );
-          const width = surface.sx * sceneViewport.width;
-          const height = surface.sy * sceneViewport.height;
-          const corner = parseFloat(surface.radius) * surface.sx;
-          scene.style.clipPath = `inset(${surface.y}px ${sceneViewport.width - surface.x - width}px ${sceneViewport.height - surface.y - height}px ${surface.x}px round ${corner}px)`;
+          const fx = left + geometry.x;
+          const fy = top + geometry.y;
+          const fw = geometry.sx * viewport.width;
+          const fh = geometry.sy * viewport.height;
+          const gutter = p * p * p * p;
+          const sx0 = fx * (1 - gutter);
+          const sy0 = fy * (1 - gutter);
+          const sx1 = mix(fx + fw, sceneViewport.width, gutter);
+          const sy1 = mix(fy + fh, sceneViewport.height, gutter);
+          const width = sx1 - sx0;
+          const height = sy1 - sy0;
+          const corner = parseFloat(geometry.radius) * geometry.sx;
+          scene.style.clipPath = `inset(${sy0}px ${sceneViewport.width - sx1}px ${sceneViewport.height - sy1}px ${sx0}px round ${corner}px)`;
           backdrop.style.clipPath = widgetBackdropClip(
             viewport,
             {
-              left: surface.x - left,
-              top: surface.y - top,
+              left: sx0 - left,
+              top: sy0 - top,
               width,
               height,
             },
@@ -592,8 +628,8 @@ export function useWidgetNavigation(
       // Reduced motion retains the existing short whole-scene crossfade.
       if (scene) scene.style.opacity = String(spatial ? 1 : p);
       if (nativeOverview) {
-        // Retire only the shrinking window and its local material. Neighboring
-        // native tiles keep their opacity, glass sampling and text layers.
+        // Retire only the shrinking window and its local material once it is
+        // nearly pixel-aligned with its native tile, avoiding ghosted double text.
         const geometry = widgetWindowGeometry(localBounds, viewport, p, t, radius);
         const distance = Math.max(
           Math.abs(geometry.x - localBounds.left),
@@ -601,7 +637,7 @@ export function useWidgetNavigation(
           Math.abs(geometry.sx * viewport.width - bounds.width),
           Math.abs(geometry.sy * viewport.height - bounds.height),
         );
-        const opacity = smooth(0, 14, distance);
+        const opacity = smooth(0, 3.5, distance);
         frame.style.opacity = String(opacity);
         // The native tile already supplies its resting shadow. Retire the
         // reconstructed moving shadow with the window, before DOM cleanup.
@@ -709,7 +745,15 @@ export function useWidgetNavigation(
         expansion: opening ? 1 : 0,
         travel: opening ? 1 : 0,
         config: (key) =>
-          spatial ? (key === "travel" ? widgetTravelSpring : widgetZoomSpring) : { duration: 140 },
+          spatial
+            ? opening
+              ? key === "travel"
+                ? widgetTravelSpring
+                : widgetZoomSpring
+              : key === "travel"
+                ? widgetCloseTravelSpring
+                : widgetCloseZoomSpring
+            : { duration: 140 },
         onChange: paint,
         onRest: (result) => {
           if (result.finished && !disposed) {
@@ -771,7 +815,9 @@ export function useWidgetNavigation(
       if (plane && shell) updateWidgetWallpaper(plane, shell);
       if (sceneLayer.current && shell) updateWidgetWallpaper(sceneLayer.current, shell);
     };
+    const darkScheme = window.matchMedia("(prefers-color-scheme: dark)");
     window.addEventListener("resize", updateWallpaper);
+    darkScheme.addEventListener("change", updateWallpaper);
     const onBack = () => {
       setSelection(null);
       switching.current = null;
@@ -801,6 +847,7 @@ export function useWidgetNavigation(
       unsubscribe();
       window.removeEventListener("popstate", onBack);
       window.removeEventListener("resize", updateWallpaper);
+      darkScheme.removeEventListener("change", updateWallpaper);
       running.current?.dispose();
       releaseWallpaper();
       // React can replay layout effects after cleanup on the initial mount.
@@ -808,6 +855,7 @@ export function useWidgetNavigation(
     };
   }, [main, router]);
   return {
+    onPointerDownCapture,
     onClickCapture,
     navigate,
     entranceMode,

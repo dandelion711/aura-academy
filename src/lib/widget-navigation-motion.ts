@@ -5,6 +5,10 @@ export type WidgetRect = { left: number; top: number; width: number; height: num
 // on typical screens so removing the copy does not snap text and icons.
 export const widgetZoomSpring = { frequency: 0.4, damping: 1, precision: 0.00001 };
 export const widgetTravelSpring = { frequency: 0.46, damping: 1, precision: 0.00001 };
+// Dismissal pulls position onto the resting tile slightly ahead of size so the
+// window snaps back fluidly instead of drifting sideways after shrinking.
+export const widgetCloseZoomSpring = { frequency: 0.34, damping: 1, precision: 0.00001 };
+export const widgetCloseTravelSpring = { frequency: 0.31, damping: 1, precision: 0.00001 };
 
 export const unit = (value: number) => Math.max(0, Math.min(1, value));
 export const mix = (from: number, to: number, progress: number) => from + (to - from) * progress;

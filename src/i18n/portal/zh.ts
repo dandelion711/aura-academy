@@ -2250,6 +2250,10 @@ const messages = {
     "归档后将停用该教师的登录权限并将其从活跃列表中隐藏。过往课程、班级记录和薪酬历史将完整保留。",
   "Archiving…": "正在归档…",
   "Archive teacher": "归档教师",
+  "Show all notifications": "显示全部通知",
+  "Open performance & certificates": "查看成绩与证书",
+  chargeback: "拒付退单",
+  opening: "期初余额",
 } satisfies PortalCatalog & Record<string, string>;
 
 export default messages;

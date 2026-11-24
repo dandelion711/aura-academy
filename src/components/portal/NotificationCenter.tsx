@@ -1,5 +1,6 @@
 import { usePortalAppearance } from "@/hooks/use-portal-appearance";
 import { GlassButton } from "@/components/ui/portal-glass";
+import { GlassClassSelect } from "@/components/ui/portal-glass-select";
 import { PortalActionMenu, type PortalActionMenuProps } from "@/components/ui/portal-action-menu";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { NotificationOperations } from "./MonthlyEvaluations";
@@ -299,23 +300,40 @@ export function NotificationInbox({ glass: requestedGlass = false }: { glass?: b
             </Button>
           )}
         </div>
-        <div className="my-5 flex flex-wrap gap-3">
-          <select
-            aria-label={tr("Notification type")}
-            value={kind}
-            onChange={(e) => setKind(e.target.value as NotificationKind | "all")}
-            className="rounded-xl border bg-white p-2 text-sm"
-          >
-            <option value="all">{tr("All types")}</option>
-            {Object.entries(notificationLabels).map(([value, label]) => (
-              <option key={value} value={value}>
-                {tr(label)}
-              </option>
-            ))}
-          </select>
-          <label className="flex items-center gap-2 text-sm">
+        <div className="my-5 flex flex-wrap items-center gap-3">
+          {glass ? (
+            <GlassClassSelect
+              label={tr("Notification type")}
+              value={kind}
+              onValueChange={(value) => setKind(value as NotificationKind | "all")}
+              className="w-auto min-w-[180px]"
+              options={[
+                { value: "all", label: tr("All types") },
+                ...Object.entries(notificationLabels).map(([value, label]) => ({
+                  value,
+                  label: tr(label),
+                })),
+              ]}
+            />
+          ) : (
+            <select
+              aria-label={tr("Notification type")}
+              value={kind}
+              onChange={(e) => setKind(e.target.value as NotificationKind | "all")}
+              className="min-h-11 rounded-xl border border-input bg-background px-3 text-sm"
+            >
+              <option value="all">{tr("All types")}</option>
+              {Object.entries(notificationLabels).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {tr(label)}
+                </option>
+              ))}
+            </select>
+          )}
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl px-2 text-sm">
             <input
               type="checkbox"
+              className="h-4 w-4"
               checked={unreadOnly}
               onChange={(e) => setUnreadOnly(e.target.checked)}
             />
@@ -332,31 +350,69 @@ export function NotificationInbox({ glass: requestedGlass = false }: { glass?: b
               {tr("Retry")}
             </Button>
           </div>
-        ) : data.key !== queryKey ? (
-          <p className="py-8 text-slate-500">{tr("Loading notifications…")}</p>
+        ) : data.key === null || (loading && !data.items.length) ? (
+          <p className="py-8 text-slate-500" role="status">
+            {tr("Loading notifications…")}
+          </p>
         ) : data.items.length ? (
-          <div className="divide-y">
-            {data.items.map((item) => (
-              <NotificationItem
-                key={item.id}
-                item={item}
-                onOpen={() => {
-                  open(item.target);
-                  void markRead(item.id);
-                }}
-              />
-            ))}
+          <div aria-busy={loading || undefined} className="relative">
+            {loading && (
+              <p className="mb-2 text-xs text-slate-500" role="status">
+                {tr("Loading notifications…")}
+              </p>
+            )}
+            <div
+              className={`divide-y transition-opacity ${loading ? "pointer-events-none opacity-60" : ""}`}
+            >
+              {data.items.map((item) => (
+                <NotificationItem
+                  key={item.id}
+                  item={item}
+                  onOpen={() => {
+                    open(item.target);
+                    void markRead(item.id);
+                  }}
+                />
+              ))}
+            </div>
           </div>
         ) : (
-          <p className="py-10 text-center text-slate-500">
-            {unreadOnly
-              ? tr(
-                  kind === "all"
-                    ? "No unread notifications."
-                    : "No unread notifications of this type.",
-                )
-              : tr("No notifications in this view.")}
-          </p>
+          <div className="py-10 text-center">
+            <p className="text-slate-500">
+              {unreadOnly
+                ? tr(
+                    kind === "all"
+                      ? "No unread notifications."
+                      : "No unread notifications of this type.",
+                  )
+                : tr("No notifications in this view.")}
+            </p>
+            {(unreadOnly || kind !== "all") &&
+              (glass ? (
+                <GlassButton
+                  type="button"
+                  className="mt-4"
+                  onClick={() => {
+                    setKind("all");
+                    setUnreadOnly(false);
+                  }}
+                >
+                  {tr("Show all notifications")}
+                </GlassButton>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="mt-4 min-h-11"
+                  onClick={() => {
+                    setKind("all");
+                    setUnreadOnly(false);
+                  }}
+                >
+                  {tr("Show all notifications")}
+                </Button>
+              ))}
+          </div>
         )}
         <div className="mt-5 flex items-center justify-between border-t pt-4 text-xs text-slate-500">
           <span>{count("notifications", data.total)}</span>

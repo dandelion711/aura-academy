@@ -1,5 +1,4 @@
 import { BookOpenCheck, ChevronRight, CircleAlert } from "lucide-react";
-import { LoadingShine } from "@/components/ui/loading-shine";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import type { HomeworkRecord } from "@/lib/portal-workflows";
 import { studentHomeworkSummary } from "@/lib/student-overview";
@@ -32,11 +31,6 @@ export function StudentHomeworkWidget({
         className="flex h-full w-full flex-col items-start text-left"
         onClick={onClick}
       >
-        {attention && (
-          <span className="portal-homework-glow" aria-hidden="true">
-            <LoadingShine />
-          </span>
-        )}
         <span
           className={`portal-tile-icon ${summary.tone === "red" ? "bg-red-50 text-red-700" : summary.tone === "yellow" ? "bg-amber-50 text-amber-700" : "bg-violet-50 text-violet-700"}`}
         >
@@ -58,13 +52,13 @@ export function StudentHomeworkWidget({
             </p>
           )}
           {summary.poor > 0 && (
-            <p className="flex items-baseline justify-between gap-2 text-amber-700">
+            <p className="flex items-baseline justify-between gap-2 text-amber-800">
               <span>{tr("Below expectations")}</span>
               <span className="text-base font-semibold tabular-nums">{number(summary.poor)}</span>
             </p>
           )}
           {!attention && (
-            <p className={summary.total ? "text-emerald-700" : "text-slate-500"}>
+            <p className={summary.total ? "text-emerald-800" : "text-slate-500"}>
               {summary.total
                 ? tr("All homework completed")
                 : tr("No past lessons with homework yet")}

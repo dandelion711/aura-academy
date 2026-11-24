@@ -13,16 +13,21 @@ export function PortalStartupBoundary({ children }: { children: ReactNode }) {
   const [readyAccount, setReadyAccount] = useState<string | null>(null);
   const dashboardReady = useCallback(() => setReadyAccount(accountKey), [accountKey]);
   const startupRoute = pathname === "/" || pathname === "/portal";
+  const [initialStartup, setInitialStartup] = useState(startupRoute);
   const accountError = !loading && !user && canRetryProfile;
 
   useEffect(() => {
-    if (!startupRoute) setReadyAccount(null);
+    if (!startupRoute) {
+      setReadyAccount(null);
+      setInitialStartup(false);
+    }
   }, [startupRoute]);
 
   return (
     <StartupReadyContext.Provider value={dashboardReady}>
       {startupRoute && !accountError && (
         <PortalStartup
+          initialLoad={initialStartup}
           ready={pathname === "/portal" && !loading && !!user && readyAccount === accountKey}
         />
       )}

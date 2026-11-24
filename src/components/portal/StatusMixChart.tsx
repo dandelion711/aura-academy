@@ -46,7 +46,11 @@ const StatusMixPlot = memo(function StatusMixPlot({ items }: { items: StatusMixI
           cursor={false}
           wrapperStyle={{ zIndex: 30 }}
           content={
-            <ChartTooltipContent hideLabel nameKey="status" className="!bg-white shadow-xl" />
+            <ChartTooltipContent
+              hideLabel
+              nameKey="status"
+              className="!bg-popover text-popover-foreground shadow-xl"
+            />
           }
         />
         <Pie

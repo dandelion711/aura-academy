@@ -182,7 +182,7 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
       <div className="student-page-heading">
         <div className="portal-page-heading">
           <p className="text-[11px] font-semibold uppercase tracking-[0.19em] text-sky-700">
-            {tr("Your account")}
+            {tr("Account")}
           </p>
           <h1 className="mt-2 font-serif text-3xl sm:text-4xl">{tr("Billing & payments")}</h1>
           <p className="mt-2 text-sm text-slate-500">
@@ -277,7 +277,7 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
                 </p>
               </div>
               <div className={card}>
-                <p className="text-xs text-slate-500">{tr("Account Funds")}</p>
+                <p className="text-xs text-slate-500">{tr("Account funds")}</p>
                 <p className="mt-3 font-serif text-3xl">
                   {money(funds, account.currency, intlLocale)}
                 </p>
@@ -299,6 +299,8 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
       <ExpandableDataSection
         title={tr("Payment history")}
         description={tr("Payments and corrections across all courses in the same currency.")}
+        icon={WalletCards}
+        defaultOpen
         total={events.length}
         initialCount={6}
         renderContent={(count) => (
@@ -313,7 +315,7 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
                 >
                   <div>
                     <p className="text-sm capitalize">
-                      {event.kind} · {tr(event.status)}
+                      {tr(event.kind)} · {tr(event.status)}
                     </p>
                     <p className="mt-1 text-xs text-slate-500">{date(intlLocale, event.date)}</p>
                   </div>

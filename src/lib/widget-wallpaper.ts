@@ -24,6 +24,7 @@ export function captureWidgetWallpaper(
   )
     return null;
   const shellStyle = getComputedStyle(shell);
+  const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
   return {
     background: wallpaper.background,
     inset: `${wallpaper.top} ${wallpaper.right} ${wallpaper.bottom} ${wallpaper.left}`,
@@ -32,8 +33,8 @@ export function captureWidgetWallpaper(
     filter: `blur(${shellStyle.getPropertyValue("--portal-workflow-blur").trim() || "24px"}) saturate(1.5)`,
     tint:
       shellStyle.getPropertyValue("--portal-workflow-tint").trim() ||
-      "rgba(246, 251, 255, 0.84)",
-    dark: false,
+      (dark ? "rgba(10, 20, 34, 0.88)" : "rgba(246, 251, 255, 0.84)"),
+    dark,
   };
 }
 
@@ -43,6 +44,14 @@ export function updateWidgetWallpaper(plane: HTMLElement, shell: HTMLElement) {
     background: wallpaper.background,
     inset: `${wallpaper.top} ${wallpaper.right} ${wallpaper.bottom} ${wallpaper.left}`,
   });
+  const tintLayer = plane.lastElementChild as HTMLElement | null;
+  if (tintLayer && tintLayer !== plane.firstElementChild) {
+    const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const tint =
+      getComputedStyle(shell).getPropertyValue("--portal-workflow-tint").trim() ||
+      (dark ? "rgba(10, 20, 34, 0.88)" : "rgba(246, 251, 255, 0.84)");
+    tintLayer.style.background = tint;
+  }
 }
 
 export function createWidgetWallpaper(material: WidgetWallpaper, shell: HTMLElement) {
@@ -57,7 +66,11 @@ export function createWidgetWallpaper(material: WidgetWallpaper, shell: HTMLElem
     filter: material.filter,
   });
   const tint = document.createElement("div");
-  Object.assign(tint.style, { position: "absolute", inset: "0", background: material.tint });
+  Object.assign(tint.style, {
+    position: "absolute",
+    inset: "0",
+    background: material.tint,
+  });
   plane.append(image, tint);
   updateWidgetWallpaper(plane, shell);
   return plane;

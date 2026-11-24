@@ -1750,5 +1750,9 @@ const messages = {
     "This disables the teacher's sign-in and hides them from active lists. Past lessons, cohort records, and payment history stay intact.",
   "Archiving…": "Archiving…",
   "Archive teacher": "Archive teacher",
+  "Show all notifications": "Show all notifications",
+  "Open performance & certificates": "Open performance & certificates",
+  chargeback: "chargeback",
+  opening: "opening balance",
 };
 export default messages;

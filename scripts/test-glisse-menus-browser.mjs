@@ -141,8 +141,8 @@ async function glassMaterial(menu) {
       rim: node.hasAttribute("data-rim"),
     };
   });
-  assert.equal(style.background, "rgba(248, 252, 255, 0.62)");
-  assert.match(style.backdrop, /blur\(8px\)/);
+  assert.equal(style.background, "rgba(248, 252, 255, 0.48)");
+  assert.match(style.backdrop, /blur\(4px\)/);
   assert.equal(style.rim, true);
 }
 try {

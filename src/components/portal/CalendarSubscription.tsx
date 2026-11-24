@@ -123,7 +123,7 @@ export function CalendarSubscription() {
                 type="button"
                 disabled={busy}
                 onClick={() => void manage("enable")}
-                className={`${button} w-full bg-slate-900 text-white hover:bg-slate-800`}
+                className={`${button} w-full bg-primary text-primary-foreground hover:bg-primary/90`}
               >
                 {busy && (
                   <LoaderCircle className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
@@ -137,7 +137,7 @@ export function CalendarSubscription() {
                   <a
                     href={url.replace(/^https?:/, "webcal:")}
                     referrerPolicy="no-referrer"
-                    className={`${button} bg-slate-900 text-center text-white hover:bg-slate-800`}
+                    className={`${button} bg-primary text-center text-primary-foreground hover:bg-primary/90`}
                   >
                     <CalendarPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
                     {tr("Subscribe in Apple Calendar")}

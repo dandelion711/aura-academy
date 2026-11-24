@@ -4,12 +4,18 @@ import { WidgetUnlockMark } from "@/components/ui/widget-unlock-mark";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useLocale } from "@/i18n/LocaleProvider";
 import { shellMessages } from "@/i18n/shell-messages";
-import { STARTUP_FADE_MS, STARTUP_FINISH_MS } from "@/lib/startup-motion";
+import {
+  STARTUP_FADE_MS,
+  STARTUP_FINISH_MS,
+  STARTUP_QUICK_EXIT_MS,
+  STARTUP_REVEAL_THRESHOLD_MS,
+} from "@/lib/startup-motion";
 
 type PortalStartupProps = {
   label?: string;
   readyLabel?: string;
   ready?: boolean;
+  initialLoad?: boolean;
 };
 
 // Matching path commands let CSS interpolate a circular hole in the backdrop.
@@ -21,17 +27,60 @@ function irisPath(width: number, height: number, x: number, y: number, radius: n
 }
 
 /** Keep one loader through authentication, then finish over the mounted dashboard. */
-export function PortalStartup({ label, readyLabel, ready = false }: PortalStartupProps) {
+export function PortalStartup({
+  label,
+  readyLabel,
+  ready = false,
+  initialLoad = false,
+}: PortalStartupProps) {
   const { locale } = useLocale();
   const welcomeLetters = Array.from(shellMessages["Welcome to"][locale]);
   const welcomeStaggerMs = 315 / Math.max(1, welcomeLetters.length - 1);
   const [dismissed, setDismissed] = useState(false);
+  const [exitMode, setExitMode] = useState<"reveal" | "quick" | "fade" | null>(null);
   const reducedMotion = useReducedMotion();
   const overlayRef = useRef<HTMLDivElement>(null);
   const spinnerRef = useRef<HTMLDivElement>(null);
+  const startedAtRef = useRef<number | null>(null);
+  const wasReadyRef = useRef(false);
+  const wasResetRef = useRef(false);
+  const exitDurationMs =
+    reducedMotion || exitMode === "fade"
+      ? STARTUP_FADE_MS
+      : exitMode === "quick"
+        ? STARTUP_QUICK_EXIT_MS
+        : STARTUP_FINISH_MS;
 
   useLayoutEffect(() => {
-    if (!ready || dismissed || reducedMotion) return;
+    if (!ready) {
+      if (wasReadyRef.current) wasResetRef.current = true;
+      if (startedAtRef.current === null || wasReadyRef.current) {
+        startedAtRef.current = performance.now();
+      }
+      wasReadyRef.current = false;
+      setDismissed(false);
+      setExitMode((current) => (current === null ? current : null));
+      return;
+    }
+
+    wasReadyRef.current = true;
+    let nextMode = exitMode;
+    if (!nextMode) {
+      const firstPaint =
+        initialLoad && !wasResetRef.current
+          ? performance.getEntriesByName?.("first-paint")?.[0]?.startTime
+          : undefined;
+      const start = firstPaint ?? startedAtRef.current ?? performance.now();
+      const elapsed = Math.max(0, performance.now() - start);
+      nextMode = reducedMotion
+        ? "fade"
+        : elapsed < STARTUP_REVEAL_THRESHOLD_MS
+          ? "quick"
+          : "reveal";
+      setExitMode(nextMode);
+    }
+
+    if (dismissed || reducedMotion || nextMode !== "reveal") return;
     const overlay = overlayRef.current;
     const spinner = spinnerRef.current;
     if (!overlay || !spinner) return;
@@ -82,38 +131,35 @@ export function PortalStartup({ label, readyLabel, ready = false }: PortalStartu
     observer.observe(overlay);
     if (spinner.parentElement) observer.observe(spinner.parentElement);
     return () => observer.disconnect();
-  }, [ready, dismissed, reducedMotion]);
+  }, [ready, exitMode, dismissed, reducedMotion, initialLoad]);
 
   useEffect(() => {
-    if (!ready) {
-      setDismissed(false);
-      return;
-    }
-    if (dismissed) return;
+    if (!ready || !exitMode || dismissed) return;
 
     // Also release the overlay if animationend is suppressed or interrupted.
-    const timeout = window.setTimeout(
-      () => setDismissed(true),
-      (reducedMotion ? STARTUP_FADE_MS : STARTUP_FINISH_MS) + 100,
-    );
+    const timeout = window.setTimeout(() => setDismissed(true), exitDurationMs + 100);
     return () => window.clearTimeout(timeout);
-  }, [ready, dismissed, reducedMotion]);
+  }, [ready, exitMode, dismissed, exitDurationMs]);
 
   if (ready && dismissed) return null;
+
+  const settledReady = ready && exitMode !== null;
 
   return (
     <div
       ref={overlayRef}
       className="aura-startup aura-startup-overlay"
-      data-state={ready ? "ready" : "loading"}
+      data-state={settledReady ? "ready" : "loading"}
+      data-exit={settledReady ? exitMode : undefined}
       role="status"
       aria-live="polite"
       aria-atomic="true"
       onAnimationEnd={(event) => {
         if (
-          ready &&
+          settledReady &&
           event.target === event.currentTarget &&
-          event.animationName === "aura-startup-dismiss"
+          (event.animationName === "aura-startup-dismiss" ||
+            event.animationName === "aura-startup-quick-dismiss")
         ) {
           setDismissed(true);
         }
@@ -160,10 +206,10 @@ export function PortalStartup({ label, readyLabel, ready = false }: PortalStartu
           </div>
         </div>
         <div className="aura-startup-status">
-          <p className="aura-startup-pending-label" aria-hidden={ready}>
+          <p className="aura-startup-pending-label" aria-hidden={settledReady}>
             {label ?? shellMessages["Opening your learning center…"][locale]}
           </p>
-          <p className="aura-startup-ready-label" aria-hidden={!ready}>
+          <p className="aura-startup-ready-label" aria-hidden={!settledReady}>
             {readyLabel ?? shellMessages["Your learning center is open"][locale]}
           </p>
         </div>

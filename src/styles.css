@@ -1158,6 +1158,28 @@ body:has(.learning-workspace) {
   font-size: 11px;
 }
 
+.portal-calendar {
+  container-type: inline-size;
+  width: 100%;
+  min-width: 0;
+}
+
+.portal-calendar-header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+@container (min-width: 390px) {
+  .portal-calendar-header {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
 .portal-calendar [class~="text-[10px]"] {
   font-size: 11px;
 }
@@ -1390,9 +1412,6 @@ body:has(:is(.learning-workspace, #certificate-content, .certificate-public, .pw
   .student-workspace header .gap-4,
   .student-workspace header .gap-3 {
     gap: 8px;
-  }
-  .student-workspace header .gap-2 {
-    gap: 4px;
   }
 }
 
@@ -2106,9 +2125,6 @@ body:has(.pwa-login-page) {
 }
 
 /* A selected widget lifts into its workflow; the toolbar and sidebar stay in place. */
-html:has(.learning-workspace) {
-  scrollbar-gutter: stable;
-}
 .learning-workspace {
   --portal-app-canvas: #f3f6fa;
 }
@@ -2172,4 +2188,411 @@ html:has(.learning-workspace) {
    A second, fully tinted layer inside the moving window exposes a hard seam. */
 .portal-app-mask > .portal-widget-wallpaper {
   visibility: hidden;
+}
+
+/* Apple HIG Dark Mode scoped to the student workspace and its portaled popups. */
+@media (prefers-color-scheme: dark) {
+  html:has(.student-workspace),
+  .student-workspace,
+  body:has(.student-workspace) {
+    color-scheme: dark;
+  }
+
+  html:has(.student-workspace),
+  body:has(.student-workspace) {
+    background-color: #09182d;
+  }
+
+  .learning-workspace.student-workspace {
+    --portal-muted: #9fb4ca;
+    --portal-focus: #7cc4fa;
+    --portal-line: rgb(148 184 218 / 18%);
+    --portal-accent: #eef4fb;
+    background: #09182d;
+    color: #eef4fb;
+  }
+
+  .student-workspace::before {
+    filter: brightness(0.42) saturate(1.15);
+  }
+
+  .portal-overview-wallpaper > div {
+    filter: brightness(0.42) saturate(1.15);
+  }
+
+  .portal-widget-wallpaper > div:first-child {
+    filter: blur(var(--portal-workflow-blur, 24px)) saturate(1.2) brightness(0.42) !important;
+  }
+
+  .student-workspace :is(.portal-app-frame, .portal-app-window)[data-portal-surface="widget"] {
+    --portal-app-canvas: #0d1827;
+    background: #0d1827;
+  }
+
+  .student-workspace :is(.portal-app-frame, .portal-app-window)[data-widget-wallpaper] {
+    --portal-app-canvas: transparent;
+    background: transparent;
+  }
+
+  .student-workspace .portal-page-heading {
+    background: rgb(18 32 50 / 92%);
+    border: 1px solid rgb(148 184 218 / 18%);
+  }
+
+  .student-workspace .portal-card {
+    background: #142336;
+    border-color: rgb(148 184 218 / 18%);
+    color: #eef4fb;
+    box-shadow: 0 8px 28px rgb(0 6 16 / 32%);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .student-workspace .portal-card-hover:hover {
+      border-color: rgb(124 196 250 / 38%);
+      background: #182a40;
+      box-shadow: 0 12px 32px rgb(0 6 16 / 44%);
+    }
+  }
+
+  .student-workspace .portal-card-hover:focus-visible {
+    outline-color: #7cc4fa;
+  }
+
+  .student-classic-workspace .portal-sidebar {
+    background: #101e30;
+    border-color: rgb(148 184 218 / 16%);
+  }
+
+  .student-classic-workspace .portal-toolbar {
+    background: rgb(16 30 48 / 88%);
+    border-color: rgb(148 184 218 / 16%);
+  }
+
+  .student-classic-workspace .portal-nav-indicator {
+    background: #1e334d;
+    border-color: rgb(124 196 250 / 26%);
+    box-shadow: 0 3px 10px rgb(0 6 16 / 32%);
+  }
+
+  .student-workspace .portal-profile {
+    background: #182a40;
+    border-color: rgb(148 184 218 / 18%);
+  }
+
+  .student-workspace .portal-brand img,
+  body:has(.student-workspace) .aura-menu-navigation img {
+    filter: invert(1) hue-rotate(180deg) saturate(1.15) brightness(1.15);
+  }
+
+  .student-classic-workspace .portal-nav-item[aria-current="page"] svg {
+    color: #7cc4fa;
+  }
+
+  .student-classic-workspace
+    .portal-sidebar
+    :is(.portal-nav-item, .portal-sidebar-tools a, .portal-sidebar-tools button):hover {
+    background-color: rgb(255 255 255 / 8%);
+    color: #eef4fb;
+  }
+
+  .student-workspace .portal-overview-back {
+    background: rgb(20 34 54 / 92%);
+    border-color: rgb(148 184 218 / 24%);
+    color: #eef4fb;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .student-workspace .portal-overview-back:hover {
+      background: #1b2e46;
+      color: #ffffff;
+    }
+  }
+
+  .student-workspace .portal-account:hover {
+    border-color: rgb(148 184 218 / 24%);
+    background: #182a40;
+  }
+
+  /* Semantic foreground colors and softened whites inside the student workspace. */
+  .student-workspace :is(.text-slate-900, .text-slate-800),
+  body:has(.student-workspace) .ui-modal :is(.text-slate-900, .text-slate-800) {
+    color: #eef4fb;
+  }
+
+  .student-workspace :is(.text-slate-700, .text-slate-600),
+  body:has(.student-workspace) .ui-modal :is(.text-slate-700, .text-slate-600) {
+    color: #cbd9e8;
+  }
+
+  .student-workspace :is(.text-slate-500, .text-slate-400),
+  body:has(.student-workspace) .ui-modal :is(.text-slate-500, .text-slate-400) {
+    color: #9fb4ca;
+  }
+
+  .student-workspace .text-slate-300,
+  body:has(.student-workspace) .ui-modal .text-slate-300 {
+    color: #758da6;
+  }
+
+  .student-workspace .portal-calendar-day .text-slate-300 {
+    color: #647b94;
+  }
+
+  .student-workspace :is(.text-sky-700, .text-sky-800, .text-sky-900),
+  body:has(.student-workspace) .ui-modal :is(.text-sky-700, .text-sky-800, .text-sky-900) {
+    color: #7cc4fa;
+  }
+
+  .student-workspace :is(.text-emerald-700, .text-emerald-800, .text-emerald-900) {
+    color: #6ee7b7;
+  }
+
+  .student-workspace :is(.text-amber-700, .text-amber-800, .text-amber-900, .text-amber-950) {
+    color: #fcd34d;
+  }
+
+  .student-workspace :is(.text-red-700, .text-red-900, .text-rose-700),
+  body:has(.student-workspace) .ui-modal :is(.text-red-700, .text-rose-700) {
+    color: #fca5a5;
+  }
+
+  .student-workspace .text-violet-700 {
+    color: #d8b4fe;
+  }
+
+  .student-workspace .text-orange-700 {
+    color: #fdba74;
+  }
+
+  .student-workspace
+    :is(
+      .bg-white,
+      .bg-white\/40,
+      .bg-white\/50,
+      .bg-white\/55,
+      .bg-white\/60,
+      .bg-white\/70,
+      .bg-white\/80,
+      .bg-slate-50,
+      .bg-slate-100
+    ),
+  body:has(.student-workspace) .ui-modal :is(.bg-white, .bg-slate-50, .bg-slate-100) {
+    background-color: #1b2e46;
+  }
+
+  .student-workspace .portal-next-lesson :is(.portal-date-page, .bg-white) {
+    background-color: #dce9f5;
+    color: #0f2942;
+  }
+
+  .student-workspace .portal-next-lesson .text-slate-300 {
+    color: rgb(219 237 252 / 90%);
+  }
+
+  .student-workspace .portal-next-lesson .text-sky-100,
+  .student-workspace .portal-next-lesson .text-sky-200 {
+    color: #bae6fd;
+  }
+
+  .student-workspace :is(.bg-emerald-50, .bg-emerald-100) {
+    background-color: rgb(16 185 129 / 18%);
+  }
+
+  .student-workspace :is(.bg-amber-50, .bg-amber-50\/80, .bg-amber-100, .bg-amber-100\/80) {
+    background-color: rgb(245 158 11 / 20%);
+  }
+
+  .student-workspace :is(.bg-red-50, .bg-red-100, .bg-rose-50),
+  body:has(.student-workspace) .ui-modal :is(.bg-red-50, .bg-rose-50) {
+    background-color: rgb(239 68 68 / 20%);
+  }
+
+  .student-workspace :is(.bg-sky-50, .bg-sky-100),
+  body:has(.student-workspace) .ui-modal :is(.bg-sky-50, .bg-sky-100) {
+    background-color: rgb(56 189 248 / 18%);
+  }
+
+  .student-workspace :is(.bg-violet-50, .bg-violet-100\/60, .bg-violet-100) {
+    background-color: rgb(139 92 246 / 18%);
+  }
+
+  .student-workspace .bg-orange-50 {
+    background-color: rgb(249 115 22 / 18%);
+  }
+
+  .student-workspace .bg-slate-200 {
+    background-color: rgb(148 163 184 / 22%);
+  }
+
+  .student-workspace
+    :is(
+      .border-slate-100,
+      .border-slate-200,
+      .border-white,
+      .divide-slate-100 > :not(:first-child)
+    ),
+  body:has(.student-workspace)
+    .ui-modal
+    :is(.border-slate-100, .border-slate-200, .border-rose-100) {
+    border-color: rgb(148 184 218 / 16%);
+  }
+
+  .student-workspace .border-sky-200 {
+    border-color: rgb(124 196 250 / 35%);
+  }
+
+  .student-workspace .border-amber-200 {
+    border-color: rgb(245 158 11 / 35%);
+  }
+
+  .student-workspace .portal-calendar-day .ring-\[\#173c5a\] {
+    --tw-ring-color: #7cc4fa;
+  }
+
+  .student-workspace .portal-performance-row:hover {
+    background: rgb(255 255 255 / 8%);
+    color: #7cc4fa;
+  }
+
+  .student-workspace .portal-card-arrow {
+    color: #9fb4ca;
+  }
+
+  .student-workspace .hover\:bg-sky-50:hover,
+  .student-workspace .hover\:bg-slate-100:hover,
+  body:has(.student-workspace)
+    .ui-modal
+    :is(.hover\:bg-slate-50:hover, .hover\:bg-slate-100:hover, .hover\:bg-white:hover) {
+    background-color: rgb(255 255 255 / 10%);
+  }
+
+  .student-workspace .hover\:text-slate-900:hover,
+  .student-workspace .hover\:text-sky-700:hover {
+    color: #eef4fb;
+  }
+
+  .student-workspace .portal-score-track {
+    stroke: #243850;
+  }
+
+  .student-workspace .portal-score-face {
+    border-color: color-mix(in srgb, var(--score-color) 28%, #17293f);
+    background: linear-gradient(
+      155deg,
+      #1a2d44 15%,
+      color-mix(in srgb, var(--score-color) 14%, #132234)
+    );
+    box-shadow: 0 2px 6px rgb(0 6 16 / 28%);
+  }
+
+  .student-workspace .portal-score-value {
+    color: #eef4fb;
+  }
+
+  .student-workspace .portal-score-unit,
+  .student-workspace .portal-score-label {
+    color: #9fb4ca;
+  }
+
+  .student-workspace .widget-cover {
+    background: #122032;
+    border-color: rgb(148 184 218 / 18%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 8%);
+    color: #7cc4fa;
+  }
+
+  .student-workspace .widget-preview {
+    color: #9fb4ca;
+  }
+
+  .student-workspace .widget-cover-frost {
+    background: radial-gradient(ellipse at center, rgb(18 32 50 / 72%), rgb(18 32 50 / 15%) 80%);
+  }
+
+  .student-workspace .portal-next-lesson > .widget-cover {
+    background: linear-gradient(145deg, #163754, #0f2942);
+    color: #bae6fd;
+  }
+
+  /* Portaled dialogs, dropdowns, selects, and PWA notices for student sessions. */
+  html:has(.student-workspace),
+  body:has(.student-workspace),
+  body:has(.student-workspace) .ui-popup-surface {
+    --background: #132234;
+    --foreground: #eef4fb;
+    --card: #182a40;
+    --card-foreground: #eef4fb;
+    --popover: #182a40;
+    --popover-foreground: #eef4fb;
+    --primary: #7cc4fa;
+    --primary-foreground: #09182d;
+    --secondary: #1f344e;
+    --secondary-foreground: #eef4fb;
+    --muted: #1f344e;
+    --muted-foreground: #9fb4ca;
+    --accent: #223956;
+    --accent-foreground: #eef4fb;
+    --border: #2e4560;
+    --input: #3b5573;
+    --ring: #7cc4fa;
+  }
+
+  body:has(.student-workspace) .ui-popup-overlay {
+    background: rgb(4 10 20 / 62%);
+  }
+
+  body:has(.student-workspace) .ui-popup-surface {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 10%),
+      0 2px 6px rgb(0 6 16 / 40%),
+      0 20px 56px -12px rgb(0 6 16 / 65%);
+  }
+
+  body:has(.student-workspace) :is(.pwa-notice, .pwa-notification-invite, .pwa-install-invite) {
+    border-color: rgb(148 184 218 / 22%);
+    background: #142336;
+    color: #eef4fb;
+    box-shadow: 0 16px 48px rgb(0 6 16 / 52%);
+  }
+
+  body:has(.student-workspace) .surface-hover:hover {
+    background-color: rgb(124 196 250 / 10%);
+    border-color: rgb(124 196 250 / 36%);
+  }
+}
+
+@media (prefers-color-scheme: dark) and (prefers-reduced-transparency: reduce),
+  (prefers-color-scheme: dark) and (prefers-contrast: more) {
+  .student-workspace :is(.portal-app-frame, .portal-app-window)[data-widget-wallpaper] {
+    --portal-app-canvas: #0d1827;
+    background: #0d1827;
+  }
+  .learning-workspace.student-workspace {
+    background: #0a1320;
+    color: #ffffff;
+    --portal-muted: #d4e2f0;
+    --portal-focus: #7cc4fa;
+    --portal-line: #4f6b88;
+  }
+  .student-workspace
+    :is(header, aside, .portal-card, .portal-page-heading, .portal-profile, .widget-cover) {
+    background: #132234;
+    border-color: #8eb4d6;
+    box-shadow: none;
+  }
+  .student-workspace .portal-next-lesson {
+    background: #102a46;
+    border-color: #8eb4d6;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .student-workspace .portal-next-lesson:hover {
+      background: #102a46;
+      border-color: #bae6fd;
+    }
+  }
+  body:has(.student-workspace) .ui-popup-surface {
+    background: #132234;
+    border-color: #8eb4d6;
+    box-shadow: none;
+  }
 }

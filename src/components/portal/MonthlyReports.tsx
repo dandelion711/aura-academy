@@ -38,9 +38,10 @@ export function MonthlyReports({
     <section className="portal-card mb-5 rounded-[26px] p-5 sm:p-6">
       <h2 className="font-serif text-2xl">{tr("Monthly reports")}</h2>
       {scoped.length > latestPerformanceReports(scoped).length && (
-        <label className="mt-4 flex items-center gap-2 text-xs text-slate-500">
+        <label className="mt-2 inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl px-1 text-xs text-slate-500">
           <input
             type="checkbox"
+            className="h-4 w-4"
             checked={history}
             onChange={(event) => {
               setHistory(event.target.checked);

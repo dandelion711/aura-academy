@@ -1,7 +1,7 @@
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRecordReveal } from "@/hooks/use-record-reveal";
-import { ChevronDown, Database, LoaderCircle } from "lucide-react";
+import { ChevronDown, Database, LoaderCircle, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
@@ -15,6 +15,7 @@ export function ExpandableDataSection({
   renderContent,
   className = "",
   defaultOpen = false,
+  icon: Icon = Database,
 }: {
   title: string;
   description?: string;
@@ -25,6 +26,7 @@ export function ExpandableDataSection({
   renderContent: (visibleCount: number) => ReactNode;
   className?: string;
   defaultOpen?: boolean;
+  icon?: LucideIcon;
 }) {
   const { tr } = usePortalI18n();
 
@@ -52,7 +54,7 @@ export function ExpandableDataSection({
           className="group flex w-full items-center gap-4 p-5 text-left sm:p-6"
         >
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
-            <Database className="h-4.5 w-4.5" />
+            <Icon className="h-4.5 w-4.5" aria-hidden="true" />
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold text-slate-800">{title}</span>
@@ -111,6 +113,7 @@ export function PaginatedDataSection({
   controls,
   renderContent,
   className = "",
+  icon: Icon = Database,
 }: {
   title: string;
   description?: string;
@@ -121,6 +124,7 @@ export function PaginatedDataSection({
   controls?: ReactNode;
   renderContent: (visibleCount: number) => ReactNode;
   className?: string;
+  icon?: LucideIcon;
 }) {
   const { tr } = usePortalI18n();
 
@@ -135,7 +139,7 @@ export function PaginatedDataSection({
     <section className={`portal-card overflow-hidden rounded-[26px] ${className}`}>
       <div className="flex w-full items-center gap-4 p-5 sm:p-6">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
-          <Database className="h-4.5 w-4.5" />
+          <Icon className="h-4.5 w-4.5" aria-hidden="true" />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold text-slate-800">{title}</span>

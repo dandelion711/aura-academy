@@ -215,8 +215,21 @@ function StudentOverview({
           )}
         </Tile>
 
-        <Tile status={status} label="Your performance" className="portal-performance-tile">
-          <p className="text-sm font-semibold text-slate-800">{tr("Your performance")}</p>
+        <Tile status={status} label="Performance" className="portal-performance-tile">
+          {performanceCohorts.length > 0 ? (
+            <p className="text-sm font-semibold text-slate-800">{tr("Performance")}</p>
+          ) : (
+            <button
+              type="button"
+              data-widget-open="performance:all"
+              onClick={() => navigate("performance")}
+              aria-label={tr("Open performance & certificates")}
+              className="flex w-full items-center justify-between gap-3 rounded-xl text-left hover:text-sky-700"
+            >
+              <span className="text-sm font-semibold text-slate-800">{tr("Performance")}</span>
+              <ChevronRight aria-hidden="true" className="h-4 w-4 text-slate-400" />
+            </button>
+          )}
           <div className="mt-4 divide-y divide-slate-100">
             {performanceCohorts.map((cohort) => {
               const score = cohortPerformance(data, cohort.id);
@@ -391,6 +404,7 @@ const emptyStudentData: StudentPortalData = {
 };
 
 export function StudentPortal() {
+  const { tr } = usePortalI18n();
   const { user, demoMode } = useAuth();
   const userId = user?.id;
   const { location, active, setActive } = usePortalLocation();
@@ -400,6 +414,7 @@ export function StudentPortal() {
   );
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+  const [pendingView, setPendingView] = useState<string | null>(null);
   const studentActive = active === "schedule" ? "attendance" : active;
   const readScope = studentActive === "overview" ? "current" : "history";
   const historySelection =
@@ -421,24 +436,47 @@ export function StudentPortal() {
   );
   const visibleData = demoMode ? data : (workspaces.get(readKey) ?? null);
   const navigationRequest = useRef(0);
+  const pendingTimer = useRef<number | null>(null);
+  const clearPendingTimer = () => {
+    if (pendingTimer.current !== null) {
+      window.clearTimeout(pendingTimer.current);
+      pendingTimer.current = null;
+    }
+  };
   useEffect(
     () => () => {
       navigationRequest.current++;
+      clearPendingTimer();
     },
     [],
   );
   const navigate = (view: string, options?: PortalNavigationOptions) => {
     const request = ++navigationRequest.current;
-    if (view === "overview") return setActive(view, options);
+    clearPendingTimer();
+    if (view === "overview" || loadedWorkflow) {
+      setPendingView((current) => (current ? null : current));
+      return setActive(view, options);
+    }
     // Keep the current screen intact until the detail code is ready, so the
     // widget's expansion animates the real destination rather than a placeholder.
+    // Defer the progress bar briefly so cached chunk loads never flash it on click.
+    pendingTimer.current = window.setTimeout(() => {
+      if (request === navigationRequest.current) setPendingView(view);
+    }, 180);
     void loadStudentWorkflow().then(
       () => {
-        if (request === navigationRequest.current) setActive(view, options);
+        if (request === navigationRequest.current) {
+          clearPendingTimer();
+          setPendingView(null);
+          setActive(view, options);
+        }
       },
       (caught) => {
-        if (request === navigationRequest.current)
+        if (request === navigationRequest.current) {
+          clearPendingTimer();
+          setPendingView(null);
           setError(portalRequestError(caught, "Student portal").message);
+        }
       },
     );
   };
@@ -510,6 +548,15 @@ export function StudentPortal() {
 
   return (
     <PortalShell active={studentActive} onNavigate={navigate} nav={studentNav}>
+      {pendingView && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 bg-sky-400/90 motion-safe:animate-pulse"
+        >
+          <span className="sr-only">{tr("Loading…")}</span>
+        </div>
+      )}
       {error && data && (
         <BackgroundRefreshNotice error={error} onRetry={() => setRetry((value) => value + 1)} />
       )}

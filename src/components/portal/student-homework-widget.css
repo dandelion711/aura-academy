@@ -1,63 +1,22 @@
-/* Reuse the startup mascot's masked, rotating rim with homework status colors. */
+/* Semantic static accent borders for homework status cards. */
 .portal-homework-widget.homework-yellow {
   --homework-edge: #f2c75c;
-  --unlock-shine-color: #eab308;
-  --unlock-light: #fef08a;
-  --unlock-emitter-color: #eab308;
-  --unlock-emitter-light: #facc15;
 }
 
 .portal-homework-widget.homework-red {
   --homework-edge: #f1a4a4;
-  --unlock-shine-color: #ef4444;
-  --unlock-light: #fecaca;
-  --unlock-emitter-color: #ef4444;
-  --unlock-emitter-light: #f87171;
 }
 
 .learning-workspace .portal-homework-widget:is(.homework-yellow, .homework-red) {
   border-color: var(--homework-edge);
 }
 
-/* Pass the responsive card radius through the content wrappers to the rim. */
-.portal-homework-widget > .widget-content,
-.portal-homework-widget > .widget-content > button {
-  border-radius: inherit;
-}
-
-.portal-homework-glow {
-  position: absolute;
-  inset: -1px;
-  border-radius: inherit;
-  pointer-events: none;
-}
-
-.portal-homework-glow .unlock-shine-projection {
-  filter: blur(6px);
-  opacity: 0.6;
-}
-
-.portal-homework-glow .unlock-shine-emitter {
-  padding: 3px;
-}
-
-.portal-homework-glow .unlock-shine-halo {
-  filter: blur(12px);
-  opacity: 0.3;
-}
-
-.portal-homework-glow .unlock-shine-halo .unlock-shine-emitter {
-  padding: 5px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .portal-homework-glow .unlock-shine-light {
-    animation: none;
+@media (prefers-color-scheme: dark) {
+  .portal-homework-widget.homework-yellow {
+    --homework-edge: rgb(251 191 36 / 55%);
   }
-}
 
-@media (forced-colors: active) {
-  .portal-homework-glow {
-    display: none;
+  .portal-homework-widget.homework-red {
+    --homework-edge: rgb(248 113 113 / 55%);
   }
 }

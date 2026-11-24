@@ -906,7 +906,9 @@ try {
           await page.getByText(/is the last fully funded lesson\./).innerText(),
           /22:00/,
         );
-        await page.getByRole("button", { name: /Payment history/ }).click();
+        const paymentHistory = page.getByRole("button", { name: /Payment history/ });
+        if ((await paymentHistory.getAttribute("aria-expanded")) !== "true")
+          await paymentHistory.click();
         assert.ok(
           (await page.locator("body").innerText()).includes(
             billingPricesOnly ? "367.50" : "150.00",
