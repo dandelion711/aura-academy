@@ -5,6 +5,7 @@ import { emptyState } from "./course-platform/domain.ts";
 import { cohortPerformance } from "./performance.ts";
 import { weightedAttendanceRate } from "./student-performance.ts";
 import {
+  studentAttendanceEnabled,
   studentHomeworkSummary,
   studentNextLesson,
   studentOverviewData,
@@ -256,4 +257,21 @@ test("finished cohorts leave every current overview summary while keeping the or
   assert.equal(overview.courses?.balances.length, 0);
   assert.equal(original.classes.find((c) => c.id === "class-current")!.status, "finished");
   assert.ok(original.homeworkRecords.some((h) => h.classId === "class-current"));
+});
+
+test("attendance setting includes upcoming enrollment without including future results", () => {
+  const data = fixture();
+  data.classes = data.classes.filter((c) => c.engineId === "future");
+  assert.equal(studentAttendanceEnabled(data, "student", now), true);
+  assert.equal(studentOverviewData(data, "student", now).attendanceRecords.length, 0);
+  data.courses!.state.courses.find((c) => c.id === "future")!.learningFeatures = {
+    attendance: false,
+    classwork: true,
+    homework: true,
+    exams: true,
+  };
+  assert.equal(studentAttendanceEnabled(data, "student", now), false);
+  assert.equal(studentAttendanceEnabled(data, "unrelated", now), null);
+  data.classes[0].status = "finished";
+  assert.equal(studentAttendanceEnabled(data, "student", now), null);
 });
