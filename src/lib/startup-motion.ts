@@ -3,7 +3,7 @@ export const STARTUP_REVEAL_MS = 1080;
 export const STARTUP_REVEAL_THRESHOLD_MS = 700;
 export const STARTUP_JUMP_DELAY_MS = 260;
 export const STARTUP_JUMP_MS = 700;
-// Fast, simple lift-and-dissolve exit when loading finishes before the threshold.
+// Fast mist-dissipation exit when loading finishes before the threshold.
 export const STARTUP_QUICK_EXIT_MS = 420;
 // Keep the CSS exit and its fallback timer in sync.
 export const STARTUP_FADE_MS = 240;
