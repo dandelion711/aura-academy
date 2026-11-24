@@ -502,7 +502,7 @@ try {
     );
     await page.goto(`${origin}/portal`, { waitUntil: "networkidle0" });
     await page.waitForSelector('.student-workspace .widget-boundary[data-ready="true"]');
-    await page.waitForSelector(".overview-widget-material.lg-glass");
+    await page.waitForSelector(".overview-widget-material");
     await page.waitForFunction(() => {
       const card = document
         .querySelector('#portal-content [data-widget-open="homework"]')

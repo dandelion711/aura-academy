@@ -60,41 +60,33 @@ async function prepare(failure) {
 }
 try {
   const { context, page, requests, errors } = await prepare();
-  await page.locator('.overview-widget-material[data-material-ready="true"]').first().waitFor();
+  await page.waitForFunction(() => document.querySelectorAll(".overview-widget-material").length === 6);
+  await page.locator(".aura-menu-language .lg-button[data-rim]").waitFor();
   assert.ok(
     !requests.some((u) => /\/(?:ru|zh)-[^/]+\.js/.test(u)),
     "English startup must not download other portal catalogs",
   );
   for (const width of [390, 320, 768]) {
     await page.setViewportSize({ width, height: 844 });
-    // Distant panels prepare on approach; inspect each at its current size.
-    const count = await page.locator(".overview-widget-material").count();
-    for (let index = 0; index < count; index++) {
-      await page.evaluate(
-        (i) =>
-          document.querySelectorAll(".overview-widget-material")[i]?.scrollIntoView({
-            block: "center",
-            behavior: "instant",
-          }),
-        index,
-      );
-      await page.waitForFunction((i) => {
-        const node = document.querySelectorAll(".overview-widget-material")[i];
-        if (!node) return false;
-        const id = /#([^")]+)/.exec(node.style.getPropertyValue("--lg-filter"))?.[1];
-        const filter = id ? document.getElementById(id) : null;
-        return (
-          Boolean(filter) &&
-          /#glisse-backdrop-/.test(node.style.getPropertyValue("--lg-filter")) &&
-          node.hasAttribute("data-rim") &&
-          Number(filter.getAttribute("width")) === node.offsetWidth &&
-          Number(filter.getAttribute("height")) === node.offsetHeight
-        );
-      }, index);
+    const state = await page.evaluate(() => {
+      const widgets = [...document.querySelectorAll(".overview-widget-material")];
+      return {
+        widgetCount: widgets.length,
+        lgWidgetCount: document.querySelectorAll(".overview-widget-material.lg-glass").length,
+        filters: widgets.map((node) => getComputedStyle(node).backdropFilter),
+        chromeRim: Boolean(document.querySelector(".aura-menu-language .lg-button[data-rim]")),
+      };
+    });
+    assert.equal(state.widgetCount, 6);
+    assert.equal(state.lgWidgetCount, 0);
+    assert.equal(state.chromeRim, true);
+    for (const filter of state.filters) {
+      assert.match(filter, /blur\((?:6|8)px\)/);
+      assert.ok(!filter.includes("url("), `expected lightweight blur, got ${filter}`);
     }
   }
   console.log(
-    "390/320/768px @2x: native Glisse 0.6.0 backdrop lenses & rims initialize and resize cleanly",
+    "390/320/768px @2x: lightweight widget frost & chrome Glisse 0.6.0 rims render cleanly",
   );
   await page.evaluate(() => {
     window.originalWorkspace = document.querySelector(".student-workspace");
@@ -168,30 +160,20 @@ try {
   for (const failure of ["no-worker", "no-canvas"]) {
     const { context, page, errors } = await prepare(failure);
     assert.equal(await page.locator(".overview-widget-material").count(), 6);
-    for (let index = 0; index < 6; index++) {
-      await page.evaluate(
-        (index) =>
-          document
-            .querySelectorAll(".overview-widget-material")
-            [index].scrollIntoView({ block: "center", behavior: "instant" }),
-        index,
-      );
-      await page.waitForFunction(
-        (index) => {
-          const node = document.querySelectorAll(".overview-widget-material")[index];
-          return (
-            /#glisse-backdrop-/.test(node.style.getPropertyValue("--lg-filter")) &&
-            node.hasAttribute("data-rim")
-          );
-        },
-        index,
-      );
+    assert.equal(await page.locator(".overview-widget-material.lg-glass").count(), 0);
+    await page.locator(".aura-menu-language .lg-button.lg-glass").waitFor();
+    const filters = await page
+      .locator(".overview-widget-material")
+      .evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).backdropFilter));
+    for (const filter of filters) {
+      assert.match(filter, /blur\((?:6|8)px\)/);
+      assert.ok(!filter.includes("url("), `expected lightweight blur, got ${filter}`);
     }
     await page.locator('[data-widget-open="homework"]').click();
     await page.waitForURL(/view=assignments/);
     assert.deepEqual(errors, []);
     await context.close();
-    console.log(`${failure}: native Glisse lens initializes and the native widget control works`);
+    console.log(`${failure}: lightweight widgets render and the native widget control works`);
   }
 } finally {
   await browser.close();

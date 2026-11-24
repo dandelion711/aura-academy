@@ -1533,6 +1533,7 @@ const messages = {
   to: "to",
   "to confirm": "to confirm",
   today: "today",
+  Today: "Today",
   "Today’s teaching plan": "Today’s teaching plan",
   "Total study hours": "Total study hours",
   "Total:": "Total:",

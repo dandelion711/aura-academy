@@ -56,65 +56,38 @@ try {
         await page.goto(`${origin}/portal`);
         await page.waitForSelector('[data-widget-open="homework"]');
         await page.waitForFunction(
-          () => document.querySelectorAll(".overview-widget-material.lg-glass").length === 6,
+          () => document.querySelectorAll(".overview-widget-material").length === 6,
         );
         await page.waitForFunction(
           () => !document.querySelector('.widget-cover, [data-resizing="true"]'),
         );
-        await new Promise((resolve) => setTimeout(resolve, 1800));
-        const initial = await page.evaluate(() => ({
-          ready: [...document.querySelectorAll(".overview-widget-material")].filter(
-            (node) => node.dataset.materialReady === "true",
-          ).length,
-          distant: [...document.querySelectorAll(".overview-widget-material")]
-            .filter((node) => node.getBoundingClientRect().top > innerHeight + 150)
-            .map((node) => node.dataset.materialReady),
-        }));
-        if (!withoutObserver && width < 500) {
-          if (width === 320) assert.ok(initial.distant.length > 0);
-          assert.ok(
-            initial.distant.every((value) => value === "false"),
-            "Distant panels must not initialize Glisse lenses at startup",
-          );
-        }
-        if (withoutObserver)
-          assert.equal(initial.ready, 6, "Missing observer retains eager rendering");
-        for (let index = 0; index < 6; index++) {
-          await page.evaluate(
-            (index) =>
-              document
-                .querySelectorAll(".overview-widget-material")
-                [index].scrollIntoView({ block: "center" }),
-            index,
-          );
-          await page.waitForFunction(
-            (index) => {
-              const node = document.querySelectorAll(".overview-widget-material")[index];
-              return (
-                node.dataset.materialReady === "true" &&
-                node.hasAttribute("data-rim") &&
-                /#glisse-backdrop-/.test(node.style.getPropertyValue("--lg-filter"))
-              );
-            },
-            {},
-            index,
-          );
+        await page.waitForSelector(".aura-menu-language .lg-button[data-rim]");
+        const initial = await page.evaluate(() => {
+          const nodes = [...document.querySelectorAll(".overview-widget-material")];
+          return {
+            widgets: nodes.length,
+            lgWidgets: document.querySelectorAll(".overview-widget-material.lg-glass").length,
+            filters: nodes.map((node) => getComputedStyle(node).backdropFilter),
+            chromeRim: Boolean(document.querySelector(".aura-menu-language .lg-button[data-rim]")),
+          };
+        });
+        assert.equal(initial.widgets, 6);
+        assert.equal(initial.lgWidgets, 0);
+        assert.equal(initial.chromeRim, true);
+        for (const filter of initial.filters) {
+          assert.match(filter, /blur\((?:6|8)px\)/);
+          assert.ok(!filter.includes("url("), `expected lightweight blur, got ${filter}`);
         }
         await page.setViewport({ width: width + 40, height: 844, deviceScaleFactor: 2 });
-        await new Promise((resolve) => setTimeout(resolve, 700));
-        await page.evaluate(() => window.scrollTo(0, 0));
-        await page.waitForFunction(() => {
-          const node = document.querySelector(".overview-widget-material");
-          const id = /#([^")]+)/.exec(node.style.getPropertyValue("--lg-filter"))?.[1];
-          const filter = id ? document.getElementById(id) : null;
-          return (
-            Boolean(filter) &&
-            Number(filter.getAttribute("width")) === node.offsetWidth &&
-            Number(filter.getAttribute("height")) === node.offsetHeight
-          );
-        });
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        assert.equal(
+          await page.evaluate(
+            () => document.querySelectorAll(".overview-widget-material.lg-glass").length,
+          ),
+          0,
+        );
         assert.deepEqual(errors, []);
-        results.push({ width, withoutObserver, ...initial });
+        results.push({ width, withoutObserver, widgets: initial.widgets, lgWidgets: initial.lgWidgets });
       } finally {
         await context.close();
       }

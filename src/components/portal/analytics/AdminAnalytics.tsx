@@ -15,10 +15,10 @@ import {
   CircleAlert,
   Check,
 } from "lucide-react";
-import { OverviewWidgetMaterial } from "../OverviewWidgetMaterial";
-import { GlassButton } from "@/components/ui/portal-glass";
+import { GlassButton, GlassSurface } from "@/components/ui/portal-glass";
 import { GlassClassSelect } from "@/components/ui/portal-glass-select";
 import { PortalActionMenu } from "@/components/ui/portal-action-menu";
+import { usePortalMaterialEnabled } from "@/hooks/use-portal-appearance";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { currencyDigits } from "@/lib/course-platform/currencies";
 import { loadAnalytics } from "@/lib/analytics/api";
@@ -63,6 +63,11 @@ function downloadCsv(name: string, rows: (string | number)[][]) {
 function Panel({ children, className = "" }: { children: ReactNode; className?: string }) {
   return <section className={`analytics-panel ${className}`}>{children}</section>;
 }
+function MetricGlassMaterial() {
+  const enabled = usePortalMaterialEnabled();
+  return enabled ? <GlassSurface aria-hidden="true" className="overview-widget-material" /> : null;
+}
+
 export default function AdminAnalytics({
   demoMode,
   onNavigate,
@@ -700,7 +705,7 @@ export default function AdminAnalytics({
                     item.toggleBilling ? () => setBillingProjection((value) => !value) : undefined
                   }
                 >
-                  <OverviewWidgetMaterial />
+                  <MetricGlassMaterial />
                   <span className="analytics-metric-label">
                     {item.label}
                     <span aria-hidden="true">{item.icon}</span>

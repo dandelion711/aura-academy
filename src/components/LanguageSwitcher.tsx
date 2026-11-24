@@ -37,7 +37,6 @@ export function LanguageSwitcher({ glass: requestedGlass = false }: { glass?: bo
         icon={
           <span className="aura-menu-trigger-content">
             <Globe aria-hidden="true" />
-            {locale.toUpperCase()}
           </span>
         }
         items={options.map((option) => ({
@@ -55,11 +54,10 @@ export function LanguageSwitcher({ glass: requestedGlass = false }: { glass?: bo
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground transition-colors hover:text-foreground"
+        className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-border p-0 text-muted-foreground transition-colors hover:text-foreground"
         aria-label={shellMessages.Language[locale]}
       >
-        <Globe className="h-3.5 w-3.5" />
-        {locale.toUpperCase()}
+        <Globe className="h-4 w-4" aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-[140px]">
         {options.map((o) => (

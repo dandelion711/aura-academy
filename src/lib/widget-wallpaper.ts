@@ -27,7 +27,7 @@ export function captureWidgetWallpaper(
   return {
     background: wallpaper.background,
     inset: `${wallpaper.top} ${wallpaper.right} ${wallpaper.bottom} ${wallpaper.left}`,
-    // Overview widget cards use crisp, clear Glisse 0.6.0 glass, while
+    // Overview widget cards use a lightweight frosted blur, while
     // expanded full-screen workflows keep the calm frosted reading backdrop.
     filter: `blur(${shellStyle.getPropertyValue("--portal-workflow-blur").trim() || "24px"}) saturate(1.5)`,
     tint:

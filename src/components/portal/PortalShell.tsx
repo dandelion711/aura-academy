@@ -388,7 +388,6 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
                       <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#17324b] text-[11px] font-semibold text-white">
                         {user?.initials}
                       </span>
-                      <ChevronDown aria-hidden="true" className="hidden h-3.5 w-3.5 sm:block" />
                     </span>
                   }
                   items={[
@@ -421,12 +420,11 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
                   <DropdownMenuTrigger asChild>
                     <button
                       aria-label={tr("Your account")}
-                      className="portal-account flex min-h-11 items-center gap-2 rounded-xl p-1.5 pr-2 text-left"
+                      className="portal-account flex h-11 w-11 items-center justify-center rounded-full p-1.5"
                     >
                       <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#17324b] text-[11px] font-semibold text-white">
                         {user?.initials}
                       </span>
-                      <ChevronDown className="hidden h-3.5 w-3.5 text-slate-600 sm:block" />
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-56 rounded-xl">

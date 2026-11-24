@@ -1536,6 +1536,7 @@ const messages = {
   to: "до",
   "to confirm": "для подтверждения",
   today: "сегодня",
+  Today: "Сегодня",
   "Today’s teaching plan": "План занятий на сегодня",
   "Total study hours": "Всего учебных часов",
   "Total:": "Всего:",

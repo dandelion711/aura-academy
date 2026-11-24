@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { DialogResizeFrame } from "./dialog-resize-frame";
+import { GlassButton } from "./portal-glass";
 
 const Dialog = DialogPrimitive.Root;
 
@@ -43,9 +44,13 @@ const DialogContent = React.forwardRef<
       {...props}
     >
       <DialogResizeFrame>{children}</DialogResizeFrame>
-      <DialogPrimitive.Close className="ui-popup-close absolute right-3 top-3 inline-flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
-        <X className="h-4 w-4" />
-        <span className="sr-only">{closeLabel}</span>
+      <DialogPrimitive.Close asChild>
+        <GlassButton
+          type="button"
+          aria-label={closeLabel}
+          icon={<X className="h-4 w-4" aria-hidden="true" />}
+          className="aura-dialog-close aura-glass-icon"
+        />
       </DialogPrimitive.Close>
     </DialogPrimitive.Content>
   </DialogPortal>
@@ -54,7 +59,7 @@ DialogContent.displayName = DialogPrimitive.Content.displayName;
 
 const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
-    className={cn("ui-modal-header flex flex-col space-y-2 pr-10 text-left", className)}
+    className={cn("ui-modal-header flex flex-col space-y-2 pr-12 text-left", className)}
     {...props}
   />
 );

@@ -16,6 +16,7 @@ import {
 } from "@/lib/portal-workflows";
 import { ExpandableDataSection, PaginatedDataSection } from "./ExpandableDataSection";
 import { Button } from "@/components/ui/button";
+import { GlassButton } from "@/components/ui/portal-glass";
 import {
   Dialog,
   DialogContent,
@@ -527,33 +528,41 @@ function PaymentCalendar({
 
   return (
     <Panel>
-      <div className="mb-5 flex items-center justify-between">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label={tr("Previous month")}
-          onClick={() => onMonthChange(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
-          className="rounded-xl bg-white/60"
-        >
-          <ChevronLeft className="h-4 w-4" />
-        </Button>
-        <div className="text-center">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
           <p className="text-sm font-semibold text-slate-800">
             {month.toLocaleDateString(intlLocale, { month: "long", year: "numeric" })}
           </p>
           <p className="mt-1 text-[11px] text-slate-400">{tr("Select a teaching day")}</p>
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label={tr("Next month")}
-          onClick={() => onMonthChange(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
-          className="rounded-xl bg-white/60"
-        >
-          <ChevronRight className="h-4 w-4" />
-        </Button>
+        <div className="flex items-center gap-1.5">
+          <GlassButton
+            type="button"
+            icon={<ChevronLeft className="h-4 w-4" />}
+            aria-label={tr("Previous month")}
+            onClick={() => onMonthChange(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
+            className="aura-glass-icon aura-calendar-nav"
+          />
+          <GlassButton
+            type="button"
+            className="aura-calendar-today"
+            onClick={() => {
+              const today = new Date();
+              onMonthChange(new Date(today.getFullYear(), today.getMonth(), 1));
+              const todayKey = dateKey(today);
+              if (recordsByDate.has(todayKey)) onDateSelect(todayKey);
+            }}
+          >
+            {tr("Today")}
+          </GlassButton>
+          <GlassButton
+            type="button"
+            icon={<ChevronRight className="h-4 w-4" />}
+            aria-label={tr("Next month")}
+            onClick={() => onMonthChange(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
+            className="aura-glass-icon aura-calendar-nav"
+          />
+        </div>
       </div>
       <div className="grid grid-cols-7 gap-1.5 text-center">
         {[tr("Mon"), tr("Tue"), tr("Wed"), tr("Thu"), tr("Fri"), tr("Sat"), tr("Sun")].map(

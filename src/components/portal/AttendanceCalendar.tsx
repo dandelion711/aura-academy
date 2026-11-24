@@ -4,6 +4,7 @@ import { localDateKey } from "@/lib/course-platform/portal-adapter";
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { AttendanceStatus } from "@/lib/portal-data";
+import { GlassButton } from "@/components/ui/portal-glass";
 
 export type CalendarAttendanceStatus =
   | AttendanceStatus
@@ -116,26 +117,38 @@ export function AttendanceCalendar({
 
   return (
     <div className="portal-calendar">
-      <div className="mb-5 flex items-center justify-between">
-        <button
-          type="button"
-          aria-label={tr("Previous month")}
-          onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
-          className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/60 text-slate-500 transition hover:bg-white"
-        >
-          <ChevronLeft className="h-4 w-4" />
-        </button>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <p className="font-serif text-xl text-slate-900">
           {month.toLocaleDateString(intlLocale, { month: "long", year: "numeric" })}
         </p>
-        <button
-          type="button"
-          aria-label={tr("Next month")}
-          onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
-          className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/60 text-slate-500 transition hover:bg-white"
-        >
-          <ChevronRight className="h-4 w-4" />
-        </button>
+        <div className="flex items-center gap-1.5">
+          <GlassButton
+            type="button"
+            icon={<ChevronLeft className="h-4 w-4" />}
+            aria-label={tr("Previous month")}
+            onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
+            className="aura-glass-icon aura-calendar-nav"
+          />
+          <GlassButton
+            type="button"
+            className="aura-calendar-today"
+            onClick={() => {
+              const today = new Date();
+              setMonth(new Date(today.getFullYear(), today.getMonth(), 1));
+              const todayKey = dateKey(today);
+              if (entriesByDate.has(todayKey)) onDateSelect?.(todayKey);
+            }}
+          >
+            {tr("Today")}
+          </GlassButton>
+          <GlassButton
+            type="button"
+            icon={<ChevronRight className="h-4 w-4" />}
+            aria-label={tr("Next month")}
+            onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
+            className="aura-glass-icon aura-calendar-nav"
+          />
+        </div>
       </div>
       <div className="-mx-2 grid grid-cols-7 gap-x-1 gap-y-2 text-center">
         {[tr("Mon"), tr("Tue"), tr("Wed"), tr("Thu"), tr("Fri"), tr("Sat"), tr("Sun")].map(

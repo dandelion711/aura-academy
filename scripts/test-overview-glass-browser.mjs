@@ -70,10 +70,10 @@ try {
     const { context, page, errors } = await prepare(width);
     try {
       await page.waitForFunction(
-        (cards) =>
-          document.querySelectorAll(`${cards} .overview-widget-material.lg-glass`).length === 6,
+        (cards) => document.querySelectorAll(`${cards} .overview-widget-material`).length === 6,
         cards,
       );
+      assert.equal(await page.locator(`${cards} .overview-widget-material.lg-glass`).count(), 0);
       const surfaces = await page.locator(cards).evaluateAll((nodes) =>
         nodes.map((node) => {
           const material = node.querySelector(".overview-widget-material");
@@ -97,6 +97,7 @@ try {
       for (const surface of surfaces) {
         assert.equal(surface.background, "rgba(0, 0, 0, 0)");
         assert.match(surface.blur, /blur\((?:6|8)px\)/);
+        assert.ok(!surface.blur.includes("url("), `expected lightweight blur, got ${surface.blur}`);
         assert.equal(surface.radius, "28px");
         assert.equal(surface.decorative, "true");
         assert.equal(surface.hitTest, "none");

@@ -2045,6 +2045,7 @@ const messages = {
   to: "至",
   "to confirm": "以确认",
   today: "今天",
+  Today: "今天",
   "Today’s teaching plan": "今日课程安排",
   "Total study hours": "总学时",
   "Total:": "合计：",

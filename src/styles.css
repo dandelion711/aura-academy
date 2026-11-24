@@ -1298,8 +1298,7 @@ body:has(:is(.learning-workspace, #certificate-content, .certificate-public, .pw
   background-color: var(--popover);
 }
 
-.ui-popup-surface .ui-button,
-.ui-popup-close {
+.ui-popup-surface .ui-button {
   min-height: 44px;
   border-radius: 12px;
   transition:
@@ -1315,24 +1314,13 @@ body:has(:is(.learning-workspace, #certificate-content, .certificate-public, .pw
     0 2px 3px rgb(23 60 90 / 12%);
 }
 
-.ui-popup-close {
-  border: 1px solid var(--border);
-  background: var(--secondary);
-  color: var(--muted-foreground);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 90%),
-    0 2px 4px rgb(23 60 90 / 6%);
-}
-
 @media (hover: hover) and (pointer: fine) {
-  .ui-popup-surface .ui-button:not(:disabled):hover,
-  .ui-popup-close:hover {
+  .ui-popup-surface .ui-button:not(:disabled):hover {
     translate: 0 -1px;
   }
 }
 
-.ui-popup-surface .ui-button:not(:disabled):active,
-.ui-popup-close:active {
+.ui-popup-surface .ui-button:not(:disabled):active {
   translate: 0 1px;
   box-shadow: inset 0 2px 4px rgb(23 60 90 / 12%);
 }
@@ -1459,8 +1447,7 @@ body:has(:is(.learning-workspace, #certificate-content, .certificate-public, .pw
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ui-popup-surface .ui-button,
-  .ui-popup-close {
+  .ui-popup-surface .ui-button {
     transition: none;
     translate: none !important;
   }
@@ -1835,8 +1822,7 @@ body:has(.pwa-login-page) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ui-popup-surface .ui-button,
-  .ui-popup-close {
+  .ui-popup-surface .ui-button {
     transition: none;
     translate: none !important;
   }

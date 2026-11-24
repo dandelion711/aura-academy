@@ -538,7 +538,10 @@ export function useWidgetNavigation(
         if (scene) {
           // One rounded material grows from the card to the entire viewport.
           // Content retains its natural toolbar/sidebar insets above that surface.
-          const sceneViewport = { width: window.innerWidth, height: window.innerHeight };
+          const sceneViewport = {
+            width: scene.offsetWidth || window.innerWidth,
+            height: scene.offsetHeight || window.innerHeight,
+          };
           const surface = widgetWindowGeometry(
             {
               ...localBounds,
@@ -598,7 +601,7 @@ export function useWidgetNavigation(
           Math.abs(geometry.sx * viewport.width - bounds.width),
           Math.abs(geometry.sy * viewport.height - bounds.height),
         );
-        const opacity = smooth(0, 1, distance);
+        const opacity = smooth(0, 14, distance);
         frame.style.opacity = String(opacity);
         // The native tile already supplies its resting shadow. Retire the
         // reconstructed moving shadow with the window, before DOM cleanup.
