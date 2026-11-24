@@ -135,10 +135,15 @@ async function glassMaterial(menu) {
     );
   const style = await material.evaluate((node) => {
     const computed = getComputedStyle(node);
-    return { background: computed.backgroundColor, backdrop: computed.backdropFilter };
+    return {
+      background: computed.backgroundColor,
+      backdrop: computed.backdropFilter,
+      rim: node.hasAttribute("data-rim"),
+    };
   });
-  assert.equal(style.background, "rgba(247, 252, 255, 0.72)");
-  assert.match(style.backdrop, /blur\(24px\)/);
+  assert.equal(style.background, "rgba(248, 252, 255, 0.62)");
+  assert.match(style.backdrop, /blur\(8px\)/);
+  assert.equal(style.rim, true);
 }
 try {
   for (const width of [1440, 768, 390, 320]) {

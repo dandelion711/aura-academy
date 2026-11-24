@@ -7,6 +7,25 @@
   --analytics-solid: #fff;
   --analytics-hover: #eaf1f5;
   --analytics-surface: rgb(255 255 255 / 86%);
+  --lg-fill: #0a66d6;
+  --lg-on: #34c759;
+  --lg-destructive: #ff3b30;
+  --lg-foreground: #102538;
+  --lg-muted: rgb(32 56 78 / 68%);
+  --lg-glass: rgb(235 244 252 / 64%);
+  --lg-glass-active: rgb(216 232 248 / 82%);
+  --lg-edge: rgb(21 36 54 / 14%);
+  --lg-drop: rgb(11 38 72 / 12%);
+  --lg-segment-track: rgb(118 136 154 / 14%);
+  --lg-segment-thumb: #ffffff;
+  --lg-segment-label: #102538;
+  --lg-segment-lens: rgb(16 37 56 / 4%);
+  --lg-track: rgb(59 73 88 / 28%);
+  --lg-lens-shine: -1.5;
+  --lg-blur: 5px;
+  --lg-glass-bend: 1.3;
+  --lg-glass-dispersion: 0.45;
+  --lg-rim-shine: 0.38;
   color: var(--analytics-ink);
   max-width: 1500px;
   margin-inline: auto;
@@ -979,10 +998,16 @@
 }
 .analytics-metric:has(> .overview-widget-material) {
   background: transparent;
+  border-color: transparent;
+  box-shadow: 0 6px 22px -12px rgb(15 36 66 / 18%);
 }
 .analytics-metric > .overview-widget-material {
-  --lg-glass: var(--portal-workflow-tint);
-  --lg-blur: var(--portal-workflow-blur);
+  --lg-glass: rgb(250 253 255 / 68%);
+  --lg-blur: 6px;
+  --lg-glass-bend: 1.15;
+  --lg-glass-dispersion: 0.4;
+  --lg-rim-shine: 0.38;
+  --lg-edge: rgb(21 36 54 / 12%);
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -998,6 +1023,8 @@
   }
   .analytics-metric:has(> .overview-widget-material) {
     background: var(--analytics-solid);
+    border-color: var(--analytics-line);
+    box-shadow: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

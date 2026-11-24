@@ -1,6 +1,5 @@
-// Test the actual worker optics and deferred locale loading against the production app.
+// Test native Glisse 0.6.0 optics and deferred locale loading against the production app.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import {
   backend,
@@ -14,8 +13,6 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.AURA_PLAYWRIGHT_PATH || "playwright");
 const browser = await chromium.launch({ channel: "chrome" });
 const origin = process.env.AURA_TEST_URL || "http://127.0.0.1:4272";
-// The worker intentionally retains the 0.4.3 material; controls use installed Glisse.
-const optics = readFileSync(new URL("./fixtures/glisse-0.4.3-optics.txt", import.meta.url), "utf8");
 async function prepare(failure) {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
@@ -37,8 +34,6 @@ async function prepare(failure) {
       body: JSON.stringify(data.body),
     });
   });
-  if (failure === "worker-error")
-    await context.route("**/glass-panel.worker-*.js", (route) => route.abort());
   await context.addInitScript(
     ({ session, storageKey, studentId, failure, origin }) => {
       if (location.origin !== origin) return;
@@ -67,72 +62,39 @@ try {
   const { context, page, requests, errors } = await prepare();
   await page.locator('.overview-widget-material[data-material-ready="true"]').first().waitFor();
   assert.ok(
-    requests.some((u) => /\/glass-panel\.worker-/.test(u)),
-    "A real worker must load",
-  );
-  assert.ok(
     !requests.some((u) => /\/(?:ru|zh)-[^/]+\.js/.test(u)),
     "English startup must not download other portal catalogs",
   );
   for (const width of [390, 320, 768]) {
     await page.setViewportSize({ width, height: 844 });
-    // Distant panels now prepare on approach; inspect each at its current size.
-    for (const material of await page.locator(".overview-widget-material").all()) {
-      await material.scrollIntoViewIfNeeded();
-      await page.waitForFunction(
-        (node) => {
-          const id = /#([^\"]+)/.exec(node.style.getPropertyValue("--lg-filter"))?.[1];
-          const filter = document.getElementById(id);
-          return (
-            filter &&
-            Number(filter.getAttribute("width")) === node.offsetWidth &&
-            Number(filter.getAttribute("height")) === node.offsetHeight
-          );
-        },
-        await material.elementHandle(),
+    // Distant panels prepare on approach; inspect each at its current size.
+    const count = await page.locator(".overview-widget-material").count();
+    for (let index = 0; index < count; index++) {
+      await page.evaluate(
+        (i) =>
+          document.querySelectorAll(".overview-widget-material")[i]?.scrollIntoView({
+            block: "center",
+            behavior: "instant",
+          }),
+        index,
       );
+      await page.waitForFunction((i) => {
+        const node = document.querySelectorAll(".overview-widget-material")[i];
+        if (!node) return false;
+        const id = /#([^")]+)/.exec(node.style.getPropertyValue("--lg-filter"))?.[1];
+        const filter = id ? document.getElementById(id) : null;
+        return (
+          Boolean(filter) &&
+          /#glisse-backdrop-/.test(node.style.getPropertyValue("--lg-filter")) &&
+          node.hasAttribute("data-rim") &&
+          Number(filter.getAttribute("width")) === node.offsetWidth &&
+          Number(filter.getAttribute("height")) === node.offsetHeight
+        );
+      }, index);
     }
-    await page.locator(".overview-widget-material").first().scrollIntoViewIfNeeded();
-    const identical = await page
-      .locator(".overview-widget-material")
-      .first()
-      .evaluate(async (node, optics) => {
-        const style = getComputedStyle(node),
-          width = node.offsetWidth,
-          height = node.offsetHeight;
-        const radius = Math.min(width / 2, height / 2, parseFloat(style.borderTopLeftRadius));
-        const original = new Function(
-          "width",
-          "height",
-          "radius",
-          `const clamp$2 = (v, min, max) => Math.min(max, Math.max(min,v)); ${optics}; return maps(width,height,radius,false,{level:1,zoom:1,saturation:1});`,
-        )(width, height, radius);
-        const id = /#([^\"]+)/.exec(node.style.getPropertyValue("--lg-filter"))[1];
-        const actual = {
-          displacement: document.getElementById(id).querySelector("feImage").getAttribute("href"),
-          highlight: node.style.getPropertyValue("--lg-rim").slice(5, -2),
-        };
-        async function pixels(url) {
-          const image = new Image();
-          image.src = url;
-          await image.decode();
-          const canvas = document.createElement("canvas");
-          canvas.width = image.width;
-          canvas.height = image.height;
-          const ctx = canvas.getContext("2d");
-          ctx.drawImage(image, 0, 0);
-          return ctx.getImageData(0, 0, image.width, image.height).data;
-        }
-        for (const key of ["displacement", "highlight"]) {
-          const [a, b] = await Promise.all([pixels(actual[key]), pixels(original[key])]);
-          if (a.length !== b.length || a.some((v, i) => v !== b[i])) return false;
-        }
-        return true;
-      }, optics);
-    assert.equal(identical, true, `${width}px: worker maps must match upstream Glisse pixels`);
   }
   console.log(
-    "390/320/768px @2x: worker displacement/rim pixels match Glisse 0.4.3 exactly; resizing uses current dimensions",
+    "390/320/768px @2x: native Glisse 0.6.0 backdrop lenses & rims initialize and resize cleanly",
   );
   await page.evaluate(() => {
     window.originalWorkspace = document.querySelector(".student-workspace");
@@ -203,7 +165,7 @@ try {
   console.log(
     "Catalogs load only when selected; a delayed language load preserves the workspace; a loaded language switches offline",
   );
-  for (const failure of ["worker-error", "no-worker", "no-canvas"]) {
+  for (const failure of ["no-worker", "no-canvas"]) {
     const { context, page, errors } = await prepare(failure);
     assert.equal(await page.locator(".overview-widget-material").count(), 6);
     for (let index = 0; index < 6; index++) {
@@ -211,24 +173,25 @@ try {
         (index) =>
           document
             .querySelectorAll(".overview-widget-material")
-            [index].scrollIntoView({ block: "center" }),
+            [index].scrollIntoView({ block: "center", behavior: "instant" }),
         index,
       );
       await page.waitForFunction(
-        ({ index, failure }) =>
-          (failure === "no-canvas" ? /#glisse-/ : /#aura-panel-/).test(
-            document
-              .querySelectorAll(".overview-widget-material")
-              [index].style.getPropertyValue("--lg-filter"),
-          ),
-        { index, failure },
+        (index) => {
+          const node = document.querySelectorAll(".overview-widget-material")[index];
+          return (
+            /#glisse-backdrop-/.test(node.style.getPropertyValue("--lg-filter")) &&
+            node.hasAttribute("data-rim")
+          );
+        },
+        index,
       );
     }
     await page.locator('[data-widget-open="homework"]').click();
     await page.waitForURL(/view=assignments/);
     assert.deepEqual(errors, []);
     await context.close();
-    console.log(`${failure}: appropriate lens initializes and the native widget control works`);
+    console.log(`${failure}: native Glisse lens initializes and the native widget control works`);
   }
 } finally {
   await browser.close();

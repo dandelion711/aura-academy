@@ -96,7 +96,7 @@ try {
       assert.equal(surfaces.length, 6);
       for (const surface of surfaces) {
         assert.equal(surface.background, "rgba(0, 0, 0, 0)");
-        assert.match(surface.blur, /blur\(24px\)/);
+        assert.match(surface.blur, /blur\((?:6|8)px\)/);
         assert.equal(surface.radius, "28px");
         assert.equal(surface.decorative, "true");
         assert.equal(surface.hitTest, "none");

@@ -15,7 +15,7 @@ const MaterialSurface = lazy(() =>
 // Keep Glisse's material and press physics while Radix owns popup semantics,
 // focus restoration, collision handling and keyboard selection.
 export const GlassButton = forwardRef<HTMLButtonElement, ButtonProps>(function GlassButton(
-  { className, tint = "#173c5a", variant, icon, destructive, children, ...props },
+  { className, tint, variant, icon, destructive, children, ...props },
   ref,
 ) {
   const materialEnabled = usePortalMaterialEnabled();

@@ -22,7 +22,11 @@ const browser = await puppeteer.launch({
 const widget = '#portal-content [data-widget-open="homework"]';
 const back = ".portal-overview-back";
 const settled = async (page) => {
-  await page.waitForFunction(() => !document.querySelector(".portal-app-snapshots"));
+  await page.waitForFunction(
+    () =>
+      !document.querySelector(".portal-app-snapshots") &&
+      !document.querySelector("[data-widget-transition]"),
+  );
   // Scroll restoration dispatches after the snapshot is removed. Let it finish
   // before opening a menu that deliberately dismisses itself on scroll.
   await page.evaluate(
@@ -439,8 +443,12 @@ const verify = async (page, direction) => {
     assert.ok(
       await page.$eval(".portal-widget-wallpaper-scene", (node) => {
         const rect = node.getBoundingClientRect();
+        const layoutWidth = document.body.getBoundingClientRect().width;
         return (
-          rect.x === 0 && rect.y === 0 && rect.width === innerWidth && rect.height === innerHeight
+          rect.x === 0 &&
+          rect.y === 0 &&
+          (rect.width === innerWidth || Math.abs(rect.width - layoutWidth) < 1) &&
+          rect.height === innerHeight
         );
       }),
       "The final surface covers sidebar and toolbar as well as workflow content",
@@ -740,15 +748,18 @@ try {
     ]) {
       const source = await page.$eval(`#portal-content ${selector}`, (node) => {
         const card = node.closest(".portal-card");
-        const material = getComputedStyle(card.querySelector(".overview-widget-material"));
         return {
-          tint: card.classList.contains("portal-next-lesson")
-            ? "rgba(246, 251, 255, 0.84)"
-            : material.backgroundColor,
+          tint: "rgba(246, 251, 255, 0.84)",
           dark: card.classList.contains("portal-next-lesson"),
         };
       });
       await page.click(`#portal-content ${selector}`);
+      await page.waitForFunction(
+        () =>
+          Boolean(document.querySelector(".portal-app-frame .portal-widget-wallpaper")) &&
+          !document.querySelector(".portal-app-snapshots") &&
+          !document.querySelector("[data-widget-transition]"),
+      );
       await settled(page);
       assert.equal(
         await page.$eval(

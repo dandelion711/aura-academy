@@ -1,7 +1,7 @@
 import { useAuth } from "@/context/AuthProvider";
 import { useNotifications } from "@/context/NotificationProvider";
 import { useLocalGreeting } from "@/hooks/use-local-greeting";
-import { usePortalLocation } from "@/hooks/use-portal-location";
+import { usePortalLocation, type PortalNavigationOptions } from "@/hooks/use-portal-location";
 import { useStudentView } from "@/hooks/use-student-view";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { loadCourses } from "@/lib/course-platform/api";
@@ -427,14 +427,14 @@ export function StudentPortal() {
     },
     [],
   );
-  const navigate = (view: string) => {
+  const navigate = (view: string, options?: PortalNavigationOptions) => {
     const request = ++navigationRequest.current;
-    if (view === "overview") return setActive(view);
+    if (view === "overview") return setActive(view, options);
     // Keep the current screen intact until the detail code is ready, so the
     // widget's expansion animates the real destination rather than a placeholder.
     void loadStudentWorkflow().then(
       () => {
-        if (request === navigationRequest.current) setActive(view);
+        if (request === navigationRequest.current) setActive(view, options);
       },
       (caught) => {
         if (request === navigationRequest.current)

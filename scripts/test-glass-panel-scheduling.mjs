@@ -1,4 +1,4 @@
-// Production fixture: measure actual worker requests, then exercise scroll/resize.
+// Production fixture: verify offscreen deferral on startup, then exercise scroll/resize.
 import assert from "node:assert/strict";
 import puppeteer from "puppeteer";
 import {
@@ -11,7 +11,6 @@ import {
 } from "./glisse-browser-fixture.mjs";
 
 const origin = process.env.AURA_TEST_URL || "http://127.0.0.1:4172";
-const baseline = process.env.AURA_SCHEDULING_BASELINE === "1";
 const browser = await puppeteer.launch({
   executablePath:
     process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
@@ -51,12 +50,6 @@ try {
             localStorage.setItem("aura-portal-appearance", "glass");
             localStorage.setItem(`aura-install-invitation:${studentId}`, "never");
             if (withoutObserver) window.IntersectionObserver = undefined;
-            window.panelRequests = [];
-            const post = Worker.prototype.postMessage;
-            Worker.prototype.postMessage = function (message, ...rest) {
-              if (message.width && message.height) window.panelRequests.push(message);
-              return post.call(this, message, ...rest);
-            };
           },
           { origin, storageKey, session, studentId, withoutObserver },
         );
@@ -70,11 +63,6 @@ try {
         );
         await new Promise((resolve) => setTimeout(resolve, 1800));
         const initial = await page.evaluate(() => ({
-          requests: window.panelRequests.length,
-          pixels: window.panelRequests.reduce(
-            (sum, item) => sum + item.width * item.height * item.density ** 2,
-            0,
-          ),
           ready: [...document.querySelectorAll(".overview-widget-material")].filter(
             (node) => node.dataset.materialReady === "true",
           ).length,
@@ -82,11 +70,11 @@ try {
             .filter((node) => node.getBoundingClientRect().top > innerHeight + 150)
             .map((node) => node.dataset.materialReady),
         }));
-        if (!baseline && !withoutObserver && width < 500) {
+        if (!withoutObserver && width < 500) {
           if (width === 320) assert.ok(initial.distant.length > 0);
           assert.ok(
             initial.distant.every((value) => value === "false"),
-            "Distant panels must not rasterize at startup",
+            "Distant panels must not initialize Glisse lenses at startup",
           );
         }
         if (withoutObserver)
@@ -100,22 +88,27 @@ try {
             index,
           );
           await page.waitForFunction(
-            (index) =>
-              document.querySelectorAll(".overview-widget-material")[index].dataset
-                .materialReady === "true",
+            (index) => {
+              const node = document.querySelectorAll(".overview-widget-material")[index];
+              return (
+                node.dataset.materialReady === "true" &&
+                node.hasAttribute("data-rim") &&
+                /#glisse-backdrop-/.test(node.style.getPropertyValue("--lg-filter"))
+              );
+            },
             {},
             index,
           );
         }
         await page.setViewport({ width: width + 40, height: 844, deviceScaleFactor: 2 });
-        await new Promise((resolve) => setTimeout(resolve, 500));
+        await new Promise((resolve) => setTimeout(resolve, 700));
         await page.evaluate(() => window.scrollTo(0, 0));
         await page.waitForFunction(() => {
           const node = document.querySelector(".overview-widget-material");
-          const id = /#([^\"]+)/.exec(node.style.getPropertyValue("--lg-filter"))?.[1];
-          const filter = document.getElementById(id);
+          const id = /#([^")]+)/.exec(node.style.getPropertyValue("--lg-filter"))?.[1];
+          const filter = id ? document.getElementById(id) : null;
           return (
-            filter &&
+            Boolean(filter) &&
             Number(filter.getAttribute("width")) === node.offsetWidth &&
             Number(filter.getAttribute("height")) === node.offsetHeight
           );

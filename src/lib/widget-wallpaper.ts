@@ -23,25 +23,16 @@ export function captureWidgetWallpaper(
     ).matches
   )
     return null;
+  const shellStyle = getComputedStyle(shell);
   return {
     background: wallpaper.background,
     inset: `${wallpaper.top} ${wallpaper.right} ${wallpaper.bottom} ${wallpaper.left}`,
-    // Glisse's SVG lens is sized to the card and bends its rim. Its face
-    // uses 1.5 saturation; keep that color treatment without a card-sized URL
-    // filter that clips the full wallpaper or disappears when the card unmounts.
-    filter: material
-      ? (surface.backdropFilter || surface.getPropertyValue("-webkit-backdrop-filter")).replace(
-          /url\([^)]*\)/g,
-          "saturate(1.5)",
-        )
-      : `blur(${surface.getPropertyValue("--portal-workflow-blur").trim()}) saturate(1.5)`,
-    // Up next is a dark launcher, but its Attendance destination is light.
-    tint: card?.classList.contains("portal-next-lesson")
-      ? getComputedStyle(shell).getPropertyValue("--portal-workflow-tint").trim() ||
-        "rgba(246, 251, 255, 0.84)"
-      : material
-        ? surface.backgroundColor
-        : surface.getPropertyValue("--portal-workflow-tint").trim(),
+    // Overview widget cards use crisp, clear Glisse 0.6.0 glass, while
+    // expanded full-screen workflows keep the calm frosted reading backdrop.
+    filter: `blur(${shellStyle.getPropertyValue("--portal-workflow-blur").trim() || "24px"}) saturate(1.5)`,
+    tint:
+      shellStyle.getPropertyValue("--portal-workflow-tint").trim() ||
+      "rgba(246, 251, 255, 0.84)",
     dark: false,
   };
 }

@@ -1,8 +1,40 @@
+:root {
+  --lg-fill: #0a66d6;
+  --lg-on: #34c759;
+  --lg-destructive: #ff3b30;
+  --lg-foreground: #102538;
+  --lg-muted: rgb(32 56 78 / 68%);
+  --lg-glass: rgb(235 244 252 / 64%);
+  --lg-glass-active: rgb(216 232 248 / 82%);
+  --lg-edge: rgb(21 36 54 / 14%);
+  --lg-drop: rgb(11 38 72 / 14%);
+  --lg-selection: rgb(16 37 56 / 10%);
+  --lg-lens: rgb(16 37 56 / 4%);
+  --lg-lens-drop: rgb(11 38 72 / 14%);
+  --lg-segment-track: rgb(118 136 154 / 14%);
+  --lg-segment-thumb: #ffffff;
+  --lg-segment-label: #102538;
+  --lg-segment-lens: rgb(16 37 56 / 4%);
+  --lg-surface: rgb(248 252 255 / 64%);
+  --lg-surface-edge: rgb(21 36 54 / 12%);
+  --lg-shadow: rgb(11 38 72 / 22%);
+  --lg-highlight: rgb(10 102 214 / 12%);
+  --lg-separator: rgb(21 36 54 / 12%);
+  --lg-track: rgb(59 73 88 / 28%);
+  --lg-rail: rgb(21 36 54 / 12%);
+  --lg-ring: rgb(10 102 214 / 65%);
+  --lg-lens-shine: -1.5;
+  --lg-blur: 5px;
+  --lg-glass-bend: 1.35;
+  --lg-glass-dispersion: 0.5;
+  --lg-rim-shine: 0.38;
+}
+
 .aura-action-menu {
-  --lg-surface: rgb(247 252 255 / 72%);
-  --lg-surface-edge: rgb(255 255 255 / 85%);
-  --lg-highlight: rgb(212 231 244 / 80%);
-  --lg-shadow: rgb(23 60 90 / 24%);
+  --lg-surface: rgb(248 252 255 / 62%);
+  --lg-surface-edge: rgb(255 255 255 / 26%);
+  --lg-highlight: rgb(10 102 214 / 12%);
+  --lg-shadow: rgb(11 38 72 / 24%);
   position: relative;
   display: inline-flex;
   flex: none;
@@ -19,7 +51,7 @@
   width: 44px;
   padding: 0;
   border-radius: 999px;
-  color: #17324b;
+  color: #102538;
 }
 .aura-action-menu:is(.aura-menu-language, .aura-menu-account) {
   --aura-menu-trigger-padding: 12px;
@@ -43,7 +75,7 @@
 .aura-action-menu .lg-menu-glyph {
   box-sizing: border-box;
   padding-inline: var(--aura-menu-trigger-padding);
-  color: #17324b;
+  color: #102538;
 }
 .aura-menu-trigger-content {
   position: relative;
@@ -90,14 +122,22 @@
   background: transparent;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
+  box-shadow: none;
 }
 .aura-action-menu .aura-menu-material {
   --lg-glass: var(--lg-surface);
-  --lg-blur: 24px;
+  --lg-blur: 8px;
+  --lg-glass-bend: 1.4;
+  --lg-glass-dispersion: 0.5;
+  --lg-rim-shine: 0.46;
+  --lg-edge: rgb(16 37 56 / 10%);
   position: absolute;
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
+  box-shadow:
+    0 16px 42px -10px var(--lg-shadow),
+    0 2px 8px rgb(11 38 72 / 8%);
 }
 .aura-action-menu .lg-menu-item {
   flex: none;
@@ -142,7 +182,12 @@
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .aura-action-menu .aura-menu-material {
+    --lg-filter: none !important;
+    --lg-rim: none !important;
     background: #f2f7fb;
+    background-image: none;
+    border: 1px solid #64748b;
+    box-shadow: none;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
@@ -150,6 +195,7 @@
 @media (forced-colors: active) {
   .aura-action-menu .aura-menu-material {
     background: Canvas;
+    background-image: none;
     border: 1px solid ButtonText;
     box-shadow: none;
     backdrop-filter: none;
@@ -162,17 +208,19 @@
 
 /* One material behind each overview launcher; content and hit regions stay native. */
 .student-glass-workspace .student-overview-grid > .portal-overview-widget {
-  border: 1px solid rgb(255 255 255 / 64%);
+  border: 1px solid rgb(255 255 255 / 18%);
   border-radius: 28px;
   background: transparent;
-  box-shadow:
-    0 8px 28px -12px rgb(0 27 69 / 28%),
-    inset 0 1px 0 rgb(255 255 255 / 70%);
+  box-shadow: 0 10px 30px -12px rgb(0 27 69 / 30%);
 }
 
-.student-glass-workspace .overview-widget-material {
-  --lg-glass: var(--portal-workflow-tint);
-  --lg-blur: var(--portal-workflow-blur);
+.student-glass-workspace .overview-widget-material.aura-glass {
+  --lg-glass: rgb(248 252 255 / 62%);
+  --lg-blur: 8px;
+  --lg-glass-bend: 1.15;
+  --lg-glass-dispersion: 0.45;
+  --lg-rim-shine: 0.48;
+  --lg-edge: rgb(255 255 255 / 22%);
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -195,18 +243,26 @@
   border-color: var(--homework-edge);
 }
 
-.student-glass-workspace .portal-next-lesson .overview-widget-material {
-  --lg-glass: rgb(13 43 73 / 80%);
-  --lg-edge: rgb(211 238 255 / 55%);
+.student-glass-workspace .portal-next-lesson .overview-widget-material.aura-glass {
+  --lg-glass: rgb(10 30 56 / 58%);
+  --lg-blur: 6px;
+  --lg-glass-bend: 1.35;
+  --lg-glass-dispersion: 0.55;
+  --lg-rim-shine: 0.28;
+  --lg-edge: rgb(211 238 255 / 24%);
 }
 
 .student-glass-workspace .student-overview-grid > .portal-next-lesson {
-  border-color: rgb(207 234 255 / 52%);
+  border-color: rgb(207 234 255 / 24%);
+}
+
+.student-glass-workspace .portal-next-lesson .text-slate-300 {
+  color: rgb(236 246 255 / 88%);
 }
 
 .student-glass-workspace .portal-overview-widget .portal-tile-icon {
-  border: 1px solid rgb(255 255 255 / 80%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 90%);
+  border: 1px solid rgb(255 255 255 / 72%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 80%);
   border-radius: 14px;
 }
 
@@ -225,10 +281,8 @@
 @media (hover: hover) and (pointer: fine) {
   .student-glass-workspace .student-overview-grid > .portal-card-hover:hover {
     background: transparent;
-    border-color: rgb(255 255 255 / 92%);
-    box-shadow:
-      0 12px 30px -10px rgb(0 27 69 / 32%),
-      inset 0 1px 0 #fff;
+    border-color: rgb(255 255 255 / 40%);
+    box-shadow: 0 14px 34px -10px rgb(0 27 69 / 36%);
   }
 
   .student-glass-workspace .portal-overview-widget .portal-performance-row:hover {
@@ -278,15 +332,31 @@
 
 /* Explicit light tokens also reach popups portaled outside the workspace. */
 .aura-glass {
-  --lg-foreground: #17324b;
-  --lg-muted: #45556c;
-  --lg-glass: rgb(247 252 255 / 70%);
-  --lg-glass-active: rgb(222 237 247 / 90%);
-  --lg-edge: rgb(255 255 255 / 85%);
-  --lg-drop: rgb(23 60 90 / 10%);
-  --lg-ring: #2575a0;
-  --lg-blur: 18px;
+  --lg-fill: #0a66d6;
+  --lg-on: #34c759;
+  --lg-destructive: #ff3b30;
+  --lg-foreground: #102538;
+  --lg-muted: rgb(32 56 78 / 68%);
+  --lg-glass: rgb(235 244 252 / 64%);
+  --lg-glass-active: rgb(216 232 248 / 82%);
+  --lg-edge: rgb(21 36 54 / 14%);
+  --lg-drop: rgb(11 38 72 / 14%);
+  --lg-ring: rgb(10 102 214 / 65%);
+  --lg-blur: 5px;
+  --lg-glass-bend: 1.35;
+  --lg-glass-dispersion: 0.5;
+  --lg-rim-shine: 0.38;
   color: var(--lg-foreground);
+}
+
+.student-glass-workspace .aura-glass {
+  --lg-glass: rgb(248 252 255 / 48%);
+  --lg-glass-active: rgb(234 245 255 / 68%);
+  --lg-edge: rgb(255 255 255 / 18%);
+  --lg-blur: 4px;
+  --lg-glass-bend: 1.5;
+  --lg-glass-dispersion: 0.6;
+  --lg-rim-shine: 0.48;
 }
 
 .aura-glass-button.lg-button {
@@ -325,17 +395,19 @@
 }
 
 .aura-glass.aura-glass-menu {
-  --lg-glass: rgb(247 252 255 / 88%);
-  --lg-blur: 24px;
+  --lg-glass: rgb(248 252 255 / 66%);
+  --lg-blur: 8px;
+  --lg-glass-bend: 1.3;
+  --lg-glass-dispersion: 0.45;
+  --lg-rim-shine: 0.42;
+  --lg-edge: rgb(16 37 56 / 12%);
   background-color: var(--lg-glass);
   background-image: var(--lg-rim, none);
-  border: 1px solid rgb(255 255 255 / 85%);
+  border: 0;
   border-radius: 22px;
   padding: 7px;
-  color: #17324b;
-  box-shadow:
-    inset 0 1px 0 #fff,
-    0 16px 44px -12px rgb(23 60 90 / 25%);
+  color: #102538;
+  box-shadow: 0 16px 42px -10px rgb(11 38 72 / 24%);
 }
 
 .aura-glass-menu :is([role="menuitem"], [role="option"]) {
@@ -351,13 +423,13 @@
 }
 
 .aura-glass-menu :is([role="menuitem"], [role="option"])[data-highlighted] {
-  background: rgb(212 231 244 / 80%);
-  color: #17324b;
+  background: rgb(10 102 214 / 12%);
+  color: #102538;
   outline: none;
 }
 
 .aura-glass-menu [role="separator"] {
-  background: rgb(23 60 90 / 10%);
+  background: rgb(21 36 54 / 12%);
   margin: 6px 8px;
 }
 
@@ -395,17 +467,33 @@
   background: transparent;
 }
 
-.student-sidebar-glass.aura-glass {
-  --lg-glass: rgb(226 238 247 / 76%);
-  --lg-blur: 28px;
+.student-glass-workspace .student-sidebar-glass.aura-glass {
+  --lg-glass: rgb(242 249 255 / 54%);
+  --lg-blur: 10px;
+  --lg-glass-bend: 1.2;
+  --lg-glass-dispersion: 0.45;
+  --lg-rim-shine: 0.46;
+  --lg-edge: rgb(255 255 255 / 22%);
   position: absolute;
   inset: 0;
   z-index: -1;
   border-radius: inherit;
   pointer-events: none;
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 95%),
-    0 12px 36px -16px rgb(23 60 90 / 24%);
+  box-shadow: 0 16px 40px -14px rgb(7 38 82 / 26%);
+}
+
+.student-glass-workspace .portal-sidebar :is(.portal-nav-item, .portal-sidebar-tools a, .portal-sidebar-tools button, > p) {
+  color: #203b54;
+}
+
+.student-glass-workspace
+  .portal-sidebar
+  :is(.portal-nav-item[aria-current="page"], .portal-nav-item:hover, .portal-sidebar-tools a:hover, .portal-sidebar-tools button:hover) {
+  color: #102538;
+}
+
+.student-glass-workspace .portal-sidebar .portal-nav-item[aria-current="page"] svg {
+  color: #0a66d6;
 }
 
 .student-glass-navigation.portal-mobile-navigation.ui-popup-surface {
@@ -415,18 +503,23 @@
 }
 
 :is(.student-workspace, .student-glass-navigation) .portal-nav-indicator.aura-glass {
-  --lg-glass: rgb(255 255 255 / 74%);
+  --lg-glass: rgb(255 255 255 / 66%);
+  --lg-blur: 4px;
+  --lg-glass-bend: 1.1;
+  --lg-glass-dispersion: 0.35;
+  --lg-rim-shine: 0.42;
+  --lg-edge: rgb(255 255 255 / 28%);
   position: absolute;
   background-color: var(--lg-glass);
   background-image: var(--lg-rim, none);
-  border: 1px solid rgb(255 255 255 / 90%);
+  border: 0;
   border-radius: 16px;
-  box-shadow: 0 4px 14px rgb(23 60 90 / 8%);
+  box-shadow: 0 4px 14px rgb(11 38 72 / 10%);
 }
 
 .student-glass-workspace .portal-profile {
-  border-color: rgb(255 255 255 / 65%);
-  background: rgb(255 255 255 / 38%);
+  border-color: rgb(255 255 255 / 45%);
+  background: rgb(255 255 255 / 46%);
 }
 
 .student-classic-workspace .portal-overview-back.aura-glass-button {
@@ -467,12 +560,37 @@
   background-color: var(--lg-glass);
   background-image: var(--lg-rim, none);
   background-size: 100% 100%;
-  backdrop-filter: blur(var(--lg-blur)) var(--lg-filter, saturate(1.5));
-  -webkit-backdrop-filter: blur(var(--lg-blur)) var(--lg-filter, saturate(1.5));
+  backdrop-filter: blur(var(--lg-blur, 4px)) var(--lg-filter, saturate(1.5));
+  -webkit-backdrop-filter: blur(var(--lg-blur, 4px)) var(--lg-filter, saturate(1.5));
   box-shadow:
     inset 0 0 0 0.5px var(--lg-edge),
-    0 1px 3px var(--lg-drop);
+    0 2px 10px -2px var(--lg-drop),
+    0 1px 2px var(--lg-drop);
   pointer-events: none;
+}
+.aura-stable-button[data-rim] .aura-button-face {
+  box-shadow:
+    0 2px 10px -2px var(--lg-drop),
+    0 1px 2px var(--lg-drop);
+}
+.aura-button-face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    circle 220px at var(--lg-x, 50%) var(--lg-y, 50%),
+    rgb(255 255 255 / 0.24),
+    rgb(255 255 255 / 0.08) 50%,
+    transparent
+  );
+  opacity: 0;
+  transition: opacity 220ms ease-in-out;
+}
+.aura-stable-button[data-pressed] .aura-button-face::after {
+  opacity: 1;
+  transition-duration: 0s;
 }
 .aura-button-content {
   position: relative;
@@ -490,6 +608,7 @@
 }
 .aura-stable-button[data-variant="filled"] .aura-button-face {
   background-color: var(--lg-button-fill);
+  box-shadow: 0 4px 14px -3px rgb(10 102 214 / 38%);
 }
 .aura-stable-button:is(:active, [data-pressed]) .aura-button-face {
   background-color: var(--lg-glass-active);
@@ -575,6 +694,9 @@ html body:has(.student-glass-workspace) {
     scale: 1 !important;
     translate: none !important;
   }
+  .aura-button-face::after {
+    transition: none;
+  }
 }
 .student-glass-workspace .student-chrome {
   flex-shrink: 0;
@@ -620,10 +742,11 @@ html body:has(.student-glass-workspace) {
   pointer-events: none;
   transform-origin: left center;
 }
-.student-location-face > .student-location-material {
+.student-glass-workspace .student-location-face > .student-location-material.aura-glass {
   position: absolute;
   inset: 0;
   border-radius: inherit;
+  box-shadow: 0 8px 24px -8px rgb(7 42 92 / 22%);
   transition: background-color 200ms ease;
 }
 @media (hover: hover) and (pointer: fine) {
@@ -649,7 +772,7 @@ html body:has(.student-glass-workspace) {
   white-space: nowrap;
   font-size: 10px;
   font-weight: 600;
-  color: #455b6c;
+  color: #2c4a64;
   letter-spacing: 0.03em;
 }
 .student-location-current {
@@ -658,7 +781,7 @@ html body:has(.student-glass-workspace) {
   white-space: nowrap;
   font-size: 13px;
   font-weight: 650;
-  color: #17324b;
+  color: #102538;
 }
 .student-location-capsule:has(.student-location-back) {
   padding: 0;
@@ -692,9 +815,13 @@ html body:has(.student-glass-workspace) {
 }
 .student-location-capsule .student-location-back .aura-button-face {
   background: transparent;
+  background-image: none;
   box-shadow: none;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
+}
+.student-location-capsule .student-location-back .aura-button-face::after {
+  display: none;
 }
 .learning-workspace.student-glass-workspace .portal-page-heading {
   padding: 0;
@@ -844,14 +971,35 @@ body[data-scroll-locked]:has(.student-workspace) {
   }
 }
 
-@media (prefers-reduced-transparency: reduce) {
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .aura-glass {
     --lg-glass: #f2f7fb !important;
     --lg-filter: none !important;
+    --lg-rim: none !important;
   }
-  .aura-glass.lg-glass {
+  .aura-glass.lg-glass,
+  .aura-glass.aura-glass-menu,
+  .student-sidebar-glass.aura-glass,
+  .portal-nav-indicator.aura-glass,
+  .student-location-material.aura-glass {
+    background: #f2f7fb;
+    background-image: none;
+    border: 1px solid #64748b;
+    box-shadow: none;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
+  }
+  .aura-stable-button .aura-button-face {
+    background: #f2f7fb;
+    background-image: none;
+    border: 1px solid #64748b;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .aura-stable-button[data-variant="filled"] .aura-button-face {
+    background: var(--lg-fill);
+    border-color: var(--lg-fill);
   }
 }
 
