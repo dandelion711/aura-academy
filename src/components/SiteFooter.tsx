@@ -52,8 +52,8 @@ export function SiteFooter() {
                 </Link>
               </li>
               <li>
-                <a href="mailto:hello@globalonline.university" className="hover:text-accent">
-                  hello@globalonline.university
+                <a href="mailto:support@aura-academy.uk" className="hover:text-accent">
+                  support@aura-academy.uk
                 </a>
               </li>
             </ul>

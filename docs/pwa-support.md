@@ -246,7 +246,7 @@ A PWA does not solve network reachability problems to the website or backend.
 1. Generate credentials **once**, using a real school contact:
 
    ```sh
-   npm run pwa:keys -- mailto:hello@globalonline.university
+   npm run pwa:keys -- mailto:support@aura-academy.uk
    ```
 
    This creates ignored `.env.push.local` with mode 0600, refuses to overwrite it,
