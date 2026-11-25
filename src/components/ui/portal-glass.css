@@ -894,33 +894,17 @@ html body:has(.student-glass-workspace) {
 .student-glass-workspace .portal-page-heading::before {
   content: "";
   position: absolute;
-  inset: -26px -16px;
+  inset: -12px -16px;
   z-index: -1;
   pointer-events: none;
-  border-radius: 50%;
-  background: rgb(6 34 78 / 16%);
-  backdrop-filter: blur(20px) brightness(0.84) saturate(1.25);
-  -webkit-backdrop-filter: blur(20px) brightness(0.84) saturate(1.25);
-  -webkit-mask-image: radial-gradient(
-    ellipse closest-side at 50% 50%,
-    #000 0%,
-    #000 38%,
-    rgb(0 0 0 / 68%) 60%,
-    rgb(0 0 0 / 24%) 82%,
-    transparent 100%
-  );
-  mask-image: radial-gradient(
-    ellipse closest-side at 50% 50%,
-    #000 0%,
-    #000 38%,
-    rgb(0 0 0 / 68%) 60%,
-    rgb(0 0 0 / 24%) 82%,
-    transparent 100%
-  );
+  border-radius: 999px;
+  background: rgb(5 30 70 / 34%);
+  filter: blur(26px);
 }
 @media (min-width: 640px) {
   .student-glass-workspace .portal-page-heading::before {
-    inset: -36px -56px;
+    inset: -14px -28px;
+    filter: blur(32px);
   }
 }
 .student-glass-workspace .portal-page-heading h1 {
