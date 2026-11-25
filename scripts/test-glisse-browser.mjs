@@ -67,6 +67,16 @@ try {
         });
       assert.match(sidebarBlur, /blur\(6px\)/);
       assert.ok(!sidebarBlur.includes("url("), `expected lightweight blur, got ${sidebarBlur}`);
+      const restingSvgBackdrops = await page.evaluate(() =>
+        [
+          ...document.querySelectorAll(
+            ".student-glass-workspace .portal-nav-indicator, .student-glass-workspace .student-location-material, .student-glass-workspace .aura-action-menu .lg-menu > .lg-button",
+          ),
+        ]
+          .map((node) => getComputedStyle(node).backdropFilter || "")
+          .filter((value) => value.includes("url(")),
+      );
+      assert.deepEqual(restingSvgBackdrops, []);
       const language = page.getByRole("button", { name: "Language", exact: true });
       await language.click();
       await page.getByRole("menuitem", { name: "Русский" }).click();

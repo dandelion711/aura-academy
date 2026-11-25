@@ -241,6 +241,12 @@
   box-shadow: 0 10px 30px -12px rgb(0 27 69 / 30%);
 }
 
+/* Avoid per-frame box-shadow/border-color rasterization on hover; SurfaceGlow
+   and the arrow translate already provide composite-only hover motion. */
+.student-glass-workspace .student-overview-grid > .portal-card-hover {
+  transition: none;
+}
+
 .student-glass-workspace .overview-widget-material {
   position: absolute;
   inset: 0;
@@ -391,6 +397,18 @@
   --lg-glass-bend: 1.55;
   --lg-glass-dispersion: 0.6;
   --lg-rim-shine: 0.52;
+}
+
+/* Chrome/macOS Skia Graphite hits a Dawn GPU stall cliff once >=3 simultaneous
+   SVG backdrop-filter: url() lenses coexist with blurred overview/sidebar layers.
+   Keep Glisse's specular --lg-rim, press springs, and live SVG refraction on
+   opened menus (.aura-menu-material), while using lightweight CSS blur+saturate
+   on always-visible student chrome and resting buttons. */
+.student-glass-workspace .portal-nav-indicator.aura-glass,
+.student-glass-workspace .student-location-face > .student-location-material.aura-glass,
+.student-glass-workspace .aura-action-menu .lg-menu > .lg-button,
+.student-glass-workspace .aura-stable-button .aura-button-face {
+  --lg-filter: saturate(1.5) !important;
 }
 
 .aura-glass-button.lg-button {
@@ -1070,6 +1088,7 @@ body[data-scroll-locked]:has(.student-workspace) {
   .aura-glass.lg-glass,
   .aura-glass.aura-glass-menu,
   .student-glass-workspace .student-sidebar-glass,
+  .student-glass-workspace .aura-action-menu .lg-menu > .lg-button,
   .portal-nav-indicator.aura-glass,
   .student-location-material.aura-glass {
     background: #f2f7fb;
@@ -1358,6 +1377,7 @@ body[data-scroll-locked]:has(.student-workspace) {
   body:has(.student-workspace) .aura-glass.lg-glass,
   body:has(.student-workspace) .aura-glass.aura-glass-menu,
   .student-glass-workspace .student-sidebar-glass,
+  .student-glass-workspace .aura-action-menu .lg-menu > .lg-button,
   .student-workspace .portal-nav-indicator.aura-glass,
   .student-location-material.aura-glass,
   body:has(.student-workspace) .aura-action-menu .aura-menu-material,
