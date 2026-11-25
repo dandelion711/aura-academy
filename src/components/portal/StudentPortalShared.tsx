@@ -16,10 +16,10 @@ export function Header({
 }) {
   const heading = (
     <div data-motion-enter className="portal-page-heading mb-7">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.19em] text-sky-700">
+      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-sky-700">
         {eyebrow}
       </p>
-      <h1 className="mt-2 font-serif text-3xl font-light tracking-tight text-slate-900 sm:text-4xl">
+      <h1 className="mt-2 font-serif text-3xl font-normal tracking-tight text-slate-900 sm:text-4xl">
         {title}
       </h1>
       {body && <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">{body}</p>}

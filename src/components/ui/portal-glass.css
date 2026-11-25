@@ -879,22 +879,64 @@ html body:has(.student-glass-workspace) {
   display: none;
 }
 .learning-workspace.student-glass-workspace .portal-page-heading {
+  position: relative;
+  z-index: 0;
+  width: fit-content;
+  max-width: 100%;
   padding: 0;
   background: transparent !important;
   border: 0;
   box-shadow: none;
 }
+.student-glass-workspace .student-page-heading > .portal-page-heading {
+  flex: 0 1 auto;
+}
+.student-glass-workspace .portal-page-heading::before {
+  content: "";
+  position: absolute;
+  inset: -26px -16px;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 50%;
+  background: rgb(6 34 78 / 16%);
+  backdrop-filter: blur(20px) brightness(0.84) saturate(1.25);
+  -webkit-backdrop-filter: blur(20px) brightness(0.84) saturate(1.25);
+  -webkit-mask-image: radial-gradient(
+    ellipse closest-side at 50% 50%,
+    #000 0%,
+    #000 38%,
+    rgb(0 0 0 / 68%) 60%,
+    rgb(0 0 0 / 24%) 82%,
+    transparent 100%
+  );
+  mask-image: radial-gradient(
+    ellipse closest-side at 50% 50%,
+    #000 0%,
+    #000 38%,
+    rgb(0 0 0 / 68%) 60%,
+    rgb(0 0 0 / 24%) 82%,
+    transparent 100%
+  );
+}
+@media (min-width: 640px) {
+  .student-glass-workspace .portal-page-heading::before {
+    inset: -36px -56px;
+  }
+}
 .student-glass-workspace .portal-page-heading h1 {
   color: #fff;
-  text-shadow:
-    0 1px 9px rgb(0 25 64 / 65%),
-    0 0 18px rgb(0 25 64 / 40%);
+  text-shadow: 0 1px 6px rgb(4 28 66 / 38%);
 }
 .student-glass-workspace .portal-page-heading p {
-  color: #fff;
-  text-shadow:
-    0 1px 9px rgb(0 25 64 / 65%),
-    0 0 16px rgb(0 25 64 / 40%);
+  color: rgb(255 255 255 / 96%);
+  text-shadow: 0 1px 6px rgb(4 28 66 / 40%);
+}
+.student-glass-workspace .portal-page-heading h1 + p {
+  font-weight: 500;
+}
+.student-glass-workspace [data-portal-surface="widget"] .portal-page-heading::before,
+.student-glass-workspace [data-widget-wallpaper="dark"] .portal-page-heading::before {
+  display: none;
 }
 .student-glass-workspace [data-portal-surface="widget"] .portal-page-heading h1 {
   color: #132c42;
@@ -904,9 +946,12 @@ html body:has(.student-glass-workspace) {
   color: #3c5366;
   text-shadow: none;
 }
+.student-glass-workspace [data-portal-surface="widget"] .portal-page-heading h1 + p {
+  font-weight: 400;
+}
 .student-glass-workspace .student-heading-class > span {
   color: #fff;
-  text-shadow: 0 1px 9px rgb(0 25 64 / 65%);
+  text-shadow: 0 1px 6px rgb(4 28 66 / 38%);
 }
 .student-glass-workspace [data-portal-surface="widget"] .student-heading-class > span {
   color: #3c5366;
@@ -926,10 +971,16 @@ html body:has(.student-glass-workspace) {
   html body:has(.student-glass-workspace) {
     background-color: #f3f6fa;
   }
+  .student-glass-workspace .portal-page-heading::before {
+    display: none;
+  }
   .student-glass-workspace .portal-page-heading :is(h1, p),
   .student-glass-workspace .student-heading-class > span {
     color: #17324b;
     text-shadow: none;
+  }
+  .student-glass-workspace .portal-page-heading h1 + p {
+    font-weight: 400;
   }
 }
 .student-page-heading {
@@ -1073,6 +1124,9 @@ body[data-scroll-locked]:has(.student-workspace) {
   }
 }
 @media (forced-colors: active) {
+  .student-glass-workspace .portal-page-heading::before {
+    display: none;
+  }
   .student-glass-workspace [data-widget-wallpaper] .portal-page-heading :is(h1, p),
   .student-glass-workspace [data-widget-wallpaper] .student-heading-class > span {
     color: CanvasText;
@@ -1257,6 +1311,12 @@ body[data-scroll-locked]:has(.student-workspace) {
     .student-location-capsule:has(.student-location-back):hover .student-location-material {
       background-color: var(--lg-glass-active, rgb(36 58 86 / 88%));
     }
+  }
+  .student-glass-workspace .portal-page-heading h1 {
+    color: #eef4fb;
+  }
+  .student-glass-workspace .portal-page-heading p {
+    color: #d8e7f6;
   }
   .student-glass-workspace [data-portal-surface="widget"] .portal-page-heading h1 {
     color: #eef4fb;
