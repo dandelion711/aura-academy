@@ -236,7 +236,7 @@ export function StaffOverview({
             {
               classRecord,
               count: exceptions.length,
-              meta: `${count("records", exceptions.length)} · ${tr("Not completed or below expectations")}`,
+              meta: `${count("records", exceptions.length)} · ${tr("Not completed or needs work")}`,
             },
           ]
         : [];
@@ -280,16 +280,11 @@ export function StaffOverview({
       <PageHeader
         eyebrow={tr("{value0} workspace", { value0: role === "admin" ? "School" : "Teaching" })}
         title={tr(greeting, { value0: user?.name.split(" ")[0] })}
-        body={
-          role === "admin"
-            ? tr("A clear view of Aura’s people, classes, and daily operations.")
-            : tr("Your classes are in good shape. Here’s what needs your attention today.")
-        }
       />
-      <Panel status={status} label="Your classes" className="mb-5">
+      <Panel status={status} label="Your cohorts" className="mb-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-semibold text-slate-800">{tr("Your classes")}</p>
+            <p className="text-sm font-semibold text-slate-800">{tr("Your cohorts")}</p>
             <p className="mt-1 text-xs text-slate-400">{tr("Nearest scheduled lessons first")}</p>
           </div>
           <Button
@@ -301,7 +296,7 @@ export function StaffOverview({
             {role === "admin" ? (
               <>
                 <Plus className="mr-1 h-4 w-4" />
-                {tr("Manage classes")}
+                {tr("Manage cohorts")}
               </>
             ) : (
               <>
@@ -344,7 +339,7 @@ export function StaffOverview({
               onClick={() => setVisibleClassCount((value) => Math.min(value + 4, classes.length))}
               className="rounded-full bg-white/70"
             >
-              {tr("Load more ·")} {relevantClasses.length - visibleClassCount} {tr("remaining")}
+              {tr("Show {count} more", { count: relevantClasses.length - visibleClassCount })}
             </Button>
           </div>
         )}
@@ -399,7 +394,7 @@ export function StaffOverview({
               ))
             ) : (
               <div className="rounded-2xl bg-white/10 p-4 text-sm text-slate-300">
-                {tr("No classes are scheduled today. Use the time for planning or grading.")}
+                {tr("No lessons scheduled today.")}
               </div>
             )}
           </div>
@@ -472,8 +467,9 @@ export function StaffOverview({
                             }
                             className="w-full rounded-xl px-3 py-2 text-center text-[10px] font-semibold text-sky-700 transition hover:bg-white/60"
                           >
-                            {tr("Load more ·")}{" "}
-                            {item.rows.length - (attentionVisible[item.id] ?? 3)}
+                            {tr("Show {count} more", {
+                              count: item.rows.length - (attentionVisible[item.id] ?? 3),
+                            })}
                           </button>
                         )}
                       </div>
@@ -492,7 +488,9 @@ export function StaffOverview({
             ) : !homeworkReady ? null : (
               <div className="mt-4 flex items-center gap-3 rounded-2xl bg-emerald-50/80 p-4 text-emerald-700">
                 <CheckCircle2 className="h-5 w-5" />
-                <span className="font-sans text-sm font-medium">{tr("Everything is done")}</span>
+                <span className="font-sans text-sm font-medium">
+                  {tr("Nothing needs attention")}
+                </span>
               </div>
             )}
             {homeworkLoading && (
@@ -505,7 +503,7 @@ export function StaffOverview({
               <div role="status" className="mt-4 text-sm text-slate-600">
                 <p>{tr("Could not check homework.")}</p>
                 <Button variant="ghost" size="sm" className="mt-2" onClick={onRetryHomework}>
-                  {tr("Retry homework")}
+                  {tr("Try again")}
                 </Button>
               </div>
             )}
@@ -579,7 +577,7 @@ export function StaffOverview({
               </p>
               <p className="mt-1 text-xs text-slate-400">
                 {role === "admin"
-                  ? tr("Lesson earnings, adjustments, and recorded payouts.")
+                  ? tr("Lesson earnings, adjustments, and recorded payouts")
                   : courseSnapshot
                     ? tr("View earnings, adjustments, and recorded payouts")
                     : tr("{value0} awaiting payout", { value0: pendingPayment || "—" })}

@@ -19,7 +19,6 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -105,9 +104,7 @@ export function AnnouncementsWorkspace({
             {tr("Announcements")}
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-            {tr(
-              "Student updates and internal staff notices stay in separate channels, so each audience sees only what is relevant.",
-            )}
+            {tr("Student and staff channels are separate.")}
           </p>
         </div>
         <Dialog open={composerOpen} onOpenChange={setComposerOpen}>
@@ -121,11 +118,6 @@ export function AnnouncementsWorkspace({
               <DialogTitle className="font-serif text-2xl font-normal">
                 {tr("Create announcement")}
               </DialogTitle>
-              <DialogDescription>
-                {role === "teacher"
-                  ? tr("Publish an update for your students.")
-                  : tr("Publish to students or the staff team.")}
-              </DialogDescription>
             </DialogHeader>
             <form onSubmit={submit} className="mt-3 space-y-4">
               <div className="space-y-2">
@@ -197,7 +189,6 @@ export function AnnouncementsWorkspace({
 
       <PaginatedDataSection
         title={tr("Announcement feed")}
-        description={tr("Student and staff channels")}
         total={visible.length}
         initialCount={4}
         emptyLabel="No announcements in this channel yet"
@@ -208,9 +199,9 @@ export function AnnouncementsWorkspace({
                 type="button"
                 key={value}
                 onClick={() => setFilter(value)}
-                className={`flex-1 rounded-lg px-3 py-2 text-[10px] font-semibold capitalize sm:flex-none ${filter === value ? "bg-white text-slate-800 shadow-sm" : "text-slate-500"}`}
+                className={`flex-1 rounded-lg px-3 py-2 text-[10px] font-semibold sm:flex-none ${filter === value ? "bg-white text-slate-800 shadow-sm" : "text-slate-500"}`}
               >
-                {value}
+                {tr(value === "all" ? "All" : value === "students" ? "Students" : "Staff")}
               </button>
             ))}
           </div>
@@ -238,7 +229,7 @@ export function AnnouncementsWorkspace({
                     <span
                       className={`rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase ${post.audience === "students" ? "bg-orange-100 text-orange-700" : "bg-sky-100 text-sky-700"}`}
                     >
-                      {post.audience}
+                      {tr(post.audience === "students" ? "Students" : "Staff")}
                     </span>
                   </div>
                   <p className="mt-2 text-sm leading-6 text-slate-500">{post.body}</p>

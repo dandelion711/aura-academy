@@ -32,14 +32,14 @@ export const shellMessages = {
     zh: "学习中心已打开",
   },
   "Try again": { en: "Try again", ru: "Попробовать снова", zh: "重试" },
-  "Sign in another way": {
-    en: "Sign in another way",
-    ru: "Войти другим способом",
-    zh: "使用其他方式登录",
+  "Back to sign in": {
+    en: "Back to sign in",
+    ru: "Назад ко входу",
+    zh: "返回登录",
   },
-  "Could not load your account. Try again or sign in another way.": {
-    en: "Could not load your account. Try again or sign in another way.",
-    ru: "Не удалось загрузить учётную запись. Попробуйте ещё раз или войдите другим способом.",
-    zh: "账号加载失败，请重试或使用其他方式登录。",
+  "Could not load your account. Try again or sign in again.": {
+    en: "Could not load your account. Try again or sign in again.",
+    ru: "Не удалось загрузить аккаунт. Попробуйте ещё раз или войдите снова.",
+    zh: "无法加载您的账号，请重试或重新登录。",
   },
 } as const;

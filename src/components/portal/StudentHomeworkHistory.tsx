@@ -27,7 +27,7 @@ export function StudentHomeworkHistory({
   const mix: StatusMixItem[] = [
     { status: "completed", label: tr("Completed"), color: "#52a982", count: 0 },
     { status: "incomplete", label: tr("Not completed"), color: "#ef4444", count: 0 },
-    { status: "poor", label: tr("Completed poorly"), color: "#f59e0b", count: 0 },
+    { status: "poor", label: tr("Needs work"), color: "#f59e0b", count: 0 },
   ];
   for (const record of summaryRecords) {
     if (Date.parse(record.startsAt) > now || record.status === "not_assigned") continue;
@@ -44,14 +44,11 @@ export function StudentHomeworkHistory({
       <Header
         eyebrow={tr("Learning habits")}
         title={tr("Homework history")}
-        body={tr("Nothing to upload or hunt for. This is your lesson-by-lesson completion record.")}
+        body={tr("Your homework status for each lesson — nothing to upload here.")}
       />
       <div className="mb-5 grid gap-5 lg:grid-cols-[1.2fr_.8fr]">
         <Panel>
-          <p className="mb-1 text-sm font-semibold">{tr("Homework calendar")}</p>
-          <p className="mb-5 text-xs text-slate-400">
-            {tr("Select a lesson day to review homework across every subject.")}
-          </p>
+          <p className="mb-5 text-sm font-semibold">{tr("Homework calendar")}</p>
           <AttendanceCalendar
             mode="homework"
             selectedDate={selectedDate}
@@ -138,14 +135,11 @@ export function StudentHomeworkHistory({
             </>
           ) : (
             <>
-              <p className="text-sm font-semibold">{tr("Homework mix")}</p>
-              <p className="mt-1 text-xs text-slate-400">
-                {tr("Homework states across past lessons with homework.")}
-              </p>
+              <p className="text-sm font-semibold">{tr("Homework breakdown")}</p>
               <StatusMixChart
                 items={mix}
                 totalLabel={tr("Lessons")}
-                ariaLabel={tr("Homework mix: {value0}", {
+                ariaLabel={tr("Homework breakdown: {value0}", {
                   value0: mix.map((item) => `${item.count} ${item.label}`).join(", "),
                 })}
                 emptyMessage={tr("No past lessons with homework yet")}
@@ -156,7 +150,6 @@ export function StudentHomeworkHistory({
       </div>
       <ExpandableDataSection
         title={tr("Recent lessons")}
-        description={tr("Homework completion history")}
         icon={BookOpenCheck}
         defaultOpen
         total={visible.length}

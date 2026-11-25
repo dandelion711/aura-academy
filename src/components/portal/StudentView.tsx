@@ -62,13 +62,13 @@ export function StudentView({
       return;
     }
     if (!snapshot) {
-      setError("Could not load this section. Try again.");
+      setError("Could not load student view. Try again.");
       return;
     }
     void Promise.all([loadStudentData(student.id, true, true), loadCourses("history")])
       .then(([result, history]) => {
         if (alive && result) setData(studentViewData(result, history, student.id));
-        else if (alive) setError("Could not load this section. Try again.");
+        else if (alive) setError("Could not load student view. Try again.");
       })
       .catch((failure) => {
         if (alive) setError(portalRequestError(failure, "Student portal").message);
@@ -98,7 +98,7 @@ export function StudentView({
                   {tr(
                     billingVisible
                       ? "Read-only preview. You are still signed in to your staff account."
-                      : "Read-only preview of your shared cohorts. Billing follows your teacher permissions.",
+                      : "Read-only preview of your cohorts with this student. Only teacher-level billing info is shown.",
                   )}
                 </p>
               </div>
@@ -141,7 +141,7 @@ export function StudentView({
                 {report ? (
                   <ReportContent report={report} />
                 ) : (
-                  <p>{tr("No published reports yet.")}</p>
+                  <p>{tr("This report isn’t available.")}</p>
                 )}
               </>
             ) : (

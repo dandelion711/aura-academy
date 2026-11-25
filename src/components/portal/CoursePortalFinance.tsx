@@ -28,6 +28,27 @@ const time = (intlLocale: string, value: string, timezone: string) =>
     timeZoneName: "short",
   });
 
+const eventKindLabels: Record<string, string> = {
+  receipt: "Payment",
+  refund: "Refund",
+  transfer: "Transfer",
+  reversal: "Reversal",
+  opening: "Opening balance",
+};
+
+const eventStatusLabels: Record<string, string> = {
+  settled: "Completed",
+  pending: "Pending",
+  void: "Cancelled",
+};
+
+const sessionStatusLabels: Record<string, string> = {
+  planned: "Scheduled",
+  delivered: "Completed",
+  cancelled: "Cancelled",
+  awaiting_confirmation: "Awaiting confirmation",
+};
+
 function unspentAccountFunds(snapshot: CoursePortalSnapshot, account: BillingAccount) {
   if (Number.isFinite(account.sharedAccountFunds)) return account.sharedAccountFunds!;
   if (Number.isFinite(account.accountFunds)) return account.accountFunds;
@@ -73,9 +94,6 @@ function TuitionCoverageCalendar({
         </span>
         <div>
           <h2 className="text-sm font-semibold text-slate-800">{tr("Tuition coverage")}</h2>
-          <p className="mt-1 text-xs text-slate-400">
-            {tr("Select a lesson date to see how its tuition is covered.")}
-          </p>
         </div>
       </div>
       {records.length ? (
@@ -125,7 +143,8 @@ function TuitionCoverageCalendar({
                       </div>
                       <p className="mt-3 text-xs text-slate-500">
                         {money(record.coverage.paid, account.currency, intlLocale)} {tr("of")}{" "}
-                        {money(record.coverage.amount, account.currency, intlLocale)} {tr("funded")}
+                        {money(record.coverage.amount, account.currency, intlLocale)}{" "}
+                        {tr("covered")}
                       </p>
                     </div>
                   ))}
@@ -147,7 +166,7 @@ function TuitionCoverageCalendar({
           </div>
         </div>
       ) : (
-        <p className="py-6 text-center text-sm text-slate-400">{tr("No tuition purchases yet.")}</p>
+        <p className="py-6 text-center text-sm text-slate-400">{tr("No lessons billed yet.")}</p>
       )}
     </section>
   );
@@ -202,7 +221,7 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
         </label>
       </div>
       {!accounts.length && (
-        <div className={card}>{tr("Billing terms have not been configured for this class.")}</div>
+        <div className={card}>{tr("Tuition isn’t set up for this class yet.")}</div>
       )}
       {accounts.map((account) => {
         const records = tuitionCoverageRecords(snapshot, account, displayZone);
@@ -263,17 +282,17 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
                 <p className="mt-3 text-sm text-slate-300">
                   {snapshot.unpricedCourseIds?.includes(courseId ?? "") ||
                   account.status === "not_set"
-                    ? tr("Some tuition is not priced yet.")
+                    ? tr("Prices aren’t set for all lessons yet.")
                     : lastCoveredLesson
-                      ? tr("{value0}{value1} is the last fully funded lesson.", {
+                      ? tr("{value0}{value1} is the last fully covered lesson.", {
                           value0: lastCoveredLesson.subject,
                           value1: lastCoveredLesson.startsAt
                             ? ` · ${time(intlLocale, lastCoveredLesson.startsAt, displayZone)}`
                             : "",
                         })
                       : coveredThrough
-                        ? tr("Tuition is fully funded through this date.")
-                        : tr("No lessons have been fully funded yet.")}
+                        ? tr("Tuition is fully covered through this date.")
+                        : tr("No lessons have been fully covered yet.")}
                 </p>
               </div>
               <div className={card}>
@@ -282,9 +301,7 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
                   {money(funds, account.currency, intlLocale)}
                 </p>
                 <p className="mt-5 text-xs text-slate-500">
-                  {tr(
-                    "Shared funds across all courses in this currency, including prepaid tuition.",
-                  )}
+                  {tr("Shared across all your courses in this currency.")}
                 </p>
               </div>
             </div>
@@ -314,8 +331,9 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
                   className="flex flex-wrap justify-between gap-3 border-b border-slate-100 py-4 last:border-0"
                 >
                   <div>
-                    <p className="text-sm capitalize">
-                      {tr(event.kind)} · {tr(event.status)}
+                    <p className="text-sm">
+                      {tr(eventKindLabels[event.kind] ?? event.kind)} ·{" "}
+                      {tr(eventStatusLabels[event.status] ?? event.status)}
                     </p>
                     <p className="mt-1 text-xs text-slate-500">{date(intlLocale, event.date)}</p>
                   </div>
@@ -364,9 +382,6 @@ export function CourseEarnings({
           {role === "admin" ? tr("School") : tr("Your teaching")}
         </p>
         <h1 className="mt-2 font-serif text-3xl sm:text-4xl">{tr("Payments & earnings")}</h1>
-        <p className="mt-2 text-sm text-slate-500">
-          {tr("Lesson earnings, adjustments, and recorded payouts.")}
-        </p>
       </div>
       <label className="mb-5 block max-w-sm text-sm">
         {tr("Cohort")}
@@ -414,9 +429,7 @@ export function CourseEarnings({
       </div>
       <ExpandableDataSection
         title={tr("Lesson earnings")}
-        description={tr(
-          "Amounts include adjustments. Scheduled amounts are estimates until committed.",
-        )}
+        description={tr("Includes adjustments. Upcoming lessons are estimates until completed.")}
         total={earnings.length}
         initialCount={10}
         renderContent={(count) => (
@@ -453,7 +466,9 @@ export function CourseEarnings({
                           })
                         : ""}{" "}
                       · {lesson?.actualMinutes ?? lesson?.minutes} {tr("min ·")}{" "}
-                      {tr(lesson?.status)}
+                      {lesson?.status
+                        ? tr(sessionStatusLabels[lesson.status] ?? lesson.status)
+                        : ""}
                     </p>
                   </div>
                   <div className="text-right">

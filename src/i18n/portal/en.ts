@@ -45,7 +45,7 @@ const messages = {
   "Allow cookies to keep your sign-in when installing Aura.":
     "Allow cookies to keep your sign-in when installing Aura.",
   "Your sign-in could not be restored. Reconnect and try again.":
-    "Your sign-in could not be restored. Reconnect and try again.",
+    "Could not restore your session. Check your connection and try again.",
   "Assigned to teach": "Assigned to teach",
   "Review the payment details before saving. The receipt will update the student’s payment credit.":
     "Review the payment details before saving. The receipt will update the student’s payment credit.",
@@ -685,7 +685,7 @@ const messages = {
   "Confirm password": "Confirm password",
   "Confirm your current password, then choose a new one with at least 8 characters.":
     "Confirm your current password, then choose a new one with at least 8 characters.",
-  "Contact student support": "Contact student support",
+  "Contact student support": "Contact support",
   "Contact the requester and share authorized papers through your approved delivery channel. Changing status does not send an email or grant access to files.":
     "Contact the requester and share authorized papers through your approved delivery channel. Changing status does not send an email or grant access to files.",
   "Could not {value0} account": "Could not {value0} account",
@@ -694,7 +694,7 @@ const messages = {
   "Could not cancel lesson": "Could not cancel lesson",
   "Could not delete account": "Could not delete account",
   "Could not download the certificate. Please try again.":
-    "Could not download the certificate. Please try again.",
+    "Could not download the certificate. Try again.",
   "Could not load billing details": "Could not load billing details",
   "Could not load certificate records:": "Could not load certificate records. Try again.",
   "Could not load inbox": "Could not load inbox",
@@ -816,7 +816,7 @@ const messages = {
   "Email address": "Email address",
   "Email address is required.": "Email address is required.",
   "Email change requested": "Email change requested",
-  "Email not confirmed": "Email not confirmed",
+  "Email not confirmed": "Confirm your email before signing in.",
   "End lessons from this date": "End lessons from this date",
   "Ending date": "Ending date",
   "Ending date (included)": "Ending date (included)",
@@ -929,7 +929,7 @@ const messages = {
   "Input timezone": "Input timezone",
   "Internal review / delivery notes": "Internal review / delivery notes",
   "Interval: {value0}": "Interval: {value0}",
-  "Invalid login credentials": "Invalid login credentials",
+  "Invalid login credentials": "Wrong email or password.",
   Invited: "Invited",
   "Issue a certificate": "Issue a certificate",
   "Issue certificate": "Issue certificate",
@@ -946,7 +946,7 @@ const messages = {
   "Keep this reference:": "Keep this reference:",
   Language: "Language",
   "Language proficiency": "Language proficiency",
-  "Language search failed.": "Language search failed.",
+  "Language search failed.": "Could not search languages. Try again.",
   "Last success:": "Last success:",
   late: "late",
   Late: "Late",
@@ -976,7 +976,7 @@ const messages = {
     "lessons. It will apply automatically when an eligible",
   Level: "Level",
   "Live login is not configured yet. Use the preview options below.":
-    "Live login is not configured yet. Use the preview options below.",
+    "Sign-in is not set up yet. Use preview mode below.",
   "Live sign-in will be available after a Supabase project is connected.":
     "Sign-in is not available yet. You can explore the preview portal.",
   "Load more ·": "Load more ·",
@@ -1499,7 +1499,7 @@ const messages = {
   "The ending date must be on or after the beginning date":
     "The ending date must be on or after the beginning date",
   "The page was closed before saving": "The page was closed before saving",
-  "The request could not be completed": "The request could not be completed",
+  "The request could not be completed": "Could not complete this action. Try again.",
   "The whole school, clearly in view": "The whole school, clearly in view",
   "These payments are waiting for your administrator to assign a class:":
     "These payments are waiting for your administrator to assign a class:",
@@ -1546,9 +1546,9 @@ const messages = {
     "Tuition is still being configured for some lessons. The displayed balance covers only lessons with an agreed or configured price.",
   "Tuition payment": "Tuition payment",
   Type: "Type",
-  "Unable to save": "Unable to save",
+  "Unable to save": "Could not save. Try again.",
   "Unable to save.": "Could not save. Try again.",
-  "Unable to sign in.": "Unable to sign in.",
+  "Unable to sign in.": "Could not sign in. Check your connection and try again.",
   "Unallocated credit": "Unallocated credit",
   Unassigned: "Unassigned",
   "Unavailable in preview": "Unavailable in preview",
@@ -1613,12 +1613,12 @@ const messages = {
   "Your account": "Your account",
   "Your account is inactive. Contact an administrator for access.":
     "Your account is inactive. Contact an administrator for access.",
-  "Your account profile could not be loaded.": "Your account profile could not be loaded.",
-  "Your account session is unavailable.": "Your account session is unavailable.",
+  "Your account profile could not be loaded.": "Could not load your account. Try again.",
+  "Your account session is unavailable.": "Your session ended. Sign in again.",
   "Your classes": "Your classes",
   "Your classes are in good shape. Here’s what needs your attention today.":
     "Review your classes and tasks that need attention.",
-  "Your classroom, thoughtfully organized": "Your classroom, thoughtfully organized",
+  "Your classroom, thoughtfully organized": "Your classroom, organized",
   "Your compensation": "Your compensation",
   "Your current password is incorrect.": "Your current password is incorrect.",
   "Your draft ·": "Your draft ·",
@@ -1681,12 +1681,12 @@ const messages = {
   "Save any unfinished work before opening this notification.":
     "Save any unfinished work before opening this notification.",
   "Installation could not be started. Please try again.":
-    "Installation could not be started. Please try again.",
+    "Could not start installation. Try again.",
   "Push is not configured correctly.": "Push is not configured correctly.",
   "Notifications could not be enabled. Please try again.":
-    "Notifications could not be enabled. Please try again.",
+    "Could not enable notifications. Try again.",
   "Notifications could not be disabled. Please try again.":
-    "Notifications could not be disabled. Please try again.",
+    "Could not disable notifications. Try again.",
   "Sign in to enable notifications.": "Sign in to enable notifications.",
   Settings: "Settings",
   "Choose what you’d like to manage.": "Choose what you’d like to manage.",
@@ -1754,5 +1754,205 @@ const messages = {
   "Open performance & certificates": "Open performance & certificates",
   chargeback: "chargeback",
   opening: "opening balance",
+  "Back to sign in": "Back to sign in",
+  "Use the email and password from Aura Academy.": "Use the email and password from Aura Academy.",
+  "Try the portal with sample data. Real records won’t change.":
+    "Try the portal with sample data. Real records won’t change.",
+  "Manage your cohorts, students, attendance, and learning materials from one calm workspace.":
+    "Manage your cohorts, students, attendance, and learning materials in one place.",
+  "Preview portal options": "Preview portal options",
+  "Check your schedule, homework, and progress in one place.":
+    "Check your schedule, homework, and progress in one place.",
+  "Support teachers, organize cohorts, and keep student operations running smoothly.":
+    "Support teachers, organize cohorts, and keep student operations running smoothly.",
+  "{amount} credit remaining. It will automatically cover future {currency} lessons.":
+    "{amount} credit remaining. It will automatically cover future {currency} lessons.",
+  "{submitted}/{total} subjects submitted": "{submitted}/{total} subjects submitted",
+  "{value0} · {value1} not completed": "{value0} · {value1} not completed",
+  "{value0}’s login and student records were permanently deleted.":
+    "{value0}’s login and student records were permanently deleted.",
+  "{value0}{value1} is the last fully covered lesson.":
+    "{value0}{value1} is the last fully covered lesson.",
+  "A cohort report publishes once all required subjects are submitted.":
+    "A cohort report publishes once all required subjects are submitted.",
+  "Active students missing paid-through dates: {value0}":
+    "Active students missing paid-through dates: {value0}",
+  "Add a subject to assign teachers and schedule weekly lessons.":
+    "Add a subject to assign teachers and schedule weekly lessons.",
+  "Add cohort dates and weekly lessons to see the attendance schedule.":
+    "Add cohort dates and weekly lessons to see the attendance schedule.",
+  "After creating the account, add the {value0} inside each cohort.":
+    "After creating the account, add the {value0} inside each cohort.",
+  "After creating the account, copy the login details and sign-in link to share privately.":
+    "After creating the account, copy the login details and sign-in link to share privately.",
+  "Amount ({currency})": "Amount ({currency})",
+  "Amounts stay the same numerically — only the currency changes.":
+    "Amounts stay the same numerically — only the currency changes.",
+  "Assign a teacher to {subject}. Cohort payment rates are managed in Payments & billing.":
+    "Assign a teacher to {subject}. Cohort payment rates are managed in Payments & billing.",
+  "Attendance breakdown": "Attendance breakdown",
+  "Attendance breakdown: {value0}": "Attendance breakdown: {value0}",
+  "Attendance isn’t scored for your classes.": "Attendance isn’t scored for your classes.",
+  "Back to attendance breakdown": "Back to attendance breakdown",
+  "Choose a cohort": "Choose a cohort",
+  "Choose an end date on or after the start date": "Choose an end date on or after the start date",
+  "Cohort and subject assignments are managed inside each cohort.":
+    "Cohort and subject assignments are managed inside each cohort.",
+  "Cohort created in preview mode": "Cohort created in preview mode",
+  "Cohort membership is managed inside each cohort.":
+    "Cohort membership is managed inside each cohort.",
+  "Cohort workspace": "Cohort workspace",
+  "Copy and send each new student their login details now — passwords are only shown during this session.":
+    "Copy and send each new student their login details now — passwords are only shown during this session.",
+  "Could not save changes": "Could not save changes",
+  "Current balance includes prepaid tuition across all cohorts in the same currency. Amounts cover priced tuition only.":
+    "Current balance includes prepaid tuition across all cohorts in the same currency. Amounts cover priced tuition only.",
+  "Dates are inclusive. Changing them updates upcoming lessons and keeps past lesson history.":
+    "Dates are inclusive. Changing them updates upcoming lessons and keeps past lesson history.",
+  "Disable calendar subscription": "Disable calendar subscription",
+  "Disable calendar subscription?": "Disable calendar subscription?",
+  "Discard saved setup?": "Discard saved setup?",
+  "Discard setup": "Discard setup",
+  "Draft cohort": "Draft cohort",
+  "Draft cohort created": "Draft cohort created",
+  "Due now and unpaid amounts are for this cohort. Current balance includes prepaid tuition across all cohorts in the same currency (priced tuition only).":
+    "Due now and unpaid amounts are for this cohort. Current balance includes prepaid tuition across all cohorts in the same currency (priced tuition only).",
+  "Earnings by cohort": "Earnings by cohort",
+  "Edit lesson pricing for {student} in {cohort}. Other cohorts keep their own rates.":
+    "Edit lesson pricing for {student} in {cohort}. Other cohorts keep their own rates.",
+  "Edit required subjects": "Edit required subjects",
+  "End date": "End date",
+  "End date not set": "End date not set",
+  "Enter an amount greater than 0 (up to 2 decimal places).":
+    "Enter an amount greater than 0 (up to 2 decimal places).",
+  "Evaluate your teacher to see your result": "Evaluate your teacher to see your result",
+  "Everyone marked completed": "Everyone marked completed",
+  "Existing passwords can’t be shown. Creating a one-time sign-in link replaces any previous unused link without signing the student out.":
+    "Existing passwords can’t be shown. Creating a one-time sign-in link replaces any previous unused link without signing the student out.",
+  "Failed reminder runs (24h): {value0}": "Failed reminder runs (24h): {value0}",
+  "Finish all five steps to activate this cohort for students.":
+    "Finish all five steps to activate this cohort for students.",
+  "Homework breakdown": "Homework breakdown",
+  "Homework breakdown: {value0}": "Homework breakdown: {value0}",
+  "Includes adjustments. Upcoming lessons are estimates until completed.":
+    "Includes adjustments. Upcoming lessons are estimates until completed.",
+  "Keep setup": "Keep setup",
+  "Keep subscription": "Keep subscription",
+  "Leave blank to use the full cohort price. Only record money already received — this does not charge the student.":
+    "Leave blank to use the full cohort price. Only record money already received — this does not charge the student.",
+  "Lesson earnings, adjustments, and recorded payouts":
+    "Lesson earnings, adjustments, and recorded payouts",
+  "Lesson price not set yet": "Lesson price not set yet",
+  "Lessons through {date} were already covered before your current balance started.":
+    "Lessons through {date} were already covered before your current balance started.",
+  "Lessons to cancel": "Lessons to cancel",
+  "Manage cohorts": "Manage cohorts",
+  "Marked as no homework": "Marked as no homework",
+  "Marked lessons: {value0}": "Marked lessons: {value0}",
+  Menu: "Menu",
+  "Needs work": "Needs work",
+  "New prices apply only to future unpaid lessons. Started and paid lessons keep their agreed price.":
+    "New prices apply only to future unpaid lessons. Started and paid lessons keep their agreed price.",
+  "No active cohorts.": "No active cohorts.",
+  "No billing yet": "No billing yet",
+  "No classes yet": "No classes yet",
+  "No cohort found.": "No cohort found.",
+  "No cohort specialties assigned": "No cohort specialties assigned",
+  "No cohorts available": "No cohorts available",
+  "No lessons billed yet.": "No lessons billed yet.",
+  "No lessons have been fully covered yet.": "No lessons have been fully covered yet.",
+  "No lessons or assigned subjects to evaluate for this month.":
+    "No lessons or assigned subjects to evaluate for this month.",
+  "No lessons scheduled today.": "No lessons scheduled today.",
+  "No report was issued for this month. Earlier versions are still in your history.":
+    "No report was issued for this month. Earlier versions are still in your history.",
+  "Not completed or needs work": "Not completed or needs work",
+  "Nothing needs attention": "Nothing needs attention",
+  "Only enabled items count toward overall performance. Cannot be changed after creation.":
+    "Only enabled items count toward overall performance. Cannot be changed after creation.",
+  "Opening analytics…": "Opening analytics…",
+  "Other subjects keep their existing lessons.": "Other subjects keep their existing lessons.",
+  "Payments cover same-currency lessons in date order. Cancelled lessons and excused absences aren’t charged.":
+    "Payments cover same-currency lessons in date order. Cancelled lessons and excused absences aren’t charged.",
+  "Performance records will appear after a cohort is assigned.":
+    "Performance records will appear after a cohort is assigned.",
+  "Permanently delete {name}?": "Permanently delete {name}?",
+  "Prices aren’t set for all lessons yet.": "Prices aren’t set for all lessons yet.",
+  Read: "Read",
+  "Registers appear here once lessons are scheduled.":
+    "Registers appear here once lessons are scheduled.",
+  "Remaining credit": "Remaining credit",
+  "Report delivery status": "Report delivery status",
+  "Report withdrawn": "Report withdrawn",
+  "Required report subjects": "Required report subjects",
+  "Review payment": "Review payment",
+  "Review these changes before saving.": "Review these changes before saving.",
+  "Same-currency balance is shared across your classes. Each class has its own lesson price.":
+    "Same-currency balance is shared across your classes. Each class has its own lesson price.",
+  "Save subjects": "Save subjects",
+  "Saved immediately (enrollment and payments save with the cohort). Copy the login details after creating.":
+    "Saved immediately (enrollment and payments save with the cohort). Copy the login details after creating.",
+  "Schedule & log": "Schedule & log",
+  "Search cohorts…": "Search cohorts…",
+  "Search teachers": "Search teachers",
+  "See cohort billing": "See cohort billing",
+  "See your lessons in Apple Calendar, Google Calendar, or Outlook. This link is read-only and updates when your calendar refreshes.":
+    "See your lessons in Apple Calendar, Google Calendar, or Outlook. This link is read-only and updates when your calendar refreshes.",
+  "Select a date on the calendar to update homework.":
+    "Select a date on the calendar to update homework.",
+  "Select a highlighted day to see its lessons and earnings.":
+    "Select a highlighted day to see its lessons and earnings.",
+  "Select a lesson on the calendar to update homework status.":
+    "Select a lesson on the calendar to update homework status.",
+  "Select the required subjects for {student}’s report in {cohort}. If all are submitted, saving publishes the report.":
+    "Select the required subjects for {student}’s report in {cohort}. If all are submitted, saving publishes the report.",
+  "Shared across all your courses in this currency.":
+    "Shared across all your courses in this currency.",
+  "Show {count} more": "Show {count} more",
+  "Show more lessons ({count} left)": "Show more lessons ({count} left)",
+  "Start date": "Start date",
+  "Start date not set": "Start date not set",
+  "Student and staff channels are separate.": "Student and staff channels are separate.",
+  "Subject removed from this cohort": "Subject removed from this cohort",
+  "Subscription link": "Subscription link",
+  "Teaching assignment ended. Past records stay in history.":
+    "Teaching assignment ended. Past records stay in history.",
+  "The cancelled lesson stays in history. Its payment applies to the replacement lesson, and other lessons keep their dates.":
+    "The cancelled lesson stays in history. Its payment applies to the replacement lesson, and other lessons keep their dates.",
+  "These payments aren’t linked to a cohort yet. Assigning one applies it only to {cohort}.":
+    "These payments aren’t linked to a cohort yet. Assigning one applies it only to {cohort}.",
+  "This item isn’t available. It may have been removed, or you may not have access.":
+    "This item isn’t available. It may have been removed, or you may not have access.",
+  "This lesson has already started. Saving a correction may change attendance and tuition charges, while closed financial periods stay locked.":
+    "This lesson has already started. Saving a correction may change attendance and tuition charges, while closed financial periods stay locked.",
+  "This lesson is out of date. Refresh the page and try again.":
+    "This lesson is out of date. Refresh the page and try again.",
+  "This link will stop working, though saved events may stay in your calendar. Re-enabling creates a new link you’ll need to add again.":
+    "This link will stop working, though saved events may stay in your calendar. Re-enabling creates a new link you’ll need to add again.",
+  "This permanently deletes the saved setup. Any student accounts you created stay in the directory.":
+    "This permanently deletes the saved setup. Any student accounts you created stay in the directory.",
+  "This report isn’t available.": "This report isn’t available.",
+  "Tuition is fully covered through this date.": "Tuition is fully covered through this date.",
+  "Tuition isn’t set up for this class yet.": "Tuition isn’t set up for this class yet.",
+  Unread: "Unread",
+  "Unread: {count}": "Unread: {count}",
+  "Upcoming lessons will be cancelled and removed from active schedules. Past learning and financial records stay intact.":
+    "Upcoming lessons will be cancelled and removed from active schedules. Past learning and financial records stay intact.",
+  "Updating attendance marks ({value0}). Excused lessons are not charged individually, though package and subscription rules still apply.":
+    "Updating attendance marks ({value0}). Excused lessons are not charged individually, though package and subscription rules still apply.",
+  "Version {version}": "Version {version}",
+  "Version {version} · Published {date}": "Version {version} · Published {date}",
+  "View students in your cohorts. Edit accounts and enrollments in My cohorts.":
+    "View students in your cohorts. Edit accounts and enrollments in My cohorts.",
+  "Where should {from} change to {to}?": "Where should {from} change to {to}?",
+  "With no subjects selected, saving publishes a new version that removes scores from this report. Earlier versions stay in history.":
+    "With no subjects selected, saving publishes a new version that removes scores from this report. Earlier versions stay in history.",
+  "Your cohorts": "Your cohorts",
+  "Your homework status for each lesson — nothing to upload here.":
+    "Your homework status for each lesson — nothing to upload here.",
+  "Your overall score appears once every graded area has a score.":
+    "Your overall score appears once every graded area has a score.",
+  "Enter a non-negative amount with up to {digits} decimal places for {currency}":
+    "Enter 0 or more for {currency} (up to {digits} decimal places).",
 };
 export default messages;

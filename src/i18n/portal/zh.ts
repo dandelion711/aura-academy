@@ -15,7 +15,7 @@ const messages = {
   "Student view · {name}": "学员视图 · {name}",
   "View as {name}": "查看{name}的学习中心",
   "Back to students": "返回学员列表",
-  "Student view navigation": "学员中心导航",
+  "Student view navigation": "学员视图导航",
   "Read-only preview. You are still signed in to your staff account.":
     "当前为查看模式，您仍在使用自己的员工账号。",
   "Read-only preview of your shared cohorts. Billing follows your teacher permissions.":
@@ -92,8 +92,8 @@ const messages = {
   "Email address changed": "邮箱已更改",
   "Could not verify your current password. Try again.": "当前密码验证失败，请重试。",
   "Too many attempts. Try again later.": "尝试次数过多，请稍后再试。",
-  "Could not load your account. Try again or sign in another way.":
-    "账号加载失败，请重试或使用其他方式登录。",
+  "Could not load your account. Try again or sign in again.":
+    "无法加载您的账号，请重试或重新登录。",
   "Technical details": "技术详情",
   "Could not complete this action. Try again.": "操作未完成，请重试。",
   "Set hourly rates for {teacher} in each cohort and manage the next pay cycle.":
@@ -296,7 +296,7 @@ const messages = {
   "Student billing · {currency}": "学费 · {currency}",
   "Due now and unpaid tuition are for this cohort. Current balance includes prepaid tuition across all cohorts in the same currency. Amounts cover priced tuition only.":
     "当前应付和未付学费仅针对本班。当前余额包含所有同币种班级的预付款，仅计入已定价的费用。",
-  "Preview mode: setup is not saved to the server.": "当前为预览模式，数据不会保存到服务器。",
+  "Preview mode: setup is not saved to the server.": "当前为演示模式，数据不会保存到服务器。",
   "Saving setup…": "正在保存…",
   "Setup could not be saved. Keep this page open and retry.": "保存失败，请保留此页面并重试。",
   "Setup saved to your account.": "已保存到您的账号。",
@@ -423,7 +423,7 @@ const messages = {
   Remove: "删除",
   "New cohort": "新建班级",
   "Leave cohort setup?": "退出班级创建？",
-  "Your unsaved cohort plan will be discarded.": "尚未保存的班级安排将被删除。",
+  "Your unsaved cohort plan will be discarded.": "尚未保存的班级安排不会保留。",
   "You can start again from New cohort.": "可点击“新建班级”重新开始。",
   "Continue to timetables": "设置课表",
   "Continue to students": "选择学员",
@@ -507,14 +507,14 @@ const messages = {
     "此时段与班级、教师的其他课程冲突，或教室已被占用",
   "Teacher sign-in link": "教师登录链接",
   "Creating a new link replaces this teacher's previous unused link. Their existing sign-ins stay active.":
-    "新链接将替换该教师此前未使用的链接，已登录的会话不受影响。",
+    "新链接将替换该教师此前未使用的链接，已保留的登录状态不受影响。",
   "Anyone with this unused link can sign in as this teacher. Share it privately with them.":
     "持有此未使用链接的人可登录该教师账号，请私下传递。",
   "Link copied. Send it privately to the teacher.": "链接已复制，请私下发给教师。",
   "Sign-in links are available for active teachers only.": "仅在职教师可使用登录链接。",
-  "Continue to your portal.": "进入个人中心。",
+  "Continue to your portal.": "进入学习中心。",
   "Continue to your portal. We'll keep you signed in on this browser.":
-    "进入个人中心，本浏览器将保留您的登录状态。",
+    "进入学习中心，本浏览器会保留您的登录状态。",
   "You're signed in as {value0}. Continuing will switch to the account for this link.":
     "您已登录为{value0}，继续后将切换至此链接对应的账号。",
   "Open this page in your browser to keep your sign-in for next time.":
@@ -534,11 +534,11 @@ const messages = {
   "Choose Open in browser.": "选择“在浏览器中打开”。",
   "Tap the app's menu (⋯ or ⋮).": "点击应用菜单（⋯或⋮）。",
   "Continue to browser": "在浏览器中继续",
-  "Continue to portal": "进入个人中心",
+  "Continue to portal": "进入学习中心",
   "Continue in your browser to access your portal. If you're not signed in, use your email and password.":
-    "请在浏览器中继续，打开个人中心。若尚未登录，请使用邮箱和密码登录。",
+    "请在浏览器中继续，打开学习中心。如尚未登录，请使用邮箱和密码。",
   "Continue to your portal. If you're not signed in, use your email and password.":
-    "进入个人中心。若尚未登录，请使用邮箱和密码登录。",
+    "进入学习中心。如尚未登录，请使用邮箱和密码。",
   "Copy login details for {value0}": "复制{value0}的登录信息",
   "Could not copy. Allow clipboard access and try again.": "复制失败，请允许访问剪贴板后重试。",
   "Have you shared the students’ login details?": "已将登录信息发给学员？",
@@ -592,7 +592,7 @@ const messages = {
   "Paste it into Safari or your usual browser.": "粘贴到Safari或常用浏览器中。",
   "Continue here": "在此继续",
   "Switch account and continue here": "切换账号并在此继续",
-  "Continue to your student portal.": "进入个人中心。",
+  "Continue to your student portal.": "进入学习中心。",
   "Browser help": "浏览器使用帮助",
   "Student sign-in": "学员登录",
   "Student sign-in link": "学员登录链接",
@@ -609,7 +609,7 @@ const messages = {
   "Checking your sign-in link…": "正在验证登录链接…",
   "We couldn't check your link.": "登录链接验证失败。",
   "Continue to your student portal. We'll keep you signed in on this browser.":
-    "进入个人中心，我们会在此浏览器中保留您的登录状态。",
+    "进入学习中心，本浏览器会保留您的登录状态。",
   "Your link stays unused until you choose to sign in.": "只有确认登录后，才会使用此链接。",
   "Check your connection and try again, or use your email and password.":
     "请检查网络后重试，或使用邮箱和密码登录。",
@@ -617,7 +617,7 @@ const messages = {
     "请向管理员申请新链接，或使用邮箱和密码登录。",
   "One use · Available until {value0}": "仅限登录一次 · 有效期至{value0}",
   "You're signed in as {value0}. Continuing will switch to the student account for this link.":
-    "您已登录为{value0}，继续后将切换至此链接对应的学员账号。",
+    "您当前登录的是 {value0}，继续后将切换至此链接对应的学员账号。",
   "Signing you in…": "正在登录…",
   "Switch account and continue": "切换账号并继续",
   "Continue to my account": "进入我的账号",
@@ -634,16 +634,16 @@ const messages = {
   "Sign-in link": "登录链接",
   "Link copied. Paste it into your preferred browser.": "链接已复制，请粘贴到常用浏览器。",
   "Sign in with email and password": "使用邮箱和密码登录",
-  "Go to my portal": "进入个人中心",
+  "Go to my portal": "进入学习中心",
   "Give {value0} a simple way to sign in without entering a password.":
     "为{value0}创建免输密码的登录链接。",
   "One use · Valid for 7 days": "仅限登录一次 · 7天内有效",
   "Creating a new link replaces this student's previous unused link. Their existing sign-ins stay active.":
     "新链接将替换该学员此前未使用的链接，已保存的登录状态不受影响。",
-  "Sign-in links are unavailable in preview mode.": "预览模式下无法使用登录链接。",
+  "Sign-in links are unavailable in preview mode.": "演示模式下无法使用登录链接。",
   "Available until {value0}": "有效期至{value0}",
   "Anyone with this unused link can sign in as this student. Share it privately with them.":
-    "持有此未使用链接的人可登录学员账号，请私下发给学员。",
+    "链接使用前，任何人打开都能登录学员账号，请私发给学员。",
   "Link copied. Send it privately to the student.": "链接已复制，请通过私信发给学员。",
   "Create replacement link": "生成新链接",
   "Create sign-in link": "生成登录链接",
@@ -1078,9 +1078,9 @@ const messages = {
     "已结课班级无法延期，请先恢复班级",
   "Lessons to remove": "待删除课程",
   "Finishing permanently removes unused scheduled and cancelled lessons and their forecasts. Recorded learning and financial history is kept. Reopening does not restore removed past lessons.":
-    "结束班级时，未使用的待上课、已取消课程及预估费用将永久删除。已保存的教学和财务记录会保留。恢复班级不会找回已删除的历史课程。",
+    "结束班级后，尚未开始的排课、未使用的已取消课程及预估费用将永久删除；已保存的教学和财务记录会保留，恢复班级不会找回已删除的历史课程。",
   "Finished cohorts leave active lists. Finishing removes unused scheduled and cancelled lessons and their forecasts. Recorded learning, financial history and final payments remain available. Review the cleanup before saving.":
-    "已结课班级不再显示在进行中列表中。未使用的待上课、已取消课程及预估费用将删除。教学、财务记录和尾款收取仍可使用。保存前请核对待删除记录。",
+    "已结课班级会移出进行中列表，尚未开始的排课、未使用的已取消课程及预估费用将删除；教学记录、财务历史和尾款收取仍可使用。保存前请核对清理内容。",
   "Lesson history changed. Review the finished cohort cleanup again":
     "课程记录已变化，请重新核对已结课班级的待删除记录",
   "Records to deprecate": "将转为非当前数据的记录",
@@ -1237,7 +1237,7 @@ const messages = {
   "Confirm password": "确认密码",
   "Confirm your current password, then choose a new one with at least 8 characters.":
     "输入当前密码验证身份，再设置至少8个字符的新密码。",
-  "Contact student support": "联系学员支持",
+  "Contact student support": "联系支持团队",
   "Contact the requester and share authorized papers through your approved delivery channel. Changing status does not send an email or grant access to files.":
     "请联系申请人，通过获批准的渠道提供允许分享的作业。修改状态不会发送邮件，也不会开放文件权限。",
   "Could not {value0} account": "账号修改失败",
@@ -1361,7 +1361,7 @@ const messages = {
   "Email address": "邮箱",
   "Email address is required.": "请输入邮箱。",
   "Email change requested": "邮箱修改申请已提交",
-  "Email not confirmed": "邮箱尚未验证",
+  "Email not confirmed": "请先验证邮箱后再登录。",
   "End lessons from this date": "从此日期起结束课程",
   "Ending date": "结束日期",
   "Ending date (included)": "结束日期（含当天）",
@@ -1467,7 +1467,7 @@ const messages = {
   "Input timezone": "输入时区",
   "Internal review / delivery notes": "内部审核／送达备注",
   "Interval: {value0}": "间隔：{value0}",
-  "Invalid login credentials": "邮箱或密码错误",
+  "Invalid login credentials": "邮箱或密码错误。",
   Invited: "已邀请",
   "Issue a certificate": "颁发证书",
   "Issue certificate": "颁发证书",
@@ -1484,7 +1484,7 @@ const messages = {
   "Keep this reference:": "请保留申请编号：",
   Language: "语言",
   "Language proficiency": "语言能力",
-  "Language search failed.": "未找到语言。",
+  "Language search failed.": "未能搜索语言，请重试。",
   "Last success:": "最近成功运行：",
   late: "迟到",
   Late: "迟到",
@@ -1500,11 +1500,11 @@ const messages = {
     "项课程调整。金额按学员、班级和币种分别计算。",
   "Lesson coverage": "课程付款",
   "Lesson date": "上课日期",
-  "Lesson earnings": "授课收入",
-  "Lesson earnings, adjustments, and recorded payouts.": "授课收入、调整项和已记录的付款。",
+  "Lesson earnings": "课时课酬",
+  "Lesson earnings, adjustments, and recorded payouts.": "课时课酬、调整项和已记录的发放。",
   "Lesson follow-through": "学习任务完成情况",
   "Lesson history": "课程历史",
-  "lesson is added.": "节课将被添加。",
+  "lesson is added.": "节课将加入课表。",
   "lesson records": "条课程记录",
   "Lesson replaced; cohort now ends {value0}": "课程已安排补课，班级新结束日期为{value0}",
   Lessons: "课程",
@@ -1664,7 +1664,7 @@ const messages = {
   "On hold": "已暂停",
   on_hold: "已暂停",
   "One or more dates are in the past, or a lesson has already started. Continuing can recalculate past lessons, attendance, student charges, and teacher earnings. Closed financial periods and all other safeguards still apply. Do you agree to review this draft as a historical correction?":
-    "部分日期已过去，或课程已开始。继续可能重新计算历史课程、出勤、学员费用和教师课酬。已关闭的财务期间及其他限制仍有效。是否按历史记录修正核对此草稿？",
+    "部分日期已过去或课程已开始，继续可能会重算历史课程、出勤、学员费用和教师课酬（已关闭财务期间等限制仍生效）。确认按历史修正继续核对？",
   "One replacement lesson": "一节补课",
   "Only administrators can revoke or permanently erase certificates.":
     "仅管理员可撤销或永久删除证书。",
@@ -1752,7 +1752,7 @@ const messages = {
   "Preview data": "演示数据",
   "Preview data · Explore the portal. Sign in with an academy account to save records or issue certificates.":
     "当前为演示数据，可自由体验。保存记录或颁发证书需登录学院账号。",
-  "Preview payments are kept for this session.": "演示付款仅在本次会话中保存。",
+  "Preview payments are kept for this session.": "演示付款仅在当前浏览期间保存。",
   "Preview portal": "体验学习中心",
   "Previous month": "上个月",
   "Previous page": "上一页",
@@ -2012,7 +2012,7 @@ const messages = {
   "The discounted price cannot exceed the default price": "优惠价不能高于原价",
   "The ending date must be on or after the beginning date": "结束日期不能早于开始日期",
   "The page was closed before saving": "页面已关闭，尚未保存",
-  "The request could not be completed": "请求失败",
+  "The request could not be completed": "无法完成操作，请重试。",
   "The whole school, clearly in view": "全校事务，一目了然",
   "These payments are waiting for your administrator to assign a class:":
     "这些付款需要管理员分配班级：",
@@ -2058,9 +2058,9 @@ const messages = {
     "部分课程仍在定价，余额仅计入已约定或已设置价格的课程。",
   "Tuition payment": "学费",
   Type: "类型",
-  "Unable to save": "保存失败",
+  "Unable to save": "无法保存，请重试。",
   "Unable to save.": "保存失败，请重试。",
-  "Unable to sign in.": "登录失败。",
+  "Unable to sign in.": "无法登录，请检查网络后重试。",
   "Unallocated credit": "未分配余额",
   Unassigned: "未分配",
   "Unavailable in preview": "演示模式下不可用",
@@ -2121,19 +2121,19 @@ const messages = {
   "Your account": "我的账号",
   "Your account is inactive. Contact an administrator for access.":
     "您的账号已停用，请联系管理员。",
-  "Your account profile could not be loaded.": "账号资料加载失败。",
-  "Your account session is unavailable.": "账号登录状态暂不可用。",
+  "Your account profile could not be loaded.": "无法加载您的账号，请重试。",
+  "Your account session is unavailable.": "登录状态已失效，请重新登录。",
   "Your classes": "我的班级",
   "Your classes are in good shape. Here’s what needs your attention today.":
     "查看所教班级与待处理事项。",
   "Your classroom, thoughtfully organized": "教学所需，尽在一处",
-  "Your compensation": "我的报酬",
+  "Your compensation": "我的课酬",
   "Your current password is incorrect.": "当前密码不正确。",
   "Your draft ·": "我的草稿 ·",
   "Your earnings": "我的收入",
   "Your inbox": "我的通知",
   "Your learning, in one place": "学习所需，尽在一处",
-  "Your lesson earnings": "我的授课收入",
+  "Your lesson earnings": "我的课时课酬",
   "Your name": "您的姓名",
   "Your new email address is ready to use.": "现在可以使用新邮箱登录。",
   "Your new password is ready to use.": "新密码已生效。",
@@ -2254,6 +2254,196 @@ const messages = {
   "Open performance & certificates": "查看成绩与证书",
   chargeback: "拒付退单",
   opening: "期初余额",
+  "Back to sign in": "返回登录",
+  "Use the email and password from Aura Academy.": "请使用 Aura Academy 提供的邮箱和密码。",
+  "Try the portal with sample data. Real records won’t change.":
+    "使用示例数据体验学习中心，不会修改正式记录。",
+  "Manage your cohorts, students, attendance, and learning materials from one calm workspace.":
+    "在同一工作区管理班级、学员、出勤和学习材料。",
+  "Preview portal options": "演示学习中心角色选项",
+  "Check your schedule, homework, and progress in one place.":
+    "在一个页面查看课表、作业和学习进度。",
+  "Support teachers, organize cohorts, and keep student operations running smoothly.":
+    "协助教师、管理班级，让日常教学有序运转。",
+  "{amount} credit remaining. It will automatically cover future {currency} lessons.":
+    "剩余余额 {amount}，将自动用于后续 {currency} 课程。",
+  "{submitted}/{total} subjects submitted": "已提交 {submitted}/{total} 门科目",
+  "{value0} · {value1} not completed": "{value0} · {value1} 项未完成",
+  "{value0}’s login and student records were permanently deleted.":
+    "已永久删除 {value0} 的账号及学员记录。",
+  "{value0}{value1} is the last fully covered lesson.":
+    "{value0}{value1} 是最后一节全额覆盖的课程。",
+  "A cohort report publishes once all required subjects are submitted.":
+    "所有必填科目提交后，班级报告将自动发布。",
+  "Active students missing paid-through dates: {value0}": "缺少付费截止日期的在读学员：{value0}",
+  "Add a subject to assign teachers and schedule weekly lessons.":
+    "请先添加科目，再分配教师和安排每周课程。",
+  "Add cohort dates and weekly lessons to see the attendance schedule.":
+    "添加班级起止日期和每周课程后，即可查看考勤安排。",
+  "After creating the account, add the {value0} inside each cohort.":
+    "创建账号后，请在各个班级中添加该{value0}。",
+  "After creating the account, copy the login details and sign-in link to share privately.":
+    "创建账号后，请复制登录信息和登录链接并私发给对方。",
+  "Amount ({currency})": "金额（{currency}）",
+  "Amounts stay the same numerically — only the currency changes.":
+    "数值保持不变，仅更改货币单位。",
+  "Assign a teacher to {subject}. Cohort payment rates are managed in Payments & billing.":
+    "请为{subject}分配教师。班级课酬标准在“结算与付款”中设置。",
+  "Attendance breakdown": "出勤分布",
+  "Attendance breakdown: {value0}": "出勤分布：{value0}",
+  "Attendance isn’t scored for your classes.": "您所在班级的出勤不计入评分。",
+  "Back to attendance breakdown": "返回出勤分布",
+  "Choose a cohort": "选择班级",
+  "Choose an end date on or after the start date": "结束日期不能早于开始日期",
+  "Cohort and subject assignments are managed inside each cohort.":
+    "班级和科目分配在各班级内进行。",
+  "Cohort created in preview mode": "已在演示模式下创建班级",
+  "Cohort membership is managed inside each cohort.": "班级成员名单在各班级内管理。",
+  "Cohort workspace": "班级工作区",
+  "Copy and send each new student their login details now — passwords are only shown during this session.":
+    "请立即复制并发送新学员的登录信息，密码仅在当前页面显示。",
+  "Could not save changes": "无法保存更改",
+  "Current balance includes prepaid tuition across all cohorts in the same currency. Amounts cover priced tuition only.":
+    "当前余额包含同一货币下所有班级的预付学费，仅计算已定价课程。",
+  "Dates are inclusive. Changing them updates upcoming lessons and keeps past lesson history.":
+    "起止日期均含当天。修改后会更新后续课程，历史课程记录保持不变。",
+  "Disable calendar subscription": "关闭日历订阅",
+  "Disable calendar subscription?": "确定要关闭日历订阅吗？",
+  "Discard saved setup?": "要删除已保存的草稿吗？",
+  "Discard setup": "删除草稿",
+  "Draft cohort": "班级草稿",
+  "Draft cohort created": "班级草稿已创建",
+  "Due now and unpaid amounts are for this cohort. Current balance includes prepaid tuition across all cohorts in the same currency (priced tuition only).":
+    "当前应付和未付学费仅针对本班；当前余额包含同一货币下所有班级的预付学费（仅含已定价课程）。",
+  "Earnings by cohort": "按班级查看课酬",
+  "Edit lesson pricing for {student} in {cohort}. Other cohorts keep their own rates.":
+    "调整 {student} 在「{cohort}」的课程价格，其他班级价格不变。",
+  "Edit required subjects": "编辑必填科目",
+  "End date": "结束日期",
+  "End date not set": "未设置结束日期",
+  "Enter an amount greater than 0 (up to 2 decimal places).":
+    "请输入大于 0 的金额（最多两位小数）。",
+  "Evaluate your teacher to see your result": "请先评价教师，即可查看成绩",
+  "Everyone marked completed": "已将全员标记为已完成",
+  "Existing passwords can’t be shown. Creating a one-time sign-in link replaces any previous unused link without signing the student out.":
+    "无法查看现有密码。创建新的一次性登录链接会替换此前未使用的链接，但不会退出学员当前的登录状态。",
+  "Failed reminder runs (24h): {value0}": "近24小时提醒发送失败次数：{value0}",
+  "Finish all five steps to activate this cohort for students.":
+    "完成全部五个步骤后，即可向学员开放此班级。",
+  "Homework breakdown": "作业分布",
+  "Homework breakdown: {value0}": "作业分布：{value0}",
+  "Includes adjustments. Upcoming lessons are estimates until completed.":
+    "包含调整金额；未上课程金额在完成前均为预估。",
+  "Keep setup": "保留草稿",
+  "Keep subscription": "保留订阅",
+  "Leave blank to use the full cohort price. Only record money already received — this does not charge the student.":
+    "留空则使用班级标准价格。仅记录已收款项，此操作不会向学员扣费。",
+  "Lesson earnings, adjustments, and recorded payouts": "课时课酬、调整项及已记录发放",
+  "Lesson price not set yet": "暂未设置课程价格",
+  "Lessons through {date} were already covered before your current balance started.":
+    "截至 {date} 的课程在当前余额启用前已完成付款。",
+  "Lessons to cancel": "待取消课程",
+  "Manage cohorts": "管理班级",
+  "Marked as no homework": "已标记为无作业",
+  "Marked lessons: {value0}": "已记录考勤课程：{value0}",
+  Menu: "菜单",
+  "Needs work": "需加强",
+  "New prices apply only to future unpaid lessons. Started and paid lessons keep their agreed price.":
+    "新价格仅适用于未来未付费课程，已开始或已付费的课程保留原价格。",
+  "No active cohorts.": "暂无进行中的班级。",
+  "No billing yet": "暂无账单记录",
+  "No classes yet": "暂无课程",
+  "No cohort found.": "未找到班级。",
+  "No cohort specialties assigned": "暂未分配任教班级",
+  "No cohorts available": "暂无可用班级",
+  "No lessons billed yet.": "暂无已计费课程。",
+  "No lessons have been fully covered yet.": "暂无已全额覆盖的课程。",
+  "No lessons or assigned subjects to evaluate for this month.": "本月暂无可评价的课程或分配科目。",
+  "No lessons scheduled today.": "今天没有安排课程。",
+  "No report was issued for this month. Earlier versions are still in your history.":
+    "本月未发布报告，历史版本仍可在记录中查看。",
+  "Not completed or needs work": "未完成或需加强",
+  "Nothing needs attention": "暂无待处理事项",
+  "Only enabled items count toward overall performance. Cannot be changed after creation.":
+    "仅已启用的项目计入总评，创建后不可修改。",
+  "Opening analytics…": "正在打开数据分析…",
+  "Other subjects keep their existing lessons.": "其他科目的现有课程不受影响。",
+  "Payments cover same-currency lessons in date order. Cancelled lessons and excused absences aren’t charged.":
+    "付款按日期顺序自动抵扣同币种课程。已取消课程与获批请假不计费。",
+  "Performance records will appear after a cohort is assigned.":
+    "分配班级后，成绩记录将显示在这里。",
+  "Permanently delete {name}?": "要永久删除 {name} 吗？",
+  "Prices aren’t set for all lessons yet.": "部分课程暂未设置价格。",
+  Read: "已读",
+  "Registers appear here once lessons are scheduled.": "安排课程后，点名册将显示在这里。",
+  "Remaining credit": "剩余余额",
+  "Report delivery status": "报告发送状态",
+  "Report withdrawn": "报告已撤回",
+  "Required report subjects": "报告必填科目",
+  "Review payment": "核对付款",
+  "Review these changes before saving.": "保存前请核对这些更改。",
+  "Same-currency balance is shared across your classes. Each class has its own lesson price.":
+    "同一货币的余额在您的所有班级间共享，各班课程单价分别计算。",
+  "Save subjects": "保存科目",
+  "Saved immediately (enrollment and payments save with the cohort). Copy the login details after creating.":
+    "添加后立即保存（入班和付款随班级保存），创建后请及时复制登录信息。",
+  "Schedule & log": "课表与记录",
+  "Search cohorts…": "搜索班级…",
+  "Search teachers": "搜索教师",
+  "See cohort billing": "查看班级账单",
+  "See your lessons in Apple Calendar, Google Calendar, or Outlook. This link is read-only and updates when your calendar refreshes.":
+    "可在 Apple 日历、Google 日历或 Outlook 中查看课表。此链接为只读订阅，会随您的日历自动刷新。",
+  "Select a date on the calendar to update homework.": "在日历中选择日期以更新作业状态。",
+  "Select a highlighted day to see its lessons and earnings.":
+    "选择标出的日期，查看当天课程和课酬。",
+  "Select a lesson on the calendar to update homework status.": "在日历中选择课程以更新作业状态。",
+  "Select the required subjects for {student}’s report in {cohort}. If all are submitted, saving publishes the report.":
+    "选择 {student} 在「{cohort}」报告中的必填科目。若所选科目均已提交，保存后将发布报告。",
+  "Shared across all your courses in this currency.": "该货币下所有课程共享此余额。",
+  "Show {count} more": "再显示 {count} 条",
+  "Show more lessons ({count} left)": "加载更多课程（剩余 {count} 节）",
+  "Start date": "开始日期",
+  "Start date not set": "未设置开始日期",
+  "Student and staff channels are separate.": "学员频道与教职工频道相互独立。",
+  "Subject removed from this cohort": "已从该班级移除科目",
+  "Subscription link": "订阅链接",
+  "Teaching assignment ended. Past records stay in history.":
+    "任教安排已结束，历史记录将继续保留。",
+  "The cancelled lesson stays in history. Its payment applies to the replacement lesson, and other lessons keep their dates.":
+    "已取消的课程保留在记录中，其费用将转移至补课，其他课程日期不变。",
+  "These payments aren’t linked to a cohort yet. Assigning one applies it only to {cohort}.":
+    "这些付款尚未关联到具体班级。关联后将仅用于「{cohort}」。",
+  "This item isn’t available. It may have been removed, or you may not have access.":
+    "该内容不可用，可能已被移除或您无权查看。",
+  "This lesson has already started. Saving a correction may change attendance and tuition charges, while closed financial periods stay locked.":
+    "本节课已开始。保存修改可能会影响考勤和学费计算，已关闭的财务期间仍保持锁定。",
+  "This lesson is out of date. Refresh the page and try again.":
+    "该课程状态已更新，请刷新页面后重试。",
+  "This link will stop working, though saved events may stay in your calendar. Re-enabling creates a new link you’ll need to add again.":
+    "此链接将失效，但日历中已保存的日程可能保留。重新开启后会生成新的订阅链接。",
+  "This permanently deletes the saved setup. Any student accounts you created stay in the directory.":
+    "此操作将永久删除已保存的草稿，已创建的学员账号仍保留在列表中。",
+  "This report isn’t available.": "该报告不可用。",
+  "Tuition is fully covered through this date.": "此日期及之前的学费已全额缴清。",
+  "Tuition isn’t set up for this class yet.": "该班级暂未设置学费。",
+  Unread: "未读",
+  "Unread: {count}": "未读：{count}",
+  "Upcoming lessons will be cancelled and removed from active schedules. Past learning and financial records stay intact.":
+    "未来课程将被取消并从当前课表移除，过往教学与财务记录不受影响。",
+  "Updating attendance marks ({value0}). Excused lessons are not charged individually, though package and subscription rules still apply.":
+    "将更新 {value0} 条考勤记录。获批请假的课程不单独计费，但课时包和月费规则仍适用。",
+  "Version {version}": "第 {version} 版",
+  "Version {version} · Published {date}": "第 {version} 版 · 发布于 {date}",
+  "View students in your cohorts. Edit accounts and enrollments in My cohorts.":
+    "查看您所教班级的学员，可在“我的班级”中编辑账号与入班记录。",
+  "Where should {from} change to {to}?": "需要将哪些项目的货币从 {from} 改为 {to}？",
+  "With no subjects selected, saving publishes a new version that removes scores from this report. Earlier versions stay in history.":
+    "若未选择任何科目，保存后将发布一版不含成绩的报告，历史版本仍会保留。",
+  "Your cohorts": "您的班级",
+  "Your homework status for each lesson — nothing to upload here.":
+    "每节课的作业完成状态——无需在此上传作业。",
+  "Your overall score appears once every graded area has a score.":
+    "所有计分项目均出分后，将显示总评成绩。",
 } satisfies PortalCatalog & Record<string, string>;
 
 export default messages;

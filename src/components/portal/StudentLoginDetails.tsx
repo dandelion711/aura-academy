@@ -129,14 +129,7 @@ export function StudentLoginDetails({
           ) : (
             <p className="text-sm leading-6 text-slate-600">
               {tr(
-                "This student already has an account. Their existing password cannot be shown; you can share a one-time sign-in link.",
-              )}
-            </p>
-          )}
-          {!credentials && (
-            <p className="text-xs leading-5 text-slate-600">
-              {tr(
-                "Creating a new link replaces this student's previous unused link. Their existing sign-ins stay active.",
+                "Existing passwords can’t be shown. Creating a one-time sign-in link replaces any previous unused link without signing the student out.",
               )}
             </p>
           )}
@@ -204,7 +197,9 @@ export function StudentLoginDetails({
         {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
         {tr(
           copied
-            ? "Login details copied"
+            ? credentials
+              ? "Login details copied"
+              : "Sign-in link copied"
             : credentials
               ? "Copy login details"
               : "Copy sign-in link",
@@ -212,7 +207,11 @@ export function StudentLoginDetails({
       </Button>
       {copied && (
         <p role="status" className="sr-only">
-          {tr("Login details copied. Send them privately to the student.")}
+          {tr(
+            credentials
+              ? "Login details copied. Send them privately to the student."
+              : "Sign-in link copied. Send it privately to the student.",
+          )}
         </p>
       )}
     </section>

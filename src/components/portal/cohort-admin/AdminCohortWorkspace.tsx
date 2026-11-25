@@ -54,11 +54,12 @@ function Badge({ value }: { value: string }) {
     : ["draft", "Paused", "Awaiting confirmation", "Upcoming", "pending"].includes(value)
       ? "bg-amber-50 text-amber-900 ring-amber-600/20"
       : "bg-slate-100 text-slate-700 ring-slate-400/20";
+  const label = value ? `${value[0].toUpperCase()}${value.slice(1).replaceAll("_", " ")}` : value;
   return (
     <span
-      className={`inline-flex whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium capitalize ring-1 ring-inset ${tone}`}
+      className={`inline-flex whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${tone}`}
     >
-      {value}
+      {label}
     </span>
   );
 }
@@ -228,9 +229,7 @@ export function AdminCohortWorkspace({
     <div ref={workspaceRef} tabIndex={-1} className="min-w-0 scroll-mt-20 space-y-4 outline-none">
       <div className="flex flex-wrap items-center justify-between gap-3">
         {browsing ? (
-          <p className="text-sm text-slate-600">
-            Find a cohort, compare its teaching plan, then open its workspace.
-          </p>
+          <div />
         ) : (
           <button
             type="button"
@@ -270,7 +269,6 @@ export function AdminCohortWorkspace({
       <div hidden={!browsing}>
         <DataTable
           title="Cohort directory"
-          description="Search by cohort, subject, teacher, student name, email, or ID."
           rows={directory.filter((cohort) => showInactive || !isInactiveCohort(cohort.status))}
           rowKey={(r) => r.id}
           searchLabel="Search cohorts and people"
@@ -307,7 +305,7 @@ export function AdminCohortWorkspace({
             {
               id: "attention",
               label: "Attention",
-              allLabel: "Any condition",
+              allLabel: "All",
               options: filterOptions(["No students", "No timetable", "Awaiting confirmation"]),
               matches: (r, v) =>
                 v === "No students"
@@ -450,7 +448,7 @@ export function AdminCohortWorkspace({
                 <p className="mt-2 text-sm text-slate-600">
                   {selected
                     ? `Timezone: ${selected.timezone}`
-                    : `${state.courses.length} cohorts · Search and compare records in one place`}
+                    : `${state.courses.length} ${state.courses.length === 1 ? "cohort" : "cohorts"}`}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -481,7 +479,7 @@ export function AdminCohortWorkspace({
                     onClick={() => onErase(selected.id)}
                   >
                     <Trash2 size={15} />
-                    Erase cohort
+                    Delete cohort
                   </button>
                 )}
               </div>
@@ -579,8 +577,9 @@ export function AdminCohortWorkspace({
                     <div>
                       <dt className="text-xs text-slate-600">Subjects</dt>
                       <dd className="mt-1">
-                        {selected?.subjects.map((s) => s.name).join(" · ") ||
-                          "Open a cohort to see its subjects"}
+                        {selected
+                          ? selected.subjects.map((s) => s.name).join(" · ") || "No subjects yet"
+                          : "Open a cohort to see its subjects"}
                       </dd>
                     </div>
                     <div>
@@ -687,7 +686,7 @@ export function AdminCohortWorkspace({
               key={`students/${courseId}`}
               title="Student roster"
               mobileCards
-              description={`Enrollment dates, participation, and balances. End dates shown are inclusive. ${tr("Current balance includes prepaid tuition across all cohorts in the same currency. Amounts cover priced tuition only.")}`}
+              description={`End dates are inclusive. ${tr("Current balance includes prepaid tuition across all cohorts in the same currency. Amounts cover priced tuition only.")}`}
               rows={visibleEnrollments}
               rowKey={(r) => r.id}
               searchLabel="Search student name, email, or ID"
@@ -739,7 +738,8 @@ export function AdminCohortWorkspace({
                       {r.pauses.length > 0 && (
                         <details className="mt-2 text-xs">
                           <summary className="cursor-pointer text-sky-800">
-                            {r.pauses.length} pause periods
+                            {r.pauses.length}{" "}
+                            {r.pauses.length === 1 ? "pause period" : "pause periods"}
                           </summary>
                           {r.pauses.map((p, i) => (
                             <p key={i} className="mt-1">
@@ -763,7 +763,7 @@ export function AdminCohortWorkspace({
                         </div>
                       ))
                     ) : (
-                      <span className="text-slate-600">{tr("No billing activity yet.")}</span>
+                      <span className="text-slate-600">{tr("No billing yet")}</span>
                     );
                   },
                 },
@@ -782,7 +782,7 @@ export function AdminCohortWorkspace({
                         </div>
                       ))
                     ) : (
-                      <span className="text-slate-600">No financial records</span>
+                      <span className="text-slate-600">No billing yet</span>
                     );
                   },
                 },
@@ -833,7 +833,7 @@ export function AdminCohortWorkspace({
               key={`plans/${courseId}`}
               title="Timetable versions"
               mobileCards
-              description="Recurring schedules, including past versions and temporary overrides. Times use each cohort’s timezone."
+              description="Includes past versions and temporary overrides. Times use each cohort’s timezone."
               rows={plans}
               rowKey={(r) => r.id}
               searchLabel="Search subject, teacher, or cohort"
@@ -946,7 +946,7 @@ export function AdminCohortWorkspace({
               <DataTable
                 key={`lessons/${courseId}`}
                 title="Lessons"
-                description={`Times shown in ${displayZone}. Filter by period and delivery status to find lessons that need attention.`}
+                description={`Times shown in ${displayZone}.`}
                 rows={sessions}
                 rowKey={(r) => r.id}
                 searchLabel="Search subject, teacher, date, or cohort"
@@ -1111,7 +1111,7 @@ export function AdminCohortWorkspace({
                 <DataTable
                   key={`balances/${courseId}`}
                   title="Student balances"
-                  description={`Amounts stay separate by currency. Shared credit is available across cohorts and must not be added across rows. ${tr("Current balance includes prepaid tuition across all cohorts in the same currency. Amounts cover priced tuition only.")}`}
+                  description="Shown per currency for priced tuition only. Current balance and shared credit apply across cohorts — do not sum them across rows."
                   rows={visibleAccounts}
                   rowKey={(r) => `${r.courseId}/${r.studentId}/${r.currency}`}
                   searchLabel="Search student or cohort"
@@ -1217,7 +1217,7 @@ export function AdminCohortWorkspace({
                       render: (r) => (
                         <details>
                           <summary className="min-h-11 cursor-pointer text-sky-800">
-                            {r.coverage.length} charges
+                            {r.coverage.length} {r.coverage.length === 1 ? "charge" : "charges"}
                           </summary>
                           <div className="max-h-64 min-w-56 overflow-auto">
                             {r.coverage.map((c) => {
@@ -1259,7 +1259,6 @@ export function AdminCohortWorkspace({
                 <DataTable
                   key={`tuition/${courseId}`}
                   title="Tuition & discounts"
-                  description="Cohort defaults and student overrides, including previous price agreements."
                   rows={scoped(state.terms).filter(
                     (term) =>
                       (!term.studentId || visibleStudent(term.studentId)) &&
@@ -1349,7 +1348,7 @@ export function AdminCohortWorkspace({
                 <DataTable
                   key={`payments/${courseId}`}
                   title="Payment activity"
-                  description="Receipts, refunds, transfers, and reversals. Event totals can include allocations to multiple cohorts."
+                  description="Totals may include payments split across multiple cohorts."
                   rows={state.events.filter(
                     (e) => !courseId || e.legs.some((l) => l.courseId === courseId),
                   )}
@@ -1405,7 +1404,7 @@ export function AdminCohortWorkspace({
                     },
                     {
                       id: "amount",
-                      label: "Event total",
+                      label: "Total",
                       value: (r) => r.amount,
                       render: (r) => (
                         <span className="whitespace-nowrap tabular-nums">
@@ -1415,12 +1414,12 @@ export function AdminCohortWorkspace({
                     },
                     {
                       id: "allocations",
-                      label: "Allocations",
+                      label: "Applied to",
                       className: "min-w-56",
                       render: (r) => (
                         <details>
                           <summary className="min-h-11 cursor-pointer text-sky-800">
-                            {r.legs.length} allocations
+                            {r.legs.length} {r.legs.length === 1 ? "cohort" : "cohorts"}
                           </summary>
                           <div className="max-h-52 overflow-auto">
                             {r.legs.map((l, i) => (
@@ -1517,9 +1516,9 @@ export function AdminCohortWorkspace({
                     {
                       id: "status",
                       label: "Statuses",
-                      options: filterOptions(["Earned", "Projected", "Recovery due"]),
+                      options: filterOptions(["Earned", "Projected", "Overpaid"]),
                       matches: (r, v) =>
-                        v === "Recovery due"
+                        v === "Overpaid"
                           ? r.amount + r.adjustment - r.paid + (r.recovered ?? 0) < 0
                           : r.committed === (v === "Earned"),
                     },
@@ -1556,14 +1555,14 @@ export function AdminCohortWorkspace({
                     },
                     {
                       id: "remaining",
-                      label: "Remaining / recovery",
+                      label: "Remaining / overpaid",
                       value: (r) => r.amount + r.adjustment - r.paid + (r.recovered ?? 0),
                       render: (r) => {
                         const remaining = r.amount + r.adjustment - r.paid + (r.recovered ?? 0);
                         return (
                           <>
                             {money(Math.abs(remaining), r.currency)}
-                            {remaining < 0 && <span className={muted}>Recovery due</span>}
+                            {remaining < 0 && <span className={muted}>Overpaid</span>}
                           </>
                         );
                       },
@@ -1583,7 +1582,6 @@ export function AdminCohortWorkspace({
             <DataTable
               key={`history/${courseId}`}
               title="Change history"
-              description="Published changes for this cohort. Search includes the recorded reason and administrator."
               rows={state.audit.filter(
                 (a) =>
                   !courseId ||

@@ -110,7 +110,7 @@ const AdminAnalytics = lazy(() => import("./analytics/AdminAnalytics"));
 
 const baseNav: PortalNavItem[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "classes", label: "Classes", icon: GraduationCap },
+  { id: "classes", label: "Cohorts", icon: GraduationCap },
   { id: "attendance", label: "Attendance", icon: CheckCircle2 },
   { id: "assignments", label: "Homework", icon: BookOpenCheck },
   { id: "performance", label: "Performance", icon: BarChart3 },
@@ -506,7 +506,7 @@ export function StaffPortal() {
           : item,
       ),
     );
-    toast.success(tr("Subject removed from the active cohort plan"));
+    toast.success(tr("Subject removed from this cohort"));
   };
   const addCohortAssignment = async (
     classId: string,
@@ -554,7 +554,7 @@ export function StaffPortal() {
           : item,
       ),
     );
-    toast.success(tr("Teaching assignment ended; its history is preserved"));
+    toast.success(tr("Teaching assignment ended. Past records stay in history."));
   };
   attendanceBatchSaveRef.current = async (marks) => {
     const { lessonId } = marks[0];
@@ -564,12 +564,14 @@ export function StaffPortal() {
       // Preview/apply already load authoritative state on the server. The local
       // snapshot is only needed to resolve stable lesson/course identities.
       const snapshot = courseSnapshotRef.current;
-      if (!snapshot) throw new Error(tr("Refresh the portal to reload this lesson"));
+      if (!snapshot)
+        throw new Error(tr("This lesson is out of date. Refresh the page and try again."));
       const lesson = snapshot.state.sessions.find(
         (item) =>
           item.courseId === classRecord.engineId && snapshot.identities[item.id] === lessonId,
       );
-      if (!lesson) throw new Error(tr("Refresh the portal to reload this lesson"));
+      if (!lesson)
+        throw new Error(tr("This lesson is out of date. Refresh the page and try again."));
       let commands = marks.map(({ studentId, status }) => ({
         id: crypto.randomUUID(),
         type: "session.attendance",
@@ -924,7 +926,7 @@ export function StaffPortal() {
     <Suspense
       fallback={
         <div role="status" className="p-6 text-sm text-slate-600">
-          Opening analytics…
+          {tr("Opening analytics…")}
         </div>
       }
     >
@@ -1088,7 +1090,7 @@ export function StaffPortal() {
         setDemoCohortEditing(true);
         setActive("cohorts");
         setDemoCohortSetup(false);
-        toast.success("Cohort created in preview mode");
+        toast.success(tr("Cohort created in preview mode"));
       }}
     />
   ) : role === "teacher" && active === "cohorts" ? (
@@ -1157,7 +1159,10 @@ export function StaffPortal() {
       students={
         demoMode
           ? visibleStudents
-          : visibleStudents.map((student) => ({ ...student, paidThrough: "See course account" }))
+          : visibleStudents.map((student) => ({
+              ...student,
+              paidThrough: tr("See cohort billing"),
+            }))
       }
       classes={visibleClasses}
       onCreate={createStudent}
@@ -1223,7 +1228,9 @@ export function StaffPortal() {
               ? {
                   ...item,
                   paidThrough:
-                    item.cohortIds.length > 1 ? "By cohort" : account.paidThrough || "Not set",
+                    item.cohortIds.length > 1
+                      ? tr("By cohort")
+                      : account.paidThrough || tr("Not set"),
                 }
               : item,
           ),
@@ -1294,7 +1301,7 @@ export function StaffPortal() {
           <Panel>
             <p className="text-sm font-semibold">{tr("No scheduled lessons yet")}</p>
             <p className="mt-2 text-sm text-slate-500">
-              {tr("Add weekly lessons and cohort dates to populate the attendance schedule.")}
+              {tr("Add cohort dates and weekly lessons to see the attendance schedule.")}
             </p>
           </Panel>
         )
@@ -1352,7 +1359,7 @@ export function StaffPortal() {
       ) : (
         <WidgetBoundary
           {...workspaceStatus}
-          label={nav.find((item) => item.id === active)?.label ?? "Classes"}
+          label={nav.find((item) => item.id === active)?.label ?? "Cohorts"}
         >
           {content}
         </WidgetBoundary>

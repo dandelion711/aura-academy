@@ -31,7 +31,7 @@ export const studentViewRussian = {
   "Back to students": "К списку студентов",
   "Student view navigation": "Разделы кабинета студента",
   "Read-only preview. You are still signed in to your staff account.":
-    "Режим просмотра. Вы по-прежнему используете свою учётную запись сотрудника.",
+    "Режим просмотра. Вы по-прежнему используете свой аккаунт сотрудника.",
   "Read-only preview of your shared cohorts. Billing follows your teacher permissions.":
     "Режим просмотра общих со студентом групп. Финансовые данные доступны в пределах ваших прав преподавателя.",
   "Student actions are unavailable in this read-only preview.":
@@ -41,7 +41,7 @@ export const studentViewRussian = {
   "Billing access": "Доступ к финансовым данным",
   "View the billing summary available to you": "Посмотреть доступную финансовую сводку",
   "Find students in your cohorts and preview their learning experience. Account and enrollment changes are managed in cohort management.":
-    "Находите студентов своих групп и просматривайте их учебный кабинет. Учётные записи и состав студентов можно менять в управлении группами.",
+    "Находите студентов своих групп и просматривайте их учебный кабинет. Аккаунты и состав студентов можно менять в управлении группами.",
   "Learning profiles and student views for your cohorts":
     "Учебные профили и просмотр кабинетов студентов ваших групп",
   "Search your students": "Найти студента в своих группах",

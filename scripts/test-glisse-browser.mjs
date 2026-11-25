@@ -54,10 +54,19 @@ try {
       await login.click();
       await page.locator(".student-workspace").waitFor();
       await page.locator(".widget-boundary[data-ready='true']").first().waitFor();
+      assert.equal(await page.locator(".student-workspace .student-sidebar-glass").count(), 1);
       assert.equal(
         await page.locator(".student-workspace .student-sidebar-glass.lg-glass").count(),
-        1,
+        0,
       );
+      const sidebarBlur = await page
+        .locator(".student-workspace .student-sidebar-glass")
+        .evaluate((node) => {
+          const style = getComputedStyle(node);
+          return style.backdropFilter || style.webkitBackdropFilter;
+        });
+      assert.match(sidebarBlur, /blur\(6px\)/);
+      assert.ok(!sidebarBlur.includes("url("), `expected lightweight blur, got ${sidebarBlur}`);
       const language = page.getByRole("button", { name: "Language", exact: true });
       await language.click();
       await page.getByRole("menuitem", { name: "Русский" }).click();
@@ -137,7 +146,7 @@ try {
       await page.getByRole("button", { name: "Subscribe to calendar", exact: true }).click();
       await page
         .getByRole("dialog")
-        .getByRole("button", { name: "Enable live feed", exact: true })
+        .getByRole("button", { name: "Enable calendar subscription", exact: true })
         .click();
       await page.getByRole("link", { name: "Subscribe in Apple Calendar", exact: true }).waitFor();
       await page.getByRole("button", { name: "Close", exact: true }).click();

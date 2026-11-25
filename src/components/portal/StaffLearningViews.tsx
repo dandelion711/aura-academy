@@ -179,13 +179,7 @@ export function AttendanceManager({
     : [];
   return (
     <>
-      {!embedded && (
-        <PageHeader
-          eyebrow={tr("Lesson history")}
-          title={tr("Attendance")}
-          body={tr("Select any lesson day to review its register and update every student.")}
-        />
-      )}
+      {!embedded && <PageHeader eyebrow={tr("Lesson history")} title={tr("Attendance")} />}
       {lessonGroups.length ? (
         <div className="grid gap-5 xl:grid-cols-[.9fr_1.1fr]">
           <Panel className="h-fit">
@@ -262,7 +256,7 @@ export function AttendanceManager({
         <Panel>
           <p className="text-sm font-semibold">{tr("No scheduled lessons yet")}</p>
           <p className="mt-2 text-sm text-slate-500">
-            {tr("Registers will appear automatically when a scheduled lesson has finished.")}
+            {tr("Registers appear here once lessons are scheduled.")}
           </p>
         </Panel>
       )}
@@ -301,9 +295,9 @@ export function PerformanceWorkspace({
   if (!selectedClass) {
     return (
       <Panel>
-        <p className="text-sm font-semibold">{tr("No classes available")}</p>
+        <p className="text-sm font-semibold">{tr("No cohorts available")}</p>
         <p className="mt-2 text-sm text-slate-500">
-          {tr("Performance records will appear after a class is assigned.")}
+          {tr("Performance records will appear after a cohort is assigned.")}
         </p>
       </Panel>
     );
@@ -311,20 +305,11 @@ export function PerformanceWorkspace({
 
   return (
     <>
-      <PageHeader
-        eyebrow={tr("Academic progress")}
-        title={tr("Performance")}
-        body={tr(
-          "Move between classes, review every student, and update monthly classwork scores from one place.",
-        )}
-      />
+      <PageHeader eyebrow={tr("Academic progress")} title={tr("Performance")} />
       <Panel className="mb-5">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
-            <p className="text-sm font-semibold">{tr("Choose a class")}</p>
-            <p className="mt-1 text-xs text-slate-400">
-              {tr("Monthly evaluations for the selected class")}
-            </p>
+            <p className="text-sm font-semibold">{tr("Choose a cohort")}</p>
           </div>
           <Select value={selectedClass.id} onValueChange={setSelectedClassId}>
             <SelectTrigger className={`${fieldClass} w-full sm:w-72`}>

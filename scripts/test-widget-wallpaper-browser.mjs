@@ -850,7 +850,7 @@ try {
     await settled(page);
     await sidebar(page, "Payments");
     assert.deepEqual(await scene(page), expected);
-    await switchWorkflow(page, role === "admin" ? "Cohort management" : "Classes");
+    await switchWorkflow(page, role === "admin" ? "Cohort management" : "Cohorts");
     await page.click(back);
     await settled(page);
     console.log(`  ${role}: menu launches match Payments and class-management widgets`);

@@ -45,8 +45,8 @@ function NotificationSummary({ item }: { item: PortalNotification }) {
         </span>
         <span className="mt-2 block text-[11px] leading-5 text-muted-foreground">
           {new Date(item.created_at).toLocaleString(intlLocale)} ·{" "}
-          {tr(notificationLabels[item.kind])}
-          {item.resolved_at ? tr(" · Resolved") : item.read_at ? tr(" · Read") : tr(" · Unread")}
+          {tr(notificationLabels[item.kind])} ·{" "}
+          {item.resolved_at ? tr("Done") : item.read_at ? tr("Read") : tr("Unread")}
         </span>
       </span>
     </>
@@ -83,7 +83,7 @@ export function NotificationBell({ glass: requestedGlass = false }: { glass?: bo
           <span className="aura-menu-heading aura-menu-count-heading">
             {tr("Notifications")}
             <span className="text-xs text-sky-700" aria-live="polite">
-              {unread} {tr("unread")}
+              {tr("Unread: {count}", { count: number(unread) })}
             </span>
           </span>
         ),
@@ -96,11 +96,11 @@ export function NotificationBell({ glass: requestedGlass = false }: { glass?: bo
           disabled: true,
           label: (
             <span role="alert" className="aura-menu-heading text-xs text-red-700">
-              <PortalErrorMessage error={error} fallback="Could not load inbox" />
+              <PortalErrorMessage error={error} fallback="Could not load notifications" />
             </span>
           ),
         },
-        { label: tr("Retry"), onSelect: () => void refresh() },
+        { label: tr("Try again"), onSelect: () => void refresh() },
       );
     if (!(error && !recent.length)) {
       if (loading)
@@ -184,7 +184,7 @@ export function NotificationBell({ glass: requestedGlass = false }: { glass?: bo
         <DropdownMenuLabel className="flex justify-between">
           {tr("Notifications")}{" "}
           <span className="text-xs text-sky-700" aria-live="polite">
-            {unread} {tr("unread")}
+            {tr("Unread: {count}", { count: number(unread) })}
           </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
@@ -194,9 +194,9 @@ export function NotificationBell({ glass: requestedGlass = false }: { glass?: bo
           )}
           {error && !recent.length ? (
             <div className="p-3 text-xs text-red-700">
-              <PortalErrorMessage error={error} fallback="Could not load inbox" />
+              <PortalErrorMessage error={error} fallback="Could not load notifications" />
               <Button variant="ghost" onClick={() => void refresh()}>
-                {tr("Retry")}
+                {tr("Try again")}
               </Button>
             </div>
           ) : loading ? (
@@ -272,7 +272,7 @@ export function NotificationInbox({ glass: requestedGlass = false }: { glass?: b
         }
       })
       .catch((caught) => {
-        if (!cancelled) setError(caught.message ?? "Could not load inbox");
+        if (!cancelled) setError(caught.message ?? "Could not load notifications");
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -287,8 +287,7 @@ export function NotificationInbox({ glass: requestedGlass = false }: { glass?: b
       <section className="portal-card rounded-[26px] p-5 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-xs uppercase tracking-widest text-sky-700">{tr("Your inbox")}</p>
-            <h1 className="mt-2 font-serif text-3xl">{tr("Notifications")}</h1>
+            <h1 className="font-serif text-3xl">{tr("Notifications")}</h1>
           </div>
           {glass ? (
             <GlassButton disabled={!unread} onClick={() => void markRead()}>
@@ -345,9 +344,9 @@ export function NotificationInbox({ glass: requestedGlass = false }: { glass?: b
         )}
         {error && data.key !== queryKey ? (
           <div className="text-red-700">
-            <PortalErrorMessage error={error} fallback="Could not load inbox" />
+            <PortalErrorMessage error={error} fallback="Could not load notifications" />
             <Button variant="ghost" onClick={() => setRetry((v) => v + 1)}>
-              {tr("Retry")}
+              {tr("Try again")}
             </Button>
           </div>
         ) : data.key === null || (loading && !data.items.length) ? (
@@ -385,7 +384,11 @@ export function NotificationInbox({ glass: requestedGlass = false }: { glass?: b
                       ? "No unread notifications."
                       : "No unread notifications of this type.",
                   )
-                : tr("No notifications in this view.")}
+                : tr(
+                    kind !== "all"
+                      ? "No notifications match these filters."
+                      : "No notifications yet.",
+                  )}
             </p>
             {(unreadOnly || kind !== "all") &&
               (glass ? (

@@ -91,31 +91,11 @@ const primary = portalPrimaryAction;
 const secondary = portalSecondaryAction;
 const panel = "rounded-2xl border border-slate-200 bg-white p-5 sm:p-6";
 const steps = [
-  {
-    title: "Details",
-    icon: BookOpen,
-    description: "Give the cohort a name and set its teaching dates.",
-  },
-  {
-    title: "Timetables",
-    icon: CalendarDays,
-    description: "Set up all recurring lessons, subjects, and teachers here.",
-  },
-  {
-    title: "Students",
-    icon: Users,
-    description: "Choose existing students or create their accounts without leaving setup.",
-  },
-  {
-    title: "Payments",
-    icon: Wallet,
-    description: "Set shared tuition, student exceptions, payments received, and teacher rates.",
-  },
-  {
-    title: "Review",
-    icon: CheckCircle2,
-    description: "Check the complete teaching plan and financial impact, then save once.",
-  },
+  { title: "Details", icon: BookOpen },
+  { title: "Timetables", icon: CalendarDays },
+  { title: "Students", icon: Users },
+  { title: "Payments", icon: Wallet },
+  { title: "Review", icon: CheckCircle2 },
 ];
 const weekdays = [1, 2, 3, 4, 5, 6, 0];
 const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -363,7 +343,7 @@ function CohortSetupForm({
       setError("");
       setStep(step + 1);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Check the highlighted step");
+      setError(e instanceof Error ? e.message : "Check the required fields before continuing.");
     } finally {
       setBusy(false);
     }
@@ -408,13 +388,13 @@ function CohortSetupForm({
         <h1 className="mt-2 font-serif text-3xl font-light tracking-tight text-slate-900 sm:text-4xl">
           {tr("Create a cohort")}
         </h1>
-        <p className="mt-2 text-sm leading-6 text-slate-600">
-          {tr(
-            teacherId
-              ? "Set your timetable, choose students, and set up payments. You are assigned automatically."
-              : "Set up teaching, student accounts, and payments together.",
-          )}
-        </p>
+        {teacherId && (
+          <p className="mt-2 text-sm leading-6 text-slate-600">
+            {tr(
+              "Set your timetable, choose students, and set up payments. You are assigned automatically.",
+            )}
+          </p>
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
         <p
@@ -490,19 +470,8 @@ function CohortSetupForm({
               tabIndex={-1}
               className="text-xl font-semibold text-slate-900 outline-none"
             >
-              {tr(steps[step].title === "Details" ? "Start with the cohort" : steps[step].title)}
+              {tr(steps[step].title === "Details" ? "Cohort details" : steps[step].title)}
             </h2>
-            <p className="mt-1 text-sm leading-6 text-slate-600">
-              {tr(
-                teacherId && step === 2
-                  ? "Choose existing students and their joining dates."
-                  : teacherId && step === 4
-                    ? "Check your teaching plan and initial payments, then create the cohort."
-                    : teacherId && step === 3
-                      ? "Set shared tuition, student exceptions, and payments received."
-                      : steps[step].description,
-              )}
-            </p>
           </div>
           {error && (
             <div
@@ -532,10 +501,7 @@ function CohortSetupForm({
                     />
                   </Field>
                 </div>
-                <Field
-                  label="Course language"
-                  hint="The language students study. It also appears in course progress and certificates."
-                >
+                <Field label="Course language" hint="Shown in course progress and certificates.">
                   <select
                     className={input}
                     value={draft.languageCode}
@@ -553,7 +519,7 @@ function CohortSetupForm({
                   </select>
                 </Field>
                 <Field
-                  label="Beginning date"
+                  label="Start date"
                   hint={
                     draft.start < localTime(new Date().toISOString(), draft.timezone).slice(0, 10)
                       ? "Past dates are allowed. Historical lessons and tuition will be included in the review."
@@ -570,7 +536,7 @@ function CohortSetupForm({
                 </Field>
                 <Field
                   label="Regular teaching ends (optional)"
-                  hint="Leave blank for an ongoing cohort or a teaching target. A date limits the available timetable."
+                  hint="Leave blank for an ongoing cohort or lesson/minute target."
                 >
                   <input
                     className={input}
@@ -622,7 +588,7 @@ function CohortSetupForm({
                 }
                 <Field
                   label="Timezone"
-                  hint="Every timetable, lesson and teaching date uses this one timezone."
+                  hint="All timetables, lessons, and dates use this timezone."
                 >
                   <div className="mt-2">
                     <TimezoneSelect
@@ -653,7 +619,7 @@ function CohortSetupForm({
                   <legend className="px-2 text-sm font-semibold">{tr("Scores and exams")}</legend>
                   <p className="text-sm leading-6 text-slate-600">
                     {tr(
-                      "Choose which scores and exams this cohort uses. Only enabled scores contribute to overall performance. These choices are fixed when the cohort is created.",
+                      "Only enabled items count toward overall performance. Cannot be changed after creation.",
                     )}
                   </p>
                   <div className="grid gap-2 sm:grid-cols-2">
@@ -1005,10 +971,7 @@ function CohortSetupForm({
                       <h4 className="font-semibold text-sky-950">{tr("New student account")}</h4>
                       <p className="text-sm leading-6 text-slate-600">
                         {tr(
-                          "The account is saved when you add it here. Enrollment and payments are saved with the cohort.",
-                        )}{" "}
-                        {tr(
-                          "Create the account, then copy the email, password and one-time sign-in link to share privately.",
+                          "Saved immediately (enrollment and payments save with the cohort). Copy the login details after creating.",
                         )}
                       </p>
                       {accountError && (
@@ -1253,7 +1216,7 @@ function CohortSetupForm({
                   <h3 className="font-semibold">{tr("Student prices & payments")}</h3>
                   <p className="text-sm leading-6 text-slate-600">
                     {tr(
-                      "Enter each student’s discounted price, or leave it blank to use the full cohort price. Record only payments already received; this records a receipt and does not collect money.",
+                      "Leave blank to use the full cohort price. Only record money already received — this does not charge the student.",
                     )}
                   </p>
                   {!draft.students.length && (
@@ -1320,7 +1283,7 @@ function CohortSetupForm({
                           <>
                             <Field
                               label={tr("Payment date for {student}", { student: student.name })}
-                              hint="Receipt dates use UTC."
+                              hint="Dates are recorded in UTC."
                             >
                               <input
                                 className={input}
@@ -1692,8 +1655,8 @@ function CohortSetupForm({
           <p className="border-t border-slate-100 pt-4 text-xs leading-5 text-slate-600">
             {tr(
               teacherId
-                ? "Your teaching plan, enrollments, and initial payments are saved together. After creation, only admins can adjust payment settings."
-                : "Cohort settings are saved together after review. New student accounts are saved as you add them.",
+                ? "Saved together on creation. Afterward, only admins can change payments."
+                : "Cohort settings save after review; new student accounts save immediately.",
             )}
           </p>
         </aside>
@@ -1715,7 +1678,7 @@ function CohortSetupForm({
               if (step === 2 && Object.values(account).some(Boolean)) {
                 setAccountOpen(true);
                 setAccountError(
-                  "Create the account above or choose Cancel new account before continuing.",
+                  "Finish creating the student account or cancel it before continuing.",
                 );
                 accountForm.current?.scrollIntoView({ block: "center" });
                 return;
@@ -1724,7 +1687,7 @@ function CohortSetupForm({
             }}
           >
             {busy
-              ? "Preparing review…"
+              ? tr(step === 3 ? "Preparing review…" : "Saving…")
               : step === 3
                 ? tr("Review cohort")
                 : tr(`Continue to ${visibleSteps[stepPosition + 1].title.toLowerCase()}`)}
@@ -1764,7 +1727,7 @@ function CohortSetupForm({
             <DialogTitle>{tr("Have you shared the students’ login details?")}</DialogTitle>
             <DialogDescription>
               {tr(
-                "Before creating the cohort, send each new student their email, password and one-time sign-in link. You can copy the details below.",
+                "Copy and send each new student their login details now — passwords are only shown during this session.",
               )}
             </DialogDescription>
           </DialogHeader>
@@ -1781,11 +1744,6 @@ function CohortSetupForm({
                 />
               ))}
           </div>
-          <p className="text-sm leading-6 text-slate-600">
-            {tr(
-              "Copy these details before leaving. The password is only shown during this account creation session.",
-            )}
-          </p>
           <div className="sticky -bottom-6 -mx-6 space-y-3 border-t border-slate-200 bg-white px-6 py-4">
             <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm font-medium text-slate-800">
               <input
@@ -1828,13 +1786,11 @@ function CohortSetupForm({
             <AlertDialogDescription>
               {tr(
                 ownerId
-                  ? "Your setup will be saved to your account. Choose New cohort to resume it later."
+                  ? "Your progress will be saved. Open New cohort anytime to resume."
                   : "Your unsaved cohort plan will be discarded.",
-              )}{" "}
-              {tr(
-                created.length > 0
-                  ? "Student accounts you created will remain in the directory."
-                  : "You can start again from New cohort.",
+              )}
+              {created.length > 0 && (
+                <> {tr("Student accounts you created will remain in the directory.")}</>
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -1877,6 +1833,7 @@ function CohortSetupRecovery({ ownerId, ...props }: CohortSetupProps & { ownerId
   const { tr, intlLocale } = usePortalI18n();
   const [saved, setSaved] = useState<SavedSetupDraft[] | null>(ownerId ? null : []);
   const [chosen, setChosen] = useState<SavedSetupDraft | "new" | null>(null);
+  const [discardTarget, setDiscardTarget] = useState<SavedSetupDraft | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -1912,9 +1869,6 @@ function CohortSetupRecovery({ ownerId, ...props }: CohortSetupProps & { ownerId
         {tr("Back to cohorts")}
       </button>
       <h1 className="text-2xl font-semibold">{tr("Saved cohort setups")}</h1>
-      <p className="text-sm text-slate-600">
-        {tr("Resume a setup saved to your account, or start a new cohort.")}
-      </p>
       {error ? (
         <div role="alert" className="space-y-3 text-sm text-red-700">
           <div>
@@ -1938,19 +1892,7 @@ function CohortSetupRecovery({ ownerId, ...props }: CohortSetupProps & { ownerId
                 <button className={primary} disabled={busy} onClick={() => setChosen(row)}>
                   {tr("Resume setup")}
                 </button>
-                <button
-                  className={secondary}
-                  disabled={busy}
-                  onClick={() => {
-                    setBusy(true);
-                    void discardSetupDraft(ownerId!, row.id)
-                      .then(() =>
-                        setSaved((current) => current!.filter((item) => item.id !== row.id)),
-                      )
-                      .catch((failure) => setError(failure.message))
-                      .finally(() => setBusy(false));
-                  }}
-                >
+                <button className={secondary} disabled={busy} onClick={() => setDiscardTarget(row)}>
                   {tr("Discard saved setup")}
                 </button>
               </div>
@@ -1959,6 +1901,51 @@ function CohortSetupRecovery({ ownerId, ...props }: CohortSetupProps & { ownerId
           <button className={secondary} disabled={busy} onClick={() => setChosen("new")}>
             {tr("Start a new cohort")}
           </button>
+          <AlertDialog
+            open={Boolean(discardTarget)}
+            onOpenChange={(open) => {
+              if (!open && !busy) setDiscardTarget(null);
+            }}
+          >
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{tr("Discard saved setup?")}</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {tr(
+                    "This permanently deletes the saved setup. Any student accounts you created stay in the directory.",
+                  )}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel disabled={busy}>{tr("Keep setup")}</AlertDialogCancel>
+                <AlertDialogAction
+                  disabled={busy}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    if (!discardTarget) return;
+                    const target = discardTarget;
+                    setBusy(true);
+                    void discardSetupDraft(ownerId!, target.id)
+                      .then(() => {
+                        setSaved((current) => current!.filter((item) => item.id !== target.id));
+                        setDiscardTarget(null);
+                      })
+                      .catch((failure) => {
+                        setDiscardTarget(null);
+                        setError(
+                          failure instanceof Error
+                            ? failure.message
+                            : "Could not discard saved setup. Try again.",
+                        );
+                      })
+                      .finally(() => setBusy(false));
+                  }}
+                >
+                  {tr("Discard setup")}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </>
       )}
     </div>

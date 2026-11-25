@@ -41,7 +41,7 @@ export function StudentHomeworkWidget({
           )}
         </span>
         <p className="mt-7 text-sm font-semibold text-slate-800">{tr("Homework")}</p>
-        <p className="mt-1 text-xs text-slate-500">{count("records", summary.total)}</p>
+        <p className="mt-1 text-xs text-slate-500">{count("lessons", summary.total)}</p>
         <div className="mt-4 w-full space-y-2 text-xs font-medium">
           {summary.incomplete > 0 && (
             <p className="flex items-baseline justify-between gap-2 text-red-700">
@@ -53,7 +53,7 @@ export function StudentHomeworkWidget({
           )}
           {summary.poor > 0 && (
             <p className="flex items-baseline justify-between gap-2 text-amber-800">
-              <span>{tr("Below expectations")}</span>
+              <span>{tr("Needs work")}</span>
               <span className="text-base font-semibold tabular-nums">{number(summary.poor)}</span>
             </p>
           )}

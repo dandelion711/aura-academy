@@ -38,7 +38,7 @@ import { Header, Tile, formatDate } from "./StudentPortalShared";
 import { TeacherStudentBilling } from "./TeacherStudentBilling";
 import { TuitionPrice } from "./TuitionPrice";
 function AttendanceView({ data }: { data: StudentPortalData }) {
-  const { tr, intlLocale, count } = usePortalI18n();
+  const { tr, intlLocale, count, number } = usePortalI18n();
   const { user, readOnly } = useStudentView();
   const activeClassIds = new Set(
     studentOverviewData(data, user?.id ?? "").classes.map((cohort) => cohort.id),
@@ -78,11 +78,7 @@ function AttendanceView({ data }: { data: StudentPortalData }) {
     : [];
   return (
     <>
-      <Header
-        eyebrow={tr("Course record")}
-        title={tr("Attendance")}
-        body={tr("Scheduled lessons and attendance history across every class.")}
-      />
+      <Header eyebrow={tr("Course record")} title={tr("Attendance")} />
       <div className="grid gap-5 lg:grid-cols-[1.2fr_.8fr]">
         <Tile>
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -110,8 +106,8 @@ function AttendanceView({ data }: { data: StudentPortalData }) {
                 <button
                   type="button"
                   onClick={() => setSelectedDate(null)}
-                  aria-label={tr("Back to attendance mix")}
-                  title={tr("Back to attendance mix")}
+                  aria-label={tr("Back to attendance breakdown")}
+                  title={tr("Back to attendance breakdown")}
                   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/70 text-slate-600 transition hover:bg-white hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -162,9 +158,9 @@ function AttendanceView({ data }: { data: StudentPortalData }) {
             </>
           ) : (
             <>
-              <p className="text-sm font-semibold">{tr("Attendance mix")}</p>
+              <p className="text-sm font-semibold">{tr("Attendance breakdown")}</p>
               <p className="mt-1 text-xs text-slate-400">
-                {tr("Based on")} {marked.length} {tr("marked lessons.")}
+                {tr("Marked lessons: {value0}", { value0: number(marked.length) })}
               </p>
               {chartData.length ? (
                 <>
@@ -175,7 +171,7 @@ function AttendanceView({ data }: { data: StudentPortalData }) {
                       color: attendanceMixConfig[item.status].color,
                     }))}
                     totalLabel={tr("Marked")}
-                    ariaLabel={tr("Attendance mix: {value0}", {
+                    ariaLabel={tr("Attendance breakdown: {value0}", {
                       value0: mix.map((item) => `${item.count} ${tr(item.status)}`).join(", "),
                     })}
                   />
@@ -187,9 +183,6 @@ function AttendanceView({ data }: { data: StudentPortalData }) {
                     <p className="mt-3 text-sm font-medium text-slate-600">
                       {tr("No attendance yet")}
                     </p>
-                    <p className="mt-1 text-xs leading-5 text-slate-400">
-                      {tr("The chart will appear after a lesson is marked.")}
-                    </p>
                   </div>
                 </div>
               )}
@@ -199,7 +192,6 @@ function AttendanceView({ data }: { data: StudentPortalData }) {
       </div>
       <ExpandableDataSection
         title={tr("Lesson history")}
-        description={tr("Attendance status by class date")}
         icon={CalendarDays}
         total={rows.length}
         initialCount={5}
@@ -229,8 +221,11 @@ function AttendanceView({ data }: { data: StudentPortalData }) {
                 >
                   {row.lessonStatus === "cancelled"
                     ? tr("Cancelled")
-                    : (row.status ??
-                      (Date.parse(row.startsAt) > Date.now() ? tr("Scheduled") : tr("Not marked")))}
+                    : row.status
+                      ? tr(attendanceMixConfig[row.status].label)
+                      : Date.parse(row.startsAt) > Date.now()
+                        ? tr("Scheduled")
+                        : tr("Not marked")}
                 </span>
               </div>
             ))}
@@ -303,7 +298,7 @@ function BillingView({ data }: { data: StudentPortalData }) {
         eyebrow={tr("Account")}
         title={tr("Billing & payments")}
         body={tr(
-          "Funds in the same currency are shared across all your courses. Prices and coverage remain specific to each class.",
+          "Same-currency balance is shared across your classes. Each class has its own lesson price.",
         )}
       />
       {!glass && classSelector}
@@ -327,10 +322,7 @@ function BillingView({ data }: { data: StudentPortalData }) {
                   day: "numeric",
                   year: "numeric",
                 })
-              : tr("Not set")}
-          </p>
-          <p className="mt-3 text-sm text-slate-300">
-            {tr("Coverage is calculated from recorded payments and your enrolled lessons.")}
+              : tr("Not covered yet")}
           </p>
         </Tile>
         <Tile>
@@ -362,7 +354,6 @@ function BillingView({ data }: { data: StudentPortalData }) {
       )}
       <ExpandableDataSection
         title={tr("Payment history")}
-        description={tr("Recorded tuition payments")}
         icon={WalletCards}
         defaultOpen
         total={payments.length}
@@ -466,11 +457,10 @@ function PerformanceView({ data, onUpdated }: { data: StudentPortalData; onUpdat
         }
         eyebrow={tr("Learning profile")}
         title={tr("Performance & certificates")}
-        body={tr("Follow the scores and assessments enabled for each cohort.")}
       />
       {!selected ? (
         <Tile>
-          <p className="text-sm text-slate-500">{tr("No classes available")}</p>
+          <p className="text-sm text-slate-500">{tr("No classes yet")}</p>
         </Tile>
       ) : (
         <>
@@ -479,9 +469,6 @@ function PerformanceView({ data, onUpdated }: { data: StudentPortalData; onUpdat
               <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                 <div>
                   <p className="text-sm font-semibold">{tr("Choose a class")}</p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    {tr("Scores and reports belong to the selected class.")}
-                  </p>
                 </div>
                 {classSelector}
               </div>
@@ -498,8 +485,8 @@ function PerformanceView({ data, onUpdated }: { data: StudentPortalData; onUpdat
               <p className="mt-2 text-xs leading-5 text-slate-500">
                 {tr(
                   scored
-                    ? "Enabled scores have equal weight within this class."
-                    : "Performance scores are disabled for this cohort.",
+                    ? "Each graded area counts equally toward your overall score."
+                    : "Performance scores aren’t used in this class.",
                 )}
               </p>
               <div key={selected.id} className="portal-score-group">
@@ -519,7 +506,7 @@ function PerformanceView({ data, onUpdated }: { data: StudentPortalData; onUpdat
               </div>
               {scored && score.overall === null && (
                 <p className="mt-5 text-xs leading-5 text-slate-500">
-                  {tr("Overall performance appears when every enabled score is available.")}
+                  {tr("Your overall score appears once every graded area has a score.")}
                 </p>
               )}
             </Tile>
@@ -566,7 +553,7 @@ function PerformanceView({ data, onUpdated }: { data: StudentPortalData; onUpdat
                         <p className="mt-0.5 text-xs text-slate-400">{exam.className}</p>
                         {exam.evaluationRequired && (
                           <p className="mt-2 text-xs text-slate-600">
-                            {tr("Complete evaluation to view result")}
+                            {tr("Evaluate your teacher to see your result")}
                           </p>
                         )}
                       </div>
@@ -614,7 +601,7 @@ function PerformanceView({ data, onUpdated }: { data: StudentPortalData; onUpdat
               </Tile>
             )}
             <StudentCertificateLink
-              aria-label={tr("Certificate portal")}
+              aria-label={tr("Certificates")}
               className="block rounded-[26px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-700"
             >
               <Tile className="h-full portal-card-hover">
@@ -655,9 +642,6 @@ function PerformanceView({ data, onUpdated }: { data: StudentPortalData; onUpdat
               <p className="text-sm font-semibold">{tr("Certificates without a class")}</p>
               <ChevronRight className="h-4 w-4 text-slate-500" />
             </div>
-            <p className="mt-2 text-xs text-slate-500">
-              {tr("These certificates are kept separately because they have no class assignment.")}
-            </p>
             {unassignedCertificates.map((certificate) => (
               <div
                 key={certificate.id}
@@ -772,16 +756,11 @@ function AnnouncementsView({
 
   return (
     <>
-      <Header
-        eyebrow={tr("Stay in the loop")}
-        title={tr("Announcements")}
-        body={tr("Updates from your teachers and the Aura team.")}
-      />
+      <Header eyebrow={tr("Stay in the loop")} title={tr("Announcements")} />
       <ExpandableDataSection
         title={tr("Updates")}
         defaultOpen
         icon={Megaphone}
-        description={tr("Messages from your teachers and Aura team")}
         total={announcements.length}
         initialCount={4}
         renderContent={(visibleCount) => (

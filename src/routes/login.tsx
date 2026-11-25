@@ -34,19 +34,19 @@ const roleCopy: Record<UserRole, { label: string; eyebrow: string; title: string
       label: "Student",
       eyebrow: "Your learning, in one place",
       title: "Welcome back to Aura.",
-      body: "See what is happening today, stay on top of your progress, and keep every part of your course close at hand.",
+      body: "Check your schedule, homework, and progress in one place.",
     },
     teacher: {
       label: "Teacher",
       eyebrow: "Your classroom, thoughtfully organized",
       title: "Welcome back, teacher.",
-      body: "Manage your classes, students, attendance, and learning materials from one calm workspace.",
+      body: "Manage your cohorts, students, attendance, and learning materials from one calm workspace.",
     },
     admin: {
       label: "Administrator",
       eyebrow: "The whole school, clearly in view",
       title: "Welcome back, admin.",
-      body: "Support teachers, organize classes, and keep student operations running smoothly.",
+      body: "Support teachers, organize cohorts, and keep student operations running smoothly.",
     },
   };
 
@@ -120,9 +120,6 @@ function LoginPage() {
                 <span className="flex items-center gap-2">
                   <Check className="h-4 w-4 text-emerald-300" /> {tr("Secure access")}
                 </span>
-                <span className="flex items-center gap-2">
-                  <Check className="h-4 w-4 text-emerald-300" /> {tr("Everything in one place")}
-                </span>
               </div>
             </div>
 
@@ -153,7 +150,7 @@ function LoginPage() {
                 {tr("Sign in")}
               </h2>
               <p className="mt-3 text-sm leading-6 text-slate-500">
-                {tr("Enter the account details provided by Aura Academy.")}
+                {tr("Use the email and password from Aura Academy.")}
               </p>
 
               <form className="mt-9 space-y-5" onSubmit={submit}>
@@ -230,13 +227,15 @@ function LoginPage() {
               </form>
 
               <details className="group mt-5 text-center">
-                <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-[11px] text-slate-400 opacity-60 transition hover:text-slate-600 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2">
+                <summary
+                  aria-label={tr("Preview portal options")}
+                  className="inline-flex cursor-pointer list-none items-center gap-1.5 text-[11px] text-slate-400 opacity-60 transition hover:text-slate-600 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2"
+                >
                   <Sparkles className="h-3 w-3" /> {tr("Preview portal")}
-                  <span className="sr-only group-open:hidden"> {tr("options")}</span>
                 </summary>
                 <div className="mt-3 rounded-xl border border-slate-100 bg-white/60 p-3 text-left">
                   <p className="text-xs leading-5 text-slate-500">
-                    {tr("Explore sample data without changing the live academy records.")}
+                    {tr("Try the portal with sample data. Real records won’t change.")}
                   </p>
                   <div className="mt-3 grid grid-cols-3 gap-2">
                     {(Object.keys(roleCopy) as UserRole[]).map((key) => (

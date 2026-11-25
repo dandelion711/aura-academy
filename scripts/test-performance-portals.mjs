@@ -592,14 +592,14 @@ try {
       );
       await page.goto(`${origin}/portal?view=attendance`);
       await page
-        .getByRole("img", { name: "Attendance mix: 1 present, 0 late, 0 absent, 0 excused" })
+        .getByRole("img", { name: "Attendance breakdown: 1 present, 0 late, 0 absent, 0 excused" })
         .waitFor();
       withdrawSecond = true;
       await page.goto(`${origin}/portal?view=performance&cohort=${id("audit-second")}`);
-      await page.getByText("Evaluation withdrawn", { exact: false }).waitFor();
+      await page.getByText("Report withdrawn", { exact: false }).waitFor();
       assert.equal(await page.getByText("10%", { exact: true }).count(), 0);
       await page
-        .getByText("Overall performance appears when every enabled score is available.")
+        .getByText("Your overall score appears once every graded area has a score.")
         .waitFor();
       await page.getByRole("button", { name: /performance report/ }).click();
       await page

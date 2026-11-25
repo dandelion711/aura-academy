@@ -658,7 +658,7 @@ try {
     .getByLabel("Payment reference or note", { exact: true })
     .fill("Teaching-only direct receipt");
   await page.screenshot({ path: `${output}/record-payment-desktop.png`, fullPage: true });
-  await page.getByRole("button", { name: "Review changes", exact: true }).click();
+  await page.getByRole("button", { name: "Review payment", exact: true }).click();
   await page
     .getByRole("dialog")
     .getByText("Teaching-only direct receipt", { exact: false })
@@ -680,7 +680,7 @@ try {
   await page.getByRole("checkbox", { name: "Homework scores", exact: true }).uncheck();
   await page.getByRole("checkbox", { name: "Exams", exact: true }).uncheck();
   await page.getByLabel("Course language", { exact: true }).selectOption("ENG");
-  await page.getByLabel("Beginning date", { exact: true }).fill(start);
+  await page.getByLabel("Start date", { exact: true }).fill(start);
   await page.getByLabel("Regular teaching ends (optional)", { exact: true }).fill(end);
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 });
@@ -975,12 +975,12 @@ try {
   await page
     .getByLabel("Payment reference or note", { exact: true })
     .fill("Cash paid directly to teacher");
-  await page.getByRole("button", { name: "Review changes", exact: true }).click();
+  await page.getByRole("button", { name: "Review payment", exact: true }).click();
   await page
     .getByRole("dialog")
     .getByText("Cash paid directly to teacher", { exact: false })
     .waitFor();
-  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await page.getByRole("button", { name: "Record payment", exact: true }).click();
   await page.getByText("Payment recorded").first().waitFor();
   const directPayment = state.events.find((e) => e.reference === "Cash paid directly to teacher");
   assert.equal(directPayment.amount, 2550);

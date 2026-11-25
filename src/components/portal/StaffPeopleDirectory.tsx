@@ -64,11 +64,7 @@ function AccountDialog({
         initial
           ? tr("{value0} updated", { value0: role === "student" ? "Student" : "Teacher" })
           : tr("Account created"),
-        {
-          description: initial
-            ? tr("Changes are now live.")
-            : tr("Login details are ready to share."),
-        },
+        initial ? undefined : { description: tr("Login details are ready to share.") },
       );
     } catch (error) {
       toast.error(tr(error instanceof Error ? error.message : tr("Could not save account")));
@@ -85,7 +81,8 @@ function AccountDialog({
           </Button>
         ) : (
           <Button className="rounded-full bg-[#173c5a]">
-            <UserPlus className="mr-1 h-4 w-4" /> {tr("Add")} {role}
+            <UserPlus className="mr-1 h-4 w-4" />{" "}
+            {tr(role === "student" ? "Add student" : "Add teacher")}
           </Button>
         )}
       </DialogTrigger>
@@ -96,14 +93,13 @@ function AccountDialog({
               ? tr("Edit {value0}", { value0: role })
               : tr("Create {value0} account", { value0: role })}
           </DialogTitle>
-          <DialogDescription>
-            {initial
-              ? tr("Update account and profile information.")
-              : tr(
-                  "Create a secure login to share directly with the new {value0}. Cohort membership is managed inside each cohort.",
-                  { value0: role },
-                )}
-          </DialogDescription>
+          {!initial && (
+            <DialogDescription>
+              {tr("After creating the account, add the {value0} inside each cohort.", {
+                value0: role,
+              })}
+            </DialogDescription>
+          )}
         </DialogHeader>
         <form onSubmit={submit} className="mt-3 grid gap-4">
           <div className="space-y-2">
@@ -133,11 +129,11 @@ function AccountDialog({
               }
               className={fieldClass}
             />
-            <p className="text-[11px] text-slate-400">
-              {initial
-                ? tr("Only enter a password when you want to replace the current one.")
-                : tr("The {value0} should change this after signing in.", { value0: role })}
-            </p>
+            {!initial && (
+              <p className="text-[11px] text-slate-400">
+                {tr("The {value0} should change this after signing in.", { value0: role })}
+              </p>
+            )}
           </div>
           <Button disabled={saving} className="mt-2 h-11 rounded-xl bg-[#173c5a]">
             {saving ? tr("Saving…") : initial ? tr("Save changes") : tr("Create account")}
@@ -166,13 +162,15 @@ function AccountStatusButton({
     setSaving(true);
     try {
       await onToggle();
-      toast.success(`${name} ${active ? "deactivated" : "activated"}`);
+      toast.success(tr(active ? "{name} deactivated" : "{name} activated", { name }));
     } catch (error) {
       toast.error(
         tr(
           error instanceof Error
             ? error.message
-            : tr("Could not {value0} account", { value0: action.toLowerCase() }),
+            : active
+              ? "Could not deactivate account"
+              : "Could not activate account",
         ),
       );
     } finally {
@@ -209,7 +207,7 @@ function DeleteStudentButton({ name, onDelete }: { name: string; onDelete: () =>
       await onDelete();
       setOpen(false);
       toast.success(tr("{value0} deleted", { value0: "Student" }), {
-        description: tr("{value0}'s login and account-owned records were permanently removed.", {
+        description: tr("{value0}’s login and student records were permanently deleted.", {
           value0: name,
         }),
       });
@@ -236,7 +234,7 @@ function DeleteStudentButton({ name, onDelete }: { name: string; onDelete: () =>
       <AlertDialogContent className="rounded-[24px] sm:max-w-lg">
         <AlertDialogHeader>
           <AlertDialogTitle className="font-serif text-2xl font-normal">
-            {tr("Permanently delete")} {name}?
+            {tr("Permanently delete {name}?", { name })}
           </AlertDialogTitle>
           <AlertDialogDescription className="leading-6">
             {tr(
@@ -390,22 +388,20 @@ export function StudentsView({
         title={tr(role === "teacher" ? "My students" : "Students")}
         body={
           role === "admin"
-            ? tr(
-                "Create login accounts and edit student information. Cohort membership is managed inside each cohort.",
-              )
-            : tr(
-                "Find students in your cohorts and preview their learning experience. Account and enrollment changes are managed in cohort management.",
-              )
+            ? tr("Cohort membership is managed inside each cohort.")
+            : tr("View students in your cohorts. Edit accounts and enrollments in My cohorts.")
         }
         action={role === "admin" ? <AccountDialog role="student" onSave={onCreate} /> : undefined}
       />
       <PaginatedDataSection
         title={tr("Student records")}
-        description={tr(
-          role === "teacher"
-            ? "Learning profiles and student views for your cohorts"
-            : "Current balance includes prepaid tuition across all cohorts in the same currency. Amounts cover priced tuition only.",
-        )}
+        description={
+          role === "admin"
+            ? tr(
+                "Current balance includes prepaid tuition across all cohorts in the same currency. Amounts cover priced tuition only.",
+              )
+            : undefined
+        }
         total={filtered.length}
         initialCount={5}
         emptyLabel="No students match this search"
@@ -416,12 +412,8 @@ export function StudentsView({
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                aria-label={tr(
-                  role === "teacher" ? "Search your students" : "Search every student",
-                )}
-                placeholder={tr(
-                  role === "teacher" ? "Search your students" : "Search every student",
-                )}
+                aria-label={tr(role === "teacher" ? "Search your students" : "Search students")}
+                placeholder={tr(role === "teacher" ? "Search your students" : "Search students")}
                 className="h-11 w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
               />
             </div>
@@ -635,14 +627,11 @@ export function TeachersView({
       <PageHeader
         eyebrow={tr("Administration")}
         title={tr("Teachers")}
-        body={tr(
-          "Create teacher logins and manage accounts. Cohort and subject assignments are managed inside each cohort.",
-        )}
+        body={tr("Cohort and subject assignments are managed inside each cohort.")}
         action={<AccountDialog role="teacher" onSave={onCreate} />}
       />
       <PaginatedDataSection
         title={tr("Teacher records")}
-        description={tr("Accounts, expertise, and active class assignments")}
         total={filtered.length}
         initialCount={5}
         emptyLabel="No teachers match this search"
@@ -652,7 +641,7 @@ export function TeachersView({
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder={tr("Search every teacher")}
+              placeholder={tr("Search teachers")}
               className="h-11 w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
             />
           </div>
@@ -720,7 +709,7 @@ export function TeachersView({
                 </div>
                 <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4">
                   <span className="text-xs text-slate-500">
-                    {count("classes", teacher.cohortIds.length)} ·{" "}
+                    {count("cohorts", teacher.cohortIds.length)} ·{" "}
                     {count("subjects", assignmentsForTeacher(teacher.id).length)}
                   </span>
                   <span

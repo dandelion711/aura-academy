@@ -110,7 +110,7 @@ function CohortDetailsDialog({
         status: initial?.status ?? "draft",
       });
       setOpen(false);
-      toast.success(initial ? tr("Cohort details updated") : tr("Blank cohort created"));
+      toast.success(initial ? tr("Cohort details updated") : tr("Draft cohort created"));
     } catch (error) {
       toast.error(tr(error instanceof Error ? error.message : tr("Could not save cohort")));
     } finally {
@@ -129,15 +129,8 @@ function CohortDetailsDialog({
       <DialogContent closeLabel={tr("Close")} className="rounded-[24px] sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="font-serif text-2xl font-normal">
-            {initial ? tr("Edit cohort") : tr("Create a blank cohort")}
+            {initial ? tr("Edit cohort") : tr("Create a cohort")}
           </DialogTitle>
-          <DialogDescription>
-            {initial
-              ? tr("Update the cohort identity without changing its people or teaching plan.")
-              : tr(
-                  "Start with the basics. Add people, subjects, teachers, and lessons after creation.",
-                )}
-          </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="mt-3 grid gap-4">
           <div className="space-y-2">
@@ -233,15 +226,8 @@ export function CohortsView({
             {tr("Teaching structure")}
           </p>
           <h1 className="mt-2 font-serif text-3xl font-light tracking-tight text-slate-900 sm:text-4xl">
-            {canManage ? tr("Cohorts") : role === "admin" ? tr("Classes") : tr("Your classes")}
+            {canManage || role === "admin" ? tr("Cohorts") : tr("Your cohorts")}
           </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-            {canManage
-              ? tr("Set up cohort details, timetables, students, and payments in one guided flow.")
-              : tr(
-                  "Each class can include several subjects and teachers. Open one for the complete teaching plan.",
-                )}
-          </p>
         </div>
         {canManage &&
           (onSetup ? (
@@ -291,7 +277,7 @@ export function CohortsView({
                 </div>
                 <p className="mt-6 text-xs font-medium uppercase tracking-wider text-slate-400">
                   {[cohort.language, cohort.level, cohort.term].filter(Boolean).join(" · ") ||
-                    tr("Blank cohort")}
+                    tr("Draft cohort")}
                 </p>
                 <h2 className="mt-2 font-serif text-2xl text-slate-900">{cohort.name}</h2>
                 <p className="mt-3 line-clamp-2 min-h-10 text-sm text-slate-500">
@@ -338,7 +324,7 @@ export function CohortsView({
           <div className="py-14 text-center">
             <GraduationCap className="mx-auto h-9 w-9 text-slate-300" />
             <p className="mt-3 text-sm font-medium text-slate-700">
-              {tr(classes.length ? "No cohorts match this view." : "No cohorts yet")}
+              {tr(classes.length ? "No active cohorts." : "No cohorts yet")}
             </p>
             <p className="mt-1 text-xs text-slate-400">
               {tr(
@@ -356,7 +342,7 @@ export function CohortsView({
               onClick={() => setVisibleCount((count) => count + 4)}
               className="rounded-full bg-white/70"
             >
-              {tr("Load more ·")} {ordered.length - visibleCount} {tr("remaining")}
+              {tr("Show {count} more", { count: ordered.length - visibleCount })}
             </Button>
           </div>
         )}
@@ -410,9 +396,6 @@ function SubjectDialog({
           <DialogTitle className="font-serif text-2xl font-normal">
             {tr("Add a subject")}
           </DialogTitle>
-          <DialogDescription>
-            {tr("Teachers and schedules are assigned after the subject is created.")}
-          </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="mt-3 grid gap-4">
           <div className="space-y-2">
@@ -505,8 +488,10 @@ function TeachingAssignmentDialog({
             {tr("Assign teacher")}
           </DialogTitle>
           <DialogDescription>
-            {tr("Assign a teacher to")} {subject.name}
-            {tr(". Cohort payment rates are managed in Payments & billing.")}
+            {tr(
+              "Assign a teacher to {subject}. Cohort payment rates are managed in Payments & billing.",
+              { subject: subject.name },
+            )}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="mt-3 grid gap-4">
@@ -547,7 +532,7 @@ function PeopleList({
   canManage: boolean;
   onToggle: (id: string, active: boolean) => Promise<void>;
 }) {
-  const { tr } = usePortalI18n();
+  const { tr, number } = usePortalI18n();
 
   const [query, setQuery] = useState("");
   const [visibleCount, setVisibleCount] = useState(5);
@@ -567,7 +552,9 @@ function PeopleList({
     <CohortPanel>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-sm font-semibold capitalize">{kind}</p>
+          <p className="text-sm font-semibold">
+            {tr(kind === "students" ? "Students" : "Teachers")}
+          </p>
           <p className="mt-1 text-xs text-slate-400">
             {
               people.filter(
@@ -592,7 +579,7 @@ function PeopleList({
               setQuery(event.target.value);
               setVisibleCount(5);
             }}
-            placeholder={tr("Search all {value0}", { value0: kind })}
+            placeholder={tr(kind === "students" ? "Search students" : "Search teachers")}
             className="h-10 w-full bg-transparent text-sm outline-none"
           />
         </div>
@@ -677,7 +664,7 @@ function PeopleList({
             onClick={() => setVisibleCount((count) => count + 5)}
             className="rounded-full text-sky-700"
           >
-            {tr("Load more ·")} {filtered.length - visibleCount} {tr("remaining")}
+            {tr("Show {count} more", { count: number(filtered.length - visibleCount) })}
           </Button>
         </div>
       )}
@@ -703,7 +690,7 @@ function CohortDates({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!startsOn || !endsOn || endsOn < startsOn) {
-      toast.error(tr("Choose an ending date on or after the beginning date"));
+      toast.error(tr("Choose an end date on or after the start date"));
       return;
     }
     setSaving(true);
@@ -730,7 +717,7 @@ function CohortDates({
         <form onSubmit={submit} className="mt-3 space-y-3">
           <div className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
             <div className="space-y-2">
-              <Label htmlFor="cohort-start">{tr("Beginning date")}</Label>
+              <Label htmlFor="cohort-start">{tr("Start date")}</Label>
               <Input
                 id="cohort-start"
                 type="date"
@@ -741,7 +728,7 @@ function CohortDates({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="cohort-end">{tr("Ending date")}</Label>
+              <Label htmlFor="cohort-end">{tr("End date")}</Label>
               <Input
                 id="cohort-end"
                 type="date"
@@ -758,14 +745,14 @@ function CohortDates({
           </div>
           <p className="text-sm text-slate-500">
             {tr(
-              "Both dates are included. Weekly lessons fill this date range across attendance, homework, and timetables. Date changes adjust upcoming lessons and preserve lesson history.",
+              "Dates are inclusive. Changing them updates upcoming lessons and keeps past lesson history.",
             )}
           </p>
         </form>
       ) : (
         <p className="mt-2 text-sm text-slate-600">
-          {cohort.startsOn ? date(cohort.startsOn) : tr("Beginning date not set")} →{" "}
-          {cohort.endsOn ? date(cohort.endsOn) : tr("Ending date not set")}
+          {cohort.startsOn ? date(cohort.startsOn) : tr("Start date not set")} →{" "}
+          {cohort.endsOn ? date(cohort.endsOn) : tr("End date not set")}
         </p>
       )}
     </section>
@@ -839,7 +826,7 @@ export function CohortWorkspace({
         onClick={onBack}
         className="mb-4 flex items-center gap-1 text-xs font-semibold text-sky-700"
       >
-        <ArrowLeft className="h-3.5 w-3.5" /> {tr("Back to")} {canManage ? "cohorts" : "classes"}
+        <ArrowLeft className="h-3.5 w-3.5" /> {tr("Back to cohorts")}
       </button>
       <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
@@ -933,12 +920,7 @@ export function CohortWorkspace({
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-sm font-semibold">
-                  {canManage ? tr("Cohort setup") : tr("Class workspace")}
-                </p>
-                <p className="mt-1 text-xs text-slate-400">
-                  {canManage
-                    ? tr("Build this cohort in any order")
-                    : tr("Your students, subjects, and lessons")}
+                  {canManage ? tr("Cohort setup") : tr("Cohort workspace")}
                 </p>
               </div>
               <span className="rounded-full bg-white/80 px-2.5 py-1 text-[10px] font-semibold text-slate-500">
@@ -979,9 +961,7 @@ export function CohortWorkspace({
             </div>
             {canManage && cohort.status === "draft" && (
               <p className="mt-4 text-xs leading-5 text-slate-400">
-                {tr(
-                  "Complete all five setup areas to activate the cohort and make it visible to students.",
-                )}
+                {tr("Finish all five steps to activate this cohort for students.")}
               </p>
             )}
           </CohortPanel>
@@ -1027,9 +1007,6 @@ export function CohortWorkspace({
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-sm font-semibold">{tr("Subjects & teachers")}</p>
-              <p className="mt-1 text-xs text-slate-400">
-                {tr("Assign the teachers who teach each subject")}
-              </p>
             </div>
             {canManage && <SubjectDialog onSave={onAddSubject} />}
           </div>
@@ -1086,9 +1063,6 @@ export function CohortWorkspace({
                           <span className="block truncate text-sm font-medium">
                             {teacherName(assignment.teacherId)}
                           </span>
-                          <span className="block truncate text-[11px] text-slate-400">
-                            {tr("Assigned to this subject")}
-                          </span>
                         </span>
                         {canManage && (
                           <Button
@@ -1123,11 +1097,9 @@ export function CohortWorkspace({
             {!cohort.subjects.length && (
               <div className="col-span-full py-14 text-center">
                 <BookOpen className="mx-auto h-9 w-9 text-slate-300" />
-                <p className="mt-3 text-sm font-medium text-slate-700">
-                  {tr("Start with the first subject")}
-                </p>
+                <p className="mt-3 text-sm font-medium text-slate-700">{tr("No subjects yet")}</p>
                 <p className="mt-1 text-xs text-slate-400">
-                  {tr("A subject holds its own teachers and weekly lessons.")}
+                  {tr("Add a subject to assign teachers and schedule weekly lessons.")}
                 </p>
               </div>
             )}

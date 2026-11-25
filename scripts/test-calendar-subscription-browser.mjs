@@ -103,7 +103,7 @@ try {
     );
     await subscribe.click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByRole("button", { name: "Enable live feed", exact: true }).click();
+    await dialog.getByRole("button", { name: "Enable calendar subscription", exact: true }).click();
     const apple = dialog.getByRole("link", { name: "Subscribe in Apple Calendar", exact: true });
     await apple.waitFor();
     assert.equal(await apple.getAttribute("href"), subscriptionUrl.replace(/^https:/, "webcal:"));
@@ -116,7 +116,7 @@ try {
     await dialog.getByRole("button", { name: "Copy subscription link", exact: true }).click();
     await dialog.getByRole("button", { name: "Subscription link copied", exact: true }).waitFor();
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), subscriptionUrl);
-    assert.equal(await dialog.getByLabel("Private subscription URL").inputValue(), subscriptionUrl);
+    assert.equal(await dialog.getByLabel("Subscription link").inputValue(), subscriptionUrl);
     assert.ok(
       await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth + 1),
       "Dialog fits the viewport",
@@ -130,25 +130,37 @@ try {
       1,
       "Reopening preserves the live feed",
     );
-    await dialog.getByRole("button", { name: "Disable live feed", exact: true }).click();
-    await dialog.getByRole("button", { name: "Keep live feed", exact: true }).click();
+    await dialog
+      .getByRole("button", { name: "Disable calendar subscription", exact: true })
+      .click();
+    await dialog.getByRole("button", { name: "Keep subscription", exact: true }).click();
     assert.equal(actions.filter((action) => action === "revoke").length, 0);
-    await dialog.getByRole("button", { name: "Disable live feed", exact: true }).click();
-    await dialog.getByRole("button", { name: "Disable live feed", exact: true }).click();
-    await dialog.getByRole("button", { name: "Enable live feed", exact: true }).waitFor();
+    await dialog
+      .getByRole("button", { name: "Disable calendar subscription", exact: true })
+      .click();
+    await dialog
+      .getByRole("button", { name: "Disable calendar subscription", exact: true })
+      .click();
+    await dialog
+      .getByRole("button", { name: "Enable calendar subscription", exact: true })
+      .waitFor();
     assert.equal(actions.filter((action) => action === "revoke").length, 1);
     await dialog.getByRole("button", { name: "Close", exact: true }).click();
     failStatus = true;
     await subscribe.click();
     await dialog.getByRole("alert").waitFor();
     assert.equal(
-      await dialog.getByRole("button", { name: "Enable live feed", exact: true }).count(),
+      await dialog
+        .getByRole("button", { name: "Enable calendar subscription", exact: true })
+        .count(),
       0,
       "Failed status reads cannot look like a disabled feed",
     );
     failStatus = false;
     await dialog.getByRole("button", { name: "Try again", exact: true }).click();
-    await dialog.getByRole("button", { name: "Enable live feed", exact: true }).waitFor();
+    await dialog
+      .getByRole("button", { name: "Enable calendar subscription", exact: true })
+      .waitFor();
     assert.deepEqual(errors, []);
     console.log(`Live calendar subscription flow passed at ${width}px`);
     await context.close();

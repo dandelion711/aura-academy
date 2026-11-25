@@ -1,13 +1,7 @@
 import { currencyDigits, formatCurrencyAmount } from "@/lib/course-platform/currencies";
 import { discountFromPrices } from "@/lib/billing";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AdminCohortWorkspace } from "./cohort-admin/AdminCohortWorkspace";
 import { ShowInactiveToggle } from "./ShowInactiveToggle";
 import { isInactiveStudent } from "@/lib/student-status";
@@ -106,9 +100,6 @@ function EditorSurface({
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>
-            Review changes in your draft before applying them to the cohort.
-          </DialogDescription>
         </DialogHeader>
         {children}
       </DialogContent>
@@ -541,7 +532,7 @@ export function CoursePlatform({
         continue;
       }
       if ((v === "" || v === undefined) && f.type !== "check")
-        throw new Error(`Complete ${f.label.toLowerCase()}`);
+        throw new Error(`Enter ${f.label.toLowerCase()}`);
       data[f.key] = f.type === "number" ? Number(v) : v;
     }
     if (studentTuition && data.discountedAmount === undefined) data.discountedAmount = data.amount;
@@ -715,13 +706,11 @@ export function CoursePlatform({
                   ? "Attendance and delivery"
                   : "Cohorts and timetable"}
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            {admin
-              ? detailCourse
-                ? `${formatDisplayDate(detailCourse.start, intlLocale)} → ${detailCourse.end ? formatDisplayDate(detailCourse.end, intlLocale) : "Ongoing"}`
-                : "Students, teaching plans, and finances — one searchable workspace."
-              : "Your timetable and financial records, kept together."}
-          </p>
+          {admin && detailCourse && (
+            <p className="mt-1 text-sm text-slate-500">
+              {`${formatDisplayDate(detailCourse.start, intlLocale)} → ${detailCourse.end ? formatDisplayDate(detailCourse.end, intlLocale) : "Ongoing"}`}
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
           <a
@@ -772,7 +761,7 @@ export function CoursePlatform({
           {notice}
         </div>
       )}
-      {!state && !error && <p>Loading courses…</p>}
+      {!state && !error && <p>Loading cohorts…</p>}
       <AlertDialog
         open={!!eraseTarget}
         onOpenChange={(open) => {
@@ -781,12 +770,12 @@ export function CoursePlatform({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Erase cohort permanently?</AlertDialogTitle>
+            <AlertDialogTitle>Delete cohort permanently?</AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently erases the cohort and its lessons, attendance, homework, enrollments,
-              billing, teacher earnings, reports, certificates, and linked history. Shared student
-              and teacher accounts, subjects, resources, and other cohorts’ payment allocations are
-              kept. This cannot be undone.
+              Permanently deletes this cohort and all its lessons, attendance, homework,
+              enrollments, billing, earnings, reports, and certificates. Student and teacher
+              accounts, subjects, resources, and other cohorts’ payments stay intact. This cannot be
+              undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <p className="break-words text-sm font-semibold">{eraseTarget?.name}</p>
@@ -831,17 +820,17 @@ export function CoursePlatform({
                   setAcknowledged(false);
                   setHistoricalPrompt(false);
                   setHistoricalApproved(false);
-                  setNotice("Cohort erased. Shared data has been preserved.");
+                  setNotice("Cohort deleted. Shared data was kept.");
                   setError("");
                   setEraseTarget(null);
                 } catch (error) {
-                  setEraseError(error instanceof Error ? error.message : "Unable to erase cohort");
+                  setEraseError(error instanceof Error ? error.message : "Could not delete cohort");
                 } finally {
                   setBusy(false);
                 }
               }}
             >
-              {busy ? "Erasing…" : "Erase cohort"}
+              {busy ? "Deleting…" : "Delete cohort"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -997,16 +986,15 @@ export function CoursePlatform({
                       <div className="rounded-xl bg-sky-50 p-4 text-sm">
                         <p className="font-semibold">Cohort timezone: {inputZone}</p>
                         <p className="mt-2">
-                          Enter every lesson date and time in the cohort timezone. Saved timestamps
-                          are shown in each viewer’s local timezone in attendance and student
-                          schedules.
+                          Enter dates and times in this timezone. Viewers see them in their local
+                          time.
                         </p>
                       </div>
                     ) : (
                       <p className="rounded-xl bg-sky-50 p-3 text-sm text-sky-950">
                         {op.type === "plan.set"
-                          ? `Weekly times, weekdays and effective dates use the cohort timezone: ${inputZone}. Every timetable and lesson inherits this single setting.`
-                          : `Calendar and billing dates use the cohort timezone (${cohort?.timezone ?? values.timezone ?? deviceZone}); date-only agreements are not converted between timezones.`}
+                          ? `Times and dates use the cohort timezone (${inputZone}).`
+                          : `Dates use the cohort timezone (${cohort?.timezone ?? values.timezone ?? deviceZone}) and aren’t converted across timezones.`}
                       </p>
                     )}
                     <a
@@ -1256,9 +1244,7 @@ export function CoursePlatform({
                                 }
                               >
                                 {!multi && (
-                                  <option value="">
-                                    {f.optional ? "None / inherit" : "Choose…"}
-                                  </option>
+                                  <option value="">{f.optional ? "Default" : "Choose…"}</option>
                                 )}
                                 {choices.map((x, i) => (
                                   <option key={`${x.id}/${i}`} value={x.id}>
@@ -1327,12 +1313,9 @@ export function CoursePlatform({
                     {op.type === "plan.set" && (
                       <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
                         <p>
-                          This timetable change applies from {values.from || "the effective date"}.
-                          Earlier dates keep their previous timetable.
-                        </p>
-                        <p className="mt-2">
-                          To correct past lessons, include their dates in Effective from. Review
-                          will show the historical lessons and financial changes before saving.
+                          Applies from {values.from || "the effective date"} onward; earlier dates
+                          keep their previous schedule. To change past lessons, set an earlier start
+                          date — you’ll review all effects before saving.
                         </p>
                       </div>
                     )}
@@ -1379,10 +1362,6 @@ export function CoursePlatform({
             {admin && state.drafts.length > 0 && (
               <div className={box}>
                 <h2 className="font-semibold">Saved drafts</h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  Open a draft to continue it, or delete it permanently. Applied cohort data is not
-                  affected.
-                </p>
                 <div className="mt-3 grid gap-2">
                   {state.drafts.map((d) => (
                     <div
@@ -1397,7 +1376,7 @@ export function CoursePlatform({
                             : ""}
                         </p>
                         <p className="mt-1 truncate text-sm text-slate-500">
-                          {d.commands[0]?.reason || `Saved at revision ${d.revision}`}
+                          {d.commands[0]?.reason || "Saved draft"}
                         </p>
                       </div>
                       <div className="flex gap-2">
@@ -1424,7 +1403,7 @@ export function CoursePlatform({
                             <button
                               className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-40"
                               disabled={busy}
-                              aria-label={`Delete saved draft with ${d.commands.length} changes`}
+                              aria-label={`Delete saved draft with ${d.commands.length} ${d.commands.length === 1 ? "change" : "changes"}`}
                             >
                               <Trash2 size={16} /> Delete
                             </button>
@@ -1474,7 +1453,9 @@ export function CoursePlatform({
             )}
             {commands.length > 0 && (
               <div className={box}>
-                <h2 className="font-bold">Your draft · {commands.length} changes</h2>
+                <h2 className="font-bold">
+                  Your draft · {commands.length} {commands.length === 1 ? "change" : "changes"}
+                </h2>
                 <ol className="my-4 space-y-2">
                   {commands.map((c, i) => (
                     <li
@@ -1605,15 +1586,15 @@ export function CoursePlatform({
                 )}
                 {!!review.deprecatedLessons?.length && (
                   <section
-                    aria-label={tr("Records to deprecate")}
+                    aria-label={tr("Lessons to cancel")}
                     className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm"
                   >
                     <h3 className="font-semibold">
-                      {tr("Records to deprecate")} · {review.deprecatedLessons.length}
+                      {tr("Lessons to cancel")} · {review.deprecatedLessons.length}
                     </h3>
                     <p className="mt-2">
                       {tr(
-                        "Upcoming lessons will be cancelled. Unused cancelled lessons and their forecasts will be moved out of active records. Recorded learning and financial history stays available.",
+                        "Upcoming lessons will be cancelled and removed from active schedules. Past learning and financial records stay intact.",
                       )}
                     </p>
                     <ul className="mt-3 max-h-48 list-disc overflow-auto pl-5">
@@ -1630,7 +1611,8 @@ export function CoursePlatform({
                 {review.lessons.length > 0 && (
                   <>
                     <p className="text-sm text-slate-500">
-                      {review.lessons.length} lesson changes.
+                      {review.lessons.length}{" "}
+                      {review.lessons.length === 1 ? "lesson change" : "lesson changes"}.
                     </p>
                     <div className="max-h-64 overflow-auto">
                       <table className="w-full text-left text-sm">
@@ -1744,7 +1726,7 @@ export function CoursePlatform({
                         checked={acknowledged}
                         onChange={(e) => setAcknowledged(e.target.checked)}
                       />
-                      I have reviewed these warnings and their resolution.
+                      I have reviewed these warnings.
                     </label>
                   </div>
                 )}
@@ -1924,7 +1906,9 @@ export function CoursePlatform({
                   </table>
                   {!visibleSessions.length && (
                     <p className="py-6 text-slate-500">
-                      No lessons yet. Add a timetable to this cohort.
+                      {admin
+                        ? "No lessons yet. Add a timetable to this cohort."
+                        : "No lessons scheduled yet."}
                     </p>
                   )}
                 </div>
@@ -1961,7 +1945,9 @@ export function CoursePlatform({
                     .slice(0, 50)
                     .map((a) => (
                       <p className="mt-3 text-sm" key={a.id}>
-                        {a.at} · {name(a.actor)} · {a.command.type} · {a.command.reason}
+                        {a.at} · {name(a.actor)} ·{" "}
+                        {operations.find((o) => o.type === a.command.type)?.label ?? a.command.type}{" "}
+                        · {a.command.reason}
                       </p>
                     ))}
                 </details>
@@ -1975,10 +1961,9 @@ export function CoursePlatform({
           <AlertDialogHeader>
             <AlertDialogTitle>This draft changes past records</AlertDialogTitle>
             <AlertDialogDescription>
-              One or more dates are in the past, or a lesson has already started. Continuing can
-              recalculate past lessons, attendance, student charges, and teacher earnings. Closed
-              financial periods and all other safeguards still apply. Do you agree to review this
-              draft as a historical correction?
+              This draft includes past dates or a lesson that has already started. Continuing may
+              recalculate past lessons, attendance, charges, and teacher earnings (closed periods
+              remain locked).
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -1988,7 +1973,7 @@ export function CoursePlatform({
               disabled={busy}
               onClick={() => perform(() => reviewDraft(true))}
             >
-              I agree — review historical changes
+              Review past changes
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

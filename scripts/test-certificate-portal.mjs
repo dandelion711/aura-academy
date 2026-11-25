@@ -864,7 +864,7 @@ try {
       );
       await page.setViewportSize({ width: 1440, height: 1050 });
       await page.goto(`${origin}/portal`);
-      await page.getByText("Workspace", { exact: true }).waitFor();
+      await page.getByText("Menu", { exact: true }).waitFor();
       assert.equal(await page.locator("html").getAttribute("lang"), "en-GB");
       assert.equal(await page.getByRole("button", { name: "Язык", exact: true }).count(), 0);
     }

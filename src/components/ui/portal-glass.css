@@ -495,19 +495,19 @@
   background: transparent;
 }
 
-.student-glass-workspace .student-sidebar-glass.aura-glass {
-  --lg-glass: rgb(242 249 255 / 48%);
-  --lg-blur: 5px;
-  --lg-glass-bend: 1.35;
-  --lg-glass-dispersion: 0.5;
-  --lg-rim-shine: 0.52;
-  --lg-edge: rgb(255 255 255 / 28%);
+.student-glass-workspace .student-sidebar-glass {
   position: absolute;
   inset: 0;
   z-index: -1;
   border-radius: inherit;
   pointer-events: none;
-  box-shadow: 0 16px 40px -14px rgb(7 38 82 / 26%);
+  background-color: rgb(242 249 255 / 58%);
+  backdrop-filter: blur(6px) saturate(1.35);
+  -webkit-backdrop-filter: blur(6px) saturate(1.35);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 68%),
+    inset 0 0 0 0.5px rgb(255 255 255 / 35%),
+    0 16px 40px -14px rgb(7 38 82 / 26%);
 }
 
 .student-glass-workspace
@@ -1069,7 +1069,7 @@ body[data-scroll-locked]:has(.student-workspace) {
   }
   .aura-glass.lg-glass,
   .aura-glass.aura-glass-menu,
-  .student-sidebar-glass.aura-glass,
+  .student-glass-workspace .student-sidebar-glass,
   .portal-nav-indicator.aura-glass,
   .student-location-material.aura-glass {
     background: #f2f7fb;
@@ -1094,10 +1094,14 @@ body[data-scroll-locked]:has(.student-workspace) {
 }
 
 @media (forced-colors: active) {
-  .aura-glass.lg-glass {
+  .aura-glass.lg-glass,
+  .student-glass-workspace .student-sidebar-glass {
     border: 1px solid ButtonText;
     background: Canvas;
     color: CanvasText;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 }
 
@@ -1241,10 +1245,12 @@ body[data-scroll-locked]:has(.student-workspace) {
       color: #eef4fb;
     }
   }
-  .student-glass-workspace .student-sidebar-glass.aura-glass {
-    --lg-glass: rgb(18 32 50 / 54%);
-    --lg-edge: rgb(255 255 255 / 20%);
-    box-shadow: 0 16px 40px -14px rgb(0 6 16 / 58%);
+  .student-glass-workspace .student-sidebar-glass {
+    background-color: rgb(18 32 50 / 62%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 16%),
+      inset 0 0 0 0.5px rgb(255 255 255 / 20%),
+      0 16px 40px -14px rgb(0 6 16 / 58%);
   }
   .student-glass-workspace
     .portal-sidebar
@@ -1351,7 +1357,7 @@ body[data-scroll-locked]:has(.student-workspace) {
   }
   body:has(.student-workspace) .aura-glass.lg-glass,
   body:has(.student-workspace) .aura-glass.aura-glass-menu,
-  .student-sidebar-glass.aura-glass,
+  .student-glass-workspace .student-sidebar-glass,
   .student-workspace .portal-nav-indicator.aura-glass,
   .student-location-material.aura-glass,
   body:has(.student-workspace) .aura-action-menu .aura-menu-material,

@@ -10,18 +10,19 @@ import {
 import { useAuth } from "@/context/AuthProvider";
 import { CourseReviewFinance } from "./CourseReviewFinance";
 import type { Command } from "@/lib/course-platform/domain";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { isHistoricalCorrectionError } from "@/lib/course-platform/drafts";
 
+const sessionStatusLabels: Record<string, string> = {
+  planned: "Scheduled",
+  delivered: "Completed",
+  cancelled: "Cancelled",
+  awaiting_confirmation: "Awaiting confirmation",
+};
+
 export function useCourseActionReview(onSaved: () => void, snapshot?: CoursePortalSnapshot | null) {
-  const { tr, intlLocale } = usePortalI18n();
+  const { tr, intlLocale, number } = usePortalI18n();
   const { user } = useAuth();
 
   const pending = useRef<{ resolve: () => void; reject: (error: Error) => void } | null>(null);
@@ -80,9 +81,6 @@ export function useCourseActionReview(onSaved: () => void, snapshot?: CoursePort
       >
         <DialogHeader>
           <DialogTitle>{tr("Review lesson changes")}</DialogTitle>
-          <DialogDescription>
-            {tr("Check the lesson and attendance changes before saving.")}
-          </DialogDescription>
         </DialogHeader>
         {busy && !review && (
           <p className="text-sm text-slate-500">{tr("Preparing your review…")}</p>
@@ -99,7 +97,7 @@ export function useCourseActionReview(onSaved: () => void, snapshot?: CoursePort
           <div className="space-y-3">
             <p className="text-sm">
               {tr(
-                "This lesson has already started. Reviewing this correction can change attendance and tuition charges. Closed financial periods remain protected.",
+                "This lesson has already started. Saving a correction may change attendance and tuition charges, while closed financial periods stay locked.",
               )}
             </p>
             <Button
@@ -118,9 +116,11 @@ export function useCourseActionReview(onSaved: () => void, snapshot?: CoursePort
           <div className="space-y-4">
             {commands.filter((c) => c.type === "session.attendance").length > 0 && (
               <p className="text-sm">
-                {tr("Update")} {commands.filter((c) => c.type === "session.attendance").length}{" "}
                 {tr(
-                  "attendance marks. Excusal releases eligibility for this lesson’s charge; package and subscription rules still apply.",
+                  "Updating attendance marks ({value0}). Excused lessons are not charged individually, though package and subscription rules still apply.",
+                  {
+                    value0: number(commands.filter((c) => c.type === "session.attendance").length),
+                  },
                 )}
               </p>
             )}
@@ -153,8 +153,13 @@ export function useCourseActionReview(onSaved: () => void, snapshot?: CoursePort
                   </p>
                 )}
                 {l.before?.status !== l.after.status && (
-                  <p className="mt-1 capitalize">
-                    {tr(l.before?.status ?? "New lesson")} → {tr(l.after.status)}
+                  <p className="mt-1">
+                    {tr(
+                      l.before?.status
+                        ? (sessionStatusLabels[l.before.status] ?? l.before.status)
+                        : "New lesson",
+                    )}{" "}
+                    → {tr(sessionStatusLabels[l.after.status] ?? l.after.status)}
                   </p>
                 )}
               </div>
@@ -164,7 +169,7 @@ export function useCourseActionReview(onSaved: () => void, snapshot?: CoursePort
             ) && (
               <p className="text-sm text-slate-500">
                 {tr(
-                  "The cancelled lesson stays in your history. Its purchase carries to the replacement; other scheduled lessons keep their dates.",
+                  "The cancelled lesson stays in history. Its payment applies to the replacement lesson, and other lessons keep their dates.",
                 )}
               </p>
             )}
@@ -188,7 +193,7 @@ export function useCourseActionReview(onSaved: () => void, snapshot?: CoursePort
             {review.issues.length > 0 && (
               <label className="block rounded-xl bg-amber-50 p-3 text-sm">
                 {review.issues.map((issue) => (
-                  <p key={issue}>{issue}</p>
+                  <p key={issue}>{tr(issue)}</p>
                 ))}
                 <span className="mt-3 flex gap-2">
                   <input
@@ -214,7 +219,7 @@ export function useCourseActionReview(onSaved: () => void, snapshot?: CoursePort
                   setReview(null);
                   onSaved();
                 } catch (e) {
-                  setError(e instanceof Error ? e.message : "Could not save changes");
+                  setError(e instanceof Error ? e.message : tr("Could not save changes"));
                   setReview(null);
                 } finally {
                   setBusy(false);

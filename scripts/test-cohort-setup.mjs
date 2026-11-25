@@ -232,7 +232,7 @@ try {
   await page.getByRole("button", { name: "Continue to timetables" }).click();
   await page.getByRole("alert").filter({ hasText: "Choose a course language" }).waitFor();
   await page.getByLabel("Course language", { exact: true }).selectOption("ZHO");
-  await page.getByLabel("Beginning date", { exact: true }).fill(start);
+  await page.getByLabel("Start date", { exact: true }).fill(start);
   await page.getByLabel("Regular teaching ends (optional)", { exact: true }).fill(end);
   await page.getByLabel("Level (optional)", { exact: true }).fill("B1");
   await page.getByRole("checkbox", { name: "Classwork scores", exact: true }).uncheck();
@@ -253,7 +253,7 @@ try {
     "Streamlined cohort",
   );
   assert.equal(await page.getByLabel("Course language", { exact: true }).inputValue(), "ZHO");
-  assert.equal(await page.getByLabel("Beginning date", { exact: true }).inputValue(), start);
+  assert.equal(await page.getByLabel("Start date", { exact: true }).inputValue(), start);
   assert.equal(
     await page.getByRole("checkbox", { name: "Classwork scores", exact: true }).isChecked(),
     false,
@@ -546,10 +546,10 @@ try {
   // Past starting dates use the same workflow and review the historical financial effects.
   const pastStart = addDays(today, -14);
   await page.getByRole("button", { name: "New cohort", exact: true }).click();
-  assert.equal(await page.getByLabel("Beginning date", { exact: true }).getAttribute("min"), null);
+  assert.equal(await page.getByLabel("Start date", { exact: true }).getAttribute("min"), null);
   await page.getByLabel("Cohort name", { exact: true }).fill("Backdated cohort");
   await page.getByLabel("Course language", { exact: true }).selectOption("ZHO");
-  await page.getByLabel("Beginning date", { exact: true }).fill(pastStart);
+  await page.getByLabel("Start date", { exact: true }).fill(pastStart);
   await page.getByLabel("Course finishes by", { exact: true }).selectOption("sessions");
   await page.getByLabel("Target lessons", { exact: true }).fill("3");
   await page.getByLabel("Keep full teacher pay for excused students", { exact: true }).check();
@@ -608,7 +608,7 @@ try {
     await page.getByLabel("Effective from", { exact: true }).inputValue(),
     localTime(now, "Asia/Shanghai").slice(0, 10),
   );
-  await page.getByText("Earlier dates keep their previous timetable.", { exact: false }).waitFor();
+  await page.getByText("earlier dates keep their previous schedule.", { exact: false }).waitFor();
   await page.screenshot({ path: `${output}/historical-timetable-correction.png`, fullPage: true });
   assert.equal(
     await page.getByRole("button", { name: /Correct from timetable beginning/ }).count(),
@@ -648,15 +648,13 @@ try {
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.getByRole("button", { name: "Edit details", exact: true }).click();
   const earlierStart = addDays(pastStart, -7);
-  await page.getByLabel("Beginning date", { exact: true }).fill(earlierStart);
+  await page.getByLabel("Start date", { exact: true }).fill(earlierStart);
   await page.getByRole("button", { name: "Add to draft", exact: true }).click();
   await page.getByRole("button", { name: "Review combined impact", exact: true }).click();
   await page
     .getByRole("heading", { name: "This draft changes past records", exact: true })
     .waitFor();
-  await page
-    .getByRole("button", { name: "I agree — review historical changes", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Review past changes", exact: true }).click();
   await page.getByRole("heading", { name: "Review before applying", exact: true }).waitFor();
   const historicalWarnings = page.getByRole("checkbox", {
     name: "I have reviewed these warnings.",
@@ -683,7 +681,7 @@ try {
   await page.getByRole("button", { name: "New cohort", exact: true }).click();
   await page.getByLabel("Cohort name", { exact: true }).fill("Cohort with unassigned teacher");
   await page.getByLabel("Course language", { exact: true }).selectOption("ENG");
-  await page.getByLabel("Beginning date", { exact: true }).fill(start);
+  await page.getByLabel("Start date", { exact: true }).fill(start);
   await page
     .getByLabel("Regular teaching ends (optional)", { exact: true })
     .fill(addDays(start, 1));
@@ -721,6 +719,7 @@ try {
   await page.getByRole("button", { name: "Save & leave setup", exact: true }).click();
   await page.getByRole("button", { name: "New cohort", exact: true }).click();
   await page.getByRole("button", { name: "Discard saved setup", exact: true }).click();
+  await page.getByRole("button", { name: "Discard setup", exact: true }).click();
   await page.getByLabel("Cohort name", { exact: true }).waitFor();
   assert.equal(setupDrafts.size, 0, "discard removes only the selected setup");
   assert.ok(setupWrites > 10, "edits across all steps upload drafts");
@@ -748,13 +747,13 @@ try {
   const demoPage = await demo.newPage();
   demoPage.on("pageerror", (error) => errors.push(error.message));
   await demoPage.goto(`${origin}/portal?view=classes`);
-  await demoPage.getByRole("heading", { name: "Classes", exact: true }).waitFor();
+  await demoPage.getByRole("heading", { name: "Cohorts", exact: true }).waitFor();
   assert.equal(await demoPage.getByRole("button", { name: "New cohort", exact: true }).count(), 0);
   await demoPage.goto(`${origin}/portal?view=cohorts`);
   await demoPage.getByRole("button", { name: "New cohort", exact: true }).click();
   await demoPage.getByLabel("Cohort name", { exact: true }).fill("Preview guided cohort");
   await demoPage.getByLabel("Course language", { exact: true }).selectOption("ZHO");
-  await demoPage.getByLabel("Beginning date", { exact: true }).fill(start);
+  await demoPage.getByLabel("Start date", { exact: true }).fill(start);
   await demoPage.getByLabel("Regular teaching ends (optional)", { exact: true }).fill(end);
   await demoPage.getByRole("button", { name: "Continue to timetables" }).click();
   await demoPage.getByLabel("Subject", { exact: true }).fill("Speaking");

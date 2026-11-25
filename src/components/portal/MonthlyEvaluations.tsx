@@ -75,13 +75,16 @@ function EvaluationRow({
                 ? tr("Draft — not submitted")
                 : tr("Not started")}
             {progress
-              ? ` · ${progress.subjects.length - missing.length}/${progress.subjects.length} subjects submitted`
+              ? ` · ${tr("{submitted}/{total} subjects submitted", {
+                  submitted: progress.subjects.length - missing.length,
+                  total: progress.subjects.length,
+                })}`
               : ""}
           </p>
         </div>
         {progress && progress.revision > 0 && (
           <span className="text-xs text-sky-700">
-            {tr("Report version")} {progress.revision} {tr("published")}
+            {tr("Published version {value0}", { value0: progress.revision })}
           </span>
         )}
       </div>
@@ -225,9 +228,7 @@ export function PerformanceEditor({
     <section className="portal-card rounded-[26px] p-5 sm:p-6">
       <h2 className="font-serif text-2xl">{tr("Monthly evaluations")}</h2>
       <p className="mt-2 text-sm leading-6 text-slate-500">
-        {tr(
-          "Save a draft, then submit when ready. Each class publishes its own report after all required subjects are submitted.",
-        )}
+        {tr("A cohort report publishes once all required subjects are submitted.")}
       </p>
       <div className="my-5 flex flex-wrap gap-4">
         <label className="text-xs font-medium">
@@ -265,7 +266,7 @@ export function PerformanceEditor({
         <div className="mb-4 text-sm text-red-700">
           <PortalErrorMessage error={error} fallback="Could not check evaluation progress." />
           <Button variant="ghost" onClick={() => setReload((v) => v + 1)}>
-            {tr("Retry")}
+            {tr("Try again")}
           </Button>
         </div>
       )}
@@ -275,7 +276,7 @@ export function PerformanceEditor({
         <p className="text-sm text-slate-500">{tr("Loading…")}</p>
       ) : error ? null : !subjectId ? (
         <p className="text-slate-500">
-          {tr("No eligible lessons or assigned subjects for this class and month.")}
+          {tr("No lessons or assigned subjects to evaluate for this month.")}
         </p>
       ) : (
         <div className="space-y-4">
@@ -311,7 +312,7 @@ export function PerformanceEditor({
 }
 
 export function NotificationOperations() {
-  const { tr, intlLocale, locale } = usePortalI18n();
+  const { tr, intlLocale, locale, number } = usePortalI18n();
 
   const { user, demoMode } = useAuth();
   const { dataVersion: refreshVersion } = useNotifications();
@@ -364,7 +365,7 @@ export function NotificationOperations() {
     : [];
   return (
     <section className="portal-card mb-5 rounded-[26px] p-5 sm:p-6">
-      <h2 className="font-serif text-2xl">{tr("Delivery oversight")}</h2>
+      <h2 className="font-serif text-2xl">{tr("Report delivery status")}</h2>
       {demoMode ? (
         <p className="mt-3 text-sm text-slate-500">
           {tr("Delivery monitoring is available for connected accounts.")}
@@ -378,7 +379,7 @@ export function NotificationOperations() {
                 fallback="Could not load reports and notification status. Try again."
               />
               <Button variant="ghost" onClick={() => setReload((v) => v + 1)}>
-                {tr("Retry")}
+                {tr("Try again")}
               </Button>
             </div>
           )}
@@ -396,11 +397,14 @@ export function NotificationOperations() {
                 </span>
               </p>
               <p className="rounded-xl bg-white/70 p-3 text-sm">
-                {health.failed_runs} {tr("failed runs in 24 hours")}
+                {tr("Failed reminder runs (24h): {value0}", {
+                  value0: number(health.failed_runs),
+                })}
               </p>
               <p className="rounded-xl bg-white/70 p-3 text-sm">
-                {health.missing_billing_dates}{" "}
-                {tr("active cohort accounts have no calculated coverage")}
+                {tr("Active students missing paid-through dates: {value0}", {
+                  value0: number(health.missing_billing_dates),
+                })}
               </p>
             </div>
           )}
@@ -427,7 +431,10 @@ export function NotificationOperations() {
                     <p className="mt-1 text-xs text-sky-700">{report.class_name}</p>
                     <p className="mt-1 text-xs text-slate-500">
                       {report.subjects.length
-                        ? `${report.subjects.length - missing.length}/${report.subjects.length} subjects submitted`
+                        ? tr("{submitted}/{total} subjects submitted", {
+                            submitted: report.subjects.length - missing.length,
+                            total: report.subjects.length,
+                          })
                         : tr("No required subjects")}{" "}
                       ·{" "}
                       {report.revision
@@ -450,7 +457,7 @@ export function NotificationOperations() {
                         setReason("");
                       }}
                     >
-                      {tr("Reconcile subjects")}
+                      {tr("Edit required subjects")}
                     </Button>
                   )}
                 </div>
@@ -467,10 +474,10 @@ export function NotificationOperations() {
       >
         <DialogContent closeLabel={tr("Close")} className="rounded-2xl">
           <DialogHeader>
-            <DialogTitle>{tr("Reconcile required subjects")}</DialogTitle>
+            <DialogTitle>{tr("Required report subjects")}</DialogTitle>
             <DialogDescription>
               {tr(
-                "Choose the subjects required for {student}’s report in {cohort}. If every selected subject has been submitted, saving will publish the report or a new version.",
+                "Select the required subjects for {student}’s report in {cohort}. If all are submitted, saving publishes the report.",
                 { student: editing?.student_name, cohort: editing?.class_name },
               )}
             </DialogDescription>
@@ -496,7 +503,7 @@ export function NotificationOperations() {
           {!selected.length && (
             <p className="text-sm text-amber-800">
               {tr(
-                "No subjects selected. A published report will receive a new version withdrawing its scores; its history will be kept.",
+                "With no subjects selected, saving publishes a new version that removes scores from this report. Earlier versions stay in history.",
               )}
             </p>
           )}
@@ -530,7 +537,7 @@ export function NotificationOperations() {
               }
             }}
           >
-            {tr("Save checklist and check publication")}
+            {tr("Save subjects")}
           </Button>
         </DialogContent>
       </Dialog>

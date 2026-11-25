@@ -97,7 +97,6 @@ function StudentOverview({
             day: "numeric",
           })}
           title={tr(greeting, { value0: user?.name.split(" ")[0] ?? "Student" })}
-          body={tr("Here’s everything you need for a confident week.")}
         />
       </div>
 
@@ -119,9 +118,9 @@ function StudentOverview({
                 <h2 className="mt-5 font-serif text-3xl font-light">
                   {nextLesson?.subjectName ?? tr("No lesson scheduled")}
                 </h2>
-                <p className="mt-2 text-sm text-slate-300">
-                  {nextLesson?.className ?? tr("Your next class will appear here")}
-                </p>
+                {nextLesson?.className && (
+                  <p className="mt-2 text-sm text-slate-300">{nextLesson.className}</p>
+                )}
               </div>
               <CalendarDays aria-hidden="true" className="h-6 w-6 text-sky-200" strokeWidth={1.5} />
             </div>
@@ -193,14 +192,14 @@ function StudentOverview({
               ? attendance === null
                 ? "—"
                 : `${attendance}%`
-              : tr("View attendance")}
+              : tr("Schedule & log")}
           </p>
           <p className="mt-1 text-sm text-slate-500">
             {tr(attendanceEnabled ? "Attendance rate" : "Attendance")}
           </p>
           {!attendanceEnabled ? (
             <p className="mt-5 text-xs text-slate-400">
-              {tr("Attendance scores are disabled for your current cohorts.")}
+              {tr("Attendance isn’t scored for your classes.")}
             </p>
           ) : attendance === null ? (
             <p className="mt-5 text-xs text-slate-400">{tr("No attendance yet")}</p>
@@ -253,7 +252,7 @@ function StudentOverview({
               );
             })}
             {!performanceCohorts.length && (
-              <p className="py-4 text-sm text-slate-500">{tr("No classes available")}</p>
+              <p className="py-4 text-sm text-slate-500">{tr("No classes yet")}</p>
             )}
           </div>
         </Tile>
@@ -271,9 +270,11 @@ function StudentOverview({
             <p className="mt-5 text-sm font-semibold text-slate-800">
               {latestAnnouncement?.title ?? tr("No announcements yet")}
             </p>
-            <p className="mt-2 line-clamp-2 text-xs leading-5 text-slate-500">
-              {latestAnnouncement?.body ?? tr("New academy updates will appear here.")}
-            </p>
+            {latestAnnouncement?.body && (
+              <p className="mt-2 line-clamp-2 text-xs leading-5 text-slate-500">
+                {latestAnnouncement.body}
+              </p>
+            )}
             {latestAnnouncement && (
               <p className="mt-4 text-[11px] font-medium text-sky-700">
                 {tr("From")} {latestAnnouncement.author}
@@ -323,23 +324,21 @@ function StudentOverview({
                 <p className="font-serif text-2xl text-slate-900">{tr("Not covered yet")}</p>
               )}
             </div>
-            <p className="mt-4 text-xs text-slate-400">
-              {!billingVisible
-                ? tr("View the billing summary available to you")
-                : data.courses
-                  ? tr("View balances, covered tuition, and payment history")
-                  : billing
-                    ? tr("{value0} / lesson · {value1}% discount", {
-                        value0: formatManualPrice(
-                          { amount: billing.discountedLessonPrice, currency: billing.currency },
-                          intlLocale,
-                        ),
-                        value1: billing.discountPercent,
-                      })
-                    : data.billings.length > 1
-                      ? tr("View prices and covered lessons by class")
-                      : tr("Billing terms are not configured")}
-            </p>
+            {billingVisible && !data.courses && (
+              <p className="mt-4 text-xs text-slate-400">
+                {billing
+                  ? tr("{value0} / lesson · {value1}% discount", {
+                      value0: formatManualPrice(
+                        { amount: billing.discountedLessonPrice, currency: billing.currency },
+                        intlLocale,
+                      ),
+                      value1: billing.discountPercent,
+                    })
+                  : data.billings.length > 1
+                    ? tr("View prices and covered lessons by class")
+                    : tr("Lesson price not set yet")}
+              </p>
+            )}
           </div>
         </Tile>
       </div>

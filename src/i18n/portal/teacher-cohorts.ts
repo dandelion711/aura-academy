@@ -258,18 +258,18 @@ export const teacherCohortRussian = {
   "Saving setup…": "Сохраняем данные…",
   "Setup could not be saved. Keep this page open and retry.":
     "Не удалось сохранить данные. Оставьте страницу открытой и повторите попытку.",
-  "Setup saved to your account.": "Данные сохранены в вашей учётной записи.",
+  "Setup saved to your account.": "Данные сохранены в вашем аккаунте.",
   "Your edits will be saved to your account automatically.":
-    "Изменения будут автоматически сохраняться в вашей учётной записи.",
+    "Изменения будут автоматически сохраняться в вашем аккаунте.",
   "Retry saving": "Повторить сохранение",
   "Recovered your saved setup. Review it before creating the cohort. Student passwords and sign-in links must be shared again if needed.":
     "Сохранённые данные восстановлены. Проверьте их перед созданием группы. При необходимости заново передайте студентам пароли и ссылки для входа.",
   "Your setup will be saved to your account. Choose New cohort to resume it later.":
-    "Данные будут сохранены в вашей учётной записи. Выберите «Новая группа», чтобы продолжить позже.",
+    "Данные будут сохранены в вашем аккаунте. Выберите «Новая группа», чтобы продолжить позже.",
   "Save & leave setup": "Сохранить и выйти",
   "Saved cohort setups": "Сохранённые черновики групп",
   "Resume a setup saved to your account, or start a new cohort.":
-    "Продолжите создание группы из черновика вашей учётной записи или начните новую группу.",
+    "Продолжите создание группы из черновика вашего аккаунта или начните новую группу.",
   "Loading saved setups…": "Загружаем черновики…",
   "Untitled cohort": "Группа без названия",
   "Resume setup": "Продолжить создание",
@@ -291,20 +291,20 @@ export const teacherCohortRussian = {
   "Ask an admin to restore your manager access to edit this cohort.":
     "Попросите администратора восстановить доступ к управлению, чтобы изменить эту группу.",
   "View cohort": "Посмотреть группу",
-  "Create new student": "Создать студента",
+  "Create new student": "Добавить нового студента",
   Email: "Электронная почта",
   "Cancel new account": "Отменить создание",
-  "Create student account": "Создать учётную запись студента",
-  "Creating account…": "Создание учётной записи…",
+  "Create student account": "Создать аккаунт студента",
+  "Creating account…": "Создаём аккаунт…",
   "Create the account, then get a one-time sign-in link to share privately.":
-    "Создайте учётную запись, затем получите одноразовую ссылку и отправьте её студенту лично.",
+    "Создайте аккаунт, затем получите одноразовую ссылку и отправьте её студенту лично.",
   "Admins assign cohort managers and teachers. After creation, only admins adjust payments or delete cohorts.":
     "Администраторы назначают управляющих и преподавателей. После создания менять оплату или удалять группы могут только администраторы.",
   "Full cohort price": "Полная стоимость обучения в группе",
   "Shared tuition": "Общая стоимость обучения",
   "Student prices & payments received": "Стоимость для студентов и полученные платежи",
   "Teacher compensation": "Оплата преподавателей",
-  "Price applies": "Основа цены",
+  "Price applies": "Способ расчёта",
   "Search currencies": "Поиск валют",
   "Search by currency name or code": "Поиск по названию или коду валюты",
   "Search by country, currency or code": "Поиск по стране, валюте или коду",
@@ -354,7 +354,7 @@ export const teacherCohortRussian = {
   "Choose today or a future date.": "Выберите сегодняшнюю или будущую дату.",
   "Regular teaching ends (optional)": "Окончание занятий (необязательно)",
   "Leave blank for an ongoing cohort or a teaching target. A date limits the available timetable.":
-    "Оставьте пустым для бессрочной группы. Дата ограничивает период расписания.",
+    "Оставьте пустым для бессрочной группы или цели по объёму обучения. Дата ограничивает период расписания.",
   "Every timetable, lesson and teaching date uses this one timezone.":
     "Все занятия и учебные даты используют этот часовой пояс.",
   "The language students study. It also appears in course progress and certificates.":
@@ -371,7 +371,7 @@ export const teacherCohortRussian = {
   "Ready to create": "Всё готово к созданию",
   "No students selected. You can add them after creating the cohort.":
     "Студенты не выбраны. Вы сможете добавить их после создания группы.",
-  "Checking lessons and timetable conflicts…": "Проверка занятий и пересечений расписания…",
+  "Checking lessons and timetable conflicts…": "Проверяем занятия и пересечения расписания…",
   "Lesson preview": "Предпросмотр занятий",
   "View generated lessons": "Посмотреть созданные занятия",
   "Your cohort at a glance": "Кратко о вашей группе",
@@ -381,7 +381,7 @@ export const teacherCohortRussian = {
   "Create & activate": "Создать и активировать",
   "Create draft": "Создать черновик",
   "Update preview": "Обновить предпросмотр",
-  "Creating cohort…": "Создание группы…",
+  "Creating cohort…": "Создаём группу…",
   "After creation": "После создания",
   "Activate cohort — publish its teaching plan": "Активировать группу — опубликовать учебный план",
   "Keep as draft — finish setup later": "Сохранить черновик — завершить настройку позже",
@@ -418,13 +418,13 @@ export const teacherCohortRussian = {
   Ongoing: "Без даты окончания",
   "Add timetable": "Добавить расписание",
   Weekdays: "Дни недели",
-  "Preparing review…": "Подготовка проверки…",
+  "Preparing review…": "Готовим проверку…",
 
   "My cohorts": "Мои группы",
   "Create a cohort, set your timetable, and manage enrolled students.":
     "Создайте группу, настройте расписание и управляйте зачислением студентов.",
   "Refresh cohorts": "Обновить группы",
-  "Loading cohorts…": "Загрузка групп…",
+  "Loading cohorts…": "Загружаем группы…",
   "Admins manage teacher assignments, pricing, payments, and cohort deletion.":
     "Администраторы управляют назначением преподавателей, ценами, платежами и удалением групп.",
   "Your timetables": "Ваше расписание",
@@ -445,11 +445,11 @@ export const teacherCohortRussian = {
     "Изменения применяются с выбранной даты. История предыдущих занятий сохраняется.",
   "Find an existing student": "Найти существующего студента",
   "Search by name": "Поиск по имени",
-  "Finding students…": "Поиск студентов…",
+  "Finding students…": "Ищем студентов…",
   "No matching students. Try another name.": "Студенты не найдены. Попробуйте другое имя.",
   "The student will stop attending from this date. Previous lessons and payments stay in their history.":
     "С этой даты студент перестанет посещать занятия. Предыдущие занятия и платежи сохранятся в истории.",
-  "{value0} lessons affected": "Изменения затронут {value0} занятий",
+  "{value0} lessons affected": "Затронуто занятий: {value0}",
   "Cohort updated": "Группа обновлена",
   "End enrollment": "Завершить обучение",
   "Add student": "Добавить студента",

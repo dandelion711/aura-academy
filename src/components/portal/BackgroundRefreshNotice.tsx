@@ -17,10 +17,10 @@ export function BackgroundRefreshNotice({
     >
       <PortalErrorMessage
         error={error}
-        fallback="Could not refresh. Previously loaded information is still available."
+        fallback="Could not refresh. Showing your last loaded data."
       />
       <Button variant="ghost" size="sm" className="mt-2" onClick={onRetry}>
-        {tr("Retry")}
+        {tr("Try again")}
       </Button>
     </div>
   );

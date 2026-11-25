@@ -142,7 +142,7 @@ try {
     await page
       .getByRole("alert")
       .filter({
-        hasText: locale === "ru" ? "Неверная почта или пароль" : "Invalid login credentials",
+        hasText: locale === "ru" ? "Неверная почта или пароль." : "Wrong email or password.",
       })
       .waitFor();
     assert.equal(

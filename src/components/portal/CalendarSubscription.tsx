@@ -63,7 +63,7 @@ export function CalendarSubscription() {
     } catch (error) {
       setError(
         error instanceof Error && error.message === "calendar_read_only"
-          ? "This account has read-only access."
+          ? "You can’t change calendar settings in this view."
           : "Could not update your calendar subscription. Try again.",
       );
     } finally {
@@ -95,7 +95,7 @@ export function CalendarSubscription() {
           <DialogTitle>{tr("Your lessons in your calendar")}</DialogTitle>
           <DialogDescription>
             {tr(
-              "Subscribe once to see your lesson schedule in Apple Calendar or another calendar app. Changes appear when your calendar refreshes.",
+              "See your lessons in Apple Calendar, Google Calendar, or Outlook. This link is read-only and updates when your calendar refreshes.",
             )}
           </DialogDescription>
         </DialogHeader>
@@ -107,11 +107,6 @@ export function CalendarSubscription() {
           </p>
         ) : (
           <div className="space-y-4">
-            <p className="rounded-xl bg-sky-50 p-4 text-sm leading-6 text-sky-900">
-              {tr(
-                "This is a live, read-only subscription. Manage lesson changes in Aura. Your calendar controls how soon updates appear.",
-              )}
-            </p>
             {!ready && busy && (
               <p className="flex items-center gap-2 text-sm text-slate-500" role="status">
                 <LoaderCircle className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
@@ -128,7 +123,7 @@ export function CalendarSubscription() {
                 {busy && (
                   <LoaderCircle className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
                 )}
-                {tr(busy ? "Enabling live feed…" : "Enable live feed")}
+                {tr(busy ? "Enabling calendar subscription…" : "Enable calendar subscription")}
               </button>
             )}
             {ready && url && !confirmDisable && (
@@ -160,7 +155,7 @@ export function CalendarSubscription() {
                     htmlFor="calendar-subscription-url"
                     className="text-xs font-semibold text-slate-600"
                   >
-                    {tr("Private subscription URL")}
+                    {tr("Subscription link")}
                   </label>
                   <input
                     id="calendar-subscription-url"
@@ -203,18 +198,18 @@ export function CalendarSubscription() {
                   onClick={() => setConfirmDisable(true)}
                   className={`${button} text-slate-500 hover:bg-slate-100 hover:text-slate-800`}
                 >
-                  {tr("Disable live feed")}
+                  {tr("Disable calendar subscription")}
                 </button>
               </>
             )}
             {confirmDisable && (
               <div className="space-y-3 rounded-xl border border-rose-100 bg-rose-50 p-4">
                 <p className="text-sm font-semibold text-slate-900">
-                  {tr("Disable this calendar feed?")}
+                  {tr("Disable calendar subscription?")}
                 </p>
                 <p className="text-sm leading-6 text-slate-600">
                   {tr(
-                    "This link will stop working. Events already saved in your calendar may remain. Enabling the feed again creates a new link that you will need to subscribe to.",
+                    "This link will stop working, though saved events may stay in your calendar. Re-enabling creates a new link you’ll need to add again.",
                   )}
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -224,7 +219,7 @@ export function CalendarSubscription() {
                     onClick={() => void manage("revoke")}
                     className={`${button} bg-rose-700 text-white hover:bg-rose-800`}
                   >
-                    {tr(busy ? "Disabling…" : "Disable live feed")}
+                    {tr(busy ? "Disabling…" : "Disable calendar subscription")}
                   </button>
                   <button
                     type="button"
@@ -232,7 +227,7 @@ export function CalendarSubscription() {
                     onClick={() => setConfirmDisable(false)}
                     className={`${button} text-slate-700 hover:bg-white`}
                   >
-                    {tr("Keep live feed")}
+                    {tr("Keep subscription")}
                   </button>
                 </div>
               </div>

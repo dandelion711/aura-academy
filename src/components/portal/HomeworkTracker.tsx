@@ -90,9 +90,7 @@ export function HomeworkTracker({
             {tr("Homework tracker")}
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-            {tr(
-              "A register is created from every scheduled lesson. Upcoming lessons are shown as scheduled. Record completion exceptions after class.",
-            )}
+            {tr("Select a lesson on the calendar to update homework status.")}
           </p>
         </div>
       )}
@@ -102,7 +100,7 @@ export function HomeworkTracker({
           {!embedded && (
             <div className="mb-5 border-b border-slate-100 pb-5">
               <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                {tr("Class")}
+                {tr("Cohort")}
               </p>
               <Popover open={classPickerOpen} onOpenChange={setClassPickerOpen}>
                 <PopoverTrigger asChild>
@@ -113,7 +111,7 @@ export function HomeworkTracker({
                     aria-expanded={classPickerOpen}
                     className="h-11 w-full justify-between rounded-xl bg-white px-4 font-normal"
                   >
-                    <span className="truncate">{activeClass?.name ?? tr("Choose a class")}</span>
+                    <span className="truncate">{activeClass?.name ?? tr("Choose a cohort")}</span>
                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 text-slate-400" />
                   </Button>
                 </PopoverTrigger>
@@ -122,9 +120,9 @@ export function HomeworkTracker({
                   className="w-[var(--radix-popover-trigger-width)] p-0"
                 >
                   <Command>
-                    <CommandInput placeholder={tr("Search every class…")} />
+                    <CommandInput placeholder={tr("Search cohorts…")} />
                     <CommandList>
-                      <CommandEmpty>{tr("No class found.")}</CommandEmpty>
+                      <CommandEmpty>{tr("No cohort found.")}</CommandEmpty>
                       <CommandGroup>
                         {classes.map((classRecord) => (
                           <CommandItem
@@ -153,9 +151,6 @@ export function HomeworkTracker({
           )}
           <div className="mb-5">
             <p className="text-sm font-semibold">{tr("Homework calendar")}</p>
-            <p className="mt-1 text-xs text-slate-400">
-              {tr("Select a lesson day to review completion and record exceptions.")}
-            </p>
           </div>
           <AttendanceCalendar
             mode="homework"
@@ -170,9 +165,11 @@ export function HomeworkTracker({
                     : group.some((item) => item.status === "incomplete" || item.status === "poor")
                       ? "incomplete"
                       : "complete",
-              label: tr("{value0} · Exceptions: {value1}", {
+              label: tr("{value0} · {value1} not completed", {
                 value0: group[0].subjectName,
-                value1: group.filter((item) => item.status !== "completed").length,
+                value1: group.filter(
+                  (item) => item.status === "incomplete" || item.status === "poor",
+                ).length,
               }),
             }))}
             onDateSelect={(date) => {
@@ -220,7 +217,7 @@ export function HomeworkTracker({
                     void updateStatus(
                       selected.map((item) => item.id),
                       "completed",
-                      "Everyone marked completed",
+                      tr("Everyone marked completed"),
                     );
                   }}
                   className="rounded-full"
@@ -234,7 +231,7 @@ export function HomeworkTracker({
                     void updateStatus(
                       selected.map((item) => item.id),
                       "not_assigned",
-                      "Lesson marked as no homework assigned",
+                      tr("Marked as no homework"),
                     );
                   }}
                   className="rounded-full"
@@ -262,7 +259,7 @@ export function HomeworkTracker({
                       <p className="mt-0.5 text-[11px] text-slate-400">
                         {Date.parse(record.startsAt) > Date.now()
                           ? tr("Scheduled")
-                          : statusMeta[record.status].label}
+                          : tr(statusMeta[record.status].label)}
                       </p>
                     </div>
                   </div>
@@ -291,7 +288,7 @@ export function HomeworkTracker({
             <div>
               <p className="text-sm font-semibold">{tr("Choose a lesson")}</p>
               <p className="mt-2 text-xs text-slate-400">
-                {tr("Select a date on the calendar to update homework exceptions.")}
+                {tr("Select a date on the calendar to update homework.")}
               </p>
             </div>
           </Panel>

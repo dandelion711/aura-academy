@@ -11,11 +11,11 @@ const messages = {
   "Opening your learning center…": "Открываем учебный портал…",
   "Your learning center is open": "Учебный портал открыт",
   "Sign in another way": "Войти другим способом",
-  "Cancel this lesson and schedule a replacement.": "Отменить этот урок и запланировать замену.",
+  "Cancel this lesson and schedule a replacement.": "Отменить это занятие и запланировать замену.",
   "The lesson will remain in your history as cancelled. A replacement will be scheduled. Review the effects on student charges and teacher earnings before saving.":
-    "Урок останется в истории как отменённый. Будет запланирована замена. Перед сохранением проверьте изменения в начислениях ученикам и заработке преподавателей.",
+    "Занятие останется в истории как отменённое. Будет запланирована замена. Перед сохранением проверьте изменения в начислениях студентам и заработке преподавателей.",
   "The lesson will remain in your history as cancelled. A replacement will be scheduled. Student charges and teacher earnings may change. This preview does not show financial amounts. Check the payment terms before saving.":
-    "Урок останется в истории как отменённый. Будет запланирована замена. Начисления ученикам и заработок преподавателей могут измениться. В этом окне суммы не показаны. Перед сохранением проверьте условия оплаты.",
+    "Занятие останется в истории как отменённое. Будет запланирована замена. Начисления студентам и заработок преподавателей могут измениться. В этом окне суммы не показаны. Перед сохранением проверьте условия оплаты.",
 
   ...studentViewRussian,
   "Welcome to": "Добро пожаловать в",
@@ -41,11 +41,11 @@ const messages = {
   "Try again": "Попробовать снова",
   "Preparing your sign-in for installation…": "Подготавливаем вход для установки…",
   "Your sign-in could not be prepared for installation. Try again.":
-    "Не удалось подготовить вход для установки. Повторите попытку.",
+    "Не удалось подготовить вход для установки. Попробуйте ещё раз.",
   "Allow cookies to keep your sign-in when installing Aura.":
     "Разрешите cookie, чтобы сохранить вход при установке Aura.",
   "Your sign-in could not be restored. Reconnect and try again.":
-    "Не удалось восстановить вход. Подключитесь к интернету и повторите попытку.",
+    "Не удалось восстановить вход. Проверьте интернет и попробуйте снова.",
   "Assigned to teach": "Назначены преподавателем",
   "Review the payment details before saving. The receipt will update the student’s payment credit.":
     "Проверьте платёж перед сохранением. Он будет зачислен на баланс студента.",
@@ -57,7 +57,7 @@ const messages = {
   "Reviewing…": "Проверяем…",
   "Enter a payment reference or note": "Введите номер платежа или примечание",
   "The request could not be confirmed. Check your connection and try again.":
-    "Не удалось подтвердить запрос. Проверьте подключение к интернету и повторите попытку.",
+    "Не удалось подтвердить запрос. Проверьте подключение к интернету и попробуйте ещё раз.",
   "Admins manage pricing, teacher assignments, refunds, and cohort deletion. Teachers can record payments received directly.":
     "Администраторы управляют ценами, назначением преподавателей, возвратами и удалением групп. Преподаватели могут записывать полученные напрямую платежи.",
 
@@ -107,7 +107,7 @@ const messages = {
   "Erase cohort": "Удалить группу",
   "Erase cohort permanently?": "Удалить группу навсегда?",
   "Type the cohort name to confirm": "Введите название группы для подтверждения",
-  "Erasing…": "Удаление…",
+  "Erasing…": "Удаляем…",
   "Unable to erase cohort": "Не удалось удалить группу",
   "Cohort erased. Shared data has been preserved.": "Группа удалена. Общие данные сохранены.",
   "The cohort or financial data changed. Refresh and confirm erasure again":
@@ -118,7 +118,7 @@ const messages = {
   "A cohort in this draft no longer exists. Refresh before saving":
     "Одна из групп в черновике больше не существует. Обновите страницу перед сохранением",
   "This permanently erases the cohort and its lessons, attendance, homework, enrollments, billing, teacher earnings, reports, certificates, and linked history. Shared student and teacher accounts, subjects, resources, and other cohorts’ payment allocations are kept. This cannot be undone.":
-    "Группа, её занятия, посещаемость, домашние задания, зачисления, платежные данные, заработок преподавателей, отчёты, сертификаты и связанная история будут удалены навсегда. Общие аккаунты студентов и преподавателей, предметы, ресурсы и части платежей других групп сохранятся. Отменить удаление невозможно.",
+    "Группа, её занятия, посещаемость, домашние задания, зачисления, платёжные данные, заработок преподавателей, отчёты, сертификаты и связанная история будут удалены навсегда. Общие аккаунты студентов и преподавателей, предметы, ресурсы и части платежей других групп сохранятся. Отменить удаление невозможно.",
   "Your tuition price": "Ваша стоимость обучения",
   "Your price": "Ваша цена",
   "{value0}% discount": "Скидка {value0}%",
@@ -128,7 +128,7 @@ const messages = {
   "per hour": "за час",
   "per month": "в месяц",
   "per course": "за курс",
-  "per package · {value0} lessons": "за пакет · {value0} занятий",
+  "per package · {value0} lessons": "за пакет · занятий: {value0}",
 
   "Please evaluate your teacher": "Пожалуйста, оцените преподавателя",
   "Complete evaluation to view result": "Заполните оценку преподавателя, чтобы увидеть результат",
@@ -137,7 +137,7 @@ const messages = {
 
   "Teaching attitude": "Отношение к преподаванию",
   "The teacher is patient and enthusiastic, pays attention to each student's progress, checks homework promptly and provides personalized feedback.":
-    "Преподаватель терпелив и полон энтузиазма, уделяет внимание прогрессу каждого студента, вовремя проверяет домашние задания и дает индивидуальные отзывы.",
+    "Преподаватель терпелив и полон энтузиазма, уделяет внимание прогрессу каждого студента, вовремя проверяет домашние задания и даёт индивидуальные отзывы.",
   "Course content": "Учебный материал",
   "The course content is engaging and practical, covers listening, speaking, reading, writing and Chinese culture, has an appropriate level of difficulty and relates to everyday life.":
     "Содержание курса увлекательное и практичное, охватывает языковые навыки (аудирование, говорение, чтение, письмо) и культуру Китая, имеет оптимальную сложность и близко к реальной жизни.",
@@ -146,13 +146,13 @@ const messages = {
     "Преподаватель понятно объясняет грамматику и лексику, использует эффективные методы, помогая студентам прочно освоить закономерности языка.",
   "Learning outcomes": "Результаты обучения",
   "The learning outcomes are clear. At this stage of the course, I can noticeably feel that my Chinese language skills have improved.":
-    "Результаты обучения очевидны. На данном этапе обучения я отчетливо чувствую рост своего уровня владения китайским языком.",
+    "Результаты обучения очевидны. На данном этапе обучения я отчётливо чувствую рост своего уровня владения китайским языком.",
   "Required · Enter a whole number from 0 to {max}":
     "Обязательное поле · Введите целое число от 0 до {max}",
   "What did you like most about this course? (optional)":
     "Что вам больше всего понравилось в этом курсе? (необязательно)",
   "What do you think could be improved in this course? (optional)":
-    "Что, по вашему мнению, можно улучшить в данном курсе? (необязательно)",
+    "Что можно улучшить в этом курсе? (необязательно)",
   "Submit evaluation and view results": "Отправить оценку и посмотреть результаты",
   "Enter a whole number within the allowed range for every required question.":
     "Введите целое число в указанном диапазоне для каждого обязательного вопроса.",
@@ -185,7 +185,7 @@ const messages = {
   "This exam is not available for evaluation": "Этот экзамен недоступен для оценки",
   "Staff access required": "Требуется доступ сотрудника",
   "Teacher evaluation": "Оценка преподавателя",
-  "Active student account required": "Требуется активная учетная запись студента",
+  "Active student account required": "Требуется активный аккаунт студента",
 
   "Open your browser’s Share menu": "Откройте меню «Поделиться» в браузере",
   "Look beside the address bar or in the browser’s menu for Share.":
@@ -389,7 +389,7 @@ const messages = {
     "{value0}. Повторите, чтобы подтвердить тот же платёж.",
   "{value0}’s billing updated": "Оплата обновлена: {value0}",
   "{value0}'s login and account-owned records were permanently removed.":
-    "Учётная запись и личные данные пользователя {value0} удалены навсегда.",
+    "Аккаунт и личные данные пользователя {value0} удалены навсегда.",
   "{value0}’s payment terms updated": "Условия выплат обновлены: {value0}",
   "{value0}{value1} is the last fully funded lesson.":
     "{value0}{value1} — последнее полностью оплаченное занятие.",
@@ -411,11 +411,11 @@ const messages = {
   "Academic writing": "Академическое письмо",
   Account: "Счёт",
   "Account changes are unavailable in preview mode.": "Изменение аккаунта недоступно в деморежиме.",
-  "Account created": "Учётная запись создана",
+  "Account created": "Аккаунт создан",
   "Account Funds": "Средства на счёте",
   "Account settings": "Настройки аккаунта",
   "Accounts, expertise, and active class assignments":
-    "Учётные записи, специализации и назначенные группы",
+    "Аккаунты, специализации и назначенные группы",
   "Accreditation body\nQualification framework": "Орган аккредитации\nСистема квалификаций",
   Across: "Всего в",
   Actions: "Действия",
@@ -444,7 +444,7 @@ const messages = {
   "Add weekly lesson": "Добавить еженедельное занятие",
   "Add weekly lessons and cohort dates to populate the attendance schedule.":
     "Укажите еженедельные занятия и даты обучения группы, чтобы заполнить журнал посещаемости.",
-  "Adding…": "Добавление…",
+  "Adding…": "Добавляем…",
   "Additional fields: {value0}": "Дополнительные поля: {value0}",
   "Additional required fields (one per line)":
     "Дополнительные обязательные поля (по одному в строке)",
@@ -534,7 +534,7 @@ const messages = {
   "Assign the teachers who teach each subject": "Назначьте преподавателей для каждого предмета",
   "Assign to this cohort": "Зачислить в эту группу",
   "Assigned to this subject": "Назначены на этот предмет",
-  "Assigning…": "Назначение…",
+  "Assigning…": "Назначаем…",
   "At least 8 characters": "Не менее 8 символов",
   Attendance: "Посещаемость",
   "Attendance and delivery": "Посещаемость и проведение занятий",
@@ -687,14 +687,14 @@ const messages = {
   "Confirm password": "Подтвердите пароль",
   "Confirm your current password, then choose a new one with at least 8 characters.":
     "Подтвердите текущий пароль и задайте новый — не менее 8 символов.",
-  "Contact student support": "Связаться с поддержкой студентов",
+  "Contact student support": "Написать в поддержку",
   "Contact the requester and share authorized papers through your approved delivery channel. Changing status does not send an email or grant access to files.":
     "Свяжитесь с заявителем и передайте разрешённые работы через утверждённый канал. Изменение статуса не отправляет письмо и не открывает доступ к файлам.",
-  "Could not {value0} account": "Не удалось изменить учётную запись",
+  "Could not {value0} account": "Не удалось изменить аккаунт",
   "Could not add subject": "Не удалось добавить предмет",
   "Could not assign teacher": "Не удалось назначить преподавателя",
   "Could not cancel lesson": "Не удалось отменить занятие",
-  "Could not delete account": "Не удалось удалить учётную запись",
+  "Could not delete account": "Не удалось удалить аккаунт",
   "Could not download the certificate. Please try again.":
     "Не удалось скачать сертификат. Попробуйте ещё раз.",
   "Could not load billing details": "Не удалось загрузить данные об оплате",
@@ -709,7 +709,7 @@ const messages = {
   "Could not publish announcement": "Не удалось опубликовать объявление",
   "Could not record payment": "Не удалось записать платёж",
   "Could not review changes": "Не удалось проверить изменения",
-  "Could not save account": "Не удалось сохранить учётную запись",
+  "Could not save account": "Не удалось сохранить аккаунт",
   "Could not save attendance": "Не удалось сохранить посещаемость",
   "Could not save cohort": "Не удалось сохранить группу",
   "Could not save evaluation": "Не удалось сохранить оценку",
@@ -738,28 +738,28 @@ const messages = {
   covered: "оплачено",
   "Covered lessons": "Оплаченные занятия",
   "Covered through": "Оплачено до",
-  "Create {value0} account": "Создать учётную запись: {value0}",
+  "Create {value0} account": "Создать аккаунт: {value0}",
   "Create a blank cohort": "Создать новую группу",
   "Create a blank cohort, then build its people, subjects, teaching team, and schedule in any order.":
     "Создайте группу, затем добавьте студентов, предметы, преподавателей и расписание в любом порядке.",
   "Set up cohort details, timetables, students, and payments in one guided flow.":
     "Настройте данные группы, расписания, студентов и оплату в одном пошаговом процессе.",
   "Create a secure login to share directly with the new {value0}. Cohort membership is managed inside each cohort.":
-    "Создайте защищённую учётную запись для нового пользователя. Состав каждой группы настраивается отдельно.",
-  "Create account": "Создать учётную запись",
+    "Создайте аккаунт и передайте данные для входа пользователю. Состав каждой группы настраивается отдельно.",
+  "Create account": "Создать аккаунт",
   "Create announcement": "Создать объявление",
   "Create cohort": "Создать группу",
   "Create English templates for diplomas, proficiency awards and other credentials. All templates include the student, course, dates, hours, grade breakdown, issuer and verification QR code.":
     "Создавайте шаблоны дипломов и сертификатов на английском. Каждый шаблон включает студента, курс, даты, часы, оценки, выдавшего сотрудника и QR-код проверки.",
   "Create login accounts and edit student information. Cohort membership is managed inside each cohort.":
-    "Создавайте учётные записи и редактируйте данные студентов. Состав настраивается в каждой группе.",
+    "Создавайте аккаунты и редактируйте данные студентов. Состав настраивается в каждой группе.",
   "Create one to start building the teaching structure.":
     "Создайте группу, чтобы начать настройку обучения.",
   "Create teacher logins and manage accounts. Cohort and subject assignments are managed inside each cohort.":
-    "Создавайте и настраивайте учётные записи преподавателей. Группы и предметы назначаются внутри каждой группы.",
+    "Создавайте и настраивайте аккаунты преподавателей. Группы и предметы назначаются внутри каждой группы.",
   "Create template": "Создать шаблон",
   "Credentials, enrollment, billing coverage, and status":
-    "Учётные данные, запись на обучение, оплата и статус",
+    "Данные для входа, запись на обучение, оплата и статус",
   Credit: "Остаток средств",
   "Credit before → after": "Остаток до → после",
   current: "оплачено",
@@ -782,7 +782,7 @@ const messages = {
   "Delete saved draft": "Удалить сохранённый черновик",
   "Delete saved draft with {value0} changes": "Удалить черновик с изменениями: {value0}",
   "Delete this saved draft?": "Удалить этот черновик?",
-  "Deleting…": "Удаление…",
+  "Deleting…": "Удаляем…",
   delivered: "проведено",
   Delivery: "Доставка",
   "Delivery monitoring is available for connected accounts.":
@@ -819,7 +819,7 @@ const messages = {
   "Email address": "Электронная почта",
   "Email address is required.": "Укажите электронную почту.",
   "Email change requested": "Запрошено изменение почты",
-  "Email not confirmed": "Электронная почта не подтверждена",
+  "Email not confirmed": "Подтвердите почту перед входом.",
   "End lessons from this date": "Завершить занятия с этой даты",
   "Ending date": "Дата окончания",
   "Ending date (included)": "Дата окончания (включительно)",
@@ -842,7 +842,7 @@ const messages = {
     "Введите каждую цену вместе с валютой, например AED 33",
   "Enter lesson dates and times in": "Вводите даты и время занятий в",
   "Enter the account details provided by Aura Academy.":
-    "Введите данные учётной записи, предоставленные Aura Academy.",
+    "Введите данные аккаунта, предоставленные Aura Academy.",
   "Enter your current password to confirm this change.":
     "Введите текущий пароль, чтобы подтвердить изменение.",
   "Enter your new login email and confirm the change with your current password.":
@@ -871,7 +871,7 @@ const messages = {
   "Final score: {value0} / 100 · Midterm {value1}% / Final {value2}% / Performance {value3}%":
     "Итоговая оценка: {value0} / 100 · Промежуточный экзамен {value1}% / Итоговый экзамен {value2}% / Успеваемость {value3}%",
   "Finance operations": "Финансовые операции",
-  "Finding replacement…": "Поиск замены…",
+  "Finding replacement…": "Подбираем замену…",
   "Finish the current review first": "Сначала завершите текущую проверку",
   "For a date range": "На период",
   "For employers & organizations": "Для работодателей и организаций",
@@ -931,7 +931,7 @@ const messages = {
   "Input timezone": "Часовой пояс ввода",
   "Internal review / delivery notes": "Заметки для внутренней проверки / доставки",
   "Interval: {value0}": "Интервал: {value0}",
-  "Invalid login credentials": "Неверная почта или пароль",
+  "Invalid login credentials": "Неверная почта или пароль.",
   Invited: "Приглашён",
   "Issue a certificate": "Выдать сертификат",
   "Issue certificate": "Выдать сертификат",
@@ -941,14 +941,14 @@ const messages = {
   "Issuer:": "Выдавший сотрудник:",
   "Its tuition status will appear here.": "Здесь появится статус оплаты обучения.",
   "Just now": "Только что",
-  "Keep account": "Оставить учётную запись",
+  "Keep account": "Оставить аккаунт",
   "Keep draft": "Оставить черновик",
   "Keep funded lessons and existing payments in their original currencies.":
     "Сохранить валюты оплаченных занятий и существующих платежей.",
   "Keep this reference:": "Сохраните номер запроса:",
   Language: "Язык",
   "Language proficiency": "Владение языком",
-  "Language search failed.": "Не удалось найти язык.",
+  "Language search failed.": "Не удалось найти язык. Попробуйте ещё раз.",
   "Last success:": "Последний успешный запуск:",
   late: "опоздание",
   Late: "Опоздание",
@@ -979,22 +979,22 @@ const messages = {
     "занятий. Средства применятся автоматически, когда подходящее",
   Level: "Уровень",
   "Live login is not configured yet. Use the preview options below.":
-    "Вход ещё не настроен. Используйте демонстрационный режим ниже.",
+    "Обычный вход ещё не настроен. Используйте демо-режим ниже.",
   "Live sign-in will be available after a Supabase project is connected.":
-    "Вход пока недоступен. Вы можете посмотреть демонстрационный портал.",
+    "Вход пока недоступен. Вы можете открыть демо-режим портала.",
   "Load more ·": "Загрузить ещё ·",
   "Load more reports": "Загрузить ещё отчёты",
   "Load more students": "Загрузить ещё студентов",
-  "Loading academic records…": "Загрузка учебных документов…",
-  "Loading billing…": "Загрузка оплаты…",
-  "Loading courses…": "Загрузка курсов…",
-  "Loading lesson…": "Загрузка занятия…",
-  "Loading lessons…": "Загрузка занятий…",
-  "Loading notifications…": "Загрузка уведомлений…",
-  "Loading schedule…": "Загрузка расписания…",
-  "Loading your account…": "Загрузка аккаунта…",
-  "Loading your workspace…": "Загрузка рабочего пространства…",
-  "Loading…": "Загрузка…",
+  "Loading academic records…": "Загружаем учебные документы…",
+  "Loading billing…": "Загружаем данные об оплате…",
+  "Loading courses…": "Загружаем курсы…",
+  "Loading lesson…": "Загружаем занятие…",
+  "Loading lessons…": "Загружаем занятия…",
+  "Loading notifications…": "Загружаем уведомления…",
+  "Loading schedule…": "Загружаем расписание…",
+  "Loading your account…": "Загружаем аккаунт…",
+  "Loading your workspace…": "Загружаем рабочее пространство…",
+  "Loading…": "Загружаем…",
   "Login details are ready to share.": "Данные для входа готовы к передаче.",
   "m ·": "мин ·",
   "Make a change": "Внести изменение",
@@ -1176,7 +1176,7 @@ const messages = {
   Password: "Пароль",
   "Password updated": "Пароль обновлён",
   "Passwords are handled only by Supabase Auth and are never saved in portal profile data.":
-    "Используйте уникальный пароль, который вы не используете на других сайтах.",
+    "Придумайте пароль, который вы не используете на других сайтах.",
   "Past attendance and payment records stay attached. Charges and teacher earnings may change.":
     "Прошлые отметки посещаемости и платежи сохраняются. Начисления и заработок преподавателей могут измениться.",
   "Pause lessons during this range": "Приостановить занятия на этот период",
@@ -1218,9 +1218,9 @@ const messages = {
   "Portal navigation": "Навигация портала",
   "Prepaid tuition for lessons that have not been delivered yet.":
     "Предоплата за ещё не проведённые занятия.",
-  "Preparing PDF…": "Подготовка PDF…",
-  "Preparing preview…": "Подготовка предварительного просмотра…",
-  "Preparing your review…": "Подготовка проверки…",
+  "Preparing PDF…": "Готовим PDF…",
+  "Preparing preview…": "Готовим предпросмотр…",
+  "Preparing your review…": "Готовим проверку…",
   present: "посещение",
   Present: "Посещение",
   "Preview data": "Демонстрационные данные",
@@ -1228,7 +1228,7 @@ const messages = {
     "Демонстрационные данные · Изучите портал. Войдите с аккаунтом академии, чтобы сохранять записи или выдавать сертификаты.",
   "Preview payments are kept for this session.":
     "Демонстрационные платежи сохраняются на время сеанса.",
-  "Preview portal": "Просмотр портала",
+  "Preview portal": "Демо-режим портала",
   "Previous month": "Предыдущий месяц",
   "Previous page": "Предыдущая страница",
   "Previously covered": "Оплачено ранее",
@@ -1262,7 +1262,7 @@ const messages = {
   "Record tuition payments and review which lessons are covered.":
     "Записывайте оплату обучения и проверяйте покрытие занятий.",
   "Recorded tuition payments": "Записанные платежи за обучение",
-  "Recording…": "Запись…",
+  "Recording…": "Записываем…",
   "Recovery due": "К возврату",
   Refresh: "Обновить",
   "Refresh the portal to reload this lesson": "Обновите портал, чтобы загрузить занятие заново",
@@ -1307,7 +1307,7 @@ const messages = {
   "Review enrollment changes for": "Проверить изменения записи на обучение для",
   "Review entered values": "Проверить введённые данные",
   "Review historical correction": "Проверить исправление прошлых записей",
-  "Review in progress…": "Идёт проверка…",
+  "Review in progress…": "Проверяем…",
   "Review lesson changes": "Проверить изменения занятий",
   "Review replacement": "Проверить замену",
   "Review request": "Проверить запрос",
@@ -1338,7 +1338,7 @@ const messages = {
   "Saved at revision {value0}": "Сохранено в редакции {value0}",
   "Saved calendar times:": "Сохранённое время занятий:",
   "Saved drafts": "Сохранённые черновики",
-  "Saving…": "Сохранение…",
+  "Saving…": "Сохраняем…",
   "Schedule history ·": "История расписания ·",
   "Schedule history and lesson cancellations are available with a connected staff account.":
     "История расписания и отмены доступны в подключённом аккаунте сотрудника.",
@@ -1366,7 +1366,7 @@ const messages = {
   "Search every student": "Поиск по всем студентам",
   "Search every teacher": "Поиск по всем преподавателям",
   "Search serial, student or certificate…": "Номер, студент или сертификат…",
-  "Secure access": "Защищённый доступ",
+  "Secure access": "Безопасный вход",
   "See class schedule": "Посмотреть расписание группы",
   "See what is happening today, stay on top of your progress, and keep every part of your course close at hand.":
     "Узнавайте, что происходит сегодня, следите за прогрессом и держите всё необходимое для курса под рукой.",
@@ -1402,7 +1402,7 @@ const messages = {
   "Sign in with your existing student portal account to follow your course scores, explore your assessment records and view your certificates.":
     "Войдите с аккаунтом учебного портала, чтобы следить за оценками, изучать результаты и просматривать сертификаты.",
   "Sign out": "Выйти",
-  "Signing in…": "Вход…",
+  "Signing in…": "Входим…",
   "Single lesson": "Одно занятие",
   "Some cancelled": "Есть отменённые",
   "Some tuition is not priced yet.": "Стоимость некоторых занятий ещё не задана.",
@@ -1415,7 +1415,7 @@ const messages = {
     "Начните с основных данных. После создания добавьте студентов, предметы, преподавателей и занятия.",
   "Start with the first subject": "Начните с первого предмета",
   "Starts in your display timezone. Choose the timezone first, then enter local dates and times. The saved lesson and review are converted automatically. Changing this selection reinterprets the entered numbers.":
-    "Время начала указано в выбранном часовом поясе. Сначала выберите пояс, затем введите местные даты и время. Сохранённые занятия пересчитываются автоматически. Смена пояса меняет трактовку введённых значений.",
+    "Время начала указано в выбранном часовом поясе. Сначала выберите пояс, затем введите местные даты и время. Если сменить часовой пояс, время пересчитается по-новому.",
   Status: "Статус",
   "Status changes save automatically": "Изменения статуса сохраняются автоматически",
   "Stay in the loop": "Будьте в курсе",
@@ -1453,7 +1453,7 @@ const messages = {
   "Submit request": "Отправить запрос",
   "Submit revision": "Отправить новую версию",
   Submitted: "Отправлено",
-  "Submitting…": "Отправка…",
+  "Submitting…": "Отправляем…",
   subscription: "абонемент",
   "Subscription ": "Абонемент ",
   Sun: "Вс",
@@ -1502,7 +1502,7 @@ const messages = {
   "The ending date must be on or after the beginning date":
     "Дата окончания должна быть не раньше даты начала",
   "The page was closed before saving": "Страница закрыта до сохранения",
-  "The request could not be completed": "Не удалось выполнить запрос",
+  "The request could not be completed": "Не удалось выполнить действие. Попробуйте ещё раз.",
   "The whole school, clearly in view": "Вся школа как на ладони",
   "These payments are waiting for your administrator to assign a class:":
     "Администратор должен назначить группу для этих платежей:",
@@ -1524,9 +1524,9 @@ const messages = {
   "This record is no longer available or you no longer have access to it.":
     "Эта запись недоступна или у вас больше нет к ней доступа.",
   "This removes the student's login, cohort memberships, billing, attendance, homework, and performance records.":
-    "Будут удалены учётная запись студента, участие в группах, расчёты, посещаемость, домашние задания и успеваемость.",
+    "Будут удалены аккаунт студента, участие в группах, расчёты, посещаемость, домашние задания и успеваемость.",
   "This removes the teacher's login, cohort memberships, and payment records. Shared lessons and announcements remain without an active author.":
-    "Будут удалены учётная запись преподавателя, участие в группах и выплаты. Общие занятия и объявления останутся без активного автора.",
+    "Будут удалены аккаунт преподавателя, участие в группах и выплаты. Общие занятия и объявления останутся без активного автора.",
   Thu: "Чт",
   Thursday: "Четверг",
   Time: "Время",
@@ -1549,9 +1549,9 @@ const messages = {
     "Цена некоторых занятий ещё настраивается. Баланс учитывает только занятия с согласованной или заданной ценой.",
   "Tuition payment": "Оплата обучения",
   Type: "Тип",
-  "Unable to save": "Не удалось сохранить",
+  "Unable to save": "Не удалось сохранить. Попробуйте ещё раз.",
   "Unable to save.": "Не удалось сохранить. Попробуйте ещё раз.",
-  "Unable to sign in.": "Не удалось войти.",
+  "Unable to sign in.": "Не удалось войти. Проверьте подключение и попробуйте ещё раз.",
   "Unallocated credit": "Нераспределённый остаток",
   Unassigned: "Не назначено",
   "Unavailable in preview": "Недоступно в деморежиме",
@@ -1562,14 +1562,14 @@ const messages = {
   "Unread only": "Только непрочитанные",
   "Up next": "Следующее занятие",
   Update: "Обновить",
-  "Update account and profile information.": "Обновите учётную запись и профиль.",
+  "Update account and profile information.": "Обновите данные аккаунта и профиля.",
   "Update learning profiles for students in your assigned classes. Login and enrollment are managed by administrators.":
-    "Обновляйте учебные профили студентов ваших групп. Учётными записями и зачислением управляют администраторы.",
+    "Обновляйте учебные профили студентов ваших групп. Аккаунтами и зачислением управляют администраторы.",
   "Update the cohort identity without changing its people or teaching plan.":
     "Обновите данные группы, не меняя её состав и учебный план.",
   Updates: "Новости",
   "Updates from your teachers and the Aura team.": "Новости от преподавателей и команды Aura.",
-  "Updating lessons…": "Обновление занятий…",
+  "Updating lessons…": "Обновляем занятия…",
   "Use my device timezone": "Использовать часовой пояс устройства",
   "Verification is unavailable:": "Не удалось проверить сертификат. Попробуйте ещё раз.",
   "Verified academy record": "Подтверждённая запись академии",
@@ -1615,12 +1615,12 @@ const messages = {
   "Your account": "Ваш аккаунт",
   "Your account is inactive. Contact an administrator for access.":
     "Ваш аккаунт неактивен. Обратитесь к администратору.",
-  "Your account profile could not be loaded.": "Не удалось загрузить профиль аккаунта.",
-  "Your account session is unavailable.": "Сеанс аккаунта недоступен.",
+  "Your account profile could not be loaded.": "Не удалось загрузить аккаунт. Попробуйте ещё раз.",
+  "Your account session is unavailable.": "Не удалось проверить вход. Войдите снова.",
   "Your classes": "Ваши группы",
   "Your classes are in good shape. Here’s what needs your attention today.":
     "Ваши группы и задачи, которые требуют внимания.",
-  "Your classroom, thoughtfully organized": "Ваш учебный класс в одном месте",
+  "Your classroom, thoughtfully organized": "Учебный процесс в одном месте",
   "Your compensation": "Ваше вознаграждение",
   "Your current password is incorrect.": "Текущий пароль неверен.",
   "Your draft ·": "Ваш черновик ·",
@@ -1684,12 +1684,12 @@ const messages = {
   "Save any unfinished work before opening this notification.":
     "Сохраните незавершённую работу перед открытием уведомления.",
   "Installation could not be started. Please try again.":
-    "Не удалось начать установку. Попробуйте снова.",
+    "Не удалось начать установку. Попробуйте ещё раз.",
   "Push is not configured correctly.": "Уведомления настроены некорректно.",
   "Notifications could not be enabled. Please try again.":
-    "Не удалось включить уведомления. Попробуйте снова.",
+    "Не удалось включить уведомления. Попробуйте ещё раз.",
   "Notifications could not be disabled. Please try again.":
-    "Не удалось отключить уведомления. Попробуйте снова.",
+    "Не удалось отключить уведомления. Попробуйте ещё раз.",
   "Sign in to enable notifications.": "Войдите, чтобы включить уведомления.",
   Settings: "Настройки",
   "Choose what you’d like to manage.": "Выберите, что вы хотите настроить.",
@@ -1750,11 +1750,213 @@ const messages = {
   "Archive {value0}?": "Архивировать {value0}?",
   "This disables the teacher's sign-in and hides them from active lists. Past lessons, cohort records, and payment history stay intact.":
     "Доступ преподавателя к системе отключится, и он исчезнет из активных списков. Прошедшие занятия, данные групп и история выплат сохранятся.",
-  "Archiving…": "Архивация…",
+  "Archiving…": "Архивируем…",
   "Archive teacher": "Архивировать",
   "Show all notifications": "Показать все уведомления",
   "Open performance & certificates": "Открыть успеваемость и сертификаты",
   chargeback: "возврат по спору",
   opening: "начальный остаток",
+  "Back to sign in": "Назад ко входу",
+  "Use the email and password from Aura Academy.": "Используйте почту и пароль от Aura Academy.",
+  "Try the portal with sample data. Real records won’t change.":
+    "Посмотрите портал на примерах — настоящие данные не изменятся.",
+  "Manage your cohorts, students, attendance, and learning materials from one calm workspace.":
+    "Управляйте группами, студентами, посещаемостью и учебными материалами в одном месте.",
+  "Preview portal options": "Роли для демо-режима портала",
+  "Check your schedule, homework, and progress in one place.":
+    "Расписание, домашние задания и успехи — в одном месте.",
+  "Support teachers, organize cohorts, and keep student operations running smoothly.":
+    "Помогайте преподавателям, организуйте группы и учебные процессы.",
+  "{amount} credit remaining. It will automatically cover future {currency} lessons.":
+    "Остаток средств: {amount}. Он автоматически пойдёт на будущие занятия в {currency}.",
+  "{submitted}/{total} subjects submitted":
+    "Отправлено оценок по предметам: {submitted} из {total}",
+  "{value0} · {value1} not completed": "{value0} · не выполнено: {value1}",
+  "{value0}’s login and student records were permanently deleted.":
+    "Аккаунт и учебные данные студента {value0} удалены навсегда.",
+  "{value0}{value1} is the last fully covered lesson.":
+    "{value0}{value1} — последнее полностью оплаченное занятие.",
+  "A cohort report publishes once all required subjects are submitted.":
+    "Отчёт по группе публикуется, когда отправлены оценки по всем обязательным предметам.",
+  "Active students missing paid-through dates: {value0}":
+    "Активных студентов без даты оплаты до: {value0}",
+  "Add a subject to assign teachers and schedule weekly lessons.":
+    "Добавьте предмет, чтобы назначить преподавателей и настроить расписание.",
+  "Add cohort dates and weekly lessons to see the attendance schedule.":
+    "Укажите даты группы и регулярные занятия, чтобы увидеть журнал посещаемости.",
+  "After creating the account, add the {value0} inside each cohort.":
+    "После создания аккаунта добавьте пользователя ({value0}) в нужную группу.",
+  "After creating the account, copy the login details and sign-in link to share privately.":
+    "После создания аккаунта скопируйте данные для входа и ссылку, чтобы передать их лично.",
+  "Amount ({currency})": "Сумма ({currency})",
+  "Amounts stay the same numerically — only the currency changes.":
+    "Числа останутся прежними, изменится только валюта.",
+  "Assign a teacher to {subject}. Cohort payment rates are managed in Payments & billing.":
+    "Назначьте преподавателя на предмет «{subject}». Ставки оплаты настраиваются в разделе «Платежи и расчёты».",
+  "Attendance breakdown": "Статистика посещаемости",
+  "Attendance breakdown: {value0}": "Статистика посещаемости: {value0}",
+  "Attendance isn’t scored for your classes.": "Посещаемость не оценивается в ваших группах.",
+  "Back to attendance breakdown": "Назад к статистике посещаемости",
+  "Choose a cohort": "Выберите группу",
+  "Choose an end date on or after the start date": "Выберите дату окончания не раньше даты начала",
+  "Cohort and subject assignments are managed inside each cohort.":
+    "Группы и предметы назначаются внутри каждой группы.",
+  "Cohort created in preview mode": "Группа создана в демо-режиме",
+  "Cohort membership is managed inside each cohort.":
+    "Состав студентов настраивается внутри каждой группы.",
+  "Cohort workspace": "Управление группой",
+  "Copy and send each new student their login details now — passwords are only shown during this session.":
+    "Скопируйте и передайте новым студентам данные для входа сейчас — пароль больше не будет показан.",
+  "Could not save changes": "Не удалось сохранить изменения",
+  "Current balance includes prepaid tuition across all cohorts in the same currency. Amounts cover priced tuition only.":
+    "Текущий баланс включает предоплату по всем группам в этой валюте и учитывает только занятия с заданной ценой.",
+  "Dates are inclusive. Changing them updates upcoming lessons and keeps past lesson history.":
+    "Даты включаются полностью. Изменение обновит будущие занятия, а история прошедших сохранится.",
+  "Disable calendar subscription": "Отключить подписку на календарь",
+  "Disable calendar subscription?": "Отключить подписку на календарь?",
+  "Discard saved setup?": "Удалить черновик группы?",
+  "Discard setup": "Удалить черновик",
+  "Draft cohort": "Черновик группы",
+  "Draft cohort created": "Черновик группы создан",
+  "Due now and unpaid amounts are for this cohort. Current balance includes prepaid tuition across all cohorts in the same currency (priced tuition only).":
+    "К оплате сейчас и задолженность относятся к этой группе. Текущий баланс включает предоплату по всем группам в той же валюте (только занятия с заданной ценой).",
+  "Earnings by cohort": "Заработок по группам",
+  "Edit lesson pricing for {student} in {cohort}. Other cohorts keep their own rates.":
+    "Настройте цену занятий для студента {student} в группе «{cohort}». Цены в других группах не изменятся.",
+  "Edit required subjects": "Изменить обязательные предметы",
+  "End date": "Дата окончания",
+  "End date not set": "Дата окончания не задана",
+  "Enter an amount greater than 0 (up to 2 decimal places).":
+    "Введите сумму больше 0 (до 2 знаков после запятой).",
+  "Evaluate your teacher to see your result": "Оцените преподавателя, чтобы увидеть результат",
+  "Everyone marked completed": "Все отмечены как выполнившие",
+  "Existing passwords can’t be shown. Creating a one-time sign-in link replaces any previous unused link without signing the student out.":
+    "Текущий пароль нельзя посмотреть. Новая одноразовая ссылка заменит прежнюю неиспользованную и не разлогинит студента.",
+  "Failed reminder runs (24h): {value0}": "Ошибок отправки напоминаний за 24 ч: {value0}",
+  "Finish all five steps to activate this cohort for students.":
+    "Пройдите все пять шагов, чтобы открыть группу для студентов.",
+  "Homework breakdown": "Статистика домашних заданий",
+  "Homework breakdown: {value0}": "Статистика домашних заданий: {value0}",
+  "Includes adjustments. Upcoming lessons are estimates until completed.":
+    "Учтены корректировки. Суммы за будущие занятия предварительны до их проведения.",
+  "Keep setup": "Оставить черновик",
+  "Keep subscription": "Оставить подписку",
+  "Leave blank to use the full cohort price. Only record money already received — this does not charge the student.":
+    "Оставьте пустым, чтобы применить общую цену группы. Записывайте только уже полученные деньги — списания не происходит.",
+  "Lesson earnings, adjustments, and recorded payouts":
+    "Начисления за занятия, корректировки и выплаты",
+  "Lesson price not set yet": "Цена занятия ещё не задана",
+  "Lessons through {date} were already covered before your current balance started.":
+    "Занятия по {date} были оплачены до начала учёта текущего баланса.",
+  "Lessons to cancel": "Занятия к отмене",
+  "Manage cohorts": "Управлять группами",
+  "Marked as no homework": "Отмечено: без домашнего задания",
+  "Marked lessons: {value0}": "Отмечено занятий: {value0}",
+  Menu: "Меню",
+  "Needs work": "Нужно доработать",
+  "New prices apply only to future unpaid lessons. Started and paid lessons keep their agreed price.":
+    "Новые цены действуют только для будущих неоплаченных занятий. Начатые и оплаченные занятия сохраняют прежнюю цену.",
+  "No active cohorts.": "Нет активных групп.",
+  "No billing yet": "Начислений пока нет",
+  "No classes yet": "У вас пока нет групп",
+  "No cohort found.": "Группа не найдена.",
+  "No cohort specialties assigned": "Группы и ставки ещё не назначены",
+  "No cohorts available": "Нет доступных групп",
+  "No lessons billed yet.": "Оплаченных занятий пока нет.",
+  "No lessons have been fully covered yet.": "Полностью оплаченных занятий пока нет.",
+  "No lessons or assigned subjects to evaluate for this month.":
+    "За этот месяц нет занятий или назначенных предметов для оценки.",
+  "No lessons scheduled today.": "На сегодня занятий нет.",
+  "No report was issued for this month. Earlier versions are still in your history.":
+    "Отчёт за этот месяц не выдан. Предыдущие версии сохранились в истории.",
+  "Not completed or needs work": "Не выполнено или нужно доработать",
+  "Nothing needs attention": "Всё в порядке",
+  "Only enabled items count toward overall performance. Cannot be changed after creation.":
+    "В общую успеваемость входят только включённые пункты. После создания настройки нельзя изменить.",
+  "Opening analytics…": "Открываем аналитику…",
+  "Other subjects keep their existing lessons.":
+    "Занятия по другим предметам останутся без изменений.",
+  "Payments cover same-currency lessons in date order. Cancelled lessons and excused absences aren’t charged.":
+    "Платежи покрывают занятия в той же валюте по порядку дат. Отменённые занятия и уважительные пропуски не оплачиваются.",
+  "Performance records will appear after a cohort is assigned.":
+    "Оценки появятся после назначения группы.",
+  "Permanently delete {name}?": "Удалить {name} навсегда?",
+  "Prices aren’t set for all lessons yet.": "Цены заданы ещё не для всех занятий.",
+  Read: "Прочитано",
+  "Registers appear here once lessons are scheduled.":
+    "Журналы появятся, когда будут запланированы занятия.",
+  "Remaining credit": "Остаток средств",
+  "Report delivery status": "Статус отправки отчётов",
+  "Report withdrawn": "Отчёт отозван",
+  "Required report subjects": "Обязательные предметы отчёта",
+  "Review payment": "Проверить платёж",
+  "Review these changes before saving.": "Проверьте изменения перед сохранением.",
+  "Same-currency balance is shared across your classes. Each class has its own lesson price.":
+    "Баланс в одной валюте общий для всех ваших групп, а стоимость занятий у каждой группы своя.",
+  "Save subjects": "Сохранить предметы",
+  "Saved immediately (enrollment and payments save with the cohort). Copy the login details after creating.":
+    "Сохраняется сразу (зачисление и платежи — вместе с группой). Скопируйте данные для входа после создания.",
+  "Schedule & log": "Расписание и журнал",
+  "Search cohorts…": "Найти группу…",
+  "Search teachers": "Найти преподавателя",
+  "See cohort billing": "Открыть оплату группы",
+  "See your lessons in Apple Calendar, Google Calendar, or Outlook. This link is read-only and updates when your calendar refreshes.":
+    "Подключите расписание к Apple Календарю, Google Календарю или Outlook. Подписка только для чтения и обновляется вместе с вашим календарём.",
+  "Select a date on the calendar to update homework.":
+    "Выберите дату в календаре, чтобы отметить домашнее задание.",
+  "Select a highlighted day to see its lessons and earnings.":
+    "Выберите выделенный день, чтобы посмотреть занятия и начисления.",
+  "Select a lesson on the calendar to update homework status.":
+    "Выберите занятие в календаре, чтобы отметить домашнее задание.",
+  "Select the required subjects for {student}’s report in {cohort}. If all are submitted, saving publishes the report.":
+    "Выберите обязательные предметы для отчёта студента {student} в группе «{cohort}». Если оценки по всем уже отправлены, отчёт опубликуется сразу.",
+  "Shared across all your courses in this currency.": "Общий баланс для всех курсов в этой валюте.",
+  "Show {count} more": "Показать ещё {count}",
+  "Show more lessons ({count} left)": "Показать ещё занятия (осталось {count})",
+  "Start date": "Дата начала",
+  "Start date not set": "Дата начала не задана",
+  "Student and staff channels are separate.":
+    "Объявления для студентов и сотрудников публикуются в отдельных каналах.",
+  "Subject removed from this cohort": "Предмет удалён из группы",
+  "Subscription link": "Ссылка на подписку",
+  "Teaching assignment ended. Past records stay in history.":
+    "Назначение преподавателя завершено. Прошлые записи сохранились в истории.",
+  "The cancelled lesson stays in history. Its payment applies to the replacement lesson, and other lessons keep their dates.":
+    "Отменённое занятие сохранится в истории. Его оплата перейдёт на замену, а даты остальных занятий не изменятся.",
+  "These payments aren’t linked to a cohort yet. Assigning one applies it only to {cohort}.":
+    "Эти платежи ещё не привязаны к группе. После привязки платёж будет учтён только для «{cohort}».",
+  "This item isn’t available. It may have been removed, or you may not have access.":
+    "Эта запись недоступна — возможно, она удалена или к ней нет доступа.",
+  "This lesson has already started. Saving a correction may change attendance and tuition charges, while closed financial periods stay locked.":
+    "Занятие уже началось. Исправление может изменить посещаемость и начисления, при этом закрытые финансовые периоды останутся заблокированы.",
+  "This lesson is out of date. Refresh the page and try again.":
+    "Данные занятия устарели. Обновите страницу и попробуйте ещё раз.",
+  "This link will stop working, though saved events may stay in your calendar. Re-enabling creates a new link you’ll need to add again.":
+    "Ссылка перестанет работать, но уже добавленные события могут остаться в календаре. При повторном включении появится новая ссылка.",
+  "This permanently deletes the saved setup. Any student accounts you created stay in the directory.":
+    "Черновик будет удалён навсегда. Созданные аккаунты студентов останутся в списке.",
+  "This report isn’t available.": "Этот отчёт недоступен.",
+  "Tuition is fully covered through this date.": "Обучение полностью оплачено по эту дату.",
+  "Tuition isn’t set up for this class yet.": "Оплата для этой группы ещё не настроена.",
+  Unread: "Непрочитанные",
+  "Unread: {count}": "Непрочитанных: {count}",
+  "Upcoming lessons will be cancelled and removed from active schedules. Past learning and financial records stay intact.":
+    "Будущие занятия будут отменены и убраны из актуального расписания. Прошлые учебные и финансовые записи сохранятся.",
+  "Updating attendance marks ({value0}). Excused lessons are not charged individually, though package and subscription rules still apply.":
+    "Обновится отметок посещаемости: {value0}. Пропуски по уважительной причине не списываются отдельно, но правила пакетов и абонементов сохраняются.",
+  "Version {version}": "Версия {version}",
+  "Version {version} · Published {date}": "Версия {version} · Опубликовано {date}",
+  "View students in your cohorts. Edit accounts and enrollments in My cohorts.":
+    "Студенты из ваших групп. Управлять составом и аккаунтами можно в разделе «Мои группы».",
+  "Where should {from} change to {to}?": "Где поменять {from} на {to}?",
+  "With no subjects selected, saving publishes a new version that removes scores from this report. Earlier versions stay in history.":
+    "Если ни один предмет не выбран, сохранение выпустит новую версию отчёта без оценок. Предыдущие версии останутся в истории.",
+  "Your cohorts": "Ваши группы",
+  "Your homework status for each lesson — nothing to upload here.":
+    "Статус домашних заданий по каждому занятию — загружать ничего не нужно.",
+  "Your overall score appears once every graded area has a score.":
+    "Общая оценка появится, когда будут выставлены оценки по всем разделам.",
+  "Setup could not be saved. Keep this page open and retry.":
+    "Не удалось сохранить данные. Оставьте страницу открытой и попробуйте ещё раз.",
 } satisfies PortalCatalog;
 export default messages;

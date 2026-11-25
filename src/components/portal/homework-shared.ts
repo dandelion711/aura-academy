@@ -18,8 +18,8 @@ export const statusMeta: Record<
     icon: CircleAlert,
   },
   poor: {
-    label: "Completed poorly",
-    shortLabel: "Poor",
+    label: "Needs work",
+    shortLabel: "Needs work",
     style: "bg-amber-100 text-amber-700",
     icon: CircleAlert,
   },

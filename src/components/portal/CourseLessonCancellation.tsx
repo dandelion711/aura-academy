@@ -92,9 +92,6 @@ export function CourseLessonCancellation({
         </span>
         <div>
           <h3 className="font-semibold text-slate-900">{tr("Change a lesson")}</h3>
-          <p className="mt-1 text-sm leading-relaxed text-slate-600">
-            {tr("Choose a new date or cancel the lesson.")}
-          </p>
         </div>
       </div>
       {lessonId ? (
@@ -177,7 +174,7 @@ export function CourseLessonCancellation({
           className={`h-11 rounded-full ${action === "cancel" ? "bg-red-700 hover:bg-red-800" : "bg-[#173c5a] hover:bg-[#214e70]"}`}
         >
           {busy
-            ? tr("Review in progress…")
+            ? tr("Preparing review…")
             : tr(action === "cancel" ? "Review cancellation" : "Review date change")}
         </Button>
       </div>

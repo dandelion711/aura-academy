@@ -150,7 +150,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
         {tr("Skip to content")}
       </a>
       <aside className="portal-sidebar fixed inset-y-0 left-0 z-30 hidden w-[248px] px-5 py-6 lg:flex lg:flex-col">
-        {glass && <GlassSurface aria-hidden="true" className="student-sidebar-glass" />}
+        {glass && <div aria-hidden="true" className="student-sidebar-glass" />}
         <Link to="/" className="portal-brand flex items-center px-2 py-1">
           <AuraLogo alt="Aura" className="h-auto w-36" />
         </Link>
@@ -161,7 +161,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
 
         <div className="mt-8 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6">
           <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-600">
-            {tr("Workspace")}
+            {tr("Menu")}
           </p>
           <PortalNavigation
             nav={nav}
@@ -176,7 +176,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
               className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-500 hover:bg-white/50 hover:text-slate-900"
             >
               <CheckCircle2 aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={1.8} />
-              {tr("Certificate portal")}
+              {tr("Certificates")}
             </Link>
 
             <button
@@ -241,7 +241,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
                     }),
                     "separator",
                     {
-                      label: tr("Certificate portal"),
+                      label: tr("Certificates"),
                       icon: <CheckCircle2 aria-hidden="true" />,
                       onSelect: () => void navigateRoute({ to: "/certificates" }),
                     },
@@ -294,7 +294,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
                     >
                       <Link to="/certificates">
                         <CheckCircle2 aria-hidden="true" strokeWidth={1.8} />
-                        {tr("Certificate portal")}
+                        {tr("Certificates")}
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem

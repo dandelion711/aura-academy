@@ -29,9 +29,16 @@ import {
 } from "@/components/ui/dialog";
 
 function billingDate(intlLocale: string, value: string) {
-  if (!value) return "No lessons covered";
+  if (!value) return "Not covered yet";
   return formatDisplayDate(value, intlLocale);
 }
+
+const coverageStatusLabel: Partial<Record<LessonCoverage["status"], string>> = {
+  opening_coverage: "Previously covered",
+  paid: "Paid",
+  partial: "Partial",
+  unpaid: "Unpaid",
+};
 
 export function LessonCoverageList({ lessons }: { lessons: LessonCoverage[] }) {
   const { tr, intlLocale } = usePortalI18n();
@@ -92,9 +99,7 @@ export function LessonCoverageList({ lessons }: { lessons: LessonCoverage[] }) {
                   <span
                     className={`inline-block rounded-lg px-2 py-1 ${lesson.status === "paid" || lesson.status === "opening_coverage" ? "bg-emerald-50 text-emerald-700" : lesson.status === "partial" ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-600"}`}
                   >
-                    {lesson.status === "opening_coverage"
-                      ? tr("Previously covered")
-                      : lesson.status.replaceAll("_", " ")}
+                    {tr(coverageStatusLabel[lesson.status] ?? lesson.status)}
                   </span>
                 </td>
               </tr>
@@ -108,8 +113,7 @@ export function LessonCoverageList({ lessons }: { lessons: LessonCoverage[] }) {
           className="mt-4 rounded-xl"
           onClick={() => setLimit((value) => value + 24)}
         >
-          {tr("Show more lessons (")}
-          {lessons.length - limit} {tr("remaining)")}
+          {tr("Show more lessons ({count} left)", { count: lessons.length - limit })}
         </Button>
       )}
     </div>
@@ -154,7 +158,7 @@ export function BillingTotals({ details }: { details: BillingDetails }) {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
           [tr("Payments received"), totalLabel("totalPaid")],
-          [tr("Unallocated credit"), totalLabel("credit")],
+          [tr("Remaining credit"), totalLabel("credit")],
           [tr("Due for started lessons"), totalLabel("outstanding")],
         ].map(([label, value]) => (
           <div key={label} className="rounded-xl bg-slate-50 p-3">
@@ -171,10 +175,10 @@ export function BillingTotals({ details }: { details: BillingDetails }) {
       </div>
       {unusedCredit.map(({ currency, summary }) => (
         <p key={currency} className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
-          {formatManualPrice({ amount: summary.credit, currency }, intlLocale)}{" "}
-          {tr("remains as credit because there are no unpaid")} {currency}{" "}
-          {tr("lessons. It will apply automatically when an eligible")} {currency}
-          {tr("lesson is added.")}
+          {tr("{amount} credit remaining. It will automatically cover future {currency} lessons.", {
+            amount: formatManualPrice({ amount: summary.credit, currency }, intlLocale),
+            currency,
+          })}
         </p>
       ))}
     </div>
@@ -259,7 +263,7 @@ export function StudentBillingDetailsDialog({
       !pendingPayment.current &&
       (!Number.isFinite(value) || value <= 0 || !/^\d+(\.\d{1,2})?$/.test(amount))
     ) {
-      toast.error(tr("Enter a positive amount with at most two decimal places"));
+      toast.error(tr("Enter an amount greater than 0 (up to 2 decimal places)."));
       return;
     }
     if (!paidOn || paidOn > schoolDate()) {
@@ -340,7 +344,7 @@ export function StudentBillingDetailsDialog({
           </DialogTitle>
           <DialogDescription>
             {tr(
-              "Payments cover enrolled lessons across all courses in the same currency in date order. Cancelled lessons and excused absences are not charged.",
+              "Payments cover same-currency lessons in date order. Cancelled lessons and excused absences aren’t charged.",
             )}
           </DialogDescription>
         </DialogHeader>
@@ -388,9 +392,12 @@ export function StudentBillingDetailsDialog({
               </p>
               {details.billing.openingPaidThrough && (
                 <p className="mt-2 text-sm text-sky-100">
-                  {tr("Opening coverage through")}{" "}
-                  {tr(billingDate(intlLocale, details.billing.openingPaidThrough))}{" "}
-                  {tr("was carried over from the previous billing system.")}
+                  {tr(
+                    "Lessons through {date} were already covered before your current balance started.",
+                    {
+                      date: tr(billingDate(intlLocale, details.billing.openingPaidThrough)),
+                    },
+                  )}
                 </p>
               )}
             </div>
@@ -400,9 +407,11 @@ export function StudentBillingDetailsDialog({
                 <p className="font-semibold">{tr("Payments awaiting a cohort")}</p>
                 <p>
                   {tr(
-                    "These receipts have not been allocated. Assigning one here applies its credit only to",
-                  )}{" "}
-                  {billing.className ?? tr("this cohort")}.
+                    "These payments aren’t linked to a cohort yet. Assigning one applies it only to {cohort}.",
+                    {
+                      cohort: billing.className ?? tr("this cohort"),
+                    },
+                  )}
                 </p>
                 {details.unassignedPayments.map((payment) => (
                   <div
@@ -429,7 +438,7 @@ export function StudentBillingDetailsDialog({
                           setRevision((value) => value + 1);
                         } catch (error) {
                           setError(
-                            error instanceof Error ? error.message : "Could not assign receipt",
+                            error instanceof Error ? error.message : "Could not assign payment",
                           );
                         } finally {
                           setSaving(false);
@@ -462,8 +471,7 @@ export function StudentBillingDetailsDialog({
               >
                 <div className="space-y-2">
                   <Label htmlFor="payment-amount">
-                    {tr("Amount (")}
-                    {details.billing.currency})
+                    {tr("Amount ({currency})", { currency: details.billing.currency })}
                   </Label>
                   <Input
                     id="payment-amount"
@@ -515,11 +523,6 @@ export function StudentBillingDetailsDialog({
             </form>
             <section>
               <h3 className="font-semibold">{tr("Lesson coverage")}</h3>
-              <p className="mt-1 text-sm text-slate-500">
-                {tr(
-                  "Coverage extends only through scheduled lessons. Credit carries forward when more lessons are added.",
-                )}
-              </p>
               <LessonCoverageList lessons={details.lessons} />
             </section>
             <section>

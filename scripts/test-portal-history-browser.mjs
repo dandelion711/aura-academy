@@ -259,9 +259,7 @@ try {
         .sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0];
       assert.ok(next, "fixture has a lesson after future enrollment begins");
       assert.equal(
-        await page
-          .getByText("Attendance scores are disabled for your current classes.", { exact: true })
-          .count(),
+        await page.getByText("Attendance isn’t scored for your classes.", { exact: true }).count(),
         0,
       );
       await page.getByText("No attendance yet", { exact: true }).waitFor();

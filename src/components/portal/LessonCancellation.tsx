@@ -6,13 +6,7 @@ import { useAuth } from "@/context/AuthProvider";
 import { Button } from "@/components/ui/button";
 import { LessonChangeFields, type LessonChangeAction } from "./LessonChangeFields";
 import { instantFor, localTime } from "@/lib/course-platform/domain";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   saveLessonChange,
   loadCancellableLessons,
@@ -51,11 +45,7 @@ export function ReplacementSummary({
           {tr("Cohort end:")} {preview.old_ends_on} → {preview.new_ends_on}
         </p>
       )}
-      <p className="text-xs">
-        {tr(
-          "Other subjects keep their existing lessons. The cancelled lesson stays in the records, and its payment credit is recalculated.",
-        )}
-      </p>
+      <p className="text-xs">{tr("Other subjects keep their existing lessons.")}</p>
     </div>
   );
 }
@@ -174,7 +164,6 @@ export function LessonCancellation({
       >
         <DialogHeader>
           <DialogTitle>{tr(review ? "Review lesson changes" : "Change a lesson")}</DialogTitle>
-          <DialogDescription>{tr("Choose a new date or cancel the lesson.")}</DialogDescription>
         </DialogHeader>
         {!review ? (
           <form onSubmit={preview} className="space-y-5">
@@ -244,7 +233,7 @@ export function LessonCancellation({
                 className={`h-11 rounded-full ${action === "cancel" ? "bg-red-700 hover:bg-red-800" : "bg-[#173c5a]"}`}
               >
                 {busy
-                  ? tr("Review in progress…")
+                  ? tr("Preparing review…")
                   : tr(action === "cancel" ? "Review cancellation" : "Review date change")}
               </Button>
             </div>
@@ -275,7 +264,7 @@ export function LessonCancellation({
             <p className="text-sm leading-relaxed text-slate-600">
               {tr(
                 review.action === "cancel"
-                  ? "The lesson will remain in your history as cancelled. A replacement will be scheduled. Student charges and teacher earnings may change. This preview does not show financial amounts. Check the payment terms before saving."
+                  ? "The cancelled lesson stays in history and a replacement is scheduled. Student charges and teacher earnings may change — check payment terms before saving, as financial amounts aren’t shown here."
                   : "Only this lesson moves. Its attendance and history are kept; other lessons keep their dates.",
               )}
             </p>

@@ -137,11 +137,7 @@ function TeacherTermsDialog({
           <DialogTitle className="font-serif text-2xl font-normal">
             {tr("Teacher payment")}
           </DialogTitle>
-          <DialogDescription>
-            {tr("Set hourly rates for {teacher} in each cohort and manage the next pay cycle.", {
-              teacher: teacher.name,
-            })}
-          </DialogDescription>
+          <DialogDescription>{teacher.name}</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="mt-3 space-y-4">
           <div className="space-y-3">
@@ -334,22 +330,26 @@ function StudentBillingDialog({
             {tr("Student billing")}
           </DialogTitle>
           <DialogDescription>
-            {tr("Edit lesson pricing for")} {student.name} {tr("in")}{" "}
-            {billing.className ?? tr("this cohort")}
-            {tr(". Other cohorts keep their own rates.")}
+            {tr(
+              "Edit lesson pricing for {student} in {cohort}. Other cohorts keep their own rates.",
+              {
+                student: student.name,
+                cohort: billing.className ?? tr("this cohort"),
+              },
+            )}
           </DialogDescription>
         </DialogHeader>
         {pendingBilling ? (
           <form onSubmit={confirmCurrencyChange} className="mt-3 space-y-4">
             <div className="rounded-2xl bg-amber-50 p-4">
               <p className="font-semibold text-amber-950">
-                {tr("Change")} {billing.currency} {tr("to")} {pendingBilling.currency}{" "}
-                {tr("where?")}
+                {tr("Where should {from} change to {to}?", {
+                  from: billing.currency,
+                  to: pendingBilling.currency,
+                })}
               </p>
               <p className="mt-1 text-xs text-amber-800">
-                {tr(
-                  "Amounts are not exchange-rate converted. This only changes their currency label.",
-                )}
+                {tr("Amounts stay the same numerically — only the currency changes.")}
               </p>
             </div>
             <div className="space-y-2">
@@ -472,7 +472,7 @@ function StudentBillingDialog({
             </div>
             <p className="text-sm text-slate-500">
               {tr(
-                "Payments calculate coverage automatically. Price changes apply to future unpaid lessons; started and already funded lessons retain their agreed price.",
+                "New prices apply only to future unpaid lessons. Started and paid lessons keep their agreed price.",
               )}
             </p>
             <Button disabled={saving} type="submit" className="h-11 w-full rounded-xl bg-[#173c5a]">
@@ -533,7 +533,6 @@ function PaymentCalendar({
           <p className="text-sm font-semibold text-slate-800">
             {month.toLocaleDateString(intlLocale, { month: "long", year: "numeric" })}
           </p>
-          <p className="mt-1 text-[11px] text-slate-400">{tr("Select a teaching day")}</p>
         </div>
         <div className="flex items-center gap-1.5">
           <GlassButton
@@ -749,13 +748,6 @@ export function PaymentsWorkspace({
           <h1 className="mt-2 font-serif text-3xl font-light tracking-tight text-slate-900 sm:text-4xl">
             {role === "admin" ? tr("Payments & billing") : tr("Pay calendar")}
           </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-            {section === "student"
-              ? tr("Record tuition payments and review which lessons are covered.")
-              : tr(
-                  "Review completed and cancelled teaching days, then compare earnings by class for the selected month.",
-                )}
-          </p>
         </div>
         {role === "admin" && (
           <div className="flex rounded-xl bg-white/55 p-1 shadow-sm">
@@ -823,7 +815,7 @@ export function PaymentsWorkspace({
                   <p className="mt-1 text-xs text-slate-400">
                     {activeSpecialties.length
                       ? activeSpecialties.join(" · ")
-                      : tr("No class specialties assigned")}
+                      : tr("No cohort specialties assigned")}
                   </p>
                 </div>
               )}
@@ -856,7 +848,6 @@ export function PaymentsWorkspace({
               {selectedDate ? (
                 <>
                   <p className="text-sm font-semibold">{tr(dateLabel(intlLocale, selectedDate))}</p>
-                  <p className="mt-1 text-xs text-slate-400">{tr("Day details")}</p>
                   <div className="mt-5 space-y-3">
                     {selectedRecords.map((record) => (
                       <div key={record.id} className="rounded-2xl bg-white/65 p-4">
@@ -910,9 +901,7 @@ export function PaymentsWorkspace({
                   </span>
                   <p className="mt-4 text-sm font-semibold">{tr("Choose a calendar day")}</p>
                   <p className="mt-2 max-w-56 text-xs leading-5 text-slate-400">
-                    {tr(
-                      "Classes, times, cancellation state, and earnings for that day will appear here.",
-                    )}
+                    {tr("Select a highlighted day to see its lessons and earnings.")}
                   </p>
                 </div>
               )}
@@ -920,7 +909,7 @@ export function PaymentsWorkspace({
           </div>
 
           <ExpandableDataSection
-            title={tr("Earnings by class")}
+            title={tr("Earnings by cohort")}
             description={tr("{value0} summary", {
               value0: month.toLocaleDateString(intlLocale, { month: "long", year: "numeric" }),
             })}
@@ -961,9 +950,6 @@ export function PaymentsWorkspace({
       {role === "admin" && section === "student" && (
         <PaginatedDataSection
           title={tr("Student billing accounts")}
-          description={tr(
-            "Separate prices, payment credit, and schedule coverage for each student and cohort",
-          )}
           total={cohortBilling.length}
           initialCount={5}
           renderContent={(visibleCount) => (
@@ -1032,7 +1018,11 @@ export function PaymentsWorkspace({
                                     : "bg-red-100 text-red-700"
                             }`}
                           >
-                            {tr(account.status.replace("_", " "))}
+                            {tr(
+                              account.status === "not_set"
+                                ? "Not priced"
+                                : account.status.replace("_", " "),
+                            )}
                           </span>
                         </td>
                         <td className="py-4 text-right">

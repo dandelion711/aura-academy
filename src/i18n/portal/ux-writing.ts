@@ -3,7 +3,7 @@ export const uxWritingRussian = {
   "All students in this cohort": "Все студенты этой группы",
   "All subjects in this cohort": "Все предметы этой группы",
   "With no student selected, an entered discounted price applies to all students in this cohort and replaces individual prices for the selected dates and subjects. Select a student to change only their price. Leave the discount blank to change only the full price and keep individual prices. Enter 0 for free tuition. Agreed charges keep their prices.":
-    "Если студент не выбран, указанная цена со скидкой применяется ко всем студентам этой группы и заменяет индивидуальные цены на выбранные даты и предметы. Выберите студента, чтобы изменить только его цену. Оставьте поле скидки пустым, чтобы изменить только полную цену и сохранить индивидуальные цены. Для бесплатного обучения введите 0. Согласованные начисления сохранят прежнюю цену.",
+    "Если студент не выбран, цена со скидкой действует для всей группы на выбранные даты и предметы. Чтобы изменить цену одного студента, выберите его. Оставьте скидку пустой, чтобы обновить только полную цену и сохранить индивидуальные. Введите 0 для бесплатного обучения. Согласованные начисления сохранят прежнюю цену.",
   "Could not load reports and notification status. Try again.":
     "Не удалось загрузить отчёты и статус уведомлений. Попробуйте ещё раз.",
   "Could not confirm whether this payment was recorded. Retry the same payment to check.":
@@ -13,9 +13,9 @@ export const uxWritingRussian = {
     "Доступных преподавателей пока нет. Вы можете назначить их позже.",
   "Add a timetable, or continue and save the cohort as a draft to finish later.":
     "Добавьте расписание или сохраните группу как черновик, чтобы завершить настройку позже.",
-  "New student account": "Новая учётная запись студента",
+  "New student account": "Новый аккаунт студента",
   "The account is saved when you add it here. Enrollment and payments are saved with the cohort.":
-    "Учётная запись сохраняется при добавлении. Зачисление и платежи сохранятся вместе с группой.",
+    "Аккаунт сохраняется сразу при добавлении. Зачисление и платежи сохраняются вместе с группой.",
   "Applies to every student unless you set an individual price below. Enter 0 for free tuition.":
     "Применяется ко всем студентам, если ниже не указана индивидуальная цена. Для бесплатного обучения введите 0.",
   "Monthly tuition covers the whole cohort. Partial months follow the existing subscription rules.":
@@ -66,8 +66,8 @@ export const uxWritingRussian = {
   "Could not verify your current password. Try again.":
     "Не удалось проверить текущий пароль. Попробуйте ещё раз.",
   "Too many attempts. Try again later.": "Слишком много попыток. Попробуйте позже.",
-  "Could not load your account. Try again or sign in another way.":
-    "Не удалось загрузить учётную запись. Попробуйте ещё раз или войдите другим способом.",
+  "Could not load your account. Try again or sign in again.":
+    "Не удалось загрузить аккаунт. Попробуйте ещё раз или войдите снова.",
   "Technical details": "Технические подробности",
   "Could not complete this action. Try again.":
     "Не удалось выполнить действие. Попробуйте ещё раз.",
@@ -89,12 +89,12 @@ export const uxWritingRussian = {
   "Timetables: {count} · Students: {students} · Teachers: {teachers}":
     "Расписания: {count} · Студенты: {students} · Преподаватели: {teachers}",
   "Student accounts you created will remain in the directory.":
-    "Созданные учётные записи студентов останутся в списке студентов.",
+    "Созданные аккаунты студентов останутся в списке студентов.",
   "Continue setup": "Продолжить настройку",
   "Teacher to be assigned": "Преподаватель ещё не назначен",
   "Edit timetables": "Изменить расписания",
   "New student accounts already saved: {count}.":
-    "Новые учётные записи студентов уже сохранены: {count}.",
+    "Новые аккаунты студентов уже сохранены: {count}.",
   "Checking lessons, conflicts, and payment balances…":
     "Проверяем занятия, пересечения расписания и баланс оплаты…",
   "Lessons in the current forecast: {count}.": "Занятий в текущем прогнозе: {count}.",

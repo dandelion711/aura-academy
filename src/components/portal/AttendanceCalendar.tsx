@@ -69,6 +69,21 @@ function dateFromKey(value: string) {
   return new Date(year, month - 1, day);
 }
 
+const legendLabel: Record<CalendarAttendanceStatus, string> = {
+  present: "Present",
+  late: "Late",
+  absent: "Absent",
+  excused: "Excused",
+  scheduled: "Scheduled",
+  cancelled: "Cancelled",
+  complete: "Complete",
+  incomplete: "Needs marking",
+  neutral: "No homework",
+  covered: "Covered",
+  partial: "Partial",
+  uncovered: "Uncovered",
+};
+
 export function AttendanceCalendar({
   entries,
   mode = "student",
@@ -198,10 +213,7 @@ export function AttendanceCalendar({
       </div>
       <div className="mt-5 flex flex-wrap gap-x-4 gap-y-2 border-t border-slate-100 pt-4">
         {legend.map((status) => (
-          <span
-            key={status}
-            className="flex items-center gap-2 text-[11px] capitalize text-slate-500"
-          >
+          <span key={status} className="flex items-center gap-2 text-[11px] text-slate-500">
             <span
               aria-hidden="true"
               className={`flex h-4 w-4 items-center justify-center rounded text-[11px] font-semibold ${statusTone[status]}`}
@@ -210,11 +222,9 @@ export function AttendanceCalendar({
             </span>
             {status === "incomplete"
               ? mode === "homework"
-                ? tr("Needs attention")
+                ? tr("Needs work")
                 : tr("Needs marking")
-              : status === "neutral"
-                ? tr("No homework")
-                : tr(status)}
+              : tr(legendLabel[status])}
           </span>
         ))}
       </div>

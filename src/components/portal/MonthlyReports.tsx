@@ -72,10 +72,13 @@ export function MonthlyReports({
                     report.snapshot.subjects[0]?.class_name}{" "}
                   ·{" "}
                   {report.snapshot.withdrawn
-                    ? tr("Evaluation withdrawn")
+                    ? tr("Report withdrawn")
                     : count("subjects", report.snapshot.subjects.length)}{" "}
-                  · {tr("Version")} {report.revision} {tr("· Published")}{" "}
-                  {new Date(report.published_at).toLocaleDateString(intlLocale)}
+                  ·{" "}
+                  {tr("Version {version} · Published {date}", {
+                    version: report.revision,
+                    date: new Date(report.published_at).toLocaleDateString(intlLocale),
+                  })}
                 </span>
               </span>
               <span aria-hidden>→</span>
@@ -97,24 +100,19 @@ export function ReportContent({ report }: { report: MonthlyReportVersion }) {
 
   return (
     <>
-      <p className="text-xs uppercase tracking-widest text-sky-700">
-        {tr("Published monthly evaluation")}
-      </p>
-      <h1 className="mt-2 font-serif text-3xl">
+      <h1 className="font-serif text-3xl">
         {report.snapshot.month} {tr("performance report")}
       </h1>
       <p className="mt-3 text-sm text-slate-500">
         {report.snapshot.withdrawn
-          ? tr("Evaluation withdrawn")
+          ? tr("Report withdrawn")
           : count("subjects", report.snapshot.subjects.length)}{" "}
-        · {tr("Version")} {report.revision} ·{" "}
+        · {tr("Version {version}", { version: report.revision })} ·{" "}
         {new Date(report.published_at).toLocaleString(intlLocale)}
       </p>
       {report.snapshot.withdrawn && (
         <p className="mt-5 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
-          {tr(
-            "No evaluation is required for this class and month. Previous versions remain in your report history.",
-          )}
+          {tr("No report was issued for this month. Earlier versions are still in your history.")}
         </p>
       )}
       <div className="mt-6 space-y-6">
@@ -156,11 +154,6 @@ export function ReportContent({ report }: { report: MonthlyReportVersion }) {
           ),
         )}
       </div>
-      <p className="mt-5 text-xs text-slate-400">
-        {tr(
-          "This is a saved copy of the report as published. Later corrections appear as a new version.",
-        )}
-      </p>
     </>
   );
 }
@@ -236,7 +229,7 @@ function RecordDetail() {
       const labels: Record<string, string> = {
         completed: tr("Completed"),
         incomplete: tr("Not completed"),
-        poor: tr("Completed poorly"),
+        poor: tr("Needs work"),
         not_assigned: tr("No homework assigned"),
       };
       return data
@@ -275,15 +268,15 @@ function RecordDetail() {
       ) : error && !data ? (
         <div>
           <div className="text-red-700">
-            <PortalErrorMessage error={error} fallback="Could not load portal data" />
+            <PortalErrorMessage error={error} fallback="Could not load this item. Try again." />
           </div>
           <Button className="mt-3" onClick={() => setRetry((value) => value + 1)}>
-            {tr("Retry")}
+            {tr("Try again")}
           </Button>
         </div>
       ) : !data ? (
         <p className="py-8 text-slate-500">
-          {tr("This record is no longer available or you no longer have access to it.")}
+          {tr("This item isn’t available. It may have been removed, or you may not have access.")}
         </p>
       ) : "report" in data ? (
         <ReportContent report={data.report} />

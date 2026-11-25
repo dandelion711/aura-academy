@@ -411,7 +411,7 @@ try {
     exact: true,
   });
   assert.equal(await inactiveStudents.isChecked(), false);
-  const studentSearch = page.getByLabel("Search every student", { exact: true });
+  const studentSearch = page.getByLabel("Search students", { exact: true });
   await studentSearch.fill("student-1@example.invalid");
   await page.getByText("No students match this search", { exact: true }).waitFor();
   await inactiveStudents.check();
@@ -427,13 +427,13 @@ try {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   await page.screenshot({ path: `${output}/student-balances-mobile.png`, fullPage: true });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await navigation.getByRole("button", { name: "Classes", exact: true }).click();
-  await page.getByRole("heading", { name: "Classes", exact: true }).waitFor();
+  await navigation.getByRole("button", { name: "Cohorts", exact: true }).click();
+  await page.getByRole("heading", { name: "Cohorts", exact: true }).waitFor();
   const inactiveClasses = page.getByRole("switch", { name: "Show inactive cohorts", exact: true });
   assert.equal(await inactiveClasses.isChecked(), false);
-  await page.getByRole("button", { name: "Load more · 266 remaining", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Show 266 more", exact: true }).waitFor();
   await inactiveClasses.check();
-  await page.getByRole("button", { name: "Load more · 296 remaining", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Show 296 more", exact: true }).waitFor();
   await inactiveClasses.uncheck();
   assert.equal(await page.getByRole("button", { name: "New cohort", exact: true }).count(), 0);
   await page
@@ -441,12 +441,12 @@ try {
     .first()
     .locator("..")
     .click();
-  await page.getByText("Class workspace", { exact: true }).waitFor();
+  await page.getByText("Cohort workspace", { exact: true }).waitFor();
   assert.equal(await page.getByRole("button", { name: "Edit details", exact: true }).count(), 0);
   assert.equal(await page.getByRole("button", { name: "Return to draft", exact: true }).count(), 0);
   assert.equal(
     await navigation
-      .getByRole("button", { name: "Classes", exact: true })
+      .getByRole("button", { name: "Cohorts", exact: true })
       .getAttribute("aria-current"),
     "page",
   );
@@ -455,8 +455,8 @@ try {
   await page.getByRole("button", { name: "subjects", exact: true }).click();
   assert.equal(await page.getByRole("button", { name: "Add subject", exact: true }).count(), 0);
   await page.screenshot({ path: `${output}/class-desktop.png`, fullPage: true });
-  await page.getByRole("button", { name: "Back to classes", exact: true }).click();
-  await page.getByRole("heading", { name: "Classes", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Back to cohorts", exact: true }).click();
+  await page.getByRole("heading", { name: "Cohorts", exact: true }).waitFor();
   await navigation.getByRole("button", { name: "Payments", exact: true }).click();
   await page.getByRole("heading", { name: "Payments & earnings", exact: true }).waitFor();
   assert.equal(await page.getByRole("region", { name: "Cohort directory" }).count(), 0);
@@ -597,12 +597,12 @@ try {
   await paymentDialog
     .getByLabel("Payment reference or note", { exact: true })
     .fill("  ADMIN-CASH-1  ");
-  await paymentDialog.getByRole("button", { name: "Review changes", exact: true }).click();
+  await paymentDialog.getByRole("button", { name: "Review payment", exact: true }).click();
   await paymentDialog.getByRole("alert").waitFor();
   assert.equal(paymentRequests.length, 0, "Excess precision never reaches the server");
   await paymentDialog.getByLabel("Amount", { exact: true }).fill("25.50");
   await page.screenshot({ path: `${output}/record-payment-desktop.png`, fullPage: true });
-  await paymentDialog.getByRole("button", { name: "Review changes", exact: true }).click();
+  await paymentDialog.getByRole("button", { name: "Review payment", exact: true }).click();
   await paymentDialog
     .getByRole("alert")
     .getByText("The request could not be confirmed. Check your connection and try again.", {
@@ -610,12 +610,12 @@ try {
     })
     .waitFor();
   assert.equal(await paymentDialog.getByLabel("Amount", { exact: true }).inputValue(), "25.50");
-  await paymentDialog.getByRole("button", { name: "Review changes", exact: true }).click();
-  await paymentDialog.getByRole("button", { name: "Save changes", exact: true }).click();
+  await paymentDialog.getByRole("button", { name: "Review payment", exact: true }).click();
+  await paymentDialog.getByRole("button", { name: "Record payment", exact: true }).click();
   await paymentDialog.getByRole("alert").waitFor();
   assert.equal(await paymentDialog.getByLabel("Amount", { exact: true }).isDisabled(), true);
-  await paymentDialog.getByRole("button", { name: "Review changes", exact: true }).click();
-  await paymentDialog.getByRole("button", { name: "Save changes", exact: true }).click();
+  await paymentDialog.getByRole("button", { name: "Review payment", exact: true }).click();
+  await paymentDialog.getByRole("button", { name: "Record payment", exact: true }).click();
   await paymentDialog.waitFor({ state: "hidden" });
   assert.equal(paymentCommits, 1);
   assert.equal(paymentRequests.length, 5);
@@ -960,12 +960,12 @@ try {
   await page.getByRole("button", { name: "All cohorts", exact: true }).click();
   await directory.getByLabel("Search cohorts and people", { exact: true }).fill("Cohort 299");
   await directory.getByRole("button", { name: "Open Cohort 299", exact: true }).click();
-  await page.getByRole("button", { name: "Erase cohort", exact: true }).click();
+  await page.getByRole("button", { name: "Delete cohort", exact: true }).click();
   const eraseDialog = page.getByRole("alertdialog");
   await eraseDialog.getByRole("button", { name: "Cancel", exact: true }).click();
   assert.equal(erasures.length, 0, "Cancelling never calls erasure");
-  await page.getByRole("button", { name: "Erase cohort", exact: true }).click();
-  const eraseButton = eraseDialog.getByRole("button", { name: "Erase cohort", exact: true });
+  await page.getByRole("button", { name: "Delete cohort", exact: true }).click();
+  const eraseButton = eraseDialog.getByRole("button", { name: "Delete cohort", exact: true });
   assert.ok(await eraseButton.isDisabled(), "Confirmation starts disabled");
   await eraseDialog
     .getByLabel("Type the cohort name to confirm", { exact: true })
@@ -983,7 +983,7 @@ try {
   await eraseButton.click();
   await page
     .getByRole("status")
-    .filter({ hasText: "Cohort erased. Shared data has been preserved." })
+    .filter({ hasText: "Cohort deleted. Shared data was kept." })
     .waitFor();
   await directory.waitFor();
   await directory.getByLabel("Search cohorts and people", { exact: true }).fill("");
@@ -999,8 +999,8 @@ try {
   await page.getByText("Today’s teaching plan", { exact: true }).waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   await page.screenshot({ path: `${output}/overview-mobile.png`, fullPage: true });
-  await mobileNavigate("Classes");
-  await page.getByRole("heading", { name: "Classes", exact: true }).waitFor();
+  await mobileNavigate("Cohorts");
+  await page.getByRole("heading", { name: "Cohorts", exact: true }).waitFor();
   assert.equal(await page.getByRole("button", { name: "New cohort", exact: true }).count(), 0);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   await page.screenshot({ path: `${output}/classes-mobile.png`, fullPage: true });
@@ -1016,10 +1016,10 @@ try {
     .getByRole("dialog")
     .getByRole("button", { name: "Review combined impact", exact: true })
     .click();
-  const cleanup = page.getByRole("region", { name: "Records to deprecate", exact: true });
+  const cleanup = page.getByRole("region", { name: "Lessons to cancel", exact: true });
   await cleanup.waitFor();
   assert.equal(await cleanup.locator("li").count(), 40);
-  await cleanup.getByText(/remain recoverable through the backend/).waitFor();
+  await cleanup.getByText(/Past learning and financial records stay intact/).waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   await page.screenshot({ path: `${output}/finished-cleanup-review-mobile.png`, fullPage: true });
   await page.setViewportSize({ width: 1440, height: 1000 });

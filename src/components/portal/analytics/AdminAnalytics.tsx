@@ -447,7 +447,6 @@ export default function AdminAnalytics({
             ADMINISTRATION <span className="analytics-eyebrow-line" /> ANALYTICS
           </div>
           <h1>{title}</h1>
-          <p>Student billing, teacher payments, and the story behind the numbers.</p>
         </div>
         <div className="analytics-header-actions">
           <GlassButton
@@ -481,7 +480,7 @@ export default function AdminAnalytics({
       </header>
       {demoMode && (
         <div className="analytics-notice">
-          <Info size={16} /> Preview · these are synthetic records.
+          <Info size={16} /> Preview mode · sample data.
         </div>
       )}
       <div className="analytics-filter-bar">
@@ -645,7 +644,7 @@ export default function AdminAnalytics({
         !error && (
           <div className="analytics-loading" role="status">
             <span />
-            Loading your monthly report…
+            Loading report…
           </div>
         )
       ) : (
@@ -675,7 +674,7 @@ export default function AdminAnalytics({
                   label: billingProjection ? "Billing projection" : "Tuition billed",
                   value: billingProjection ? s!.billingProjection : s!.billed,
                   note: billingProjection
-                    ? "Planned, awaiting confirmation and delivered lessons; cancelled excluded"
+                    ? "All scheduled and delivered lessons, excluding cancelled"
                     : "Confirmed delivered lessons in this period",
                   toggleBilling: true,
                   icon: <Wallet size={18} />,
@@ -771,14 +770,13 @@ export default function AdminAnalytics({
                   <div className="analytics-panel-heading">
                     <div>
                       <h2>Still to settle</h2>
-                      <p>For this period’s charges and earnings</p>
                     </div>
                     <span className="analytics-round-icon">
                       <CalendarDays size={18} />
                     </span>
                   </div>
                   <div className="analytics-settlement-item">
-                    <span>Student tuition unfunded now</span>
+                    <span>Unpaid tuition</span>
                     <strong>{amount(s!.unfunded)}</strong>
                     <button onClick={() => setTab("students")}>
                       Review student billing <ArrowRight size={14} />
@@ -800,7 +798,7 @@ export default function AdminAnalytics({
               <div className="analytics-secondary-grid">
                 <Panel>
                   <div className="analytics-panel-heading">
-                    <h2>A wider view</h2>
+                    <h2>Teaching summary</h2>
                     <button onClick={() => setTab("insights")}>
                       Explore insights <ArrowRight size={14} />
                     </button>
@@ -822,7 +820,7 @@ export default function AdminAnalytics({
                 </Panel>
                 <Panel>
                   <div className="analytics-panel-heading">
-                    <h2>Needs a closer look</h2>
+                    <h2>Needs attention</h2>
                   </div>
                   <div className="analytics-attention">
                     <button onClick={() => onNavigate("attendance")}>
@@ -848,10 +846,7 @@ export default function AdminAnalytics({
               <div className="analytics-panel-heading">
                 <div>
                   <h2>Delivered lesson activity</h2>
-                  <p>
-                    One row per lesson and original currency. Covered charges reflect current
-                    prepaid allocation.
-                  </p>
+                  <p>Per lesson and currency. Coverage reflects current payments.</p>
                 </div>
                 <AnalyticsInput
                   type="search"
@@ -901,12 +896,16 @@ export default function AdminAnalytics({
                 </table>
                 {!data.lessonRows.length && (
                   <p className="analytics-empty">
-                    No matching delivered-lesson financial activity.
+                    {searchQuery
+                      ? "No delivered lessons match this search."
+                      : "No delivered lessons in this period."}
                   </p>
                 )}
               </div>
               <div className="analytics-pagination">
-                <span>{data.lessonTotalRows} lesson/currency records</span>
+                <span>
+                  {data.lessonTotalRows} {data.lessonTotalRows === 1 ? "record" : "records"}
+                </span>
                 <div>
                   <GlassButton
                     aria-label="Previous lesson page"
@@ -934,8 +933,8 @@ export default function AdminAnalytics({
                   <h2>{tab === "students" ? "Student billing" : "Teacher payments"}</h2>
                   <p>
                     {tab === "students"
-                      ? "Delivered-lesson charges and period receipts; funding reflects today’s shared-wallet allocation."
-                      : "Delivered-lesson earnings by lesson date; payouts by recording date. Unpaid amounts reflect today."}
+                      ? "Delivered lesson charges and payments for this period. Coverage reflects current balances."
+                      : "Earnings by lesson date; payouts by recorded date. Unpaid totals are as of today."}
                   </p>
                 </div>
                 <AnalyticsInput
@@ -958,7 +957,7 @@ export default function AdminAnalytics({
                       <th>{tab === "students" ? "Student / cohort" : "Teacher / cohort"}</th>
                       <th>Currency</th>
                       {(tab === "students"
-                        ? ["Billed", "Payments received", "Funded now", "Unfunded now"]
+                        ? ["Billed", "Payments received", "Covered", "Unpaid"]
                         : ["Earned", "Paid toward earnings", "Unpaid now", "Payments recorded"]
                       ).map((label) => (
                         <th key={label}>{label}</th>
@@ -1063,7 +1062,7 @@ export default function AdminAnalytics({
                     <span>Attendance · present and late, excluding excused</span>
                   </div>
                   <div className="analytics-coverage">
-                    <span>Register coverage</span>
+                    <span>Attendance recorded</span>
                     <b>
                       {s!.opportunities
                         ? `${number((s!.marked / s!.opportunities) * 100, 1)}%`
@@ -1073,7 +1072,7 @@ export default function AdminAnalytics({
                   </div>
                   <dl className="analytics-facts">
                     <div>
-                      <dt>Recorded / eligible marks</dt>
+                      <dt>Marked / expected</dt>
                       <dd>
                         {s!.marked} / {s!.opportunities}
                       </dd>
@@ -1098,15 +1097,14 @@ export default function AdminAnalytics({
                     </div>
                   </dl>
                   <p className="analytics-footnote">
-                    Missing marks remain unknown. Enrollment starts count memberships, including
-                    students joining more than one cohort.
+                    Unmarked students aren’t counted as present or absent. Enrollment starts count
+                    memberships, including students joining more than one cohort.
                   </p>
                 </Panel>
                 <Panel>
                   <div className="analytics-panel-heading">
                     <div>
                       <h2>Teaching workload</h2>
-                      <p>Delivered hours by teacher</p>
                     </div>
                   </div>
                   <div className="analytics-workload">
@@ -1123,9 +1121,8 @@ export default function AdminAnalytics({
                     )}
                   </div>
                   <p className="analytics-footnote">
-                    {s!.estimatedDurations} delivered lessons use scheduled duration because actual
-                    minutes were not recorded. Co-teaching uses each teacher’s recorded minutes when
-                    available. Shows up to 12 teachers.
+                    {s!.estimatedDurations} lessons use scheduled duration (actual time not
+                    recorded). Top 12 teachers shown.
                   </p>
                 </Panel>
               </div>
@@ -1133,7 +1130,6 @@ export default function AdminAnalytics({
                 <div className="analytics-panel-heading">
                   <div>
                     <h2>Financial context</h2>
-                    <p>Period activity alongside today’s outstanding positions</p>
                   </div>
                 </div>
                 <div className="analytics-context-grid">
@@ -1141,13 +1137,13 @@ export default function AdminAnalytics({
                     {
                       label: "Gross student receipts",
                       value: s!.grossReceipts,
-                      note: "Selected period",
+                      note: "",
                     },
-                    { label: "Refunds & reversals", value: s!.returned, note: "Selected period" },
+                    { label: "Refunds & reversals", value: s!.returned, note: "" },
                     {
                       label: "Other tuition purchases",
                       value: s!.nonLessonBilling,
-                      note: "Monthly, package and whole-course charges by purchase date; excluded from lesson totals",
+                      note: "Monthly, package, and course charges by purchase date (not in lesson totals)",
                     },
                     {
                       label: "Overdue tuition now",
@@ -1163,7 +1159,7 @@ export default function AdminAnalytics({
                     <div key={item.label}>
                       <span>{item.label}</span>
                       <strong>{amount(item.value)}</strong>
-                      <small>{item.note}</small>
+                      {item.note && <small>{item.note}</small>}
                     </div>
                   ))}
                 </div>
@@ -1173,8 +1169,8 @@ export default function AdminAnalytics({
           {s!.unmatchedPayouts > 0 && (
             <div className="analytics-notice analytics-error">
               <CircleAlert size={16} />
-              {s!.unmatchedPayouts} recorded teacher payments could not be matched to retained
-              earnings. Payment totals are incomplete.
+              {s!.unmatchedPayouts} teacher {s!.unmatchedPayouts === 1 ? "payment" : "payments"}{" "}
+              couldn’t be matched to current earnings, so totals are incomplete.
             </div>
           )}
           {Object.values(s!.nonLessonBilling).some((v) => v !== 0) && (
@@ -1188,26 +1184,31 @@ export default function AdminAnalytics({
               <Info size={15} /> How to read this report
             </summary>
             <div>
-              <p>
-                Student charges and teacher earnings count confirmed delivered lessons only, using
-                their cohort-local lesson dates. Monthly, package and whole-course student purchases
-                are shown separately in Financial context; no per-lesson allocation is invented.
-                Teacher payments use the date they were recorded in {timezone}. Payments include
-                advances and subtract recoveries; receipts subtract refunds, reversals and
-                chargebacks. Transfers and opening balances are excluded from cash movement.
-              </p>
-              <p>
-                Unpaid, unfunded, overdue and prepaid amounts reflect the current ledger, not a
-                reconstructed month-end balance. Prepaid funds belong to shared student wallets and
-                may cover other cohorts. Teacher costs do not include overhead, taxes or provider
-                fees.
-              </p>
-              <p>
-                This report covers retained course-platform records, including finished and archived
-                cohorts still in the ledger. Recoverably deprecated cold-storage records and erased
-                records are excluded. No homework completion rate is inferred from automatically
-                created homework statuses.
-              </p>
+              <ul className="list-disc space-y-2 pl-5">
+                <li>
+                  Student charges and teacher earnings count confirmed delivered lessons only (using
+                  cohort-local dates). Co-teaching uses each teacher’s recorded minutes when
+                  available.
+                </li>
+                <li>
+                  Monthly, package, and whole-course purchases appear in Financial context by
+                  purchase date, separate from lesson charges.
+                </li>
+                <li>
+                  Teacher payments use their recorded date in {timezone} (including advances and
+                  recoveries); receipts subtract refunds, reversals, and chargebacks. Transfers and
+                  opening balances are excluded.
+                </li>
+                <li>
+                  Unpaid, overdue, and prepaid amounts reflect today’s balances, not a reconstructed
+                  month-end snapshot. Prepaid funds belong to shared wallets and may cover other
+                  cohorts.
+                </li>
+                <li>
+                  Includes finished and archived cohorts; archived cold-storage records and deleted
+                  records are excluded. Teacher costs exclude overhead, taxes, and provider fees.
+                </li>
+              </ul>
               {combined && (
                 <p>
                   {rateDescription} Exchange rates are refreshed on request and cached for 15

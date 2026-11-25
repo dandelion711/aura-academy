@@ -485,7 +485,7 @@ try {
         );
       }
       const search = page.getByRole("textbox", {
-        name: role === "teacher" ? "Search your students" : "Search every student",
+        name: role === "teacher" ? "Search your students" : "Search students",
       });
       await search.fill("Maya");
       assert.equal(await page.getByRole("button", { name: /^View as / }).count(), 1);
@@ -614,7 +614,7 @@ try {
         await page.getByText("Checking homework…", { exact: true }).waitFor();
       }
       assert.equal(
-        await page.getByText("Everything is done", { exact: true }).count(),
+        await page.getByText("Nothing needs attention", { exact: true }).count(),
         0,
         "Pending homework cannot show an all-clear state",
       );
@@ -644,9 +644,9 @@ try {
       releaseHomework();
       homeworkGate = Promise.resolve();
       await page.getByRole("heading", { name: "Homework tracker", exact: true }).waitFor();
-      for (const name of ["Homework", "Attendance", "Classes", "Overview"])
+      for (const name of ["Homework", "Attendance", "Cohorts", "Overview"])
         await nav.getByRole("button", { name, exact: true }).click();
-      await nav.getByRole("button", { name: "Classes", exact: true }).click();
+      await nav.getByRole("button", { name: "Cohorts", exact: true }).click();
       await page.getByText("English B2 · Autumn", { exact: true }).first().click();
       for (const name of ["homework", "attendance", "overview"])
         await page.getByRole("button", { name, exact: true }).last().click();

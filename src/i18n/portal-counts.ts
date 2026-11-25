@@ -4,6 +4,7 @@ const en = {
   weeks: { one: "week", other: "weeks" },
   lessons: { one: "lesson", other: "lessons" },
   classes: { one: "class", other: "classes" },
+  cohorts: { one: "cohort", other: "cohorts" },
   subjects: { one: "subject", other: "subjects" },
   students: { one: "student", other: "students" },
   teachers: { one: "teacher", other: "teachers" },
@@ -17,6 +18,7 @@ const ru: Record<CountNoun, Forms> = {
   weeks: { one: "неделя", few: "недели", many: "недель", other: "недели" },
   lessons: { one: "занятие", few: "занятия", many: "занятий", other: "занятия" },
   classes: { one: "группа", few: "группы", many: "групп", other: "группы" },
+  cohorts: { one: "группа", few: "группы", many: "групп", other: "группы" },
   subjects: { one: "предмет", few: "предмета", many: "предметов", other: "предмета" },
   students: { one: "студент", few: "студента", many: "студентов", other: "студента" },
   teachers: {
@@ -44,6 +46,7 @@ const zh: Record<CountNoun, Forms> = {
   weeks: { other: "周" },
   lessons: { other: "节课" },
   classes: { other: "个班级" },
+  cohorts: { other: "个班级" },
   subjects: { other: "门科目" },
   students: { other: "位学员" },
   teachers: { other: "位教师" },

@@ -218,7 +218,7 @@ export const loginLinkRussian: Record<keyof typeof loginLinkEnglish, string> = {
   "Back to review": "Вернуться к проверке",
   "Confirm & create cohort": "Подтвердить и создать группу",
   "Confirm & create draft": "Подтвердить и создать черновик",
-  "Preparing sign-in link…": "Подготовка ссылки для входа…",
+  "Preparing sign-in link…": "Готовим ссылку для входа…",
   "Could not prepare the sign-in link. Try again. The student account is already saved.":
     "Не удалось подготовить ссылку для входа. Попробуйте ещё раз. Аккаунт студента уже сохранён.",
   "This student already has an account. Their existing password cannot be shown; you can share a one-time sign-in link.":
@@ -236,13 +236,13 @@ export const loginLinkRussian: Record<keyof typeof loginLinkEnglish, string> = {
   "Share these login details privately with {value0}.":
     "Передайте эти данные для входа лично студенту {value0}.",
   "Copy these details before leaving. The password is only shown during this account creation session.":
-    "Скопируйте данные перед выходом. Пароль отображается только во время этого сеанса создания аккаунта.",
+    "Скопируйте данные перед выходом — пароль больше не будет показан.",
   "Copy login details": "Скопировать данные для входа",
   "Login details copied": "Данные для входа скопированы",
   "Login details copied. Send them privately to the student.":
     "Данные для входа скопированы. Передайте их лично студенту.",
   "Select and copy the login details below.": "Выделите и скопируйте данные для входа ниже.",
-  "Login details to copy": "Данные для входа для копирования",
+  "Login details to copy": "Данные для входа",
   "Open in your browser": "Откройте в браузере",
   "Copy your sign-in link, then open Safari and paste it into the address bar.":
     "Скопируйте ссылку для входа, затем откройте Safari и вставьте её в адресную строку.",
@@ -291,7 +291,7 @@ export const loginLinkRussian: Record<keyof typeof loginLinkEnglish, string> = {
     "Запросите новую ссылку у администратора или войдите с помощью почты и пароля.",
   "One use · Available until {value0}": "Один вход · Действует до {value0}",
   "You're signed in as {value0}. Continuing will switch to the student account for this link.":
-    "Вы вошли как {value0}. Продолжение переключит вас на аккаунт студента, для которого создана ссылка.",
+    "Вы вошли как {value0}. Если продолжите, откроется аккаунт студента, для которого создана эта ссылка.",
   "Signing you in…": "Входим в аккаунт…",
   "Switch account and continue": "Сменить аккаунт и продолжить",
   "Continue to my account": "Перейти в мой аккаунт",
@@ -325,13 +325,13 @@ export const loginLinkRussian: Record<keyof typeof loginLinkEnglish, string> = {
   "Create replacement link": "Создать новую ссылку",
   "Create sign-in link": "Создать ссылку для входа",
   "Create sign-in link for {value0}": "Создать ссылку для входа: {value0}",
-  "Working…": "Подождите…",
+  "Working…": "Выполняем…",
   "Revoke link": "Отозвать ссылку",
   "Select and copy the sign-in link below.": "Выделите и скопируйте ссылку для входа ниже.",
   "Only active administrators can create sign-in links.":
     "Создавать ссылки для входа могут только активные администраторы.",
   "Only active administrators and authorized teachers can manage sign-in links.":
-    "Управлять ссылками для входа могут только активные администраторы и уполномоченные преподаватели.",
+    "Управлять ссылками для входа могут только активные администраторы и назначенные преподаватели.",
   "Sign in again to manage sign-in links.": "Войдите снова, чтобы управлять ссылками для входа.",
   "Sign-in links are available for active students only.":
     "Ссылки для входа доступны только активным студентам.",

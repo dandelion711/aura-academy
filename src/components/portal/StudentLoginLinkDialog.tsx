@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -47,7 +46,8 @@ function SignInLinkDialog({
   const { demoMode } = useAuth();
   const [open, setOpen] = useState(false);
   const [link, setLink] = useState<CreatedLoginLink | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState<"create" | "revoke" | null>(null);
+  const busy = busyAction !== null;
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const content = useRef<HTMLDivElement>(null);
@@ -67,7 +67,7 @@ function SignInLinkDialog({
     if (pending.current) return;
     pending.current = true;
     const request = revision.current;
-    setBusy(true);
+    setBusyAction("create");
     setError("");
     setCopied(false);
     try {
@@ -79,14 +79,14 @@ function SignInLinkDialog({
       if (request === revision.current) setError(loginLinkErrorMessage(caught));
     } finally {
       pending.current = false;
-      setBusy(false);
+      setBusyAction(null);
     }
   };
   const revoke = async () => {
     if (!link || pending.current) return;
     pending.current = true;
     const request = revision.current;
-    setBusy(true);
+    setBusyAction("revoke");
     setError("");
     try {
       await revokeStudentLoginLink(link.id);
@@ -98,7 +98,7 @@ function SignInLinkDialog({
       if (request === revision.current) setError(loginLinkErrorMessage(caught));
     } finally {
       pending.current = false;
-      setBusy(false);
+      setBusyAction(null);
     }
   };
   const copy = async () => {
@@ -143,11 +143,6 @@ function SignInLinkDialog({
             <DialogTitle>
               {tr(accountRole === "teacher" ? "Teacher sign-in link" : "Student sign-in link")}
             </DialogTitle>
-            <DialogDescription>
-              {tr("Give {value0} a simple way to sign in without entering a password.", {
-                value0: student.name,
-              })}
-            </DialogDescription>
           </DialogHeader>
           <div className="mt-6 flex items-center gap-3 rounded-2xl bg-sky-50 p-4">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-[#173c5a]">
@@ -241,8 +236,18 @@ function SignInLinkDialog({
               variant={link ? "outline" : "default"}
               className="min-h-12 flex-1 rounded-xl"
             >
-              {busy ? <Loader2 className="motion-safe:animate-spin" /> : <Link2 />}
-              {tr(busy ? "Working…" : link ? "Create replacement link" : "Create sign-in link")}
+              {busyAction === "create" ? (
+                <Loader2 className="motion-safe:animate-spin" />
+              ) : (
+                <Link2 />
+              )}
+              {tr(
+                busyAction === "create"
+                  ? "Creating link…"
+                  : link
+                    ? "Create replacement link"
+                    : "Create sign-in link",
+              )}
             </Button>
             {link && (
               <Button
@@ -251,7 +256,7 @@ function SignInLinkDialog({
                 disabled={busy}
                 className="min-h-12 rounded-xl"
               >
-                {tr("Revoke link")}
+                {tr(busyAction === "revoke" ? "Revoking…" : "Revoke link")}
               </Button>
             )}
           </div>

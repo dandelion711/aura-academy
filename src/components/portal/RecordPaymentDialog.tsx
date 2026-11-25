@@ -7,13 +7,7 @@ import { localTime, type Command, type Course, type State } from "@/lib/course-p
 import { paymentCommand, paymentDefaults, type PaymentInput } from "@/lib/course-platform/payment";
 import { setupPrice } from "@/lib/course-platform/cohort-setup";
 import type { Review } from "@/lib/course-platform/api";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CurrencySelect } from "./CurrencySelect";
 import { SearchPicker } from "./cohort-admin/SearchPicker";
 import { PortalErrorMessage } from "./PortalErrorMessage";
@@ -119,8 +113,8 @@ export function RecordPaymentDialog({
     try {
       await onSaved();
       onClose();
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Could not load billing details");
+    } catch {
+      setError("Payment recorded, but balances couldn’t refresh. Click Refresh to update.");
     } finally {
       setBusy(false);
     }
@@ -140,19 +134,11 @@ export function RecordPaymentDialog({
       >
         <DialogHeader>
           <DialogTitle>{tr("Record payment")}</DialogTitle>
-          <DialogDescription>
-            {tr(
-              "Review the payment details before saving. The receipt will update the student’s payment credit.",
-            )}
-          </DialogDescription>
         </DialogHeader>
         <p className="text-sm font-medium text-slate-800">{cohort.name}</p>
         {error && (
           <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">
-            <PortalErrorMessage
-              error={error}
-              fallback="Could not complete this action. Try again."
-            />
+            <PortalErrorMessage error={error} fallback="Could not record the payment. Try again." />
           </div>
         )}
         <fieldset disabled={busy} className="space-y-4">
@@ -165,7 +151,7 @@ export function RecordPaymentDialog({
             </>
           ) : review && command ? (
             <div className="space-y-4">
-              <h3 className="font-semibold">{tr("Review changes")}</h3>
+              <h3 className="font-semibold">{tr("Review payment")}</h3>
               <p className="text-sm">
                 {name} · {setupPrice(command.data.amount, command.data.currency)} ·{" "}
                 {formatDisplayDate(values.date, intlLocale)}
@@ -192,7 +178,7 @@ export function RecordPaymentDialog({
                   disabled={busy || (review.issues.length > 0 && !acknowledged)}
                   onClick={() => void save()}
                 >
-                  {busy ? tr("Saving…") : tr("Save changes")}
+                  {busy ? tr("Saving…") : tr("Record payment")}
                 </button>
                 {!saveAttempted && (
                   <button className={portalSecondaryAction} onClick={() => setReview(null)}>
@@ -233,9 +219,6 @@ export function RecordPaymentDialog({
                       update("studentId", "");
                   }}
                 />
-                <p className="text-sm text-slate-600">
-                  {tr("Record money received directly from this student.")}
-                </p>
                 <label className="block text-sm font-medium">
                   {tr("Amount")}
                   <input
@@ -280,12 +263,12 @@ export function RecordPaymentDialog({
                 </label>
               </fieldset>
               <button className={portalPrimaryAction} disabled={busy}>
-                {busy ? tr("Reviewing…") : tr("Review changes")}
+                {busy ? tr("Reviewing…") : tr("Review payment")}
               </button>
             </form>
           )}
           <button className={portalSecondaryAction} onClick={onClose}>
-            {tr("Cancel")}
+            {tr(confirmed ? "Close" : "Cancel")}
           </button>
         </fieldset>
       </DialogContent>

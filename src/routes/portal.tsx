@@ -69,14 +69,12 @@ function PortalPage() {
   if (!loading && !user && canRetryProfile) {
     return (
       <div className="aura-startup" role="status" aria-live="polite">
-        <p>
-          {shellMessages["Could not load your account. Try again or sign in another way."][locale]}
-        </p>
+        <p>{shellMessages["Could not load your account. Try again or sign in again."][locale]}</p>
         <Button onClick={() => void retryProfile()} className="mt-4 min-h-11">
           {shellMessages["Try again"][locale]}
         </Button>
         <Link to="/login" className="mt-3 inline-flex min-h-11 items-center text-sm underline">
-          {shellMessages["Sign in another way"][locale]}
+          {shellMessages["Back to sign in"][locale]}
         </Link>
       </div>
     );

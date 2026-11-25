@@ -23,9 +23,9 @@ export const loginMessages = {
     zh: "返回Aura Academy",
   },
   "Contact student support": {
-    en: "Contact student support",
-    ru: "Связаться с поддержкой студентов",
-    zh: "联系学员支持",
+    en: "Contact support",
+    ru: "Написать в поддержку",
+    zh: "联系支持团队",
   },
   "Email address": {
     en: "Email address",
@@ -33,24 +33,19 @@ export const loginMessages = {
     zh: "邮箱",
   },
   "Email not confirmed": {
-    en: "Email not confirmed",
-    ru: "Электронная почта не подтверждена",
-    zh: "邮箱尚未验证",
+    en: "Confirm your email before signing in.",
+    ru: "Подтвердите почту перед входом.",
+    zh: "请先验证邮箱后再登录。",
   },
-  "Enter the account details provided by Aura Academy.": {
-    en: "Enter the account details provided by Aura Academy.",
-    ru: "Введите данные учётной записи, предоставленные Aura Academy.",
-    zh: "请输入Aura Academy提供的账号信息。",
+  "Use the email and password from Aura Academy.": {
+    en: "Use the email and password from Aura Academy.",
+    ru: "Используйте почту и пароль от Aura Academy.",
+    zh: "请使用 Aura Academy 提供的邮箱和密码。",
   },
-  "Everything in one place": {
-    en: "Everything in one place",
-    ru: "Всё в одном месте",
-    zh: "学习所需，尽在一处",
-  },
-  "Explore sample data without changing the live academy records.": {
-    en: "Explore sample data without changing the live academy records.",
-    ru: "Изучите примеры данных, не меняя записи академии.",
-    zh: "体验示例数据，不会修改学院的正式记录。",
+  "Try the portal with sample data. Real records won’t change.": {
+    en: "Try the portal with sample data. Real records won’t change.",
+    ru: "Посмотрите портал на примерах — настоящие данные не изменятся.",
+    zh: "使用示例数据体验学习中心，不会修改正式记录。",
   },
   "Hide password": {
     en: "Hide password",
@@ -58,9 +53,9 @@ export const loginMessages = {
     zh: "隐藏密码",
   },
   "Invalid login credentials": {
-    en: "Invalid login credentials",
-    ru: "Неверная почта или пароль",
-    zh: "邮箱或密码错误",
+    en: "Wrong email or password.",
+    ru: "Неверная почта или пароль.",
+    zh: "邮箱或密码错误。",
   },
   "Learning center": {
     en: "Learning center",
@@ -68,17 +63,17 @@ export const loginMessages = {
     zh: "学习中心",
   },
   "Live login is not configured yet. Use the preview options below.": {
-    en: "Live login is not configured yet. Use the preview options below.",
-    ru: "Вход ещё не настроен. Используйте демонстрационный режим ниже.",
+    en: "Sign-in is not set up yet. Use preview mode below.",
+    ru: "Обычный вход ещё не настроен. Используйте демо-режим ниже.",
     zh: "登录尚未配置，请使用下方演示模式。",
   },
   "Live sign-in will be available after a Supabase project is connected.": {
     en: "Sign-in is not available yet. You can explore the preview portal.",
-    ru: "Вход пока недоступен. Вы можете посмотреть демонстрационный портал.",
+    ru: "Вход пока недоступен. Вы можете открыть демо-режим портала.",
     zh: "暂时无法登录，您可以先体验演示学习中心。",
   },
-  "Manage your classes, students, attendance, and learning materials from one calm workspace.": {
-    en: "Manage your classes, students, attendance, and learning materials from one calm workspace.",
+  "Manage your cohorts, students, attendance, and learning materials from one calm workspace.": {
+    en: "Manage your cohorts, students, attendance, and learning materials in one place.",
     ru: "Управляйте группами, студентами, посещаемостью и учебными материалами в одном месте.",
     zh: "在同一工作区管理班级、学员、出勤和学习材料。",
   },
@@ -94,8 +89,13 @@ export const loginMessages = {
   },
   "Preview portal": {
     en: "Preview portal",
-    ru: "Просмотр портала",
+    ru: "Демо-режим портала",
     zh: "体验学习中心",
+  },
+  "Preview portal options": {
+    en: "Preview portal options",
+    ru: "Роли для демо-режима портала",
+    zh: "演示学习中心角色选项",
   },
   "Retry loading your account": {
     en: "Retry loading your account",
@@ -104,15 +104,14 @@ export const loginMessages = {
   },
   "Secure access": {
     en: "Secure access",
-    ru: "Защищённый доступ",
+    ru: "Безопасный вход",
     zh: "安全登录",
   },
-  "See what is happening today, stay on top of your progress, and keep every part of your course close at hand.":
-    {
-      en: "See what is happening today, stay on top of your progress, and keep every part of your course close at hand.",
-      ru: "Узнавайте, что происходит сегодня, следите за прогрессом и держите всё необходимое для курса под рукой.",
-      zh: "查看今日安排，了解学习进度，随时找到课程所需。",
-    },
+  "Check your schedule, homework, and progress in one place.": {
+    en: "Check your schedule, homework, and progress in one place.",
+    ru: "Расписание, домашние задания и успехи — в одном месте.",
+    zh: "在一个页面查看课表、作业和学习进度。",
+  },
   "Show password": {
     en: "Show password",
     ru: "Показать пароль",
@@ -125,7 +124,7 @@ export const loginMessages = {
   },
   "Signing in…": {
     en: "Signing in…",
-    ru: "Вход…",
+    ru: "Входим…",
     zh: "正在登录…",
   },
   Student: {
@@ -133,10 +132,10 @@ export const loginMessages = {
     ru: "Студент",
     zh: "学员",
   },
-  "Support teachers, organize classes, and keep student operations running smoothly.": {
-    en: "Support teachers, organize classes, and keep student operations running smoothly.",
-    ru: "Поддерживайте преподавателей, организуйте группы и учебные процессы.",
-    zh: "支持教师工作、安排班级，让教学日常有序进行。",
+  "Support teachers, organize cohorts, and keep student operations running smoothly.": {
+    en: "Support teachers, organize cohorts, and keep student operations running smoothly.",
+    ru: "Помогайте преподавателям, организуйте группы и учебные процессы.",
+    zh: "协助教师、管理班级，让日常教学有序运转。",
   },
   Teacher: {
     en: "Teacher",
@@ -154,9 +153,9 @@ export const loginMessages = {
     zh: "全校事务，一目了然",
   },
   "Unable to sign in.": {
-    en: "Unable to sign in.",
-    ru: "Не удалось войти.",
-    zh: "登录失败。",
+    en: "Could not sign in. Check your connection and try again.",
+    ru: "Не удалось войти. Проверьте подключение и попробуйте ещё раз.",
+    zh: "无法登录，请检查网络后重试。",
   },
   "Welcome back to Aura.": {
     en: "Welcome back to Aura.",
@@ -179,13 +178,13 @@ export const loginMessages = {
     zh: "您的账号已停用，请联系管理员。",
   },
   "Your account profile could not be loaded.": {
-    en: "Your account profile could not be loaded.",
-    ru: "Не удалось загрузить профиль аккаунта.",
-    zh: "账号资料加载失败。",
+    en: "Could not load your account. Try again.",
+    ru: "Не удалось загрузить аккаунт. Попробуйте ещё раз.",
+    zh: "无法加载您的账号，请重试。",
   },
   "Your classroom, thoughtfully organized": {
-    en: "Your classroom, thoughtfully organized",
-    ru: "Ваш учебный класс в одном месте",
+    en: "Your classroom, organized",
+    ru: "Учебный процесс в одном месте",
     zh: "教学所需，尽在一处",
   },
   "Your learning, in one place": {
@@ -194,14 +193,9 @@ export const loginMessages = {
     zh: "学习所需，尽在一处",
   },
   "Your sign-in could not be restored. Reconnect and try again.": {
-    en: "Your sign-in could not be restored. Reconnect and try again.",
-    ru: "Не удалось восстановить вход. Подключитесь к интернету и повторите попытку.",
+    en: "Could not restore your session. Check your connection and try again.",
+    ru: "Не удалось восстановить вход. Проверьте интернет и попробуйте снова.",
     zh: "登录状态恢复失败，请联网后重试。",
-  },
-  options: {
-    en: "options",
-    ru: "вариантов",
-    zh: "个选项",
   },
 } as const;
 

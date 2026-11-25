@@ -87,8 +87,8 @@ export function ExpandableDataSection({
                       }}
                       className="rounded-full bg-white/70"
                     >
-                      <LoaderCircle className="mr-2 h-4 w-4" /> {tr("Load more ·")} {total - shown}{" "}
-                      {tr("remaining")}
+                      <LoaderCircle className="mr-2 h-4 w-4" />{" "}
+                      {tr("Show {count} more", { count: total - shown })}
                     </Button>
                   </div>
                 )}
@@ -165,8 +165,8 @@ export function PaginatedDataSection({
                   }}
                   className="rounded-full bg-white/70"
                 >
-                  <LoaderCircle className="mr-2 h-4 w-4" /> {tr("Load more ·")} {total - shown}{" "}
-                  {tr("remaining")}
+                  <LoaderCircle className="mr-2 h-4 w-4" />{" "}
+                  {tr("Show {count} more", { count: total - shown })}
                 </Button>
               </div>
             )}

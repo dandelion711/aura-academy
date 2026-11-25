@@ -431,17 +431,17 @@ export function TeacherCohorts({
           <h1 className="break-words font-serif text-3xl text-slate-900">
             {cohort?.name ?? tr("My cohorts")}
           </h1>
-          <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">
-            {cohort
-              ? [
-                  cohort.level,
-                  tr(cohort.status),
-                  `${date(cohort.start)} → ${cohort.end ? date(cohort.end) : tr("Ongoing")}`,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")
-              : tr("Create a cohort, set your timetable, and manage enrolled students.")}
-          </p>
+          {cohort && (
+            <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">
+              {[
+                cohort.level,
+                tr(cohort.status),
+                `${date(cohort.start)} → ${cohort.end ? date(cohort.end) : tr("Ongoing")}`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          )}
         </div>
         <div className="flex gap-2">
           <button
@@ -523,7 +523,7 @@ export function TeacherCohorts({
             {!!visibleEnrollments.length && (
               <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-600">
                 {tr(
-                  "Due now and unpaid tuition are for this cohort. Current balance includes prepaid tuition across all cohorts in the same currency. Amounts cover priced tuition only.",
+                  "Due now and unpaid amounts are for this cohort. Current balance includes prepaid tuition across all cohorts in the same currency (priced tuition only).",
                 )}
               </p>
             )}
@@ -595,8 +595,10 @@ export function TeacherCohorts({
               <p className="mt-4 text-sm text-slate-600">
                 {tr(
                   enrollments.length
-                    ? "No students match this search"
-                    : "No students yet. Add an existing student to get started.",
+                    ? "No active students in this cohort. Turn on Show inactive students to see them."
+                    : canManage && !isInactiveCohort(cohort.status)
+                      ? "No students in this cohort yet. Add a student to get started."
+                      : "No students in this cohort yet.",
                 )}
               </p>
             )}
@@ -772,14 +774,13 @@ export function TeacherCohorts({
           {[
             {
               title: "Cohorts you manage",
-              description:
-                "You are a cohort manager. You can edit the cohort details, timetable, and enrollments.",
+              description: "Edit cohort details, timetables, and enrollments.",
               managed: true,
             },
             {
               title: "Cohorts you can view",
               description:
-                "You can view these cohorts and record direct payments. Editing requires a separate cohort manager assignment from an admin.",
+                "View details and record direct payments. Ask an admin for manager access to edit.",
               managed: false,
             },
           ].map((group) => {
@@ -835,7 +836,7 @@ export function TeacherCohorts({
           )}
           {!!courses.length && !visibleCourses.length && (
             <div className={panel}>
-              <h2 className="font-semibold">{tr("No cohorts match this view.")}</h2>
+              <h2 className="font-semibold">{tr("No active cohorts.")}</h2>
               <p className="mt-2 text-sm text-slate-600">
                 {tr("Turn on Show inactive cohorts to see finished and archived cohorts.")}
               </p>
@@ -858,9 +859,9 @@ export function TeacherCohorts({
         >
           <DialogHeader>
             <DialogTitle>{review ? tr("Review cohort changes") : title}</DialogTitle>
-            <DialogDescription>
-              {tr("Check the teaching plan before saving. Enrollment history is preserved.")}
-            </DialogDescription>
+            {review && (
+              <DialogDescription>{tr("Review these changes before saving.")}</DialogDescription>
+            )}
           </DialogHeader>
           {error && (
             <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">
@@ -980,7 +981,7 @@ export function TeacherCohorts({
                           <div className="mt-4 space-y-3">
                             <p className="text-sm text-slate-600">
                               {tr(
-                                "Create the account, then copy the email, password and one-time sign-in link to share privately.",
+                                "After creating the account, copy the login details and sign-in link to share privately.",
                               )}
                             </p>
                             <label className="block text-sm font-medium">
