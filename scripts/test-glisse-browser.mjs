@@ -54,23 +54,19 @@ try {
       await login.click();
       await page.locator(".student-workspace").waitFor();
       await page.locator(".widget-boundary[data-ready='true']").first().waitFor();
-      assert.equal(await page.locator(".student-workspace .student-sidebar-glass").count(), 1);
-      assert.equal(
-        await page.locator(".student-workspace .student-sidebar-glass.lg-glass").count(),
-        0,
-      );
-      const sidebarBlur = await page
-        .locator(".student-workspace .student-sidebar-glass")
-        .evaluate((node) => {
-          const style = getComputedStyle(node);
-          return style.backdropFilter || style.webkitBackdropFilter;
-        });
-      assert.match(sidebarBlur, /blur\(6px\)/);
+      const sidebarSelector = ".student-glass-workspace .lg-sidebar-panel.portal-sidebar";
+      assert.equal(await page.locator(sidebarSelector).count(), 1);
+      assert.equal(await page.locator(".student-workspace .student-sidebar-glass").count(), 0);
+      const sidebarBlur = await page.locator(sidebarSelector).evaluate((node) => {
+        const style = getComputedStyle(node);
+        return style.backdropFilter || style.webkitBackdropFilter;
+      });
+      assert.match(sidebarBlur, /blur\(\d+(\.\d+)?px\)/);
       assert.ok(!sidebarBlur.includes("url("), `expected lightweight blur, got ${sidebarBlur}`);
       const restingSvgBackdrops = await page.evaluate(() =>
         [
           ...document.querySelectorAll(
-            ".student-glass-workspace .portal-nav-indicator, .student-glass-workspace .student-location-material, .student-glass-workspace .aura-action-menu .lg-menu > .lg-button",
+            ".student-glass-workspace .lg-sidebar-panel, .student-glass-workspace .lg-sidebar-trigger, .student-glass-workspace .lg-toolbar-group, .student-glass-workspace .lg-tab-bar-glass, .student-glass-workspace .portal-nav-indicator, .student-glass-workspace .student-location-material, .student-glass-workspace .aura-action-menu .lg-menu > .lg-button",
           ),
         ]
           .map((node) => getComputedStyle(node).backdropFilter || "")
@@ -165,37 +161,40 @@ try {
         (url) => !url.searchParams.has("view") || url.searchParams.get("view") === "overview",
       );
       await page.goto(`${origin}/portal?view=performance`);
-      const performance = page.getByRole("combobox", { name: "Performance class", exact: true });
-      await performance.click();
-      await page.getByRole("option", { name: /English B2 · Autumn/ }).click();
-      await page.getByRole("listbox").waitFor({ state: "detached" });
-      assert.match(await performance.textContent(), /English B2/);
+      const pickByLabel = async (select, pattern) => {
+        const value = await select.evaluate(
+          (node, source) =>
+            [...node.options].find((option) => new RegExp(source).test(option.textContent))?.value,
+          pattern.source,
+        );
+        assert.ok(value, `expected an option matching ${pattern}`);
+        await select.selectOption(value);
+      };
+      const performance = page.getByLabel("Performance class", { exact: true });
+      assert.equal(await performance.evaluate((node) => node.tagName), "SELECT");
+      assert.equal(await performance.evaluate((node) => Boolean(node.closest(".lg-select"))), true);
+      await pickByLabel(performance, /English B2 · Autumn/);
+      assert.match(
+        await performance.evaluate((node) => node.selectedOptions[0].textContent),
+        /English B2/,
+      );
       assert.ok(new URL(page.url()).searchParams.has("cohort"));
-      await performance.focus();
-      await page.keyboard.press("ArrowDown");
-      await page.locator('[role="listbox"][data-state="open"]').waitFor();
-      await page.keyboard.press("Home");
-      await page.waitForFunction(
-        () =>
-          document.activeElement?.getAttribute("role") === "option" &&
-          document.activeElement.textContent?.includes("English B1"),
+      await pickByLabel(performance, /English B1/);
+      assert.match(
+        await performance.evaluate((node) => node.selectedOptions[0].textContent),
+        /English B1/,
       );
-      await page.keyboard.press("Enter");
-      await page.waitForFunction(() =>
-        document
-          .querySelector('[aria-label="Performance class"]')
-          ?.textContent?.includes("English B1"),
-      );
-      assert.match(await performance.textContent(), /English B1/);
       await page.screenshot({
         path: `${output}/${engine}-performance-${width}.png`,
         fullPage: true,
       });
       await page.goto(`${origin}/portal?view=billing`);
-      const billing = page.getByRole("combobox", { name: "Class", exact: true });
-      await billing.click();
-      await page.getByRole("option", { name: /English B1 · Second cohort/ }).click();
-      assert.match(await billing.textContent(), /English B1/);
+      const billing = page.getByLabel("Class", { exact: true });
+      await pickByLabel(billing, /English B1 · Second cohort/);
+      assert.match(
+        await billing.evaluate((node) => node.selectedOptions[0].textContent),
+        /English B1/,
+      );
       await page.goto(`${origin}/portal?view=notifications`);
       await page
         .getByRole("button", { name: "Mark all notifications as read", exact: true })

@@ -87,7 +87,12 @@ try {
           0,
         );
         assert.deepEqual(errors, []);
-        results.push({ width, withoutObserver, widgets: initial.widgets, lgWidgets: initial.lgWidgets });
+        results.push({
+          width,
+          withoutObserver,
+          widgets: initial.widgets,
+          lgWidgets: initial.lgWidgets,
+        });
       } finally {
         await context.close();
       }

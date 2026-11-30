@@ -58,7 +58,7 @@ const sidebar = async (page, label, keyboard = false) => {
   const button = await page.evaluateHandle(
     (selector, name) =>
       [...document.querySelectorAll(selector)].find((node) => node.textContent.trim() === name),
-    mobile ? '[role="menu"] [role="menuitem"]' : ".portal-sidebar nav button",
+    mobile ? '[role="menu"] [role="menuitem"]' : ".portal-sidebar button",
     label,
   );
   await button.asElement().scrollIntoView();

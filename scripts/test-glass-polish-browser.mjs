@@ -168,7 +168,7 @@ try {
             content:
               "html { overflow-y: scroll; scrollbar-gutter: stable; } ::-webkit-scrollbar { width: 16px; }",
           });
-        const select = page.getByRole("combobox", { name: label, exact: true });
+        const select = page.getByLabel(label, { exact: true });
         await select.waitFor();
         assert.equal(
           await page
@@ -193,8 +193,7 @@ try {
           main: document.querySelector("#portal-content").getBoundingClientRect().x,
           viewport: document.documentElement.clientWidth,
         }));
-        await select.click();
-        await page.getByRole("listbox").waitFor();
+        await select.focus();
         const openLayout = await page.evaluate(() => ({
           body: document.body.getBoundingClientRect().width,
           main: document.querySelector("#portal-content").getBoundingClientRect().x,
@@ -206,8 +205,14 @@ try {
           "Opening the select must not add a scrollbar gap or move the page",
         );
         await page.screenshot({ path: `${output}/${engine}-${view}-${width}.png` });
-        await page.getByRole("option", { name: /English B1 · Second cohort/ }).click();
-        await page.getByRole("listbox").waitFor({ state: "detached" });
+        const secondCohort = await select.evaluate(
+          (node) =>
+            [...node.options].find((option) =>
+              /English B1 · Second cohort/.test(option.textContent),
+            )?.value,
+        );
+        assert.ok(secondCohort, "Second cohort option exists");
+        await select.selectOption(secondCohort);
         assert.equal(
           await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
           true,
