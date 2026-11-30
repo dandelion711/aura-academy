@@ -2,15 +2,25 @@ import { useState, type FormEvent } from "react";
 import { ChevronLeft, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthProvider";
+import { usePortalAppearance } from "@/hooks/use-portal-appearance";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { localDateString } from "@/lib/profile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { GlassButton, GlassInput } from "@/components/ui/portal-glass";
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-export function ProfileSettingsContent({ onBack }: { onBack: () => void }) {
+export function ProfileSettingsContent({
+  onBack,
+  glassModal,
+}: {
+  onBack: () => void;
+  glassModal?: boolean;
+}) {
   const { user, demoMode, updateProfile } = useAuth();
+  const appearance = usePortalAppearance();
+  const studentGlass = glassModal ?? (user?.role === "student" && appearance === "glass");
   const { tr } = usePortalI18n();
   const [saving, setSaving] = useState(false);
 
@@ -31,6 +41,76 @@ export function ProfileSettingsContent({ onBack }: { onBack: () => void }) {
       setSaving(false);
     }
   };
+
+  if (studentGlass) {
+    return (
+      <div className="space-y-4">
+        <GlassButton
+          type="button"
+          size="sm"
+          className="aura-overlay-back"
+          icon={<ChevronLeft className="h-4 w-4" aria-hidden="true" />}
+          onClick={onBack}
+          disabled={saving}
+        >
+          {tr("Settings")}
+        </GlassButton>
+        <p className="aura-overlay-description">{tr("Update your name and birth date.")}</p>
+        <form onSubmit={submit} className="grid gap-4">
+          <fieldset disabled={saving || demoMode} className="min-w-0 space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="profile-name" className="aura-overlay-label">
+                {tr("Full name")}
+              </Label>
+              <GlassInput
+                id="profile-name"
+                name="name"
+                autoComplete="name"
+                required
+                maxLength={200}
+                defaultValue={user?.name ?? ""}
+                disabled={saving || demoMode}
+                size="lg"
+                className="aura-overlay-input"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="profile-birth-date" className="aura-overlay-label">
+                {tr("Birth date")}
+              </Label>
+              <GlassInput
+                id="profile-birth-date"
+                name="birthDate"
+                type="date"
+                autoComplete="bday"
+                min="0001-01-01"
+                max={localDateString()}
+                defaultValue={user?.birthDate ?? ""}
+                aria-describedby="profile-birth-date-help"
+                disabled={saving || demoMode}
+                size="lg"
+                className="aura-overlay-input"
+              />
+              <p id="profile-birth-date-help" className="aura-overlay-hint">
+                {tr("Optional. Leave blank to remove your birth date.")}
+              </p>
+            </div>
+          </fieldset>
+          <GlassButton
+            type="submit"
+            variant="filled"
+            size="lg"
+            loading={saving}
+            disabled={saving || demoMode}
+            icon={<UserRound className="h-4 w-4" aria-hidden="true" />}
+            className="mt-1 w-full justify-center"
+          >
+            {tr(demoMode ? "Unavailable in preview" : saving ? "Saving…" : "Save profile")}
+          </GlassButton>
+        </form>
+      </div>
+    );
+  }
 
   return (
     <>

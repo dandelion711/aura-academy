@@ -1,13 +1,15 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import { Bell, ChevronLeft, ChevronRight, KeyRound, Smartphone, UserRound } from "lucide-react";
 import { usePwa } from "@/context/PwaProvider";
 import { useAuth } from "@/context/AuthProvider";
+import { usePortalAppearance } from "@/hooks/use-portal-appearance";
 import { useLocale } from "@/i18n/LocaleProvider";
 import { usePortalCatalog } from "@/i18n/use-portal-catalog";
 import { translatePortal } from "@/i18n/portal-messages";
 import { pushPublicKey, schedulePushTest } from "@/lib/web-push";
 import { InstallGuide } from "./InstallGuide";
 import { Button } from "@/components/ui/button";
+import { GlassButton, GlassModal, GlassSpinner, GlassSwitch } from "@/components/ui/portal-glass";
 import {
   Dialog,
   DialogContent,
@@ -49,18 +51,261 @@ export function PwaSettingsDialog({
 }) {
   const pwa = usePwa();
   const { user, demoMode } = useAuth();
+  const appearance = usePortalAppearance();
+  const studentGlass = user?.role === "student" && appearance === "glass";
   const { locale } = useLocale();
   usePortalCatalog(locale);
   const tr = (message: string) => translatePortal(locale, message);
   const notificationPermission = pwa.notificationPermission;
   const [settingsView, setSettingsView] = useState<SettingsView>(initialView);
+  const [accountTitle, setAccountTitle] = useState<string | null>(null);
+  const pushSwitchId = useId();
+  const previousFocusRef = useRef<HTMLElement | null>(null);
   const setTestQueued = onTestQueued;
   const setBusy = onBusy;
   const setError = onError;
   const closeSettings = (open: boolean) => {
     pwa.setSettingsOpen(open);
-    if (!open) setError("");
+    if (!open) {
+      setAccountTitle(null);
+      setError("");
+    }
   };
+
+  useEffect(() => {
+    if (!studentGlass) return;
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    return () => {
+      const target = previousFocusRef.current;
+      if (target && target.isConnected && document.activeElement === document.body) {
+        target.focus({ preventScroll: true });
+      }
+    };
+  }, [studentGlass]);
+
+  if (studentGlass) {
+    const modalTitle =
+      settingsView === "profile"
+        ? tr("Profile")
+        : settingsView === "account"
+          ? (accountTitle ?? tr("Account settings"))
+          : settingsView === "app"
+            ? tr("App settings")
+            : tr("Settings");
+    const unavailableReason = notificationStatus
+      ? tr(notificationStatus)
+      : !user || demoMode
+        ? tr("Sign in with your school account to enable notifications.")
+        : notificationPermission === "denied"
+          ? tr("Allow notifications in your browser or device settings.")
+          : !pushPublicKey && !pwa.pushEnabled
+            ? tr(
+                "Device notifications are not configured by your school yet. Your in-app inbox remains available.",
+              )
+            : null;
+    const pushSwitchDisabled =
+      Boolean(unavailableReason) || busy || (!pwa.online && !pwa.pushEnabled);
+    const pushStatusText =
+      unavailableReason ??
+      tr(busy ? "Saving…" : pwa.pushEnabled ? "Disable on this device" : "Enable on this device");
+
+    return (
+      <GlassModal
+        open={pwa.settingsOpen}
+        onOpenChange={closeSettings}
+        role="dialog"
+        size="lg"
+        className="aura-glass-overlay-modal aura-settings-modal"
+      >
+        <GlassModal.Header>
+          <GlassModal.Title>{modalTitle}</GlassModal.Title>
+          <GlassModal.Close aria-label={tr("Close")} data-side="far" />
+        </GlassModal.Header>
+        <GlassModal.Body className="aura-overlay-body">
+          {settingsView === "profile" ? (
+            <Suspense
+              fallback={
+                <div className="aura-overlay-loading" role="status">
+                  <GlassSpinner size="md" aria-hidden="true" />
+                  <span>{tr("Loading…")}</span>
+                </div>
+              }
+            >
+              <ProfileSettingsContent
+                key={`profile-settings:${user?.id ?? "signed-out"}`}
+                glassModal
+                onBack={() => setSettingsView("menu")}
+              />
+            </Suspense>
+          ) : settingsView === "account" ? (
+            <Suspense
+              fallback={
+                <div className="aura-overlay-loading" role="status">
+                  <GlassSpinner size="md" aria-hidden="true" />
+                  <span>{tr("Loading…")}</span>
+                </div>
+              }
+            >
+              <AccountSettingsContent
+                key={`account-settings:${user?.id ?? "signed-out"}`}
+                glassModal
+                onOpenChange={closeSettings}
+                onBack={() => {
+                  setAccountTitle(null);
+                  setSettingsView("menu");
+                }}
+                onTitleChange={setAccountTitle}
+              />
+            </Suspense>
+          ) : settingsView === "menu" ? (
+            <>
+              <p className="aura-overlay-description">{tr("Choose what you’d like to manage.")}</p>
+              <div className="aura-settings-group">
+                <button
+                  type="button"
+                  disabled={!user}
+                  onClick={() => setSettingsView("profile")}
+                  className="aura-settings-row"
+                >
+                  <span
+                    className="aura-settings-icon aura-settings-icon-emerald"
+                    aria-hidden="true"
+                  >
+                    <UserRound className="h-5 w-5" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="aura-settings-row-title block">{tr("Profile")}</span>
+                    <span className="aura-settings-row-sub mt-0.5 block">
+                      {tr(user ? "Your name and birth date" : "Sign in to manage your profile")}
+                    </span>
+                  </span>
+                  <ChevronRight
+                    className="aura-settings-chevron h-4 w-4 shrink-0"
+                    aria-hidden="true"
+                  />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSettingsView("app")}
+                  className="aura-settings-row"
+                >
+                  <span className="aura-settings-icon aura-settings-icon-sky" aria-hidden="true">
+                    <Smartphone className="h-5 w-5" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="aura-settings-row-title block">{tr("App settings")}</span>
+                    <span className="aura-settings-row-sub mt-0.5 block">
+                      {tr("Installation and notifications on this device")}
+                    </span>
+                  </span>
+                  <ChevronRight
+                    className="aura-settings-chevron h-4 w-4 shrink-0"
+                    aria-hidden="true"
+                  />
+                </button>
+                <button
+                  type="button"
+                  disabled={!user}
+                  onClick={() => {
+                    setAccountTitle(null);
+                    setSettingsView("account");
+                  }}
+                  className="aura-settings-row"
+                >
+                  <span className="aura-settings-icon aura-settings-icon-violet" aria-hidden="true">
+                    <KeyRound className="h-5 w-5" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="aura-settings-row-title block">{tr("Account settings")}</span>
+                    <span className="aura-settings-row-sub mt-0.5 block">
+                      {tr(user ? "Your email and password" : "Sign in to manage your account")}
+                    </span>
+                  </span>
+                  <ChevronRight
+                    className="aura-settings-chevron h-4 w-4 shrink-0"
+                    aria-hidden="true"
+                  />
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="space-y-4">
+              <GlassButton
+                type="button"
+                size="sm"
+                className="aura-overlay-back"
+                icon={<ChevronLeft className="h-4 w-4" aria-hidden="true" />}
+                onClick={() => {
+                  setSettingsView("menu");
+                  setError("");
+                }}
+              >
+                {tr("Settings")}
+              </GlassButton>
+              <p className="aura-overlay-description">
+                {tr(
+                  "Keep your learning center close, with quick access and optional notifications.",
+                )}
+              </p>
+              <div className="aura-settings-install-guide">
+                <InstallGuide />
+              </div>
+              <section className="space-y-3">
+                <div className="aura-settings-switch-card">
+                  <div className="min-w-0 flex-1">
+                    <label
+                      id={`${pushSwitchId}-label`}
+                      htmlFor={pushSwitchId}
+                      className="flex cursor-pointer items-center gap-2 text-sm font-semibold"
+                    >
+                      <Bell className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{tr("Device notifications")}</span>
+                    </label>
+                    <p className="aura-overlay-muted mt-1 text-xs leading-5">
+                      {tr("Receive alerts for your inbox.")}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2.5">
+                    {busy && <GlassSpinner size="sm" aria-hidden="true" />}
+                    <GlassSwitch
+                      id={pushSwitchId}
+                      checked={pwa.pushEnabled}
+                      disabled={pushSwitchDisabled}
+                      aria-labelledby={`${pushSwitchId}-label`}
+                      aria-describedby={`${pushSwitchId}-status`}
+                      aria-busy={busy || undefined}
+                      onCheckedChange={() => {
+                        if (!pushSwitchDisabled) void togglePush();
+                      }}
+                    />
+                  </div>
+                </div>
+                {notificationPermission === "granted" && (
+                  <p className="aura-overlay-success text-sm">
+                    {tr("Notification permission is allowed on this device.")}
+                  </p>
+                )}
+                <p
+                  id={`${pushSwitchId}-status`}
+                  className="aura-overlay-muted text-sm leading-5"
+                  role="status"
+                >
+                  {pushStatusText}
+                </p>
+                {error && (
+                  <p role="alert" className="aura-overlay-error">
+                    {tr(error)}
+                  </p>
+                )}
+              </section>
+            </div>
+          )}
+        </GlassModal.Body>
+      </GlassModal>
+    );
+  }
+
   return (
     <Dialog open={pwa.settingsOpen} onOpenChange={closeSettings}>
       <DialogContent className="sm:max-w-lg" closeLabel={tr("Close")}>
