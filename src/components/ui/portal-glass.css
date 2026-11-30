@@ -61,7 +61,8 @@
   --lg-rim-shine: 0.44;
 }
 
-.aura-action-menu {
+.aura-action-menu,
+.aura-action-menu.aura-glass {
   --lg-surface: rgb(248 252 255 / 48%);
   --lg-surface-edge: rgb(255 255 255 / 32%);
   --lg-highlight: rgb(10 102 214 / 12%);
@@ -177,6 +178,7 @@
 .aura-action-menu .aura-menu-material[data-within],
 .aura-action-menu .aura-menu-material[data-rim] {
   --lg-glass: var(--lg-surface) !important;
+  --lg-filter: var(--lg-finish);
   --lg-blur: 4px;
   --lg-glass-bend: 1.45;
   --lg-glass-dispersion: 0.55;
