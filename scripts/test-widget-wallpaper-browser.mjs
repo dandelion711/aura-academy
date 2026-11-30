@@ -152,16 +152,23 @@ const verifySeams = async (page) => {
     const top = Math.round(
       document.querySelector(".student-chrome").getBoundingClientRect().bottom,
     );
+    const sidebar = document.querySelector(".portal-sidebar");
+    const sidebarRight = sidebar ? Math.round(sidebar.getBoundingClientRect().right) : 0;
     const left = Math.round(
       document.querySelector(".portal-app-frame").getBoundingClientRect().left,
     );
+    const seamStart = Math.max(sidebarRight + 16, Math.round(innerWidth * 0.4));
     const pairs = [
+      [
+        [seamStart, top - 2],
+        [seamStart, top + 2],
+      ],
       [
         [Math.round(innerWidth * 0.6), top - 2],
         [Math.round(innerWidth * 0.6), top + 2],
       ],
     ];
-    if (left > 0)
+    if (left > sidebarRight + 4)
       pairs.push([
         [left - 2, Math.round(innerHeight * 0.6)],
         [left + 2, Math.round(innerHeight * 0.6)],
