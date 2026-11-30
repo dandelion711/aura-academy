@@ -657,6 +657,7 @@ try {
       ["Announcements", '#portal-content [data-widget-open="Announcements"]'],
       ["Billing", '#portal-content [data-widget-open="Billing"]'],
     ]) {
+      await page.$eval(selector, (node) => node.scrollIntoView({ block: "center" }));
       await page.click(selector);
       await settled(page);
       const expected = await scene(page);
@@ -764,6 +765,9 @@ try {
           dark: card.classList.contains("portal-next-lesson"),
         };
       });
+      await page.$eval(`#portal-content ${selector}`, (node) =>
+        node.scrollIntoView({ block: "center" }),
+      );
       await page.click(`#portal-content ${selector}`);
       await page.waitForFunction(
         () =>
