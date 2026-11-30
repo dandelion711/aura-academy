@@ -42,8 +42,12 @@ export function LanguageSwitcher({ glass: requestedGlass = false }: { glass?: bo
         items={options.map((option) => ({
           label: (
             <span className="flex w-full items-center justify-between gap-3">
-              {option.label}
-              {locale === option.value && <Check aria-hidden="true" className="h-4 w-4" />}
+              <span className={locale === option.value ? "font-semibold" : undefined}>
+                {option.label}
+              </span>
+              {locale === option.value && (
+                <Check aria-hidden="true" className="h-4 w-4 text-[var(--lg-fill)]" />
+              )}
             </span>
           ),
           onSelect: () => select(option.value),

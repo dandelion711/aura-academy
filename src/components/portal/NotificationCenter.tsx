@@ -1,12 +1,12 @@
 import { usePortalAppearance } from "@/hooks/use-portal-appearance";
-import { GlassButton } from "@/components/ui/portal-glass";
+import { GlassButton, GlassSpinner, GlassSwitch } from "@/components/ui/portal-glass";
 import { GlassClassSelect } from "@/components/ui/portal-glass-select";
 import { PortalActionMenu, type PortalActionMenuProps } from "@/components/ui/portal-action-menu";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { NotificationOperations } from "./MonthlyEvaluations";
 import { BackgroundRefreshNotice } from "./BackgroundRefreshNotice";
 import { PortalErrorMessage } from "./PortalErrorMessage";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Bell, CheckCheck, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,22 +28,52 @@ import {
 
 import { notificationBody } from "@/lib/notification-presentation";
 
-function NotificationSummary({ item }: { item: PortalNotification }) {
+function NotificationSummary({
+  item,
+  glass = false,
+}: {
+  item: PortalNotification;
+  glass?: boolean;
+}) {
   const { tr, intlLocale } = usePortalI18n();
+  const isUnread = !item.read_at && !item.resolved_at;
 
   return (
     <>
       <span
-        className={`mt-1 h-2 w-2 shrink-0 rounded-full ${!item.read_at && !item.resolved_at ? "bg-sky-600" : "bg-slate-200"}`}
+        aria-hidden="true"
+        className={
+          glass
+            ? `aura-notification-dot ${isUnread ? "aura-notification-dot-unread" : ""}`
+            : `mt-1 h-2 w-2 shrink-0 rounded-full ${isUnread ? "bg-sky-600" : "bg-slate-200"}`
+        }
       />
       <span className="min-w-0">
-        <span className="block text-sm font-semibold">
+        <span
+          className={
+            glass
+              ? "aura-notification-title block text-sm font-semibold"
+              : "block text-sm font-semibold"
+          }
+        >
           {item.kind === "teacher_evaluation" ? tr(item.title) : item.title}
         </span>
-        <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+        <span
+          className={
+            glass
+              ? "aura-notification-body mt-1 block text-xs leading-5"
+              : "mt-1 block text-xs leading-5 text-muted-foreground"
+          }
+        >
           {notificationBody(item, intlLocale)}
         </span>
-        <span className="mt-2 block text-[11px] leading-5 text-muted-foreground">
+        <span
+          className={
+            glass
+              ? "aura-notification-meta mt-2 block text-[11px] leading-5"
+              : "mt-2 block text-[11px] leading-5 text-muted-foreground"
+          }
+        >
           {new Date(item.created_at).toLocaleString(intlLocale)} ·{" "}
           {tr(notificationLabels[item.kind])} ·{" "}
           {item.resolved_at ? tr("Done") : item.read_at ? tr("Read") : tr("Unread")}
@@ -53,13 +83,28 @@ function NotificationSummary({ item }: { item: PortalNotification }) {
   );
 }
 
-function NotificationItem({ item, onOpen }: { item: PortalNotification; onOpen: () => void }) {
+function NotificationItem({
+  item,
+  onOpen,
+  glass = false,
+}: {
+  item: PortalNotification;
+  onOpen: () => void;
+  glass?: boolean;
+}) {
+  const isUnread = !item.read_at && !item.resolved_at;
   return (
     <button
+      type="button"
       onClick={onOpen}
-      className="flex w-full items-start gap-3 rounded-xl p-3 text-left hover:bg-sky-50"
+      data-unread={glass && isUnread ? "" : undefined}
+      className={
+        glass
+          ? "aura-inbox-row"
+          : "flex w-full items-start gap-3 rounded-xl p-3 text-left hover:bg-sky-50"
+      }
     >
-      <NotificationSummary item={item} />
+      <NotificationSummary item={item} glass={glass} />
     </button>
   );
 }
@@ -82,7 +127,7 @@ export function NotificationBell({ glass: requestedGlass = false }: { glass?: bo
         label: (
           <span className="aura-menu-heading aura-menu-count-heading">
             {tr("Notifications")}
-            <span className="text-xs text-sky-700" aria-live="polite">
+            <span className="aura-menu-unread-count text-xs" aria-live="polite">
               {tr("Unread: {count}", { count: number(unread) })}
             </span>
           </span>
@@ -95,7 +140,7 @@ export function NotificationBell({ glass: requestedGlass = false }: { glass?: bo
         {
           disabled: true,
           label: (
-            <span role="alert" className="aura-menu-heading text-xs text-red-700">
+            <span role="alert" className="aura-menu-heading aura-menu-error text-xs">
               <PortalErrorMessage error={error} fallback="Could not load notifications" />
             </span>
           ),
@@ -107,22 +152,27 @@ export function NotificationBell({ glass: requestedGlass = false }: { glass?: bo
         items.push({
           disabled: true,
           label: (
-            <span className="aura-menu-heading" role="status">
-              {tr("Loading…")}
+            <span className="aura-menu-heading aura-menu-loading" role="status">
+              <GlassSpinner size="sm" aria-hidden="true" />
+              <span>{tr("Loading…")}</span>
             </span>
           ),
         });
       else if (!recent.length)
         items.push({
           disabled: true,
-          label: <span className="aura-menu-heading">{tr("No notifications yet.")}</span>,
+          label: (
+            <span className="aura-menu-heading aura-notification-body">
+              {tr("No notifications yet.")}
+            </span>
+          ),
         });
       else
         items.push(
           ...recent.map((item) => ({
             label: (
               <span className="aura-menu-notification">
-                <NotificationSummary item={item} />
+                <NotificationSummary item={item} glass />
               </span>
             ),
             onSelect: () => {
@@ -236,6 +286,7 @@ export function NotificationInbox({ glass: requestedGlass = false }: { glass?: b
   const appearance = usePortalAppearance();
   const glass = requestedGlass && appearance === "glass";
   const { tr, count } = usePortalI18n();
+  const unreadSwitchId = useId();
 
   const { refreshVersion, markRead, unread } = useNotifications();
   const { open } = usePortalLocation();
@@ -284,14 +335,22 @@ export function NotificationInbox({ glass: requestedGlass = false }: { glass?: b
   return (
     <>
       <NotificationOperations />
-      <section className="portal-card rounded-[26px] p-5 sm:p-7">
+      <section
+        className={`portal-card rounded-[26px] p-5 sm:p-7 ${glass ? "aura-inbox-card" : ""}`}
+      >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="font-serif text-3xl">{tr("Notifications")}</h1>
           </div>
           {glass ? (
-            <GlassButton disabled={!unread} onClick={() => void markRead()}>
-              <CheckCheck className="h-4 w-4" /> {tr("Mark all read")}
+            <GlassButton
+              type="button"
+              size="md"
+              icon={<CheckCheck className="h-4 w-4" aria-hidden="true" />}
+              disabled={!unread}
+              onClick={() => void markRead()}
+            >
+              {tr("Mark all read")}
             </GlassButton>
           ) : (
             <Button variant="outline" disabled={!unread} onClick={() => void markRead()}>
@@ -329,44 +388,84 @@ export function NotificationInbox({ glass: requestedGlass = false }: { glass?: b
               ))}
             </select>
           )}
-          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl px-2 text-sm">
-            <input
-              type="checkbox"
-              className="h-4 w-4"
-              checked={unreadOnly}
-              onChange={(e) => setUnreadOnly(e.target.checked)}
-            />
-            {tr("Unread only")}
-          </label>
+          {glass ? (
+            <div className="aura-inbox-switch-row">
+              <GlassSwitch
+                id={unreadSwitchId}
+                checked={unreadOnly}
+                onCheckedChange={setUnreadOnly}
+                aria-labelledby={`${unreadSwitchId}-label`}
+              />
+              <label
+                id={`${unreadSwitchId}-label`}
+                htmlFor={unreadSwitchId}
+                className="aura-inbox-switch-label"
+              >
+                {tr("Unread only")}
+              </label>
+            </div>
+          ) : (
+            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl px-2 text-sm">
+              <input
+                type="checkbox"
+                className="h-4 w-4"
+                checked={unreadOnly}
+                onChange={(e) => setUnreadOnly(e.target.checked)}
+              />
+              {tr("Unread only")}
+            </label>
+          )}
         </div>
         {error && data.key === queryKey && (
           <BackgroundRefreshNotice error={error} onRetry={() => setRetry((v) => v + 1)} />
         )}
         {error && data.key !== queryKey ? (
-          <div className="text-red-700">
+          <div className={glass ? "aura-inbox-error" : "text-red-700"} role="alert">
             <PortalErrorMessage error={error} fallback="Could not load notifications" />
-            <Button variant="ghost" onClick={() => setRetry((v) => v + 1)}>
-              {tr("Try again")}
-            </Button>
+            {glass ? (
+              <div className="mt-3">
+                <GlassButton type="button" size="md" onClick={() => setRetry((v) => v + 1)}>
+                  {tr("Try again")}
+                </GlassButton>
+              </div>
+            ) : (
+              <Button variant="ghost" onClick={() => setRetry((v) => v + 1)}>
+                {tr("Try again")}
+              </Button>
+            )}
           </div>
         ) : data.key === null || (loading && !data.items.length) ? (
-          <p className="py-8 text-slate-500" role="status">
-            {tr("Loading notifications…")}
-          </p>
+          glass ? (
+            <div className="aura-inbox-loading" role="status">
+              <GlassSpinner size="md" aria-hidden="true" />
+              <span>{tr("Loading notifications…")}</span>
+            </div>
+          ) : (
+            <p className="py-8 text-slate-500" role="status">
+              {tr("Loading notifications…")}
+            </p>
+          )
         ) : data.items.length ? (
           <div aria-busy={loading || undefined} className="relative">
-            {loading && (
-              <p className="mb-2 text-xs text-slate-500" role="status">
-                {tr("Loading notifications…")}
-              </p>
-            )}
+            {loading &&
+              (glass ? (
+                <div className="aura-inbox-refreshing" role="status">
+                  <GlassSpinner size="sm" aria-hidden="true" />
+                  <span>{tr("Loading notifications…")}</span>
+                </div>
+              ) : (
+                <p className="mb-2 text-xs text-slate-500" role="status">
+                  {tr("Loading notifications…")}
+                </p>
+              ))}
             <div
-              className={`divide-y transition-opacity ${loading ? "pointer-events-none opacity-60" : ""}`}
+              className={`${glass ? "aura-inbox-list" : "divide-y"} transition-opacity ${loading ? "pointer-events-none opacity-60" : ""}`}
             >
               {data.items.map((item) => (
                 <NotificationItem
                   key={item.id}
                   item={item}
+                  glass={glass}
                   onOpen={() => {
                     open(item.target);
                     void markRead(item.id);
@@ -377,7 +476,7 @@ export function NotificationInbox({ glass: requestedGlass = false }: { glass?: b
           </div>
         ) : (
           <div className="py-10 text-center">
-            <p className="text-slate-500">
+            <p className={glass ? "aura-overlay-muted" : "text-slate-500"}>
               {unreadOnly
                 ? tr(
                     kind === "all"
@@ -394,6 +493,7 @@ export function NotificationInbox({ glass: requestedGlass = false }: { glass?: b
               (glass ? (
                 <GlassButton
                   type="button"
+                  size="md"
                   className="mt-4"
                   onClick={() => {
                     setKind("all");
@@ -417,27 +517,58 @@ export function NotificationInbox({ glass: requestedGlass = false }: { glass?: b
               ))}
           </div>
         )}
-        <div className="mt-5 flex items-center justify-between border-t pt-4 text-xs text-slate-500">
+        <div
+          className={
+            glass
+              ? "aura-inbox-footer mt-5 flex items-center justify-between pt-4 text-xs"
+              : "mt-5 flex items-center justify-between border-t pt-4 text-xs text-slate-500"
+          }
+        >
           <span>{count("notifications", data.total)}</span>
           <div className="flex gap-2">
-            <Button
-              aria-label={tr("Previous page")}
-              variant="outline"
-              size="icon"
-              disabled={page === 0 || loading}
-              onClick={() => setPage((v) => v - 1)}
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <Button
-              aria-label={tr("Next page")}
-              variant="outline"
-              size="icon"
-              disabled={(page + 1) * 20 >= data.total || loading}
-              onClick={() => setPage((v) => v + 1)}
-            >
-              <ChevronRight className="h-4 w-4" />
-            </Button>
+            {glass ? (
+              <>
+                <GlassButton
+                  type="button"
+                  size="md"
+                  className="aura-glass-icon"
+                  aria-label={tr("Previous page")}
+                  icon={<ChevronLeft className="h-4 w-4" aria-hidden="true" />}
+                  disabled={page === 0 || loading}
+                  onClick={() => setPage((v) => v - 1)}
+                />
+                <GlassButton
+                  type="button"
+                  size="md"
+                  className="aura-glass-icon"
+                  aria-label={tr("Next page")}
+                  icon={<ChevronRight className="h-4 w-4" aria-hidden="true" />}
+                  disabled={(page + 1) * 20 >= data.total || loading}
+                  onClick={() => setPage((v) => v + 1)}
+                />
+              </>
+            ) : (
+              <>
+                <Button
+                  aria-label={tr("Previous page")}
+                  variant="outline"
+                  size="icon"
+                  disabled={page === 0 || loading}
+                  onClick={() => setPage((v) => v - 1)}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <Button
+                  aria-label={tr("Next page")}
+                  variant="outline"
+                  size="icon"
+                  disabled={(page + 1) * 20 >= data.total || loading}
+                  onClick={() => setPage((v) => v + 1)}
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </>
+            )}
           </div>
         </div>
       </section>

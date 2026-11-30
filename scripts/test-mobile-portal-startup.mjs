@@ -60,7 +60,9 @@ async function prepare(failure) {
 }
 try {
   const { context, page, requests, errors } = await prepare();
-  await page.waitForFunction(() => document.querySelectorAll(".overview-widget-material").length === 6);
+  await page.waitForFunction(
+    () => document.querySelectorAll(".overview-widget-material").length === 6,
+  );
   await page.locator(".aura-menu-language .lg-button[data-rim]").waitFor();
   assert.ok(
     !requests.some((u) => /\/(?:ru|zh)-[^/]+\.js/.test(u)),

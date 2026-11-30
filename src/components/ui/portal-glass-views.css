@@ -1,1 +1,517 @@
-/* Student glass view styles (owned by Phase 2 views worker). */
+/* Student glass view styles (Overview, Attendance, Homework, Performance, Billing, Announcements). */
+
+/* ============================================================================
+   1. Overview Tiles, Context Menu & Progress
+   ============================================================================ */
+
+.student-glass-workspace .portal-tile-context-area {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.student-glass-workspace .portal-tile-context-area > button {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Preserve keyboard focus outline on overview widgets wrapped with GlassContextMenu. */
+.student-glass-workspace
+  .portal-overview-widget:has(> .widget-content > .aura-glass-context-menu > button:focus-visible) {
+  outline: 2px solid #fff;
+  outline-offset: 4px;
+}
+
+.student-glass-workspace .student-overview-grid > .portal-card-hover {
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.student-glass-workspace .student-overview-grid > .portal-card-hover:active {
+  transform: scale(0.992);
+}
+
+/* Sharper secondary hierarchy on frosted sky glass (WCAG AA+ contrast). */
+.student-glass-workspace .portal-overview-widget .text-slate-500 {
+  color: #3d556b;
+}
+
+.student-glass-workspace .portal-overview-widget .text-slate-400 {
+  color: #4a6278;
+}
+
+.student-glass-workspace .portal-next-lesson-cta {
+  box-shadow: 0 4px 14px -4px rgb(5 22 44 / 36%);
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.student-glass-workspace .portal-attendance-progress.lg-progress {
+  --lg-fill: #059669;
+  --lg-track: rgb(16 37 56 / 14%);
+  height: 6px;
+  border-radius: 999px;
+}
+
+.portal-route-progress {
+  height: 3px;
+}
+
+.portal-route-progress-bar.lg-progress {
+  --lg-fill: #0a66d6;
+  --lg-track: transparent;
+  width: 100%;
+  height: 3px;
+  border-radius: 0;
+}
+
+body:has(.student-glass-workspace) .lg-context-menu-card .lg-menu-item {
+  min-height: 44px;
+  padding: 10px 12px;
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+body:has(.student-glass-workspace) .lg-context-menu-card .lg-menu-item svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .student-glass-workspace .student-overview-grid > .portal-card-hover:hover {
+    transform: translateY(-1px);
+  }
+
+  .student-glass-workspace .student-overview-grid > .portal-card-hover:active {
+    transform: scale(0.994);
+  }
+
+  .student-glass-workspace .portal-next-lesson:hover .portal-next-lesson-cta {
+    transform: translateX(2px);
+  }
+}
+
+/* ============================================================================
+   2. Workflow Glass Cards, Headers & Select Alignment
+   ============================================================================ */
+
+.student-glass-workspace .portal-card:not(.portal-overview-widget) {
+  background: rgb(255 255 255 / 84%);
+  border-color: rgb(255 255 255 / 72%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 86%),
+    0 8px 28px -12px rgb(11 38 72 / 14%);
+}
+
+.student-glass-workspace .portal-card:not(.portal-overview-widget) .text-slate-400 {
+  color: #4f667c;
+}
+
+.student-glass-workspace .portal-announcement-card {
+  background: rgb(255 255 255 / 72%);
+  border-color: rgb(255 255 255 / 85%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 80%);
+}
+
+.student-glass-workspace .student-heading-class .lg-select.lg-glass {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.student-glass-workspace .student-heading-class .lg-select.lg-glass select {
+  color: var(--lg-foreground);
+}
+
+/* ============================================================================
+   3. Calendar Controls, Day-Detail Sheet, Segmented Filters & Search Field
+   ============================================================================ */
+
+.student-glass-workspace .aura-calendar-nav.aura-glass-button,
+.student-glass-workspace .portal-day-back.aura-glass-button {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.student-glass-workspace .aura-calendar-nav .aura-button-visual,
+.student-glass-workspace .portal-day-back .aura-button-visual {
+  min-height: 44px;
+  padding: 0;
+}
+
+.student-glass-workspace .aura-calendar-today.aura-glass-button {
+  min-height: 44px;
+}
+
+.student-glass-workspace .aura-calendar-today .aura-button-visual {
+  min-height: 44px;
+  padding: 8px 14px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .student-glass-workspace .aura-calendar-nav.aura-glass-button,
+  .student-glass-workspace .portal-day-back.aura-glass-button {
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+  }
+
+  .student-glass-workspace .aura-calendar-nav .aura-button-visual,
+  .student-glass-workspace .portal-day-back .aura-button-visual {
+    min-height: 36px;
+  }
+
+  .student-glass-workspace .aura-calendar-today.aura-glass-button,
+  .student-glass-workspace .aura-calendar-today .aura-button-visual {
+    min-height: 36px;
+  }
+
+  .student-glass-workspace .aura-calendar-today .aura-button-visual {
+    padding: 6px 14px;
+  }
+}
+
+.student-glass-workspace .portal-calendar-day {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.student-glass-workspace .portal-calendar-day:not(:disabled):active > span {
+  transform: scale(0.94);
+}
+
+.student-glass-workspace .portal-calendar-day > span {
+  transition:
+    transform 100ms ease-out,
+    background-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+/* Mobile day breakdown sheet */
+.portal-day-sheet .lg-sheet-body {
+  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.portal-day-sheet .lg-sheet-title {
+  font-size: 1rem;
+  font-weight: 650;
+  color: var(--lg-foreground);
+}
+
+/* Segmented filters (Attendance Lesson History & Homework History) */
+.student-glass-workspace .portal-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  max-width: 100%;
+}
+
+.student-glass-workspace .portal-segmented-filter.lg-segmented {
+  max-width: 100%;
+  width: fit-content;
+}
+
+.student-glass-workspace .portal-segmented-filter.lg-segmented :is(.lg-tab, .lg-tab-copy) {
+  padding-inline: 12px;
+  font-size: 0.8125rem;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+@media (max-width: 479px) {
+  .student-glass-workspace .portal-segmented-filter.lg-segmented {
+    width: 100%;
+  }
+
+  .student-glass-workspace .portal-segmented-filter.lg-segmented :is(.lg-tab, .lg-tab-copy) {
+    padding-inline: 8px;
+    font-size: 0.75rem;
+  }
+}
+
+/* Announcements GlassSearchField */
+.student-glass-workspace .portal-search-bar {
+  width: 100%;
+  max-width: 28rem;
+}
+
+.student-glass-workspace .portal-announcements-search.lg-input {
+  width: 100%;
+  min-height: 44px;
+}
+
+.student-glass-workspace .portal-empty-search {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* Prevent iOS Safari focus zoom on touch inputs & selects (min 16px). */
+@media (pointer: coarse) {
+  .student-glass-workspace .portal-announcements-search.lg-input input,
+  .student-glass-workspace .student-heading-class .lg-select.lg-glass select {
+    font-size: 16px;
+  }
+
+  .student-glass-workspace .portal-segmented-filter.lg-segmented {
+    --lg-control-size: 38px;
+  }
+}
+
+/* Evaluate teacher & Show more GlassButtons */
+.student-glass-workspace .portal-evaluate-button.aura-glass-button .aura-button-visual {
+  padding: 10px 18px;
+}
+
+.student-glass-workspace .portal-show-more-button.aura-glass-button .aura-button-visual {
+  padding: 10px 20px;
+}
+
+/* ============================================================================
+   4. Dark Mode
+   ============================================================================ */
+
+@media (prefers-color-scheme: dark) {
+  .student-glass-workspace .portal-overview-widget .text-slate-500 {
+    color: #b4c8dc;
+  }
+
+  .student-glass-workspace .portal-overview-widget .text-slate-400 {
+    color: #9fb7cf;
+  }
+
+  .student-glass-workspace .portal-attendance-progress.lg-progress {
+    --lg-fill: #34d399;
+    --lg-track: rgb(255 255 255 / 16%);
+  }
+
+  .portal-route-progress-bar.lg-progress {
+    --lg-fill: #38bdf8;
+  }
+
+  .student-glass-workspace .portal-card:not(.portal-overview-widget) {
+    background: rgb(19 34 54 / 86%);
+    border-color: rgb(148 184 218 / 20%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 10%),
+      0 12px 32px -12px rgb(0 6 16 / 52%);
+  }
+
+  .student-glass-workspace .portal-card:not(.portal-overview-widget) .text-slate-400 {
+    color: #9fb7cf;
+  }
+
+  .student-glass-workspace .portal-announcement-card {
+    background: rgb(26 44 68 / 82%);
+    border-color: rgb(148 184 218 / 20%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 8%);
+  }
+
+  .student-glass-workspace .student-heading-class .lg-select.lg-glass select option {
+    background-color: #132234;
+    color: #eef4fb;
+  }
+
+  body:has(.student-workspace) .portal-day-sheet .text-slate-900,
+  body:has(.student-workspace) .portal-day-sheet .text-slate-800 {
+    color: #eef4fb;
+  }
+
+  body:has(.student-workspace) .portal-day-sheet .text-slate-600,
+  body:has(.student-workspace) .portal-day-sheet .text-slate-500,
+  body:has(.student-workspace) .portal-day-sheet .text-slate-400 {
+    color: #a9bfd6;
+  }
+
+  body:has(.student-workspace) .portal-day-sheet .divide-slate-100 > :not(:first-child) {
+    border-color: rgb(148 184 218 / 18%);
+  }
+
+  body:has(.student-workspace) .portal-day-sheet .bg-emerald-100 {
+    background-color: rgb(16 185 129 / 22%);
+  }
+
+  body:has(.student-workspace) .portal-day-sheet .text-emerald-700 {
+    color: #6ee7b7;
+  }
+
+  body:has(.student-workspace) .portal-day-sheet .bg-amber-100 {
+    background-color: rgb(245 158 11 / 22%);
+  }
+
+  body:has(.student-workspace) .portal-day-sheet .text-amber-700 {
+    color: #fcd34d;
+  }
+
+  body:has(.student-workspace) .portal-day-sheet .bg-red-100 {
+    background-color: rgb(239 68 68 / 22%);
+  }
+
+  body:has(.student-workspace) .portal-day-sheet .text-red-700 {
+    color: #fca5a5;
+  }
+
+  body:has(.student-workspace) .portal-day-sheet .bg-sky-50,
+  body:has(.student-workspace) .portal-day-sheet .bg-sky-100 {
+    background-color: rgb(56 189 248 / 20%);
+  }
+
+  body:has(.student-workspace) .portal-day-sheet .text-sky-700 {
+    color: #7cc4fa;
+  }
+
+  body:has(.student-workspace) .portal-day-sheet .bg-slate-100,
+  body:has(.student-workspace) .portal-day-sheet .bg-slate-200 {
+    background-color: rgb(148 163 184 / 22%);
+  }
+
+  body:has(.student-workspace) .portal-day-sheet .text-slate-700,
+  body:has(.student-workspace) .portal-day-sheet .text-slate-600 {
+    color: #d6e4f2;
+  }
+}
+
+/* ============================================================================
+   5. Reduced Motion
+   ============================================================================ */
+
+@media (prefers-reduced-motion: reduce) {
+  .student-glass-workspace .student-overview-grid > .portal-card-hover,
+  .student-glass-workspace .student-overview-grid > .portal-card-hover:hover,
+  .student-glass-workspace .student-overview-grid > .portal-card-hover:active,
+  .student-glass-workspace .portal-next-lesson-cta,
+  .student-glass-workspace .portal-next-lesson:hover .portal-next-lesson-cta,
+  .student-glass-workspace .portal-calendar-day > span,
+  .student-glass-workspace .portal-calendar-day:not(:disabled):active > span {
+    transform: none;
+    transition: none;
+  }
+
+  .portal-route-progress-bar.lg-progress[data-indeterminate] .lg-progress-fill {
+    animation: none;
+    transform: none;
+    width: 100%;
+    opacity: 0.85;
+  }
+}
+
+/* ============================================================================
+   6. Reduced Transparency & Increased Contrast
+   ============================================================================ */
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .student-glass-workspace
+    .portal-overview-widget:has(
+      > .widget-content > .aura-glass-context-menu > button:focus-visible
+    ) {
+    outline-color: #173c5a;
+  }
+
+  .student-glass-workspace .portal-card:not(.portal-overview-widget),
+  .student-glass-workspace .portal-announcement-card {
+    background: #fff;
+    border-color: #64748b;
+    box-shadow: none;
+  }
+
+  .student-glass-workspace .portal-attendance-progress.lg-progress {
+    --lg-fill: #047857;
+    --lg-track: #cbd5e1;
+  }
+
+  .student-glass-workspace .portal-segmented-filter.lg-segmented > .lg-tab-bar-glass {
+    background: #e2e8f0;
+    border: 1px solid #64748b;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  body:has(.student-glass-workspace) .lg-context-menu-card .lg-menu-surface {
+    background: #f2f7fb;
+    border: 1px solid #64748b;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+@media (prefers-color-scheme: dark) and (prefers-reduced-transparency: reduce),
+  (prefers-color-scheme: dark) and (prefers-contrast: more) {
+  .student-glass-workspace
+    .portal-overview-widget:has(
+      > .widget-content > .aura-glass-context-menu > button:focus-visible
+    ) {
+    outline-color: #7cc4fa;
+  }
+
+  .student-glass-workspace .portal-card:not(.portal-overview-widget),
+  .student-glass-workspace .portal-announcement-card {
+    background: #132234;
+    border-color: #8eb4d6;
+    box-shadow: none;
+  }
+
+  .student-glass-workspace .portal-attendance-progress.lg-progress {
+    --lg-fill: #34d399;
+    --lg-track: #2a3f57;
+  }
+
+  .student-glass-workspace .portal-segmented-filter.lg-segmented > .lg-tab-bar-glass {
+    background: #132234;
+    border: 1px solid #8eb4d6;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  body:has(.student-glass-workspace) .lg-context-menu-card .lg-menu-surface {
+    background: #132234;
+    border: 1px solid #8eb4d6;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* ============================================================================
+   7. Forced Colors (Windows High Contrast)
+   ============================================================================ */
+
+@media (forced-colors: active) {
+  .student-glass-workspace
+    .portal-overview-widget:has(
+      > .widget-content > .aura-glass-context-menu > button:focus-visible
+    ) {
+    outline-color: Highlight;
+  }
+
+  .student-glass-workspace .portal-card:not(.portal-overview-widget),
+  .student-glass-workspace .portal-announcement-card,
+  body:has(.student-glass-workspace) .lg-context-menu-card .lg-menu-surface {
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid CanvasText;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .student-glass-workspace .portal-attendance-progress.lg-progress,
+  .portal-route-progress-bar.lg-progress {
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+
+  .student-glass-workspace .portal-attendance-progress.lg-progress .lg-progress-fill,
+  .portal-route-progress-bar.lg-progress .lg-progress-fill {
+    background: Highlight;
+  }
+}

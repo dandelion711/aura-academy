@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type ComponentPropsWithoutRef } from "react";
 import { GlassSurface } from "@/components/ui/portal-glass";
+import { cn } from "@/lib/utils";
 import { useSpring } from "@react-spring/web";
 
 // Glisse Menu's shape springs: github.com/0kzh/glisse/blob/main/src/menu.tsx.
@@ -75,7 +76,7 @@ export function PortalLocationCapsule({
   }, [api, springs.width, springs.height]);
 
   return (
-    <div ref={root} className={`student-location-capsule ${className}`} {...props}>
+    <div ref={root} className={cn("student-location-capsule", className)} {...props}>
       <div ref={face} aria-hidden="true" className="student-location-face">
         <GlassSurface className="student-location-material" />
       </div>

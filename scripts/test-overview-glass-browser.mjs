@@ -118,7 +118,7 @@ try {
       await page.waitForURL(/view=assignments/);
       await settled(page);
       assert.equal(await page.locator("#portal-content .overview-widget-material").count(), 0);
-      await page.locator(".student-location-back").click();
+      await page.locator(".student-location-back:not([data-pressed])").click();
       await settled(page);
 
       for (const [selector, view] of [
@@ -131,7 +131,7 @@ try {
         await page.locator(selector).first().click();
         await page.waitForURL(new RegExp(`view=${view}`));
         await settled(page);
-        await page.locator(".student-location-back").click();
+        await page.locator(".student-location-back:not([data-pressed])").click();
         await settled(page);
       }
       await page.evaluate(() => scrollTo(0, 0));

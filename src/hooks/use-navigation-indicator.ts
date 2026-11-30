@@ -27,8 +27,7 @@ export function useNavigationIndicator(
       const offset = axis === "y" ? selected.offsetTop : selected.offsetLeft;
       const scale = axis === "y" ? selected.offsetHeight / 40 : selected.offsetWidth;
 
-      indicator.style.transition =
-        fresh || reduced ? "none" : `transform 220ms ${MOTION_EASE_OUT}`;
+      indicator.style.transition = fresh || reduced ? "none" : `transform 220ms ${MOTION_EASE_OUT}`;
       if (axis === "y") {
         indicator.style.transform = `translate3d(0, ${offset}px, 0) scaleY(${scale})`;
       } else {

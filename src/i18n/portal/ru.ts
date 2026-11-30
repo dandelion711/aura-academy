@@ -1,3 +1,4 @@
+import { glisseStudentRussian } from "./glisse-student.ts";
 import { studentViewRussian } from "./student-view.ts";
 import { uxWritingRussian } from "./ux-writing.ts";
 import { homeworkLoadingRussian } from "./homework-loading.ts";
@@ -18,6 +19,7 @@ const messages = {
     "Занятие останется в истории как отменённое. Будет запланирована замена. Начисления студентам и заработок преподавателей могут измениться. В этом окне суммы не показаны. Перед сохранением проверьте условия оплаты.",
 
   ...studentViewRussian,
+  ...glisseStudentRussian,
   "Welcome to": "Добро пожаловать в",
   "Loading {section}…": "Загружаем раздел «{section}»…",
   "Could not load this section. Try again.": "Не удалось загрузить раздел. Попробуйте ещё раз.",

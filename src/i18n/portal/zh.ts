@@ -1,7 +1,9 @@
 import type { PortalCatalog } from "../portal-messages.ts";
+import { glisseStudentChinese } from "./glisse-student.ts";
 
 // Written for the Chinese interface; English strings serve only as stable message IDs.
 const messages = {
+  ...glisseStudentChinese,
   "Opening your learning center…": "正在打开学习中心…",
   "Your learning center is open": "学习中心已打开",
   "Sign in another way": "使用其他方式登录",
