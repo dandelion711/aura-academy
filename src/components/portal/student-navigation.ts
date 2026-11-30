@@ -38,3 +38,11 @@ export const studentNav: PortalNavItem[] = [
   { id: "notifications", label: "Notifications", icon: Bell },
   { id: "billing", label: "Billing", icon: WalletCards, widget: '[data-widget-open="Billing"]' },
 ];
+
+export const studentPrimaryTabIds = [
+  "overview",
+  "assignments",
+  "attendance",
+  "performance",
+  "billing",
+] as const;

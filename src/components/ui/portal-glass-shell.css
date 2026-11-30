@@ -1,1 +1,796 @@
-/* Student glass shell styles (owned by Phase 2 shell worker). */
+/* Student glass shell styles (macOS 26 Sidebar + Toolbar & iOS 26 Floating TabBar). */
+
+/* --- Desktop Liquid Glass Sidebar (>= 1024px) --- */
+
+.learning-workspace.student-glass-workspace.lg-sidebar-wrapper,
+.learning-workspace.student-glass-workspace.aura-plain-sidebar-wrapper {
+  --lg-sidebar-width: 236px;
+  --lg-sidebar-inset: 12px;
+  --lg-sidebar-radius: 28px;
+  display: flex;
+  width: 100%;
+  min-height: 100dvh;
+}
+
+.learning-workspace.student-glass-workspace.lg-sidebar-wrapper > .lg-sidebar:not([data-mobile]) {
+  z-index: 30;
+  padding-inline-start: max(var(--lg-sidebar-inset, 12px), var(--safe-left));
+}
+
+.learning-workspace.student-glass-workspace.aura-plain-sidebar-wrapper > .aura-plain-sidebar {
+  flex: none;
+  padding: var(--lg-sidebar-inset, 12px) 0 var(--lg-sidebar-inset, 12px)
+    max(var(--lg-sidebar-inset, 12px), var(--safe-left));
+}
+
+.learning-workspace.student-glass-workspace .lg-sidebar-panel.portal-sidebar,
+.learning-workspace.student-glass-workspace .aura-plain-sidebar-panel.portal-sidebar {
+  position: sticky;
+  inset: auto;
+  top: calc(var(--lg-sidebar-inset, 12px) + var(--safe-top));
+  isolation: isolate;
+  width: var(--lg-sidebar-width, 236px);
+  height: calc(100dvh - 2 * var(--lg-sidebar-inset, 12px) - var(--safe-top) - var(--safe-bottom));
+  max-height: calc(
+    100dvh - 2 * var(--lg-sidebar-inset, 12px) - var(--safe-top) - var(--safe-bottom)
+  );
+  padding: 0;
+  border: 0;
+  border-radius: var(--lg-sidebar-radius, 28px);
+  background-color: var(--lg-sidebar-glass, rgb(242 249 255 / 62%));
+  --lg-blur: 10px;
+  --lg-filter: saturate(1.5) !important;
+  backdrop-filter: blur(var(--lg-blur, 10px)) saturate(1.5);
+  -webkit-backdrop-filter: blur(var(--lg-blur, 10px)) saturate(1.5);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 68%),
+    inset 0 0 0 0.5px rgb(255 255 255 / 35%),
+    0 16px 40px -14px rgb(7 38 82 / 26%);
+}
+
+/* Keep Glisse's macOS riding trigger aligned with the 44px top toolbar row and above workflow transitions. */
+.learning-workspace.student-glass-workspace > .lg-sidebar:not([data-mobile]) > .lg-sidebar-bar {
+  z-index: 35;
+  inset-block: calc(var(--lg-sidebar-inset, 12px) + 4px + var(--safe-top))
+    calc(var(--lg-sidebar-inset, 12px) + var(--safe-bottom));
+  --lg-sidebar-trigger-offset: max(20px, calc(var(--safe-left) + 16px));
+}
+
+.student-glass-workspace .lg-sidebar-bar > .lg-sidebar-trigger.lg-button,
+.student-glass-workspace .aura-plain-sidebar-trigger {
+  position: sticky;
+  top: calc(0.75rem + var(--safe-top) + 4px);
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 999px;
+  color: #102538;
+  --lg-filter: saturate(1.5) !important;
+  backdrop-filter: blur(8px) saturate(1.5);
+  -webkit-backdrop-filter: blur(8px) saturate(1.5);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.student-glass-workspace .student-glass-sidebar .student-sidebar-header {
+  padding: 14px 12px 10px;
+  gap: 0;
+}
+
+.student-glass-workspace .student-sidebar-brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+}
+
+.student-glass-workspace .student-glass-sidebar .portal-brand img {
+  width: 112px;
+}
+
+.student-glass-workspace .student-glass-sidebar .student-sidebar-content {
+  padding: 4px 10px 10px;
+  gap: 10px;
+  overscroll-behavior: contain;
+}
+
+.student-glass-workspace .student-glass-sidebar .student-sidebar-group-label {
+  height: auto;
+  padding: 4px 12px 6px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgb(32 59 84 / 76%);
+}
+
+.student-glass-workspace .student-glass-sidebar .lg-sidebar-menu {
+  gap: 4px;
+}
+
+.student-glass-workspace .student-glass-sidebar .lg-sidebar-menu-button.student-sidebar-nav-button {
+  min-height: 44px;
+  padding: 8px 12px;
+  gap: 11px;
+  border-radius: 14px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.3;
+  color: #203b54;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease,
+    box-shadow 160ms ease;
+}
+
+.student-glass-workspace
+  .student-glass-sidebar
+  .lg-sidebar-menu-button.student-sidebar-nav-button
+  > svg {
+  width: 18px;
+  height: 18px;
+  color: #3a5d7c;
+  transition: color 140ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .student-glass-workspace
+    .student-glass-sidebar
+    .lg-sidebar-menu-button.student-sidebar-nav-button:hover:not([data-active]) {
+    background: rgb(255 255 255 / 38%);
+    color: #102538;
+  }
+
+  .student-glass-workspace
+    .student-glass-sidebar
+    .lg-sidebar-menu-button.student-sidebar-nav-button:hover:not([data-active])
+    > svg {
+    color: #102538;
+  }
+}
+
+.student-glass-workspace
+  .student-glass-sidebar
+  .lg-sidebar-menu-button.student-sidebar-nav-button:active:not([data-active]) {
+  background: rgb(255 255 255 / 50%);
+}
+
+.student-glass-workspace
+  .student-glass-sidebar
+  .lg-sidebar-menu-button.student-sidebar-nav-button[data-active] {
+  background: rgb(255 255 255 / 64%);
+  color: #102538;
+  font-weight: 600;
+  box-shadow:
+    0 3px 12px -2px rgb(11 38 72 / 12%),
+    inset 0 1px 0 rgb(255 255 255 / 76%),
+    inset 0 0 0 0.5px rgb(255 255 255 / 45%);
+}
+
+.student-glass-workspace
+  .student-glass-sidebar
+  .lg-sidebar-menu-button.student-sidebar-nav-button[data-active]
+  > svg {
+  color: #0a66d6;
+}
+
+.student-glass-workspace
+  .student-glass-sidebar
+  .lg-sidebar-menu-item:has(> .student-sidebar-unread-badge)
+  > .lg-sidebar-menu-button {
+  padding-inline-end: 46px;
+}
+
+.student-glass-workspace .student-glass-sidebar .lg-sidebar-menu-badge.student-sidebar-unread-badge {
+  top: 50%;
+  inset-inline-end: 10px;
+  translate: 0 -50%;
+  height: 22px;
+  min-width: 22px;
+  padding: 0 7px;
+  justify-content: center;
+  border-radius: 999px;
+  background: #0a66d6;
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+  box-shadow: 0 2px 6px -1px rgb(10 102 214 / 36%);
+}
+
+.student-glass-workspace .student-glass-sidebar .student-sidebar-separator {
+  margin: 2px 10px;
+  background: rgb(21 36 54 / 12%);
+}
+
+.student-glass-workspace .student-glass-sidebar .student-sidebar-footer {
+  padding: 10px 12px 12px;
+}
+
+.student-glass-workspace .student-glass-sidebar .student-sidebar-profile {
+  border: 1px solid rgb(255 255 255 / 48%);
+  background: rgb(255 255 255 / 48%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 66%);
+}
+
+.student-glass-workspace .student-glass-sidebar .student-sidebar-profile p:first-child {
+  color: #102538;
+}
+
+/* On < 1024px, mobile uses the floating bottom GlassTabBar + top PortalActionMenu instead of an overlapping sidebar drawer. */
+@media (max-width: 1023px) {
+  .learning-workspace.student-glass-workspace.lg-sidebar-wrapper > .lg-sidebar,
+  .learning-workspace.student-glass-workspace.aura-plain-sidebar-wrapper > .aura-plain-sidebar {
+    display: none;
+  }
+
+  .learning-workspace.student-glass-workspace.lg-sidebar-wrapper {
+    --lg-sidebar-trigger-room: 0px;
+  }
+
+  .learning-workspace.student-glass-workspace.lg-sidebar-wrapper > .lg-sidebar-inset {
+    border-inline-width: 0;
+  }
+}
+
+/* --- Top Liquid Glass Chrome & Toolbar --- */
+
+.learning-workspace.student-glass-workspace .student-chrome > .student-glass-toolbar {
+  width: 100%;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.learning-workspace.student-glass-workspace
+  .student-chrome
+  > .student-glass-toolbar
+  > .lg-toolbar-slot {
+  pointer-events: auto;
+}
+
+.learning-workspace.student-glass-workspace
+  .student-chrome
+  > .student-glass-toolbar
+  > .lg-toolbar-spacer {
+  pointer-events: none;
+}
+
+.learning-workspace.student-glass-workspace
+  .student-chrome
+  > .student-glass-toolbar
+  > .lg-toolbar-slot:first-child {
+  flex: 0 1 auto;
+  min-width: 0;
+  pointer-events: none;
+}
+
+.learning-workspace.student-glass-workspace .student-chrome .student-location-group {
+  pointer-events: none;
+}
+
+.learning-workspace.student-glass-workspace .student-chrome .student-location-group > * {
+  pointer-events: auto;
+}
+
+@media (min-width: 1024px) {
+  .learning-workspace.student-glass-workspace .student-chrome {
+    padding-inline-start: max(2.5rem, calc(var(--lg-sidebar-trigger-room, 0px) + 1.75rem));
+    transition: padding-inline-start var(--lg-sidebar-ease, 330ms ease);
+  }
+}
+
+/* Harmonize Glisse ToolbarTitle inside PortalLocationCapsule. */
+.student-glass-workspace .student-location-capsule .lg-toolbar-title.student-location-label {
+  padding-inline: 0;
+  gap: 1px;
+  line-height: 1.25;
+}
+
+.student-glass-workspace .student-location-capsule .lg-toolbar-title-text,
+.student-glass-workspace .student-location-capsule .lg-toolbar-subtitle {
+  display: block;
+}
+
+@media (max-width: 639px) {
+  .learning-workspace.student-glass-workspace .student-chrome > .student-glass-toolbar {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 479px) {
+  .learning-workspace.student-glass-workspace .student-chrome > .student-glass-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px 8px;
+  }
+
+  .learning-workspace.student-glass-workspace
+    .student-chrome
+    > .student-glass-toolbar
+    > .lg-toolbar-spacer {
+    display: none;
+  }
+
+  .learning-workspace.student-glass-workspace
+    .student-chrome
+    > .student-glass-toolbar
+    > .lg-toolbar-slot:first-child,
+  .learning-workspace.student-glass-workspace .student-chrome .student-location-group {
+    display: contents;
+  }
+
+  .learning-workspace.student-glass-workspace
+    .student-chrome
+    .student-location-group
+    > .student-mobile-menu {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+  }
+
+  .learning-workspace.student-glass-workspace
+    .student-chrome
+    > .student-glass-toolbar
+    > .lg-toolbar-slot:last-child {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .learning-workspace.student-glass-workspace
+    .student-chrome
+    .student-location-group
+    > .student-location-capsule {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: start;
+    max-width: 100%;
+  }
+}
+
+/* --- Mobile Floating iOS 26 Liquid Glass TabBar (< 1024px) --- */
+
+.student-glass-workspace .student-mobile-tab-bar-dock {
+  position: fixed;
+  inset-inline: 0;
+  bottom: calc(10px + var(--safe-bottom));
+  z-index: 25;
+  display: flex;
+  justify-content: center;
+  padding-inline: max(8px, var(--safe-left)) max(8px, var(--safe-right));
+  pointer-events: none;
+}
+
+@media (min-width: 1024px) {
+  .student-glass-workspace .student-mobile-tab-bar-dock {
+    display: none;
+  }
+}
+
+[data-virtual-keyboard="open"] .student-glass-workspace .student-mobile-tab-bar-dock {
+  display: none;
+}
+
+.student-glass-workspace .student-mobile-tab-bar-dock > .student-mobile-tab-bar {
+  pointer-events: auto;
+  max-width: 100%;
+}
+
+.student-glass-workspace .student-mobile-tab-bar.lg-tab-bar[data-icons] {
+  --lg-tab-width: 72px;
+  --lg-tab-height: 52px;
+  --lg-tab-inset: 4px;
+  --lg-lens-grow-x: 22px;
+  --lg-lens-grow-y: 14px;
+  --lg-tab-selected: #0a66d6;
+  box-shadow: 0 12px 34px -10px rgb(7 38 82 / 34%);
+}
+
+/* Resting tab bar glass stays off SVG backdrop-filter: url() (Chrome Dawn GPU cliff rule);
+   the lifted active .lg-tab-lens keeps live Glisse refraction during press/drag. */
+.student-glass-workspace .student-mobile-tab-bar > .lg-tab-bar-glass {
+  --lg-glass: rgb(246 251 255 / 72%);
+  --lg-blur: 10px;
+  --lg-filter: saturate(1.5) !important;
+  backdrop-filter: blur(var(--lg-blur, 10px)) saturate(1.5);
+  -webkit-backdrop-filter: blur(var(--lg-blur, 10px)) saturate(1.5);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 76%),
+    inset 0 0 0 0.5px rgb(255 255 255 / 42%),
+    0 12px 34px -10px rgb(7 38 82 / 30%);
+}
+
+.student-glass-workspace .student-mobile-tab-bar.lg-tab-bar[data-icons] :is(.lg-tab, .lg-tab-copy) {
+  gap: 3px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.15;
+}
+
+.student-glass-workspace .student-mobile-tab-bar.lg-tab-bar[data-icons] .lg-tab {
+  min-height: var(--lg-tab-height);
+  color: #203b54;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.student-glass-workspace .student-mobile-tab-bar.lg-tab-bar[data-icons] .lg-tab-icon > svg {
+  width: 21px;
+  height: 21px;
+}
+
+.student-glass-workspace .student-mobile-tab-bar.lg-tab-bar[data-icons] .lg-tab-label {
+  display: block;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding-inline: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.student-glass-workspace .student-mobile-tab-bar .lg-tab:focus-visible {
+  outline: 2px solid var(--lg-ring, #0a66d6);
+  outline-offset: -2px;
+}
+
+@media (max-width: 429px) {
+  .student-glass-workspace .student-mobile-tab-bar.lg-tab-bar[data-icons] {
+    --lg-tab-width: 68px;
+    --lg-tab-height: 50px;
+    --lg-tab-inset: 4px;
+    --lg-lens-grow-x: 16px;
+    --lg-lens-grow-y: 12px;
+  }
+
+  .student-glass-workspace
+    .student-mobile-tab-bar.lg-tab-bar[data-icons]
+    :is(.lg-tab, .lg-tab-copy) {
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 374px) {
+  .student-glass-workspace .student-mobile-tab-bar.lg-tab-bar[data-icons] {
+    --lg-tab-inset: 3px;
+    --lg-tab-width: min(60px, calc((100vw - 24px - var(--safe-left) - var(--safe-right) - 6px) / 5));
+    --lg-tab-height: 48px;
+    --lg-lens-grow-x: 12px;
+    --lg-lens-grow-y: 10px;
+  }
+
+  .student-glass-workspace .student-mobile-tab-bar.lg-tab-bar[data-icons] .lg-tab-icon > svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  .student-glass-workspace
+    .student-mobile-tab-bar.lg-tab-bar[data-icons]
+    :is(.lg-tab, .lg-tab-copy) {
+    gap: 2px;
+    font-size: 9.5px;
+  }
+
+  .student-glass-workspace .student-mobile-tab-bar.lg-tab-bar[data-icons] .lg-tab-label {
+    padding-inline: 2px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .learning-workspace.student-glass-workspace .portal-main {
+    padding-bottom: calc(6.25rem + var(--safe-bottom));
+  }
+
+  body:has(.student-glass-workspace) .pwa-notices,
+  body:has(.student-glass-workspace) :is(.pwa-notification-invite, .pwa-install-invite) {
+    bottom: calc(5.25rem + var(--safe-bottom));
+  }
+}
+
+/* Plain fallback layout when material module is loading or disabled. */
+.student-glass-workspace .aura-plain-tab-bar.student-mobile-tab-bar {
+  max-width: 100%;
+  padding: 4px;
+  background: rgb(246 251 255 / 92%);
+  box-shadow: 0 12px 30px -10px rgb(7 38 82 / 26%);
+}
+
+.student-glass-workspace .aura-plain-tab-bar.student-mobile-tab-bar .aura-plain-tab {
+  flex-direction: column;
+  gap: 2px;
+  min-width: 56px;
+  min-height: 48px;
+  padding: 4px 6px;
+  font-size: 10px;
+}
+
+.student-glass-workspace .aura-plain-tab-bar.student-mobile-tab-bar .aura-plain-tab-icon > svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* --- Dark Mode (Apple HIG) --- */
+
+@media (prefers-color-scheme: dark) {
+  .learning-workspace.student-glass-workspace .lg-sidebar-panel.portal-sidebar,
+  .learning-workspace.student-glass-workspace .aura-plain-sidebar-panel.portal-sidebar {
+    background-color: var(--lg-sidebar-glass, rgb(18 32 50 / 64%));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 16%),
+      inset 0 0 0 0.5px rgb(255 255 255 / 20%),
+      0 16px 40px -14px rgb(0 6 16 / 58%);
+  }
+
+  .student-glass-workspace .lg-sidebar-bar > .lg-sidebar-trigger.lg-button,
+  .student-glass-workspace .aura-plain-sidebar-trigger {
+    color: #eef4fb;
+  }
+
+  .student-glass-workspace .student-glass-sidebar .student-sidebar-group-label {
+    color: rgb(188 209 230 / 78%);
+  }
+
+  .student-glass-workspace
+    .student-glass-sidebar
+    .lg-sidebar-menu-button.student-sidebar-nav-button {
+    color: #cbd9e8;
+  }
+
+  .student-glass-workspace
+    .student-glass-sidebar
+    .lg-sidebar-menu-button.student-sidebar-nav-button
+    > svg {
+    color: #9bb8d6;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .student-glass-workspace
+      .student-glass-sidebar
+      .lg-sidebar-menu-button.student-sidebar-nav-button:hover:not([data-active]) {
+      background: rgb(255 255 255 / 10%);
+      color: #eef4fb;
+    }
+
+    .student-glass-workspace
+      .student-glass-sidebar
+      .lg-sidebar-menu-button.student-sidebar-nav-button:hover:not([data-active])
+      > svg {
+      color: #eef4fb;
+    }
+  }
+
+  .student-glass-workspace
+    .student-glass-sidebar
+    .lg-sidebar-menu-button.student-sidebar-nav-button:active:not([data-active]) {
+    background: rgb(255 255 255 / 15%);
+  }
+
+  .student-glass-workspace
+    .student-glass-sidebar
+    .lg-sidebar-menu-button.student-sidebar-nav-button[data-active] {
+    background: rgb(48 76 112 / 60%);
+    color: #eef4fb;
+    box-shadow:
+      0 4px 14px -2px rgb(0 6 16 / 45%),
+      inset 0 1px 0 rgb(255 255 255 / 16%),
+      inset 0 0 0 0.5px rgb(255 255 255 / 22%);
+  }
+
+  .student-glass-workspace
+    .student-glass-sidebar
+    .lg-sidebar-menu-button.student-sidebar-nav-button[data-active]
+    > svg {
+    color: #7cc4fa;
+  }
+
+  .student-glass-workspace
+    .student-glass-sidebar
+    .lg-sidebar-menu-badge.student-sidebar-unread-badge {
+    background: #1271e0;
+    color: #ffffff;
+    box-shadow: 0 2px 8px -1px rgb(0 6 16 / 52%);
+  }
+
+  .student-glass-workspace .student-glass-sidebar .student-sidebar-separator {
+    background: rgb(255 255 255 / 12%);
+  }
+
+  .student-glass-workspace .student-glass-sidebar .student-sidebar-profile {
+    border-color: rgb(255 255 255 / 14%);
+    background: rgb(255 255 255 / 8%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 10%);
+  }
+
+  .student-glass-workspace .student-glass-sidebar .student-sidebar-profile p:first-child {
+    color: #eef4fb;
+  }
+
+  .student-glass-workspace .student-glass-sidebar .student-sidebar-avatar {
+    background: rgb(124 196 250 / 22%);
+    color: #d8ecff;
+  }
+
+  .student-glass-workspace .student-mobile-tab-bar.lg-tab-bar[data-icons] {
+    --lg-tab-selected: #7cc4fa;
+    box-shadow: 0 14px 38px -10px rgb(0 6 16 / 68%);
+  }
+
+  .student-glass-workspace .student-mobile-tab-bar > .lg-tab-bar-glass {
+    --lg-glass: rgb(18 32 50 / 74%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 18%),
+      inset 0 0 0 0.5px rgb(255 255 255 / 22%),
+      0 14px 38px -10px rgb(0 6 16 / 62%);
+  }
+
+  .student-glass-workspace .student-mobile-tab-bar.lg-tab-bar[data-icons] .lg-tab {
+    color: #cbd9e8;
+  }
+
+  .student-glass-workspace .aura-plain-tab-bar.student-mobile-tab-bar {
+    background: rgb(18 32 50 / 94%);
+    border-color: rgb(255 255 255 / 16%);
+  }
+
+  .student-glass-workspace .aura-plain-tab-bar.student-mobile-tab-bar .aura-plain-tab {
+    color: #cbd9e8;
+  }
+
+  .student-glass-workspace
+    .aura-plain-tab-bar.student-mobile-tab-bar
+    .aura-plain-tab[data-selected] {
+    background: rgb(48 76 112 / 72%);
+    color: #eef4fb;
+  }
+}
+
+/* --- Reduced Motion --- */
+
+@media (prefers-reduced-motion: reduce) {
+  .learning-workspace.student-glass-workspace .student-chrome,
+  .student-glass-workspace
+    .student-glass-sidebar
+    .lg-sidebar-menu-button.student-sidebar-nav-button,
+  .student-glass-workspace
+    .student-glass-sidebar
+    .lg-sidebar-menu-button.student-sidebar-nav-button
+    > svg {
+    transition: none;
+  }
+}
+
+/* --- Reduced Transparency & High Contrast --- */
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .learning-workspace.student-glass-workspace .lg-sidebar-panel.portal-sidebar,
+  .learning-workspace.student-glass-workspace .aura-plain-sidebar-panel.portal-sidebar,
+  .student-glass-workspace .lg-sidebar-bar > .lg-sidebar-trigger.lg-button,
+  .student-glass-workspace .student-mobile-tab-bar > .lg-tab-bar-glass {
+    --lg-filter: none !important;
+    --lg-rim: none !important;
+    background: #f2f7fb;
+    background-image: none;
+    border: 1px solid #64748b;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .student-glass-workspace
+    .student-glass-sidebar
+    .lg-sidebar-menu-button.student-sidebar-nav-button[data-active] {
+    background: #dbeafe;
+    border: 1px solid #0a66d6;
+    box-shadow: none;
+  }
+
+  .student-glass-workspace .student-glass-sidebar .student-sidebar-profile {
+    background: #ffffff;
+    border-color: #64748b;
+    box-shadow: none;
+  }
+
+  .student-glass-workspace .student-mobile-tab-bar.lg-tab-bar[data-icons] {
+    box-shadow: none;
+  }
+
+  .student-glass-workspace .student-mobile-tab-bar .lg-tab-lens::before {
+    background: #dbeafe;
+  }
+}
+
+@media (prefers-color-scheme: dark) and (prefers-reduced-transparency: reduce),
+  (prefers-color-scheme: dark) and (prefers-contrast: more) {
+  .learning-workspace.student-glass-workspace .lg-sidebar-panel.portal-sidebar,
+  .learning-workspace.student-glass-workspace .aura-plain-sidebar-panel.portal-sidebar,
+  .student-glass-workspace .lg-sidebar-bar > .lg-sidebar-trigger.lg-button,
+  .student-glass-workspace .student-mobile-tab-bar > .lg-tab-bar-glass {
+    background: #132234;
+    border-color: #8eb4d6;
+  }
+
+  .student-glass-workspace
+    .student-glass-sidebar
+    .lg-sidebar-menu-button.student-sidebar-nav-button[data-active] {
+    background: #1f3b5c;
+    border: 1px solid #7cc4fa;
+    color: #ffffff;
+  }
+
+  .student-glass-workspace .student-glass-sidebar .student-sidebar-profile {
+    background: #182a40;
+    border-color: #8eb4d6;
+  }
+
+  .student-glass-workspace .student-mobile-tab-bar .lg-tab-tint {
+    background-color: #1f3b5c;
+  }
+}
+
+/* --- Forced Colors (Windows High Contrast) --- */
+
+@media (forced-colors: active) {
+  .learning-workspace.student-glass-workspace .lg-sidebar-panel.portal-sidebar,
+  .learning-workspace.student-glass-workspace .aura-plain-sidebar-panel.portal-sidebar,
+  .student-glass-workspace .lg-sidebar-bar > .lg-sidebar-trigger.lg-button,
+  .student-glass-workspace .student-mobile-tab-bar > .lg-tab-bar-glass {
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid ButtonText;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .student-glass-workspace
+    .student-glass-sidebar
+    .lg-sidebar-menu-button.student-sidebar-nav-button[data-active] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    border: 1px solid Highlight;
+  }
+
+  .student-glass-workspace
+    .student-glass-sidebar
+    .lg-sidebar-menu-button.student-sidebar-nav-button[data-active]
+    > svg {
+    color: HighlightText;
+  }
+
+  .student-glass-workspace
+    .student-glass-sidebar
+    .lg-sidebar-menu-badge.student-sidebar-unread-badge {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    border: 1px solid ButtonText;
+    box-shadow: none;
+  }
+
+  .student-glass-workspace .student-glass-sidebar .student-sidebar-profile {
+    background: Canvas;
+    border-color: ButtonText;
+    box-shadow: none;
+  }
+
+  .student-glass-workspace .student-mobile-tab-bar.lg-tab-bar[data-icons] .lg-tab[data-selected] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
