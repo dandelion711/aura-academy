@@ -3,7 +3,14 @@ import { usePortalMaterialEnabled } from "@/hooks/use-portal-appearance";
 import "glisse/styles.css";
 export function AnalyticsInput(props: InputProps) {
   const glass = usePortalMaterialEnabled();
-  const { onValueChange, icon: _icon, ...native } = props;
+  const {
+    onValueChange,
+    icon: _icon,
+    trailing: _trailing,
+    clearable: _clearable,
+    size: _size,
+    ...native
+  } = props;
   return glass ? (
     <Input {...props} />
   ) : (

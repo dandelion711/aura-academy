@@ -1,9 +1,19 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { Glass, type GlassProps } from "glisse";
 
-/** Wraps Glisse 0.6.0's native Glass lens with offscreen startup deferral. */
+/** Wraps Glisse 1.0.0's native Glass lens with offscreen startup deferral. */
 export const GlassPanel = forwardRef<HTMLDivElement, GlassProps & { eager?: boolean }>(
-  function GlassPanel({ className, children, eager = false, ...props }, ref) {
+  function GlassPanel(
+    { className, children, eager = false, variant, interactive, tint, style, ...props },
+    ref,
+  ) {
     const element = useRef<HTMLDivElement>(null);
     const [nearby, setNearby] = useState(
       () => Boolean(children) || Boolean(eager) || typeof IntersectionObserver === "undefined",
@@ -57,6 +67,10 @@ export const GlassPanel = forwardRef<HTMLDivElement, GlassProps & { eager?: bool
       <Glass
         {...props}
         ref={element}
+        variant={variant}
+        interactive={interactive}
+        tint={tint}
+        style={style}
         data-material-ready={ready ? "true" : "false"}
         className={className}
       >
@@ -67,6 +81,10 @@ export const GlassPanel = forwardRef<HTMLDivElement, GlassProps & { eager?: bool
         {...props}
         ref={element}
         data-material-ready="false"
+        data-variant={variant}
+        data-interactive={interactive ? "" : undefined}
+        data-tint={tint ? "" : undefined}
+        style={tint ? ({ ...style, "--lg-tint": tint } as CSSProperties) : style}
         className={className ? `lg-glass ${className}` : "lg-glass"}
       />
     );

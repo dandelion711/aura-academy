@@ -1,9 +1,24 @@
-import { GlassButton, GlassSurface } from "./portal-glass";
-import { usePortalAppearance } from "@/hooks/use-portal-appearance";
-import * as SelectPrimitive from "@radix-ui/react-select";
-import { ChevronDown } from "lucide-react";
-import { SelectItem, SelectScrollDownButton, SelectScrollUpButton } from "./select";
+import { lazy, Suspense } from "react";
+import type { SelectItem } from "glisse";
+import { usePortalMaterialEnabled } from "@/hooks/use-portal-appearance";
 import { cn } from "@/lib/utils";
+import "./portal-glass.css";
+
+const MaterialSelect = lazy(() =>
+  import("./portal-glass-material").then((module) => ({ default: module.MaterialSelect })),
+);
+
+export interface GlassClassSelectProps {
+  value: string;
+  onValueChange: (value: string) => void;
+  options: SelectItem[];
+  label: string;
+  placeholder?: string;
+  className?: string;
+  size?: "sm" | "md" | "lg";
+  disabled?: boolean;
+}
+
 export function GlassClassSelect({
   value,
   onValueChange,
@@ -11,60 +26,50 @@ export function GlassClassSelect({
   label,
   placeholder,
   className,
-}: {
-  value: string;
-  onValueChange: (value: string) => void;
-  options: { value: string; label: string }[];
-  label: string;
-  placeholder?: string;
-  className?: string;
-}) {
-  const appearance = usePortalAppearance();
-  if (appearance === "classic")
-    return (
-      <select
-        aria-label={label}
-        value={value}
-        onChange={(event) => onValueChange(event.target.value)}
-        disabled={!options.length}
-        className={cn(
-          "aura-classic-select h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm",
-          className,
-        )}
-      >
-        {!options.length && <option value="">{placeholder ?? label}</option>}
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    );
+  size,
+  disabled,
+}: GlassClassSelectProps) {
+  const materialEnabled = usePortalMaterialEnabled();
+  const isDisabled = Boolean(disabled) || !options.length;
+  const needsPlaceholder =
+    !options.length ||
+    (Boolean(placeholder) && value === "" && !options.some((option) => option.value === ""));
+  const resolvedItems: SelectItem[] = needsPlaceholder
+    ? [{ value: "", label: placeholder ?? label, disabled: true }, ...options]
+    : options;
+
+  const classic = (
+    <select
+      aria-label={label}
+      value={options.length ? value : ""}
+      onChange={(event) => onValueChange(event.target.value)}
+      disabled={isDisabled}
+      className={cn(
+        "aura-classic-select h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm",
+        className,
+      )}
+    >
+      {resolvedItems.map((option) => (
+        <option key={option.value} value={option.value} disabled={option.disabled}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  );
+
+  if (!materialEnabled) return classic;
+
   return (
-    <SelectPrimitive.Root value={value} onValueChange={onValueChange} disabled={!options.length}>
-      <SelectPrimitive.Trigger asChild aria-label={label}>
-        <GlassButton className={cn("aura-glass-select", className)}>
-          <SelectPrimitive.Value placeholder={placeholder ?? label} />
-          <SelectPrimitive.Icon asChild>
-            <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0" />
-          </SelectPrimitive.Icon>
-        </GlassButton>
-      </SelectPrimitive.Trigger>
-      <SelectPrimitive.Portal>
-        <SelectPrimitive.Content asChild position="popper" sideOffset={8} collisionPadding={12}>
-          <GlassSurface className="aura-glass-menu aura-glass-options">
-            <SelectScrollUpButton />
-            <SelectPrimitive.Viewport className="p-1">
-              {options.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectPrimitive.Viewport>
-            <SelectScrollDownButton />
-          </GlassSurface>
-        </SelectPrimitive.Content>
-      </SelectPrimitive.Portal>
-    </SelectPrimitive.Root>
+    <Suspense fallback={classic}>
+      <MaterialSelect
+        aria-label={label}
+        items={resolvedItems}
+        value={options.length ? value : ""}
+        onValueChange={onValueChange}
+        disabled={isDisabled}
+        size={size}
+        className={cn("aura-glass aura-glass-select", className)}
+      />
+    </Suspense>
   );
 }

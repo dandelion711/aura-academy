@@ -1,18 +1,80 @@
 import {
+  Children,
   forwardRef,
+  isValidElement,
   useEffect,
   useImperativeHandle,
   useRef,
   useState,
   type ComponentProps,
+  type Context,
+  type HTMLAttributes,
+  type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { Button, Menu, type ButtonProps, type GlassProps } from "glisse";
+import {
+  Button,
+  ContextMenu,
+  Dialog,
+  Input,
+  Menu,
+  Modal,
+  Progress,
+  SearchField,
+  SegmentedControl,
+  Select,
+  Sheet,
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarSeparator,
+  SidebarTrigger,
+  Spinner,
+  Switch,
+  TabBar,
+  Toolbar,
+  ToolbarTitle,
+  useSidebar,
+  type ButtonProps,
+  type ContextMenuProps,
+  type DialogProps,
+  type GlassProps,
+  type InputProps,
+  type ModalProps,
+  type ProgressProps,
+  type SearchFieldProps,
+  type SegmentedControlProps,
+  type SelectProps,
+  type SheetProps,
+  type SidebarContextValue,
+  type SidebarGroupProps,
+  type SidebarMenuButtonProps,
+  type SidebarMenuItemProps,
+  type SidebarProps,
+  type SidebarProviderProps,
+  type SpinnerProps,
+  type SwitchProps,
+  type TabBarProps,
+  type ToolbarProps,
+  type ToolbarTitleProps,
+} from "glisse";
 import "glisse/styles.css";
 import { GlassPanel } from "./glass-panel";
 
+const MODAL_PART_SYMBOL = Symbol.for("aura.glassModalPart");
+
 export const MaterialButton = forwardRef<HTMLButtonElement, ButtonProps>(function MaterialButton(
-  { children, icon, ...props },
+  { children, icon, loading, onClick, className, ...props },
   forwardedRef,
 ) {
   const root = useRef<HTMLButtonElement>(null);
@@ -44,12 +106,25 @@ export const MaterialButton = forwardRef<HTMLButtonElement, ButtonProps>(functio
       }
     };
   }, []);
+  const leading = loading ? (
+    <Spinner size="sm" aria-hidden="true" className="lg-button-spinner" />
+  ) : (
+    icon
+  );
   return (
-    <Button ref={root} {...props} className={`${props.className ?? ""} aura-stable-button`}>
+    <Button
+      ref={root}
+      {...props}
+      data-loading={loading ? "" : undefined}
+      aria-busy={loading || props["aria-busy"]}
+      aria-disabled={loading || props["aria-disabled"]}
+      onClick={loading ? (event) => event.preventDefault() : onClick}
+      className={`${className ?? ""} aura-stable-button`}
+    >
       <span ref={visual} className="aura-button-visual">
         <span aria-hidden="true" className="aura-button-face" />
         <span className="aura-button-content">
-          {icon}
+          {leading}
           {children}
         </span>
       </span>
@@ -64,12 +139,11 @@ export const MaterialSurface = forwardRef<HTMLDivElement, GlassProps & { eager?:
 );
 
 // Glisse owns the trigger, shape morph, focus restoration and menu gestures.
-// Add the portal's scroll dismissal and keyboard entry/typeahead affordances.
+// Add the portal's scroll dismissal and keyboard trigger entry affordances.
 export function MaterialMenu(props: ComponentProps<typeof Menu>) {
   const root = useRef<HTMLDivElement>(null);
   const [surface, setSurface] = useState<HTMLElement | null>(null);
   const [settled, setSettled] = useState(false);
-  const search = useRef({ text: "", time: 0 });
   useEffect(() => {
     const element = root.current;
     if (!element) return;
@@ -77,8 +151,11 @@ export function MaterialMenu(props: ComponentProps<typeof Menu>) {
     let observedSurface: HTMLElement | null = null;
     // Menu owns the expanding shell. Mount Glass inside that shell once the
     // morph settles so its rim/lens fit runs at the final size without jitter.
+    // Skip Glisse 1.0.0's idle rehearsal card (`data-phase="ahead"`).
     const syncSurface = () => {
-      const next = element.querySelector<HTMLElement>(".lg-menu-surface");
+      const next = element.querySelector<HTMLElement>(
+        '.lg-menu-card:not([data-phase="ahead"]) .lg-menu-surface',
+      );
       if (next !== observedSurface) {
         styleObserver?.disconnect();
         styleObserver = null;
@@ -95,7 +172,12 @@ export function MaterialMenu(props: ComponentProps<typeof Menu>) {
       setSurface(next);
     };
     const observer = new MutationObserver(syncSurface);
-    observer.observe(element, { childList: true, subtree: true });
+    observer.observe(element, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["data-phase"],
+    });
     syncSurface();
     return () => {
       styleObserver?.disconnect();
@@ -152,7 +234,7 @@ export function MaterialMenu(props: ComponentProps<typeof Menu>) {
           if (event.key === "ArrowUp")
             requestAnimationFrame(() => {
               const rows = root.current?.querySelectorAll<HTMLButtonElement>(
-                ".lg-menu-item:not(:disabled)",
+                '.lg-menu-card:not([data-phase="ahead"]) .lg-menu-item:not(:disabled)',
               );
               rows?.[rows.length - 1]?.focus();
             });
@@ -164,29 +246,6 @@ export function MaterialMenu(props: ComponentProps<typeof Menu>) {
             row.tabIndex = -1;
           });
           trigger.focus({ preventScroll: true });
-        } else if (
-          event.key.length === 1 &&
-          event.key !== " " &&
-          !event.altKey &&
-          !event.ctrlKey &&
-          !event.metaKey
-        ) {
-          const now = performance.now();
-          const text =
-            now - search.current.time < 700 ? search.current.text + event.key : event.key;
-          search.current = { text, time: now };
-          const query = new Set(text.toLocaleLowerCase()).size === 1 ? text[0] : text;
-          const rows = [
-            ...root.current!.querySelectorAll<HTMLButtonElement>(".lg-menu-item:not(:disabled)"),
-          ];
-          const current = rows.indexOf(document.activeElement as HTMLButtonElement);
-          const ordered = [...rows.slice(current + 1), ...rows.slice(0, current + 1)];
-          ordered
-            .find((row) =>
-              row.textContent?.trim().toLocaleLowerCase().startsWith(query.toLocaleLowerCase()),
-            )
-            ?.focus();
-          event.preventDefault();
         }
       }}
     >
@@ -203,3 +262,253 @@ export function MaterialMenu(props: ComponentProps<typeof Menu>) {
     </div>
   );
 }
+
+export const MaterialContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
+  function MaterialContextMenu(props, ref) {
+    return <ContextMenu ref={ref} {...props} />;
+  },
+);
+
+export const MaterialSwitch = forwardRef<HTMLButtonElement, SwitchProps>(
+  function MaterialSwitch(props, ref) {
+    return <Switch ref={ref} {...props} />;
+  },
+);
+
+export const MaterialSegmentedControl = forwardRef<HTMLDivElement, SegmentedControlProps>(
+  function MaterialSegmentedControl(props, ref) {
+    return <SegmentedControl ref={ref} {...props} />;
+  },
+);
+
+export const MaterialSearchField = forwardRef<HTMLInputElement, SearchFieldProps>(
+  function MaterialSearchField(props, ref) {
+    return <SearchField ref={ref} {...props} />;
+  },
+);
+
+export const MaterialInput = forwardRef<HTMLInputElement, InputProps>(
+  function MaterialInput(props, ref) {
+    return <Input ref={ref} {...props} />;
+  },
+);
+
+export const MaterialSelect = forwardRef<HTMLSelectElement, SelectProps>(
+  function MaterialSelect(props, ref) {
+    return <Select ref={ref} {...props} />;
+  },
+);
+
+export const MaterialProgress = forwardRef<HTMLDivElement, ProgressProps>(
+  function MaterialProgress(props, ref) {
+    return <Progress ref={ref} {...props} />;
+  },
+);
+
+export const MaterialSpinner = forwardRef<HTMLSpanElement, SpinnerProps>(
+  function MaterialSpinner(props, ref) {
+    return <Spinner ref={ref} {...props} />;
+  },
+);
+
+function modalPartKind(node: ReactNode): string | null {
+  if (!isValidElement(node)) return null;
+  const kind = (node.type as unknown as Record<symbol, unknown> | null)?.[MODAL_PART_SYMBOL];
+  return typeof kind === "string" ? kind : null;
+}
+
+function translateModalHeaderChildren(children: ReactNode): ReactNode {
+  return Children.map(children, (child) => {
+    if (!isValidElement(child)) return child;
+    const kind = modalPartKind(child);
+    const props = child.props as Record<string, unknown>;
+    if (kind === "title") {
+      return <Modal.Title key={child.key} {...(props as HTMLAttributes<HTMLHeadingElement>)} />;
+    }
+    if (kind === "action") {
+      return <Modal.Action key={child.key} {...(props as HTMLAttributes<HTMLDivElement>)} />;
+    }
+    if (kind === "close") {
+      return <Modal.Close key={child.key} {...(props as ButtonProps)} />;
+    }
+    return child;
+  });
+}
+
+function translateModalChildren(children: ReactNode): ReactNode {
+  return Children.map(children, (child) => {
+    if (!isValidElement(child)) return child;
+    const kind = modalPartKind(child);
+    const props = child.props as Record<string, unknown>;
+    if (kind === "header") {
+      const { children: headerChildren, ...headerProps } = props as HTMLAttributes<HTMLDivElement>;
+      return (
+        <Modal.Header key={child.key} {...headerProps}>
+          {translateModalHeaderChildren(headerChildren)}
+        </Modal.Header>
+      );
+    }
+    if (kind === "body") {
+      return <Modal.Body key={child.key} {...(props as HTMLAttributes<HTMLDivElement>)} />;
+    }
+    if (kind === "footer") {
+      return <Modal.Footer key={child.key} {...(props as HTMLAttributes<HTMLDivElement>)} />;
+    }
+    return child;
+  });
+}
+
+export const MaterialModal = forwardRef<HTMLDialogElement, ModalProps>(function MaterialModal(
+  { children, ...props },
+  ref,
+) {
+  return (
+    <Modal ref={ref} {...props}>
+      {translateModalChildren(children)}
+    </Modal>
+  );
+});
+
+export const MaterialModalHeader = Modal.Header;
+export const MaterialModalTitle = Modal.Title;
+export const MaterialModalAction = Modal.Action;
+export const MaterialModalClose = Modal.Close;
+export const MaterialModalBody = Modal.Body;
+export const MaterialModalFooter = Modal.Footer;
+
+export const MaterialDialog = forwardRef<HTMLDialogElement, DialogProps>(
+  function MaterialDialog(props, ref) {
+    return <Dialog ref={ref} {...props} />;
+  },
+);
+
+export const MaterialSheet = forwardRef<HTMLDialogElement, SheetProps>(
+  function MaterialSheet(props, ref) {
+    return <Sheet ref={ref} {...props} />;
+  },
+);
+
+export const MaterialTabBar = forwardRef<HTMLDivElement, TabBarProps>(
+  function MaterialTabBar(props, ref) {
+    return <TabBar ref={ref} {...props} />;
+  },
+);
+
+export const MaterialToolbar = forwardRef<HTMLDivElement, ToolbarProps>(
+  function MaterialToolbar(props, ref) {
+    return <Toolbar ref={ref} {...props} />;
+  },
+);
+
+export const MaterialToolbarTitle = forwardRef<HTMLDivElement, ToolbarTitleProps>(
+  function MaterialToolbarTitle(props, ref) {
+    return <ToolbarTitle ref={ref} {...props} />;
+  },
+);
+
+function SidebarContextBridge({
+  bridgeContext,
+  children,
+}: {
+  bridgeContext: Context<SidebarContextValue | null>;
+  children?: ReactNode;
+}) {
+  const sidebar = useSidebar();
+  return <bridgeContext.Provider value={sidebar}>{children}</bridgeContext.Provider>;
+}
+
+export const MaterialSidebarProvider = forwardRef<
+  HTMLDivElement,
+  SidebarProviderProps & { bridgeContext: Context<SidebarContextValue | null> }
+>(function MaterialSidebarProvider({ bridgeContext, children, ...props }, ref) {
+  return (
+    <SidebarProvider ref={ref} {...props}>
+      <SidebarContextBridge bridgeContext={bridgeContext}>{children}</SidebarContextBridge>
+    </SidebarProvider>
+  );
+});
+
+export const MaterialSidebar = forwardRef<HTMLElement, SidebarProps>(
+  function MaterialSidebar(props, ref) {
+    return <Sidebar ref={ref} {...props} />;
+  },
+);
+
+export const MaterialSidebarTrigger = forwardRef<HTMLButtonElement, ButtonProps>(
+  function MaterialSidebarTrigger(props, ref) {
+    return <SidebarTrigger ref={ref} {...props} />;
+  },
+);
+
+export const MaterialSidebarInset = forwardRef<HTMLElement, HTMLAttributes<HTMLElement>>(
+  function MaterialSidebarInset(props, ref) {
+    return <SidebarInset ref={ref} {...props} />;
+  },
+);
+
+export const MaterialSidebarHeader = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
+  function MaterialSidebarHeader(props, ref) {
+    return <SidebarHeader ref={ref} {...props} />;
+  },
+);
+
+export const MaterialSidebarContent = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
+  function MaterialSidebarContent(props, ref) {
+    return <SidebarContent ref={ref} {...props} />;
+  },
+);
+
+export const MaterialSidebarFooter = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
+  function MaterialSidebarFooter(props, ref) {
+    return <SidebarFooter ref={ref} {...props} />;
+  },
+);
+
+export const MaterialSidebarGroup = forwardRef<HTMLDivElement, SidebarGroupProps>(
+  function MaterialSidebarGroup(props, ref) {
+    return <SidebarGroup ref={ref} {...props} />;
+  },
+);
+
+export const MaterialSidebarGroupLabel = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
+  function MaterialSidebarGroupLabel(props, ref) {
+    return <SidebarGroupLabel ref={ref} {...props} />;
+  },
+);
+
+export const MaterialSidebarGroupContent = forwardRef<
+  HTMLDivElement,
+  HTMLAttributes<HTMLDivElement>
+>(function MaterialSidebarGroupContent(props, ref) {
+  return <SidebarGroupContent ref={ref} {...props} />;
+});
+
+export const MaterialSidebarMenu = forwardRef<HTMLUListElement, HTMLAttributes<HTMLUListElement>>(
+  function MaterialSidebarMenu(props, ref) {
+    return <SidebarMenu ref={ref} {...props} />;
+  },
+);
+
+export const MaterialSidebarMenuItem = forwardRef<HTMLLIElement, SidebarMenuItemProps>(
+  function MaterialSidebarMenuItem(props, ref) {
+    return <SidebarMenuItem ref={ref} {...props} />;
+  },
+);
+
+export const MaterialSidebarMenuButton = forwardRef<HTMLButtonElement, SidebarMenuButtonProps>(
+  function MaterialSidebarMenuButton(props, ref) {
+    return <SidebarMenuButton ref={ref} {...props} />;
+  },
+);
+
+export const MaterialSidebarMenuBadge = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
+  function MaterialSidebarMenuBadge(props, ref) {
+    return <SidebarMenuBadge ref={ref} {...props} />;
+  },
+);
+
+export const MaterialSidebarSeparator = forwardRef<HTMLHRElement, HTMLAttributes<HTMLHRElement>>(
+  function MaterialSidebarSeparator(props, ref) {
+    return <SidebarSeparator ref={ref} {...props} />;
+  },
+);

@@ -1,3 +1,7 @@
+@import "./portal-glass-shell.css";
+@import "./portal-glass-views.css";
+@import "./portal-glass-overlays.css";
+
 :root {
   --lg-fill: #0a66d6;
   --lg-on: #34c759;
@@ -5,23 +9,50 @@
   --lg-foreground: #102538;
   --lg-muted: rgb(32 56 78 / 68%);
   --lg-glass: rgb(235 244 252 / 44%);
+  --lg-sidebar-glass: rgb(242 249 255 / 62%);
+  --lg-sidebar-radius: 28px;
+  --lg-sidebar-width: 224px;
+  --lg-sidebar-icon: #0a66d6;
+  --lg-sidebar-selection: rgb(255 255 255 / 54%);
+  --lg-sidebar-selection-foreground: #102538;
   --lg-glass-active: rgb(216 232 248 / 66%);
+  --lg-glass-clear: rgb(248 252 255 / 18%);
+  --lg-glass-clear-active: rgb(248 252 255 / 32%);
   --lg-edge: rgb(21 36 54 / 14%);
   --lg-drop: rgb(11 38 72 / 14%);
   --lg-selection: rgb(16 37 56 / 10%);
+  --lg-tab-selection: var(--lg-selection);
+  --lg-tab-well: transparent;
+  --lg-tab-vivid: #000 8%;
   --lg-lens: rgb(16 37 56 / 4%);
   --lg-lens-drop: rgb(11 38 72 / 14%);
   --lg-segment-track: rgb(118 136 154 / 14%);
   --lg-segment-thumb: #ffffff;
   --lg-segment-label: #102538;
   --lg-segment-lens: rgb(16 37 56 / 4%);
-  --lg-surface: rgb(248 252 255 / 48%);
+  --lg-surface: rgb(248 252 255 / 86%);
   --lg-surface-edge: rgb(21 36 54 / 12%);
   --lg-shadow: rgb(11 38 72 / 22%);
   --lg-highlight: rgb(10 102 214 / 12%);
+  --lg-hover: rgb(16 37 56 / 6%);
   --lg-separator: rgb(21 36 54 / 12%);
   --lg-track: rgb(59 73 88 / 28%);
   --lg-rail: rgb(21 36 54 / 12%);
+  --lg-within: rgb(16 37 56 / 6%);
+  --lg-within-active: rgb(16 37 56 / 12%);
+  --lg-dialog-action: rgb(16 37 56 / 10%);
+  --lg-dialog-action-active: rgb(16 37 56 / 16%);
+  --lg-dialog-radius: 26px;
+  --lg-modal-radius: 22px;
+  --lg-sheet-radius: 32px;
+  --lg-scrim: rgb(7 26 52 / 24%);
+  --lg-scrim-over: rgb(7 26 52 / 40%);
+  --lg-field-glass: rgb(248 252 255 / 54%);
+  --lg-field-outline: rgb(21 36 54 / 12%);
+  --lg-field-shade: rgb(21 36 54 / 10%);
+  --lg-field-inner: rgb(11 38 72 / 3%);
+  --lg-placeholder: rgb(32 56 78 / 58%);
+  --lg-input-clear: rgb(32 56 78 / 58%);
   --lg-ring: rgb(10 102 214 / 65%);
   --lg-lens-shine: -1.5;
   --lg-blur: 2px;
@@ -41,7 +72,7 @@
   min-width: 0;
   --aura-menu-trigger-padding: 0px;
 }
-.aura-action-menu:has(.lg-menu-card) {
+.aura-action-menu:has(.lg-menu-card:not([data-phase="ahead"])) {
   z-index: 50;
 }
 .aura-action-menu .lg-menu > .lg-button,
@@ -105,8 +136,11 @@
   scrollbar-width: thin;
   clip-path: inset(0 round 22px);
 }
-.aura-action-menu .lg-menu-surface {
+.aura-action-menu .lg-menu-surface,
+.aura-action-menu .lg-menu-surface.lg-glass {
+  --lg-filter: none !important;
   background: transparent;
+  background-image: none;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   box-shadow:
@@ -370,7 +404,7 @@
   }
 }
 
-/* Explicit light tokens also reach popups portaled outside the workspace. */
+/* Explicit light tokens also reach popups and top-layer overlays outside the workspace. */
 .aura-glass {
   --lg-fill: #0a66d6;
   --lg-on: #34c759;
@@ -378,9 +412,27 @@
   --lg-foreground: #102538;
   --lg-muted: rgb(32 56 78 / 68%);
   --lg-glass: rgb(235 244 252 / 44%);
+  --lg-sidebar-glass: rgb(242 249 255 / 62%);
   --lg-glass-active: rgb(216 232 248 / 66%);
+  --lg-glass-clear: rgb(248 252 255 / 18%);
+  --lg-glass-clear-active: rgb(248 252 255 / 32%);
   --lg-edge: rgb(21 36 54 / 14%);
   --lg-drop: rgb(11 38 72 / 14%);
+  --lg-surface: rgb(248 252 255 / 86%);
+  --lg-surface-edge: rgb(21 36 54 / 12%);
+  --lg-shadow: rgb(11 38 72 / 22%);
+  --lg-highlight: rgb(10 102 214 / 12%);
+  --lg-hover: rgb(16 37 56 / 6%);
+  --lg-within: rgb(16 37 56 / 6%);
+  --lg-within-active: rgb(16 37 56 / 12%);
+  --lg-dialog-action: rgb(16 37 56 / 10%);
+  --lg-dialog-action-active: rgb(16 37 56 / 16%);
+  --lg-field-glass: rgb(248 252 255 / 54%);
+  --lg-field-outline: rgb(21 36 54 / 12%);
+  --lg-field-shade: rgb(21 36 54 / 10%);
+  --lg-field-inner: rgb(11 38 72 / 3%);
+  --lg-placeholder: rgb(32 56 78 / 58%);
+  --lg-input-clear: rgb(32 56 78 / 58%);
   --lg-ring: rgb(10 102 214 / 65%);
   --lg-blur: 2px;
   --lg-glass-bend: 1.45;
@@ -402,12 +454,20 @@
 /* Chrome/macOS Skia Graphite hits a Dawn GPU stall cliff once >=3 simultaneous
    SVG backdrop-filter: url() lenses coexist with blurred overview/sidebar layers.
    Keep Glisse's specular --lg-rim, press springs, and live SVG refraction on
-   opened menus (.aura-menu-material), while using lightweight CSS blur+saturate
-   on always-visible student chrome and resting buttons. */
+   opened transient surfaces (.aura-menu-material, Modal, Dialog, Sheet,
+   ContextMenu, active lifted TabBar/SegmentedControl thumb lenses), while using
+   lightweight CSS blur+saturate on always-visible student chrome and resting controls. */
 .student-glass-workspace .portal-nav-indicator.aura-glass,
 .student-glass-workspace .student-location-face > .student-location-material.aura-glass,
 .student-glass-workspace .aura-action-menu .lg-menu > .lg-button,
-.student-glass-workspace .aura-stable-button .aura-button-face {
+.student-glass-workspace .aura-stable-button .aura-button-face,
+.student-glass-workspace .lg-sidebar-panel.lg-glass,
+.student-glass-workspace .lg-sidebar-trigger.lg-button,
+.student-glass-workspace .lg-toolbar-group.lg-glass,
+.student-glass-workspace .lg-tab-bar > .lg-tab-bar-glass,
+.student-glass-workspace .lg-segmented > .lg-tab-bar-glass,
+.student-glass-workspace .lg-input.lg-glass,
+.student-glass-workspace .lg-select.lg-glass {
   --lg-filter: saturate(1.5) !important;
 }
 
@@ -486,6 +546,32 @@
   justify-content: space-between;
   text-align: left;
   border-radius: 18px;
+}
+
+.aura-glass-select.lg-select {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  height: auto;
+  border-radius: 18px;
+}
+
+.aura-glass-select.lg-select.w-auto {
+  width: auto;
+}
+
+.aura-glass-select.lg-select select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 38px 10px 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.4;
 }
 
 .aura-glass-select > span:first-child {
@@ -1071,23 +1157,279 @@ body[data-scroll-locked]:has(.student-workspace) {
   }
 }
 
+/* Classic / SSR plain fallbacks for Glisse 1.0.0 wrapped controls. */
+.aura-plain-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 44px;
+  height: 26px;
+  padding: 2px;
+  border: 1px solid rgb(15 23 42 / 18%);
+  border-radius: 999px;
+  background: rgb(148 163 184 / 45%);
+  cursor: pointer;
+}
+.aura-plain-switch[aria-checked="true"] {
+  background: #0a66d6;
+  border-color: #0a66d6;
+}
+.aura-plain-switch-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #fff;
+  transform: translateX(0);
+  transition: transform 150ms ease;
+}
+.aura-plain-switch[aria-checked="true"] .aura-plain-switch-thumb {
+  transform: translateX(18px);
+}
+.aura-plain-segmented,
+.aura-plain-tab-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid rgb(15 23 42 / 14%);
+  border-radius: 999px;
+  background: #f1f5f9;
+}
+.aura-plain-segmented > button,
+.aura-plain-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #334155;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+.aura-plain-segmented > button[data-selected],
+.aura-plain-tab[data-selected] {
+  background: #fff;
+  color: #0f172a;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 10%);
+}
+.aura-plain-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #fff;
+  color: #0f172a;
+}
+.aura-plain-input > input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.aura-plain-progress {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #e2e8f0;
+}
+.aura-plain-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #0a66d6;
+}
+.aura-plain-spinner {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  border: 2px solid rgb(15 23 42 / 20%);
+  border-top-color: currentColor;
+  border-radius: 999px;
+  animation: aura-plain-spin 0.8s linear infinite;
+}
+.aura-plain-spinner[data-size="sm"] {
+  width: 16px;
+  height: 16px;
+}
+.aura-plain-spinner[data-size="lg"] {
+  width: 32px;
+  height: 32px;
+}
+@keyframes aura-plain-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.aura-plain-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.aura-plain-toolbar-spacer {
+  flex: 1;
+}
+.aura-plain-toolbar-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #fff;
+}
+.aura-plain-toolbar-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.aura-plain-modal,
+.aura-plain-dialog,
+.aura-plain-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 16px;
+  border: 0;
+  background: transparent;
+}
+.aura-plain-sheet {
+  align-items: end;
+}
+.aura-plain-overlay-scrim {
+  position: fixed;
+  inset: 0;
+  background: rgb(15 23 42 / 42%);
+}
+.aura-plain-modal-card,
+.aura-plain-dialog-card,
+.aura-plain-sheet-panel {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 520px);
+  max-height: calc(100dvh - 32px);
+  overflow: hidden;
+  border: 1px solid #cbd5e1;
+  border-radius: 20px;
+  background: #fff;
+  color: #0f172a;
+  box-shadow: 0 20px 50px -12px rgb(15 23 42 / 28%);
+}
+.aura-plain-dialog-card {
+  width: min(100%, 340px);
+  padding: 20px;
+  gap: 10px;
+}
+.aura-plain-modal-header,
+.aura-plain-sheet-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid #e2e8f0;
+}
+.aura-plain-modal-title,
+.aura-plain-sheet-title,
+.aura-plain-dialog-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.aura-plain-modal-body,
+.aura-plain-sheet-body {
+  flex: 1;
+  min-height: 0;
+  padding: 20px;
+  overflow: auto;
+}
+.aura-plain-modal-footer,
+.aura-plain-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 20px 20px;
+}
+.aura-plain-dialog-actions {
+  padding: 8px 0 0;
+}
+.aura-plain-sidebar-wrapper {
+  display: flex;
+  width: 100%;
+  min-height: 100svh;
+}
+.aura-plain-sidebar-inset {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .aura-glass-button.lg-button {
     scale: 1 !important;
     translate: none !important;
     transition: none;
   }
+  .aura-plain-spinner {
+    animation: none;
+  }
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .aura-glass {
     --lg-glass: #f2f7fb !important;
+    --lg-sidebar-glass: #f2f7fb !important;
+    --lg-surface: #f2f7fb !important;
+    --lg-field-glass: #f2f7fb !important;
     --lg-filter: none !important;
     --lg-rim: none !important;
   }
   .aura-glass.lg-glass,
   .aura-glass.aura-glass-menu,
   .student-glass-workspace .student-sidebar-glass,
+  .student-glass-workspace .lg-sidebar-panel.lg-glass,
+  .student-glass-workspace .lg-sidebar-trigger.lg-button,
+  .student-glass-workspace .lg-toolbar-group.lg-glass,
+  .student-glass-workspace .lg-select.lg-glass,
+  .student-glass-workspace .lg-input.lg-glass,
+  .lg-modal-card.lg-glass,
+  .lg-dialog-card.lg-glass,
+  .lg-sheet-panel.lg-glass,
   .student-glass-workspace .aura-action-menu .lg-menu > .lg-button,
   .portal-nav-indicator.aura-glass,
   .student-location-material.aura-glass {
@@ -1114,7 +1456,11 @@ body[data-scroll-locked]:has(.student-workspace) {
 
 @media (forced-colors: active) {
   .aura-glass.lg-glass,
-  .student-glass-workspace .student-sidebar-glass {
+  .student-glass-workspace .student-sidebar-glass,
+  .student-glass-workspace .lg-sidebar-panel.lg-glass,
+  .lg-modal-card.lg-glass,
+  .lg-dialog-card.lg-glass,
+  .lg-sheet-panel.lg-glass {
     border: 1px solid ButtonText;
     background: Canvas;
     color: CanvasText;
@@ -1151,25 +1497,64 @@ body[data-scroll-locked]:has(.student-workspace) {
   html body:has(.student-glass-workspace) {
     background-color: #09182d;
   }
-  body:has(.student-workspace) :is(.aura-glass, .aura-action-menu) {
+  body:has(.student-workspace)
+    :is(
+      .aura-glass,
+      .aura-action-menu,
+      .lg-dialog,
+      .lg-sheet,
+      .lg-sidebar-wrapper,
+      .lg-toolbar,
+      .lg-tab-bar,
+      .lg-segmented,
+      .lg-context-menu-card
+    ) {
     --lg-fill: #1271e0;
     --lg-on: #30d158;
     --lg-destructive: #ff453a;
     --lg-foreground: #eef4fb;
     --lg-muted: rgb(188 209 230 / 82%);
     --lg-glass: rgb(22 38 58 / 48%);
+    --lg-sidebar-glass: rgb(18 32 50 / 64%);
+    --lg-sidebar-icon: #7cc4fa;
+    --lg-sidebar-selection: rgb(48 76 112 / 56%);
+    --lg-sidebar-selection-foreground: #eef4fb;
     --lg-glass-active: rgb(36 58 86 / 68%);
+    --lg-glass-clear: rgb(255 255 255 / 12%);
+    --lg-glass-clear-active: rgb(255 255 255 / 24%);
     --lg-edge: rgb(255 255 255 / 22%);
     --lg-drop: rgb(0 6 16 / 48%);
     --lg-selection: rgb(124 196 250 / 16%);
+    --lg-tab-selection: transparent;
+    --lg-tab-well: rgb(0 6 16 / 32%);
+    --lg-tab-vivid: #fff 18%;
     --lg-lens: rgb(255 255 255 / 6%);
     --lg-lens-drop: rgb(0 6 16 / 52%);
-    --lg-surface: rgb(20 34 54 / 58%);
+    --lg-segment-track: transparent;
+    --lg-segment-thumb: rgb(206 226 248 / 28%);
+    --lg-segment-label: #eef4fb;
+    --lg-segment-lens: transparent;
+    --lg-surface: rgb(18 32 52 / 86%);
     --lg-surface-edge: rgb(255 255 255 / 22%);
     --lg-shadow: rgb(0 6 16 / 58%);
     --lg-highlight: rgb(96 175 255 / 22%);
+    --lg-hover: rgb(255 255 255 / 10%);
     --lg-separator: rgb(255 255 255 / 12%);
+    --lg-within: rgb(255 255 255 / 9%);
+    --lg-within-active: rgb(255 255 255 / 17%);
+    --lg-dialog-action: rgb(255 255 255 / 15%);
+    --lg-dialog-action-active: rgb(255 255 255 / 24%);
+    --lg-scrim: rgb(0 6 16 / 44%);
+    --lg-scrim-over: rgb(0 6 16 / 62%);
+    --lg-field-glass: rgb(24 40 62 / 52%);
+    --lg-field-outline: rgb(255 255 255 / 16%);
+    --lg-field-shade: rgb(0 6 16 / 28%);
+    --lg-field-inner: transparent;
+    --lg-placeholder: rgb(188 209 230 / 74%);
+    --lg-input-clear: rgb(188 209 230 / 74%);
     --lg-ring: rgb(124 196 250 / 80%);
+    --lg-lens-shine: 1;
+    --lg-rim-shine: 0.22;
     color: var(--lg-foreground);
   }
   body:has(.student-workspace) .student-glass-workspace .aura-glass {
@@ -1371,12 +1756,23 @@ body[data-scroll-locked]:has(.student-workspace) {
   }
   body:has(.student-workspace) .aura-glass {
     --lg-glass: #132234 !important;
+    --lg-sidebar-glass: #132234 !important;
+    --lg-surface: #132234 !important;
+    --lg-field-glass: #132234 !important;
     --lg-filter: none !important;
     --lg-rim: none !important;
   }
   body:has(.student-workspace) .aura-glass.lg-glass,
   body:has(.student-workspace) .aura-glass.aura-glass-menu,
   .student-glass-workspace .student-sidebar-glass,
+  .student-glass-workspace .lg-sidebar-panel.lg-glass,
+  .student-glass-workspace .lg-sidebar-trigger.lg-button,
+  .student-glass-workspace .lg-toolbar-group.lg-glass,
+  .student-glass-workspace .lg-select.lg-glass,
+  .student-glass-workspace .lg-input.lg-glass,
+  body:has(.student-workspace) .lg-modal-card.lg-glass,
+  body:has(.student-workspace) .lg-dialog-card.lg-glass,
+  body:has(.student-workspace) .lg-sheet-panel.lg-glass,
   .student-glass-workspace .aura-action-menu .lg-menu > .lg-button,
   .student-workspace .portal-nav-indicator.aura-glass,
   .student-location-material.aura-glass,
