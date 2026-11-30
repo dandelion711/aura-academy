@@ -1,16 +1,18 @@
 import { PortalErrorMessage } from "@/components/portal/PortalErrorMessage";
-import { usePortalI18n } from "@/i18n/PortalI18n";
-import { usePortalDetail } from "@/hooks/use-portal-detail";
-import { notificationErrorMessage } from "@/lib/notification-schema";
-import { useEffect, useState } from "react";
-import { ArrowLeft, FileCheck2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { supabase, canUseSupabase } from "@/lib/supabase";
+import { GlassButton, GlassSpinner } from "@/components/ui/portal-glass";
 import { useNotifications } from "@/context/NotificationProvider";
+import { usePortalDetail } from "@/hooks/use-portal-detail";
 import { usePortalLocation } from "@/hooks/use-portal-location";
-import { latestPerformanceReports } from "@/lib/performance";
+import { usePortalI18n } from "@/i18n/PortalI18n";
+import { notificationErrorMessage } from "@/lib/notification-schema";
 import type { MonthlyReportVersion } from "@/lib/notifications";
+import { latestPerformanceReports } from "@/lib/performance";
+import { canUseSupabase, supabase } from "@/lib/supabase";
+import { ArrowLeft, FileCheck2 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { BackgroundRefreshNotice } from "./BackgroundRefreshNotice";
+import { useStudentGlass } from "./StudentPortalShared";
 
 export function MonthlyReports({
   classId,
@@ -20,6 +22,7 @@ export function MonthlyReports({
   reports: MonthlyReportVersion[];
 }) {
   const { tr, intlLocale, count } = usePortalI18n();
+  const glass = useStudentGlass();
   const [limit, setLimit] = useState(10);
   const [history, setHistory] = useState(false);
   const { open } = usePortalLocation();
@@ -86,11 +89,22 @@ export function MonthlyReports({
           ))}
         </div>
       )}
-      {visible.length > limit && (
-        <Button variant="outline" onClick={() => setLimit((value) => value + 10)}>
-          {tr("Load more reports")}
-        </Button>
-      )}
+      {visible.length > limit &&
+        (glass ? (
+          <GlassButton
+            type="button"
+            variant="glass"
+            size="md"
+            className="mt-4"
+            onClick={() => setLimit((value) => value + 10)}
+          >
+            {tr("Load more reports")}
+          </GlassButton>
+        ) : (
+          <Button variant="outline" onClick={() => setLimit((value) => value + 10)}>
+            {tr("Load more reports")}
+          </Button>
+        ))}
     </section>
   );
 }
@@ -168,6 +182,7 @@ export function PortalRecordDetail() {
 
 function RecordDetail() {
   const { tr, intlLocale } = usePortalI18n();
+  const glass = useStudentGlass();
 
   const { location, open } = usePortalLocation();
   const { dataVersion } = useNotifications();
@@ -256,23 +271,55 @@ function RecordDetail() {
   }, [report, lesson, announcement, dataVersion, retry, tr, intlLocale]);
   return (
     <section className="portal-card rounded-[26px] p-5 sm:p-7">
-      <Button variant="ghost" onClick={goBack} className="mb-5">
-        <ArrowLeft className="mr-2 h-4 w-4" />
-        {tr("Back")}
-      </Button>
+      {glass ? (
+        <GlassButton
+          type="button"
+          variant="glass"
+          size="md"
+          icon={<ArrowLeft className="h-4 w-4" aria-hidden="true" />}
+          onClick={goBack}
+          className="mb-5"
+        >
+          {tr("Back")}
+        </GlassButton>
+      ) : (
+        <Button variant="ghost" onClick={goBack} className="mb-5">
+          <ArrowLeft className="mr-2 h-4 w-4" />
+          {tr("Back")}
+        </Button>
+      )}
       {error && data && (
         <BackgroundRefreshNotice error={error} onRetry={() => setRetry((value) => value + 1)} />
       )}
       {loading && !data ? (
-        <p className="py-8 text-slate-500">{tr("Loading…")}</p>
+        glass ? (
+          <div role="status" className="flex items-center gap-3 py-8 text-sm text-slate-500">
+            <GlassSpinner size="sm" aria-hidden="true" />
+            <span>{tr("Loading…")}</span>
+          </div>
+        ) : (
+          <p className="py-8 text-slate-500">{tr("Loading…")}</p>
+        )
       ) : error && !data ? (
         <div>
           <div className="text-red-700">
             <PortalErrorMessage error={error} fallback="Could not load this item. Try again." />
           </div>
-          <Button className="mt-3" onClick={() => setRetry((value) => value + 1)}>
-            {tr("Try again")}
-          </Button>
+          {glass ? (
+            <GlassButton
+              type="button"
+              variant="filled"
+              size="md"
+              className="mt-3"
+              onClick={() => setRetry((value) => value + 1)}
+            >
+              {tr("Try again")}
+            </GlassButton>
+          ) : (
+            <Button className="mt-3" onClick={() => setRetry((value) => value + 1)}>
+              {tr("Try again")}
+            </Button>
+          )}
         </div>
       ) : !data ? (
         <p className="py-8 text-slate-500">

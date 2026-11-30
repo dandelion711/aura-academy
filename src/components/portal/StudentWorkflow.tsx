@@ -1,7 +1,12 @@
 import { TeacherEvaluationDialog } from "@/components/certificates/TeacherEvaluation";
+import {
+  GlassButton,
+  GlassSearchField,
+  GlassSegmentedControl,
+  GlassSheet,
+} from "@/components/ui/portal-glass";
 import { GlassClassSelect } from "@/components/ui/portal-glass-select";
 import { useNotifications } from "@/context/NotificationProvider";
-import { usePortalAppearance } from "@/hooks/use-portal-appearance";
 import { usePortalLocation } from "@/hooks/use-portal-location";
 import { useStudentView } from "@/hooks/use-student-view";
 import { usePortalI18n } from "@/i18n/PortalI18n";
@@ -23,6 +28,7 @@ import {
   FileCheck2,
   LockKeyhole,
   Megaphone,
+  Search,
   WalletCards,
 } from "lucide-react";
 import { useId, useState, type CSSProperties, type ReactNode } from "react";
@@ -34,17 +40,30 @@ import { MonthlyReports } from "./MonthlyReports";
 import { StatusMixChart } from "./StatusMixChart";
 import { BillingTotals, LessonCoverageList } from "./StudentBillingDetails";
 import { StudentHomeworkHistory } from "./StudentHomeworkHistory";
-import { Header, Tile, formatDate } from "./StudentPortalShared";
+import {
+  Header,
+  Tile,
+  formatDate,
+  useCompactViewport,
+  useStudentGlass,
+} from "./StudentPortalShared";
 import { TeacherStudentBilling } from "./TeacherStudentBilling";
 import { TuitionPrice } from "./TuitionPrice";
+
+type LessonHistoryFilter = "all" | "upcoming" | "past";
+
 function AttendanceView({ data }: { data: StudentPortalData }) {
   const { tr, intlLocale, count, number } = usePortalI18n();
   const { user, readOnly } = useStudentView();
+  const glass = useStudentGlass();
+  const compact = useCompactViewport();
   const activeClassIds = new Set(
     studentOverviewData(data, user?.id ?? "").classes.map((cohort) => cohort.id),
   );
 
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [historyFilter, setHistoryFilter] = useState<LessonHistoryFilter>("all");
+  const now = Date.now();
   const lessonsById = new Map(data.lessons.map((lesson) => [lesson.id, lesson]));
   const rows = data.attendanceRecords
     .map((row) => ({
@@ -60,7 +79,7 @@ function AttendanceView({ data }: { data: StudentPortalData }) {
       activeClassIds.has(row.classId) &&
       row.lessonStatus !== "cancelled" &&
       row.status &&
-      Date.parse(row.startsAt) <= Date.now(),
+      Date.parse(row.startsAt) <= now,
   );
   const counts = marked.reduce<Record<AttendanceStatus, number>>(
     (acc, row) => ({ ...acc, [row.status!]: acc[row.status!] + 1 }),
@@ -76,6 +95,63 @@ function AttendanceView({ data }: { data: StudentPortalData }) {
         .filter((row) => localDateKey(row.startsAt) === selectedDate)
         .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
     : [];
+  const selectedDateTitle = selectedDate
+    ? tr(
+        formatDate(intlLocale, selectedDate, {
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+        }),
+      )
+    : "";
+  const useMobileSheet = glass && compact;
+  const filteredRows =
+    !glass || historyFilter === "all"
+      ? rows
+      : rows.filter((row) => {
+          const startsAt = Date.parse(row.startsAt);
+          return historyFilter === "upcoming" ? startsAt > now : startsAt <= now;
+        });
+  const historyEmptyLabel =
+    glass && rows.length > 0
+      ? historyFilter === "upcoming"
+        ? "No upcoming lessons"
+        : historyFilter === "past"
+          ? "No past lessons"
+          : "No records yet"
+      : "No records yet";
+
+  const renderSelectedDayList = () => (
+    <div className="mt-5 divide-y divide-slate-100">
+      {selectedRows.map((row) => (
+        <div
+          key={row.lessonId}
+          className="flex items-start justify-between gap-4 py-4 first:pt-1 last:pb-0"
+        >
+          <div>
+            <p className="text-sm font-semibold text-slate-800">{row.lessonTitle}</p>
+            <p className="mt-1 text-xs text-slate-400">
+              {new Date(row.startsAt).toLocaleTimeString(intlLocale, {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+              <span aria-hidden="true"> · </span>
+              {row.className}
+            </p>
+          </div>
+          <span
+            className={[
+              "shrink-0 rounded-full px-3 py-1 text-[10px] font-semibold uppercase",
+              attendanceTone(row),
+            ].join(" ")}
+          >
+            {tr(attendanceLabel(row))}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+
   return (
     <>
       <Header eyebrow={tr("Course record")} title={tr("Attendance")} />
@@ -93,68 +169,44 @@ function AttendanceView({ data }: { data: StudentPortalData }) {
               status:
                 row.lessonStatus === "cancelled"
                   ? "cancelled"
-                  : (row.status ??
-                    (Date.parse(row.startsAt) > Date.now() ? "scheduled" : "neutral")),
+                  : (row.status ?? (Date.parse(row.startsAt) > now ? "scheduled" : "neutral")),
               label: `${row.lessonTitle} · ${tr(attendanceLabel(row))}`,
             }))}
           />
         </Tile>
         <Tile>
-          {selectedDate ? (
+          {selectedDate && !useMobileSheet ? (
             <>
               <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setSelectedDate(null)}
-                  aria-label={tr("Back to attendance breakdown")}
-                  title={tr("Back to attendance breakdown")}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/70 text-slate-600 transition hover:bg-white hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
-                >
-                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                </button>
+                {glass ? (
+                  <GlassButton
+                    type="button"
+                    size="sm"
+                    icon={<ArrowLeft className="h-4 w-4" aria-hidden="true" />}
+                    onClick={() => setSelectedDate(null)}
+                    aria-label={tr("Back to attendance breakdown")}
+                    title={tr("Back to attendance breakdown")}
+                    className="aura-glass-icon portal-day-back"
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDate(null)}
+                    aria-label={tr("Back to attendance breakdown")}
+                    title={tr("Back to attendance breakdown")}
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/70 text-slate-600 transition hover:bg-white hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
+                  >
+                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
                 <div>
-                  <p className="font-serif text-xl text-slate-900">
-                    {tr(
-                      formatDate(intlLocale, selectedDate, {
-                        weekday: "long",
-                        day: "numeric",
-                        month: "long",
-                      }),
-                    )}
-                  </p>
+                  <p className="font-serif text-xl text-slate-900">{selectedDateTitle}</p>
                   <p className="mt-0.5 text-xs text-slate-400">
                     {count("lessons", selectedRows.length)}
                   </p>
                 </div>
               </div>
-              <div className="mt-5 divide-y divide-slate-100">
-                {selectedRows.map((row) => (
-                  <div
-                    key={row.lessonId}
-                    className="flex items-start justify-between gap-4 py-4 first:pt-1 last:pb-0"
-                  >
-                    <div>
-                      <p className="text-sm font-semibold text-slate-800">{row.lessonTitle}</p>
-                      <p className="mt-1 text-xs text-slate-400">
-                        {new Date(row.startsAt).toLocaleTimeString(intlLocale, {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                        <span aria-hidden="true"> · </span>
-                        {row.className}
-                      </p>
-                    </div>
-                    <span
-                      className={[
-                        "shrink-0 rounded-full px-3 py-1 text-[10px] font-semibold uppercase",
-                        attendanceTone(row),
-                      ].join(" ")}
-                    >
-                      {tr(attendanceLabel(row))}
-                    </span>
-                  </div>
-                ))}
-              </div>
+              {renderSelectedDayList()}
             </>
           ) : (
             <>
@@ -190,15 +242,50 @@ function AttendanceView({ data }: { data: StudentPortalData }) {
           )}
         </Tile>
       </div>
+      {useMobileSheet && (
+        <GlassSheet
+          open={Boolean(selectedDate)}
+          onOpenChange={(open) => {
+            if (!open) setSelectedDate(null);
+          }}
+          handle
+          closeButton
+          dismissible
+          title={selectedDateTitle}
+          className="portal-day-sheet"
+        >
+          <p className="text-xs text-slate-500">{count("lessons", selectedRows.length)}</p>
+          {renderSelectedDayList()}
+        </GlassSheet>
+      )}
       <ExpandableDataSection
         title={tr("Lesson history")}
         icon={CalendarDays}
-        total={rows.length}
+        total={filteredRows.length}
         initialCount={5}
+        emptyLabel={historyEmptyLabel}
         className="mt-5"
+        controls={
+          glass && rows.length > 0 ? (
+            <div className="portal-filter-bar">
+              <GlassSegmentedControl
+                size="sm"
+                aria-label={tr("Filter lessons")}
+                value={historyFilter}
+                onValueChange={(value) => setHistoryFilter(value as LessonHistoryFilter)}
+                items={[
+                  { value: "all", label: tr("All") },
+                  { value: "upcoming", label: tr("Upcoming") },
+                  { value: "past", label: tr("Past") },
+                ]}
+                className="portal-segmented-filter"
+              />
+            </div>
+          ) : undefined
+        }
         renderContent={(visibleCount) => (
           <div>
-            {rows.slice(0, visibleCount).map((row) => (
+            {filteredRows.slice(0, visibleCount).map((row) => (
               <div
                 data-record-reveal
                 key={row.lessonId}
@@ -223,7 +310,7 @@ function AttendanceView({ data }: { data: StudentPortalData }) {
                     ? tr("Cancelled")
                     : row.status
                       ? tr(attendanceMixConfig[row.status].label)
-                      : Date.parse(row.startsAt) > Date.now()
+                      : Date.parse(row.startsAt) > now
                         ? tr("Scheduled")
                         : tr("Not marked")}
                 </span>
@@ -264,7 +351,7 @@ const attendanceMixConfig = {
 
 function BillingView({ data }: { data: StudentPortalData }) {
   const { tr, intlLocale } = usePortalI18n();
-  const glass = usePortalAppearance() === "glass";
+  const glass = useStudentGlass();
 
   const { location, open } = usePortalLocation();
   const classId = location.cohort ?? data.billings[0]?.classId ?? "unassigned";
@@ -394,7 +481,7 @@ function BillingView({ data }: { data: StudentPortalData }) {
 
 function PerformanceView({ data, onUpdated }: { data: StudentPortalData; onUpdated: () => void }) {
   const { tr, intlLocale } = usePortalI18n();
-  const glass = usePortalAppearance() === "glass";
+  const glass = useStudentGlass();
 
   const { user, readOnly } = useStudentView();
   const { location, open } = usePortalLocation();
@@ -558,27 +645,53 @@ function PerformanceView({ data, onUpdated }: { data: StudentPortalData; onUpdat
                         )}
                       </div>
                       {exam.evaluationRequired ? (
-                        <button
-                          type="button"
-                          disabled={readOnly}
-                          title={
-                            readOnly
-                              ? tr("Student actions are unavailable in this read-only preview.")
-                              : undefined
-                          }
-                          onClick={() =>
-                            open({
-                              view: "performance",
-                              cohort: exam.classId,
-                              evaluation: exam.component,
-                            })
-                          }
-                          className="col-start-2 min-h-11 justify-self-start rounded-xl border border-sky-200 px-3 text-sm font-medium text-sky-800 disabled:cursor-not-allowed disabled:opacity-50 sm:col-start-auto"
-                        >
-                          {tr("Evaluate teacher")}
-                        </button>
+                        glass ? (
+                          <GlassButton
+                            type="button"
+                            variant="filled"
+                            size="md"
+                            disabled={readOnly}
+                            title={
+                              readOnly
+                                ? tr("Student actions are unavailable in this read-only preview.")
+                                : undefined
+                            }
+                            onClick={() =>
+                              open({
+                                view: "performance",
+                                cohort: exam.classId,
+                                evaluation: exam.component,
+                              })
+                            }
+                            className="portal-evaluate-button col-start-2 justify-self-start sm:col-start-auto"
+                          >
+                            {tr("Evaluate teacher")}
+                          </GlassButton>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={readOnly}
+                            title={
+                              readOnly
+                                ? tr("Student actions are unavailable in this read-only preview.")
+                                : undefined
+                            }
+                            onClick={() =>
+                              open({
+                                view: "performance",
+                                cohort: exam.classId,
+                                evaluation: exam.component,
+                              })
+                            }
+                            className="col-start-2 min-h-11 justify-self-start rounded-xl border border-sky-200 px-3 text-sm font-medium text-sky-800 disabled:cursor-not-allowed disabled:opacity-50 sm:col-start-auto"
+                          >
+                            {tr("Evaluate teacher")}
+                          </button>
+                        )
                       ) : (
-                        <span className="text-lg font-semibold text-slate-800">{exam.score}%</span>
+                        <span className="text-lg font-semibold tabular-nums text-slate-800">
+                          {exam.score}%
+                        </span>
                       )}
                       {exam.fileUrl && (
                         <a
@@ -753,6 +866,15 @@ function AnnouncementsView({
   announcements: StudentPortalData["announcements"];
 }) {
   const { tr, intlLocale } = usePortalI18n();
+  const glass = useStudentGlass();
+  const [query, setQuery] = useState("");
+  const normalizedQuery = query.trim().toLowerCase();
+  const filtered =
+    glass && normalizedQuery
+      ? announcements.filter((post) =>
+          `${post.title} ${post.body} ${post.author}`.toLowerCase().includes(normalizedQuery),
+        )
+      : announcements;
 
   return (
     <>
@@ -761,23 +883,58 @@ function AnnouncementsView({
         title={tr("Updates")}
         defaultOpen
         icon={Megaphone}
-        total={announcements.length}
+        total={filtered.length}
         initialCount={4}
+        controls={
+          glass && announcements.length > 0 ? (
+            <div className="portal-search-bar">
+              <GlassSearchField
+                size="lg"
+                value={query}
+                onValueChange={setQuery}
+                placeholder={tr("Search announcements")}
+                aria-label={tr("Search announcements")}
+                enterKeyHint="search"
+                clearable
+                className="portal-announcements-search"
+              />
+            </div>
+          ) : undefined
+        }
+        emptyContent={
+          glass && normalizedQuery ? (
+            <div className="portal-empty-search py-8 text-center">
+              <Search aria-hidden="true" className="mx-auto h-6 w-6 text-slate-400" />
+              <p className="mt-3 text-sm font-medium text-slate-600">
+                {tr("No announcements match your search.")}
+              </p>
+              <GlassButton
+                type="button"
+                variant="glass"
+                size="sm"
+                className="mt-4"
+                onClick={() => setQuery("")}
+              >
+                {tr("Clear search")}
+              </GlassButton>
+            </div>
+          ) : undefined
+        }
         renderContent={(visibleCount) => (
           <div className="space-y-3 pt-2">
-            {announcements.slice(0, visibleCount).map((post, index) => (
+            {filtered.slice(0, visibleCount).map((post, index) => (
               <article
                 data-record-reveal
                 key={post.id}
-                className="rounded-2xl border border-white bg-white/55 p-5"
+                className="portal-announcement-card rounded-2xl border border-white bg-white/55 p-5"
               >
                 <div className="flex gap-4">
                   {index === 0 ? (
-                    <Megaphone className="h-5 w-5 text-orange-700" />
+                    <Megaphone className="h-5 w-5 shrink-0 text-orange-700" />
                   ) : (
-                    <Bell className="h-5 w-5 text-sky-700" />
+                    <Bell className="h-5 w-5 shrink-0 text-sky-700" />
                   )}
-                  <div>
+                  <div className="min-w-0">
                     <h2 className="text-sm font-semibold text-slate-800">{post.title}</h2>
                     <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">{post.body}</p>
                     <p className="mt-4 text-xs font-medium text-sky-700">

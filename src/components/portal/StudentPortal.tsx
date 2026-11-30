@@ -1,3 +1,4 @@
+import { GlassProgress } from "@/components/ui/portal-glass";
 import { useAuth } from "@/context/AuthProvider";
 import { useNotifications } from "@/context/NotificationProvider";
 import { useLocalGreeting } from "@/hooks/use-local-greeting";
@@ -24,7 +25,11 @@ import {
 import { weightedAttendanceRate } from "@/lib/student-performance";
 import { previewData } from "@/lib/student-portal-preview";
 import { tuitionCoverageSummary } from "@/lib/tuition-coverage";
+import type { MenuEntry } from "glisse";
 import {
+  Award,
+  Bell,
+  BookOpenCheck,
   CalendarDays,
   CheckCircle2,
   ChevronRight,
@@ -38,7 +43,7 @@ import { BackgroundRefreshNotice } from "./BackgroundRefreshNotice";
 import { PortalShell } from "./PortalShell";
 import { studentNav } from "./student-navigation";
 import { StudentHomeworkWidget } from "./StudentHomeworkWidget";
-import { formatDate, Header, Tile } from "./StudentPortalShared";
+import { formatDate, Header, Tile, useStudentGlass } from "./StudentPortalShared";
 import { WidgetBoundary, type WidgetStatus } from "./WidgetBoundary";
 let loadedWorkflow: typeof import("./StudentWorkflow").StudentWorkflow | undefined;
 const loadStudentWorkflow = () =>
@@ -60,6 +65,7 @@ function StudentOverview({
 }) {
   const { tr, intlLocale } = usePortalI18n();
   const greeting = useLocalGreeting();
+  const glass = useStudentGlass();
 
   const { user, billingVisible } = useStudentView();
   const data = studentOverviewData(portalData, user?.id ?? "");
@@ -87,6 +93,23 @@ function StudentOverview({
   const performanceCohorts = performanceClasses(data, user?.id ?? "").filter((cohort) =>
     data.classes.some((activeCohort) => activeCohort.id === cohort.id),
   );
+  const performanceMenuItems: MenuEntry[] = [
+    {
+      label: tr("Open performance"),
+      icon: <Award aria-hidden="true" />,
+      onSelect: () => navigate("performance"),
+    },
+    ...(performanceCohorts.length > 0
+      ? [
+          "separator" as const,
+          ...performanceCohorts.slice(0, 3).map((cohort) => ({
+            label: cohort.name,
+            icon: <ChevronRight aria-hidden="true" />,
+            onSelect: () => open({ view: "performance", cohort: cohort.id }),
+          })),
+        ]
+      : []),
+  ];
   return (
     <>
       <div className="student-overview-heading mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -105,6 +128,21 @@ function StudentOverview({
           status={status}
           label="Up next"
           onClick={() => navigate("attendance")}
+          contextMenu={{
+            label: tr("Up next actions"),
+            items: [
+              {
+                label: tr("View schedule"),
+                icon: <CalendarDays aria-hidden="true" />,
+                onSelect: () => navigate("attendance"),
+              },
+              {
+                label: tr("Open homework"),
+                icon: <BookOpenCheck aria-hidden="true" />,
+                onSelect: () => navigate("assignments"),
+              },
+            ],
+          }}
           className={`portal-next-lesson relative overflow-hidden text-white ${nextLesson ? "has-lesson" : ""}`}
         >
           <div
@@ -170,7 +208,7 @@ function StudentOverview({
                   </span>
                 </div>
               )}
-              <span className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-medium text-[#173c5a]">
+              <span className="portal-next-lesson-cta inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-medium text-[#173c5a]">
                 {tr("View schedule")} <ChevronRight className="h-4 w-4" />
               </span>
             </div>
@@ -181,13 +219,47 @@ function StudentOverview({
           records={data.homeworkRecords}
           status={status}
           onClick={() => navigate("assignments")}
+          contextMenu={{
+            label: tr("Homework actions"),
+            items: [
+              {
+                label: tr("Open homework"),
+                icon: <BookOpenCheck aria-hidden="true" />,
+                onSelect: () => navigate("assignments"),
+              },
+              {
+                label: tr("View schedule"),
+                icon: <CalendarDays aria-hidden="true" />,
+                onSelect: () => navigate("attendance"),
+              },
+            ],
+          }}
         />
 
-        <Tile status={status} label="Attendance" onClick={() => navigate("attendance")}>
+        <Tile
+          status={status}
+          label="Attendance"
+          onClick={() => navigate("attendance")}
+          contextMenu={{
+            label: tr("Attendance actions"),
+            items: [
+              {
+                label: tr("Open attendance"),
+                icon: <CheckCircle2 aria-hidden="true" />,
+                onSelect: () => navigate("attendance"),
+              },
+              {
+                label: tr("Open performance"),
+                icon: <Award aria-hidden="true" />,
+                onSelect: () => navigate("performance"),
+              },
+            ],
+          }}
+        >
           <span className="portal-tile-icon bg-emerald-50 text-emerald-700">
             <CheckCircle2 className="h-5 w-5" />
           </span>
-          <p className="mt-7 text-4xl font-light tracking-tight text-slate-900">
+          <p className="mt-7 text-4xl font-light tracking-tight tabular-nums text-slate-900">
             {attendanceEnabled
               ? attendance === null
                 ? "—"
@@ -203,6 +275,14 @@ function StudentOverview({
             </p>
           ) : attendance === null ? (
             <p className="mt-5 text-xs text-slate-400">{tr("No attendance yet")}</p>
+          ) : glass ? (
+            <GlassProgress
+              value={attendance}
+              max={100}
+              aria-label={tr("Attendance rate")}
+              data-motion-progress
+              className="portal-attendance-progress mt-5"
+            />
           ) : (
             <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-slate-100">
               <div
@@ -214,7 +294,15 @@ function StudentOverview({
           )}
         </Tile>
 
-        <Tile status={status} label="Performance" className="portal-performance-tile">
+        <Tile
+          status={status}
+          label="Performance"
+          className="portal-performance-tile"
+          contextMenu={{
+            label: tr("Performance actions"),
+            items: performanceMenuItems,
+          }}
+        >
           {performanceCohorts.length > 0 ? (
             <p className="text-sm font-semibold text-slate-800">{tr("Performance")}</p>
           ) : (
@@ -261,6 +349,21 @@ function StudentOverview({
           status={status}
           label="Announcements"
           onClick={() => navigate("announcements")}
+          contextMenu={{
+            label: tr("Announcements actions"),
+            items: [
+              {
+                label: tr("Open announcements"),
+                icon: <Megaphone aria-hidden="true" />,
+                onSelect: () => navigate("announcements"),
+              },
+              {
+                label: tr("Open notifications"),
+                icon: <Bell aria-hidden="true" />,
+                onSelect: () => navigate("notifications"),
+              },
+            ],
+          }}
           className="portal-support-tile"
         >
           <span className="portal-tile-icon bg-orange-50 text-orange-700">
@@ -287,6 +390,21 @@ function StudentOverview({
           status={status}
           label="Billing"
           onClick={() => navigate("billing")}
+          contextMenu={{
+            label: tr("Billing actions"),
+            items: [
+              {
+                label: tr("Open billing"),
+                icon: <WalletCards aria-hidden="true" />,
+                onSelect: () => navigate("billing"),
+              },
+              {
+                label: tr("View schedule"),
+                icon: <CalendarDays aria-hidden="true" />,
+                onSelect: () => navigate("attendance"),
+              },
+            ],
+          }}
           className="portal-support-tile"
         >
           <span className="portal-tile-icon bg-sky-50 text-sky-700">
@@ -405,6 +523,7 @@ const emptyStudentData: StudentPortalData = {
 export function StudentPortal() {
   const { tr } = usePortalI18n();
   const { user, demoMode } = useAuth();
+  const glass = useStudentGlass();
   const userId = user?.id;
   const { location, active, setActive } = usePortalLocation();
   const { dataVersion } = useNotifications();
@@ -547,15 +666,25 @@ export function StudentPortal() {
 
   return (
     <PortalShell active={studentActive} onNavigate={navigate} nav={studentNav}>
-      {pendingView && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 bg-sky-400/90 motion-safe:animate-pulse"
-        >
-          <span className="sr-only">{tr("Loading…")}</span>
-        </div>
-      )}
+      {pendingView &&
+        (glass ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="portal-route-progress pointer-events-none fixed inset-x-0 top-0 z-50"
+          >
+            <GlassProgress aria-label={tr("Loading…")} className="portal-route-progress-bar" />
+            <span className="sr-only">{tr("Loading…")}</span>
+          </div>
+        ) : (
+          <div
+            role="status"
+            aria-live="polite"
+            className="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 bg-sky-400/90 motion-safe:animate-pulse"
+          >
+            <span className="sr-only">{tr("Loading…")}</span>
+          </div>
+        ))}
       {error && data && (
         <BackgroundRefreshNotice error={error} onRetry={() => setRetry((value) => value + 1)} />
       )}

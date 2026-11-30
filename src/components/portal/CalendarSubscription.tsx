@@ -1,7 +1,14 @@
-import { GlassButton } from "@/components/ui/portal-glass";
+import {
+  GlassButton,
+  GlassDialog,
+  GlassInput,
+  GlassModal,
+  GlassSpinner,
+} from "@/components/ui/portal-glass";
 import { useEffect, useState } from "react";
 import { CalendarPlus, Check, Copy, LoaderCircle } from "lucide-react";
 import { useAuth } from "@/context/AuthProvider";
+import { usePortalAppearance } from "@/hooks/use-portal-appearance";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { manageCalendarSubscription } from "@/lib/calendar-subscription";
 import {
@@ -18,7 +25,9 @@ const button =
 
 export function CalendarSubscription() {
   const { tr } = usePortalI18n();
-  const { demoMode } = useAuth();
+  const { user, demoMode } = useAuth();
+  const appearance = usePortalAppearance();
+  const studentGlass = user?.role === "student" && appearance === "glass";
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -27,6 +36,10 @@ export function CalendarSubscription() {
   const [copied, setCopied] = useState(false);
   const [confirmDisable, setConfirmDisable] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen);
+    if (!nextOpen) setConfirmDisable(false);
+  };
   useEffect(() => {
     if (!open || demoMode) return;
     let alive = true;
@@ -82,8 +95,208 @@ export function CalendarSubscription() {
     }
   }
 
+  if (studentGlass) {
+    return (
+      <>
+        <GlassButton
+          type="button"
+          size="md"
+          icon={<CalendarPlus className="h-4 w-4" aria-hidden="true" />}
+          onClick={() => setOpen(true)}
+        >
+          {tr("Subscribe to calendar")}
+        </GlassButton>
+        <GlassModal
+          open={open}
+          onOpenChange={handleOpenChange}
+          role="dialog"
+          size="lg"
+          dismissible={!confirmDisable}
+          className="aura-glass-overlay-modal aura-calendar-modal"
+        >
+          <GlassModal.Header>
+            <GlassModal.Title>{tr("Your lessons in your calendar")}</GlassModal.Title>
+            <GlassModal.Close aria-label={tr("Close")} data-side="far" />
+          </GlassModal.Header>
+          <GlassModal.Body className="aura-overlay-body">
+            <p className="aura-overlay-description">
+              {tr(
+                "See your lessons in Apple Calendar, Google Calendar, or Outlook. This link is read-only and updates when your calendar refreshes.",
+              )}
+            </p>
+            {demoMode ? (
+              <p className="aura-overlay-muted text-sm leading-6">
+                {tr(
+                  "Live calendar subscriptions are available when you sign in to your student account.",
+                )}
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {!ready && busy && (
+                  <div className="aura-overlay-loading" role="status">
+                    <GlassSpinner size="md" aria-hidden="true" />
+                    <span>{tr("Loading calendar subscription…")}</span>
+                  </div>
+                )}
+                {ready && !url && (
+                  <GlassButton
+                    type="button"
+                    variant="filled"
+                    size="lg"
+                    loading={busy}
+                    disabled={busy}
+                    className="w-full justify-center"
+                    onClick={() => void manage("enable")}
+                  >
+                    {tr(busy ? "Enabling calendar subscription…" : "Enable calendar subscription")}
+                  </GlassButton>
+                )}
+                {ready && url && (
+                  <>
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                      <a
+                        href={url.replace(/^https?:/, "webcal:")}
+                        referrerPolicy="no-referrer"
+                        className="aura-glass-primary-link"
+                      >
+                        <CalendarPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>{tr("Subscribe in Apple Calendar")}</span>
+                      </a>
+                      <GlassButton
+                        type="button"
+                        size="lg"
+                        className="w-full justify-center"
+                        icon={
+                          copied ? (
+                            <Check className="h-4 w-4" aria-hidden="true" />
+                          ) : (
+                            <Copy className="h-4 w-4" aria-hidden="true" />
+                          )
+                        }
+                        onClick={() => void copy()}
+                      >
+                        {tr(copied ? "Subscription link copied" : "Copy subscription link")}
+                      </GlassButton>
+                    </div>
+                    <div className="space-y-2">
+                      <label htmlFor="calendar-subscription-url" className="aura-overlay-label">
+                        {tr("Subscription link")}
+                      </label>
+                      <GlassInput
+                        id="calendar-subscription-url"
+                        readOnly
+                        size="lg"
+                        value={url}
+                        onFocus={(event) => event.currentTarget.select()}
+                        spellCheck={false}
+                        autoComplete="off"
+                        className="aura-overlay-input"
+                      />
+                      <p className="aura-overlay-hint">
+                        {tr(
+                          "Keep this link private. Anyone with it can view your lesson schedule.",
+                        )}
+                      </p>
+                    </div>
+                    <details className="aura-overlay-details">
+                      <summary className="aura-overlay-details-summary">
+                        {tr("Use another calendar app")}
+                      </summary>
+                      <div className="mt-3 space-y-2 text-sm leading-6">
+                        <p>
+                          {tr(
+                            "Google Calendar: on a computer, choose Other calendars → From URL and paste the subscription link.",
+                          )}
+                        </p>
+                        <p>
+                          {tr(
+                            "Outlook: choose Add calendar → Subscribe from web and paste the subscription link.",
+                          )}
+                        </p>
+                        <p>
+                          {tr(
+                            "Choose a calendar subscription, not a file import. Updates can take several hours; Outlook may take over 24 hours.",
+                          )}
+                        </p>
+                      </div>
+                    </details>
+                    <GlassButton
+                      type="button"
+                      size="md"
+                      destructive
+                      disabled={busy}
+                      onClick={() => setConfirmDisable(true)}
+                    >
+                      {tr("Disable calendar subscription")}
+                    </GlassButton>
+                  </>
+                )}
+                {error && (
+                  <p role="alert" className="aura-overlay-error">
+                    {tr(error)}
+                  </p>
+                )}
+                {!ready && error && (
+                  <GlassButton
+                    type="button"
+                    size="md"
+                    disabled={busy}
+                    onClick={() => setAttempt((value) => value + 1)}
+                  >
+                    {tr("Try again")}
+                  </GlassButton>
+                )}
+                {copied && (
+                  <span className="sr-only" role="status">
+                    {tr("Subscription link copied")}
+                  </span>
+                )}
+              </div>
+            )}
+          </GlassModal.Body>
+        </GlassModal>
+        <GlassDialog
+          open={open && confirmDisable}
+          onOpenChange={(nextOpen) => {
+            if (!nextOpen && !busy) setConfirmDisable(false);
+          }}
+          role="dialog"
+          dismissible={!busy}
+          className="aura-glass-overlay-dialog"
+          title={tr("Disable calendar subscription?")}
+          description={tr(
+            "This link will stop working, though saved events may stay in your calendar. Re-enabling creates a new link you’ll need to add again.",
+          )}
+          actions={
+            <>
+              <GlassButton
+                type="button"
+                size="md"
+                disabled={busy}
+                onClick={() => setConfirmDisable(false)}
+              >
+                {tr("Keep subscription")}
+              </GlassButton>
+              <GlassButton
+                type="button"
+                variant="filled"
+                destructive
+                size="md"
+                loading={busy}
+                disabled={busy}
+                onClick={() => void manage("revoke")}
+              >
+                {tr(busy ? "Disabling…" : "Disable calendar subscription")}
+              </GlassButton>
+            </>
+          }
+        />
+      </>
+    );
+  }
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <GlassButton type="button">
           <CalendarPlus className="h-4 w-4" aria-hidden="true" />

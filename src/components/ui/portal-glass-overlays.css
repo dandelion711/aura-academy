@@ -1,1 +1,782 @@
-/* Student glass overlay styles (owned by Phase 2 overlays worker). */
+/* Student glass overlay, modal, dialog, and notification inbox styles. */
+
+/* ==========================================================================
+   Glisse 1.0.0 Modals & Confirmation Dialogs
+   ========================================================================== */
+
+.aura-glass-overlay-modal {
+  --lg-modal-width: 520px;
+}
+
+.aura-glass-overlay-modal.aura-evaluation-modal {
+  --lg-modal-width: 640px;
+}
+
+.aura-glass-overlay-dialog {
+  --lg-dialog-width: 348px;
+}
+
+.aura-glass-overlay-modal .lg-modal-bar.lg-sheet-bar {
+  min-height: 56px;
+  padding: 8px 14px 8px 20px;
+}
+
+.aura-glass-overlay-modal .lg-modal-bar .lg-sheet-title {
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--lg-foreground);
+}
+
+.aura-glass-overlay-modal .lg-modal-card:has(> .lg-modal-bar) .lg-modal-body {
+  padding-top: 68px;
+  scroll-padding-top: 68px;
+}
+
+.aura-glass-overlay-modal .lg-sheet-close {
+  min-width: 40px;
+  min-height: 40px;
+}
+
+.aura-glass-overlay-dialog .lg-dialog-title {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--lg-foreground);
+}
+
+.aura-glass-overlay-dialog .lg-dialog-description {
+  margin-top: 8px;
+  font-size: 0.875rem;
+  line-height: 1.48;
+  color: var(--lg-muted);
+}
+
+.aura-glass-overlay-dialog .lg-dialog-actions {
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.aura-glass-overlay-dialog .lg-dialog-actions > * {
+  flex: 1 1 132px;
+}
+
+@media (max-width: 419px) {
+  .aura-glass-overlay-dialog .lg-dialog-actions {
+    flex-direction: column-reverse;
+  }
+  .aura-glass-overlay-dialog .lg-dialog-actions > * {
+    flex: none;
+    width: 100%;
+  }
+}
+
+.aura-overlay-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overscroll-behavior: contain;
+  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+}
+
+.aura-overlay-description {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--lg-muted);
+}
+
+.aura-overlay-muted {
+  color: var(--lg-muted);
+}
+
+.aura-overlay-label {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--lg-foreground);
+}
+
+.aura-overlay-hint {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--lg-muted);
+}
+
+.aura-overlay-error {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  font-weight: 500;
+  color: #b91c1c;
+}
+
+.aura-overlay-success {
+  font-weight: 500;
+  color: #047857;
+}
+
+.aura-overlay-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  font-size: 0.875rem;
+  color: var(--lg-muted);
+}
+
+.aura-overlay-back.aura-glass-button {
+  width: fit-content;
+  min-height: 36px;
+}
+
+.aura-overlay-back .aura-button-visual {
+  min-height: 36px;
+  padding: 6px 14px 6px 10px;
+}
+
+.aura-glass-primary-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  width: 100%;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--lg-fill);
+  color: #ffffff;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  text-decoration: none;
+  box-shadow: 0 4px 14px -3px rgb(10 102 214 / 38%);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transition:
+    background-color 140ms ease,
+    transform 100ms ease-out;
+}
+
+.aura-glass-primary-link:active {
+  background: color-mix(in srgb, var(--lg-fill) 86%, #000);
+  transform: scale(0.985);
+}
+
+.aura-glass-primary-link:focus-visible {
+  outline: 2px solid var(--lg-ring);
+  outline-offset: 2px;
+}
+
+.aura-overlay-input.lg-input {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 14px;
+}
+
+.aura-overlay-input.lg-input input {
+  min-height: 42px;
+  color: var(--lg-foreground);
+}
+
+.aura-overlay-textarea {
+  display: block;
+  width: 100%;
+  min-height: 96px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--lg-field-outline);
+  background: var(--lg-field-glass);
+  color: var(--lg-foreground);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  line-height: 1.5;
+  resize: vertical;
+  transition: border-color 140ms ease;
+}
+
+.aura-overlay-textarea::placeholder {
+  color: var(--lg-placeholder);
+}
+
+.aura-overlay-textarea:focus-visible {
+  outline: 2px solid var(--lg-ring);
+  outline-offset: 1px;
+  border-color: var(--lg-fill);
+}
+
+.aura-overlay-details {
+  border-radius: 16px;
+  border: 1px solid var(--lg-separator);
+  background: rgb(16 37 56 / 4%);
+  padding: 12px 14px;
+  color: var(--lg-muted);
+}
+
+.aura-overlay-details-summary {
+  cursor: pointer;
+  min-height: 28px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--lg-foreground);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.aura-overlay-details-summary:focus-visible {
+  outline: 2px solid var(--lg-ring);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+/* ==========================================================================
+   Settings Modal Rows, Switch Card & Install Guide Integration
+   ========================================================================== */
+
+.aura-settings-group {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid var(--lg-separator);
+  background: rgb(255 255 255 / 58%);
+}
+
+.aura-settings-row {
+  display: flex;
+  width: 100%;
+  min-height: 68px;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--lg-separator);
+  background: transparent;
+  color: var(--lg-foreground);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background-color 140ms ease;
+}
+
+.aura-settings-row:last-child {
+  border-bottom: 0;
+}
+
+.aura-settings-row:active:not(:disabled) {
+  background: var(--lg-within-active);
+}
+
+.aura-settings-row:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.aura-settings-row:focus-visible {
+  outline: 2px solid var(--lg-ring);
+  outline-offset: -2px;
+}
+
+.aura-settings-icon {
+  display: flex;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+}
+
+.aura-settings-icon-emerald {
+  background: rgb(16 185 129 / 14%);
+  color: #047857;
+}
+
+.aura-settings-icon-sky {
+  background: rgb(14 165 233 / 15%);
+  color: #0369a1;
+}
+
+.aura-settings-icon-violet {
+  background: rgb(139 92 246 / 15%);
+  color: #6d28d9;
+}
+
+.aura-settings-row-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--lg-foreground);
+}
+
+.aura-settings-row-sub {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--lg-muted);
+}
+
+.aura-settings-chevron {
+  color: var(--lg-muted);
+}
+
+.aura-settings-switch-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 60px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  border: 1px solid var(--lg-separator);
+  background: rgb(255 255 255 / 58%);
+  color: var(--lg-foreground);
+}
+
+.aura-settings-install-guide section {
+  border-color: var(--lg-separator);
+}
+
+/* ==========================================================================
+   Teacher Evaluation Modal
+   ========================================================================== */
+
+.aura-evaluation-privacy {
+  border-radius: 18px;
+  border: 1px solid rgb(10 102 214 / 22%);
+  background: rgb(10 102 214 / 8%);
+  padding: 14px 16px;
+  font-size: 0.875rem;
+  color: #0c3259;
+}
+
+.aura-evaluation-question {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-radius: 18px;
+  border: 1px solid var(--lg-separator);
+  background: rgb(255 255 255 / 58%);
+  padding: 16px;
+}
+
+.aura-evaluation-question-title {
+  display: block;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  color: var(--lg-foreground);
+}
+
+.aura-evaluation-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.aura-evaluation-segmented.lg-segmented {
+  --lg-tab-width: 44px;
+  max-width: 100%;
+}
+
+@media (max-width: 419px) {
+  .aura-evaluation-segmented.lg-segmented {
+    --lg-tab-width: 38px;
+  }
+}
+
+.aura-evaluation-number.lg-input {
+  width: 128px;
+  max-width: 100%;
+}
+
+.aura-evaluation-error {
+  border-radius: 14px;
+  border: 1px solid rgb(220 38 38 / 24%);
+  background: rgb(220 38 38 / 9%);
+  padding: 12px 14px;
+  font-size: 0.875rem;
+  color: #991b1b;
+}
+
+/* ==========================================================================
+   Notification Bell & Inbox Glass Polish
+   ========================================================================== */
+
+.aura-menu-unread-count {
+  font-weight: 600;
+  color: var(--lg-fill);
+}
+
+.aura-menu-error {
+  color: #b91c1c;
+}
+
+.aura-menu-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--lg-muted);
+}
+
+.aura-notification-dot {
+  margin-top: 6px;
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: rgb(100 116 139 / 34%);
+}
+
+.aura-notification-dot-unread {
+  background: var(--lg-fill);
+}
+
+.aura-notification-title {
+  color: var(--lg-foreground);
+}
+
+.aura-notification-body,
+.aura-notification-meta {
+  color: var(--lg-muted);
+}
+
+.student-glass-workspace .aura-inbox-card {
+  border: 1px solid rgb(255 255 255 / 58%);
+  background: rgb(248 252 255 / 80%);
+  color: var(--lg-foreground);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 72%),
+    0 12px 32px -14px rgb(7 38 82 / 22%);
+}
+
+.aura-inbox-switch-row {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 6px;
+}
+
+.aura-inbox-switch-label {
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--lg-foreground);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.aura-inbox-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 32px 4px;
+  font-size: 0.875rem;
+  color: var(--lg-muted);
+}
+
+.aura-inbox-refreshing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 0.75rem;
+  color: var(--lg-muted);
+}
+
+.aura-inbox-error {
+  border-radius: 16px;
+  border: 1px solid rgb(220 38 38 / 22%);
+  background: rgb(220 38 38 / 8%);
+  padding: 14px 16px;
+  font-size: 0.875rem;
+  color: #991b1b;
+}
+
+.aura-inbox-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.aura-inbox-row {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: 12px;
+  border: 0;
+  border-radius: 16px;
+  padding: 12px 14px;
+  text-align: left;
+  background: transparent;
+  color: var(--lg-foreground);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 140ms ease;
+}
+
+.aura-inbox-row[data-unread] {
+  background: rgb(10 102 214 / 6%);
+}
+
+.aura-inbox-row:active {
+  background: var(--lg-within-active);
+}
+
+.aura-inbox-row:focus-visible {
+  outline: 2px solid var(--lg-ring);
+  outline-offset: 2px;
+}
+
+.aura-inbox-footer {
+  border-top: 1px solid var(--lg-separator);
+  color: var(--lg-muted);
+}
+
+/* ==========================================================================
+   Pointer Capability & Mobile Touch Rules
+   ========================================================================== */
+
+@media (hover: hover) and (pointer: fine) {
+  .aura-glass-primary-link:hover {
+    background: color-mix(in srgb, var(--lg-fill) 88%, #fff);
+  }
+  .aura-settings-row:hover:not(:disabled) {
+    background: var(--lg-hover);
+  }
+  .aura-inbox-row:hover {
+    background: var(--lg-hover);
+  }
+  .aura-inbox-row[data-unread]:hover {
+    background: rgb(10 102 214 / 11%);
+  }
+}
+
+@media (pointer: coarse) {
+  .aura-glass-overlay-modal .lg-sheet-close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .aura-overlay-back.aura-glass-button,
+  .aura-overlay-back .aura-button-visual {
+    min-height: 44px;
+  }
+  .aura-overlay-input.lg-input input,
+  .aura-overlay-textarea {
+    font-size: 16px;
+  }
+}
+
+/* ==========================================================================
+   Dark Mode (Apple HIG contrast & material legibility)
+   ========================================================================== */
+
+@media (prefers-color-scheme: dark) {
+  body:has(.student-workspace) .aura-overlay-error,
+  body:has(.student-workspace) .aura-menu-error {
+    color: #fca5a5;
+  }
+  body:has(.student-workspace) .aura-overlay-success {
+    color: #6ee7b7;
+  }
+  body:has(.student-workspace) .aura-menu-unread-count {
+    color: #7cc4fa;
+  }
+  body:has(.student-workspace) .aura-overlay-details {
+    background: rgb(255 255 255 / 6%);
+  }
+  body:has(.student-workspace) .aura-settings-group,
+  body:has(.student-workspace) .aura-settings-switch-card,
+  body:has(.student-workspace) .aura-evaluation-question {
+    background: rgb(255 255 255 / 6%);
+  }
+  body:has(.student-workspace) .aura-settings-icon-emerald {
+    background: rgb(52 211 153 / 16%);
+    color: #6ee7b7;
+  }
+  body:has(.student-workspace) .aura-settings-icon-sky {
+    background: rgb(56 189 248 / 16%);
+    color: #7dd3fc;
+  }
+  body:has(.student-workspace) .aura-settings-icon-violet {
+    background: rgb(167 139 250 / 18%);
+    color: #c4b5fd;
+  }
+  body:has(.student-workspace) .aura-settings-install-guide {
+    color: var(--lg-foreground);
+  }
+  body:has(.student-workspace) .aura-settings-install-guide .text-muted-foreground {
+    color: var(--lg-muted);
+  }
+  body:has(.student-workspace) .aura-settings-install-guide .bg-muted {
+    background: rgb(255 255 255 / 10%);
+    color: var(--lg-foreground);
+  }
+  body:has(.student-workspace) .aura-settings-install-guide .text-emerald-700 {
+    color: #6ee7b7;
+  }
+  body:has(.student-workspace) .aura-evaluation-privacy {
+    border-color: rgb(124 196 250 / 28%);
+    background: rgb(56 152 255 / 14%);
+    color: #e0f2fe;
+  }
+  body:has(.student-workspace) .aura-evaluation-error,
+  body:has(.student-workspace) .aura-inbox-error {
+    border-color: rgb(248 113 113 / 30%);
+    background: rgb(239 68 68 / 14%);
+    color: #fecaca;
+  }
+  body:has(.student-workspace) .aura-notification-dot {
+    background: rgb(188 209 230 / 32%);
+  }
+  body:has(.student-workspace) .aura-notification-dot-unread {
+    background: #7cc4fa;
+  }
+  .student-glass-workspace .aura-inbox-card {
+    border-color: rgb(255 255 255 / 14%);
+    background: rgb(18 32 50 / 80%);
+    color: #eef4fb;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 12%),
+      0 14px 36px -14px rgb(0 6 16 / 58%);
+  }
+  .student-glass-workspace .aura-inbox-row[data-unread] {
+    background: rgb(124 196 250 / 10%);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .student-glass-workspace .aura-inbox-row[data-unread]:hover {
+      background: rgb(124 196 250 / 16%);
+    }
+  }
+}
+
+/* ==========================================================================
+   Reduced Motion, Reduced Transparency, High Contrast & Forced Colors
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .aura-glass-primary-link,
+  .aura-overlay-textarea,
+  .aura-settings-row,
+  .aura-inbox-row {
+    transition: none;
+  }
+  .aura-glass-primary-link:active {
+    transform: none;
+  }
+  .aura-glass-overlay-modal .lg-modal-card,
+  .aura-glass-overlay-dialog .lg-dialog-card {
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .aura-glass-overlay-modal .lg-modal-card.lg-glass,
+  .aura-glass-overlay-dialog .lg-dialog-card.lg-glass {
+    --lg-surface: #f8fbfe !important;
+    --lg-glass: #f8fbfe !important;
+    --lg-filter: none !important;
+    --lg-rim: none !important;
+    background: #f8fbfe;
+    border: 1px solid #475569;
+    box-shadow: 0 12px 28px -8px rgb(15 23 42 / 24%);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .aura-settings-group,
+  .aura-settings-switch-card,
+  .aura-evaluation-question,
+  .aura-overlay-details,
+  .aura-overlay-textarea,
+  .student-glass-workspace .aura-inbox-card {
+    background: #ffffff;
+    border: 1px solid #64748b;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .aura-evaluation-privacy {
+    background: #eff6ff;
+    border-color: #1d4ed8;
+    color: #0c2340;
+  }
+}
+
+@media (prefers-color-scheme: dark) and (prefers-reduced-transparency: reduce),
+  (prefers-color-scheme: dark) and (prefers-contrast: more) {
+  body:has(.student-workspace) .aura-glass-overlay-modal .lg-modal-card.lg-glass,
+  body:has(.student-workspace) .aura-glass-overlay-dialog .lg-dialog-card.lg-glass {
+    --lg-surface: #132234 !important;
+    --lg-glass: #132234 !important;
+    --lg-filter: none !important;
+    --lg-rim: none !important;
+    background: #132234;
+    border: 1px solid #8eb4d6;
+    box-shadow: 0 12px 28px -8px rgb(0 0 0 / 50%);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  body:has(.student-workspace) .aura-settings-group,
+  body:has(.student-workspace) .aura-settings-switch-card,
+  body:has(.student-workspace) .aura-evaluation-question,
+  body:has(.student-workspace) .aura-overlay-details,
+  body:has(.student-workspace) .aura-overlay-textarea,
+  .student-glass-workspace .aura-inbox-card {
+    background: #0f1c2d;
+    border: 1px solid #8eb4d6;
+    color: #ffffff;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  body:has(.student-workspace) .aura-evaluation-privacy {
+    background: #102a46;
+    border-color: #7cc4fa;
+    color: #ffffff;
+  }
+}
+
+@media (forced-colors: active) {
+  .aura-glass-overlay-modal .lg-modal-card.lg-glass,
+  .aura-glass-overlay-dialog .lg-dialog-card.lg-glass,
+  .aura-settings-group,
+  .aura-settings-switch-card,
+  .aura-evaluation-question,
+  .aura-evaluation-privacy,
+  .aura-evaluation-error,
+  .aura-overlay-details,
+  .aura-overlay-textarea,
+  .student-glass-workspace .aura-inbox-card,
+  .aura-inbox-error {
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid ButtonText;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .aura-glass-primary-link {
+    background: Highlight;
+    color: HighlightText;
+    border: 1px solid ButtonText;
+    box-shadow: none;
+  }
+  .aura-settings-row,
+  .aura-inbox-row {
+    color: CanvasText;
+  }
+  .aura-settings-row:disabled {
+    color: GrayText;
+  }
+  .aura-notification-dot-unread {
+    background: Highlight;
+  }
+}
