@@ -1,9 +1,11 @@
-import { usePortalI18n } from "@/i18n/PortalI18n";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useRecordReveal } from "@/hooks/use-record-reveal";
-import { ChevronDown, Database, LoaderCircle, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { GlassButton } from "@/components/ui/portal-glass";
+import { useRecordReveal } from "@/hooks/use-record-reveal";
+import { usePortalI18n } from "@/i18n/PortalI18n";
+import { ChevronDown, Database, LoaderCircle, type LucideIcon } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useStudentGlass } from "./StudentPortalShared";
 
 export function ExpandableDataSection({
   title,
@@ -12,6 +14,8 @@ export function ExpandableDataSection({
   initialCount = 5,
   pageSize = 5,
   emptyLabel = "No records yet",
+  emptyContent,
+  controls,
   renderContent,
   className = "",
   defaultOpen = false,
@@ -23,18 +27,23 @@ export function ExpandableDataSection({
   initialCount?: number;
   pageSize?: number;
   emptyLabel?: string;
+  emptyContent?: ReactNode;
+  controls?: ReactNode;
   renderContent: (visibleCount: number) => ReactNode;
   className?: string;
   defaultOpen?: boolean;
   icon?: LucideIcon;
 }) {
   const { tr } = usePortalI18n();
+  const glass = useStudentGlass();
 
   const [open, setOpen] = useState(defaultOpen);
   const [visibleCount, setVisibleCount] = useState(initialCount);
   const shown = Math.min(visibleCount, total);
   const records = useRef<HTMLDivElement>(null);
   const reveal = useRecordReveal(records);
+
+  useEffect(() => setVisibleCount(initialCount), [initialCount, total]);
 
   return (
     <Collapsible
@@ -62,7 +71,7 @@ export function ExpandableDataSection({
               <span className="mt-1 block text-xs text-slate-400">{description}</span>
             )}
           </span>
-          <span className="rounded-full bg-white/80 px-2.5 py-1 text-[10px] font-semibold text-slate-500">
+          <span className="rounded-full bg-white/80 px-2.5 py-1 text-[10px] font-semibold tabular-nums text-slate-500">
             {total}
           </span>
           <ChevronDown
@@ -73,28 +82,47 @@ export function ExpandableDataSection({
       <CollapsibleContent>
         {open && (
           <div ref={records} className="border-t border-slate-100 px-5 pb-5 sm:px-6 sm:pb-6">
+            {controls && <div className="pt-4">{controls}</div>}
             {total ? (
               <>
-                <div className="pt-2">{renderContent(shown)}</div>
+                <div className={controls ? "pt-3" : "pt-2"}>{renderContent(shown)}</div>
                 {shown < total && (
                   <div className="border-t border-slate-100 pt-4 text-center">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={(event) => {
-                        if (event.detail > 0) reveal("appended");
-                        setVisibleCount((count) => Math.min(count + pageSize, total));
-                      }}
-                      className="rounded-full bg-white/70"
-                    >
-                      <LoaderCircle className="mr-2 h-4 w-4" />{" "}
-                      {tr("Show {count} more", { count: total - shown })}
-                    </Button>
+                    {glass ? (
+                      <GlassButton
+                        type="button"
+                        variant="glass"
+                        size="md"
+                        icon={<LoaderCircle className="h-4 w-4" aria-hidden="true" />}
+                        onClick={(event) => {
+                          if (event.detail > 0) reveal("appended");
+                          setVisibleCount((count) => Math.min(count + pageSize, total));
+                        }}
+                        className="portal-show-more-button"
+                      >
+                        {tr("Show {count} more", { count: total - shown })}
+                      </GlassButton>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={(event) => {
+                          if (event.detail > 0) reveal("appended");
+                          setVisibleCount((count) => Math.min(count + pageSize, total));
+                        }}
+                        className="rounded-full bg-white/70"
+                      >
+                        <LoaderCircle className="mr-2 h-4 w-4" />{" "}
+                        {tr("Show {count} more", { count: total - shown })}
+                      </Button>
+                    )}
                   </div>
                 )}
               </>
             ) : (
-              <p className="py-8 text-center text-sm text-slate-400">{tr(emptyLabel)}</p>
+              (emptyContent ?? (
+                <p className="py-8 text-center text-sm text-slate-400">{tr(emptyLabel)}</p>
+              ))
             )}
           </div>
         )}
@@ -127,6 +155,7 @@ export function PaginatedDataSection({
   icon?: LucideIcon;
 }) {
   const { tr } = usePortalI18n();
+  const glass = useStudentGlass();
 
   const [visibleCount, setVisibleCount] = useState(initialCount);
   const shown = Math.min(visibleCount, total);
@@ -145,7 +174,7 @@ export function PaginatedDataSection({
           <span className="block text-sm font-semibold text-slate-800">{title}</span>
           {description && <span className="mt-1 block text-xs text-slate-400">{description}</span>}
         </span>
-        <span className="rounded-full bg-white/80 px-2.5 py-1 text-[10px] font-semibold text-slate-500">
+        <span className="rounded-full bg-white/80 px-2.5 py-1 text-[10px] font-semibold tabular-nums text-slate-500">
           {total}
         </span>
       </div>
@@ -156,18 +185,34 @@ export function PaginatedDataSection({
             <div className={controls ? "pt-4" : "pt-2"}>{renderContent(shown)}</div>
             {shown < total && (
               <div className="border-t border-slate-100 pt-4 text-center">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={(event) => {
-                    if (event.detail > 0) reveal("appended");
-                    setVisibleCount((count) => Math.min(count + pageSize, total));
-                  }}
-                  className="rounded-full bg-white/70"
-                >
-                  <LoaderCircle className="mr-2 h-4 w-4" />{" "}
-                  {tr("Show {count} more", { count: total - shown })}
-                </Button>
+                {glass ? (
+                  <GlassButton
+                    type="button"
+                    variant="glass"
+                    size="md"
+                    icon={<LoaderCircle className="h-4 w-4" aria-hidden="true" />}
+                    onClick={(event) => {
+                      if (event.detail > 0) reveal("appended");
+                      setVisibleCount((count) => Math.min(count + pageSize, total));
+                    }}
+                    className="portal-show-more-button"
+                  >
+                    {tr("Show {count} more", { count: total - shown })}
+                  </GlassButton>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={(event) => {
+                      if (event.detail > 0) reveal("appended");
+                      setVisibleCount((count) => Math.min(count + pageSize, total));
+                    }}
+                    className="rounded-full bg-white/70"
+                  >
+                    <LoaderCircle className="mr-2 h-4 w-4" />{" "}
+                    {tr("Show {count} more", { count: total - shown })}
+                  </Button>
+                )}
               </div>
             )}
           </>

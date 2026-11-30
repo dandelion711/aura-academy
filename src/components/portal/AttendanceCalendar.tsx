@@ -1,10 +1,12 @@
-import { calendarMonthDays } from "@/lib/date-time";
+import { Button } from "@/components/ui/button";
+import { GlassButton } from "@/components/ui/portal-glass";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { localDateKey } from "@/lib/course-platform/portal-adapter";
-import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { calendarMonthDays } from "@/lib/date-time";
 import type { AttendanceStatus } from "@/lib/portal-data";
-import { GlassButton } from "@/components/ui/portal-glass";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useMemo, useState } from "react";
+import { useStudentGlass } from "./StudentPortalShared";
 
 export type CalendarAttendanceStatus =
   | AttendanceStatus
@@ -96,6 +98,7 @@ export function AttendanceCalendar({
   selectedDate?: string | null;
 }) {
   const { tr, intlLocale } = usePortalI18n();
+  const glass = useStudentGlass();
 
   const now = new Date();
   const currentMonthKey = dateKey(now).slice(0, 7);
@@ -129,6 +132,14 @@ export function AttendanceCalendar({
         : mode === "homework"
           ? (["complete", "incomplete", "neutral", "scheduled"] as CalendarAttendanceStatus[])
           : (["complete", "incomplete", "scheduled"] as CalendarAttendanceStatus[]);
+  const goPrevMonth = () => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1));
+  const goNextMonth = () => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1));
+  const goToday = () => {
+    const today = new Date();
+    setMonth(new Date(today.getFullYear(), today.getMonth(), 1));
+    const todayKey = dateKey(today);
+    if (entriesByDate.has(todayKey)) onDateSelect?.(todayKey);
+  };
 
   return (
     <div className="portal-calendar">
@@ -137,32 +148,65 @@ export function AttendanceCalendar({
           {month.toLocaleDateString(intlLocale, { month: "long", year: "numeric" })}
         </p>
         <div className="flex shrink-0 items-center gap-1.5">
-          <GlassButton
-            type="button"
-            icon={<ChevronLeft className="h-4 w-4" />}
-            aria-label={tr("Previous month")}
-            onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
-            className="aura-glass-icon aura-calendar-nav"
-          />
-          <GlassButton
-            type="button"
-            className="aura-calendar-today"
-            onClick={() => {
-              const today = new Date();
-              setMonth(new Date(today.getFullYear(), today.getMonth(), 1));
-              const todayKey = dateKey(today);
-              if (entriesByDate.has(todayKey)) onDateSelect?.(todayKey);
-            }}
-          >
-            {tr("Today")}
-          </GlassButton>
-          <GlassButton
-            type="button"
-            icon={<ChevronRight className="h-4 w-4" />}
-            aria-label={tr("Next month")}
-            onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
-            className="aura-glass-icon aura-calendar-nav"
-          />
+          {glass ? (
+            <>
+              <GlassButton
+                type="button"
+                size="sm"
+                icon={<ChevronLeft className="h-4 w-4" aria-hidden="true" />}
+                aria-label={tr("Previous month")}
+                onClick={goPrevMonth}
+                className="aura-glass-icon aura-calendar-nav"
+              />
+              <GlassButton
+                type="button"
+                size="sm"
+                className="aura-calendar-today"
+                onClick={goToday}
+              >
+                {tr("Today")}
+              </GlassButton>
+              <GlassButton
+                type="button"
+                size="sm"
+                icon={<ChevronRight className="h-4 w-4" aria-hidden="true" />}
+                aria-label={tr("Next month")}
+                onClick={goNextMonth}
+                className="aura-glass-icon aura-calendar-nav"
+              />
+            </>
+          ) : (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label={tr("Previous month")}
+                onClick={goPrevMonth}
+                className="aura-plain-button aura-glass-icon aura-calendar-nav"
+              >
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="aura-plain-button aura-calendar-today"
+                onClick={goToday}
+              >
+                {tr("Today")}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label={tr("Next month")}
+                onClick={goNextMonth}
+                className="aura-plain-button aura-glass-icon aura-calendar-nav"
+              >
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </>
+          )}
         </div>
       </div>
       <div className="-mx-2 grid grid-cols-7 gap-x-1 gap-y-2 text-center">

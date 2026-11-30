@@ -1,14 +1,17 @@
-import { useState } from "react";
-import { ArrowLeft, BookOpenCheck } from "lucide-react";
+import { GlassButton, GlassSegmentedControl, GlassSheet } from "@/components/ui/portal-glass";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { localDateKey } from "@/lib/course-platform/portal-adapter";
 import type { HomeworkRecord } from "@/lib/portal-workflows";
-import { ExpandableDataSection } from "./ExpandableDataSection";
+import { ArrowLeft, BookOpenCheck } from "lucide-react";
+import { useState } from "react";
 import { AttendanceCalendar } from "./AttendanceCalendar";
-import { StatusMixChart, type StatusMixItem } from "./StatusMixChart";
-import { statusMeta, formatLessonDate } from "./homework-shared";
+import { ExpandableDataSection } from "./ExpandableDataSection";
+import { formatLessonDate, statusMeta } from "./homework-shared";
 import { Panel } from "./HomeworkPanel";
-import { Header } from "./StudentPortalShared";
+import { StatusMixChart, type StatusMixItem } from "./StatusMixChart";
+import { Header, useCompactViewport, useStudentGlass } from "./StudentPortalShared";
+
+type HomeworkFilter = "all" | "attention" | "completed";
 
 export function StudentHomeworkHistory({
   records,
@@ -18,8 +21,11 @@ export function StudentHomeworkHistory({
   summaryRecords: HomeworkRecord[];
 }) {
   const { tr, intlLocale, count } = usePortalI18n();
+  const glass = useStudentGlass();
+  const compact = useCompactViewport();
 
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [filter, setFilter] = useState<HomeworkFilter>("all");
   const visible = [...records].sort(
     (a, b) => new Date(b.startsAt).getTime() - new Date(a.startsAt).getTime(),
   );
@@ -39,6 +45,71 @@ export function StudentHomeworkHistory({
         .filter((record) => localDateKey(record.startsAt) === selectedDate)
         .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
     : [];
+  const selectedDateTitle = selectedDate
+    ? new Date(`${selectedDate}T12:00:00`).toLocaleDateString(intlLocale, {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+      })
+    : "";
+  const useMobileSheet = glass && compact;
+  const filteredVisible =
+    !glass || filter === "all"
+      ? visible
+      : visible.filter((record) => {
+          if (Date.parse(record.startsAt) > now) return false;
+          if (filter === "attention") {
+            return record.status === "incomplete" || record.status === "poor";
+          }
+          return record.status === "completed";
+        });
+  const emptyLabel =
+    glass && visible.length > 0
+      ? filter === "attention"
+        ? "No homework needs attention"
+        : filter === "completed"
+          ? "No completed homework yet"
+          : "No records yet"
+      : "No records yet";
+
+  const renderSelectedDayList = () => (
+    <div className="mt-5 divide-y divide-slate-100">
+      {selectedRecords.map((record) => {
+        const meta =
+          Date.parse(record.startsAt) > Date.now()
+            ? {
+                label: tr("Scheduled"),
+                icon: BookOpenCheck,
+                style: "bg-sky-50 text-sky-700",
+              }
+            : statusMeta[record.status];
+        return (
+          <div
+            key={record.id}
+            className="flex items-start justify-between gap-4 py-4 first:pt-1 last:pb-0"
+          >
+            <div>
+              <p className="text-sm font-semibold text-slate-800">{record.subjectName}</p>
+              <p className="mt-1 text-xs text-slate-400">
+                {new Date(record.startsAt).toLocaleTimeString(intlLocale, {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+                <span aria-hidden="true"> · </span>
+                {record.className}
+              </p>
+            </div>
+            <span
+              className={`shrink-0 rounded-full px-3 py-1 text-[10px] font-semibold ${meta.style}`}
+            >
+              {tr(meta.label)}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+
   return (
     <>
       <Header
@@ -72,66 +143,38 @@ export function StudentHomeworkHistory({
           />
         </Panel>
         <Panel>
-          {selectedDate ? (
+          {selectedDate && !useMobileSheet ? (
             <>
               <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setSelectedDate(null)}
-                  aria-label={tr("Back to homework summary")}
-                  title={tr("Back to homework summary")}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/70 text-slate-600 transition hover:bg-white hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
-                >
-                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                </button>
+                {glass ? (
+                  <GlassButton
+                    type="button"
+                    size="sm"
+                    icon={<ArrowLeft className="h-4 w-4" aria-hidden="true" />}
+                    onClick={() => setSelectedDate(null)}
+                    aria-label={tr("Back to homework summary")}
+                    title={tr("Back to homework summary")}
+                    className="aura-glass-icon portal-day-back"
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDate(null)}
+                    aria-label={tr("Back to homework summary")}
+                    title={tr("Back to homework summary")}
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/70 text-slate-600 transition hover:bg-white hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
+                  >
+                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
                 <div>
-                  <p className="font-serif text-xl text-slate-900">
-                    {new Date(`${selectedDate}T12:00:00`).toLocaleDateString(intlLocale, {
-                      weekday: "long",
-                      day: "numeric",
-                      month: "long",
-                    })}
-                  </p>
+                  <p className="font-serif text-xl text-slate-900">{selectedDateTitle}</p>
                   <p className="mt-0.5 text-xs text-slate-400">
                     {count("subjects", selectedRecords.length)}
                   </p>
                 </div>
               </div>
-              <div className="mt-5 divide-y divide-slate-100">
-                {selectedRecords.map((record) => {
-                  const meta =
-                    Date.parse(record.startsAt) > Date.now()
-                      ? {
-                          label: tr("Scheduled"),
-                          icon: BookOpenCheck,
-                          style: "bg-sky-50 text-sky-700",
-                        }
-                      : statusMeta[record.status];
-                  return (
-                    <div
-                      key={record.id}
-                      className="flex items-start justify-between gap-4 py-4 first:pt-1 last:pb-0"
-                    >
-                      <div>
-                        <p className="text-sm font-semibold text-slate-800">{record.subjectName}</p>
-                        <p className="mt-1 text-xs text-slate-400">
-                          {new Date(record.startsAt).toLocaleTimeString(intlLocale, {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                          <span aria-hidden="true"> · </span>
-                          {record.className}
-                        </p>
-                      </div>
-                      <span
-                        className={`shrink-0 rounded-full px-3 py-1 text-[10px] font-semibold ${meta.style}`}
-                      >
-                        {tr(meta.label)}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
+              {renderSelectedDayList()}
             </>
           ) : (
             <>
@@ -148,15 +191,50 @@ export function StudentHomeworkHistory({
           )}
         </Panel>
       </div>
+      {useMobileSheet && (
+        <GlassSheet
+          open={Boolean(selectedDate)}
+          onOpenChange={(open) => {
+            if (!open) setSelectedDate(null);
+          }}
+          handle
+          closeButton
+          dismissible
+          title={selectedDateTitle}
+          className="portal-day-sheet"
+        >
+          <p className="text-xs text-slate-500">{count("subjects", selectedRecords.length)}</p>
+          {renderSelectedDayList()}
+        </GlassSheet>
+      )}
       <ExpandableDataSection
         title={tr("Recent lessons")}
         icon={BookOpenCheck}
         defaultOpen
-        total={visible.length}
+        total={filteredVisible.length}
         initialCount={5}
+        emptyLabel={emptyLabel}
+        controls={
+          glass && visible.length > 0 ? (
+            <div className="portal-filter-bar">
+              <GlassSegmentedControl
+                size="sm"
+                aria-label={tr("Filter homework")}
+                value={filter}
+                onValueChange={(value) => setFilter(value as HomeworkFilter)}
+                items={[
+                  { value: "all", label: tr("All") },
+                  { value: "attention", label: tr("Needs attention") },
+                  { value: "completed", label: tr("Completed") },
+                ]}
+                className="portal-segmented-filter"
+              />
+            </div>
+          ) : undefined
+        }
         renderContent={(visibleCount) => (
           <div>
-            {visible.slice(0, visibleCount).map((record) => {
+            {filteredVisible.slice(0, visibleCount).map((record) => {
               const meta =
                 Date.parse(record.startsAt) > Date.now()
                   ? { label: tr("Scheduled"), icon: BookOpenCheck, style: "bg-sky-50 text-sky-700" }

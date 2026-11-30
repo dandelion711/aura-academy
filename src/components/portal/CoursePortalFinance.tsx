@@ -1,3 +1,4 @@
+import { GlassSheet } from "@/components/ui/portal-glass";
 import { GlassClassSelect } from "@/components/ui/portal-glass-select";
 import {
   tuitionCoverageRecords,
@@ -16,6 +17,7 @@ import { formatCourseMoney as money, localDateKey } from "@/lib/course-platform/
 import { AttendanceCalendar } from "./AttendanceCalendar";
 import { ExpandableDataSection } from "./ExpandableDataSection";
 import { studentTuitionPrices } from "@/lib/course-platform/student-pricing";
+import { useCompactViewport, useStudentGlass } from "./StudentPortalShared";
 import { TuitionPrice } from "./TuitionPrice";
 
 const card = "portal-card rounded-[26px] p-5 sm:p-6";
@@ -80,11 +82,52 @@ function TuitionCoverageCalendar({
   displayZone: string;
 }) {
   const { tr, intlLocale } = usePortalI18n();
+  const glass = useStudentGlass();
+  const compact = useCompactViewport();
+  const useMobileSheet = glass && compact;
 
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const selectedRecords = selectedDate
     ? records.filter((record) => localDateKey(record.date) === selectedDate)
     : [];
+  const selectedDateTitle = selectedDate ? date(intlLocale, selectedDate) : "";
+
+  const renderSelectedDayRecords = () => (
+    <div className="mt-2 divide-y divide-slate-100">
+      {selectedRecords.map((record) => (
+        <div key={record.key} className="py-3 first:pt-1 last:pb-0">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-sm font-medium text-slate-800">{record.subject}</p>
+              <p className="mt-1 text-xs capitalize text-slate-400">
+                {record.startsAt
+                  ? tr("{value0} · {value1} tuition", {
+                      value0: time(intlLocale, record.startsAt, displayZone),
+                      value1: tr(record.basis),
+                    })
+                  : tr("{value0} tuition", { value0: tr(record.basis) })}
+              </p>
+            </div>
+            <span
+              className={`rounded-full px-2.5 py-1 text-[10px] font-semibold capitalize ${
+                record.status === "covered"
+                  ? "bg-emerald-100 text-emerald-700"
+                  : record.status === "partial"
+                    ? "bg-amber-100 text-amber-700"
+                    : "bg-slate-100 text-slate-600"
+              }`}
+            >
+              {tr(record.status)}
+            </span>
+          </div>
+          <p className="mt-3 text-xs tabular-nums text-slate-500">
+            {money(record.coverage.paid, account.currency, intlLocale)} {tr("of")}{" "}
+            {money(record.coverage.amount, account.currency, intlLocale)} {tr("covered")}
+          </p>
+        </div>
+      ))}
+    </div>
+  );
 
   return (
     <section className={card}>
@@ -108,65 +151,48 @@ function TuitionCoverageCalendar({
             }))}
             onDateSelect={setSelectedDate}
           />
-          <div className="rounded-2xl bg-white/60 p-4">
-            {selectedRecords.length ? (
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  {date(intlLocale, selectedDate!)}
-                </p>
-                <div className="mt-2 divide-y divide-slate-100">
-                  {selectedRecords.map((record) => (
-                    <div key={record.key} className="py-3 first:pt-1 last:pb-0">
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p className="text-sm font-medium text-slate-800">{record.subject}</p>
-                          <p className="mt-1 text-xs capitalize text-slate-400">
-                            {record.startsAt
-                              ? tr("{value0} · {value1} tuition", {
-                                  value0: time(intlLocale, record.startsAt, displayZone),
-                                  value1: tr(record.basis),
-                                })
-                              : tr("{value0} tuition", { value0: tr(record.basis) })}
-                          </p>
-                        </div>
-                        <span
-                          className={`rounded-full px-2.5 py-1 text-[10px] font-semibold capitalize ${
-                            record.status === "covered"
-                              ? "bg-emerald-100 text-emerald-700"
-                              : record.status === "partial"
-                                ? "bg-amber-100 text-amber-700"
-                                : "bg-slate-100 text-slate-600"
-                          }`}
-                        >
-                          {tr(record.status)}
-                        </span>
-                      </div>
-                      <p className="mt-3 text-xs text-slate-500">
-                        {money(record.coverage.paid, account.currency, intlLocale)} {tr("of")}{" "}
-                        {money(record.coverage.amount, account.currency, intlLocale)}{" "}
-                        {tr("covered")}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div className="flex min-h-40 items-center justify-center text-center">
+          {!useMobileSheet && (
+            <div className="rounded-2xl bg-white/60 p-4">
+              {selectedRecords.length ? (
                 <div>
-                  <CalendarDays className="mx-auto h-6 w-6 text-slate-300" />
-                  <p className="mt-3 text-sm font-medium text-slate-600">
-                    {tr("Choose a lesson date")}
+                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    {selectedDateTitle}
                   </p>
-                  <p className="mt-1 text-xs text-slate-400">
-                    {tr("Its tuition status will appear here.")}
-                  </p>
+                  {renderSelectedDayRecords()}
                 </div>
-              </div>
-            )}
-          </div>
+              ) : (
+                <div className="flex min-h-40 items-center justify-center text-center">
+                  <div>
+                    <CalendarDays className="mx-auto h-6 w-6 text-slate-300" />
+                    <p className="mt-3 text-sm font-medium text-slate-600">
+                      {tr("Choose a lesson date")}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-400">
+                      {tr("Its tuition status will appear here.")}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       ) : (
         <p className="py-6 text-center text-sm text-slate-400">{tr("No lessons billed yet.")}</p>
+      )}
+      {useMobileSheet && (
+        <GlassSheet
+          open={Boolean(selectedDate && selectedRecords.length)}
+          onOpenChange={(open) => {
+            if (!open) setSelectedDate(null);
+          }}
+          handle
+          closeButton
+          dismissible
+          title={selectedDateTitle}
+          className="portal-day-sheet"
+        >
+          {renderSelectedDayRecords()}
+        </GlassSheet>
       )}
     </section>
   );
@@ -213,7 +239,6 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
           <GlassClassSelect
             label={tr("Class")}
             placeholder={tr("No class accounts")}
-            className="mt-2"
             value={courseId ?? ""}
             onValueChange={setSelected}
             options={state.courses.map((course) => ({ value: course.id, label: course.name }))}
