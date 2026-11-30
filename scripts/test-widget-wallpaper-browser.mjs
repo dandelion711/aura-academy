@@ -657,8 +657,14 @@ try {
       ["Announcements", '#portal-content [data-widget-open="Announcements"]'],
       ["Billing", '#portal-content [data-widget-open="Billing"]'],
     ]) {
-      await page.$eval(selector, (node) => node.scrollIntoView({ block: "center" }));
-      await page.click(selector);
+      await page.$eval(selector, (node) =>
+        node.scrollIntoView({ block: "center", behavior: "instant" }),
+      );
+      const box = await page.$eval(selector, (el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: Math.min(r.top + 36, r.bottom - 12) };
+      });
+      await page.mouse.click(box.x, box.y);
       await settled(page);
       const expected = await scene(page);
       const expectedSearch = new URL(page.url()).search;
@@ -766,9 +772,13 @@ try {
         };
       });
       await page.$eval(`#portal-content ${selector}`, (node) =>
-        node.scrollIntoView({ block: "center" }),
+        node.scrollIntoView({ block: "center", behavior: "instant" }),
       );
-      await page.click(`#portal-content ${selector}`);
+      const box = await page.$eval(`#portal-content ${selector}`, (el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: Math.min(r.top + 36, r.bottom - 12) };
+      });
+      await page.mouse.click(box.x, box.y);
       await page.waitForFunction(
         () =>
           Boolean(document.querySelector(".portal-app-frame .portal-widget-wallpaper")) &&

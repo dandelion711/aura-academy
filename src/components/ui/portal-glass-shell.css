@@ -494,6 +494,10 @@
 }
 
 @media (max-width: 1023px) {
+  html:has(.student-glass-workspace) {
+    scroll-padding-bottom: calc(6.5rem + var(--safe-bottom, 0px));
+  }
+
   .learning-workspace.student-glass-workspace .portal-main {
     padding-bottom: calc(6.25rem + var(--safe-bottom));
   }

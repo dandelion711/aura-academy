@@ -85,7 +85,9 @@ async function prepare(width, mode = "glass", notices = { mode: "normal" }) {
 }
 
 async function closed(page) {
-  await page.locator(".lg-menu-card").waitFor({ state: "detached" });
+  await page
+    .locator('.aura-action-menu .lg-menu-card:not([data-phase="ahead"])')
+    .waitFor({ state: "detached" });
 }
 
 async function triggerHandoff(menu) {
