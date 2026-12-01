@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { ChevronLeft, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthProvider";
@@ -8,21 +8,30 @@ import { localDateString } from "@/lib/profile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { GlassButton, GlassInput } from "@/components/ui/portal-glass";
+import { GlassInput } from "@/components/ui/portal-glass";
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export function ProfileSettingsContent({
   onBack,
   glassModal,
+  formId = "profile-settings-form",
+  onSavingChange,
 }: {
   onBack: () => void;
   glassModal?: boolean;
+  formId?: string;
+  onSavingChange?: (saving: boolean) => void;
 }) {
   const { user, demoMode, updateProfile } = useAuth();
   const appearance = usePortalAppearance();
   const studentGlass = glassModal ?? (user?.role === "student" && appearance === "glass");
   const { tr } = usePortalI18n();
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    onSavingChange?.(saving);
+    return () => onSavingChange?.(false);
+  }, [onSavingChange, saving]);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -44,21 +53,11 @@ export function ProfileSettingsContent({
 
   if (studentGlass) {
     return (
-      <div className="space-y-4">
-        <GlassButton
-          type="button"
-          size="sm"
-          className="aura-overlay-back"
-          icon={<ChevronLeft className="h-4 w-4" aria-hidden="true" />}
-          onClick={onBack}
-          disabled={saving}
-        >
-          {tr("Settings")}
-        </GlassButton>
+      <div className="flex flex-col gap-4">
         <p className="aura-overlay-description">{tr("Update your name and birth date.")}</p>
-        <form onSubmit={submit} className="grid gap-4">
+        <form id={formId} onSubmit={submit} className="grid gap-4">
           <fieldset disabled={saving || demoMode} className="min-w-0 space-y-4">
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <Label htmlFor="profile-name" className="aura-overlay-label">
                 {tr("Full name")}
               </Label>
@@ -74,7 +73,7 @@ export function ProfileSettingsContent({
                 className="aura-overlay-input"
               />
             </div>
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <Label htmlFor="profile-birth-date" className="aura-overlay-label">
                 {tr("Birth date")}
               </Label>
@@ -96,17 +95,7 @@ export function ProfileSettingsContent({
               </p>
             </div>
           </fieldset>
-          <GlassButton
-            type="submit"
-            variant="filled"
-            size="lg"
-            loading={saving}
-            disabled={saving || demoMode}
-            icon={<UserRound className="h-4 w-4" aria-hidden="true" />}
-            className="mt-1 w-full justify-center"
-          >
-            {tr(demoMode ? "Unavailable in preview" : saving ? "Saving…" : "Save profile")}
-          </GlassButton>
+          {demoMode && <p className="aura-overlay-hint">{tr("Unavailable in preview")}</p>}
         </form>
       </div>
     );

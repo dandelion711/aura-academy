@@ -8,6 +8,10 @@
   --lg-modal-width: 520px;
 }
 
+.aura-glass-overlay-modal.aura-settings-modal {
+  --lg-modal-width: 440px;
+}
+
 .aura-glass-overlay-modal.aura-evaluation-modal {
   --lg-modal-width: 640px;
 }
@@ -21,6 +25,24 @@
   padding: 8px 14px 8px 20px;
 }
 
+.aura-glass-overlay-modal.aura-settings-modal
+  .lg-modal-bar.lg-sheet-bar:not(:has(> .lg-sheet-title > :is(.lg-glass, .lg-segmented))) {
+  grid-template-columns: minmax(40px, 1fr) minmax(0, auto) minmax(40px, 1fr);
+  padding: 8px 12px;
+}
+
+.aura-glass-overlay-modal.aura-settings-modal
+  .lg-modal-bar
+  .lg-sheet-title:not(:has(> :is(.lg-glass, .lg-segmented))) {
+  grid-column: 2;
+  text-align: center;
+}
+
+.aura-glass-overlay-modal .lg-modal-bar > .aura-modal-back {
+  grid-column: 1;
+  justify-self: start;
+}
+
 .aura-glass-overlay-modal .lg-modal-bar .lg-sheet-title {
   font-size: 1rem;
   font-weight: 650;
@@ -30,8 +52,8 @@
 }
 
 .aura-glass-overlay-modal .lg-modal-card:has(> .lg-modal-bar) .lg-modal-body {
-  padding-top: 68px;
-  scroll-padding-top: 68px;
+  padding-top: 64px;
+  scroll-padding-top: 64px;
 }
 
 .aura-glass-overlay-modal .lg-sheet-close {
@@ -128,16 +150,6 @@
   color: var(--lg-muted);
 }
 
-.aura-overlay-back.aura-glass-button {
-  width: fit-content;
-  min-height: 36px;
-}
-
-.aura-overlay-back .aura-button-visual {
-  min-height: 36px;
-  padding: 6px 14px 6px 10px;
-}
-
 .aura-glass-primary-link {
   display: inline-flex;
   align-items: center;
@@ -176,13 +188,20 @@
 
 .aura-overlay-input.lg-input {
   width: 100%;
+  max-width: none;
   min-height: 44px;
   border-radius: 14px;
 }
 
 .aura-overlay-input.lg-input input {
+  height: 100%;
   min-height: 42px;
   color: var(--lg-foreground);
+}
+
+.aura-overlay-input.lg-input input:is([type="date"], [type="time"], [type="datetime-local"]) {
+  display: flex;
+  align-items: center;
 }
 
 .aura-overlay-textarea {
@@ -561,12 +580,11 @@
 }
 
 @media (pointer: coarse) {
-  .aura-glass-overlay-modal .lg-sheet-close {
+  .aura-glass-overlay-modal .lg-sheet-close,
+  .aura-glass-overlay-modal .aura-modal-back,
+  .aura-glass-overlay-modal .aura-modal-confirm {
+    --lg-control-size: 44px;
     min-width: 44px;
-    min-height: 44px;
-  }
-  .aura-overlay-back.aura-glass-button,
-  .aura-overlay-back .aura-button-visual {
     min-height: 44px;
   }
   .aura-overlay-input.lg-input input,

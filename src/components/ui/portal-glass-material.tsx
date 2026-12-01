@@ -5,13 +5,11 @@ import {
   useEffect,
   useImperativeHandle,
   useRef,
-  useState,
   type ComponentProps,
   type Context,
   type HTMLAttributes,
   type ReactNode,
 } from "react";
-import { createPortal } from "react-dom";
 import {
   Button,
   ContextMenu,
@@ -74,62 +72,31 @@ import { GlassPanel } from "./glass-panel";
 const MODAL_PART_SYMBOL = Symbol.for("aura.glassModalPart");
 
 export const MaterialButton = forwardRef<HTMLButtonElement, ButtonProps>(function MaterialButton(
-  { children, icon, loading, onClick, className, ...props },
+  { className, ...props },
   forwardedRef,
 ) {
   const root = useRef<HTMLButtonElement>(null);
-  const visual = useRef<HTMLSpanElement>(null);
   useImperativeHandle(forwardedRef, () => root.current!);
   useEffect(() => {
     const button = root.current;
-    const face = visual.current;
-    if (!button || !face) return;
-    // This control has no popup anchor: its entire island shares one gesture.
-    const island = button.matches(".student-location-control")
-      ? button.closest<HTMLElement>(".student-location-capsule")
-      : null;
-    const target = island ?? face;
-    // Glisse owns the spring. Popup controls move only their inset face so
-    // Popper keeps a stationary anchor; the navigation island moves as a unit.
+    if (!button || !button.matches(".student-location-control")) return;
+    // The navigation island moves as a single unit when its back control is pressed.
+    const island = button.closest<HTMLElement>(".student-location-capsule");
+    if (!island) return;
     const paint = () => {
-      target.style.scale = button.style.scale;
-      target.style.translate = button.style.translate;
+      island.style.scale = button.style.scale;
+      island.style.translate = button.style.translate;
     };
     const observer = new MutationObserver(paint);
     observer.observe(button, { attributes: true, attributeFilter: ["style"] });
     paint();
     return () => {
       observer.disconnect();
-      if (island) {
-        island.style.removeProperty("scale");
-        island.style.removeProperty("translate");
-      }
+      island.style.removeProperty("scale");
+      island.style.removeProperty("translate");
     };
   }, []);
-  const leading = loading ? (
-    <Spinner size="sm" aria-hidden="true" className="lg-button-spinner" />
-  ) : (
-    icon
-  );
-  return (
-    <Button
-      ref={root}
-      {...props}
-      data-loading={loading ? "" : undefined}
-      aria-busy={loading || props["aria-busy"]}
-      aria-disabled={loading || props["aria-disabled"]}
-      onClick={loading ? (event) => event.preventDefault() : onClick}
-      className={`${className ?? ""} aura-stable-button`}
-    >
-      <span ref={visual} className="aura-button-visual">
-        <span aria-hidden="true" className="aura-button-face" />
-        <span className="aura-button-content">
-          {leading}
-          {children}
-        </span>
-      </span>
-    </Button>
-  );
+  return <Button ref={root} {...props} className={className} />;
 });
 
 export const MaterialSurface = forwardRef<HTMLDivElement, GlassProps & { eager?: boolean }>(
@@ -138,52 +105,11 @@ export const MaterialSurface = forwardRef<HTMLDivElement, GlassProps & { eager?:
   },
 );
 
-// Glisse owns the trigger, shape morph, focus restoration and menu gestures.
-// Add the portal's scroll dismissal and keyboard trigger entry affordances.
+// Glisse 1.0.0 owns the trigger, native .lg-menu-surface Liquid Glass refraction/rim,
+// shape morph, focus restoration and menu gestures. Add the portal's viewport bounds,
+// scroll dismissal and keyboard trigger entry affordances.
 export function MaterialMenu(props: ComponentProps<typeof Menu>) {
   const root = useRef<HTMLDivElement>(null);
-  const [surface, setSurface] = useState<HTMLElement | null>(null);
-  const [settled, setSettled] = useState(false);
-  useEffect(() => {
-    const element = root.current;
-    if (!element) return;
-    let styleObserver: MutationObserver | null = null;
-    let observedSurface: HTMLElement | null = null;
-    // Menu owns the expanding shell. Mount Glass inside that shell once the
-    // morph settles so its rim/lens fit runs at the final size without jitter.
-    // Skip Glisse 1.0.0's idle rehearsal card (`data-phase="ahead"`).
-    const syncSurface = () => {
-      const next = element.querySelector<HTMLElement>(
-        '.lg-menu-card:not([data-phase="ahead"]) .lg-menu-surface',
-      );
-      if (next !== observedSurface) {
-        styleObserver?.disconnect();
-        styleObserver = null;
-        observedSurface = next;
-        if (next) {
-          const checkSettled = () => setSettled(!next.style.width && !next.style.height);
-          checkSettled();
-          styleObserver = new MutationObserver(checkSettled);
-          styleObserver.observe(next, { attributes: true, attributeFilter: ["style"] });
-        } else {
-          setSettled(false);
-        }
-      }
-      setSurface(next);
-    };
-    const observer = new MutationObserver(syncSurface);
-    observer.observe(element, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ["data-phase"],
-    });
-    syncSurface();
-    return () => {
-      styleObserver?.disconnect();
-      observer.disconnect();
-    };
-  }, []);
   useEffect(() => {
     const element = root.current;
     if (!element) return;
@@ -250,15 +176,6 @@ export function MaterialMenu(props: ComponentProps<typeof Menu>) {
       }}
     >
       <Menu {...props} className="aura-menu-engine" style={undefined} />
-      {surface &&
-        createPortal(
-          settled ? (
-            <MaterialSurface eager className="aura-menu-material" aria-hidden="true" />
-          ) : (
-            <div className="lg-glass aura-menu-material" aria-hidden="true" />
-          ),
-          surface,
-        )}
     </div>
   );
 }

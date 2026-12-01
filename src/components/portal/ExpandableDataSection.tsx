@@ -54,38 +54,60 @@ export function ExpandableDataSection({
       }}
       className={`portal-card overflow-hidden rounded-[26px] ${className}`}
     >
-      <CollapsibleTrigger asChild>
-        <button
-          type="button"
-          onClick={(event) => {
-            if (!open && event.detail > 0) reveal("all");
-          }}
-          className="group flex w-full items-center gap-4 p-5 text-left sm:p-6"
-        >
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
-            <Icon className="h-4.5 w-4.5" aria-hidden="true" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold text-slate-800">{title}</span>
-            {description && (
-              <span className="mt-1 block text-xs text-slate-400">{description}</span>
+      <div className="flex flex-wrap items-center justify-between gap-3 p-5 sm:p-6">
+        <CollapsibleTrigger asChild>
+          <button
+            type="button"
+            onClick={(event) => {
+              if (!open && event.detail > 0) reveal("all");
+            }}
+            className="group flex min-w-0 flex-1 items-center gap-4 text-left"
+          >
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
+              <Icon className="h-4.5 w-4.5" aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-slate-800">{title}</span>
+              {description && (
+                <span className="mt-1 block text-xs text-slate-400">{description}</span>
+              )}
+            </span>
+            {(!open || !controls) && (
+              <>
+                <span className="rounded-full bg-white/80 px-2.5 py-1 text-[10px] font-semibold tabular-nums text-slate-500">
+                  {total}
+                </span>
+                <ChevronDown
+                  className={`h-4 w-4 text-slate-400 transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
+                />
+              </>
             )}
-          </span>
-          <span className="rounded-full bg-white/80 px-2.5 py-1 text-[10px] font-semibold tabular-nums text-slate-500">
-            {total}
-          </span>
-          <ChevronDown
-            className={`h-4 w-4 text-slate-400 transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
-          />
-        </button>
-      </CollapsibleTrigger>
+          </button>
+        </CollapsibleTrigger>
+        {open && controls && (
+          <div className="flex max-w-full flex-wrap items-center gap-3">
+            {controls}
+            <CollapsibleTrigger asChild>
+              <button
+                type="button"
+                aria-label={tr("Close")}
+                className="inline-flex min-h-0 items-center gap-2 rounded-full px-1.5 py-1 text-slate-500 hover:text-slate-800"
+              >
+                <span className="rounded-full bg-white/80 px-2.5 py-1 text-[10px] font-semibold tabular-nums text-slate-500">
+                  {total}
+                </span>
+                <ChevronDown className="h-4 w-4 rotate-180 text-slate-400 transition-transform motion-reduce:transition-none" />
+              </button>
+            </CollapsibleTrigger>
+          </div>
+        )}
+      </div>
       <CollapsibleContent>
         {open && (
           <div ref={records} className="border-t border-slate-100 px-5 pb-5 sm:px-6 sm:pb-6">
-            {controls && <div className="pt-4">{controls}</div>}
             {total ? (
               <>
-                <div className={controls ? "pt-3" : "pt-2"}>{renderContent(shown)}</div>
+                <div className="pt-2">{renderContent(shown)}</div>
                 {shown < total && (
                   <div className="border-t border-slate-100 pt-4 text-center">
                     {glass ? (

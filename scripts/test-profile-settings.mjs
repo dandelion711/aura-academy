@@ -124,7 +124,7 @@ try {
       "Updated Name",
     );
     assert.equal(await dialog.getByLabel("Birth date", { exact: true }).inputValue(), "2000-02-29");
-    await dialog.getByRole("button", { name: "Close", exact: true }).click();
+    await page.keyboard.press("Escape");
     await page.reload({ waitUntil: "domcontentloaded" });
     await openProfile();
     assert.equal(await dialog.getByLabel("Birth date", { exact: true }).inputValue(), "2000-02-29");

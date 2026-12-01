@@ -8,18 +8,18 @@
   --lg-destructive: #ff3b30;
   --lg-foreground: #102538;
   --lg-muted: rgb(32 56 78 / 68%);
-  --lg-glass: rgb(235 244 252 / 44%);
+  --lg-glass: rgb(248 252 255 / 58%);
   --lg-sidebar-glass: rgb(242 249 255 / 62%);
   --lg-sidebar-radius: 28px;
   --lg-sidebar-width: 224px;
   --lg-sidebar-icon: #0a66d6;
   --lg-sidebar-selection: rgb(255 255 255 / 54%);
   --lg-sidebar-selection-foreground: #102538;
-  --lg-glass-active: rgb(216 232 248 / 66%);
+  --lg-glass-active: rgb(232 242 252 / 78%);
   --lg-glass-clear: rgb(248 252 255 / 18%);
   --lg-glass-clear-active: rgb(248 252 255 / 32%);
-  --lg-edge: rgb(21 36 54 / 14%);
-  --lg-drop: rgb(11 38 72 / 14%);
+  --lg-edge: rgb(21 36 54 / 10%);
+  --lg-drop: rgb(11 38 72 / 10%);
   --lg-selection: rgb(16 37 56 / 10%);
   --lg-tab-selection: var(--lg-selection);
   --lg-tab-well: transparent;
@@ -31,9 +31,9 @@
   --lg-segment-label: #102538;
   --lg-segment-lens: rgb(16 37 56 / 4%);
   --lg-surface: rgb(248 252 255 / 86%);
-  --lg-surface-edge: rgb(21 36 54 / 12%);
-  --lg-shadow: rgb(11 38 72 / 22%);
-  --lg-highlight: rgb(10 102 214 / 12%);
+  --lg-surface-edge: rgb(21 36 54 / 10%);
+  --lg-shadow: rgb(11 38 72 / 18%);
+  --lg-highlight: rgb(10 102 214 / 11%);
   --lg-hover: rgb(16 37 56 / 6%);
   --lg-separator: rgb(21 36 54 / 12%);
   --lg-track: rgb(59 73 88 / 28%);
@@ -47,26 +47,19 @@
   --lg-sheet-radius: 32px;
   --lg-scrim: rgb(7 26 52 / 24%);
   --lg-scrim-over: rgb(7 26 52 / 40%);
-  --lg-field-glass: rgb(248 252 255 / 54%);
-  --lg-field-outline: rgb(21 36 54 / 12%);
-  --lg-field-shade: rgb(21 36 54 / 10%);
-  --lg-field-inner: rgb(11 38 72 / 3%);
+  --lg-field-glass: rgb(252 254 255 / 56%);
+  --lg-field-outline: rgb(21 36 54 / 7%);
+  --lg-field-shade: rgb(21 36 54 / 7%);
+  --lg-field-inner: rgb(11 38 72 / 2%);
   --lg-placeholder: rgb(32 56 78 / 58%);
   --lg-input-clear: rgb(32 56 78 / 58%);
   --lg-ring: rgb(10 102 214 / 65%);
   --lg-lens-shine: -1.5;
-  --lg-blur: 2px;
-  --lg-glass-bend: 1.45;
-  --lg-glass-dispersion: 0.55;
-  --lg-rim-shine: 0.44;
+  --lg-rim-shine: 0.36;
 }
 
 .aura-action-menu,
 .aura-action-menu.aura-glass {
-  --lg-surface: rgb(248 252 255 / 48%);
-  --lg-surface-edge: rgb(255 255 255 / 32%);
-  --lg-highlight: rgb(10 102 214 / 12%);
-  --lg-shadow: rgb(11 38 72 / 24%);
   position: relative;
   display: inline-flex;
   flex: none;
@@ -78,12 +71,20 @@
 }
 .aura-action-menu .lg-menu > .lg-button,
 .aura-action-menu-fallback {
-  min-height: 44px;
-  height: 44px;
-  width: 44px;
+  height: 40px;
+  width: 40px;
+  min-height: 40px;
   padding: 0;
   border-radius: 999px;
   color: #102538;
+}
+@media (pointer: coarse) {
+  .aura-action-menu .lg-menu > .lg-button,
+  .aura-action-menu-fallback {
+    height: 44px;
+    width: 44px;
+    min-height: 44px;
+  }
 }
 /* The morph copy and resting trigger must share one coordinate system.
    Button's independent press spring otherwise moves the handoff target. */
@@ -113,8 +114,8 @@
 }
 .aura-menu-badge {
   position: absolute;
-  top: -12px;
-  right: -12px;
+  top: -10px;
+  right: -10px;
   border-radius: 999px;
   padding: 1px 5px;
   background: #0369a1;
@@ -124,84 +125,49 @@
 .aura-action-menu .lg-menu-card {
   width: min(var(--aura-menu-width), var(--aura-menu-available-width, calc(100vw - 24px)));
   max-width: calc(100vw - 24px);
-  border-radius: 22px;
   touch-action: pan-y;
+}
+/* Preserve Glisse 1.0.0's native .lg-menu-surface.lg-glass (--lg-rim, live SVG
+   refraction, --lg-blur: 12px) and keep the specular rim visible immediately
+   from frame 0 during the opening morph instead of popping in at the end. */
+.aura-action-menu .lg-menu-surface.lg-glass {
+  --lg-glass: rgb(252 254 255 / 60%);
+  --lg-rim-shine: 0.42;
+}
+.aura-action-menu .lg-menu-card[data-morphing] .lg-menu-surface.lg-glass {
+  background-image: var(--lg-rim, none);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 62%),
+    inset 1px 0 0 rgb(255 255 255 / 34%),
+    inset 0 -1px 0 rgb(255 255 255 / 26%),
+    inset 0 0 0 0.5px var(--lg-edge),
+    0 12px 40px var(--lg-shadow);
+}
+.aura-action-menu .lg-menu-card[data-morphing] .lg-menu-surface.lg-glass:not([data-drawn])::before {
+  display: none;
 }
 .aura-action-menu .lg-menu-content {
   max-height: var(--aura-menu-max-height, calc(100dvh - 24px));
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
-  padding: 7px;
-  border-radius: inherit;
   scrollbar-width: thin;
-  clip-path: inset(0 round 22px);
-}
-.aura-action-menu .lg-menu-surface,
-.aura-action-menu .lg-menu-surface.lg-glass {
-  --lg-filter: none !important;
-  background: transparent;
-  background-image: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  box-shadow:
-    inset 0 0 0 0.5px var(--lg-surface-edge),
-    0 16px 42px -10px var(--lg-shadow),
-    0 2px 8px rgb(11 38 72 / 8%);
-}
-.aura-action-menu .lg-menu-surface::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  border-radius: inherit;
-  padding: 1.25px;
-  pointer-events: none;
-  background: linear-gradient(
-    135deg,
-    rgb(255 255 255 / 60%) 0%,
-    rgb(255 255 255 / 14%) 35%,
-    rgb(255 255 255 / 4%) 52%,
-    rgb(255 255 255 / 16%) 72%,
-    rgb(255 255 255 / 42%) 100%
-  );
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  mask-composite: exclude;
-}
-.aura-action-menu .aura-menu-material,
-.aura-action-menu .aura-menu-material[data-within],
-.aura-action-menu .aura-menu-material[data-rim] {
-  --lg-glass: var(--lg-surface) !important;
-  --lg-filter: var(--lg-finish);
-  --lg-blur: 4px;
-  --lg-glass-bend: 1.45;
-  --lg-glass-dispersion: 0.55;
-  --lg-rim-shine: 0.5;
-  --lg-edge: rgb(16 37 56 / 10%);
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background-image: none;
-  box-shadow: none;
-  -webkit-backdrop-filter: blur(var(--lg-blur, 4px)) var(--lg-filter, var(--lg-finish)) !important;
-  backdrop-filter: blur(var(--lg-blur, 4px)) var(--lg-filter, var(--lg-finish)) !important;
 }
 .aura-action-menu .lg-menu-item {
   flex: none;
-  min-height: 44px;
-  padding: 10px 12px;
-  line-height: 1.45;
+  min-height: 32px;
+  line-height: 1.4;
   overflow-wrap: anywhere;
+}
+@media (pointer: coarse) {
+  .aura-action-menu .lg-menu-item {
+    min-height: 44px;
+    padding: 10px 12px;
+  }
 }
 .aura-action-menu .lg-menu-item:has(.aura-menu-heading) {
   opacity: 1;
+  cursor: default;
 }
 .aura-action-menu .lg-menu-item:has([aria-current="page"]) {
   background: var(--lg-highlight);
@@ -235,15 +201,7 @@
   }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .aura-action-menu .lg-menu-surface {
-    box-shadow: none;
-  }
-  .aura-action-menu .lg-menu-surface::after {
-    display: none;
-  }
-  .aura-action-menu .aura-menu-material,
-  .aura-action-menu .aura-menu-material[data-within],
-  .aura-action-menu .aura-menu-material[data-rim] {
+  .aura-action-menu .lg-menu-surface.lg-glass {
     --lg-glass: #f2f7fb !important;
     --lg-filter: none !important;
     --lg-rim: none !important;
@@ -256,15 +214,7 @@
   }
 }
 @media (forced-colors: active) {
-  .aura-action-menu .lg-menu-surface {
-    box-shadow: none;
-  }
-  .aura-action-menu .lg-menu-surface::after {
-    display: none;
-  }
-  .aura-action-menu .aura-menu-material,
-  .aura-action-menu .aura-menu-material[data-within],
-  .aura-action-menu .aura-menu-material[data-rim] {
+  .aura-action-menu .lg-menu-surface.lg-glass {
     background: Canvas !important;
     background-image: none;
     border: 1px solid ButtonText;
@@ -421,56 +371,78 @@
   --lg-destructive: #ff3b30;
   --lg-foreground: #102538;
   --lg-muted: rgb(32 56 78 / 68%);
-  --lg-glass: rgb(235 244 252 / 44%);
+  --lg-glass: rgb(248 252 255 / 58%);
   --lg-sidebar-glass: rgb(242 249 255 / 62%);
-  --lg-glass-active: rgb(216 232 248 / 66%);
+  --lg-glass-active: rgb(232 242 252 / 78%);
   --lg-glass-clear: rgb(248 252 255 / 18%);
   --lg-glass-clear-active: rgb(248 252 255 / 32%);
-  --lg-edge: rgb(21 36 54 / 14%);
-  --lg-drop: rgb(11 38 72 / 14%);
+  --lg-edge: rgb(21 36 54 / 10%);
+  --lg-drop: rgb(11 38 72 / 10%);
   --lg-surface: rgb(248 252 255 / 86%);
-  --lg-surface-edge: rgb(21 36 54 / 12%);
-  --lg-shadow: rgb(11 38 72 / 22%);
-  --lg-highlight: rgb(10 102 214 / 12%);
+  --lg-surface-edge: rgb(21 36 54 / 10%);
+  --lg-shadow: rgb(11 38 72 / 18%);
+  --lg-highlight: rgb(10 102 214 / 11%);
   --lg-hover: rgb(16 37 56 / 6%);
   --lg-within: rgb(16 37 56 / 6%);
   --lg-within-active: rgb(16 37 56 / 12%);
   --lg-dialog-action: rgb(16 37 56 / 10%);
   --lg-dialog-action-active: rgb(16 37 56 / 16%);
-  --lg-field-glass: rgb(248 252 255 / 54%);
-  --lg-field-outline: rgb(21 36 54 / 12%);
-  --lg-field-shade: rgb(21 36 54 / 10%);
-  --lg-field-inner: rgb(11 38 72 / 3%);
+  --lg-field-glass: rgb(252 254 255 / 56%);
+  --lg-field-outline: rgb(21 36 54 / 7%);
+  --lg-field-shade: rgb(21 36 54 / 7%);
+  --lg-field-inner: rgb(11 38 72 / 2%);
   --lg-placeholder: rgb(32 56 78 / 58%);
   --lg-input-clear: rgb(32 56 78 / 58%);
   --lg-ring: rgb(10 102 214 / 65%);
-  --lg-blur: 2px;
-  --lg-glass-bend: 1.45;
-  --lg-glass-dispersion: 0.55;
-  --lg-rim-shine: 0.44;
+  --lg-rim-shine: 0.36;
   color: var(--lg-foreground);
 }
 
 .student-glass-workspace .aura-glass {
-  --lg-glass: rgb(248 252 255 / 36%);
-  --lg-glass-active: rgb(234 245 255 / 54%);
+  --lg-glass: rgb(255 255 255 / 32%);
+  --lg-glass-active: rgb(255 255 255 / 48%);
   --lg-edge: rgb(255 255 255 / 26%);
-  --lg-blur: 2px;
-  --lg-glass-bend: 1.55;
-  --lg-glass-dispersion: 0.6;
-  --lg-rim-shine: 0.52;
+  --lg-rim-shine: 0.48;
+}
+
+/* Match native glisse.kelvinzhang.ca clear crystalline Liquid Glass on floating
+   buttons and chrome pills: less milky frost and lighter blur than cards/menus. */
+.student-glass-workspace .lg-button:not([data-variant="filled"]),
+.student-glass-workspace .aura-action-menu .lg-menu > .lg-button,
+.student-glass-workspace .lg-sidebar-trigger.lg-button,
+.student-glass-workspace .student-location-face > .student-location-material.aura-glass {
+  --lg-glass: rgb(255 255 255 / 28%);
+  --lg-glass-active: rgb(255 255 255 / 44%);
+  --lg-blur: 1.5px;
+  --lg-rim-shine: 0.55;
+}
+
+/* Keep Glisse Switch & Input internal controls at Glisse's exact native geometry. */
+.lg-switch,
+.lg-input-clear,
+.lg-segmented .lg-tab,
+.lg-select select,
+.lg-input input,
+.student-glass-workspace :is(.lg-switch, .lg-input-clear, .lg-segmented .lg-tab, .lg-select select, .lg-input input) {
+  min-height: 0;
+}
+
+/* Safari & Chrome vertical centering for native date/time inputs inside Glisse Input. */
+.lg-input input:is([type="date"], [type="time"], [type="datetime-local"]) {
+  display: flex;
+  align-items: center;
 }
 
 /* Chrome/macOS Skia Graphite hits a Dawn GPU stall cliff once >=3 simultaneous
    SVG backdrop-filter: url() lenses coexist with blurred overview/sidebar layers.
    Keep Glisse's specular --lg-rim, press springs, and live SVG refraction on
-   opened transient surfaces (.aura-menu-material, Modal, Dialog, Sheet,
+   opened transient surfaces (.lg-menu-surface, Modal, Dialog, Sheet,
    ContextMenu, active lifted TabBar/SegmentedControl thumb lenses), while using
    lightweight CSS blur+saturate on always-visible student chrome and resting controls. */
 .student-glass-workspace .portal-nav-indicator.aura-glass,
 .student-glass-workspace .student-location-face > .student-location-material.aura-glass,
 .student-glass-workspace .aura-action-menu .lg-menu > .lg-button,
-.student-glass-workspace .aura-stable-button .aura-button-face,
+.student-glass-workspace .lg-button,
 .student-glass-workspace .lg-sidebar-panel.lg-glass,
 .student-glass-workspace .lg-sidebar-trigger.lg-button,
 .student-glass-workspace .lg-toolbar-group.lg-glass,
@@ -482,167 +454,57 @@
 }
 
 .aura-glass-button.lg-button {
-  min-height: 44px;
-  height: auto;
-  padding: 10px 18px;
-  border-radius: 999px;
-  font-size: 0.8125rem;
   font-weight: 600;
-  line-height: 1.4;
-  white-space: normal;
+  white-space: nowrap;
 }
 
 .aura-glass-button.aura-glass-icon {
-  width: 44px;
-  height: 44px;
+  width: var(--lg-control-size, 40px);
+  height: var(--lg-control-size, 40px);
   padding: 0;
   flex-shrink: 0;
 }
 
+@media (pointer: coarse) {
+  .aura-glass-button.lg-button {
+    --lg-control-size: 44px;
+  }
+}
+
 .aura-glass-button.aura-glass-sign-in {
   width: 100%;
-  min-height: 50px;
+  --lg-control-size: 50px;
   font-size: 0.9375rem;
 }
 
 .aura-glass-button.aura-calendar-today {
-  padding: 0;
-}
-
-.aura-glass.aura-glass-menu,
-.aura-glass.aura-glass-menu[data-rim] {
-  --lg-glass: rgb(248 252 255 / 50%);
-  --lg-blur: 4px;
-  --lg-glass-bend: 1.4;
-  --lg-glass-dispersion: 0.5;
-  --lg-rim-shine: 0.48;
-  --lg-edge: rgb(16 37 56 / 12%);
-  background-color: var(--lg-glass);
-  background-image: var(--lg-rim, none);
-  border: 0;
-  border-radius: 22px;
-  padding: 7px;
-  color: #102538;
-  box-shadow: 0 16px 42px -10px rgb(11 38 72 / 24%);
-}
-
-.aura-glass-menu :is([role="menuitem"], [role="option"]) {
-  min-height: 44px;
-  border-radius: 14px;
-  padding: 10px 12px;
-  line-height: 1.45;
-}
-
-.aura-glass-menu [role="option"] {
-  padding-right: 32px;
-  overflow-wrap: anywhere;
-}
-
-.aura-glass-menu :is([role="menuitem"], [role="option"])[data-highlighted] {
-  background: rgb(10 102 214 / 12%);
-  color: #102538;
-  outline: none;
-}
-
-.aura-glass-menu [role="separator"] {
-  background: rgb(21 36 54 / 12%);
-  margin: 6px 8px;
-}
-
-.aura-glass-button.aura-glass-select {
-  display: flex;
-  width: 100%;
-  min-width: 0;
-  justify-content: space-between;
-  text-align: left;
-  border-radius: 18px;
+  padding-inline: 14px;
 }
 
 .aura-glass-select.lg-select {
-  display: flex;
+  display: inline-flex;
   width: 100%;
   min-width: 0;
-  min-height: 44px;
-  height: auto;
-  border-radius: 18px;
 }
 
 .aura-glass-select.lg-select.w-auto {
   width: auto;
 }
 
+@media (pointer: coarse) {
+  .aura-glass-select.lg-select {
+    --lg-control-size: 44px;
+  }
+}
+
 .aura-glass-select.lg-select select {
   width: 100%;
   min-width: 0;
-  min-height: 44px;
-  padding: 10px 38px 10px 16px;
+  height: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.8125rem;
   font-weight: 600;
-  line-height: 1.4;
-}
-
-.aura-glass-select > span:first-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.aura-glass.aura-glass-options {
-  z-index: 50;
-  min-width: var(--radix-select-trigger-width);
-  max-width: min(440px, calc(100vw - 24px));
-  max-height: min(360px, var(--radix-select-content-available-height));
-  overflow: hidden;
-}
-
-.learning-workspace.student-glass-workspace .portal-sidebar {
-  isolation: isolate;
-  inset: 12px auto 12px max(12px, var(--safe-left));
-  width: 224px;
-  padding: max(20px, var(--safe-top)) 14px max(14px, var(--safe-bottom));
-  border: 0;
-  border-radius: 28px;
-  background: transparent;
-}
-
-.student-glass-workspace .student-sidebar-glass {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  pointer-events: none;
-  background-color: rgb(242 249 255 / 58%);
-  backdrop-filter: blur(6px) saturate(1.35);
-  -webkit-backdrop-filter: blur(6px) saturate(1.35);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 68%),
-    inset 0 0 0 0.5px rgb(255 255 255 / 35%),
-    0 16px 40px -14px rgb(7 38 82 / 26%);
-}
-
-.student-glass-workspace
-  .portal-sidebar
-  :is(.portal-nav-item, .portal-sidebar-tools a, .portal-sidebar-tools button, p) {
-  color: #203b54;
-}
-
-.student-glass-workspace
-  .portal-sidebar
-  :is(
-    .portal-nav-item[aria-current="page"],
-    .portal-nav-item:hover,
-    .portal-sidebar-tools a:hover,
-    .portal-sidebar-tools button:hover
-  ) {
-  color: #102538;
-}
-
-.student-glass-workspace .portal-sidebar .portal-nav-item[aria-current="page"] svg {
-  color: #0a66d6;
 }
 
 .student-glass-navigation.portal-mobile-navigation.ui-popup-surface {
@@ -655,8 +517,6 @@
 :is(.student-workspace, .student-glass-navigation) .portal-nav-indicator.aura-glass[data-rim] {
   --lg-glass: rgb(255 255 255 / 50%);
   --lg-blur: 2.5px;
-  --lg-glass-bend: 1.25;
-  --lg-glass-dispersion: 0.45;
   --lg-rim-shine: 0.52;
   --lg-edge: rgb(255 255 255 / 36%);
   position: absolute;
@@ -681,109 +541,6 @@
   margin-bottom: 20px;
 }
 
-/* Button geometry is a stable popup anchor; only the inset face follows the spring. */
-.aura-stable-button.lg-button {
-  padding: 0;
-  scale: 1 !important;
-  translate: none !important;
-  background: transparent !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  box-shadow: none;
-}
-.aura-stable-button::after {
-  display: none;
-}
-.aura-button-visual {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: inherit;
-  gap: inherit;
-  width: 100%;
-  min-height: 44px;
-  padding: 10px 18px;
-  border-radius: inherit;
-}
-.aura-button-face {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background-color: var(--lg-glass);
-  background-image: var(--lg-rim, none);
-  background-size: 100% 100%;
-  backdrop-filter: blur(var(--lg-blur, 2px)) var(--lg-filter, saturate(1.5));
-  -webkit-backdrop-filter: blur(var(--lg-blur, 2px)) var(--lg-filter, saturate(1.5));
-  box-shadow:
-    inset 0 0 0 0.5px var(--lg-edge),
-    0 2px 10px -2px var(--lg-drop),
-    0 1px 2px var(--lg-drop);
-  pointer-events: none;
-}
-.aura-stable-button[data-rim] .aura-button-face {
-  box-shadow:
-    0 2px 10px -2px var(--lg-drop),
-    0 1px 2px var(--lg-drop);
-}
-.aura-button-face::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: radial-gradient(
-    circle 220px at var(--lg-x, 50%) var(--lg-y, 50%),
-    rgb(255 255 255 / 0.24),
-    rgb(255 255 255 / 0.08) 50%,
-    transparent
-  );
-  opacity: 0;
-  transition: opacity 220ms ease-in-out;
-}
-.aura-stable-button[data-pressed] .aura-button-face::after {
-  opacity: 1;
-  transition-duration: 0s;
-}
-.aura-button-content {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: inherit;
-  gap: inherit;
-  min-width: 0;
-  width: 100%;
-}
-.aura-button-content > svg {
-  flex-shrink: 0;
-  width: 18px;
-  height: 18px;
-}
-.aura-stable-button[data-variant="filled"] .aura-button-face {
-  background-color: var(--lg-button-fill);
-  box-shadow: 0 4px 14px -3px rgb(10 102 214 / 38%);
-}
-.aura-stable-button:is(:active, [data-pressed]) .aura-button-face {
-  background-color: var(--lg-glass-active);
-}
-.aura-stable-button[data-variant="filled"]:is(:active, [data-pressed]) .aura-button-face {
-  background-color: color-mix(in srgb, var(--lg-button-fill) 85%, #000);
-}
-.aura-glass-icon .aura-button-visual {
-  padding: 0;
-}
-.aura-calendar-today .aura-button-visual {
-  padding: 8px 16px;
-  min-height: 44px;
-}
-.aura-glass-sign-in .aura-button-visual {
-  min-height: 50px;
-}
-.aura-glass-select .aura-button-content > span:first-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .aura-plain-button {
   min-height: 44px;
   border-radius: 12px;
@@ -828,43 +585,6 @@
 html:has(body .student-glass-workspace),
 html body:has(.student-glass-workspace) {
   background-color: #0756bd;
-}
-@media (hover: hover) and (pointer: fine) {
-  .aura-stable-button:hover .aura-button-face {
-    background-color: var(--lg-glass-active);
-  }
-  .aura-stable-button[data-variant="filled"]:hover .aura-button-face {
-    background-color: color-mix(in srgb, var(--lg-button-fill) 88%, #fff);
-  }
-}
-.aura-glass-menu[data-state="open"] {
-  animation: aura-menu-arrive 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-@keyframes aura-menu-arrive {
-  from {
-    opacity: 0;
-    transform: scale(0.97);
-  }
-  70% {
-    opacity: 1;
-    transform: scale(1.004);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .aura-glass-menu[data-state="open"] {
-    animation: none;
-  }
-  .aura-button-visual {
-    scale: 1 !important;
-    translate: none !important;
-  }
-  .aura-button-face::after {
-    transition: none;
-  }
 }
 .student-glass-workspace .student-chrome {
   position: sticky;
@@ -963,34 +683,33 @@ html body:has(.student-glass-workspace) {
 .student-location-capsule .student-location-back.aura-glass-button {
   margin: 0;
   flex-shrink: 0;
+  height: auto;
+  min-height: 40px;
+  padding: 8px 18px 8px 14px;
+  gap: 10px;
+  border-radius: inherit;
   background: transparent;
+  background-image: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  scale: 1 !important;
+  translate: none !important;
+}
+.student-location-capsule .student-location-back.aura-glass-button::after {
+  display: none;
 }
 .student-location-capsule .student-location-control {
   min-width: 0;
   width: 100%;
+  justify-content: flex-start;
   text-align: left;
-}
-.student-location-control .aura-button-visual {
-  padding: 8px 18px 8px 12px;
-}
-.student-location-control .aura-button-content {
-  gap: 12px;
 }
 @media (prefers-reduced-motion: reduce) {
   .student-location-capsule {
     scale: 1 !important;
     translate: none !important;
   }
-}
-.student-location-capsule .student-location-back .aura-button-face {
-  background: transparent;
-  background-image: none;
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-.student-location-capsule .student-location-back .aura-button-face::after {
-  display: none;
 }
 .learning-workspace.student-glass-workspace .portal-page-heading {
   position: relative;
@@ -1130,11 +849,12 @@ body[data-scroll-locked]:has(.student-workspace) {
   .student-chrome > div {
     gap: 8px;
   }
-  .student-location-control .aura-button-visual {
+  .student-location-capsule .student-location-control.aura-glass-button {
     padding-inline: 10px;
   }
-  .student-location-back .aura-button-content > svg {
+  .student-location-back.aura-glass-button > svg {
     width: 15px;
+    height: 15px;
   }
   .student-heading-class {
     flex-basis: 100%;
@@ -1430,8 +1150,6 @@ body[data-scroll-locked]:has(.student-workspace) {
     --lg-rim: none !important;
   }
   .aura-glass.lg-glass,
-  .aura-glass.aura-glass-menu,
-  .student-glass-workspace .student-sidebar-glass,
   .student-glass-workspace .lg-sidebar-panel.lg-glass,
   .student-glass-workspace .lg-sidebar-trigger.lg-button,
   .student-glass-workspace .lg-toolbar-group.lg-glass,
@@ -1450,23 +1168,15 @@ body[data-scroll-locked]:has(.student-workspace) {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
-  .aura-stable-button .aura-button-face {
-    background: #f2f7fb;
-    background-image: none;
-    border: 1px solid #64748b;
-    box-shadow: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-  .aura-stable-button[data-variant="filled"] .aura-button-face {
+  .aura-glass-button.lg-button[data-variant="filled"] {
     background: var(--lg-fill);
     border-color: var(--lg-fill);
+    color: #fff;
   }
 }
 
 @media (forced-colors: active) {
   .aura-glass.lg-glass,
-  .student-glass-workspace .student-sidebar-glass,
   .student-glass-workspace .lg-sidebar-panel.lg-glass,
   .lg-modal-card.lg-glass,
   .lg-dialog-card.lg-glass,
@@ -1568,53 +1278,34 @@ body[data-scroll-locked]:has(.student-workspace) {
     color: var(--lg-foreground);
   }
   body:has(.student-workspace) .student-glass-workspace .aura-glass {
-    --lg-glass: rgb(22 38 58 / 42%);
-    --lg-glass-active: rgb(36 58 86 / 62%);
+    --lg-glass: rgb(22 38 58 / 36%);
+    --lg-glass-active: rgb(36 58 86 / 54%);
     --lg-edge: rgb(255 255 255 / 24%);
+  }
+  body:has(.student-workspace) .student-glass-workspace .lg-button:not([data-variant="filled"]),
+  body:has(.student-workspace) .student-glass-workspace .aura-action-menu .lg-menu > .lg-button,
+  body:has(.student-workspace) .student-glass-workspace .lg-sidebar-trigger.lg-button,
+  body:has(.student-workspace)
+    .student-glass-workspace
+    .student-location-face
+    > .student-location-material.aura-glass {
+    --lg-glass: rgb(24 40 62 / 32%);
+    --lg-glass-active: rgb(38 60 88 / 48%);
+    --lg-blur: 1.5px;
+    --lg-rim-shine: 0.28;
   }
   body:has(.student-workspace) .aura-action-menu .lg-menu > .lg-button,
   body:has(.student-workspace) .aura-action-menu-fallback,
   body:has(.student-workspace) .aura-action-menu .lg-menu-glyph {
     color: #eef4fb;
   }
-  body:has(.student-workspace) .aura-action-menu .lg-menu-surface::after {
-    background: linear-gradient(
-      135deg,
-      rgb(255 255 255 / 26%) 0%,
-      rgb(255 255 255 / 7%) 36%,
-      rgb(255 255 255 / 2%) 52%,
-      rgb(255 255 255 / 8%) 72%,
-      rgb(255 255 255 / 18%) 100%
-    );
-  }
-  body:has(.student-workspace) .aura-action-menu .aura-menu-material,
-  body:has(.student-workspace) .aura-action-menu .aura-menu-material[data-within],
-  body:has(.student-workspace) .aura-action-menu .aura-menu-material[data-rim] {
-    --lg-glass: rgb(20 34 54 / 58%) !important;
-    --lg-edge: rgb(255 255 255 / 22%);
-    --lg-rim-shine: 0.24;
-    background-image: none;
-    box-shadow: none;
+  body:has(.student-workspace) .aura-action-menu .lg-menu-surface.lg-glass {
+    --lg-glass: rgb(24 38 56 / 72%);
+    --lg-rim-shine: 0.22;
   }
   body:has(.student-workspace) .aura-menu-badge {
     background: #1271e0;
     color: #fff;
-  }
-  body:has(.student-workspace) .aura-glass.aura-glass-menu,
-  body:has(.student-workspace) .aura-glass.aura-glass-menu[data-rim] {
-    --lg-glass: rgb(20 34 54 / 60%);
-    --lg-edge: rgb(255 255 255 / 22%);
-    color: #eef4fb;
-    box-shadow: 0 18px 46px -10px rgb(0 6 16 / 65%);
-  }
-  body:has(.student-workspace)
-    .aura-glass-menu
-    :is([role="menuitem"], [role="option"])[data-highlighted] {
-    background: rgb(96 175 255 / 22%);
-    color: #eef4fb;
-  }
-  body:has(.student-workspace) .aura-glass-menu [role="separator"] {
-    background: rgb(255 255 255 / 12%);
   }
   body:has(.student-workspace) .aura-plain-surface {
     background: #142336;
@@ -1774,8 +1465,6 @@ body[data-scroll-locked]:has(.student-workspace) {
     --lg-rim: none !important;
   }
   body:has(.student-workspace) .aura-glass.lg-glass,
-  body:has(.student-workspace) .aura-glass.aura-glass-menu,
-  .student-glass-workspace .student-sidebar-glass,
   .student-glass-workspace .lg-sidebar-panel.lg-glass,
   .student-glass-workspace .lg-sidebar-trigger.lg-button,
   .student-glass-workspace .lg-toolbar-group.lg-glass,
@@ -1787,10 +1476,7 @@ body[data-scroll-locked]:has(.student-workspace) {
   .student-glass-workspace .aura-action-menu .lg-menu > .lg-button,
   .student-workspace .portal-nav-indicator.aura-glass,
   .student-location-material.aura-glass,
-  body:has(.student-workspace) .aura-action-menu .aura-menu-material,
-  body:has(.student-workspace) .aura-action-menu .aura-menu-material[data-within],
-  body:has(.student-workspace) .aura-action-menu .aura-menu-material[data-rim],
-  body:has(.student-workspace) .aura-stable-button .aura-button-face {
+  body:has(.student-workspace) .aura-action-menu .lg-menu-surface.lg-glass {
     --lg-glass: #132234 !important;
     background: #132234 !important;
     background-image: none;

@@ -777,7 +777,20 @@ body:has(.learning-workspace) {
   color: var(--portal-muted);
 }
 
-.learning-workspace :is(button, input:not([type="checkbox"]), select) {
+.learning-workspace
+  :is(
+    button:not(
+        .lg-switch,
+        .lg-button,
+        .lg-input-clear,
+        .lg-tab,
+        .lg-sidebar-trigger,
+        .lg-toolbar-item,
+        .lg-combobox-toggle
+      ),
+    input:not([type="checkbox"]),
+    select
+  ) {
   min-height: 44px;
 }
 
@@ -1123,7 +1136,19 @@ body:has(.learning-workspace) {
 }
 
 :is(.student-workspace, .certificate-portal, .certificate-public)
-  :is(button, input:not([type="checkbox"]), select) {
+  :is(
+    button:not(
+        .lg-switch,
+        .lg-button,
+        .lg-input-clear,
+        .lg-tab,
+        .lg-sidebar-trigger,
+        .lg-toolbar-item,
+        .lg-combobox-toggle
+      ),
+    input:not([type="checkbox"]),
+    select
+  ) {
   min-height: 44px;
 }
 

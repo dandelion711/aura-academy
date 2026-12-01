@@ -130,48 +130,20 @@ body:has(.student-glass-workspace) .lg-context-menu-card .lg-menu-item svg {
 
 .student-glass-workspace .aura-calendar-nav.aura-glass-button,
 .student-glass-workspace .portal-day-back.aura-glass-button {
-  width: 44px;
-  height: 44px;
-  min-height: 44px;
-  padding: 0;
+  --lg-control-size: 36px;
   flex-shrink: 0;
 }
 
-.student-glass-workspace .aura-calendar-nav .aura-button-visual,
-.student-glass-workspace .portal-day-back .aura-button-visual {
-  min-height: 44px;
-  padding: 0;
-}
-
 .student-glass-workspace .aura-calendar-today.aura-glass-button {
-  min-height: 44px;
+  --lg-control-size: 36px;
+  padding-inline: 14px;
 }
 
-.student-glass-workspace .aura-calendar-today .aura-button-visual {
-  min-height: 44px;
-  padding: 8px 14px;
-}
-
-@media (hover: hover) and (pointer: fine) {
+@media (pointer: coarse) {
   .student-glass-workspace .aura-calendar-nav.aura-glass-button,
-  .student-glass-workspace .portal-day-back.aura-glass-button {
-    width: 36px;
-    height: 36px;
-    min-height: 36px;
-  }
-
-  .student-glass-workspace .aura-calendar-nav .aura-button-visual,
-  .student-glass-workspace .portal-day-back .aura-button-visual {
-    min-height: 36px;
-  }
-
-  .student-glass-workspace .aura-calendar-today.aura-glass-button,
-  .student-glass-workspace .aura-calendar-today .aura-button-visual {
-    min-height: 36px;
-  }
-
-  .student-glass-workspace .aura-calendar-today .aura-button-visual {
-    padding: 6px 14px;
+  .student-glass-workspace .portal-day-back.aura-glass-button,
+  .student-glass-workspace .aura-calendar-today.aura-glass-button {
+    --lg-control-size: 44px;
   }
 }
 
@@ -214,20 +186,22 @@ body:has(.student-glass-workspace) .lg-context-menu-card .lg-menu-item svg {
 }
 
 .student-glass-workspace .portal-segmented-filter.lg-segmented {
+  --lg-tab-width: 132px;
+  --lg-control-size: 34px;
   max-width: 100%;
   width: fit-content;
 }
 
 .student-glass-workspace .portal-segmented-filter.lg-segmented :is(.lg-tab, .lg-tab-copy) {
-  padding-inline: 12px;
+  padding-inline: 14px;
   font-size: 0.8125rem;
   font-weight: 550;
   white-space: nowrap;
 }
 
-@media (max-width: 479px) {
+@media (max-width: 639px) {
   .student-glass-workspace .portal-segmented-filter.lg-segmented {
-    width: 100%;
+    --lg-tab-width: clamp(92px, calc((100vw - 96px) / 3), 124px);
   }
 
   .student-glass-workspace .portal-segmented-filter.lg-segmented :is(.lg-tab, .lg-tab-copy) {
@@ -266,12 +240,12 @@ body:has(.student-glass-workspace) .lg-context-menu-card .lg-menu-item svg {
 }
 
 /* Evaluate teacher & Show more GlassButtons */
-.student-glass-workspace .portal-evaluate-button.aura-glass-button .aura-button-visual {
-  padding: 10px 18px;
+.student-glass-workspace .portal-evaluate-button.aura-glass-button {
+  padding-inline: 18px;
 }
 
-.student-glass-workspace .portal-show-more-button.aura-glass-button .aura-button-visual {
-  padding: 10px 20px;
+.student-glass-workspace .portal-show-more-button.aura-glass-button {
+  padding-inline: 20px;
 }
 
 /* ============================================================================

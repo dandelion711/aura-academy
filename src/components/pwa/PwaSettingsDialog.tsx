@@ -1,5 +1,13 @@
 import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
-import { Bell, ChevronLeft, ChevronRight, KeyRound, Smartphone, UserRound } from "lucide-react";
+import {
+  Bell,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  KeyRound,
+  Smartphone,
+  UserRound,
+} from "lucide-react";
 import { usePwa } from "@/context/PwaProvider";
 import { useAuth } from "@/context/AuthProvider";
 import { usePortalAppearance } from "@/hooks/use-portal-appearance";
@@ -58,7 +66,8 @@ export function PwaSettingsDialog({
   const tr = (message: string) => translatePortal(locale, message);
   const notificationPermission = pwa.notificationPermission;
   const [settingsView, setSettingsView] = useState<SettingsView>(initialView);
-  const [accountTitle, setAccountTitle] = useState<string | null>(null);
+  const [accountView, setAccountView] = useState<"menu" | "email" | "password">("menu");
+  const [submitting, setSubmitting] = useState(false);
   const pushSwitchId = useId();
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const setTestQueued = onTestQueued;
@@ -67,7 +76,8 @@ export function PwaSettingsDialog({
   const closeSettings = (open: boolean) => {
     pwa.setSettingsOpen(open);
     if (!open) {
-      setAccountTitle(null);
+      setAccountView("menu");
+      setSubmitting(false);
       setError("");
     }
   };
@@ -89,10 +99,47 @@ export function PwaSettingsDialog({
       settingsView === "profile"
         ? tr("Profile")
         : settingsView === "account"
-          ? (accountTitle ?? tr("Account settings"))
+          ? accountView === "email"
+            ? tr("Change email")
+            : accountView === "password"
+              ? tr("Change password")
+              : tr("Account settings")
           : settingsView === "app"
             ? tr("App settings")
             : tr("Settings");
+    const backAction =
+      settingsView === "account" && accountView !== "menu"
+        ? {
+            label: tr("Account settings"),
+            onClick: () => setAccountView("menu"),
+          }
+        : settingsView !== "menu"
+          ? {
+              label: tr("Settings"),
+              onClick: () => {
+                setAccountView("menu");
+                setSettingsView("menu");
+                setError("");
+              },
+            }
+          : null;
+    const formConfirm =
+      settingsView === "profile"
+        ? {
+            formId: "profile-settings-form",
+            label: tr(demoMode ? "Unavailable in preview" : "Save profile"),
+          }
+        : settingsView === "account" && accountView === "email"
+          ? {
+              formId: "account-email-form",
+              label: tr(demoMode ? "Unavailable in preview" : "Change email"),
+            }
+          : settingsView === "account" && accountView === "password"
+            ? {
+                formId: "account-password-form",
+                label: tr(demoMode ? "Unavailable in preview" : "Change password"),
+              }
+            : null;
     const unavailableReason = notificationStatus
       ? tr(notificationStatus)
       : !user || demoMode
@@ -119,8 +166,35 @@ export function PwaSettingsDialog({
         className="aura-glass-overlay-modal aura-settings-modal"
       >
         <GlassModal.Header>
+          {backAction && (
+            <GlassButton
+              type="button"
+              size="lg"
+              className="aura-modal-back"
+              icon={<ChevronLeft className="h-5 w-5" aria-hidden="true" />}
+              aria-label={backAction.label}
+              disabled={submitting}
+              onClick={backAction.onClick}
+            />
+          )}
           <GlassModal.Title>{modalTitle}</GlassModal.Title>
-          <GlassModal.Close aria-label={tr("Close")} data-side="far" />
+          {formConfirm ? (
+            <GlassModal.Action>
+              <GlassButton
+                type="submit"
+                form={formConfirm.formId}
+                variant="filled"
+                size="lg"
+                className="aura-modal-confirm"
+                icon={<Check className="h-5 w-5" aria-hidden="true" />}
+                loading={submitting}
+                disabled={submitting || demoMode}
+                aria-label={formConfirm.label}
+              />
+            </GlassModal.Action>
+          ) : (
+            <GlassModal.Close aria-label={tr("Close")} data-side="far" />
+          )}
         </GlassModal.Header>
         <GlassModal.Body className="aura-overlay-body">
           {settingsView === "profile" ? (
@@ -135,6 +209,8 @@ export function PwaSettingsDialog({
               <ProfileSettingsContent
                 key={`profile-settings:${user?.id ?? "signed-out"}`}
                 glassModal
+                formId="profile-settings-form"
+                onSavingChange={setSubmitting}
                 onBack={() => setSettingsView("menu")}
               />
             </Suspense>
@@ -150,12 +226,14 @@ export function PwaSettingsDialog({
               <AccountSettingsContent
                 key={`account-settings:${user?.id ?? "signed-out"}`}
                 glassModal
+                view={accountView}
+                onViewChange={setAccountView}
+                onSavingChange={setSubmitting}
                 onOpenChange={closeSettings}
                 onBack={() => {
-                  setAccountTitle(null);
+                  setAccountView("menu");
                   setSettingsView("menu");
                 }}
-                onTitleChange={setAccountTitle}
               />
             </Suspense>
           ) : settingsView === "menu" ? (
@@ -208,7 +286,7 @@ export function PwaSettingsDialog({
                   type="button"
                   disabled={!user}
                   onClick={() => {
-                    setAccountTitle(null);
+                    setAccountView("menu");
                     setSettingsView("account");
                   }}
                   className="aura-settings-row"
@@ -230,19 +308,7 @@ export function PwaSettingsDialog({
               </div>
             </>
           ) : (
-            <div className="space-y-4">
-              <GlassButton
-                type="button"
-                size="sm"
-                className="aura-overlay-back"
-                icon={<ChevronLeft className="h-4 w-4" aria-hidden="true" />}
-                onClick={() => {
-                  setSettingsView("menu");
-                  setError("");
-                }}
-              >
-                {tr("Settings")}
-              </GlassButton>
+            <div className="flex flex-col gap-4">
               <p className="aura-overlay-description">
                 {tr(
                   "Keep your learning center close, with quick access and optional notifications.",

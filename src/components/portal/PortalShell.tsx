@@ -204,9 +204,9 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
             <div className="student-sidebar-brand-row">
               <Link
                 to="/"
-                className="portal-brand flex min-w-0 flex-1 items-center rounded-xl px-2 py-1"
+                className="portal-brand flex min-h-9 min-w-0 flex-1 items-center rounded-xl px-1"
               >
-                <AuraLogo alt="Aura" className="h-auto w-28" />
+                <AuraLogo alt="Aura" sizes="148px" className="h-14 w-auto" />
               </Link>
               <GlassSidebarTrigger aria-label={tr("Toggle sidebar")} />
             </div>
@@ -368,7 +368,6 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
                           <span aria-current="page" className="student-location-current">
                             {detail?.title ?? activeLabel}
                           </span>
-                          <span className="student-location-root">{tr("Learning center")}</span>
                         </span>
                       </GlassButton>
                     ) : (

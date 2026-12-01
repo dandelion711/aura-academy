@@ -232,7 +232,11 @@ export function useWidgetNavigation(
       };
       switching.current = id;
       // Performance rows select a cohort as part of their widget destination.
-      open({ view: id, ...(key?.startsWith("performance:") ? { cohort: key.slice(12) } : {}) });
+      const performanceCohort = key?.startsWith("performance:") ? key.slice(12) : "";
+      open({
+        view: id,
+        ...(performanceCohort && performanceCohort !== "all" ? { cohort: performanceCohort } : {}),
+      });
       return;
     }
     if (selector) {

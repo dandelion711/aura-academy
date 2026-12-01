@@ -116,20 +116,25 @@ async function triggerHandoff(menu) {
 }
 
 async function glassMaterial(menu) {
-  const material = menu.locator(".lg-menu-surface > .aura-menu-material.lg-glass");
+  const material = menu.locator(".lg-menu-surface.lg-glass");
   await material.waitFor();
   await menu.page().waitForTimeout(500);
   await triggerHandoff(menu);
-  // Chromium must receive Glisse's real lens, beyond a translucent CSS fill.
+  // Chromium must receive Glisse's real lens (when under VAST area) and real optical rim.
   if (engine === "chromium")
     await material.evaluate(
       (node) =>
         new Promise((resolve, reject) => {
           const deadline = performance.now() + 5000;
           const ready = () => {
-            if (node.style.getPropertyValue("--lg-filter").includes("url(")) resolve();
+            const area = node.offsetWidth * node.offsetHeight;
+            const hasRim =
+              node.hasAttribute("data-rim") && node.style.getPropertyValue("--lg-rim").length > 0;
+            const hasLens =
+              area > 80_000 || node.style.getPropertyValue("--lg-filter").includes("url(");
+            if (hasRim && hasLens) resolve();
             else if (performance.now() > deadline)
-              reject(new Error("Glisse lens did not initialize"));
+              reject(new Error("Glisse native menu rim/lens did not initialize"));
             else requestAnimationFrame(ready);
           };
           ready();
@@ -139,12 +144,14 @@ async function glassMaterial(menu) {
     const computed = getComputedStyle(node);
     return {
       background: computed.backgroundColor,
+      backgroundImage: computed.backgroundImage,
       backdrop: computed.backdropFilter,
       rim: node.hasAttribute("data-rim"),
     };
   });
-  assert.equal(style.background, "rgba(248, 252, 255, 0.48)");
-  assert.match(style.backdrop, /blur\(4px\)/);
+  assert.equal(style.background, "rgba(252, 254, 255, 0.6)");
+  assert.notEqual(style.backgroundImage, "none");
+  assert.match(style.backdrop, /blur\(12px\)/);
   assert.equal(style.rim, true);
 }
 try {
@@ -164,7 +171,7 @@ try {
     if (width === 1440) {
       await page.screenshot({ path: `${output}/language-${width}.png` });
       await page.emulateMedia({ contrast: "more" });
-      const accessible = await menu.locator(".aura-menu-material").evaluate((node) => {
+      const accessible = await menu.locator(".lg-menu-surface.lg-glass").evaluate((node) => {
         const style = getComputedStyle(node);
         return { background: style.backgroundColor, backdrop: style.backdropFilter };
       });

@@ -7,7 +7,7 @@ import { usePortalI18n } from "@/i18n/PortalI18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { GlassButton, GlassInput } from "@/components/ui/portal-glass";
+import { GlassInput } from "@/components/ui/portal-glass";
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { portalErrorPresentation } from "@/i18n/portal-messages";
 
@@ -15,11 +15,17 @@ export function AccountSettingsContent({
   onOpenChange,
   onBack,
   glassModal,
+  view: controlledView,
+  onViewChange,
+  onSavingChange,
   onTitleChange,
 }: {
   onOpenChange: (open: boolean) => void;
   onBack: () => void;
   glassModal?: boolean;
+  view?: "menu" | "email" | "password";
+  onViewChange?: (view: "menu" | "email" | "password") => void;
+  onSavingChange?: (saving: boolean) => void;
   onTitleChange?: (title: string) => void;
 }) {
   const { tr, locale } = usePortalI18n();
@@ -28,7 +34,17 @@ export function AccountSettingsContent({
   const appearance = usePortalAppearance();
   const studentGlass = glassModal ?? (user?.role === "student" && appearance === "glass");
   const [saving, setSaving] = useState(false);
-  const [view, setView] = useState<"menu" | "email" | "password">("menu");
+  const [internalView, setInternalView] = useState<"menu" | "email" | "password">("menu");
+  const view = controlledView ?? internalView;
+  const setView = (next: "menu" | "email" | "password") => {
+    setInternalView(next);
+    onViewChange?.(next);
+  };
+
+  useEffect(() => {
+    onSavingChange?.(saving);
+    return () => onSavingChange?.(false);
+  }, [onSavingChange, saving]);
 
   useEffect(() => {
     if (!onTitleChange) return;
@@ -122,18 +138,9 @@ export function AccountSettingsContent({
 
   if (studentGlass) {
     return (
-      <div className="space-y-4">
+      <div className="flex flex-col gap-4">
         {view === "menu" && (
           <>
-            <GlassButton
-              type="button"
-              size="sm"
-              className="aura-overlay-back"
-              icon={<ChevronLeft className="h-4 w-4" aria-hidden="true" />}
-              onClick={onBack}
-            >
-              {tr("Settings")}
-            </GlassButton>
             <p className="aura-overlay-description">
               {tr("Choose which sign-in credential you want to change.")}
             </p>
@@ -178,21 +185,11 @@ export function AccountSettingsContent({
 
         {view === "email" && (
           <>
-            <GlassButton
-              type="button"
-              size="sm"
-              className="aura-overlay-back"
-              icon={<ChevronLeft className="h-4 w-4" aria-hidden="true" />}
-              disabled={saving}
-              onClick={() => setView("menu")}
-            >
-              {tr("Account settings")}
-            </GlassButton>
             <p className="aura-overlay-description">
               {tr("Enter your new login email and confirm the change with your current password.")}
             </p>
-            <form onSubmit={submitEmail} className="grid gap-4">
-              <div className="space-y-2">
+            <form id="account-email-form" onSubmit={submitEmail} className="grid gap-4">
+              <div className="space-y-1.5">
                 <Label htmlFor="account-email" className="aura-overlay-label">
                   {tr("New email address")}
                 </Label>
@@ -209,7 +206,7 @@ export function AccountSettingsContent({
                   className="aura-overlay-input"
                 />
               </div>
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <Label htmlFor="email-current-password" className="aura-overlay-label">
                   {tr("Current password")}
                 </Label>
@@ -229,45 +226,21 @@ export function AccountSettingsContent({
                   "Supabase may email you a confirmation link. Your original login remains saved in your protected account record.",
                 )}
               </p>
-              <GlassButton
-                type="submit"
-                variant="filled"
-                size="lg"
-                loading={saving}
-                disabled={saving || demoMode}
-                icon={<Mail className="h-4 w-4" aria-hidden="true" />}
-                className="mt-1 w-full justify-center"
-              >
-                {demoMode
-                  ? tr("Unavailable in preview")
-                  : saving
-                    ? tr("Saving…")
-                    : tr("Change email")}
-              </GlassButton>
+              {demoMode && <p className="aura-overlay-hint">{tr("Unavailable in preview")}</p>}
             </form>
           </>
         )}
 
         {view === "password" && (
           <>
-            <GlassButton
-              type="button"
-              size="sm"
-              className="aura-overlay-back"
-              icon={<ChevronLeft className="h-4 w-4" aria-hidden="true" />}
-              disabled={saving}
-              onClick={() => setView("menu")}
-            >
-              {tr("Account settings")}
-            </GlassButton>
             <p className="aura-overlay-description">
               {tr(
                 "Confirm your current password, then choose a new one with at least 8 characters.",
               )}{" "}
               {tr("Use a unique password that you don't use on other websites.")}
             </p>
-            <form onSubmit={submitPassword} className="grid gap-4">
-              <div className="space-y-2">
+            <form id="account-password-form" onSubmit={submitPassword} className="grid gap-4">
+              <div className="space-y-1.5">
                 <Label htmlFor="password-current-password" className="aura-overlay-label">
                   {tr("Current password")}
                 </Label>
@@ -283,7 +256,7 @@ export function AccountSettingsContent({
                 />
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   <Label htmlFor="new-password" className="aura-overlay-label">
                     {tr("New password")}
                   </Label>
@@ -300,7 +273,7 @@ export function AccountSettingsContent({
                     className="aura-overlay-input"
                   />
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   <Label htmlFor="confirm-password" className="aura-overlay-label">
                     {tr("Confirm password")}
                   </Label>
@@ -323,21 +296,7 @@ export function AccountSettingsContent({
                   "Passwords are handled only by Supabase Auth and are never saved in portal profile data.",
                 )}
               </p>
-              <GlassButton
-                type="submit"
-                variant="filled"
-                size="lg"
-                loading={saving}
-                disabled={saving || demoMode}
-                icon={<KeyRound className="h-4 w-4" aria-hidden="true" />}
-                className="mt-1 w-full justify-center"
-              >
-                {demoMode
-                  ? tr("Unavailable in preview")
-                  : saving
-                    ? tr("Saving…")
-                    : tr("Change password")}
-              </GlassButton>
+              {demoMode && <p className="aura-overlay-hint">{tr("Unavailable in preview")}</p>}
             </form>
           </>
         )}

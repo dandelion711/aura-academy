@@ -535,9 +535,11 @@ export function StudentPortal() {
   const [pendingView, setPendingView] = useState<string | null>(null);
   const studentActive = active === "schedule" ? "attendance" : active;
   const readScope = studentActive === "overview" ? "current" : "history";
+  const requestedCohort =
+    location.cohort && location.cohort !== "all" ? location.cohort : undefined;
   const historySelection =
     studentActive === "performance"
-      ? (location.cohort ?? (data ? performanceClasses(data, userId ?? "")[0]?.id : "") ?? "")
+      ? (requestedCohort ?? (data ? performanceClasses(data, userId ?? "")[0]?.id : "") ?? "")
       : undefined;
   const readKey = `${userId}/${readScope}/${historySelection ?? "*"}`;
   // Successful snapshots survive route changes and background revalidation.

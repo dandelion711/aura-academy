@@ -1010,12 +1010,14 @@ export async function loadStudentData(
   const historyClasses = (directory?.data ?? []) as NonNullable<
     StudentPortalData["historyClasses"]
   >;
+  const isUuid = (value: string) =>
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
   const currentIds = [
     ...new Set([
       ...historyClasses
         .filter((cohort) => cohort.status !== "finished" && cohort.status !== "archived")
         .map((cohort) => cohort.id),
-      ...(current ? [] : (historyClassIds ?? [])),
+      ...(current ? [] : (historyClassIds ?? []).filter(isUuid)),
     ]),
   ];
   const scopedRows = <T>(query: T, column = "class_id"): T =>
