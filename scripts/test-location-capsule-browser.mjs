@@ -33,12 +33,12 @@ try {
       await page.waitForTimeout(180);
       const stretch = await page.locator(".student-location-capsule").evaluate((root) => ({
         scale: getComputedStyle(root).scale,
-        buttons: root.querySelectorAll("button").length,
-        childScale: getComputedStyle(root.querySelector(".aura-button-visual")).scale,
+        buttons: root.querySelectorAll(".student-location-control:not([inert])").length,
+        childScale: getComputedStyle(root.querySelector(".student-location-control")).scale,
       }));
       assert.equal(stretch.buttons, 1);
       assert.notEqual(stretch.scale, "1", "The whole island follows presses on arrow and label");
-      assert.equal(stretch.childScale, "none", "No separate stretch on the arrow face");
+      assert.equal(stretch.childScale, "1", "No separate stretch on the inner button");
       await page.mouse.move(0, 700);
       await page.mouse.up();
       await page.waitForTimeout(750);

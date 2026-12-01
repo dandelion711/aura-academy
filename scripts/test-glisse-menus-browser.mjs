@@ -298,11 +298,11 @@ try {
     } else {
       await menu.getByRole("alert").waitFor();
       notices.mode = "empty";
-      await menu.getByRole("menuitem", { name: "Retry", exact: true }).tap();
+      await menu.getByRole("menuitem", { name: "Try again", exact: true }).tap();
       await closed(page);
       await page.getByRole("button", { name: /Open notifications/ }).tap();
       await page.getByRole("menuitem", { name: "No notifications yet.", exact: true }).waitFor();
-      assert.equal(await page.getByRole("menuitem", { name: "Retry", exact: true }).count(), 0);
+      assert.equal(await page.getByRole("menuitem", { name: "Try again", exact: true }).count(), 0);
     }
     assert.deepEqual(errors, []);
     console.log(`PASS ${state}: notification content, short-screen scrolling or retry`);

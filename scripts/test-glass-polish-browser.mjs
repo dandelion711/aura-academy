@@ -172,7 +172,9 @@ try {
         await select.waitFor();
         assert.equal(
           await page
-            .locator(".student-location-current")
+            .locator(
+              ".student-location-capsule > .student-location-control > .student-location-label > .student-location-current",
+            )
             .evaluate((node) => node.scrollWidth <= node.clientWidth + 1),
           true,
           "The current screen name stays readable on narrow phones",
