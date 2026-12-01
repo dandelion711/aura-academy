@@ -57,6 +57,8 @@
     "test:teacher-cohorts": "node --experimental-strip-types --test src/lib/course-platform/teacher-access.test.ts scripts/test-teacher-cohorts-edge.mjs scripts/test-teacher-student-accounts.mjs && node --experimental-strip-types scripts/test-teacher-cohorts-database.mjs",
     "test:teacher-cohorts:browser": "node --experimental-strip-types scripts/test-teacher-cohorts-browser.mjs",
     "typecheck": "tsc --noEmit",
+    "prepare": "git config core.hooksPath .githooks >/dev/null 2>&1 || true",
+    "lockfile:sync": "bun install --lockfile-only",
     "audit:unused": "knip",
     "audit:duplicates": "jscpd",
     "audit:outdated": "npm outdated"

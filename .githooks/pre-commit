@@ -1,0 +1,16 @@
+#!/bin/sh
+set -e
+
+if git diff --cached --name-only | grep -qE '^(package\.json|package-lock\.json)$'; then
+  if command -v bun >/dev/null 2>&1; then
+    bun install --lockfile-only
+    bun install --frozen-lockfile --dry-run >/dev/null
+  elif command -v npx >/dev/null 2>&1; then
+    npx --yes bun@1.2.15 install --lockfile-only
+    npx --yes bun@1.2.15 install --frozen-lockfile --dry-run >/dev/null
+  else
+    echo "pre-commit: package.json or package-lock.json changed, but neither bun nor npx is available to sync bun.lock." >&2
+    exit 1
+  fi
+  git add bun.lock
+fi
