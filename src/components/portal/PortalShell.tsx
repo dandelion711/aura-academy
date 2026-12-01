@@ -34,6 +34,8 @@ import { PortalLocationCapsule } from "./PortalLocationCapsule";
 import { usePortalDetailInfo } from "@/hooks/use-portal-detail";
 import { studentPrimaryTabIds } from "./student-navigation";
 import { useMemo, useRef, useState, type ReactNode } from "react";
+import studentWavesDesktop from "@/assets/portal/student-waves-desktop.avif";
+import studentWavesMobile from "@/assets/portal/student-waves-mobile.avif";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, CheckCircle2, ChevronDown, LogOut, Menu, Settings2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -194,6 +196,18 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
         <a href="#portal-content" className="portal-skip-link">
           {tr("Skip to content")}
         </a>
+
+        <div aria-hidden="true" className="student-sidebar-backdrop-clip">
+          <picture className="student-sidebar-backdrop-picture">
+            <source media="(max-width: 1023px)" srcSet={studentWavesMobile} />
+            <img
+              src={studentWavesDesktop}
+              alt=""
+              data-glisse-backdrop=""
+              className="student-backdrop-image"
+            />
+          </picture>
+        </div>
 
         <GlassSidebar
           collapsible="offcanvas"

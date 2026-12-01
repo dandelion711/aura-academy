@@ -9,7 +9,7 @@
   --lg-foreground: #102538;
   --lg-muted: rgb(32 56 78 / 68%);
   --lg-glass: rgb(248 252 255 / 58%);
-  --lg-sidebar-glass: rgb(242 249 255 / 62%);
+  --lg-sidebar-glass: rgb(242 249 255 / 44%);
   --lg-sidebar-radius: 28px;
   --lg-sidebar-width: 224px;
   --lg-sidebar-icon: #0a66d6;
@@ -247,12 +247,45 @@
   z-index: -1;
   border-radius: inherit;
   pointer-events: none;
-  background-color: rgb(248 252 255 / 68%);
-  backdrop-filter: blur(6px) saturate(1.35);
-  -webkit-backdrop-filter: blur(6px) saturate(1.35);
+  background-color: rgb(248 252 255 / 62%);
+  background-image: linear-gradient(
+    155deg,
+    rgb(255 255 255 / 38%) 0%,
+    rgb(255 255 255 / 8%) 38%,
+    rgb(255 255 255 / 0%) 64%,
+    rgb(255 255 255 / 22%) 100%
+  );
+  backdrop-filter: blur(6px) saturate(1.5);
+  -webkit-backdrop-filter: blur(6px) saturate(1.5);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 72%),
-    inset 0 0 0 0.5px rgb(255 255 255 / 35%);
+    inset 0 1px 0 rgb(255 255 255 / 84%),
+    inset 0 -1px 0 rgb(255 255 255 / 28%),
+    inset 0 0 0 0.5px rgb(255 255 255 / 44%);
+}
+
+/* Pure-CSS Liquid Glass diagonal specular rim catchlight (0 ms scroll cost). */
+.student-glass-workspace .overview-widget-material::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 92%) 0%,
+    rgb(255 255 255 / 32%) 28%,
+    rgb(255 255 255 / 12%) 56%,
+    rgb(255 255 255 / 68%) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
 }
 
 /* Cloned overview cards inside the static opening backdrop skip per-frame blur
@@ -278,12 +311,30 @@
 }
 
 .student-glass-workspace .portal-next-lesson .overview-widget-material {
-  background-color: rgb(10 30 56 / 60%);
-  backdrop-filter: blur(6px) saturate(1.3);
-  -webkit-backdrop-filter: blur(6px) saturate(1.3);
+  background-color: rgb(10 30 56 / 56%);
+  background-image: linear-gradient(
+    155deg,
+    rgb(190 232 255 / 18%) 0%,
+    rgb(190 232 255 / 2%) 42%,
+    rgb(190 232 255 / 0%) 68%,
+    rgb(160 220 255 / 12%) 100%
+  );
+  backdrop-filter: blur(6px) saturate(1.45);
+  -webkit-backdrop-filter: blur(6px) saturate(1.45);
   box-shadow:
-    inset 0 1px 0 rgb(211 238 255 / 26%),
-    inset 0 0 0 0.5px rgb(211 238 255 / 20%);
+    inset 0 1px 0 rgb(211 238 255 / 38%),
+    inset 0 -1px 0 rgb(165 218 255 / 16%),
+    inset 0 0 0 0.5px rgb(211 238 255 / 24%);
+}
+
+.student-glass-workspace .portal-next-lesson .overview-widget-material::before {
+  background: linear-gradient(
+    135deg,
+    rgb(220 242 255 / 64%) 0%,
+    rgb(180 226 255 / 16%) 32%,
+    rgb(180 226 255 / 6%) 60%,
+    rgb(210 238 255 / 42%) 100%
+  );
 }
 
 .student-glass-workspace .student-overview-grid > .portal-next-lesson {
@@ -372,7 +423,7 @@
   --lg-foreground: #102538;
   --lg-muted: rgb(32 56 78 / 68%);
   --lg-glass: rgb(248 252 255 / 58%);
-  --lg-sidebar-glass: rgb(242 249 255 / 62%);
+  --lg-sidebar-glass: rgb(242 249 255 / 44%);
   --lg-glass-active: rgb(232 242 252 / 78%);
   --lg-glass-clear: rgb(248 252 255 / 18%);
   --lg-glass-clear-active: rgb(248 252 255 / 32%);
@@ -409,12 +460,20 @@
    buttons and chrome pills: less milky frost and lighter blur than cards/menus. */
 .student-glass-workspace .lg-button:not([data-variant="filled"]),
 .student-glass-workspace .aura-action-menu .lg-menu > .lg-button,
-.student-glass-workspace .lg-sidebar-trigger.lg-button,
-.student-glass-workspace .student-location-face > .student-location-material.aura-glass {
+.student-glass-workspace .lg-sidebar-trigger.lg-button {
   --lg-glass: rgb(255 255 255 / 28%);
   --lg-glass-active: rgb(255 255 255 / 44%);
   --lg-blur: 1.5px;
   --lg-rim-shine: 0.55;
+}
+
+/* Keep the focal navigation/back pill clear so real rim refraction stands out
+   over both wallpaper and scrolled cards while keeping its label legible over dark text. */
+.student-glass-workspace .student-location-face > .student-location-material.aura-glass {
+  --lg-glass: rgb(255 255 255 / 34%);
+  --lg-glass-active: rgb(255 255 255 / 48%);
+  --lg-blur: 2px;
+  --lg-rim-shine: 0.6;
 }
 
 /* Keep Glisse Switch & Input internal controls at Glisse's exact native geometry. */
@@ -433,18 +492,20 @@
   align-items: center;
 }
 
-/* Chrome/macOS Skia Graphite hits a Dawn GPU stall cliff once >=3 simultaneous
-   SVG backdrop-filter: url() lenses coexist with blurred overview/sidebar layers.
-   Keep Glisse's specular --lg-rim, press springs, and live SVG refraction on
-   opened transient surfaces (.lg-menu-surface, Modal, Dialog, Sheet,
-   ContextMenu, active lifted TabBar/SegmentedControl thumb lenses), while using
-   lightweight CSS blur+saturate on always-visible student chrome and resting controls. */
+/* Keep Liquid Glass fast across both Safari/WebKit and Chrome/macOS:
+   - Desktop sidebar uses WebGL 2 createOpticLens over the static wallpaper <img> (data-drawn="whole",
+     0 CSS backdrop-filter passes, O(1) scroll cost across Safari, Chrome, and Firefox).
+   - Never put data-glisse-backdrop on the scrolling DOM container (.portal-app-frame): Glisse's
+     DOM MutationObserver (attributes+subtree) re-surveys every node & text glyph on hover/glow
+     mutations (~123ms/frame = 8 FPS in Safari on M5).
+   - Chrome keeps live SVG backdrop-filter refraction on only the focal back pill
+     (.student-location-material, N=1 resting, max 2 with an open menu — below the >=3 Dawn stall cliff),
+     while non-focal resting buttons stay on lightweight CSS blur+saturate. */
 .student-glass-workspace .portal-nav-indicator.aura-glass,
-.student-glass-workspace .student-location-face > .student-location-material.aura-glass,
 .student-glass-workspace .aura-action-menu .lg-menu > .lg-button,
-.student-glass-workspace .lg-button,
-.student-glass-workspace .lg-sidebar-panel.lg-glass,
-.student-glass-workspace .lg-sidebar-trigger.lg-button,
+.student-glass-workspace .lg-button:not(.lg-sidebar-trigger),
+.student-glass-workspace .lg-sidebar-panel.lg-glass:not([data-drawn="whole"]),
+.student-glass-workspace .lg-sidebar-trigger.lg-button:not([data-drawn="whole"]),
 .student-glass-workspace .lg-toolbar-group.lg-glass,
 .student-glass-workspace .lg-tab-bar > .lg-tab-bar-glass,
 .student-glass-workspace .lg-segmented > .lg-tab-bar-glass,
@@ -586,6 +647,11 @@ html:has(body .student-glass-workspace),
 html body:has(.student-glass-workspace) {
   background-color: #0756bd;
 }
+.learning-workspace.student-glass-workspace:has([data-widget-wallpaper], [data-portal-surface="widget"]),
+html:has(body .student-glass-workspace :is([data-widget-wallpaper], [data-portal-surface="widget"])),
+html body:has(.student-glass-workspace :is([data-widget-wallpaper], [data-portal-surface="widget"])) {
+  background-color: #e4f1fc;
+}
 .student-glass-workspace .student-chrome {
   position: sticky;
   flex-shrink: 0;
@@ -696,7 +762,8 @@ html body:has(.student-glass-workspace) {
   scale: 1 !important;
   translate: none !important;
 }
-.student-location-capsule .student-location-back.aura-glass-button::after {
+.student-location-capsule .student-location-back.aura-glass-button::after,
+.student-location-capsule .student-location-back.aura-glass-button > .lg-drawn {
   display: none;
 }
 .student-location-capsule .student-location-control {
@@ -1217,6 +1284,11 @@ body[data-scroll-locked]:has(.student-workspace) {
   html body:has(.student-glass-workspace) {
     background-color: #09182d;
   }
+  .learning-workspace.student-glass-workspace:has([data-widget-wallpaper], [data-portal-surface="widget"]),
+  html:has(body .student-glass-workspace :is([data-widget-wallpaper], [data-portal-surface="widget"])),
+  html body:has(.student-glass-workspace :is([data-widget-wallpaper], [data-portal-surface="widget"])) {
+    background-color: #0b192c;
+  }
   body:has(.student-workspace)
     :is(
       .aura-glass,
@@ -1235,7 +1307,7 @@ body[data-scroll-locked]:has(.student-workspace) {
     --lg-foreground: #eef4fb;
     --lg-muted: rgb(188 209 230 / 82%);
     --lg-glass: rgb(22 38 58 / 48%);
-    --lg-sidebar-glass: rgb(18 32 50 / 64%);
+    --lg-sidebar-glass: rgb(18 32 50 / 48%);
     --lg-sidebar-icon: #7cc4fa;
     --lg-sidebar-selection: rgb(48 76 112 / 56%);
     --lg-sidebar-selection-foreground: #eef4fb;
@@ -1316,18 +1388,36 @@ body[data-scroll-locked]:has(.student-workspace) {
     box-shadow: 0 12px 34px -12px rgb(0 6 16 / 52%);
   }
   .student-glass-workspace .overview-widget-material {
-    background-color: rgb(18 32 50 / 68%);
-    backdrop-filter: blur(6px) saturate(1.35);
-    -webkit-backdrop-filter: blur(6px) saturate(1.35);
+    background-color: rgb(18 32 50 / 60%);
+    background-image: linear-gradient(
+      155deg,
+      rgb(255 255 255 / 10%) 0%,
+      rgb(255 255 255 / 2%) 42%,
+      rgb(255 255 255 / 0%) 68%,
+      rgb(165 218 255 / 8%) 100%
+    );
+    backdrop-filter: blur(6px) saturate(1.5);
+    -webkit-backdrop-filter: blur(6px) saturate(1.5);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 14%),
-      inset 0 0 0 0.5px rgb(255 255 255 / 18%);
+      inset 0 1px 0 rgb(255 255 255 / 22%),
+      inset 0 -1px 0 rgb(255 255 255 / 8%),
+      inset 0 0 0 0.5px rgb(255 255 255 / 20%);
+  }
+  .student-glass-workspace .overview-widget-material::before {
+    background: linear-gradient(
+      135deg,
+      rgb(255 255 255 / 42%) 0%,
+      rgb(255 255 255 / 12%) 30%,
+      rgb(255 255 255 / 5%) 58%,
+      rgb(190 228 255 / 28%) 100%
+    );
   }
   .student-glass-workspace .portal-next-lesson .overview-widget-material {
-    background-color: rgb(15 44 78 / 64%);
+    background-color: rgb(15 44 78 / 58%);
     box-shadow:
-      inset 0 1px 0 rgb(165 218 255 / 22%),
-      inset 0 0 0 0.5px rgb(165 218 255 / 20%);
+      inset 0 1px 0 rgb(165 218 255 / 30%),
+      inset 0 -1px 0 rgb(165 218 255 / 12%),
+      inset 0 0 0 0.5px rgb(165 218 255 / 22%);
   }
   .student-glass-workspace .student-overview-grid > .portal-next-lesson {
     border-color: rgb(125 211 252 / 24%);

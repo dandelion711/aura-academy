@@ -1227,10 +1227,16 @@ body:has(.learning-workspace) {
   background: #173c5a;
   color: #fff;
   transform: translateY(-160%);
+  opacity: 0;
+  pointer-events: none;
+  clip-path: inset(50%);
 }
 
 .portal-skip-link:focus {
   transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+  clip-path: none;
 }
 
 /* Apply workspace tokens at the body too: Radix surfaces mount beside the app. */

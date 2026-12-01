@@ -57,22 +57,48 @@ try {
       const sidebarSelector = ".student-glass-workspace .lg-sidebar-panel.portal-sidebar";
       assert.equal(await page.locator(sidebarSelector).count(), 1);
       assert.equal(await page.locator(".student-workspace .student-sidebar-glass").count(), 0);
-      const sidebarBlur = await page.locator(sidebarSelector).evaluate((node) => {
+      const sidebarState = await page.locator(sidebarSelector).evaluate((node) => {
         const style = getComputedStyle(node);
-        return style.backdropFilter || style.webkitBackdropFilter;
+        return {
+          backdrop: style.backdropFilter || style.webkitBackdropFilter || "",
+          drawnWhole: node.getAttribute("data-drawn") === "whole" && Boolean(node.querySelector(".lg-drawn > canvas")),
+        };
       });
-      assert.match(sidebarBlur, /blur\(\d+(\.\d+)?px\)/);
-      assert.ok(!sidebarBlur.includes("url("), `expected lightweight blur, got ${sidebarBlur}`);
-      const restingSvgBackdrops = await page.evaluate(() =>
+      assert.ok(
+        sidebarState.drawnWhole || /blur\(\d+(\.\d+)?px\)/.test(sidebarState.backdrop),
+        `expected WebGL drawn glass or lightweight blur, got ${JSON.stringify(sidebarState)}`,
+      );
+      assert.ok(
+        !sidebarState.backdrop.includes("url("),
+        `expected no SVG backdrop-filter on sidebar, got ${sidebarState.backdrop}`,
+      );
+      const nonFocalSvgBackdrops = await page.evaluate(() =>
         [
           ...document.querySelectorAll(
-            ".student-glass-workspace .lg-sidebar-panel, .student-glass-workspace .lg-sidebar-trigger, .student-glass-workspace .lg-toolbar-group, .student-glass-workspace .lg-tab-bar-glass, .student-glass-workspace .portal-nav-indicator, .student-glass-workspace .student-location-material, .student-glass-workspace .aura-action-menu .lg-menu > .lg-button",
+            ".student-glass-workspace .lg-sidebar-panel, .student-glass-workspace .lg-sidebar-trigger, .student-glass-workspace .lg-toolbar-group, .student-glass-workspace .lg-tab-bar-glass, .student-glass-workspace .portal-nav-indicator, .student-glass-workspace .aura-action-menu .lg-menu > .lg-button",
           ),
         ]
           .map((node) => getComputedStyle(node).backdropFilter || "")
           .filter((value) => value.includes("url(")),
       );
-      assert.deepEqual(restingSvgBackdrops, []);
+      assert.deepEqual(nonFocalSvgBackdrops, []);
+      const totalRestingSvgBackdrops = await page.evaluate(() =>
+        [
+          ...document.querySelectorAll(
+            ".student-glass-workspace .lg-sidebar-panel, .student-glass-workspace .lg-sidebar-trigger, .student-glass-workspace .lg-toolbar-group, .student-glass-workspace .lg-tab-bar-glass, .student-glass-workspace .portal-nav-indicator, .student-glass-workspace .student-location-material, .student-glass-workspace .aura-action-menu .lg-menu > .lg-button",
+          ),
+        ]
+          .filter((node) => {
+            const style = getComputedStyle(node);
+            const rect = node.getBoundingClientRect();
+            return style.display !== "none" && rect.width > 0 && rect.height > 0 && (style.backdropFilter || "").includes("url(");
+          })
+          .length,
+      );
+      assert.ok(
+        totalRestingSvgBackdrops <= 1,
+        `expected at most 1 resting SVG lens to stay below Chrome Dawn stall cliff, got ${totalRestingSvgBackdrops}`,
+      );
       const language = page.getByRole("button", { name: "Language", exact: true });
       await language.click();
       await page.getByRole("menuitem", { name: "Русский" }).click();

@@ -23,6 +23,45 @@
     max(var(--lg-sidebar-inset, 12px), var(--safe-left));
 }
 
+/* Real wallpaper image clipped strictly to the expanded desktop sidebar column so Glisse's
+   WebGL 2 createOpticLens bends the waves inside the sidebar across Safari, Chrome, and Firefox
+   with zero CSS backdrop-filter passes and without hiding scrolling cards under the top toolbar. */
+.student-glass-workspace .student-sidebar-backdrop-clip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: calc(var(--lg-sidebar-width, 236px) + 2 * var(--lg-sidebar-inset, 12px) + var(--safe-left));
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.student-glass-workspace:has(> .lg-sidebar[data-state="collapsed"]) .student-sidebar-backdrop-clip,
+.student-glass-workspace:has(> .lg-sidebar[data-mobile]) .student-sidebar-backdrop-clip,
+.student-glass-workspace:has([data-widget-wallpaper]) .student-sidebar-backdrop-clip,
+.student-glass-workspace:has([data-portal-surface="widget"]) .student-sidebar-backdrop-clip {
+  width: 0;
+}
+
+.student-glass-workspace .student-sidebar-backdrop-picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.student-glass-workspace .student-backdrop-image {
+  position: absolute;
+  top: -5dvh;
+  left: -5vw;
+  width: 110vw;
+  height: 110dvh;
+  max-width: none;
+  object-fit: cover;
+  object-position: center;
+  pointer-events: none;
+}
+
 .learning-workspace.student-glass-workspace .lg-sidebar-panel.portal-sidebar,
 .learning-workspace.student-glass-workspace .aura-plain-sidebar-panel.portal-sidebar {
   position: sticky;
@@ -37,15 +76,21 @@
   padding: 0;
   border: 0;
   border-radius: var(--lg-sidebar-radius, 28px);
-  background-color: var(--lg-sidebar-glass, rgb(242 249 255 / 62%));
-  --lg-blur: 10px;
-  --lg-filter: saturate(1.5) !important;
-  backdrop-filter: blur(var(--lg-blur, 10px)) saturate(1.5);
-  -webkit-backdrop-filter: blur(var(--lg-blur, 10px)) saturate(1.5);
+  background-color: var(--lg-sidebar-glass, rgb(242 249 255 / 44%));
+  --lg-blur: 6px;
+  --lg-rim-shine: 0.52;
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 68%),
     inset 0 0 0 0.5px rgb(255 255 255 / 35%),
     0 16px 40px -14px rgb(7 38 82 / 26%);
+}
+
+/* Fallback CSS blur when sidebar isn't using Glisse's WebGL 2 drawn lens (e.g. mobile drawer or no WebGL). */
+.learning-workspace.student-glass-workspace .lg-sidebar-panel.portal-sidebar:not([data-drawn="whole"]),
+.learning-workspace.student-glass-workspace .aura-plain-sidebar-panel.portal-sidebar {
+  --lg-filter: saturate(1.5) !important;
+  backdrop-filter: blur(var(--lg-blur, 10px)) saturate(1.5);
+  -webkit-backdrop-filter: blur(var(--lg-blur, 10px)) saturate(1.5);
 }
 
 /* Keep Glisse's macOS riding trigger concentrically nestled in the 28px corner (10px top/right = 28 - 18) and level with the logo row. */
@@ -74,11 +119,36 @@
   padding: 0;
   border-radius: 999px;
   color: #102538;
-  --lg-filter: saturate(1.5) !important;
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+}
+
+.student-glass-workspace .lg-sidebar-bar > .lg-sidebar-trigger.lg-button:not([data-drawn="whole"]) {
+  --lg-filter: saturate(1.5) !important;
+}
+
+/* When the desktop sidebar is expanded, the collapse button rests visually inside the frosted
+   sidebar panel. Don't let createOpticLens punch through the panel to the raw wallpaper behind it;
+   keep a soft glass-on-glass surface with the crisp optical rim. */
+.student-glass-workspace
+  .lg-sidebar[data-state="expanded"]:not([data-mobile])
+  > .lg-sidebar-bar
+  > .lg-sidebar-trigger.lg-button[data-drawn="whole"]
+  > .lg-drawn {
+  display: none;
+}
+
+.student-glass-workspace
+  .lg-sidebar[data-state="expanded"]:not([data-mobile])
+  > .lg-sidebar-bar
+  > .lg-sidebar-trigger.lg-button {
+  --lg-glass: rgb(255 255 255 / 42%);
+  --lg-glass-active: rgb(255 255 255 / 64%);
+  --lg-rim-shine: 0.45;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .student-glass-workspace .student-glass-sidebar .student-sidebar-header {
@@ -546,9 +616,20 @@
 /* --- Dark Mode (Apple HIG) --- */
 
 @media (prefers-color-scheme: dark) {
+  .student-glass-workspace .student-backdrop-image {
+    filter: brightness(0.42) saturate(1.15);
+  }
+
+  .learning-workspace.student-glass-workspace .lg-sidebar-panel.portal-sidebar[data-drawn="whole"],
+  .student-glass-workspace .lg-sidebar-bar > .lg-sidebar-trigger.lg-button[data-drawn="whole"] {
+    --lg-gain: 0.42;
+    --lg-saturate: 1.15;
+  }
+
   .learning-workspace.student-glass-workspace .lg-sidebar-panel.portal-sidebar,
   .learning-workspace.student-glass-workspace .aura-plain-sidebar-panel.portal-sidebar {
-    background-color: var(--lg-sidebar-glass, rgb(18 32 50 / 64%));
+    background-color: var(--lg-sidebar-glass, rgb(18 32 50 / 48%));
+    --lg-rim-shine: 0.28;
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 16%),
       inset 0 0 0 0.5px rgb(255 255 255 / 20%),
@@ -558,6 +639,15 @@
   .student-glass-workspace .lg-sidebar-bar > .lg-sidebar-trigger.lg-button,
   .student-glass-workspace .aura-plain-sidebar-trigger {
     color: #eef4fb;
+  }
+
+  .student-glass-workspace
+    .lg-sidebar[data-state="expanded"]:not([data-mobile])
+    > .lg-sidebar-bar
+    > .lg-sidebar-trigger.lg-button {
+    --lg-glass: rgb(255 255 255 / 12%);
+    --lg-glass-active: rgb(255 255 255 / 22%);
+    --lg-rim-shine: 0.24;
   }
 
   .student-glass-workspace .student-glass-sidebar .student-sidebar-group-label {
@@ -696,6 +786,10 @@
 /* --- Reduced Transparency & High Contrast --- */
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .student-glass-workspace .student-sidebar-backdrop-clip {
+    display: none;
+  }
+
   .learning-workspace.student-glass-workspace .lg-sidebar-panel.portal-sidebar,
   .learning-workspace.student-glass-workspace .aura-plain-sidebar-panel.portal-sidebar,
   .student-glass-workspace .lg-sidebar-bar > .lg-sidebar-trigger.lg-button,
