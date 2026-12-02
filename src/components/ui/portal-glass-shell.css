@@ -25,40 +25,44 @@
 
 /* Real wallpaper image clipped strictly to the expanded desktop sidebar column so Glisse's
    WebGL 2 createOpticLens bends the waves inside the sidebar across Safari, Chrome, and Firefox
-   with zero CSS backdrop-filter passes and without hiding scrolling cards under the top toolbar. */
+   with zero CSS backdrop-filter passes and without hiding scrolling cards under the top toolbar.
+   Keep the <img> at opacity: 0 and aligned via inset: -5% (matching .student-workspace::before
+   pixel-for-pixel) so .student-workspace::before remains the sole visible wallpaper with zero seam. */
 .student-glass-workspace .student-sidebar-backdrop-clip {
   position: fixed;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  width: calc(var(--lg-sidebar-width, 236px) + 2 * var(--lg-sidebar-inset, 12px) + var(--safe-left));
-  overflow: hidden;
+  inset: 0;
   pointer-events: none;
   z-index: -1;
+  clip-path: inset(
+    0
+      calc(
+        100% - var(--lg-sidebar-width, 236px) - 2 * var(--lg-sidebar-inset, 12px) - var(--safe-left)
+      )
+      0 0
+  );
 }
 
 .student-glass-workspace:has(> .lg-sidebar[data-state="collapsed"]) .student-sidebar-backdrop-clip,
 .student-glass-workspace:has(> .lg-sidebar[data-mobile]) .student-sidebar-backdrop-clip,
 .student-glass-workspace:has([data-widget-wallpaper]) .student-sidebar-backdrop-clip,
 .student-glass-workspace:has([data-portal-surface="widget"]) .student-sidebar-backdrop-clip {
-  width: 0;
+  clip-path: inset(0 100% 0 0);
 }
 
 .student-glass-workspace .student-sidebar-backdrop-picture {
+  position: absolute;
+  inset: -5%;
   display: block;
-  width: 100%;
-  height: 100%;
 }
 
 .student-glass-workspace .student-backdrop-image {
-  position: absolute;
-  top: -5dvh;
-  left: -5vw;
-  width: 110vw;
-  height: 110dvh;
+  display: block;
+  width: 100%;
+  height: 100%;
   max-width: none;
   object-fit: cover;
   object-position: center;
+  opacity: 0;
   pointer-events: none;
 }
 
