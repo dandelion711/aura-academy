@@ -1,4 +1,5 @@
 import { glisseStudentRussian } from "./glisse-student.ts";
+import { studentWidgetsRussian } from "./student-widgets.ts";
 import { studentViewRussian } from "./student-view.ts";
 import { uxWritingRussian } from "./ux-writing.ts";
 import { homeworkLoadingRussian } from "./homework-loading.ts";
@@ -20,6 +21,7 @@ const messages = {
 
   ...studentViewRussian,
   ...glisseStudentRussian,
+  ...studentWidgetsRussian,
   "Welcome to": "Добро пожаловать в",
   "Loading {section}…": "Загружаем раздел «{section}»…",
   "Could not load this section. Try again.": "Не удалось загрузить раздел. Попробуйте ещё раз.",
@@ -138,23 +140,23 @@ const messages = {
     "{course} · {exam}. Заполните оценку преподавателя, чтобы увидеть результат.",
 
   "Teaching attitude": "Отношение к преподаванию",
-  "The teacher is patient and enthusiastic, pays attention to each student's progress, checks homework promptly and provides personalized feedback.":
-    "Преподаватель терпелив и полон энтузиазма, уделяет внимание прогрессу каждого студента, вовремя проверяет домашние задания и даёт индивидуальные отзывы.",
-  "Course content": "Учебный материал",
-  "The course content is engaging and practical, covers listening, speaking, reading, writing and Chinese culture, has an appropriate level of difficulty and relates to everyday life.":
-    "Содержание курса увлекательное и практичное, охватывает языковые навыки (аудирование, говорение, чтение, письмо) и культуру Китая, имеет оптимальную сложность и близко к реальной жизни.",
+  "The instructor is well-prepared, punctual, and conscientious in class, treats students with respect, and provides timely, constructive feedback on assignments and questions.":
+    "Преподаватель тщательно готовится к занятиям, пунктуален и ответственно ведёт курс, уважительно относится к студентам, своевременно проверяет задания и даёт содержательную обратную связь.",
+  "Course content": "Содержание курса",
+  "Course content is well-structured and aligned with the syllabus, pitched at an appropriate level of difficulty, and integrates core language skills with practical usage and relevant cultural context.":
+    "Материал курса логично структурирован и соответствует учебной программе, имеет оптимальный уровень сложности и сочетает развитие языковых навыков с практическим применением и культурным контекстом.",
   "Teaching methodology": "Методика преподавания",
-  "The teacher explains grammar and vocabulary clearly and uses effective methods to help students develop a solid understanding of the language.":
-    "Преподаватель понятно объясняет грамматику и лексику, использует эффективные методы, помогая студентам прочно освоить закономерности языка.",
-  "Learning outcomes": "Результаты обучения",
-  "The learning outcomes are clear. At this stage of the course, I can noticeably feel that my Chinese language skills have improved.":
-    "Результаты обучения очевидны. На данном этапе обучения я отчётливо чувствую рост своего уровня владения китайским языком.",
+  "Explanations are clear, logical, and well-paced, with key concepts and common difficulties addressed effectively. The instructor encourages active classroom interaction and adapts teaching methods to students' comprehension.":
+    "Объяснения последовательны, понятны и выдержаны в хорошем темпе, сложные темы разбираются чётко. Преподаватель поддерживает активное взаимодействие на занятиях и учитывает уровень усвоения материала студентами.",
+  "Teaching effectiveness": "Результаты обучения",
+  "Classes are focused and productive. Through this stage of the course, I have achieved the expected learning goals and strengthened my practical proficiency and confidence in the target language.":
+    "Занятия проходят продуктивно и в рабочей атмосфере. На данном этапе курса достигнуты запланированные учебные цели, а практическое владение изучаемым языком и уверенность в его использовании заметно выросли.",
   "Required · Enter a whole number from 0 to {max}":
     "Обязательное поле · Введите целое число от 0 до {max}",
-  "What did you like most about this course? (optional)":
-    "Что вам больше всего понравилось в этом курсе? (необязательно)",
-  "What do you think could be improved in this course? (optional)":
-    "Что можно улучшить в этом курсе? (необязательно)",
+  "What aspects of the course or instruction were most effective? (optional)":
+    "Какие стороны курса и преподавания оказались наиболее удачными? (необязательно)",
+  "What suggestions do you have for improving the course or instruction? (optional)":
+    "Какие у вас есть предложения по улучшению курса или преподавания? (необязательно)",
   "Submit evaluation and view results": "Отправить оценку и посмотреть результаты",
   "Enter a whole number within the allowed range for every required question.":
     "Введите целое число в указанном диапазоне для каждого обязательного вопроса.",

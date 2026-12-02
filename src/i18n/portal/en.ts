@@ -1,4 +1,5 @@
 import { glisseStudentEnglish } from "./glisse-student.ts";
+import { studentWidgetsEnglish } from "./student-widgets.ts";
 import { studentViewEnglish } from "./student-view.ts";
 import { uxWritingEnglish } from "./ux-writing.ts";
 import { homeworkLoadingEnglish } from "./homework-loading.ts";
@@ -20,6 +21,7 @@ const messages = {
 
   ...studentViewEnglish,
   ...glisseStudentEnglish,
+  ...studentWidgetsEnglish,
   "Welcome to": "Welcome to",
   "Loading {section}…": "Loading {section}…",
   "Could not load this section. Try again.": "Could not load this section. Try again.",
@@ -139,23 +141,23 @@ const messages = {
     "{course} · {exam}. Complete the teacher evaluation to view your result.",
 
   "Teaching attitude": "Teaching attitude",
-  "The teacher is patient and enthusiastic, pays attention to each student's progress, checks homework promptly and provides personalized feedback.":
-    "The teacher is patient and enthusiastic, pays attention to each student's progress, checks homework promptly and provides personalized feedback.",
+  "The instructor is well-prepared, punctual, and conscientious in class, treats students with respect, and provides timely, constructive feedback on assignments and questions.":
+    "The instructor is well-prepared, punctual, and conscientious in class, treats students with respect, and provides timely, constructive feedback on assignments and questions.",
   "Course content": "Course content",
-  "The course content is engaging and practical, covers listening, speaking, reading, writing and Chinese culture, has an appropriate level of difficulty and relates to everyday life.":
-    "The course content is engaging and practical, covers listening, speaking, reading, writing and Chinese culture, has an appropriate level of difficulty and relates to everyday life.",
+  "Course content is well-structured and aligned with the syllabus, pitched at an appropriate level of difficulty, and integrates core language skills with practical usage and relevant cultural context.":
+    "Course content is well-structured and aligned with the syllabus, pitched at an appropriate level of difficulty, and integrates core language skills with practical usage and relevant cultural context.",
   "Teaching methodology": "Teaching methodology",
-  "The teacher explains grammar and vocabulary clearly and uses effective methods to help students develop a solid understanding of the language.":
-    "The teacher explains grammar and vocabulary clearly and uses effective methods to help students develop a solid understanding of the language.",
-  "Learning outcomes": "Learning outcomes",
-  "The learning outcomes are clear. At this stage of the course, I can noticeably feel that my Chinese language skills have improved.":
-    "The learning outcomes are clear. At this stage of the course, I can noticeably feel that my Chinese language skills have improved.",
+  "Explanations are clear, logical, and well-paced, with key concepts and common difficulties addressed effectively. The instructor encourages active classroom interaction and adapts teaching methods to students' comprehension.":
+    "Explanations are clear, logical, and well-paced, with key concepts and common difficulties addressed effectively. The instructor encourages active classroom interaction and adapts teaching methods to students' comprehension.",
+  "Teaching effectiveness": "Teaching effectiveness",
+  "Classes are focused and productive. Through this stage of the course, I have achieved the expected learning goals and strengthened my practical proficiency and confidence in the target language.":
+    "Classes are focused and productive. Through this stage of the course, I have achieved the expected learning goals and strengthened my practical proficiency and confidence in the target language.",
   "Required · Enter a whole number from 0 to {max}":
     "Required · Enter a whole number from 0 to {max}",
-  "What did you like most about this course? (optional)":
-    "What did you like most about this course? (optional)",
-  "What do you think could be improved in this course? (optional)":
-    "What do you think could be improved in this course? (optional)",
+  "What aspects of the course or instruction were most effective? (optional)":
+    "What aspects of the course or instruction were most effective? (optional)",
+  "What suggestions do you have for improving the course or instruction? (optional)":
+    "What suggestions do you have for improving the course or instruction? (optional)",
   "Submit evaluation and view results": "Submit evaluation and view results",
   "Enter a whole number within the allowed range for every required question.":
     "Enter a whole number within the allowed range for every required question.",

@@ -1,9 +1,11 @@
 import type { PortalCatalog } from "../portal-messages.ts";
 import { glisseStudentChinese } from "./glisse-student.ts";
+import { studentWidgetsChinese } from "./student-widgets.ts";
 
 // Written for the Chinese interface; English strings serve only as stable message IDs.
 const messages = {
   ...glisseStudentChinese,
+  ...studentWidgetsChinese,
   "Opening your learning center…": "正在打开学习中心…",
   "Your learning center is open": "学习中心已打开",
   "Sign in another way": "使用其他方式登录",
@@ -728,21 +730,22 @@ const messages = {
   "{course} · {exam}. Complete the teacher evaluation to view your result.":
     "{course} · {exam}。完成教师评价后，即可查看成绩。",
   "Teaching attitude": "教学态度",
-  "The teacher is patient and enthusiastic, pays attention to each student's progress, checks homework promptly and provides personalized feedback.":
-    "教师耐心热情，关注每位学员的进步，及时批改作业并提供有针对性的反馈。",
+  "The instructor is well-prepared, punctual, and conscientious in class, treats students with respect, and provides timely, constructive feedback on assignments and questions.":
+    "备课充分，按时上下课，治学严谨；尊重并关注学生学习情况，能及时批改作业并针对问题给予有效反馈。",
   "Course content": "教学内容",
-  "The course content is engaging and practical, covers listening, speaking, reading, writing and Chinese culture, has an appropriate level of difficulty and relates to everyday life.":
-    "课程内容生动实用，涵盖听、说、读、写与中国文化，难度适中，贴近日常生活。",
+  "Course content is well-structured and aligned with the syllabus, pitched at an appropriate level of difficulty, and integrates core language skills with practical usage and relevant cultural context.":
+    "课程内容结构清晰、紧扣教学大纲与培养目标，难易适中，有机结合核心语言技能训练、实际运用与相关文化背景。",
   "Teaching methodology": "教学方法",
-  "The teacher explains grammar and vocabulary clearly and uses effective methods to help students develop a solid understanding of the language.":
-    "教师讲解语法和词汇清晰易懂，教学方法有效，帮助我扎实掌握语言规律。",
-  "Learning outcomes": "学习收获",
-  "The learning outcomes are clear. At this stage of the course, I can noticeably feel that my Chinese language skills have improved.":
-    "课程学习效果明显。在这一阶段，我能感受到自己的中文水平有所提高。",
+  "Explanations are clear, logical, and well-paced, with key concepts and common difficulties addressed effectively. The instructor encourages active classroom interaction and adapts teaching methods to students' comprehension.":
+    "讲解条理清晰、重点难点突出、节奏得当；善于运用多样化的教学方式促进课堂互动与思考，并能根据学生掌握情况适时调整教学。",
+  "Teaching effectiveness": "教学效果",
+  "Classes are focused and productive. Through this stage of the course, I have achieved the expected learning goals and strengthened my practical proficiency and confidence in the target language.":
+    "课堂学习氛围良好、效率较高；通过本阶段学习，基本达到预期教学目标，目标语言的综合运用能力与学习信心均得到明显提升。",
   "Required · Enter a whole number from 0 to {max}": "必填 · 请输入0至{max}之间的整数",
-  "What did you like most about this course? (optional)": "这门课程中，您最喜欢哪些方面？（选填）",
-  "What do you think could be improved in this course? (optional)":
-    "您认为这门课程有哪些地方可以改进？（选填）",
+  "What aspects of the course or instruction were most effective? (optional)":
+    "本课程的教学亮点或最令您满意的方面（选填）",
+  "What suggestions do you have for improving the course or instruction? (optional)":
+    "对本课程教学内容、方式或其他方面的改进建议（选填）",
   "Submit evaluation and view results": "提交评价并查看成绩",
   "Enter a whole number within the allowed range for every required question.":
     "请为每道必答题填写指定范围内的整数。",

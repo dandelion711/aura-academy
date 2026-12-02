@@ -651,7 +651,7 @@ try {
         ["Teaching attitude", "20"],
         ["Course content", "20"],
         ["Teaching methodology", "40"],
-        ["Learning outcomes", "20"],
+        ["Teaching effectiveness", "20"],
       ])
         await evaluationDialog.getByLabel(label, { exact: true }).fill(value);
       await evaluationDialog

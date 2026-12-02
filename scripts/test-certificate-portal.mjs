@@ -732,7 +732,7 @@ try {
       await dialog.getByLabel("Teaching attitude", { exact: true }).fill("1.5");
       await dialog.getByLabel("Course content", { exact: true }).fill("20");
       await dialog.getByLabel("Teaching methodology", { exact: true }).fill("40");
-      await dialog.getByLabel("Learning outcomes", { exact: true }).fill("20");
+      await dialog.getByLabel("Teaching effectiveness", { exact: true }).fill("20");
       await dialog
         .getByRole("button", { name: "Submit evaluation and view results" })
         .click({ noWaitAfter: true });

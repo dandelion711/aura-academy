@@ -216,28 +216,28 @@ export const evaluationQuestions = [
     max: 20,
     title: "Teaching attitude",
     description:
-      "The teacher is patient and enthusiastic, pays attention to each student's progress, checks homework promptly and provides personalized feedback.",
+      "The instructor is well-prepared, punctual, and conscientious in class, treats students with respect, and provides timely, constructive feedback on assignments and questions.",
   },
   {
     key: "content",
     max: 20,
     title: "Course content",
     description:
-      "The course content is engaging and practical, covers listening, speaking, reading, writing and Chinese culture, has an appropriate level of difficulty and relates to everyday life.",
+      "Course content is well-structured and aligned with the syllabus, pitched at an appropriate level of difficulty, and integrates core language skills with practical usage and relevant cultural context.",
   },
   {
     key: "methodology",
     max: 40,
     title: "Teaching methodology",
     description:
-      "The teacher explains grammar and vocabulary clearly and uses effective methods to help students develop a solid understanding of the language.",
+      "Explanations are clear, logical, and well-paced, with key concepts and common difficulties addressed effectively. The instructor encourages active classroom interaction and adapts teaching methods to students' comprehension.",
   },
   {
     key: "results",
     max: 20,
-    title: "Learning outcomes",
+    title: "Teaching effectiveness",
     description:
-      "The learning outcomes are clear. At this stage of the course, I can noticeably feel that my Chinese language skills have improved.",
+      "Classes are focused and productive. Through this stage of the course, I have achieved the expected learning goals and strengthened my practical proficiency and confidence in the target language.",
   },
 ] as const;
 export function validEvaluation(evaluation: EvaluationAnswers) {

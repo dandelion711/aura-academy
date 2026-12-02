@@ -12,8 +12,8 @@ export function evaluationCsv(
     "Course",
     "Exam",
     ...evaluationQuestions.map(({ title, max }) => `${tr(title)} (0–${max})`),
-    tr("What did you like most about this course? (optional)"),
-    tr("What do you think could be improved in this course? (optional)"),
+    tr("What aspects of the course or instruction were most effective? (optional)"),
+    tr("What suggestions do you have for improving the course or instruction? (optional)"),
   ];
   const rows = evaluations.map((evaluation) => [
     evaluation.evaluation_id,

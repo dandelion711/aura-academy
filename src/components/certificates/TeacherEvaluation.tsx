@@ -137,13 +137,13 @@ export function TeacherEvaluationForm({
         })}
         <label className="block space-y-2 text-sm font-medium">
           <span className="aura-overlay-label block">
-            {tr("What did you like most about this course? (optional)")}
+            {tr("What aspects of the course or instruction were most effective? (optional)")}
           </span>
           <textarea name="liked" maxLength={4000} className="aura-overlay-textarea" />
         </label>
         <label className="block space-y-2 text-sm font-medium">
           <span className="aura-overlay-label block">
-            {tr("What do you think could be improved in this course? (optional)")}
+            {tr("What suggestions do you have for improving the course or instruction? (optional)")}
           </span>
           <textarea name="improvements" maxLength={4000} className="aura-overlay-textarea" />
         </label>
@@ -195,7 +195,7 @@ export function TeacherEvaluationForm({
         </div>
       ))}
       <label className="block space-y-2 text-sm font-medium">
-        <span>{tr("What did you like most about this course? (optional)")}</span>
+        <span>{tr("What aspects of the course or instruction were most effective? (optional)")}</span>
         <textarea
           name="liked"
           maxLength={4000}
@@ -203,7 +203,7 @@ export function TeacherEvaluationForm({
         />
       </label>
       <label className="block space-y-2 text-sm font-medium">
-        <span>{tr("What do you think could be improved in this course? (optional)")}</span>
+        <span>{tr("What suggestions do you have for improving the course or instruction? (optional)")}</span>
         <textarea
           name="improvements"
           maxLength={4000}
@@ -299,8 +299,8 @@ export function AdminTeacherEvaluations({
                 <dt className="font-medium">
                   {tr(
                     key === "liked"
-                      ? "What did you like most about this course? (optional)"
-                      : "What do you think could be improved in this course? (optional)",
+                      ? "What aspects of the course or instruction were most effective? (optional)"
+                      : "What suggestions do you have for improving the course or instruction? (optional)",
                   )}
                 </dt>
                 <dd className="mt-1 whitespace-pre-wrap break-words text-slate-600">
