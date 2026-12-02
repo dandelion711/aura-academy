@@ -23,6 +23,8 @@ test(
   async () => {
     let role = "student";
     let wrongRole = false;
+    let transientProfile401 = false;
+    let restoreDelayMs = 0;
     let loginCount = 0;
     let portalLoads = 0;
     let certificateLoads = 0;
@@ -32,6 +34,13 @@ test(
       const request = new URL(req.url, "http://localhost");
       const path = request.pathname;
       if (path === "/rest/v1/profiles") {
+        if (transientProfile401) {
+          transientProfile401 = false;
+          res.statusCode = 401;
+          res.setHeader("Content-Type", "application/json");
+          res.end(JSON.stringify({ code: "PGRST303", message: "JWT issued at future" }));
+          return;
+        }
         loginCount++;
         res.setHeader("Content-Type", "application/json");
         res.end(
@@ -54,11 +63,19 @@ test(
         <label for="password">Password</label><input id="password" type="password" required>
         <button type="submit">Sign in</button></form>
         <script>async function restore(){
-          await (await fetch('/rest/v1/profiles?id=eq.fixture')).json(); localStorage.setItem('session','signed-in');
+          let res = await fetch('/rest/v1/profiles?id=eq.fixture');
+          if (res.status === 401) {
+            await new Promise(r => setTimeout(r, 150));
+            res = await fetch('/rest/v1/profiles?id=eq.fixture');
+          }
+          await res.json(); localStorage.setItem('session','signed-in');
           history.pushState(null,'',${JSON.stringify(destination)}); document.body.innerHTML=${JSON.stringify(content)};
         }
         document.querySelector('form').onsubmit=async e=>{e.preventDefault();await restore()};
-        if(localStorage.getItem('session'))restore();</script>
+        if(localStorage.getItem('session')){
+          if (${restoreDelayMs} > 0) setTimeout(restore, ${restoreDelayMs});
+          else restore();
+        }</script>
         </body></html>`);
       } else if (path === "/portal") {
         portalLoads++;
@@ -104,8 +121,11 @@ test(
         });
         const context = await browser.createBrowserContext();
         try {
+          if (role === "student") transientProfile401 = true;
           await authenticate(context, { url: `${origin}/portal` });
+          if (role === "teacher") restoreDelayMs = 300;
           await authenticate(context, { url: `${origin}/certificates` });
+          restoreDelayMs = 0;
           if (role === "student") {
             const page = await context.newPage();
             await page.goto(`${origin}/certificates`);

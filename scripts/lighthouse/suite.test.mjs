@@ -56,3 +56,60 @@ test("all roles run despite a failure, stale scores are removed, other devices a
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("transient collection failures on a verified release retry once; deployment failures do not", async () => {
+  const root = mkdtempSync(join(tmpdir(), "aura-lighthouse-retry-"));
+  try {
+    const attempts = { public: 0, student: 0, teacher: 0, admin: 0 };
+    const results = await runSuite({
+      root,
+      env: { LHCI_DEVICE: "mobile" },
+      run: async (profile) => {
+        attempts[profile] += 1;
+        const dir = join(root, profile, "mobile");
+        mkdirSync(dir, { recursive: true });
+        if (profile === "student" && attempts.student === 1) {
+          writeFileSync(
+            join(dir, "summary.json"),
+            JSON.stringify({
+              deployment: { status: "matched", deployed: { commit: "a".repeat(40) } },
+              deploymentAfter: { commit: "a".repeat(40) },
+              issues: ["Lighthouse collection failed. See collect.log."],
+            }),
+          );
+          return 1;
+        }
+        if (profile === "teacher") {
+          writeFileSync(
+            join(dir, "summary.json"),
+            JSON.stringify({
+              deployment: { status: "deployment-failed", deployed: { commit: "b".repeat(40) } },
+              issues: ["The audited production release could not be verified. See deployment.json."],
+            }),
+          );
+          return 1;
+        }
+        if (profile === "admin") {
+          writeFileSync(
+            join(dir, "summary.json"),
+            JSON.stringify({
+              deployment: { status: "matched", deployed: { commit: "a".repeat(40) } },
+              deploymentAfter: { commit: "c".repeat(40) },
+              issues: [
+                "Production changed during the audit. These scores may cover more than one release.",
+              ],
+            }),
+          );
+          return 1;
+        }
+        return 0;
+      },
+    });
+    assert.deepEqual(attempts, { public: 1, student: 2, teacher: 1, admin: 1 });
+    assert.equal(results.find((r) => r.profile === "student").status, 0);
+    assert.equal(results.find((r) => r.profile === "teacher").status, 1);
+    assert.equal(results.find((r) => r.profile === "admin").status, 1);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

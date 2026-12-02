@@ -51,6 +51,86 @@ async function waitForWorkspace(page, pathname) {
   );
 }
 
+function isProfileLookup(response) {
+  try {
+    const requestUrl = new URL(response.url());
+    return (
+      requestUrl.pathname === "/rest/v1/profiles" &&
+      requestUrl.searchParams.has("id") &&
+      response.request().method() === "GET"
+    );
+  } catch {
+    return false;
+  }
+}
+
+function waitForProfileLookup(page, timeoutMs = 60_000) {
+  let settled = false;
+  let nonOkCount = 0;
+  let failureTimer = null;
+  let timeoutTimer = null;
+  let onResponse = null;
+
+  const cleanup = () => {
+    if (failureTimer) clearTimeout(failureTimer);
+    if (timeoutTimer) clearTimeout(timeoutTimer);
+    if (onResponse) page.off("response", onResponse);
+  };
+
+  return new Promise((resolve, reject) => {
+    const fail = (error) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(error);
+    };
+    const succeed = (response) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(response);
+    };
+
+    timeoutTimer = setTimeout(() => {
+      const error = new Error("Timed out waiting for profile lookup.");
+      error.name = "TimeoutError";
+      fail(error);
+    }, timeoutMs);
+
+    onResponse = (response) => {
+      if (!isProfileLookup(response)) return;
+      if (response.ok()) {
+        succeed(response);
+        return;
+      }
+      nonOkCount += 1;
+      // Allow the app's single automatic retry on a transient 401 (e.g. PGRST303 clock skew).
+      const graceMs = response.status() === 401 && nonOkCount === 1 ? 3_000 : 500;
+      if (failureTimer) clearTimeout(failureTimer);
+      failureTimer = setTimeout(() => {
+        const error = new Error(`Profile lookup returned HTTP ${response.status()}.`);
+        error.name = `HTTP${response.status()}`;
+        fail(error);
+      }, graceMs);
+    };
+
+    page.on("response", onResponse);
+  });
+}
+
+async function waitForRedirectOrSettle(page, pathname, settleMs = 1_500) {
+  try {
+    await page.waitForFunction(
+      (expectedPath) => location.pathname === expectedPath,
+      { timeout: settleMs },
+      pathname,
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function authenticate(browser, { url }) {
   const expected = credentials();
   const target = new URL(url);
@@ -64,38 +144,62 @@ async function authenticate(browser, { url }) {
     throw new Error("Portal audit credentials require HTTPS, except on localhost.");
   }
   const page = await browser.newPage();
+  let stage = "init";
   try {
-    const profileResponse = page.waitForResponse(
-      (response) => {
-        const requestUrl = new URL(response.url());
-        return (
-          requestUrl.pathname === "/rest/v1/profiles" &&
-          requestUrl.searchParams.has("id") &&
-          response.request().method() === "GET"
-        );
-      },
-      { timeout: 60_000 },
-    );
     // A later URL can restore the session established for the first URL.
     // Observe its profile lookup before navigation so both paths verify the role.
+    const profileResponse = waitForProfileLookup(page, 60_000);
     void profileResponse.catch(() => {});
+
+    stage = "goto-login";
     const login = new URL("/login", target);
     if (target.pathname === "/certificates") login.searchParams.set("returnTo", "/certificates");
-    await page.goto(login.href, { waitUntil: "networkidle0" });
-    if (await page.$("#email")) {
-      await page.type("#email", expected.email);
-      await page.type("#password", expected.password);
-      await page.locator("button[type='submit']").click();
+    await page.goto(login.href, { waitUntil: "domcontentloaded", timeout: 60_000 });
+
+    stage = "wait-login-or-redirect";
+    await page.waitForFunction(
+      (expectedPath) =>
+        location.pathname === expectedPath || Boolean(document.querySelector("#email")),
+      { timeout: 60_000 },
+      target.pathname,
+    );
+
+    // Give a restored session a brief window to redirect before touching the login form,
+    // avoiding a race where #email unmounts mid-submit.
+    const alreadyRedirected =
+      new URL(page.url()).pathname === target.pathname ||
+      (await waitForRedirectOrSettle(page, target.pathname, 1_500));
+
+    if (!alreadyRedirected && (await page.$("#email"))) {
+      stage = "submit-login";
+      try {
+        await page.type("#email", expected.email);
+        await page.type("#password", expected.password);
+        await page.locator("button[type='submit']").setTimeout(15_000).click();
+      } catch (submitError) {
+        if (new URL(page.url()).pathname !== target.pathname) throw submitError;
+      }
     }
+
+    stage = "profile-lookup";
     const response = await profileResponse;
     if (!response.ok()) throw new Error("Audit profile lookup failed.");
     const data = await response.json();
+    stage = "verify-profile";
     verifyProfile(Array.isArray(data) ? data[0] : data, expected);
+
+    stage = "wait-workspace";
     await waitForWorkspace(page, target.pathname);
+
     // Confirm a real session survives navigation before letting Lighthouse use it.
-    await page.reload({ waitUntil: "networkidle0" });
+    stage = "reload";
+    await page.reload({ waitUntil: "domcontentloaded", timeout: 60_000 });
+
+    stage = "wait-workspace-after-reload";
     await waitForWorkspace(page, target.pathname);
+
     // Retain the login session, but don't carry a preloaded HTTP/SW cache into the audit.
+    stage = "clear-cache";
     const client = await page.createCDPSession();
     try {
       await client.send("Network.clearBrowserCache");
@@ -106,9 +210,15 @@ async function authenticate(browser, { url }) {
     } finally {
       await client.detach();
     }
-  } catch {
-    // Browser errors can include account details. Never put them in uploaded command logs.
-    throw new Error(`The ${expected.role} portal login or dashboard readiness check failed.`);
+  } catch (error) {
+    // Browser errors can include account details. Log only the safe stage and error type.
+    const kind =
+      error && typeof error.name === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(error.name)
+        ? error.name
+        : "Error";
+    throw new Error(
+      `The ${expected.role} portal login or dashboard readiness check failed (${stage}: ${kind}).`,
+    );
   } finally {
     await page.close();
   }

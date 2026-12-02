@@ -2,7 +2,13 @@ name: Lighthouse CI
 
 on:
   push:
+    branches:
+      - main
   workflow_dispatch:
+
+concurrency:
+  group: lighthouse-ci-production
+  cancel-in-progress: true
 
 permissions:
   contents: read

@@ -149,10 +149,12 @@ When failed jobs are rerun, the overview selects the newest artifact for each de
 and retains a successful other-device artifact from an earlier attempt; it never
 merges overlapping attempts or replaces a failed newest report with old good scores.
 
-Pushes to other branches or tags and manual runs audit **current production**;
-they do not claim those branches were deployed. Their summary records both the
-triggering ref and the observed live commit. No runs are cancelled automatically
-when another push arrives.
+Pushes to `main` trigger the audit automatically, and newer pushes cancel any superseded
+in-progress production audit via workflow concurrency so two runs never collide on the same
+deployment or audit accounts. Manual runs (**Run workflow**) audit **current production** on
+demand and record both the triggering ref and the observed live commit. When a profile hits a
+transient collection failure on a verified unchanged release, the device suite automatically
+retries that profile once before marking it failed.
 
 ## Score targets
 

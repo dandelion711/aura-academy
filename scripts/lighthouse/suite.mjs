@@ -1,10 +1,29 @@
 import { spawn } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const { profiles, devices } = createRequire(import.meta.url)("./profiles.cjs");
+
+export function shouldRetryProfile(summaryPath) {
+  if (!existsSync(summaryPath)) return false;
+  try {
+    const summary = JSON.parse(readFileSync(summaryPath, "utf8"));
+    const status = summary.deployment?.status;
+    if (!["matched", "current-production"].includes(status)) return false;
+    const before = summary.deployment?.deployed?.commit;
+    const after = summary.deploymentAfter?.commit;
+    if (before && after && before !== after) return false;
+    const issues = Array.isArray(summary.issues) ? summary.issues : [];
+    if (issues.some((issue) => /Production changed|Missing .* audit credentials/i.test(issue))) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export function profileEnvironment(env, profile) {
   const child = { ...env, LHCI_PROFILE: profile, LHCI_COMBINED: "1" };
@@ -37,6 +56,7 @@ export async function runSuite({
   env = process.env,
   run = runProfile,
   root = "lighthouse-reports",
+  maxRetries = 1,
 } = {}) {
   const device = env.LHCI_DEVICE || "mobile";
   if (!devices.includes(device)) throw new Error("Unknown LHCI_DEVICE");
@@ -47,11 +67,28 @@ export async function runSuite({
   mkdirSync(root, { recursive: true });
   for (const profile of Object.keys(profiles)) {
     console.log(`::group::${profile} / ${device}`);
-    let status;
+    let status = 1;
     try {
-      status = await run(profile, profileEnvironment({ ...env, LHCI_DEVICE: device }, profile));
-    } catch {
-      status = 1;
+      const childEnv = profileEnvironment({ ...env, LHCI_DEVICE: device }, profile);
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        if (attempt > 0) {
+          console.log(
+            `Retrying ${profile} / ${device} after a transient collection failure (attempt ${attempt + 1}/${maxRetries + 1})…`,
+          );
+        }
+        try {
+          status = await run(profile, childEnv);
+        } catch {
+          status = 1;
+        }
+        if (
+          status === 0 ||
+          attempt >= maxRetries ||
+          !shouldRetryProfile(join(root, profile, device, "summary.json"))
+        ) {
+          break;
+        }
+      }
     } finally {
       console.log("::endgroup::");
     }
