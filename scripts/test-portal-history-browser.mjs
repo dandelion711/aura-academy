@@ -299,7 +299,7 @@ try {
       );
       await page.waitForTimeout(800);
       const before = calls.filter((c) => c.table === "course-platform").length;
-      await page.getByText("View schedule", { exact: true }).click();
+      await page.locator('[data-widget-open="Up next"]').click();
       await page.getByText("Attendance calendar", { exact: true }).waitFor();
       await page.waitForFunction(() => !document.querySelector(".portal-app-snapshots"));
       await page.locator(".portal-overview-back").click();
@@ -310,7 +310,7 @@ try {
         "returning overview never replaces loaded widgets with covers",
       );
       await page.waitForFunction(() => !document.querySelector(".portal-app-snapshots"));
-      await page.getByText("View schedule", { exact: true }).click();
+      await page.locator('[data-widget-open="Up next"]').click();
       await page.getByText("Attendance calendar", { exact: true }).waitFor();
       assert.equal(
         calls.filter((c) => c.table === "course-platform").length,

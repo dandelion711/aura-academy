@@ -705,43 +705,12 @@ body:has(.learning-workspace) {
 
 .portal-support-tile {
   display: flex;
-  align-items: flex-start;
-  gap: 16px;
-}
-
-.portal-support-copy {
-  min-width: 0;
-  padding-right: 12px;
-}
-
-.portal-support-copy > p:first-child {
-  margin-top: 0;
-}
-
-.portal-support-copy > p:last-child {
-  margin-top: 8px;
-  line-height: 1.6;
+  flex-direction: column;
 }
 
 @container (min-width: 520px) {
   .student-overview-grid .portal-support-tile {
     grid-column: span 1;
-  }
-}
-
-@container (min-width: 520px) and (max-width: 779px) {
-  .portal-next-lesson.has-lesson .portal-lesson-content {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    row-gap: 24px;
-    min-height: 220px;
-  }
-
-  .portal-next-lesson.has-lesson .portal-lesson-date {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-    justify-content: center;
-    margin: 0;
   }
 }
 
@@ -755,7 +724,13 @@ body:has(.learning-workspace) {
   }
 
   .portal-next-lesson .portal-lesson-content {
-    min-height: 260px;
+    min-height: 240px;
+  }
+}
+
+@container (max-width: 379px) {
+  .student-overview-grid > .portal-card {
+    grid-column: span 2;
   }
 }
 
@@ -764,7 +739,7 @@ body:has(.learning-workspace) {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  .student-overview-grid .portal-next-lesson.has-lesson {
+  .student-overview-grid .portal-next-lesson {
     grid-row: span 2;
   }
 
@@ -780,14 +755,14 @@ body:has(.learning-workspace) {
 .learning-workspace
   :is(
     button:not(
-        .lg-switch,
-        .lg-button,
-        .lg-input-clear,
-        .lg-tab,
-        .lg-sidebar-trigger,
-        .lg-toolbar-item,
-        .lg-combobox-toggle
-      ),
+      .lg-switch,
+      .lg-button,
+      .lg-input-clear,
+      .lg-tab,
+      .lg-sidebar-trigger,
+      .lg-toolbar-item,
+      .lg-combobox-toggle
+    ),
     input:not([type="checkbox"]),
     select
   ) {
@@ -1138,14 +1113,14 @@ body:has(.learning-workspace) {
 :is(.student-workspace, .certificate-portal, .certificate-public)
   :is(
     button:not(
-        .lg-switch,
-        .lg-button,
-        .lg-input-clear,
-        .lg-tab,
-        .lg-sidebar-trigger,
-        .lg-toolbar-item,
-        .lg-combobox-toggle
-      ),
+      .lg-switch,
+      .lg-button,
+      .lg-input-clear,
+      .lg-tab,
+      .lg-sidebar-trigger,
+      .lg-toolbar-item,
+      .lg-combobox-toggle
+    ),
     input:not([type="checkbox"]),
     select
   ) {
@@ -2036,6 +2011,127 @@ body:has(.pwa-login-page) {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.widget-preview-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.widget-preview-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.16);
+  font-size: 11px;
+  font-weight: 600;
+}
+.widget-preview-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 22px;
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.widget-preview-week-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 2px;
+  border-radius: 9px;
+  font-size: 11px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.widget-preview-week-day[data-active="true"] {
+  background: rgba(255, 255, 255, 0.85);
+  color: #173c5a;
+}
+.widget-preview-ring-layout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding-top: 8px;
+}
+.widget-preview-ring {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  border: 8px solid rgba(57, 125, 171, 0.35);
+  font-size: 20px;
+  font-weight: 600;
+}
+.widget-preview-chips {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+.widget-preview-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: #dcecf7;
+  font-size: 11px;
+  font-weight: 600;
+}
+.widget-preview-bars-layout,
+.widget-preview-runway-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.widget-preview-perf-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+}
+.widget-preview-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.widget-preview-bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.widget-preview-bar-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+}
+.widget-preview-bar-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: rgba(69, 95, 119, 0.16);
+  overflow: hidden;
+}
+.widget-preview-bar-fill {
+  height: 100%;
+  border-radius: 9999px;
+  background: #397dab;
+}
+.widget-preview-runway {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 5px;
+}
+.widget-preview-capsule {
+  height: 10px;
+  border-radius: 9999px;
+  border: 1.5px solid rgba(69, 95, 119, 0.35);
+}
+.widget-preview-capsule[data-covered="true"] {
+  background: #397dab;
+  border-color: #397dab;
+}
 .widget-cover-frost {
   position: absolute;
   inset: 0;
@@ -2147,9 +2243,9 @@ body:has(.pwa-login-page) {
 }
 
 .portal-support-tile .widget-content > button {
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
+  display: block;
+  width: 100%;
+  text-align: left;
 }
 .widget-boundary.portal-support-tile > .widget-content {
   width: 100%;
@@ -2391,7 +2487,7 @@ body:has(.pwa-login-page) {
     color: #d8b4fe;
   }
 
-  .student-workspace .text-orange-700 {
+  .student-workspace :is(.text-orange-700, .text-orange-800) {
     color: #fdba74;
   }
 
@@ -2447,7 +2543,7 @@ body:has(.pwa-login-page) {
     background-color: rgb(139 92 246 / 18%);
   }
 
-  .student-workspace .bg-orange-50 {
+  .student-workspace :is(.bg-orange-50, .bg-orange-100) {
     background-color: rgb(249 115 22 / 18%);
   }
 
@@ -2472,8 +2568,20 @@ body:has(.pwa-login-page) {
     border-color: rgb(124 196 250 / 35%);
   }
 
-  .student-workspace .border-amber-200 {
+  .student-workspace :is(.border-amber-200, .border-amber-200\/80) {
     border-color: rgb(245 158 11 / 35%);
+  }
+
+  .student-workspace .border-emerald-200\/80 {
+    border-color: rgb(16 185 129 / 35%);
+  }
+
+  .student-workspace .border-red-200\/80 {
+    border-color: rgb(239 68 68 / 35%);
+  }
+
+  .student-workspace .border-orange-200\/80 {
+    border-color: rgb(249 115 22 / 35%);
   }
 
   .student-workspace .portal-calendar-day .ring-\[\#173c5a\] {

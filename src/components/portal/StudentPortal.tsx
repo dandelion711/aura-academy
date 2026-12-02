@@ -5,6 +5,7 @@ import { useLocalGreeting } from "@/hooks/use-local-greeting";
 import { usePortalLocation, type PortalNavigationOptions } from "@/hooks/use-portal-location";
 import { useStudentView } from "@/hooks/use-student-view";
 import { usePortalI18n } from "@/i18n/PortalI18n";
+import { labels } from "@/lib/certificates/domain";
 import { loadCourses } from "@/lib/course-platform/api";
 import { integrateStudent } from "@/lib/course-platform/portal-adapter";
 import { browserTimezone } from "@/lib/course-platform/timezones";
@@ -15,16 +16,19 @@ import {
   performanceClasses,
 } from "@/lib/performance";
 import { loadStudentData, type StudentPortalData } from "@/lib/portal-api";
-import { formatManualPrice } from "@/lib/portal-workflows";
 import { portalRequestError } from "@/lib/request-error";
+import { dateInZone } from "@/lib/schedule";
 import {
+  studentAttendanceAttentionItems,
   studentAttendanceEnabled,
-  studentNextLesson,
+  studentBillingRunway,
   studentOverviewData,
+  studentPendingEvaluations,
+  studentUpcomingLessons,
+  studentWeekStrip,
 } from "@/lib/student-overview";
 import { weightedAttendanceRate } from "@/lib/student-performance";
 import { previewData } from "@/lib/student-portal-preview";
-import { tuitionCoverageSummary } from "@/lib/tuition-coverage";
 import type { MenuEntry } from "glisse";
 import {
   Award,
@@ -34,8 +38,8 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock3,
+  LockKeyhole,
   Megaphone,
-  Video,
   WalletCards,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -43,6 +47,19 @@ import { BackgroundRefreshNotice } from "./BackgroundRefreshNotice";
 import { PortalShell } from "./PortalShell";
 import { studentNav } from "./student-navigation";
 import { StudentHomeworkWidget } from "./StudentHomeworkWidget";
+import {
+  AttentionStatusChips,
+  MetricRing,
+  MiniWeekStrip,
+  NextLessonTimeCard,
+  PendingEvaluationNotice,
+  PerformanceIconPillars,
+  RollingNumber,
+  RollingPercent,
+  TuitionRunwayBar,
+  UpcomingLessonQueue,
+  type PerformancePillarItem,
+} from "./StudentOverviewVisuals";
 import { formatDate, Header, Tile, useStudentGlass } from "./StudentPortalShared";
 import { WidgetBoundary, type WidgetStatus } from "./WidgetBoundary";
 let loadedWorkflow: typeof import("./StudentWorkflow").StudentWorkflow | undefined;
@@ -54,43 +71,174 @@ const loadStudentWorkflow = () =>
 const StudentWorkflow = lazy(() =>
   loadStudentWorkflow().then((m) => ({ default: m.StudentWorkflow })),
 );
+
+function formatLessonCountdown(
+  startsAt: string | undefined,
+  zone: string,
+  tr: ReturnType<typeof usePortalI18n>["tr"],
+  now = new Date(),
+) {
+  if (!startsAt) return tr("No class");
+  const target = Date.parse(startsAt);
+  if (!Number.isFinite(target)) return tr("No class");
+  const diffMs = Math.max(0, target - now.getTime());
+  const totalMinutes = Math.max(1, Math.ceil(diffMs / 60_000));
+  const hours = Math.floor(totalMinutes / 60);
+  const mins = totalMinutes % 60;
+  if (hours === 0) return tr("In {value0}m", { value0: totalMinutes });
+  if (hours < 24) {
+    return mins === 0
+      ? tr("In {value0}h", { value0: hours })
+      : tr("In {value0}h {value1}m", { value0: hours, value1: mins });
+  }
+  const todayKey = dateInZone(now, zone);
+  const targetKey = dateInZone(new Date(target), zone);
+  const dayDiff = Math.round(
+    (Date.parse(`${targetKey}T12:00:00Z`) - Date.parse(`${todayKey}T12:00:00Z`)) / 86_400_000,
+  );
+  if (dayDiff <= 1) return tr("Tomorrow");
+  return tr("In {value0}d", { value0: dayDiff });
+}
+
+function authorInitials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  return parts
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+function lessonCountNoun(
+  count: ReturnType<typeof usePortalI18n>["count"],
+  number: ReturnType<typeof usePortalI18n>["number"],
+  value: number,
+) {
+  const formatted = count("lessons", value);
+  const formattedNumber = number(value);
+  return formatted.startsWith(formattedNumber)
+    ? formatted.slice(formattedNumber.length)
+    : ` ${formatted}`;
+}
+
+function billingPillToneClass(status: "covered" | "low" | "uncovered") {
+  if (status === "covered") {
+    return "bg-emerald-50 text-emerald-700 border-emerald-200/80";
+  }
+  if (status === "low") {
+    return "bg-amber-50 text-amber-800 border-amber-200/80";
+  }
+  return "bg-red-50 text-red-700 border-red-200/80";
+}
+
 function StudentOverview({
   data: portalData,
+  evaluationExams,
   navigate,
   status,
 }: {
   status: WidgetStatus;
   data: StudentPortalData;
+  evaluationExams?: StudentPortalData["exams"];
   navigate: (id: string) => void;
 }) {
-  const { tr, intlLocale } = usePortalI18n();
+  const { tr, intlLocale, count, number } = usePortalI18n();
   const greeting = useLocalGreeting();
   const glass = useStudentGlass();
 
-  const { user, billingVisible } = useStudentView();
-  const data = studentOverviewData(portalData, user?.id ?? "");
-  const nextLesson = studentNextLesson(portalData, user?.id ?? "");
-  const latestAnnouncement = data.announcements[0];
-  const billing = data.billing;
-  const coverageAccounts = data.courses
-    ? data.courses.balances.map((account) => ({
-        id: `${account.courseId}/${account.currency}`,
-        name: data.courses!.state.courses.find((course) => course.id === account.courseId)?.name,
-        currency: account.currency,
-        paidThrough: tuitionCoverageSummary(data.courses!, account, browserTimezone())
-          .coveredThrough,
-      }))
-    : data.billings.map((account) => ({
-        id: `${account.classId}/${account.currency}`,
-        name: data.classes.find((cohort) => cohort.id === account.classId)?.name,
-        currency: account.currency,
-        paidThrough: account.paidThrough,
-      }));
-  const attendanceEnabled = studentAttendanceEnabled(portalData, user?.id ?? "") !== false;
+  const { user, readOnly, billingVisible } = useStudentView();
+  const { open } = usePortalLocation();
+  const now = new Date();
+  const zone = browserTimezone();
+  const todayKey = dateInZone(now, zone);
+
+  const data = studentOverviewData(portalData, user?.id ?? "", now);
+  const upcomingLessons = studentUpcomingLessons(portalData, user?.id ?? "", now, 4);
+  const nextLesson = upcomingLessons[0];
+  const followingLessons = upcomingLessons.slice(1);
+  const weekStrip = studentWeekStrip(portalData, user?.id ?? "", now, zone);
+  const formatLessonTime = (iso: string) =>
+    new Date(iso).toLocaleTimeString(intlLocale, {
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: zone,
+    });
+  const nextLessonTimeRange = nextLesson
+    ? (() => {
+        const startMs = Date.parse(nextLesson.startsAt);
+        const endIso = new Date(startMs + nextLesson.durationMinutes * 60_000).toISOString();
+        return `${formatLessonTime(nextLesson.startsAt)} – ${formatLessonTime(endIso)}`;
+      })()
+    : "";
+  const nextLessonDateLabel = nextLesson
+    ? new Date(nextLesson.startsAt).toLocaleDateString(intlLocale, {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+        timeZone: zone,
+      })
+    : "";
+  const nextTimeLabel = nextLesson
+    ? (() => {
+        const lessonDate = new Date(nextLesson.startsAt);
+        const lessonKey = dateInZone(lessonDate, zone);
+        const dayPrefix =
+          lessonKey === todayKey
+            ? tr("Today")
+            : lessonDate.toLocaleDateString(intlLocale, { weekday: "short", timeZone: zone });
+        return `${dayPrefix} ${formatLessonTime(nextLesson.startsAt)}`;
+      })()
+    : "—";
+
+  const pendingEvaluations = studentPendingEvaluations(portalData, evaluationExams);
+
+  const sortedAnnouncements = [...data.announcements].sort(
+    (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
+  );
+  const latestAnnouncement = sortedAnnouncements[0];
+  const latestAnnouncementAgeMs = latestAnnouncement
+    ? Math.max(0, now.getTime() - Date.parse(latestAnnouncement.createdAt))
+    : Number.NaN;
+  const latestAnnouncementCohort = latestAnnouncement
+    ? (latestAnnouncement.className ??
+      (latestAnnouncement.classId
+        ? data.classes.find((cohort) => cohort.id === latestAnnouncement.classId)?.name
+        : undefined))
+    : undefined;
+
+  const runwayAccounts = studentBillingRunway(data, zone, now);
+  const billingSummaryStatus: "covered" | "low" | "uncovered" =
+    runwayAccounts.length === 0
+      ? "uncovered"
+      : runwayAccounts.every((account) => account.status === "covered")
+        ? "covered"
+        : runwayAccounts.some((account) => account.status === "low")
+          ? "low"
+          : "uncovered";
+  const lowestRemainingLessons = runwayAccounts
+    .filter((account) => account.status === "low")
+    .reduce<number>(
+      (min, account) => Math.min(min, account.coveredLessons),
+      Number.POSITIVE_INFINITY,
+    );
+
+  const attendanceEnabled = studentAttendanceEnabled(portalData, user?.id ?? "", now) !== false;
   const scoredAttendance = attendanceScoreRecords(data);
   const attendance = scoredAttendance.length ? weightedAttendanceRate(scoredAttendance) : null;
-  const { open } = usePortalLocation();
-  const performanceCohorts = performanceClasses(data, user?.id ?? "").filter((cohort) =>
+  const attendanceAttentionItems =
+    attendanceEnabled && attendance !== null
+      ? studentAttendanceAttentionItems(scoredAttendance)
+      : [];
+  const attendanceRingColor =
+    attendance === null
+      ? "#10b981"
+      : attendance >= 90
+        ? "#10b981"
+        : attendance >= 80
+          ? "#f59e0b"
+          : "#ef4444";
+
+  const performanceCohorts = performanceClasses(data, user?.id ?? "", now).filter((cohort) =>
     data.classes.some((activeCohort) => activeCohort.id === cohort.id),
   );
   const performanceMenuItems: MenuEntry[] = [
@@ -114,7 +262,7 @@ function StudentOverview({
     <>
       <div className="student-overview-heading mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <Header
-          eyebrow={new Date().toLocaleDateString(intlLocale, {
+          eyebrow={now.toLocaleDateString(intlLocale, {
             weekday: "long",
             month: "long",
             day: "numeric",
@@ -122,6 +270,39 @@ function StudentOverview({
           title={tr(greeting, { value0: user?.name.split(" ")[0] ?? "Student" })}
         />
       </div>
+
+      {pendingEvaluations.length > 0 && (
+        <PendingEvaluationNotice
+          className="mb-5"
+          items={pendingEvaluations.map((item) => ({
+            ...item,
+            label: `${item.className} · ${tr(labels[item.component])}`,
+          }))}
+          heading={tr("Teacher evaluation pending")}
+          description={tr("Complete to unlock {value0} results", {
+            value0:
+              pendingEvaluations.length === 1
+                ? `${pendingEvaluations[0].className} · ${tr(labels[pendingEvaluations[0].component])}`
+                : Array.from(
+                    new Set(pendingEvaluations.map((item) => tr(labels[item.component]))),
+                  ).join(" / "),
+          })}
+          actionLabel={tr("Complete evaluation")}
+          countBadge={
+            pendingEvaluations.length > 1
+              ? tr("{value0} pending", { value0: pendingEvaluations.length })
+              : undefined
+          }
+          glass={glass}
+          onSelect={(item) =>
+            open({
+              view: "performance",
+              cohort: item.classId,
+              evaluation: readOnly ? undefined : item.component,
+            })
+          }
+        />
+      )}
 
       <div className="student-overview-grid">
         <Tile
@@ -145,73 +326,80 @@ function StudentOverview({
           }}
           className={`portal-next-lesson relative overflow-hidden text-white ${nextLesson ? "has-lesson" : ""}`}
         >
-          <div
-            className={`portal-lesson-content relative flex h-full flex-col ${nextLesson ? "min-h-[300px]" : "min-h-[210px]"}`}
-          >
-            <div className="flex items-start justify-between">
-              <div>
-                <span className="rounded-full bg-white/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-sky-100">
-                  {tr("Up next")}
+          <div className="portal-lesson-content group relative flex h-full flex-col justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/12 px-3 py-1 text-[11px] font-semibold tracking-wide text-sky-50">
+                <Clock3 aria-hidden="true" className="h-3.5 w-3.5 text-sky-200" />
+                {formatLessonCountdown(nextLesson?.startsAt, zone, tr, now)}
+              </span>
+              {nextLesson && (
+                <span className="inline-flex items-center rounded-full border border-white/12 bg-white/10 px-2.5 py-1 text-[11px] font-medium text-sky-100 tabular-nums">
+                  {nextLesson.durationMinutes} {tr("min")}
                 </span>
-                <h2 className="mt-5 font-serif text-3xl font-light">
-                  {nextLesson?.subjectName ?? tr("No lesson scheduled")}
-                </h2>
-                {nextLesson?.className && (
-                  <p className="mt-2 text-sm text-slate-300">{nextLesson.className}</p>
+              )}
+              <ChevronRight
+                aria-hidden="true"
+                className="ml-auto h-4 w-4 shrink-0 text-sky-200/80 transition-transform group-hover:translate-x-0.5"
+              />
+            </div>
+
+            <div className="min-w-0">
+              <h2 className="font-serif text-2xl font-light leading-tight text-white sm:text-3xl">
+                {nextLesson?.subjectName ?? tr("No lesson scheduled")}
+              </h2>
+              <p className="mt-1.5 truncate text-sm text-slate-300">
+                {nextLesson?.className ?? tr("Schedule will appear here")}
+              </p>
+            </div>
+
+            {nextLesson && (
+              <div className="flex flex-col gap-2.5">
+                <NextLessonTimeCard
+                  timeRange={nextLessonTimeRange}
+                  dateLabel={nextLessonDateLabel}
+                />
+                {followingLessons.length > 0 && (
+                  <UpcomingLessonQueue
+                    items={followingLessons.map((lesson, idx) => {
+                      const lessonDate = new Date(lesson.startsAt);
+                      const lessonKey = dateInZone(lessonDate, zone);
+                      const dayShort =
+                        lessonKey === todayKey
+                          ? tr("Today")
+                          : lessonDate.toLocaleDateString(intlLocale, {
+                              weekday: "short",
+                              timeZone: zone,
+                            });
+                      return {
+                        id: lesson.id,
+                        subject: lesson.subjectName || lesson.title,
+                        dayTimeLabel: `${dayShort} · ${formatLessonTime(lesson.startsAt)}`,
+                        durationLabel: `${lesson.durationMinutes} ${tr("min")}`,
+                        accentIndex: idx,
+                      };
+                    })}
+                  />
                 )}
               </div>
-              <CalendarDays aria-hidden="true" className="h-6 w-6 text-sky-200" strokeWidth={1.5} />
-            </div>
-            {nextLesson && (
-              <div className="portal-lesson-date my-6 flex items-center gap-4">
-                <span className="portal-date-page flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-2xl bg-white text-[#173c5a]">
-                  <span className="text-[10px] font-semibold uppercase tracking-widest">
-                    {new Date(nextLesson.startsAt).toLocaleDateString(intlLocale, {
-                      month: "short",
-                    })}
-                  </span>
-                  <span className="text-3xl font-semibold tracking-tight">
-                    {new Date(nextLesson.startsAt).toLocaleDateString(intlLocale, {
-                      day: "numeric",
-                    })}
-                  </span>
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium text-white">
-                    {new Date(nextLesson.startsAt).toLocaleDateString(intlLocale, {
-                      weekday: "long",
-                    })}
-                  </span>
-                  <span className="mt-1 block text-xs text-sky-100">
-                    {new Date(nextLesson.startsAt).toLocaleDateString(intlLocale, {
-                      month: "long",
-                      year: "numeric",
-                    })}
-                  </span>
-                </span>
-              </div>
             )}
-            <div className="mt-auto">
-              {nextLesson && (
-                <div className="mb-5 flex flex-wrap gap-4 text-sm text-slate-200">
-                  <span className="flex items-center gap-2">
-                    <Clock3 className="h-4 w-4" />
-                    {new Date(nextLesson.startsAt).toLocaleString(intlLocale, {
-                      weekday: "short",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                      timeZoneName: "short",
-                    })}
-                  </span>
-                  <span className="flex items-center gap-2">
-                    <Video className="h-4 w-4" /> {nextLesson.durationMinutes} {tr("min")}
-                  </span>
-                </div>
-              )}
-              <span className="portal-next-lesson-cta inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-medium text-[#173c5a]">
-                {tr("View schedule")} <ChevronRight className="h-4 w-4" />
-              </span>
-            </div>
+
+            <MiniWeekStrip
+              className="mt-auto"
+              headerLabel={tr("This week")}
+              nextTimeLabel={nextTimeLabel}
+              days={weekStrip.days.map((day) => ({
+                key: day.dateKey,
+                weekdayShort: day.weekdayDate.toLocaleDateString(intlLocale, {
+                  weekday: "short",
+                  timeZone: "UTC",
+                }),
+                dayNum: String(day.weekdayDate.getUTCDate()),
+                dots: day.dots,
+                isToday: day.isToday,
+                isPast: day.isPast,
+                isNext: day.isNext,
+              }))}
+            />
           </div>
         </Tile>
 
@@ -256,42 +444,79 @@ function StudentOverview({
             ],
           }}
         >
-          <span className="portal-tile-icon bg-emerald-50 text-emerald-700">
-            <CheckCircle2 className="h-5 w-5" />
-          </span>
-          <p className="mt-7 text-4xl font-light tracking-tight tabular-nums text-slate-900">
-            {attendanceEnabled
-              ? attendance === null
-                ? "—"
-                : `${attendance}%`
-              : tr("Schedule & log")}
-          </p>
-          <p className="mt-1 text-sm text-slate-500">
-            {tr(attendanceEnabled ? "Attendance rate" : "Attendance")}
-          </p>
-          {!attendanceEnabled ? (
-            <p className="mt-5 text-xs text-slate-400">
-              {tr("Attendance isn’t scored for your classes.")}
-            </p>
-          ) : attendance === null ? (
-            <p className="mt-5 text-xs text-slate-400">{tr("No attendance yet")}</p>
-          ) : glass ? (
-            <GlassProgress
-              value={attendance}
-              max={100}
-              aria-label={tr("Attendance rate")}
-              data-motion-progress
-              className="portal-attendance-progress mt-5"
-            />
-          ) : (
-            <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-slate-100">
-              <div
-                className="h-full rounded-full bg-emerald-500"
-                data-motion-progress
-                style={{ width: `${attendance}%` }}
+          <div className="flex h-full w-full flex-col items-start text-left">
+            <div className="flex w-full items-center gap-2.5 pr-6">
+              <span className="portal-tile-icon bg-emerald-50 text-emerald-700">
+                <CheckCircle2 aria-hidden="true" className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-slate-800">{tr("Attendance")}</p>
+                {attendanceEnabled && scoredAttendance.length > 0 && (
+                  <p className="truncate text-xs text-slate-500">
+                    {count("lessons", scoredAttendance.length)}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="my-4 flex w-full justify-center">
+              <MetricRing
+                size={84}
+                strokeWidth={8}
+                segments={
+                  attendanceEnabled && attendance !== null
+                    ? [
+                        { key: "attendance", value: attendance, color: attendanceRingColor },
+                        {
+                          key: "remainder",
+                          value: Math.max(0, 100 - attendance),
+                          color: "transparent",
+                        },
+                      ]
+                    : []
+                }
+                percent={attendanceEnabled ? attendance : null}
+                locale={intlLocale}
+                ariaLabel={
+                  attendanceEnabled && attendance !== null
+                    ? `${tr("Attendance")} ${attendance}%`
+                    : tr("Attendance")
+                }
               />
             </div>
-          )}
+
+            <AttentionStatusChips
+              className="mt-auto w-full"
+              state={
+                !attendanceEnabled || attendance === null
+                  ? "empty"
+                  : attendanceAttentionItems.length === 0
+                    ? "healthy"
+                    : "attention"
+              }
+              emptyLabel={!attendanceEnabled ? tr("Schedule & log") : tr("No attendance yet")}
+              healthyLabel={tr("All present")}
+              items={attendanceAttentionItems.map((item) => {
+                const dateLabel = formatDate(intlLocale, item.startsAt, {
+                  month: "short",
+                  day: "numeric",
+                });
+                const statusLabel = item.status === "absent" ? tr("Absent") : tr("Late");
+                return {
+                  id: item.lessonId,
+                  dateLabel,
+                  tone: item.status === "absent" ? "red" : "amber",
+                  icon: item.status,
+                  ariaLabel: `${statusLabel} · ${dateLabel}`,
+                };
+              })}
+              overflowLabel={
+                attendanceAttentionItems.length > 3
+                  ? tr("+{value0}", { value0: attendanceAttentionItems.length - 3 })
+                  : undefined
+              }
+            />
+          </div>
         </Tile>
 
         <Tile
@@ -303,46 +528,159 @@ function StudentOverview({
             items: performanceMenuItems,
           }}
         >
-          {performanceCohorts.length > 0 ? (
-            <p className="text-sm font-semibold text-slate-800">{tr("Performance")}</p>
-          ) : (
-            <button
-              type="button"
-              data-widget-open="performance:all"
-              onClick={() => navigate("performance")}
-              aria-label={tr("Open performance & certificates")}
-              className="flex w-full items-center justify-between gap-3 rounded-xl text-left hover:text-sky-700"
-            >
-              <span className="text-sm font-semibold text-slate-800">{tr("Performance")}</span>
-              <ChevronRight aria-hidden="true" className="h-4 w-4 text-slate-400" />
-            </button>
-          )}
-          <div className="mt-4 divide-y divide-slate-100">
-            {performanceCohorts.map((cohort) => {
+          {performanceCohorts.length === 1 ? (
+            (() => {
+              const cohort = performanceCohorts[0];
               const score = cohortPerformance(data, cohort.id);
+              const metrics: PerformancePillarItem[] = [
+                ...(score.enabled.attendance
+                  ? [
+                      {
+                        key: "attendance" as const,
+                        label: tr("Attendance"),
+                        value: score.attendance,
+                        color: "#10b981",
+                      },
+                    ]
+                  : []),
+                ...(score.enabled.homework
+                  ? [
+                      {
+                        key: "homework" as const,
+                        label: tr("Homework"),
+                        value: score.homework,
+                        color: "#8b5cf6",
+                      },
+                    ]
+                  : []),
+                ...(score.enabled.classwork
+                  ? [
+                      {
+                        key: "classwork" as const,
+                        label: tr("Classwork"),
+                        value: score.classwork,
+                        color: "#0ea5e9",
+                      },
+                    ]
+                  : []),
+              ];
               return (
                 <button
-                  key={cohort.id}
                   type="button"
                   data-widget-open={`performance:${cohort.id}`}
                   onClick={() => open({ view: "performance", cohort: cohort.id })}
-                  className="portal-performance-row flex w-full items-center justify-between gap-4 py-3 text-left hover:text-sky-700"
+                  className="flex h-full w-full flex-col justify-between text-left"
                 >
-                  <span className="min-w-0">
-                    <span className="block text-sm font-medium">{cohort.name}</span>
-                    <span className="text-xs text-slate-500">{tr(cohort.status)}</span>
-                  </span>
-                  <span className="flex shrink-0 items-center gap-3 text-lg font-semibold tabular-nums">
-                    {score.overall === null ? "—" : `${score.overall}%`}
+                  <span className="flex w-full items-center justify-between gap-3">
+                    <span className="text-sm font-semibold text-slate-800">
+                      {tr("Performance")}
+                    </span>
                     <ChevronRight aria-hidden="true" className="h-4 w-4 text-slate-400" />
                   </span>
+                  <div className="student-performance-single">
+                    <div className="student-performance-single-meta">
+                      <span className="student-performance-single-score">
+                        {score.overall === null ? (
+                          "—"
+                        ) : (
+                          <RollingPercent value={score.overall} locales={intlLocale} />
+                        )}
+                      </span>
+                      <span className="mt-3 truncate text-xs text-slate-500">{cohort.name}</span>
+                    </div>
+                    {metrics.length > 0 && (
+                      <PerformanceIconPillars metrics={metrics} locale={intlLocale} />
+                    )}
+                  </div>
                 </button>
               );
-            })}
-            {!performanceCohorts.length && (
-              <p className="py-4 text-sm text-slate-500">{tr("No classes yet")}</p>
-            )}
-          </div>
+            })()
+          ) : (
+            <>
+              {performanceCohorts.length > 0 ? (
+                <p className="text-sm font-semibold text-slate-800">{tr("Performance")}</p>
+              ) : (
+                <button
+                  type="button"
+                  data-widget-open="performance:all"
+                  onClick={() => navigate("performance")}
+                  aria-label={tr("Open performance & certificates")}
+                  className="flex w-full items-center justify-between gap-3 rounded-xl text-left hover:text-sky-700"
+                >
+                  <span className="text-sm font-semibold text-slate-800">{tr("Performance")}</span>
+                  <ChevronRight aria-hidden="true" className="h-4 w-4 text-slate-400" />
+                </button>
+              )}
+              <div className="mt-3 flex flex-col gap-2.5">
+                {performanceCohorts.map((cohort) => {
+                  const score = cohortPerformance(data, cohort.id);
+                  const metrics: PerformancePillarItem[] = [
+                    ...(score.enabled.attendance
+                      ? [
+                          {
+                            key: "attendance" as const,
+                            label: tr("Attendance"),
+                            value: score.attendance,
+                            color: "#10b981",
+                          },
+                        ]
+                      : []),
+                    ...(score.enabled.homework
+                      ? [
+                          {
+                            key: "homework" as const,
+                            label: tr("Homework"),
+                            value: score.homework,
+                            color: "#8b5cf6",
+                          },
+                        ]
+                      : []),
+                    ...(score.enabled.classwork
+                      ? [
+                          {
+                            key: "classwork" as const,
+                            label: tr("Classwork"),
+                            value: score.classwork,
+                            color: "#0ea5e9",
+                          },
+                        ]
+                      : []),
+                  ];
+                  return (
+                    <button
+                      key={cohort.id}
+                      type="button"
+                      data-widget-open={`performance:${cohort.id}`}
+                      onClick={() => open({ view: "performance", cohort: cohort.id })}
+                      className="student-performance-multi-row text-left"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-xs font-semibold text-slate-800">
+                          {cohort.name}
+                        </span>
+                        <span className="mt-0.5 block text-xl font-semibold leading-tight tabular-nums text-slate-900">
+                          {score.overall === null ? (
+                            "—"
+                          ) : (
+                            <RollingPercent value={score.overall} locales={intlLocale} />
+                          )}
+                        </span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-2.5">
+                        {metrics.length > 0 && (
+                          <PerformanceIconPillars metrics={metrics} locale={intlLocale} compact />
+                        )}
+                        <ChevronRight aria-hidden="true" className="h-4 w-4 text-slate-400" />
+                      </span>
+                    </button>
+                  );
+                })}
+                {!performanceCohorts.length && (
+                  <p className="py-4 text-sm text-slate-500">{tr("No classes yet")}</p>
+                )}
+              </div>
+            </>
+          )}
         </Tile>
 
         <Tile
@@ -366,22 +704,65 @@ function StudentOverview({
           }}
           className="portal-support-tile"
         >
-          <span className="portal-tile-icon bg-orange-50 text-orange-700">
-            <Megaphone className="h-5 w-5" />
-          </span>
-          <div className="portal-support-copy">
-            <p className="mt-5 text-sm font-semibold text-slate-800">
-              {latestAnnouncement?.title ?? tr("No announcements yet")}
-            </p>
-            {latestAnnouncement?.body && (
-              <p className="mt-2 line-clamp-2 text-xs leading-5 text-slate-500">
-                {latestAnnouncement.body}
-              </p>
-            )}
-            {latestAnnouncement && (
-              <p className="mt-4 text-[11px] font-medium text-sky-700">
-                {tr("From")} {latestAnnouncement.author}
-              </p>
+          <div className="flex h-full w-full flex-col gap-3 text-left">
+            <div className="flex w-full items-center gap-2.5 pr-6">
+              <span className="portal-tile-icon bg-orange-50 text-orange-700">
+                <Megaphone aria-hidden="true" className="h-5 w-5" />
+              </span>
+              <span className="min-w-0 truncate text-sm font-semibold text-slate-800">
+                {tr("Announcements")}
+              </span>
+              <span className="ml-auto flex shrink-0 items-center gap-1.5">
+                {latestAnnouncement && (
+                  <span className="rounded-full border border-orange-200/80 bg-orange-50 px-2 py-0.5 text-[11px] font-semibold text-orange-800">
+                    {Number.isFinite(latestAnnouncementAgeMs) &&
+                    latestAnnouncementAgeMs < 48 * 3_600_000
+                      ? tr("New")
+                      : formatDate(intlLocale, latestAnnouncement.createdAt, {
+                          month: "short",
+                          day: "numeric",
+                        })}
+                  </span>
+                )}
+                {sortedAnnouncements.length > 0 && (
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-slate-600">
+                    {number(sortedAnnouncements.length)}
+                  </span>
+                )}
+              </span>
+            </div>
+
+            {latestAnnouncement ? (
+              <>
+                <p className="line-clamp-1 text-base font-semibold text-slate-900">
+                  {latestAnnouncement.title}
+                </p>
+                <div className="mt-auto flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                  <span className="inline-flex min-w-0 items-center gap-1.5">
+                    <span
+                      aria-hidden="true"
+                      className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-orange-100 text-[10px] font-semibold text-orange-800"
+                    >
+                      {authorInitials(latestAnnouncement.author)}
+                    </span>
+                    <span className="truncate font-medium text-slate-700">
+                      {latestAnnouncement.author}
+                    </span>
+                  </span>
+                  {latestAnnouncementCohort && (
+                    <span className="max-w-full truncate rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                      {latestAnnouncementCohort}
+                    </span>
+                  )}
+                  {sortedAnnouncements.length > 1 && (
+                    <span className="ml-auto shrink-0 text-[11px] font-medium text-sky-700">
+                      {tr("+{value0} more", { value0: sortedAnnouncements.length - 1 })}
+                    </span>
+                  )}
+                </div>
+              </>
+            ) : (
+              <p className="mt-auto text-sm text-slate-500">{tr("No announcements yet")}</p>
             )}
           </div>
         </Tile>
@@ -407,55 +788,83 @@ function StudentOverview({
           }}
           className="portal-support-tile"
         >
-          <span className="portal-tile-icon bg-sky-50 text-sky-700">
-            <WalletCards className="h-5 w-5" />
-          </span>
-          <div className="portal-support-copy">
-            <p className="mt-7 text-sm text-slate-500">
-              {tr(billingVisible ? "Lessons covered through" : "Billing access")}
-            </p>
-            <div className="mt-1 space-y-3">
+          <div className="flex h-full w-full flex-col gap-3 text-left">
+            <div className="flex w-full items-center gap-2.5 pr-6">
+              <span className="portal-tile-icon bg-sky-50 text-sky-700">
+                <WalletCards aria-hidden="true" className="h-5 w-5" />
+              </span>
+              <span className="min-w-0 truncate text-sm font-semibold text-slate-800">
+                {tr("Tuition")}
+              </span>
               {!billingVisible ? (
-                <p className="text-sm text-slate-600">
-                  {tr("Full billing history is only available to administrators.")}
-                </p>
-              ) : coverageAccounts.length ? (
-                coverageAccounts.map((account) => (
-                  <div key={account.id}>
-                    {coverageAccounts.length > 1 && (
-                      <p className="text-xs text-slate-500">
-                        {account.name} · {account.currency}
-                      </p>
-                    )}
-                    <p className="font-serif text-2xl text-slate-900">
-                      {account.paidThrough
-                        ? formatDate(intlLocale, account.paidThrough, {
-                            month: "long",
-                            day: "numeric",
-                            year: "numeric",
-                          })
-                        : tr("Not covered yet")}
-                    </p>
-                  </div>
-                ))
+                <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+                  <LockKeyhole aria-hidden="true" className="h-3 w-3" />
+                  {tr("Admin only")}
+                </span>
               ) : (
-                <p className="font-serif text-2xl text-slate-900">{tr("Not covered yet")}</p>
+                <span
+                  className={`ml-auto inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${billingPillToneClass(billingSummaryStatus)}`}
+                >
+                  {billingSummaryStatus === "covered"
+                    ? tr("Covered")
+                    : billingSummaryStatus === "low"
+                      ? tr("{value0} left", { value0: lowestRemainingLessons })
+                      : tr("Uncovered")}
+                </span>
               )}
             </div>
-            {billingVisible && !data.courses && (
-              <p className="mt-4 text-xs text-slate-400">
-                {billing
-                  ? tr("{value0} / lesson · {value1}% discount", {
-                      value0: formatManualPrice(
-                        { amount: billing.discountedLessonPrice, currency: billing.currency },
-                        intlLocale,
-                      ),
-                      value1: billing.discountPercent,
-                    })
-                  : data.billings.length > 1
-                    ? tr("View prices and covered lessons by class")
-                    : tr("Lesson price not set yet")}
+
+            {!billingVisible ? (
+              <p className="mt-auto text-sm text-slate-600">
+                {tr("Full billing history is only available to administrators.")}
               </p>
+            ) : runwayAccounts.length === 0 ? (
+              <div className="mt-auto flex flex-col gap-2.5">
+                <p className="text-sm font-medium text-slate-600">{tr("Not covered yet")}</p>
+                <TuitionRunwayBar
+                  capsules={Array.from({ length: 8 }, () => "uncovered")}
+                  ariaLabel={tr("Not covered yet")}
+                />
+              </div>
+            ) : (
+              <div className="mt-auto flex flex-col gap-3">
+                {runwayAccounts.map((account) => {
+                  const coveredThroughText = account.paidThrough
+                    ? `${tr("covered through")} ${formatDate(intlLocale, account.paidThrough, {
+                        month: "short",
+                        day: "numeric",
+                      })}`
+                    : tr("Not covered yet");
+                  const noun = lessonCountNoun(count, number, account.coveredLessons);
+                  const runwayLabel = `${account.name ? `${account.name} · ` : ""}${coveredThroughText} · ${count("lessons", account.coveredLessons)}`;
+                  return (
+                    <div key={account.id} className="flex flex-col gap-1.5">
+                      {runwayAccounts.length > 1 && (
+                        <div className="flex items-baseline justify-between gap-2 text-xs">
+                          <span className="min-w-0 truncate font-medium text-slate-700">
+                            {account.name ?? account.currency}
+                          </span>
+                          <span className="shrink-0 text-[11px] text-slate-500">
+                            {account.currency}
+                          </span>
+                        </div>
+                      )}
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-xs">
+                        <span className="font-medium text-slate-700">{coveredThroughText}</span>
+                        <span className="font-semibold tabular-nums text-slate-900">
+                          <RollingNumber value={account.coveredLessons} locales={intlLocale} />
+                          {noun}
+                        </span>
+                      </div>
+                      <TuitionRunwayBar
+                        capsules={account.capsules}
+                        compact={runwayAccounts.length > 1}
+                        ariaLabel={runwayLabel}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
             )}
           </div>
         </Tile>
@@ -472,6 +881,7 @@ function attendanceScoreRecords(data: StudentPortalData) {
 
 export function StudentPortalContent({
   data,
+  evaluationExams,
   studentId,
   active,
   onNavigate,
@@ -479,6 +889,7 @@ export function StudentPortalContent({
   onUpdated,
 }: {
   data: StudentPortalData | null;
+  evaluationExams?: StudentPortalData["exams"];
   studentId: string;
   active: string;
   onNavigate: (view: string) => void;
@@ -487,7 +898,12 @@ export function StudentPortalContent({
 }) {
   if (active === "overview")
     return (
-      <StudentOverview data={data ?? emptyStudentData} navigate={onNavigate} status={status} />
+      <StudentOverview
+        data={data ?? emptyStudentData}
+        evaluationExams={evaluationExams ?? data?.exams}
+        navigate={onNavigate}
+        status={status}
+      />
     );
   if (!data) return null;
   const Workflow = loadedWorkflow ?? StudentWorkflow;
@@ -555,6 +971,7 @@ export function StudentPortal() {
     [userId, demoMode, dataVersion, retry],
   );
   const visibleData = demoMode ? data : (workspaces.get(readKey) ?? null);
+  const historyData = demoMode ? data : (workspaces.get(`${userId}/history/*`) ?? null);
   const navigationRequest = useRef(0);
   const pendingTimer = useRef<number | null>(null);
   const clearPendingTimer = () => {
@@ -658,6 +1075,7 @@ export function StudentPortal() {
   const content = (
     <StudentPortalContent
       data={visibleData}
+      evaluationExams={historyData?.exams ?? visibleData?.exams}
       studentId={userId ?? ""}
       active={studentActive}
       onNavigate={navigate}

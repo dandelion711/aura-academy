@@ -482,7 +482,8 @@
 .lg-segmented .lg-tab,
 .lg-select select,
 .lg-input input,
-.student-glass-workspace :is(.lg-switch, .lg-input-clear, .lg-segmented .lg-tab, .lg-select select, .lg-input input) {
+.student-glass-workspace
+  :is(.lg-switch, .lg-input-clear, .lg-segmented .lg-tab, .lg-select select, .lg-input input) {
   min-height: 0;
 }
 
@@ -647,9 +648,15 @@ html:has(body .student-glass-workspace),
 html body:has(.student-glass-workspace) {
   background-color: #0756bd;
 }
-.learning-workspace.student-glass-workspace:has([data-widget-wallpaper], [data-portal-surface="widget"]),
-html:has(body .student-glass-workspace :is([data-widget-wallpaper], [data-portal-surface="widget"])),
-html body:has(.student-glass-workspace :is([data-widget-wallpaper], [data-portal-surface="widget"])) {
+.learning-workspace.student-glass-workspace:has(
+    [data-widget-wallpaper],
+    [data-portal-surface="widget"]
+  ),
+html:has(
+  body .student-glass-workspace :is([data-widget-wallpaper], [data-portal-surface="widget"])
+),
+html
+  body:has(.student-glass-workspace :is([data-widget-wallpaper], [data-portal-surface="widget"])) {
   background-color: #e4f1fc;
 }
 .student-glass-workspace .student-chrome {
@@ -1284,9 +1291,17 @@ body[data-scroll-locked]:has(.student-workspace) {
   html body:has(.student-glass-workspace) {
     background-color: #09182d;
   }
-  .learning-workspace.student-glass-workspace:has([data-widget-wallpaper], [data-portal-surface="widget"]),
-  html:has(body .student-glass-workspace :is([data-widget-wallpaper], [data-portal-surface="widget"])),
-  html body:has(.student-glass-workspace :is([data-widget-wallpaper], [data-portal-surface="widget"])) {
+  .learning-workspace.student-glass-workspace:has(
+      [data-widget-wallpaper],
+      [data-portal-surface="widget"]
+    ),
+  html:has(
+    body .student-glass-workspace :is([data-widget-wallpaper], [data-portal-surface="widget"])
+  ),
+  html
+    body:has(
+      .student-glass-workspace :is([data-widget-wallpaper], [data-portal-surface="widget"])
+    ) {
     background-color: #0b192c;
   }
   body:has(.student-workspace)
