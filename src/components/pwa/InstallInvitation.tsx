@@ -64,7 +64,7 @@ export function InstallInvitation({
             checked={dontShow}
             disabled={busy}
             onChange={(event) => setDontShow(event.target.checked)}
-            className="h-[18px] w-[18px] shrink-0 rounded accent-[#173c5a]"
+            className="h-[18px] w-[18px] shrink-0 rounded accent-primary"
           />
           {tr("Don’t show again")}
         </label>

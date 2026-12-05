@@ -1215,7 +1215,10 @@ body:has(.learning-workspace) {
 }
 
 /* Apply workspace tokens at the body too: Radix surfaces mount beside the app. */
-body:has(:is(.learning-workspace, #certificate-content, .certificate-public, .pwa-login-page)),
+body:has(.learning-workspace),
+body:has(#certificate-content),
+body:has(.certificate-public),
+body:has(.pwa-login-page),
 .ui-popup-surface {
   --background: #f3f6fa;
   --foreground: #17324b;
@@ -2671,6 +2674,8 @@ body:has(.pwa-login-page) {
     --muted-foreground: #9fb4ca;
     --accent: #223956;
     --accent-foreground: #eef4fb;
+    --destructive: #f87171;
+    --destructive-foreground: #09182d;
     --border: #2e4560;
     --input: #3b5573;
     --ring: #7cc4fa;
@@ -2692,6 +2697,11 @@ body:has(.pwa-login-page) {
     background: #142336;
     color: #eef4fb;
     box-shadow: 0 16px 48px rgb(0 6 16 / 52%);
+  }
+
+  body:has(.student-workspace) .pwa-install-invite-image {
+    filter: brightness(0.92);
+    border-bottom: 1px solid rgb(148 184 218 / 14%);
   }
 
   body:has(.student-workspace) .surface-hover:hover {

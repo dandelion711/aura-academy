@@ -54,26 +54,26 @@ export function NotificationInvitation({
         />
         <div className="min-w-0 flex-1">
           <h2 className="font-serif text-2xl leading-tight">{tr("Stay in the loop")}</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-600">
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
             {tr("Would you like to receive notifications from Aura on this device?")}
           </p>
         </div>
       </div>
       <label
         htmlFor={checkboxId}
-        className="mt-3 flex min-h-11 cursor-pointer items-center gap-3 text-sm text-slate-600"
+        className="mt-3 flex min-h-11 cursor-pointer items-center gap-3 text-sm text-muted-foreground"
       >
         <input
           id={checkboxId}
           type="checkbox"
           checked={dontAsk}
           onChange={(event) => setDontAsk(event.target.checked)}
-          className="h-[18px] w-[18px] rounded accent-[#173c5a]"
+          className="h-[18px] w-[18px] rounded accent-primary"
         />
         {tr("Don’t ask again")}
       </label>
       {error && (
-        <p role="alert" className="mb-3 text-sm leading-5 text-red-700">
+        <p role="alert" className="mb-3 text-sm leading-5 text-destructive">
           {tr(error)}
         </p>
       )}
