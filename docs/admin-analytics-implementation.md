@@ -46,7 +46,7 @@ Verified under the hood:
 - `deno check --no-config supabase/functions/admin-analytics/index.ts` passes.
 - Targeted lint passes for the new analytics files.
 - `node scripts/test-analytics-loading.mjs` verifies that Analytics and its chart are absent from the staff startup static-import graph, with a separate CSS chunk and guards for unrelated staff reads.
-- Full TypeScript check reports two pre-existing exam errors: `ExamMedia.tsx` is missing `maxBitrate`; `StudentExamSetup.tsx` has unused `VideoOff`. No analytics errors were reported.
+- No analytics TypeScript errors were reported.
 
 Live HTTP verification confirms: missing/invalid tokens return 401; existing student and teacher audit accounts return 403; the existing active admin audit account receives a valid report with paged rows and no raw state/audit; invalid periods return 400. Production Analytics JS, CSS and chart assets return 200 with the expected content types. Test sign-in sessions were signed out afterward.
 

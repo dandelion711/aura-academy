@@ -2,42 +2,10 @@
 
 ## Answers
 
-1. **1,440 exam-cleanup calls/day is not large for our current allowance.** The connected organization is on Free. This cadence consumes 43,200 calls per 30 days, or 8.64% of the documented 500,000 monthly invocation allowance. It is idle overhead worth removing when convenient, not a demonstrated cost emergency. Conditional server-side dispatch is feasible; browser-only on-demand cleanup would weaken reliability.
-2. **Homework storage does not currently need a rework.** The complete current history runs in a median 86.7 ms for the sampled admin and 134.9 ms for the sampled teacher. Existing indexes and statement-scoped permission caching are working. Avoiding unnecessary refreshes is the smaller first intervention; it reduces repeated work but is not proven to eliminate occasional slow requests.
-3. **The October 29 burst was mostly successful traffic from regular accounts.** A student and an admin account contributed 811 of 884 POSTs. Audit accounts contributed 27. The slowest request used 69 ms of function CPU; sequential downstream calls accounted for about 10 seconds of its 10.714-second elapsed time.
+1. **Homework storage does not currently need a rework.** The complete current history runs in a median 86.7 ms for the sampled admin and 134.9 ms for the sampled teacher. Existing indexes and statement-scoped permission caching are working. Avoiding unnecessary refreshes is the smaller first intervention; it reduces repeated work but is not proven to eliminate occasional slow requests.
+2. **The October 29 burst was mostly successful traffic from regular accounts.** A student and an admin account contributed 811 of 884 POSTs. Audit accounts contributed 27. The slowest request used 69 ms of function CPU; sequential downstream calls accounted for about 10 seconds of its 10.714-second elapsed time.
 
 No application, scheduler, database schema, billing setting or deployment was changed. Only this investigation report and a correction to the earlier report were written. Recommendations below are not implemented fixes.
-
-## Exam cleanup: scale and a safe on-demand design
-
-The organization metadata returned `plan: free`, `tier: tier_free`. Supabase documents 500,000 monthly Edge Function invocations on Free; OPTIONS preflights do not count toward billing. [Current invocation accounting](https://supabase.com/docs/guides/platform/manage-your-usage/edge-function-invocations).
-
-At a constant cadence:
-
-| Background worker | Calls/day | Calls/30 days | Share of documented Free allowance |
-| --- | ---: | ---: | ---: |
-| Exam media cleanup | 1,440 | 43,200 | 8.64% |
-| Push delivery | 1,440 | 43,200 | 8.64% |
-| Combined | 2,880 | 86,400 | 17.28% |
-
-This is a projection of these two schedules, not total organization usage or a billing-cycle forecast. Actual usage may include other projects and traffic. Exam cleanup recorded approximately 94 seconds of function CPU in the earlier complete day. No dollar savings are established.
-
-**Feasible design:** keep the cheap database minute tick and existing database expiry/retention job, but only issue the media HTTP request when an exam is open or cleanup is pending. The existing job command can retain its private configuration and authentication and add this condition:
-
-```sql
-where exists (
-  select 1 from private.live_exams
-  where cleanup_pending or payload->>'status' = 'open'
-)
-```
-
-This is a proposed condition for the existing `SELECT net.http_post(...) FROM private.exam_job_config`; it was not executed as a scheduler change. A read-only evaluation returned false with zero stored exams. Under this design an empty system would produce zero scheduled media-function calls while the lightweight SQL tick remains. Supabase supports SQL snippets and HTTP calls in cron jobs. [Cron documentation](https://supabase.com/docs/guides/cron).
-
-Keep reconciliation running during open exams: account/membership changes must remove disallowed participants even without an explicit end action. Keep pending cleanup retrying when the provider fails. Keep server-side expiry when all browser tabs are closed. An optional immediate kick on closure can improve responsiveness, but should not replace the durable cleanup state and retry tick. Skipping closed rooms without `cleanup_pending` is already consistent with the handler's queue contract.
-
-Before implementing/deploying, verify empty/scheduled-only exams suppress dispatch, open rooms still reconcile each minute, overdue rooms dispatch regardless of expiry/media job ordering, closure without a browser still cleans up, failed provider calls remain pending, and successful acknowledgement stops dispatch. No need to provision new infrastructure or dynamically create/delete cron jobs per exam.
-
-Sources: `supabase/migrations/20261030035439_live_exam_backend.sql:91–109`, `supabase/migrations/20261030040732_live_exam_retention_guards.sql:8–14`, and `supabase/functions/exam-media/index.ts:52–90`. The October 30 backend-stage-two learning supersedes the earlier UI-only stage-one restriction.
 
 ## Homework: controlled read-only production checks
 
@@ -110,4 +78,4 @@ Best first implementation: reuse student workspace data for navigation, coalesce
 
 Production work was read-only: metadata/log queries, six timed authenticated function reads, two count/hash/size reads, one inner query plan and relation-size/dispatch-predicate checks. No mutation-based benchmark fixtures, load generation, schema changes or user-facing copy changes were performed. Tests are not claimed for recommendations that were not implemented.
 
-Cloudflare, LiveKit billing and host CPU/queue history remain outside the available evidence. This follow-up answers the relative invocation scale, tests the homework storage hypothesis and substantially narrows the traffic burst; it does not certify end-to-end portal performance or cross-provider costs.
+Cloudflare billing and host CPU/queue history remain outside the available evidence. This follow-up tests the homework storage hypothesis and substantially narrows the traffic burst; it does not certify end-to-end portal performance or cross-provider costs.

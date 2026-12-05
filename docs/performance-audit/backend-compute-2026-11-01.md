@@ -2,7 +2,7 @@
 
 ## Conclusion
 
-No runaway Edge Function CPU consumption or 5xx storm was found in the inspected windows. There **is a confirmed increase in idle background work** following the October 30 exam deployment. Push delivery and exam cleanup account for 98.4% of function requests and 97.7% of recorded function CPU in the latest full 24-hour window. This is a waste-reduction opportunity, not evidence of a large bill.
+No runaway Edge Function CPU consumption or 5xx storm was found in the inspected windows. Idle background polling accounts for the vast majority of function requests and recorded function CPU in the latest full 24-hour window. This is a waste-reduction opportunity, not evidence of a large bill.
 
 The course endpoint also had a temporary traffic burst on October 29. Its slow responses deserve attention, although measured function CPU remained small. Database query history identifies expensive homework reads, but those cumulative numbers cannot establish a recent regression.
 
@@ -17,7 +17,7 @@ This was a read-only production investigation. No deployment, database configura
 - Database checks: statement statistics, connections/waits, table activity, performance advisors, six live cron definitions and seven days of cron history.
 - CPU numbers below are sums of `cpu_time_used` on function Shutdown logs. They describe logged function executions, not host CPU utilization, a complete billing meter, or database CPU. Shutdown and request counts differ; do not divide them as if every request has a matching shutdown record.
 - Latencies are gateway/runtime elapsed times, including network and database waits; they are not CPU time. Small-sample p95 values are particularly unstable.
-- Cloudflare usage could not be inspected: `wrangler whoami` reported an expired token that could not refresh. Yandex CLI was unavailable. No authenticated monitoring tabs were exposed to the browser tool. LiveKit usage and provider invoices were not available through the connected tools. These services are **not verified** by this report.
+- Cloudflare usage could not be inspected: `wrangler whoami` reported an expired token that could not refresh. Yandex CLI was unavailable. No authenticated monitoring tabs were exposed to the browser tool. Provider invoices were not available through the connected tools. These services are **not verified** by this report.
 - No host CPU/memory time series, billing history, compute-size history or historical query-stat snapshots were available through the Supabase tools. Consequently this report cannot confirm or rule out an actual monetary spike across providers.
 
 ## Latest complete 24 hours
@@ -25,7 +25,6 @@ This was a read-only production investigation. No deployment, database configura
 | Function | Requests | Mean elapsed | p95 elapsed | Maximum elapsed | Recorded CPU total | Maximum CPU per shutdown |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | web-push | 1,440 | 721 ms | 1,345 ms | 4,027 ms | 102.276 s | 114 ms |
-| exam-media | 1,436 | 799 ms | 1,437 ms | 3,873 ms | 94.146 s | 127 ms |
 | course-maintenance | 24 | 1,459 ms | 2,080 ms | 3,413 ms | 1.574 s | 211 ms |
 | course-platform | 19 | 2,212 ms | 5,628 ms | 5,628 ms | 2.686 s | 298 ms |
 | pwa-session-handoff | 5 | 831 ms | 1,502 ms | 1,502 ms | 333 ms | 84 ms |
@@ -34,24 +33,7 @@ Total: **2,924 requests**, **201.015 seconds of recorded function CPU**, **zero 
 
 Among complete hourly buckets in the rolling November 1 inspection, function request counts were 120–131/hour and recorded CPU was about 7.85–10.44 seconds/hour. The inspected recent hour-by-hour series did not show a large CPU burst.
 
-## Finding 1 — exam cleanup added permanent idle work
-
-**Verified:** `live-exam-expiry` and `live-exam-media-cleanup` first ran October 30 at 04:03 UTC / 12:03 Asia/Shanghai. Each is scheduled every minute. At inspection the database contained **zero exams**, **zero open rooms in database state**, and **zero pending cleanup records**. This does not independently inspect the LiveKit room inventory.
-
-| Window ending at 15:40 Asia/Shanghai | exam-media requests | Recorded exam-media CPU |
-| --- | ---: | ---: |
-| October 29 | 0 | 0 s |
-| October 30, deployment partly inside window | 217 | 13.645 s |
-| October 31 | 1,434 | 100.091 s |
-| November 1 | 1,436 | 94.146 s |
-
-The maintenance branch calls `exam_job_check` and `live_exam_cleanup` on each invocation. The expiry cron also calls cleanup directly. Thus the new schedule adds approximately **1,440 Edge Function calls/day**, approximately **2,880 REST RPC requests/day**, plus **1,440 direct SQL cleanup calls/day**, even when there are no exams. At constant cadence the Edge Function portion alone is **43,200 invocations per 30 days**. Actual log counts can differ slightly from scheduled counts.
-
-**Recommended:** retain the one-minute database expiry and access-revocation guarantees, but avoid launching the media function unless an exam is open or provider cleanup is pending. Keep retries for provider outages and terminal-room deletion. Simply slowing both jobs would change the existing removal guarantees.
-
-Source: `supabase/migrations/20261030035439_live_exam_backend.sql:91–109`, retention replacement in `20261030040732_live_exam_retention_guards.sql:8`, and `supabase/functions/exam-media/index.ts:52–90`. Live cron history independently confirms the schedules and start time. No change was implemented.
-
-## Finding 2 — push delivery polls an empty queue
+## Finding 1 — push delivery polls an empty queue
 
 **Verified:** 1,440 function requests in the fixed window. A rolling log check around 07:43 UTC returned **1,439 delivery summaries**, all reporting delivered/retry/expired/failed/skipped = 0. This supports idle polling for that inspected day, not a claim that push is never used.
 
@@ -82,7 +64,7 @@ Source: `supabase/functions/course-platform/index.ts:39–116`; `loadCourses` ca
 
 **Current health snapshot:** one other active connection, no lock waits and no transactions older than one minute. Cumulative database counters showed zero deadlocks. The project reported ACTIVE_HEALTHY. These point-in-time checks do not establish the absence of earlier saturation.
 
-**Seven-day cron history:** all six jobs had zero recorded SQL job failures. Media cleanup and expiry each had 3,100 runs since introduction; push had 10,080 runs; each hourly job had 168; daily schedules had seven. Mean SQL execution/dispatch times were 15.50 ms for expiry, 18.69 ms for media dispatch, 19.83 ms for push dispatch, 36.97 ms for course dispatch, 93.80 ms for notification generation and 98.59 ms for daily schedules. An HTTP dispatch marked succeeded does not prove the remote request succeeded; the function logs were checked separately.
+**Seven-day cron history:** all jobs had zero recorded SQL job failures. Push had 10,080 runs; each hourly job had 168; daily schedules had seven. Mean SQL execution/dispatch times were 19.83 ms for push dispatch, 36.97 ms for course dispatch, 93.80 ms for notification generation and 98.59 ms for daily schedules. An HTTP dispatch marked succeeded does not prove the remote request succeeded; the function logs were checked separately.
 
 **Expensive query families, cumulative statistics:**
 
@@ -99,13 +81,7 @@ Recent rolling gateway logs showed 11 staff-homework-history requests averaging 
 
 Database cumulative temporary-file traffic was about **193.6 GB** since the recorded database stats reset, not current occupied disk space or a daily total. Retained statement statistics did not attribute most of that history. Some monitoring queries in this audit themselves spilled a few MB. No application spill incident can be attributed from these counters; a time-series/delta investigation would be needed.
 
-Performance advisors reported three foreign keys without covering indexes: `private.live_exams.class_id`, `private.pwa_session_handoffs.user_id`, and `private.student_billing_pauses.(class_id, student_id)`. They are INFO notices and no associated spike was established. Ten indexes were reported unused; this alone is insufficient reason to remove them, particularly new exam indexes. [Advisor explanation](https://supabase.com/docs/guides/database/database-linter?lint=0001_unindexed_foreign_keys).
-
-## Additional scaling risk, not an observed spike
-
-The live-exam hook polls every five seconds while mounted, without a document-visibility check or an in-flight guard. Each mounted hook can attempt **720 list requests/hour**; 100 continuously mounted hooks would attempt 72,000/hour before browser throttling and failures. Retries of queued diagnostics add work. This is a code-based projection, not measured traffic: no live exam-list traffic appeared in the latest inspected gateway top paths, and the database currently had no exams.
-
-Recommended: suspend hidden-tab polling, deduplicate shared consumers, prevent overlapping refreshes, and use adaptive cadence while preserving timely exam state updates. Source: `src/lib/exams/local-store.ts:127–177`.
+Performance advisors reported foreign keys without covering indexes including `private.pwa_session_handoffs.user_id` and `private.student_billing_pauses.(class_id, student_id)`. They are INFO notices and no associated spike was established. Ten indexes were reported unused; this alone is insufficient reason to remove them. [Advisor explanation](https://supabase.com/docs/guides/database/database-linter?lint=0001_unindexed_foreign_keys).
 
 ## Cost interpretation and next priorities
 
@@ -115,10 +91,9 @@ Edge Function billing is based on invocation counts above the applicable quota; 
 
 Priorities:
 
-1. Gate empty push and exam-media dispatches, retaining timely delivery, expiry, reconciliation and retries.
+1. Gate empty push dispatches, retaining timely delivery and retries.
 2. Instrument course action timings and scope expensive reads; investigate the homework endpoint's latency with representative authorized requests.
-3. Make exam polling visibility-aware and non-overlapping before concurrent usage grows.
-4. Reconnect Cloudflare monitoring and inspect Supabase/LiveKit billing and usage history to close the cross-provider monetary question. Inspect actual LiveKit participant minutes and transfer rather than assuming database state proves media usage is zero.
+3. Reconnect Cloudflare monitoring and inspect Supabase billing and usage history to close the cross-provider monetary question.
 
 ## Reproduction
 

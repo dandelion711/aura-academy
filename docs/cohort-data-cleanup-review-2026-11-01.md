@@ -44,8 +44,6 @@ Engine records and SQL projections often represent the same activity. Counts mus
 | Lesson calendar revisions | 35 | Review retention when lessons are archived; consider retaining calendar cancellation/revision tombstones | Calendar clients' stable event identity, modification tracking and cancellations |
 | Schedule-change audit and lesson-cancellation audit | 0 + 0 | Archive after operations finish | Historical changes and conflict/idempotency checks |
 | Course command drafts and cohort setup drafts | 0 + 0; both stores also empty globally | Expire abandoned drafts after a chosen period; preserve intentional resumable work | Resume setup, pending edits; setup drafts may have no published cohort ID |
-| Live exam sessions, rosters/settings and diagnostic events | 0 sessions + 0 events | Terminal sessions/logs are retention candidates; respect existing exam expiry and media teardown | Exam history, troubleshooting and provider resources |
-| Live exam access grants | 0 | Expire only after session/media closure | Current exam authorization and revocation |
 | Recovery batches and deprecated row payloads | 1 batch with 74 before and 74 after records; 0 archived SQL rows | Separate retention decision for recovery snapshots, including status-only batches | Recovery and auditability; already excluded from ordinary site snapshots |
 | Attached/uploaded files and evidence links | Certificate/assessment/submission file-reference fields have 0 nonempty links; storage.objects globally empty; cohort/lesson meeting URLs empty | Review orphaned assets independently from records when uploads exist | URLs can refer to external providers; deleting a DB row does not delete a remote file |
 | Browser-side retry/session data | Cannot count from database; exam-event session outbox exists in code | Age-based pruning; do not clear unsent current work | Queued exam events; current client limits to 500 and discards retry items older than 30 days on refresh |
@@ -84,9 +82,6 @@ All counts below were read from the live database. Views are labeled and are not
 | `private.deprecated_cohort_rows` | 0 | Stored table |
 | `private.lesson_calendar_versions` | 35 | Stored table |
 | `private.lesson_cancellation_audit` | 0 | Stored table |
-| `private.live_exam_events` | 0 | Stored table |
-| `private.live_exam_grants` | 0 | Stored table |
-| `private.live_exams` | 0 | Stored table |
 | `private.schedule_change_audit` | 0 | Stored table |
 | `private.student_billing_pauses` | 0 | Stored table |
 | `private.teacher_evaluation_courses` | 0 | Stored table |
@@ -151,4 +146,4 @@ These live inside private.course_platform_records as JSON records. Linked counts
 
 Read-only live schema/count/reference checks and targeted code review were performed. No cleanup, restores, uploads or production writes were performed. External file providers, historic records already deleted before the current database state, and every user's browser-local data were not independently inventoried. Counts are a point-in-time review, not a claim that all application screens were tested.
 
-Source anchors: src/lib/course-platform/domain.ts:166 (collections), :765 (balances), :3027 (retired notification queue compatibility); src/lib/course-platform/finished-deprecation.ts:4 (existing cleanup); src/lib/portal-api.ts:720 and :950 (loaders); src/lib/exams/local-store.ts:92 and :127 (event retry data); supabase/migrations/20261026164321_recoverable_finished_cohort_deprecation.sql:38 (capture triggers). Live pg_catalog and information_schema establish deployed tables, views, triggers and constraints.
+Source anchors: src/lib/course-platform/domain.ts:166 (collections), :765 (balances), :3027 (retired notification queue compatibility); src/lib/course-platform/finished-deprecation.ts:4 (existing cleanup); src/lib/portal-api.ts:720 and :950 (loaders); supabase/migrations/20261026164321_recoverable_finished_cohort_deprecation.sql:38 (capture triggers). Live pg_catalog and information_schema establish deployed tables, views, triggers and constraints.

@@ -9,11 +9,6 @@ touches:
   - src/components/portal/analytics/CashflowChart.tsx
   - src/lib/analytics/report.test.ts
   - src/lib/analytics/report.ts
-  - docs/exam-ui-screenshots/01-teacher-schedule.png
-  - docs/exam-ui-screenshots/02-teacher-exam-list.png
-  - docs/exam-ui-screenshots/03-teacher-exam-details.png
-  - docs/exam-ui-screenshots/04-teacher-monitoring-and-log.png
-  - docs/exam-ui-screenshots/05-teacher-errors-only.png
 ---
 
 ## Decided

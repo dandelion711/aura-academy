@@ -4,16 +4,6 @@ author: Yaroslav
 date: 2026-11-14
 branch: main
 touches:
-  - docs/exam-ui-screenshots/01-teacher-schedule.png
-  - docs/exam-ui-screenshots/02-teacher-exam-list.png
-  - docs/exam-ui-screenshots/03-teacher-exam-details.png
-  - docs/exam-ui-screenshots/04-teacher-monitoring-and-log.png
-  - docs/exam-ui-screenshots/05-teacher-errors-only.png
-  - docs/exam-ui-screenshots/06-student-overview.png
-  - docs/exam-ui-screenshots/07-student-camera-setup.png
-  - docs/exam-ui-screenshots/08-student-positioning.png
-  - docs/exam-ui-screenshots/09-student-exam-notices.png
-  - docs/exam-ui-screenshots/10-student-ready.png
 ---
 
 ## Decided

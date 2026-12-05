@@ -10,9 +10,6 @@ touches:
   - scripts/pwa/service-worker.js
   - scripts/test-pwa-browser.mjs
   - scripts/test-pwa-worker.mjs
-  - src/components/exams/ExamScheduler.tsx
-  - src/components/exams/ExamWorkspace.tsx
-  - src/components/exams/StudentExamSetup.tsx
   - src/components/portal/CoursePortalFinance.tsx
 ---
 

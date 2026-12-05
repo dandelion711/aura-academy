@@ -16,12 +16,10 @@ Previously, returning PWA navigation waited for the worker before starting its H
 
 The generated asset allowlist now includes hashed startup logos, icons, mascots and student wallpapers. They enter the existing release cache only when requested, avoiding a bulk download on install. Unknown images, authenticated requests and query-bearing requests are excluded from writes as before. Release cleanup bounds retained versions. This improves offline availability of public artwork; it does not implement offline lessons or cache private student data.
 
-A small existing exam-store type error is also corrected: the expiry map explicitly returns Exam, so TypeScript retains the status union instead of widening it to string. Runtime behavior is unchanged.
-
 ## Controlled loading comparison
 
-- Before: `2f70de3` (the pre-optimization code including the initial local-exam feature), built from an archive in `/tmp/aura-pwa-opt-baseline`.
-- After: production source corresponding to `3859088` plus `d1c799c`, built in `/tmp/aura-pwa-opt-candidate`. These commits contain the PWA policy and entry-code changes respectively. Only the optimization source and the exam type annotation were overlaid onto an archive; concurrent exam-backend, LiveKit, dependency and Supabase edits in the shared checkout were excluded.
+- Before: `2f70de3`, built from an archive in `/tmp/aura-pwa-opt-baseline`.
+- After: production source corresponding to `3859088` plus `d1c799c`, built in `/tmp/aura-pwa-opt-candidate`. These commits contain the PWA policy and entry-code changes respectively; unrelated concurrent edits in the shared checkout were excluded.
 - Both use shared installed libraries and standalone Node builds, served at 127.0.0.1:4271/4272. The final complete candidate build is used for measurements. English is explicitly pinned, authenticated backend data is synthetic and identical, each audit has a fresh browser context, and version order alternates. Three samples per version/page: **12 successful mobile audits**, Chrome 156.0.8078.48, Lighthouse 12.6.1, Node 25.9.0, with no Lighthouse warnings or runtime errors.
 - Local responses are uncompressed and the backend is intercepted. Absolute LCP values are not live CDN performance. The comparison is fresh browser loading, not a returning installed-app benchmark. No production build or UI test suite ran during collection; small lint/guidance/commit operations ran during portions of collection. Main-thread timings are noisy, as the ranges below show.
 
@@ -30,7 +28,7 @@ A small existing exam-store type error is also corrected: the expiry map explici
 | Login            |   848.3 → 824.3 KB |              262.4 → 253.8 KB |           61 → 61 |   7.28 → 7.06 s |    3 → 37 ms |
 | Student overview | 1878.7 → 1380.7 KB |              561.2 → 420.2 KB |           42 → 52 | 14.91 → 12.35 s | 673 → 360 ms |
 
-Sizes are decimal KB from unique requested JS files in the first sample of each page/version. Gzip is independently calculated at level 9, not measured CDN transfer size. Requested CSS is unchanged: 155.5 KB login and 165.4 KB overview. The prior push audit used an earlier baseline without the exam feature; do not subtract its medians from these to quantify this change.
+Sizes are decimal KB from unique requested JS files in the first sample of each page/version. Gzip is independently calculated at level 9, not measured CDN transfer size. Requested CSS is unchanged: 155.5 KB login and 165.4 KB overview. The prior push audit used an earlier baseline; do not subtract its medians from these to quantify this change.
 
 Overview LCP ranges are 14.88–15.61 s before and 12.26–12.55 s after. In the inspected first runs, LCP selects the same glass-panel selector in both designs. Its improvement is useful evidence but remains a decorative-element metric rather than proof of usable-content readiness. Overview score ranges are 29–57 before and 50–56 after; TBT ranges are 146–2291 ms before and 249–441 ms after. The lower blocking median is promising but does not establish a precise CPU improvement. Login score is unchanged across all samples, and its TBT ranges overlap (1–43 ms before, 5–84 ms after); no CPU improvement is claimed for login.
 

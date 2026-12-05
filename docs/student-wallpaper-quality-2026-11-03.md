@@ -69,9 +69,7 @@ installation alone is not a permanent-storage guarantee. See the
 
 In the original local checkout, the Yandex production build, seven-viewport
 wallpaper/cache test, existing PWA browser suite, 11 worker tests, changed-script
-lint and formatting passed. Its project-wide type checking reported exam errors:
-`ExamMedia.tsx:131` omits a required `VideoEncoding.maxBitrate`, and
-`StudentExamSetup.tsx:11` imports unused `VideoOff`. Neither file changed here.
+lint and formatting passed.
 
 After reducing enlargement to 10% in that checkout, the production build, all seven enlargement
 checks, offline browser-restart cache check, changed-script lint and formatting

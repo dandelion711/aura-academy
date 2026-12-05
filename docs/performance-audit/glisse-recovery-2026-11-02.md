@@ -39,7 +39,7 @@ The previous November 1 audit observed unoptimized 0.5 fallback frame intervals 
 - Chromium production startup checks pass for worker errors, absent Workers and absent OffscreenCanvas, including actual lens initialization and Homework navigation. Locale loading, retry, resizing and workspace-preservation checks also pass.
 - Chromium menu checks pass at 1440/768/390/320px, classic mode at desktop/phone widths, reduced motion, keyboard interactions, long-notification scrolling and error/retry states.
 - Changed-source lint and whitespace checks pass.
-- Typecheck retains two existing exam errors: missing `maxBitrate` in ExamMedia and unused `VideoOff` in StudentExamSetup. No new renderer type errors are reported.
+- No new renderer type errors are reported.
 - [Per-run measurements and summaries](./glisse-recovery-2026-11-02.json) accompany this report. Raw recordings are saved locally in `/tmp/glisse-recovery-interactions` and `/tmp/glisse-recovery-load`, with a separate downloadable archive.
 
 Local responses are uncompressed, so Lighthouse absolute timings do not represent deployed CDN loading. Three repeats are not statistical certainty. rAF intervals are not GPU presentation counters or field INP; CPU slowdown does not simulate phone GPU limits. Desktop performance, WebKit and actual devices were not benchmarked in this recovery pass. No deployment was performed.

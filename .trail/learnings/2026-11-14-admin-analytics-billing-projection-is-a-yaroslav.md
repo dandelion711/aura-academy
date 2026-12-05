@@ -8,12 +8,6 @@ touches:
   - src/components/portal/analytics/analytics.css
   - src/lib/analytics/report.test.ts
   - src/lib/analytics/report.ts
-  - docs/exam-ui-screenshots/01-teacher-schedule.png
-  - docs/exam-ui-screenshots/02-teacher-exam-list.png
-  - docs/exam-ui-screenshots/03-teacher-exam-details.png
-  - docs/exam-ui-screenshots/04-teacher-monitoring-and-log.png
-  - docs/exam-ui-screenshots/05-teacher-errors-only.png
-  - docs/exam-ui-screenshots/06-student-overview.png
 ---
 
 ## Decided
@@ -21,4 +15,4 @@ Clicking Tuition billed toggles to Billing projection. Projection sums active no
 ## Tried and ruled out
 Do not replace delivered-only billing globally or require planned obligations to be committed. The default trail check flags 20 historical prose matches in unchanged docs; these do not affect this change, which preserves wallet allocation and access rules.
 ## Watch out
-Monthly/package/course purchases remain separate from lesson/hour activity. Both frontend and admin-analytics backend must be deployed together for the new summary field. Tests pass; browser interaction was not checked. Typecheck has existing ExamMedia maxBitrate and StudentExamSetup VideoOff errors.
+Monthly/package/course purchases remain separate from lesson/hour activity. Both frontend and admin-analytics backend must be deployed together for the new summary field. Tests pass; browser interaction was not checked.

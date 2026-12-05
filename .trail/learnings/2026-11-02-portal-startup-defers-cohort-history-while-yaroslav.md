@@ -5,7 +5,6 @@ date: 2026-11-02
 branch: main
 touches:
   - scripts/test-teacher-cohorts-edge.mjs
-  - src/components/exams/ExamWorkspace.tsx
   - src/components/portal/CoursePlatform.tsx
   - src/components/portal/StaffPortal.tsx
   - src/components/portal/StudentPortal.tsx
@@ -25,4 +24,4 @@ Student Performance uses the selected cohort, so opening current scores does not
 Display-only filtering still transfers archived payloads and is insufficient for this request. Do not compute balances from the slim state, drop directory/access references, change profile/enrollment/course statuses, partially rewrite multi-cohort receipts, or treat lack of loaded scores as zero. Existing teacher/student authorizers remain in force, including historical enrollment and evaluation locks. New SQL wrappers are security invoker and authenticated-only; full existing APIs remain compatible. Review trail check's lexical matches as intentional scoped read changes, not modifications to canonical snapshots, wallet formulas, permissions, inactive-student visibility or staff-preview camera rules.
 
 ## Watch out
-349 course/certificate/performance/preview tests, ten real-handler tests, focused SQL RLS/scope checks and intercepted browser screens pass. Browser coverage includes student desktop/390px, teacher/admin startup and history lists, student single-cohort scores/report/certificate, retry after 503 and direct-link reload. It is not every screen or physical-device certification. The Yandex production build passes. Full TypeScript still reports pre-existing ExamMedia maxBitrate and StudentExamSetup unused VideoOff errors. Backend version 37 with JWT verification and migration 20261102034746 are deployed; live actual-member reads confirm zero finished homework at startup versus 35 on demand, with student directory/assessment and all 35 lessons retained. Cloudflare frontend publishing uses existing OAuth; Yandex CLI/Docker are absent locally.
+349 course/certificate/performance/preview tests, ten real-handler tests, focused SQL RLS/scope checks and intercepted browser screens pass. Browser coverage includes student desktop/390px, teacher/admin startup and history lists, student single-cohort scores/report/certificate, retry after 503 and direct-link reload. It is not every screen or physical-device certification. The Yandex production build passes. Backend version 37 with JWT verification and migration 20261102034746 are deployed; live actual-member reads confirm zero finished homework at startup versus 35 on demand, with student directory/assessment and all 35 lessons retained. Cloudflare frontend publishing uses existing OAuth; Yandex CLI/Docker are absent locally.

@@ -5,7 +5,6 @@ date: 2026-11-02
 branch: main
 touches:
   - scripts/test-performance-portals.mjs
-  - src/components/exams/ExamWorkspace.tsx
   - src/components/portal/CoursePlatform.tsx
   - src/components/portal/StaffPortal.tsx
   - src/components/portal/StudentPortal.tsx

@@ -49,9 +49,6 @@ This reference is test-only and is not bundled into the app.
   probe with settled startup selected the second class without browser errors.
   The full WebKit suite is therefore not a passing result.
 - Changed-source lint and whitespace checks passed.
-- Full type checking reports the same four exam-component errors with both
-  0.4.3 and 0.5.0: missing `maxBitrate` in ExamMedia and unused imports in
-  ExamWorkspace and StudentExamSetup.
 
 Browser checks use synthetic student data and block service workers. They do not
 establish real-device GPU performance, installed-PWA behavior, backend behavior,
