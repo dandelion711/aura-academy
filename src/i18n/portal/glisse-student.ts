@@ -20,6 +20,11 @@ export const glisseStudentEnglish = {
   Past: "Past",
   "Performance actions": "Performance actions",
   "Search announcements": "Search announcements",
+  "Tab: Attendance": "Lessons",
+  "Tab: Billing": "Billing",
+  "Tab: Homework": "Homework",
+  "Tab: Overview": "Overview",
+  "Tab: Performance": "Grades",
   "Up next actions": "Up next actions",
 };
 
@@ -45,6 +50,11 @@ export const glisseStudentRussian = {
   Past: "Прошедшие",
   "Performance actions": "Действия с успеваемостью",
   "Search announcements": "Поиск объявлений",
+  "Tab: Attendance": "Уроки",
+  "Tab: Billing": "Оплата",
+  "Tab: Homework": "ДЗ",
+  "Tab: Overview": "Обзор",
+  "Tab: Performance": "Оценки",
   "Up next actions": "Действия с ближайшим занятием",
 };
 
@@ -70,5 +80,10 @@ export const glisseStudentChinese = {
   Past: "已结束",
   "Performance actions": "成绩操作",
   "Search announcements": "搜索公告",
+  "Tab: Attendance": "出勤",
+  "Tab: Billing": "学费",
+  "Tab: Homework": "作业",
+  "Tab: Overview": "概览",
+  "Tab: Performance": "成绩",
   "Up next actions": "下一节课操作",
 };

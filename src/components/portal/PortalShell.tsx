@@ -53,7 +53,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-export type PortalNavItem = { id: string; label: string; icon: LucideIcon; widget?: string };
+export type PortalNavItem = {
+  id: string;
+  label: string;
+  tabLabel?: string;
+  icon: LucideIcon;
+  widget?: string;
+};
 
 type PortalShellProps = {
   active: string;
@@ -167,7 +173,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
           const Icon = item.icon;
           return {
             value: item.id,
-            label: tr(item.label),
+            label: tr(item.tabLabel ?? item.label),
             icon: <Icon aria-hidden="true" strokeWidth={1.9} />,
           };
         }),
