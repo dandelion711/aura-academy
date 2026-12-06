@@ -681,6 +681,8 @@
 
 /* PendingEvaluationNotice */
 .student-eval-notice {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -893,8 +895,68 @@
   }
 }
 
+/* Shared ambient attention glow for student overview widgets that require action.
+   Shadow is painted once on ::after; only opacity animates (compositor-only, 0 repaint). */
+@keyframes student-attention-glow {
+  0%,
+  100% {
+    opacity: 0.32;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+[data-attention-glow] {
+  position: relative;
+}
+
+[data-attention-glow="amber"] {
+  --attention-glow-ring: rgb(245 158 11 / 44%);
+  --attention-glow-outer: rgb(245 158 11 / 24%);
+  --attention-glow-soft: rgb(217 119 6 / 14%);
+}
+
+[data-attention-glow="red"] {
+  --attention-glow-ring: rgb(239 68 68 / 44%);
+  --attention-glow-outer: rgb(239 68 68 / 24%);
+  --attention-glow-soft: rgb(220 38 38 / 14%);
+}
+
+[data-attention-glow]::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -2;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    0 0 0 1.5px var(--attention-glow-ring),
+    0 0 22px 2px var(--attention-glow-outer),
+    0 8px 28px -4px var(--attention-glow-soft);
+  opacity: 0.32;
+  animation: student-attention-glow 3.2s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+.portal-app-backdrop [data-attention-glow]::after {
+  animation: none;
+  opacity: 0;
+}
+
 /* Dark mode */
 @media (prefers-color-scheme: dark) {
+  [data-attention-glow="amber"] {
+    --attention-glow-ring: rgb(251 191 36 / 54%);
+    --attention-glow-outer: rgb(245 158 11 / 32%);
+    --attention-glow-soft: rgb(245 158 11 / 16%);
+  }
+
+  [data-attention-glow="red"] {
+    --attention-glow-ring: rgb(248 113 113 / 54%);
+    --attention-glow-outer: rgb(239 68 68 / 32%);
+    --attention-glow-soft: rgb(239 68 68 / 16%);
+  }
   .student-workspace .student-metric-ring-track,
   .student-glass-workspace .student-metric-ring-track {
     stroke: rgb(148 184 218 / 18%);
@@ -1080,6 +1142,12 @@
     background: #ffffff;
     border-color: #b45309;
   }
+
+  [data-attention-glow]::after {
+    animation: none;
+    opacity: 1;
+    box-shadow: 0 0 0 2px var(--attention-glow-ring);
+  }
 }
 
 @media (prefers-color-scheme: dark) and (prefers-reduced-transparency: reduce),
@@ -1120,6 +1188,11 @@
   .student-eval-notice-cta:active,
   .student-eval-notice-chip:active {
     transform: none;
+  }
+
+  [data-attention-glow]::after {
+    animation: none;
+    opacity: 0.72;
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -1228,5 +1301,9 @@
     background: Highlight !important;
     border-color: Highlight !important;
     color: HighlightText !important;
+  }
+
+  [data-attention-glow]::after {
+    display: none;
   }
 }

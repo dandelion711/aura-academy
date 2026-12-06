@@ -98,10 +98,17 @@ export function StudentHomeworkWidget({
       <ChevronRight aria-hidden="true" className="portal-card-arrow h-4 w-4" />
     </button>
   );
+  const attentionGlow =
+    status.ready && summary.tone !== "neutral"
+      ? summary.tone === "red"
+        ? "red"
+        : "amber"
+      : undefined;
   return (
     <WidgetBoundary
       {...status}
       label="Homework"
+      attentionGlow={attentionGlow}
       className={`portal-card portal-overview-widget portal-homework-widget rounded-[22px] p-5 text-left sm:p-6 ${status.ready ? `portal-card-hover cursor-pointer homework-${summary.tone}` : ""}`}
     >
       <OverviewWidgetMaterial />

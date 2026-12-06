@@ -13,9 +13,15 @@ export function WidgetBoundary({
   error,
   onRetry,
   label,
+  attentionGlow,
   children,
   className = "",
-}: WidgetStatus & { label: string; children?: ReactNode; className?: string }) {
+}: WidgetStatus & {
+  label: string;
+  attentionGlow?: "amber" | "red";
+  children?: ReactNode;
+  className?: string;
+}) {
   const { tr } = usePortalI18n();
   const shell = useWidgetResize(ready);
   const showCover = useWidgetReveal(shell, ready);
@@ -24,6 +30,7 @@ export function WidgetBoundary({
       ref={shell}
       className={`widget-boundary ${className}`}
       data-motion-enter={className.split(/\s+/).includes("portal-card") ? "" : undefined}
+      data-attention-glow={attentionGlow}
       data-ready={ready}
       data-failed={Boolean(error && !ready)}
       aria-busy={!ready && !error}

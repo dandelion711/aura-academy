@@ -487,6 +487,7 @@ export function PendingEvaluationNotice({
     <section
       className={cn("student-eval-notice", className)}
       data-glass={glass ? "true" : undefined}
+      data-attention-glow="amber"
       aria-label={heading}
     >
       <div className="student-eval-notice-main">
