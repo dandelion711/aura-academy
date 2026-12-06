@@ -416,8 +416,8 @@ export function CohortsView({
                 setQuery(value);
                 setVisibleCount(4);
               }}
-              aria-label={tr("Search cohorts")}
-              placeholder={tr("Search cohorts")}
+              aria-label={tr("Search cohorts…")}
+              placeholder={tr("Search cohorts…")}
               className="min-w-0 flex-1 basis-56 sm:max-w-sm"
             />
           ) : (
@@ -580,25 +580,34 @@ export function CohortsView({
             >
               {tr(
                 normalizedQuery
-                  ? "No cohorts match this search."
+                  ? "No cohorts match this view."
                   : classes.length
                     ? "No active cohorts."
                     : "No cohorts yet",
               )}
             </p>
-            <p
-              className={
-                glass ? "mt-1 text-xs text-[var(--lg-muted)]" : "mt-1 text-xs text-slate-400"
-              }
-            >
-              {tr(
-                normalizedQuery
-                  ? "Try another name, subject, or teacher."
-                  : classes.length
+            {normalizedQuery ? (
+              <GlassButton
+                type="button"
+                size="sm"
+                className="mt-3 min-h-11"
+                onClick={() => setQuery("")}
+              >
+                {tr("Clear search")}
+              </GlassButton>
+            ) : (
+              <p
+                className={
+                  glass ? "mt-1 text-xs text-[var(--lg-muted)]" : "mt-1 text-xs text-slate-400"
+                }
+              >
+                {tr(
+                  classes.length
                     ? "Turn on Show inactive cohorts to see finished and archived cohorts."
                     : "Create one to start building the teaching structure.",
-              )}
-            </p>
+                )}
+              </p>
+            )}
           </div>
         )}
         {visibleCount < ordered.length && (
@@ -1520,7 +1529,7 @@ export function CohortWorkspace({
         )}
       </div>
       {glass ? (
-        <nav aria-label={tr("Cohort sections")} className="mb-5 max-w-full">
+        <nav aria-label={tr("Cohort workspace")} className="mb-5 max-w-full">
           <GlassSurface className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-[24px] p-1.5">
             {tabs.map((item) => {
               const active = tab === item;
@@ -1759,7 +1768,7 @@ export function CohortWorkspace({
                         size="sm"
                         destructive
                         className="min-h-11 min-w-11"
-                        aria-label={tr("Remove {value0}", { value0: subject.name })}
+                        aria-label={tr("Delete {value0}", { value0: subject.name })}
                         icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
                         onClick={() => onRemoveSubject(subject.id)}
                       />
@@ -1804,7 +1813,7 @@ export function CohortWorkspace({
                               size="sm"
                               destructive
                               className="min-h-11 min-w-11"
-                              aria-label={tr("Remove {value0}", {
+                              aria-label={tr("Delete {value0}", {
                                 value0: teacherName(assignment.teacherId),
                               })}
                               icon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
