@@ -32,7 +32,11 @@ import { PortalDetailProvider } from "./PortalDetail";
 import { PortalActionMenu } from "@/components/ui/portal-action-menu";
 import { PortalLocationCapsule } from "./PortalLocationCapsule";
 import { usePortalDetailInfo } from "@/hooks/use-portal-detail";
-import { studentPrimaryTabIds } from "./student-navigation";
+import {
+  adminPrimaryTabIds,
+  studentPrimaryTabIds,
+  teacherPrimaryTabIds,
+} from "./student-navigation";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import studentWavesDesktop from "@/assets/portal/student-waves-desktop.avif";
 import studentWavesMobile from "@/assets/portal/student-waves-mobile.avif";
@@ -140,7 +144,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
   const content = useRef<HTMLDivElement>(null);
   const student = user?.role === "student";
   const appearance = usePortalAppearance();
-  const glass = student && appearance === "glass";
+  const glass = appearance === "glass";
   const navigateRoute = useNavigate();
   const viewKey = [
     active,
@@ -164,9 +168,15 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
     widgetNavigation.navigate(id, nav.find((item) => item.id === id)?.widget, onNavigate, open);
   };
   const activeLabel = tr(nav.find((item) => item.id === active)?.label ?? "Overview");
+  const primaryTabIds =
+    user?.role === "admin"
+      ? adminPrimaryTabIds
+      : user?.role === "teacher"
+        ? teacherPrimaryTabIds
+        : studentPrimaryTabIds;
   const mobileTabItems = useMemo(
     () =>
-      studentPrimaryTabIds
+      primaryTabIds
         .map((id) => nav.find((item) => item.id === id))
         .filter((item): item is PortalNavItem => Boolean(item))
         .map((item) => {
@@ -177,7 +187,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
             icon: <Icon aria-hidden="true" strokeWidth={1.9} />,
           };
         }),
-    [nav, tr],
+    [nav, primaryTabIds, tr],
   );
   const mobileTabValue = mobileTabItems.some((item) => item.value === active) ? active : null;
 
@@ -197,7 +207,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
         defaultOpen
         onPointerDownCapture={widgetNavigation.onPointerDownCapture}
         onClickCapture={widgetNavigation.onClickCapture}
-        className="portal-surface learning-workspace min-h-screen text-slate-800 student-workspace student-glass-workspace"
+        className={`portal-surface learning-workspace min-h-screen text-slate-800 portal-themed-workspace portal-glass-workspace ${student ? "student-workspace student-glass-workspace" : "staff-workspace staff-glass-workspace"}`}
       >
         <a href="#portal-content" className="portal-skip-link">
           {tr("Skip to content")}
@@ -417,7 +427,9 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
                       {tr("Preview data")}
                     </span>
                   )}
-                  <LanguageSwitcher glass />
+                  {(user?.role === "student" || user?.role === "teacher") && (
+                    <LanguageSwitcher glass />
+                  )}
                   <NotificationBell glass />
                   <PortalActionMenu
                     aria-label={tr("Your account")}
@@ -494,7 +506,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
     <div
       onPointerDownCapture={widgetNavigation.onPointerDownCapture}
       onClickCapture={widgetNavigation.onClickCapture}
-      className={`portal-surface learning-workspace min-h-screen text-slate-800 ${student ? "student-workspace student-classic-workspace" : "staff-workspace"}`}
+      className={`portal-surface learning-workspace min-h-screen text-slate-800 ${student ? "portal-themed-workspace student-workspace student-classic-workspace" : "staff-workspace staff-classic-workspace"}`}
     >
       <a href="#portal-content" className="portal-skip-link">
         {tr("Skip to content")}

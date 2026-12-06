@@ -27,7 +27,7 @@ export function CalendarSubscription() {
   const { tr } = usePortalI18n();
   const { user, demoMode } = useAuth();
   const appearance = usePortalAppearance();
-  const studentGlass = user?.role === "student" && appearance === "glass";
+  const portalGlass = Boolean(user) && appearance === "glass";
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -95,7 +95,7 @@ export function CalendarSubscription() {
     }
   }
 
-  if (studentGlass) {
+  if (portalGlass) {
     return (
       <>
         <GlassButton

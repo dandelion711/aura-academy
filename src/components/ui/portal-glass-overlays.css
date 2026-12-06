@@ -99,6 +99,9 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: hidden;
   overscroll-behavior: contain;
   padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
 }
@@ -188,15 +191,27 @@
 
 .aura-overlay-input.lg-input {
   width: 100%;
-  max-width: none;
+  min-width: 0;
+  max-width: 100%;
   min-height: 44px;
   border-radius: 14px;
 }
 
 .aura-overlay-input.lg-input input {
+  min-width: 0;
+  max-width: 100%;
   height: 100%;
   min-height: 42px;
   color: var(--lg-foreground);
+}
+
+@media (max-width: 359px) {
+  .aura-glass-overlay-modal .lg-modal-card.lg-dialog-card.lg-glass {
+    width: min(100% - 20px, var(--lg-modal-width, 520px));
+  }
+  .aura-glass-overlay-modal .lg-modal-body {
+    padding-inline: 16px;
+  }
 }
 
 .aura-overlay-input.lg-input input:is([type="date"], [type="time"], [type="datetime-local"]) {
@@ -467,7 +482,7 @@
   color: var(--lg-muted);
 }
 
-.student-glass-workspace .aura-inbox-card {
+.portal-glass-workspace .aura-inbox-card {
   border: 1px solid rgb(255 255 255 / 58%);
   background: rgb(248 252 255 / 80%);
   color: var(--lg-foreground);
@@ -598,67 +613,67 @@
    ========================================================================== */
 
 @media (prefers-color-scheme: dark) {
-  body:has(.student-workspace) .aura-overlay-error,
-  body:has(.student-workspace) .aura-menu-error {
+  body:has(.portal-themed-workspace) .aura-overlay-error,
+  body:has(.portal-themed-workspace) .aura-menu-error {
     color: #fca5a5;
   }
-  body:has(.student-workspace) .aura-overlay-success {
+  body:has(.portal-themed-workspace) .aura-overlay-success {
     color: #6ee7b7;
   }
-  body:has(.student-workspace) .aura-menu-unread-count {
+  body:has(.portal-themed-workspace) .aura-menu-unread-count {
     color: #7cc4fa;
   }
-  body:has(.student-workspace) .aura-overlay-details {
+  body:has(.portal-themed-workspace) .aura-overlay-details {
     background: rgb(255 255 255 / 6%);
   }
-  body:has(.student-workspace) .aura-settings-group,
-  body:has(.student-workspace) .aura-settings-switch-card,
-  body:has(.student-workspace) .aura-evaluation-question {
+  body:has(.portal-themed-workspace) .aura-settings-group,
+  body:has(.portal-themed-workspace) .aura-settings-switch-card,
+  body:has(.portal-themed-workspace) .aura-evaluation-question {
     background: rgb(255 255 255 / 6%);
   }
-  body:has(.student-workspace) .aura-settings-icon-emerald {
+  body:has(.portal-themed-workspace) .aura-settings-icon-emerald {
     background: rgb(52 211 153 / 16%);
     color: #6ee7b7;
   }
-  body:has(.student-workspace) .aura-settings-icon-sky {
+  body:has(.portal-themed-workspace) .aura-settings-icon-sky {
     background: rgb(56 189 248 / 16%);
     color: #7dd3fc;
   }
-  body:has(.student-workspace) .aura-settings-icon-violet {
+  body:has(.portal-themed-workspace) .aura-settings-icon-violet {
     background: rgb(167 139 250 / 18%);
     color: #c4b5fd;
   }
-  body:has(.student-workspace) .aura-settings-install-guide {
+  body:has(.portal-themed-workspace) .aura-settings-install-guide {
     color: var(--lg-foreground);
   }
-  body:has(.student-workspace) .aura-settings-install-guide .text-muted-foreground {
+  body:has(.portal-themed-workspace) .aura-settings-install-guide .text-muted-foreground {
     color: var(--lg-muted);
   }
-  body:has(.student-workspace) .aura-settings-install-guide .bg-muted {
+  body:has(.portal-themed-workspace) .aura-settings-install-guide .bg-muted {
     background: rgb(255 255 255 / 10%);
     color: var(--lg-foreground);
   }
-  body:has(.student-workspace) .aura-settings-install-guide .text-emerald-700 {
+  body:has(.portal-themed-workspace) .aura-settings-install-guide .text-emerald-700 {
     color: #6ee7b7;
   }
-  body:has(.student-workspace) .aura-evaluation-privacy {
+  body:has(.portal-themed-workspace) .aura-evaluation-privacy {
     border-color: rgb(124 196 250 / 28%);
     background: rgb(56 152 255 / 14%);
     color: #e0f2fe;
   }
-  body:has(.student-workspace) .aura-evaluation-error,
-  body:has(.student-workspace) .aura-inbox-error {
+  body:has(.portal-themed-workspace) .aura-evaluation-error,
+  body:has(.portal-themed-workspace) .aura-inbox-error {
     border-color: rgb(248 113 113 / 30%);
     background: rgb(239 68 68 / 14%);
     color: #fecaca;
   }
-  body:has(.student-workspace) .aura-notification-dot {
+  body:has(.portal-themed-workspace) .aura-notification-dot {
     background: rgb(188 209 230 / 32%);
   }
-  body:has(.student-workspace) .aura-notification-dot-unread {
+  body:has(.portal-themed-workspace) .aura-notification-dot-unread {
     background: #7cc4fa;
   }
-  .student-glass-workspace .aura-inbox-card {
+  .portal-glass-workspace .aura-inbox-card {
     border-color: rgb(255 255 255 / 14%);
     background: rgb(18 32 50 / 80%);
     color: #eef4fb;
@@ -666,11 +681,11 @@
       inset 0 1px 0 rgb(255 255 255 / 12%),
       0 14px 36px -14px rgb(0 6 16 / 58%);
   }
-  .student-glass-workspace .aura-inbox-row[data-unread] {
+  .portal-glass-workspace .aura-inbox-row[data-unread] {
     background: rgb(124 196 250 / 10%);
   }
   @media (hover: hover) and (pointer: fine) {
-    .student-glass-workspace .aura-inbox-row[data-unread]:hover {
+    .portal-glass-workspace .aura-inbox-row[data-unread]:hover {
       background: rgb(124 196 250 / 16%);
     }
   }
@@ -714,7 +729,7 @@
   .aura-evaluation-question,
   .aura-overlay-details,
   .aura-overlay-textarea,
-  .student-glass-workspace .aura-inbox-card {
+  .portal-glass-workspace .aura-inbox-card {
     background: #ffffff;
     border: 1px solid #64748b;
     box-shadow: none;
@@ -730,8 +745,8 @@
 
 @media (prefers-color-scheme: dark) and (prefers-reduced-transparency: reduce),
   (prefers-color-scheme: dark) and (prefers-contrast: more) {
-  body:has(.student-workspace) .aura-glass-overlay-modal .lg-modal-card.lg-glass,
-  body:has(.student-workspace) .aura-glass-overlay-dialog .lg-dialog-card.lg-glass {
+  body:has(.portal-themed-workspace) .aura-glass-overlay-modal .lg-modal-card.lg-glass,
+  body:has(.portal-themed-workspace) .aura-glass-overlay-dialog .lg-dialog-card.lg-glass {
     --lg-surface: #132234 !important;
     --lg-glass: #132234 !important;
     --lg-filter: none !important;
@@ -742,12 +757,12 @@
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
-  body:has(.student-workspace) .aura-settings-group,
-  body:has(.student-workspace) .aura-settings-switch-card,
-  body:has(.student-workspace) .aura-evaluation-question,
-  body:has(.student-workspace) .aura-overlay-details,
-  body:has(.student-workspace) .aura-overlay-textarea,
-  .student-glass-workspace .aura-inbox-card {
+  body:has(.portal-themed-workspace) .aura-settings-group,
+  body:has(.portal-themed-workspace) .aura-settings-switch-card,
+  body:has(.portal-themed-workspace) .aura-evaluation-question,
+  body:has(.portal-themed-workspace) .aura-overlay-details,
+  body:has(.portal-themed-workspace) .aura-overlay-textarea,
+  .portal-glass-workspace .aura-inbox-card {
     background: #0f1c2d;
     border: 1px solid #8eb4d6;
     color: #ffffff;
@@ -755,7 +770,7 @@
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
-  body:has(.student-workspace) .aura-evaluation-privacy {
+  body:has(.portal-themed-workspace) .aura-evaluation-privacy {
     background: #102a46;
     border-color: #7cc4fa;
     color: #ffffff;
@@ -772,7 +787,7 @@
   .aura-evaluation-error,
   .aura-overlay-details,
   .aura-overlay-textarea,
-  .student-glass-workspace .aura-inbox-card,
+  .portal-glass-workspace .aura-inbox-card,
   .aura-inbox-error {
     background: Canvas;
     color: CanvasText;

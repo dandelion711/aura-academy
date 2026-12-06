@@ -32,7 +32,7 @@ export function AccountSettingsContent({
 
   const { user, demoMode, changeCredentials } = useAuth();
   const appearance = usePortalAppearance();
-  const studentGlass = glassModal ?? (user?.role === "student" && appearance === "glass");
+  const portalGlass = glassModal ?? (Boolean(user) && appearance === "glass");
   const [saving, setSaving] = useState(false);
   const [internalView, setInternalView] = useState<"menu" | "email" | "password">("menu");
   const view = controlledView ?? internalView;
@@ -136,7 +136,7 @@ export function AccountSettingsContent({
     }
   };
 
-  if (studentGlass) {
+  if (portalGlass) {
     return (
       <div className="flex flex-col gap-4">
         {view === "menu" && (

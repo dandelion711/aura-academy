@@ -24,7 +24,7 @@ export function ProfileSettingsContent({
 }) {
   const { user, demoMode, updateProfile } = useAuth();
   const appearance = usePortalAppearance();
-  const studentGlass = glassModal ?? (user?.role === "student" && appearance === "glass");
+  const portalGlass = glassModal ?? (Boolean(user) && appearance === "glass");
   const { tr } = usePortalI18n();
   const [saving, setSaving] = useState(false);
 
@@ -51,7 +51,7 @@ export function ProfileSettingsContent({
     }
   };
 
-  if (studentGlass) {
+  if (portalGlass) {
     return (
       <div className="flex flex-col gap-4">
         <p className="aura-overlay-description">{tr("Update your name and birth date.")}</p>

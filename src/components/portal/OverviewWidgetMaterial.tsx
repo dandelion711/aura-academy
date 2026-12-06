@@ -5,7 +5,7 @@ import { usePortalMaterialEnabled } from "@/hooks/use-portal-appearance";
 export function OverviewWidgetMaterial() {
   const { user } = useAuth();
   const enabled = usePortalMaterialEnabled();
-  return user?.role === "student" && enabled ? (
+  return Boolean(user) && enabled ? (
     <div aria-hidden="true" className="overview-widget-material" />
   ) : null;
 }

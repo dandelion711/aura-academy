@@ -332,20 +332,20 @@ export function TeacherEvaluationDialog({
 }) {
   const { user } = useAuth();
   const appearance = usePortalAppearance();
-  const studentGlass = user?.role === "student" && appearance === "glass";
+  const portalGlass = Boolean(user) && appearance === "glass";
   const { tr } = usePortalI18n();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const descriptionId = useId();
 
   useEffect(() => {
-    if (!studentGlass || !evaluation) return;
+    if (!portalGlass || !evaluation) return;
     const frame = requestAnimationFrame(() => {
       titleRef.current?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
-  }, [studentGlass, evaluation]);
+  }, [portalGlass, evaluation]);
 
-  if (studentGlass) {
+  if (portalGlass) {
     return (
       <GlassModal
         open={Boolean(evaluation)}

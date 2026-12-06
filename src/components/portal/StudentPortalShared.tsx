@@ -13,10 +13,14 @@ export type TileContextMenuConfig = {
   items: MenuEntry[];
 };
 
-export function useStudentGlass(): boolean {
+export function usePortalGlass(): boolean {
   const { user } = useAuth();
   const appearance = usePortalAppearance();
-  return user?.role === "student" && appearance === "glass";
+  return Boolean(user) && appearance === "glass";
+}
+
+export function useStudentGlass(): boolean {
+  return usePortalGlass();
 }
 
 export function useCompactViewport(breakpoint = 1024): boolean {

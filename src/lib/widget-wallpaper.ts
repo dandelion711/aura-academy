@@ -12,7 +12,7 @@ export function captureWidgetWallpaper(
   card?: HTMLElement,
 ): WidgetWallpaper | null {
   const material = card?.querySelector<HTMLElement>(".overview-widget-material");
-  if ((card && !material) || !shell.matches(".student-glass-workspace")) return null;
+  if ((card && !material) || !shell.matches(".portal-glass-workspace")) return null;
   const wallpaper = getComputedStyle(shell, "::before");
   const surface = getComputedStyle(material ?? shell);
   if (

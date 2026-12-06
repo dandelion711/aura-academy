@@ -228,7 +228,10 @@
 }
 
 /* One material behind each overview launcher; content and hit regions stay native. */
-.student-glass-workspace .student-overview-grid > .portal-overview-widget {
+.portal-glass-workspace :is(.student-overview-grid, .staff-overview-grid) > .portal-overview-widget,
+.staff-glass-workspace .portal-overview-widget {
+  position: relative;
+  isolation: isolate;
   border: 1px solid rgb(255 255 255 / 18%);
   border-radius: 28px;
   background: transparent;
@@ -237,11 +240,11 @@
 
 /* Avoid per-frame box-shadow/border-color rasterization on hover; SurfaceGlow
    and the arrow translate already provide composite-only hover motion. */
-.student-glass-workspace .student-overview-grid > .portal-card-hover {
+.portal-glass-workspace :is(.student-overview-grid, .staff-overview-grid) > .portal-card-hover {
   transition: none;
 }
 
-.student-glass-workspace .overview-widget-material {
+.portal-glass-workspace .overview-widget-material:not(.lg-glass) {
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -264,7 +267,7 @@
 }
 
 /* Pure-CSS Liquid Glass diagonal specular rim catchlight (0 ms scroll cost). */
-.student-glass-workspace .overview-widget-material::before {
+.portal-glass-workspace .overview-widget-material:not(.lg-glass)::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -290,27 +293,27 @@
 
 /* Cloned overview cards inside the static opening backdrop skip per-frame blur
    re-rasterization while the backdrop clip-path animates. */
-.student-glass-workspace .portal-app-backdrop .overview-widget-material {
+.portal-glass-workspace .portal-app-backdrop .overview-widget-material {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
 
-.student-glass-workspace .portal-overview-widget > .widget-content {
+.portal-glass-workspace .portal-overview-widget > .widget-content {
   border-radius: inherit;
 }
 
-.student-glass-workspace .portal-overview-widget:has(> .widget-content > button:focus-visible) {
+.portal-glass-workspace .portal-overview-widget:has(> .widget-content > button:focus-visible) {
   outline: 2px solid #fff;
   outline-offset: 4px;
 }
 
-.student-glass-workspace
-  .student-overview-grid
+.portal-glass-workspace
+  :is(.student-overview-grid, .staff-overview-grid)
   > .portal-homework-widget:is(.homework-yellow, .homework-red) {
   border-color: var(--homework-edge);
 }
 
-.student-glass-workspace .portal-next-lesson .overview-widget-material {
+.portal-glass-workspace .portal-next-lesson .overview-widget-material:not(.lg-glass) {
   background-color: rgb(10 30 56 / 56%);
   background-image: linear-gradient(
     155deg,
@@ -327,7 +330,7 @@
     inset 0 0 0 0.5px rgb(211 238 255 / 24%);
 }
 
-.student-glass-workspace .portal-next-lesson .overview-widget-material::before {
+.portal-glass-workspace .portal-next-lesson .overview-widget-material:not(.lg-glass)::before {
   background: linear-gradient(
     135deg,
     rgb(220 242 255 / 64%) 0%,
@@ -337,80 +340,96 @@
   );
 }
 
-.student-glass-workspace .student-overview-grid > .portal-next-lesson {
+.portal-glass-workspace :is(.student-overview-grid, .staff-overview-grid) > .portal-next-lesson,
+.staff-glass-workspace .portal-overview-widget.portal-next-lesson {
   border-color: rgb(207 234 255 / 24%);
+  background: transparent;
 }
 
-.student-glass-workspace .portal-next-lesson .text-slate-300 {
+.portal-glass-workspace .portal-next-lesson .text-slate-300 {
   color: rgb(236 246 255 / 88%);
 }
 
-.student-glass-workspace .portal-overview-widget .portal-tile-icon {
+.portal-glass-workspace .portal-overview-widget .portal-tile-icon {
   border: 1px solid rgb(255 255 255 / 72%);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 80%);
   border-radius: 14px;
 }
 
-.student-glass-workspace .portal-overview-widget .portal-performance-row {
+.portal-glass-workspace .portal-overview-widget .portal-performance-row {
   min-height: 56px;
   padding-inline: 10px;
   margin-inline: -10px;
   width: calc(100% + 20px);
 }
 
-.student-glass-workspace .portal-overview-widget .portal-performance-row:focus-visible {
+.portal-glass-workspace .portal-overview-widget .portal-performance-row:focus-visible {
   outline: 2px solid #2575a0;
   outline-offset: 2px;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .student-glass-workspace .student-overview-grid > .portal-card-hover:hover {
+  .portal-glass-workspace
+    :is(.student-overview-grid, .staff-overview-grid)
+    > .portal-card-hover:hover {
     background: transparent;
     border-color: rgb(255 255 255 / 40%);
     box-shadow: 0 14px 34px -10px rgb(0 27 69 / 36%);
   }
 
-  .student-glass-workspace .portal-overview-widget .portal-performance-row:hover {
+  .portal-glass-workspace .portal-overview-widget .portal-performance-row:hover {
     background: rgb(255 255 255 / 45%);
   }
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .student-glass-workspace .overview-widget-material {
+  .portal-glass-workspace .overview-widget-material {
     display: none;
   }
 
-  .student-glass-workspace .student-overview-grid > .portal-overview-widget,
-  .student-glass-workspace .student-overview-grid > .portal-card-hover:hover {
+  .portal-glass-workspace
+    :is(.student-overview-grid, .staff-overview-grid)
+    > .portal-overview-widget,
+  .staff-glass-workspace .portal-overview-widget,
+  .portal-glass-workspace
+    :is(.student-overview-grid, .staff-overview-grid)
+    > .portal-card-hover:hover {
     background: #fff;
     border-color: #64748b;
     box-shadow: none;
     transition: none;
   }
 
-  .student-glass-workspace .student-overview-grid > .portal-next-lesson,
-  .student-glass-workspace .student-overview-grid > .portal-next-lesson:hover {
+  .portal-glass-workspace :is(.student-overview-grid, .staff-overview-grid) > .portal-next-lesson,
+  .portal-glass-workspace
+    :is(.student-overview-grid, .staff-overview-grid)
+    > .portal-next-lesson:hover,
+  .staff-glass-workspace .portal-overview-widget.portal-next-lesson,
+  .staff-glass-workspace .portal-overview-widget.portal-next-lesson:hover {
     background: #173c5a;
   }
 
-  .student-glass-workspace .portal-overview-widget:has(> .widget-content > button:focus-visible) {
+  .portal-glass-workspace .portal-overview-widget:has(> .widget-content > button:focus-visible) {
     outline-color: #173c5a;
   }
 }
 
 @media (forced-colors: active) {
-  .student-glass-workspace .overview-widget-material {
+  .portal-glass-workspace .overview-widget-material {
     display: none;
   }
 
-  .student-glass-workspace .student-overview-grid > .portal-overview-widget {
+  .portal-glass-workspace
+    :is(.student-overview-grid, .staff-overview-grid)
+    > .portal-overview-widget,
+  .staff-glass-workspace .portal-overview-widget {
     background: Canvas;
     color: CanvasText;
     border-color: CanvasText;
     box-shadow: none;
   }
 
-  .student-glass-workspace .portal-overview-widget:has(> .widget-content > button:focus-visible) {
+  .portal-glass-workspace .portal-overview-widget:has(> .widget-content > button:focus-visible) {
     outline-color: Highlight;
   }
 }
@@ -449,7 +468,7 @@
   color: var(--lg-foreground);
 }
 
-.student-glass-workspace .aura-glass {
+.portal-glass-workspace .aura-glass {
   --lg-glass: rgb(255 255 255 / 32%);
   --lg-glass-active: rgb(255 255 255 / 48%);
   --lg-edge: rgb(255 255 255 / 26%);
@@ -458,9 +477,9 @@
 
 /* Match native glisse.kelvinzhang.ca clear crystalline Liquid Glass on floating
    buttons and chrome pills: less milky frost and lighter blur than cards/menus. */
-.student-glass-workspace .lg-button:not([data-variant="filled"]),
-.student-glass-workspace .aura-action-menu .lg-menu > .lg-button,
-.student-glass-workspace .lg-sidebar-trigger.lg-button {
+.portal-glass-workspace .lg-button:not([data-variant="filled"]),
+.portal-glass-workspace .aura-action-menu .lg-menu > .lg-button,
+.portal-glass-workspace .lg-sidebar-trigger.lg-button {
   --lg-glass: rgb(255 255 255 / 28%);
   --lg-glass-active: rgb(255 255 255 / 44%);
   --lg-blur: 1.5px;
@@ -469,7 +488,7 @@
 
 /* Keep the focal navigation/back pill clear so real rim refraction stands out
    over both wallpaper and scrolled cards while keeping its label legible over dark text. */
-.student-glass-workspace .student-location-face > .student-location-material.aura-glass {
+.portal-glass-workspace .student-location-face > .student-location-material.aura-glass {
   --lg-glass: rgb(255 255 255 / 34%);
   --lg-glass-active: rgb(255 255 255 / 48%);
   --lg-blur: 2px;
@@ -482,7 +501,7 @@
 .lg-segmented .lg-tab,
 .lg-select select,
 .lg-input input,
-.student-glass-workspace
+.portal-glass-workspace
   :is(.lg-switch, .lg-input-clear, .lg-segmented .lg-tab, .lg-select select, .lg-input input) {
   min-height: 0;
 }
@@ -501,17 +520,18 @@
      mutations (~123ms/frame = 8 FPS in Safari on M5).
    - Chrome keeps live SVG backdrop-filter refraction on only the focal back pill
      (.student-location-material, N=1 resting, max 2 with an open menu — below the >=3 Dawn stall cliff),
-     while non-focal resting buttons stay on lightweight CSS blur+saturate. */
-.student-glass-workspace .portal-nav-indicator.aura-glass,
-.student-glass-workspace .aura-action-menu .lg-menu > .lg-button,
-.student-glass-workspace .lg-button:not(.lg-sidebar-trigger),
-.student-glass-workspace .lg-sidebar-panel.lg-glass:not([data-drawn="whole"]),
-.student-glass-workspace .lg-sidebar-trigger.lg-button:not([data-drawn="whole"]),
-.student-glass-workspace .lg-toolbar-group.lg-glass,
-.student-glass-workspace .lg-tab-bar > .lg-tab-bar-glass,
-.student-glass-workspace .lg-segmented > .lg-tab-bar-glass,
-.student-glass-workspace .lg-input.lg-glass,
-.student-glass-workspace .lg-select.lg-glass {
+     while non-focal resting buttons and analytics metric glass stay on lightweight CSS blur+saturate. */
+.portal-glass-workspace .portal-nav-indicator.aura-glass,
+.portal-glass-workspace .aura-action-menu .lg-menu > .lg-button,
+.portal-glass-workspace .lg-button:not(.lg-sidebar-trigger),
+.portal-glass-workspace .lg-sidebar-panel.lg-glass:not([data-drawn="whole"]),
+.portal-glass-workspace .lg-sidebar-trigger.lg-button:not([data-drawn="whole"]),
+.portal-glass-workspace .lg-toolbar-group.lg-glass,
+.portal-glass-workspace .lg-tab-bar > .lg-tab-bar-glass,
+.portal-glass-workspace .lg-segmented > .lg-tab-bar-glass,
+.portal-glass-workspace .lg-input.lg-glass,
+.portal-glass-workspace .lg-select.lg-glass,
+.portal-glass-workspace .analytics-metric > .overview-widget-material.lg-glass {
   --lg-filter: saturate(1.5) !important;
 }
 
@@ -575,8 +595,8 @@
   border-radius: 0 28px 28px 0;
 }
 
-:is(.student-workspace, .student-glass-navigation) .portal-nav-indicator.aura-glass,
-:is(.student-workspace, .student-glass-navigation) .portal-nav-indicator.aura-glass[data-rim] {
+:is(.portal-themed-workspace, .student-glass-navigation) .portal-nav-indicator.aura-glass,
+:is(.portal-themed-workspace, .student-glass-navigation) .portal-nav-indicator.aura-glass[data-rim] {
   --lg-glass: rgb(255 255 255 / 50%);
   --lg-blur: 2.5px;
   --lg-rim-shine: 0.52;
@@ -591,7 +611,7 @@
   box-shadow: 0 3px 12px -2px rgb(11 38 72 / 12%);
 }
 
-.student-glass-workspace .portal-profile {
+.portal-glass-workspace .portal-profile {
   border-color: rgb(255 255 255 / 45%);
   background: rgb(255 255 255 / 46%);
 }
@@ -638,28 +658,28 @@
   border-radius: inherit;
 }
 
-.learning-workspace.student-glass-workspace {
+.learning-workspace.portal-glass-workspace {
   --portal-app-canvas: transparent;
   --portal-workflow-tint: rgb(246 251 255 / 84%);
   --portal-workflow-blur: 24px;
   background-color: #0756bd;
 }
-html:has(body .student-glass-workspace),
-html body:has(.student-glass-workspace) {
+html:has(body .portal-glass-workspace),
+html body:has(.portal-glass-workspace) {
   background-color: #0756bd;
 }
-.learning-workspace.student-glass-workspace:has(
+.learning-workspace.portal-glass-workspace:has(
     [data-widget-wallpaper],
     [data-portal-surface="widget"]
   ),
 html:has(
-  body .student-glass-workspace :is([data-widget-wallpaper], [data-portal-surface="widget"])
+  body .portal-glass-workspace :is([data-widget-wallpaper], [data-portal-surface="widget"])
 ),
 html
-  body:has(.student-glass-workspace :is([data-widget-wallpaper], [data-portal-surface="widget"])) {
+  body:has(.portal-glass-workspace :is([data-widget-wallpaper], [data-portal-surface="widget"])) {
   background-color: #e4f1fc;
 }
-.student-glass-workspace .student-chrome {
+.portal-glass-workspace .student-chrome {
   position: sticky;
   flex-shrink: 0;
   padding-top: calc(0.75rem + var(--safe-top));
@@ -679,7 +699,7 @@ html
   }
 }
 @media (max-width: 1023px) {
-  .student-glass-workspace .student-location-overview {
+  .portal-glass-workspace .student-location-overview {
     display: none;
   }
 }
@@ -704,7 +724,7 @@ html
   pointer-events: none;
   transform-origin: left center;
 }
-.student-glass-workspace .student-location-face > .student-location-material.aura-glass {
+.portal-glass-workspace .student-location-face > .student-location-material.aura-glass {
   position: absolute;
   inset: 0;
   border-radius: inherit;
@@ -785,7 +805,7 @@ html
     translate: none !important;
   }
 }
-.learning-workspace.student-glass-workspace .portal-page-heading {
+.learning-workspace.portal-glass-workspace .portal-page-heading {
   position: relative;
   z-index: 0;
   width: fit-content;
@@ -795,10 +815,13 @@ html
   border: 0;
   box-shadow: none;
 }
-.student-glass-workspace .student-page-heading > .portal-page-heading {
+.learning-workspace.portal-glass-workspace .portal-page-heading.justify-between {
+  width: 100%;
+}
+.portal-glass-workspace .student-page-heading > .portal-page-heading {
   flex: 0 1 auto;
 }
-.student-glass-workspace .portal-page-heading::before {
+.portal-glass-workspace .portal-page-heading::before {
   content: "";
   position: absolute;
   inset: -12px -16px;
@@ -809,68 +832,68 @@ html
   filter: blur(26px);
 }
 @media (min-width: 640px) {
-  .student-glass-workspace .portal-page-heading::before {
+  .portal-glass-workspace .portal-page-heading::before {
     inset: -14px -28px;
     filter: blur(32px);
   }
 }
-.student-glass-workspace .portal-page-heading h1 {
+.portal-glass-workspace .portal-page-heading h1 {
   color: #fff;
   text-shadow: 0 1px 6px rgb(4 28 66 / 38%);
 }
-.student-glass-workspace .portal-page-heading p {
+.portal-glass-workspace .portal-page-heading p {
   color: rgb(255 255 255 / 96%);
   text-shadow: 0 1px 6px rgb(4 28 66 / 40%);
 }
-.student-glass-workspace .portal-page-heading h1 + p {
+.portal-glass-workspace .portal-page-heading h1 + p {
   font-weight: 500;
 }
-.student-glass-workspace [data-portal-surface="widget"] .portal-page-heading::before,
-.student-glass-workspace [data-widget-wallpaper="dark"] .portal-page-heading::before {
+.portal-glass-workspace [data-portal-surface="widget"] .portal-page-heading::before,
+.portal-glass-workspace [data-widget-wallpaper="dark"] .portal-page-heading::before {
   display: none;
 }
-.student-glass-workspace [data-portal-surface="widget"] .portal-page-heading h1 {
+.portal-glass-workspace [data-portal-surface="widget"] .portal-page-heading h1 {
   color: #132c42;
   text-shadow: none;
 }
-.student-glass-workspace [data-portal-surface="widget"] .portal-page-heading p {
+.portal-glass-workspace [data-portal-surface="widget"] .portal-page-heading p {
   color: #3c5366;
   text-shadow: none;
 }
-.student-glass-workspace [data-portal-surface="widget"] .portal-page-heading h1 + p {
+.portal-glass-workspace [data-portal-surface="widget"] .portal-page-heading h1 + p {
   font-weight: 400;
 }
-.student-glass-workspace .student-heading-class > span {
+.portal-glass-workspace .student-heading-class > span {
   color: #fff;
   text-shadow: 0 1px 6px rgb(4 28 66 / 38%);
 }
-.student-glass-workspace [data-portal-surface="widget"] .student-heading-class > span {
+.portal-glass-workspace [data-portal-surface="widget"] .student-heading-class > span {
   color: #3c5366;
   text-shadow: none;
 }
-.student-glass-workspace [data-widget-wallpaper="dark"] .portal-page-heading :is(h1, p),
-.student-glass-workspace [data-widget-wallpaper="dark"] .student-heading-class > span {
+.portal-glass-workspace [data-widget-wallpaper="dark"] .portal-page-heading :is(h1, p),
+.portal-glass-workspace [data-widget-wallpaper="dark"] .student-heading-class > span {
   color: #fff;
   text-shadow: none;
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .learning-workspace.student-glass-workspace {
+  .learning-workspace.portal-glass-workspace {
     --portal-app-canvas: #f3f6fa;
     background-color: #f3f6fa;
   }
-  html:has(body .student-glass-workspace),
-  html body:has(.student-glass-workspace) {
+  html:has(body .portal-glass-workspace),
+  html body:has(.portal-glass-workspace) {
     background-color: #f3f6fa;
   }
-  .student-glass-workspace .portal-page-heading::before {
+  .portal-glass-workspace .portal-page-heading::before {
     display: none;
   }
-  .student-glass-workspace .portal-page-heading :is(h1, p),
-  .student-glass-workspace .student-heading-class > span {
+  .portal-glass-workspace .portal-page-heading :is(h1, p),
+  .portal-glass-workspace .student-heading-class > span {
     color: #17324b;
     text-shadow: none;
   }
-  .student-glass-workspace .portal-page-heading h1 + p {
+  .portal-glass-workspace .portal-page-heading h1 + p {
     font-weight: 400;
   }
 }
@@ -902,7 +925,7 @@ html
 
 /* Radix Select already hides body scrolling. The root's stable gutter reserves
    that width, so a second body margin creates a white strip and moves the scene. */
-body[data-scroll-locked]:has(.student-workspace) {
+body[data-scroll-locked]:has(.portal-themed-workspace) {
   margin-right: 0 !important;
 }
 
@@ -1224,15 +1247,15 @@ body[data-scroll-locked]:has(.student-workspace) {
     --lg-rim: none !important;
   }
   .aura-glass.lg-glass,
-  .student-glass-workspace .lg-sidebar-panel.lg-glass,
-  .student-glass-workspace .lg-sidebar-trigger.lg-button,
-  .student-glass-workspace .lg-toolbar-group.lg-glass,
-  .student-glass-workspace .lg-select.lg-glass,
-  .student-glass-workspace .lg-input.lg-glass,
+  .portal-glass-workspace .lg-sidebar-panel.lg-glass,
+  .portal-glass-workspace .lg-sidebar-trigger.lg-button,
+  .portal-glass-workspace .lg-toolbar-group.lg-glass,
+  .portal-glass-workspace .lg-select.lg-glass,
+  .portal-glass-workspace .lg-input.lg-glass,
   .lg-modal-card.lg-glass,
   .lg-dialog-card.lg-glass,
   .lg-sheet-panel.lg-glass,
-  .student-glass-workspace .aura-action-menu .lg-menu > .lg-button,
+  .portal-glass-workspace .aura-action-menu .lg-menu > .lg-button,
   .portal-nav-indicator.aura-glass,
   .student-location-material.aura-glass {
     background: #f2f7fb;
@@ -1251,7 +1274,7 @@ body[data-scroll-locked]:has(.student-workspace) {
 
 @media (forced-colors: active) {
   .aura-glass.lg-glass,
-  .student-glass-workspace .lg-sidebar-panel.lg-glass,
+  .portal-glass-workspace .lg-sidebar-panel.lg-glass,
   .lg-modal-card.lg-glass,
   .lg-dialog-card.lg-glass,
   .lg-sheet-panel.lg-glass {
@@ -1265,46 +1288,46 @@ body[data-scroll-locked]:has(.student-workspace) {
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .student-glass-workspace [data-widget-wallpaper="dark"] .portal-page-heading :is(h1, p),
-  .student-glass-workspace [data-widget-wallpaper="dark"] .student-heading-class > span {
+  .portal-glass-workspace [data-widget-wallpaper="dark"] .portal-page-heading :is(h1, p),
+  .portal-glass-workspace [data-widget-wallpaper="dark"] .student-heading-class > span {
     color: #17324b;
   }
 }
 @media (forced-colors: active) {
-  .student-glass-workspace .portal-page-heading::before {
+  .portal-glass-workspace .portal-page-heading::before {
     display: none;
   }
-  .student-glass-workspace [data-widget-wallpaper] .portal-page-heading :is(h1, p),
-  .student-glass-workspace [data-widget-wallpaper] .student-heading-class > span {
+  .portal-glass-workspace [data-widget-wallpaper] .portal-page-heading :is(h1, p),
+  .portal-glass-workspace [data-widget-wallpaper] .student-heading-class > span {
     color: CanvasText;
   }
 }
 
-/* Apple HIG Dark Mode for Student Portal glass & chrome surfaces. */
+/* Apple HIG Dark Mode for Portal glass & chrome surfaces. */
 @media (prefers-color-scheme: dark) {
-  .learning-workspace.student-glass-workspace {
+  .learning-workspace.portal-glass-workspace {
     --portal-app-canvas: transparent;
     --portal-workflow-tint: rgb(10 20 34 / 88%);
     background-color: #09182d;
   }
-  html:has(body .student-glass-workspace),
-  html body:has(.student-glass-workspace) {
+  html:has(body .portal-glass-workspace),
+  html body:has(.portal-glass-workspace) {
     background-color: #09182d;
   }
-  .learning-workspace.student-glass-workspace:has(
+  .learning-workspace.portal-glass-workspace:has(
       [data-widget-wallpaper],
       [data-portal-surface="widget"]
     ),
   html:has(
-    body .student-glass-workspace :is([data-widget-wallpaper], [data-portal-surface="widget"])
+    body .portal-glass-workspace :is([data-widget-wallpaper], [data-portal-surface="widget"])
   ),
   html
     body:has(
-      .student-glass-workspace :is([data-widget-wallpaper], [data-portal-surface="widget"])
+      .portal-glass-workspace :is([data-widget-wallpaper], [data-portal-surface="widget"])
     ) {
     background-color: #0b192c;
   }
-  body:has(.student-workspace)
+  body:has(.portal-themed-workspace)
     :is(
       .aura-glass,
       .aura-action-menu,
@@ -1364,16 +1387,16 @@ body[data-scroll-locked]:has(.student-workspace) {
     --lg-rim-shine: 0.22;
     color: var(--lg-foreground);
   }
-  body:has(.student-workspace) .student-glass-workspace .aura-glass {
+  body:has(.portal-themed-workspace) .portal-glass-workspace .aura-glass {
     --lg-glass: rgb(22 38 58 / 36%);
     --lg-glass-active: rgb(36 58 86 / 54%);
     --lg-edge: rgb(255 255 255 / 24%);
   }
-  body:has(.student-workspace) .student-glass-workspace .lg-button:not([data-variant="filled"]),
-  body:has(.student-workspace) .student-glass-workspace .aura-action-menu .lg-menu > .lg-button,
-  body:has(.student-workspace) .student-glass-workspace .lg-sidebar-trigger.lg-button,
-  body:has(.student-workspace)
-    .student-glass-workspace
+  body:has(.portal-themed-workspace) .portal-glass-workspace .lg-button:not([data-variant="filled"]),
+  body:has(.portal-themed-workspace) .portal-glass-workspace .aura-action-menu .lg-menu > .lg-button,
+  body:has(.portal-themed-workspace) .portal-glass-workspace .lg-sidebar-trigger.lg-button,
+  body:has(.portal-themed-workspace)
+    .portal-glass-workspace
     .student-location-face
     > .student-location-material.aura-glass {
     --lg-glass: rgb(24 40 62 / 32%);
@@ -1381,28 +1404,31 @@ body[data-scroll-locked]:has(.student-workspace) {
     --lg-blur: 1.5px;
     --lg-rim-shine: 0.28;
   }
-  body:has(.student-workspace) .aura-action-menu .lg-menu > .lg-button,
-  body:has(.student-workspace) .aura-action-menu-fallback,
-  body:has(.student-workspace) .aura-action-menu .lg-menu-glyph {
+  body:has(.portal-themed-workspace) .aura-action-menu .lg-menu > .lg-button,
+  body:has(.portal-themed-workspace) .aura-action-menu-fallback,
+  body:has(.portal-themed-workspace) .aura-action-menu .lg-menu-glyph {
     color: #eef4fb;
   }
-  body:has(.student-workspace) .aura-action-menu .lg-menu-surface.lg-glass {
+  body:has(.portal-themed-workspace) .aura-action-menu .lg-menu-surface.lg-glass {
     --lg-glass: rgb(24 38 56 / 72%);
     --lg-rim-shine: 0.22;
   }
-  body:has(.student-workspace) .aura-menu-badge {
+  body:has(.portal-themed-workspace) .aura-menu-badge {
     background: #1271e0;
     color: #fff;
   }
-  body:has(.student-workspace) .aura-plain-surface {
+  body:has(.portal-themed-workspace) .aura-plain-surface {
     background: #142336;
     color: #eef4fb;
   }
-  .student-glass-workspace .student-overview-grid > .portal-overview-widget {
+  .portal-glass-workspace
+    :is(.student-overview-grid, .staff-overview-grid)
+    > .portal-overview-widget,
+  .staff-glass-workspace .portal-overview-widget {
     border-color: rgb(255 255 255 / 14%);
     box-shadow: 0 12px 34px -12px rgb(0 6 16 / 52%);
   }
-  .student-glass-workspace .overview-widget-material {
+  .portal-glass-workspace .overview-widget-material:not(.lg-glass) {
     background-color: rgb(18 32 50 / 60%);
     background-image: linear-gradient(
       155deg,
@@ -1418,7 +1444,7 @@ body[data-scroll-locked]:has(.student-workspace) {
       inset 0 -1px 0 rgb(255 255 255 / 8%),
       inset 0 0 0 0.5px rgb(255 255 255 / 20%);
   }
-  .student-glass-workspace .overview-widget-material::before {
+  .portal-glass-workspace .overview-widget-material:not(.lg-glass)::before {
     background: linear-gradient(
       135deg,
       rgb(255 255 255 / 42%) 0%,
@@ -1427,48 +1453,51 @@ body[data-scroll-locked]:has(.student-workspace) {
       rgb(190 228 255 / 28%) 100%
     );
   }
-  .student-glass-workspace .portal-next-lesson .overview-widget-material {
+  .portal-glass-workspace .portal-next-lesson .overview-widget-material:not(.lg-glass) {
     background-color: rgb(15 44 78 / 58%);
     box-shadow:
       inset 0 1px 0 rgb(165 218 255 / 30%),
       inset 0 -1px 0 rgb(165 218 255 / 12%),
       inset 0 0 0 0.5px rgb(165 218 255 / 22%);
   }
-  .student-glass-workspace .student-overview-grid > .portal-next-lesson {
+  .portal-glass-workspace :is(.student-overview-grid, .staff-overview-grid) > .portal-next-lesson,
+  .staff-glass-workspace .portal-overview-widget.portal-next-lesson {
     border-color: rgb(125 211 252 / 24%);
   }
-  .student-glass-workspace .portal-overview-widget .portal-tile-icon {
+  .portal-glass-workspace .portal-overview-widget .portal-tile-icon {
     border-color: rgb(255 255 255 / 18%);
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 14%);
   }
-  .student-glass-workspace .portal-overview-widget .portal-performance-row:focus-visible {
+  .portal-glass-workspace .portal-overview-widget .portal-performance-row:focus-visible {
     outline-color: #7cc4fa;
   }
   @media (hover: hover) and (pointer: fine) {
-    .student-glass-workspace .student-overview-grid > .portal-card-hover:hover {
+    .portal-glass-workspace
+      :is(.student-overview-grid, .staff-overview-grid)
+      > .portal-card-hover:hover {
       border-color: rgb(124 196 250 / 34%);
       box-shadow: 0 16px 38px -10px rgb(0 6 16 / 60%);
     }
-    .student-glass-workspace .portal-overview-widget .portal-performance-row:hover {
+    .portal-glass-workspace .portal-overview-widget .portal-performance-row:hover {
       background: rgb(255 255 255 / 8%);
     }
-    .student-glass-workspace .portal-overview-widget .portal-performance-row:hover .text-slate-400 {
+    .portal-glass-workspace .portal-overview-widget .portal-performance-row:hover .text-slate-400 {
       color: #eef4fb;
     }
   }
-  .student-glass-workspace .student-sidebar-glass {
+  .portal-glass-workspace .student-sidebar-glass {
     background-color: rgb(18 32 50 / 62%);
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 16%),
       inset 0 0 0 0.5px rgb(255 255 255 / 20%),
       0 16px 40px -14px rgb(0 6 16 / 58%);
   }
-  .student-glass-workspace
+  .portal-glass-workspace
     .portal-sidebar
     :is(.portal-nav-item, .portal-sidebar-tools a, .portal-sidebar-tools button, p) {
     color: #cbd9e8;
   }
-  .student-glass-workspace
+  .portal-glass-workspace
     .portal-sidebar
     :is(
       .portal-nav-item[aria-current="page"],
@@ -1479,19 +1508,20 @@ body[data-scroll-locked]:has(.student-workspace) {
     color: #eef4fb;
     background-color: rgb(255 255 255 / 8%);
   }
-  .student-glass-workspace .portal-sidebar .portal-nav-item[aria-current="page"] {
+  .portal-glass-workspace .portal-sidebar .portal-nav-item[aria-current="page"] {
     background-color: transparent;
   }
-  .student-glass-workspace .portal-sidebar .portal-nav-item[aria-current="page"] svg {
+  .portal-glass-workspace .portal-sidebar .portal-nav-item[aria-current="page"] svg {
     color: #7cc4fa;
   }
-  :is(.student-workspace, .student-glass-navigation) .portal-nav-indicator.aura-glass,
-  :is(.student-workspace, .student-glass-navigation) .portal-nav-indicator.aura-glass[data-rim] {
+  :is(.portal-themed-workspace, .student-glass-navigation) .portal-nav-indicator.aura-glass,
+  :is(.portal-themed-workspace, .student-glass-navigation)
+    .portal-nav-indicator.aura-glass[data-rim] {
     --lg-glass: rgb(48 76 112 / 56%);
     --lg-edge: rgb(255 255 255 / 24%);
     box-shadow: 0 4px 14px -2px rgb(0 6 16 / 45%);
   }
-  .student-glass-workspace .portal-profile {
+  .portal-glass-workspace .portal-profile {
     border-color: rgb(255 255 255 / 14%);
     background: rgb(255 255 255 / 8%);
   }
@@ -1505,7 +1535,7 @@ body[data-scroll-locked]:has(.student-workspace) {
     background: #142336;
     box-shadow: inset 0 0 0 1px rgb(255 255 255 / 16%);
   }
-  .student-glass-workspace .student-location-face > .student-location-material.aura-glass {
+  .portal-glass-workspace .student-location-face > .student-location-material.aura-glass {
     box-shadow: 0 8px 24px -8px rgb(0 6 16 / 54%);
   }
   @media (hover: hover) and (pointer: fine) {
@@ -1513,55 +1543,64 @@ body[data-scroll-locked]:has(.student-workspace) {
       background-color: var(--lg-glass-active, rgb(36 58 86 / 88%));
     }
   }
-  .student-glass-workspace .portal-page-heading h1 {
+  .portal-glass-workspace .portal-page-heading h1 {
     color: #eef4fb;
   }
-  .student-glass-workspace .portal-page-heading p {
+  .portal-glass-workspace .portal-page-heading p {
     color: #d8e7f6;
   }
-  .student-glass-workspace [data-portal-surface="widget"] .portal-page-heading h1 {
+  .portal-glass-workspace [data-portal-surface="widget"] .portal-page-heading h1 {
     color: #eef4fb;
   }
-  .student-glass-workspace [data-portal-surface="widget"] .portal-page-heading p,
-  .student-glass-workspace [data-portal-surface="widget"] .student-heading-class > span {
+  .portal-glass-workspace [data-portal-surface="widget"] .portal-page-heading p,
+  .portal-glass-workspace [data-portal-surface="widget"] .student-heading-class > span {
     color: #cbd9e8;
   }
-  .student-glass-workspace .student-heading-class > span {
+  .portal-glass-workspace .student-heading-class > span {
     color: #eef4fb;
   }
 }
 
 @media (prefers-color-scheme: dark) and (prefers-reduced-transparency: reduce),
   (prefers-color-scheme: dark) and (prefers-contrast: more) {
-  .learning-workspace.student-glass-workspace {
+  .learning-workspace.portal-glass-workspace {
     --portal-app-canvas: #0a1320;
     background-color: #0a1320;
   }
-  html:has(body .student-glass-workspace),
-  html body:has(.student-glass-workspace) {
+  html:has(body .portal-glass-workspace),
+  html body:has(.portal-glass-workspace) {
     background-color: #0a1320;
   }
-  .student-glass-workspace .student-overview-grid > .portal-overview-widget,
-  .student-glass-workspace .student-overview-grid > .portal-card-hover:hover {
+  .portal-glass-workspace
+    :is(.student-overview-grid, .staff-overview-grid)
+    > .portal-overview-widget,
+  .staff-glass-workspace .portal-overview-widget,
+  .portal-glass-workspace
+    :is(.student-overview-grid, .staff-overview-grid)
+    > .portal-card-hover:hover {
     background: #132234;
     border-color: #8eb4d6;
     box-shadow: none;
   }
-  .student-glass-workspace .student-overview-grid > .portal-next-lesson,
-  .student-glass-workspace .student-overview-grid > .portal-next-lesson:hover {
+  .portal-glass-workspace :is(.student-overview-grid, .staff-overview-grid) > .portal-next-lesson,
+  .portal-glass-workspace
+    :is(.student-overview-grid, .staff-overview-grid)
+    > .portal-next-lesson:hover,
+  .staff-glass-workspace .portal-overview-widget.portal-next-lesson,
+  .staff-glass-workspace .portal-overview-widget.portal-next-lesson:hover {
     background: #102a46;
     border-color: #8eb4d6;
   }
-  .student-glass-workspace .portal-overview-widget:has(> .widget-content > button:focus-visible) {
+  .portal-glass-workspace .portal-overview-widget:has(> .widget-content > button:focus-visible) {
     outline-color: #7cc4fa;
   }
-  .student-glass-workspace .portal-page-heading :is(h1, p),
-  .student-glass-workspace .student-heading-class > span,
-  .student-glass-workspace [data-widget-wallpaper="dark"] .portal-page-heading :is(h1, p),
-  .student-glass-workspace [data-widget-wallpaper="dark"] .student-heading-class > span {
+  .portal-glass-workspace .portal-page-heading :is(h1, p),
+  .portal-glass-workspace .student-heading-class > span,
+  .portal-glass-workspace [data-widget-wallpaper="dark"] .portal-page-heading :is(h1, p),
+  .portal-glass-workspace [data-widget-wallpaper="dark"] .student-heading-class > span {
     color: #ffffff;
   }
-  body:has(.student-workspace) .aura-glass {
+  body:has(.portal-themed-workspace) .aura-glass {
     --lg-glass: #132234 !important;
     --lg-sidebar-glass: #132234 !important;
     --lg-surface: #132234 !important;
@@ -1569,19 +1608,19 @@ body[data-scroll-locked]:has(.student-workspace) {
     --lg-filter: none !important;
     --lg-rim: none !important;
   }
-  body:has(.student-workspace) .aura-glass.lg-glass,
-  .student-glass-workspace .lg-sidebar-panel.lg-glass,
-  .student-glass-workspace .lg-sidebar-trigger.lg-button,
-  .student-glass-workspace .lg-toolbar-group.lg-glass,
-  .student-glass-workspace .lg-select.lg-glass,
-  .student-glass-workspace .lg-input.lg-glass,
-  body:has(.student-workspace) .lg-modal-card.lg-glass,
-  body:has(.student-workspace) .lg-dialog-card.lg-glass,
-  body:has(.student-workspace) .lg-sheet-panel.lg-glass,
-  .student-glass-workspace .aura-action-menu .lg-menu > .lg-button,
-  .student-workspace .portal-nav-indicator.aura-glass,
+  body:has(.portal-themed-workspace) .aura-glass.lg-glass,
+  .portal-glass-workspace .lg-sidebar-panel.lg-glass,
+  .portal-glass-workspace .lg-sidebar-trigger.lg-button,
+  .portal-glass-workspace .lg-toolbar-group.lg-glass,
+  .portal-glass-workspace .lg-select.lg-glass,
+  .portal-glass-workspace .lg-input.lg-glass,
+  body:has(.portal-themed-workspace) .lg-modal-card.lg-glass,
+  body:has(.portal-themed-workspace) .lg-dialog-card.lg-glass,
+  body:has(.portal-themed-workspace) .lg-sheet-panel.lg-glass,
+  .portal-glass-workspace .aura-action-menu .lg-menu > .lg-button,
+  .portal-themed-workspace .portal-nav-indicator.aura-glass,
   .student-location-material.aura-glass,
-  body:has(.student-workspace) .aura-action-menu .lg-menu-surface.lg-glass {
+  body:has(.portal-themed-workspace) .aura-action-menu .lg-menu-surface.lg-glass {
     --lg-glass: #132234 !important;
     background: #132234 !important;
     background-image: none;

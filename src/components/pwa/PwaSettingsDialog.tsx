@@ -60,7 +60,7 @@ export function PwaSettingsDialog({
   const pwa = usePwa();
   const { user, demoMode } = useAuth();
   const appearance = usePortalAppearance();
-  const studentGlass = user?.role === "student" && appearance === "glass";
+  const portalGlass = Boolean(user) && appearance === "glass";
   const { locale } = useLocale();
   usePortalCatalog(locale);
   const tr = (message: string) => translatePortal(locale, message);
@@ -83,7 +83,7 @@ export function PwaSettingsDialog({
   };
 
   useEffect(() => {
-    if (!studentGlass) return;
+    if (!portalGlass) return;
     previousFocusRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     return () => {
@@ -92,9 +92,9 @@ export function PwaSettingsDialog({
         target.focus({ preventScroll: true });
       }
     };
-  }, [studentGlass]);
+  }, [portalGlass]);
 
-  if (studentGlass) {
+  if (portalGlass) {
     const modalTitle =
       settingsView === "profile"
         ? tr("Profile")
@@ -359,6 +359,42 @@ export function PwaSettingsDialog({
                 >
                   {pushStatusText}
                 </p>
+                {pwa.pushEnabled && user?.role === "teacher" && !demoMode && (
+                  <div className="space-y-2">
+                    <GlassButton
+                      type="button"
+                      size="md"
+                      loading={busy}
+                      disabled={busy || testQueued || !pwa.online}
+                      onClick={async () => {
+                        if (!pwa.registration) return;
+                        setBusy(true);
+                        setError("");
+                        try {
+                          await schedulePushTest(pwa.registration);
+                          setTestQueued(true);
+                        } catch (caught) {
+                          setError(
+                            caught instanceof Error
+                              ? caught.message
+                              : "The test could not be scheduled. Wait a minute and try again.",
+                          );
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                    >
+                      {tr(testQueued ? "Test notification scheduled" : "Test push in 20 seconds")}
+                    </GlassButton>
+                    {testQueued && (
+                      <p role="status" className="aura-overlay-muted text-sm leading-5">
+                        {tr(
+                          "A test notification will be sent in 20 seconds. Minimize Aura to check background delivery.",
+                        )}
+                      </p>
+                    )}
+                  </div>
+                )}
                 {error && (
                   <p role="alert" className="aura-overlay-error">
                     {tr(error)}

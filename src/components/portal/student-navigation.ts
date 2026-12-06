@@ -55,3 +55,19 @@ export const studentPrimaryTabIds = [
   "performance",
   "billing",
 ] as const;
+
+export const teacherPrimaryTabIds = [
+  "overview",
+  "classes",
+  "attendance",
+  "assignments",
+  "performance",
+] as const;
+
+export const adminPrimaryTabIds = [
+  "overview",
+  "analytics",
+  "cohorts",
+  "students",
+  "payments",
+] as const;
