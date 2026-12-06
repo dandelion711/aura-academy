@@ -2821,10 +2821,12 @@ body:has(.pwa-login-page) {
   }
 
   body:has(.portal-themed-workspace) .ui-popup-surface {
+    background: linear-gradient(165deg, rgb(24 44 69 / 98%), rgb(15 26 42 / 98%));
+    border-color: rgb(148 184 218 / 30%);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 10%),
-      0 2px 6px rgb(0 6 16 / 40%),
-      0 20px 56px -12px rgb(0 6 16 / 65%);
+      inset 0 1px 0 rgb(255 255 255 / 14%),
+      0 4px 12px rgb(0 6 16 / 48%),
+      0 24px 60px -12px rgb(0 6 16 / 76%);
   }
 
   body:has(.portal-themed-workspace) :is(.pwa-notice, .pwa-notification-invite, .pwa-install-invite) {

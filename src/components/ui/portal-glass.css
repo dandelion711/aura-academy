@@ -531,7 +531,15 @@
 .portal-glass-workspace .lg-segmented > .lg-tab-bar-glass,
 .portal-glass-workspace .lg-input.lg-glass,
 .portal-glass-workspace .lg-select.lg-glass,
-.portal-glass-workspace .analytics-metric > .overview-widget-material.lg-glass {
+.portal-glass-workspace .analytics-metric > .overview-widget-material.lg-glass,
+.portal-glass-workspace
+  .lg-glass:not(
+    .student-location-material,
+    .lg-menu-surface,
+    .lg-sidebar-panel,
+    .lg-sidebar-trigger,
+    .lg-tab-lens
+  ) {
   --lg-filter: saturate(1.5) !important;
 }
 
