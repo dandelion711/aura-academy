@@ -1,11 +1,13 @@
 import { PortalErrorMessage } from "@/components/portal/PortalErrorMessage";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { LessonCancellation, ReplacementSummary } from "./LessonCancellation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { CalendarDays, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { GlassButton, GlassInput, GlassModal } from "@/components/ui/portal-glass";
+import { GlassClassSelect } from "@/components/ui/portal-glass-select";
 import {
   Dialog,
   DialogContent,
@@ -13,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useStudentGlass } from "./StudentPortalShared";
 import {
   WEEKDAYS,
   WEEKDAY_ORDER,
@@ -58,6 +61,8 @@ function ScheduleEditor({
   onSaved: () => void;
 }) {
   const { tr, intlLocale, recurrenceLabel } = usePortalI18n();
+  const glass = useStudentGlass();
+  const fieldId = useId();
 
   const [slotId] = useState(() => series?.id ?? crypto.randomUUID());
   const [requestId] = useState(() => crypto.randomUUID());
@@ -193,6 +198,436 @@ function ScheduleEditor({
     if (!assignmentId) return tr("Unassigned");
     const assignment = subject.assignments.find((item) => item.id === assignmentId);
     return teachers.find((item) => item.id === assignment?.teacherId)?.name ?? tr("Former teacher");
+  }
+
+  const reviewSection = review && (
+    <section
+      className={
+        glass
+          ? "space-y-3 rounded-2xl border border-[var(--lg-separator)] bg-[var(--lg-within)] p-4 text-[var(--lg-foreground)]"
+          : "space-y-3 rounded-2xl bg-slate-50 p-4"
+      }
+    >
+      {review.preview.makeup && (
+        <ReplacementSummary preview={review.preview.makeup} cohort={cohort} teachers={teachers} />
+      )}
+      <p className="font-semibold">
+        {review.preview.rows.length} {tr("affected lessons")}
+      </p>
+      <div className="max-h-52 space-y-2 overflow-y-auto">
+        {review.preview.rows.map((row) => (
+          <p key={row.occurrence_on} className="text-sm">
+            <strong className="capitalize">{row.action}</strong> ·{" "}
+            {row.old_starts_at && (
+              <span
+                className={
+                  glass ? "block text-xs text-[var(--lg-muted)]" : "block text-xs text-slate-500"
+                }
+              >
+                {tr("Before:")} {scheduleTime(row.old_starts_at, zone, intlLocale)} ·{" "}
+                {row.old_duration_minutes} {tr("min ·")}{" "}
+                {teacherLabel(row.old_teaching_assignment_id)}
+              </span>
+            )}
+            {row.starts_at && (
+              <span className="block text-xs">
+                {tr("After:")} {scheduleTime(row.starts_at, zone, intlLocale)} ·{" "}
+                {row.duration_minutes} {tr("min ·")} {teacherLabel(row.teaching_assignment_id)}
+              </span>
+            )}
+          </p>
+        ))}
+        {!review.preview.rows.length && (
+          <p className={glass ? "text-sm text-[var(--lg-muted)]" : "text-sm text-slate-500"}>
+            {tr("No generated lessons change now. The dated plan is saved for future generation.")}
+          </p>
+        )}
+      </div>
+      <p className={glass ? "text-xs text-[var(--lg-muted)]" : "text-xs text-slate-600"}>
+        {review.preview.attendance_records}{" "}
+        {tr(
+          "attendance records remain attached. Individual cancellations and moves are preserved during recurring changes.",
+        )}
+      </p>
+      {review.preview.billing.map((bill) => (
+        <p
+          key={bill.currency}
+          className={glass ? "text-xs text-[var(--lg-muted)]" : "text-xs text-slate-600"}
+        >
+          {tr(
+            "Current charges: {charges}. Allocated payments: {payments}. Allocations are recalculated on save; this is not a forecast of the new balance.",
+            {
+              charges:
+                bill.current_charges == null
+                  ? tr("Price not set")
+                  : `${bill.current_charges} ${bill.currency}`,
+              payments: `${bill.allocated_payments} ${bill.currency}`,
+            },
+          )}
+        </p>
+      ))}
+      {!!review.preview.unassigned_lessons && (
+        <p className="text-sm text-amber-600">
+          {review.preview.unassigned_lessons}{" "}
+          {tr("affected lessons have no eligible teacher on that date.")}
+        </p>
+      )}
+      {!!review.preview.conflicts.length && (
+        <div
+          className={
+            glass
+              ? "rounded-xl border border-amber-500/30 bg-amber-500/12 p-3 text-sm text-[var(--lg-foreground)]"
+              : "rounded-xl bg-amber-50 p-3 text-sm text-amber-800"
+          }
+        >
+          <p className="font-semibold">{tr("Overlapping cohort or teacher lessons")}</p>
+          {review.preview.conflicts.map((conflict) => (
+            <p key={conflict.lesson_id}>
+              {conflict.title} · {scheduleTime(conflict.starts_at, zone, intlLocale)}
+            </p>
+          ))}
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {glass ? (
+          <>
+            <GlassButton
+              type="button"
+              variant="filled"
+              size="lg"
+              loading={busy}
+              disabled={busy}
+              onClick={save}
+              className="min-h-11"
+            >
+              {busy ? tr("Saving…") : tr("Save reviewed change")}
+            </GlassButton>
+            <GlassButton
+              type="button"
+              size="lg"
+              disabled={busy}
+              onClick={() => setReview(null)}
+              className="min-h-11"
+            >
+              {tr("Edit details")}
+            </GlassButton>
+          </>
+        ) : (
+          <>
+            <Button disabled={busy} onClick={save} className="rounded-xl bg-[#173c5a]">
+              {busy ? tr("Saving…") : tr("Save reviewed change")}
+            </Button>
+            <Button
+              disabled={busy}
+              variant="outline"
+              onClick={() => setReview(null)}
+              className="rounded-xl"
+            >
+              {tr("Edit details")}
+            </Button>
+          </>
+        )}
+      </div>
+    </section>
+  );
+
+  if (glass) {
+    return (
+      <GlassModal
+        open
+        onOpenChange={(open) => {
+          if (!open && !busy) onClose();
+        }}
+        role="dialog"
+        size="lg"
+        dismissible={!busy}
+        className="aura-glass-overlay-modal aura-evaluation-modal"
+      >
+        <GlassModal.Header>
+          <GlassModal.Title>
+            {series ? tr("Change weekly lesson") : tr("Add weekly lesson")} · {subject.name}
+          </GlassModal.Title>
+          <GlassModal.Close aria-label={tr("Close")} data-side="far" disabled={busy} />
+        </GlassModal.Header>
+        <GlassModal.Body className="aura-overlay-body">
+          <p className="aura-overlay-description">
+            {tr("Choose when this plan applies, then review the affected lessons.")}
+          </p>
+          <form onSubmit={preview} className="space-y-4">
+            <fieldset disabled={busy || Boolean(review)} className="space-y-4 disabled:opacity-70">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="space-y-1.5">
+                  <span className="aura-overlay-label">{tr("Applies to")}</span>
+                  <GlassClassSelect
+                    label={tr("Applies to")}
+                    size="lg"
+                    value={scope}
+                    onValueChange={setScope}
+                    options={[
+                      { value: "from", label: tr("From this date onward") },
+                      { value: "range", label: tr("For a date range") },
+                      ...(series ? [{ value: "one", label: tr("This lesson only") }] : []),
+                    ]}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor={`${fieldId}-from`} className="aura-overlay-label">
+                    {scope === "one" ? tr("Original lesson date") : tr("Beginning date")}
+                  </label>
+                  <GlassInput
+                    id={`${fieldId}-from`}
+                    type="date"
+                    required
+                    size="lg"
+                    value={from}
+                    onValueChange={changeFrom}
+                    className="aura-overlay-input"
+                  />
+                </div>
+                {scope === "range" && (
+                  <div className="space-y-1.5">
+                    <label htmlFor={`${fieldId}-until`} className="aura-overlay-label">
+                      {tr("Ending date (included)")}
+                    </label>
+                    <GlassInput
+                      id={`${fieldId}-until`}
+                      type="date"
+                      required
+                      min={from}
+                      size="lg"
+                      value={until}
+                      onValueChange={setUntil}
+                      className="aura-overlay-input"
+                    />
+                  </div>
+                )}
+              </div>
+              {scope === "one" && (
+                <p className="aura-overlay-hint">
+                  {loadingLesson
+                    ? tr("Loading lesson…")
+                    : lesson
+                      ? tr("Selected: {value0} · {value1}", {
+                          value0: scheduleTime(lesson.starts_at, zone, intlLocale),
+                          value1: tr(lesson.status),
+                        })
+                      : tr("No generated lesson on that original date. Choose another date.")}
+                </p>
+              )}
+              {series && scope !== "one" && (
+                <p className="aura-overlay-hint">
+                  {tr(
+                    "Original weekday: {weekday}. Changing the weekday keeps each lesson in its original Monday–Sunday week.",
+                    { weekday: tr(WEEKDAYS[series.day_of_week]) },
+                  )}
+                  {scope === "range" && tr(" The previous plan resumes after the ending date.")}
+                </p>
+              )}
+              {series && (
+                <label className="flex items-center gap-2 text-sm text-[var(--lg-foreground)]">
+                  <input
+                    type="checkbox"
+                    checked={paused}
+                    onChange={(e) => setPaused(e.target.checked)}
+                  />
+                  {scope === "one"
+                    ? tr("Cancel this lesson")
+                    : scope === "range"
+                      ? tr("Pause lessons during this range")
+                      : tr("End lessons from this date")}
+                </label>
+              )}
+              <div className="grid gap-3 sm:grid-cols-3">
+                {scope === "one" ? (
+                  <div className="space-y-1.5">
+                    <label htmlFor={`${fieldId}-move-date`} className="aura-overlay-label">
+                      {tr("Lesson date")}
+                    </label>
+                    <GlassInput
+                      id={`${fieldId}-move-date`}
+                      type="date"
+                      required
+                      disabled={paused}
+                      size="lg"
+                      value={moveDate}
+                      onValueChange={setMoveDate}
+                      className="aura-overlay-input"
+                    />
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    <span className="aura-overlay-label">{tr("Weekday")}</span>
+                    <GlassClassSelect
+                      label={tr("Weekday")}
+                      size="lg"
+                      value={String(day)}
+                      disabled={paused}
+                      onValueChange={(value) => setDay(Number(value))}
+                      options={WEEKDAY_ORDER.map((d) => ({
+                        value: String(d),
+                        label: tr(WEEKDAYS[d]),
+                      }))}
+                    />
+                  </div>
+                )}
+                <div className="space-y-1.5">
+                  <label htmlFor={`${fieldId}-time`} className="aura-overlay-label">
+                    {tr("Time")}
+                  </label>
+                  <GlassInput
+                    id={`${fieldId}-time`}
+                    type="time"
+                    required
+                    disabled={paused}
+                    size="lg"
+                    value={time}
+                    onValueChange={setTime}
+                    className="aura-overlay-input"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor={`${fieldId}-minutes`} className="aura-overlay-label">
+                    {tr("Duration (minutes)")}
+                  </label>
+                  <GlassInput
+                    id={`${fieldId}-minutes`}
+                    type="number"
+                    min={15}
+                    max={480}
+                    required
+                    disabled={paused}
+                    size="lg"
+                    value={String(minutes)}
+                    onValueChange={(value) => setMinutes(Number(value))}
+                    className="aura-overlay-input"
+                  />
+                </div>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <span className="aura-overlay-label">{tr("Teacher")}</span>
+                  <GlassClassSelect
+                    label={tr("Teacher")}
+                    size="lg"
+                    disabled={paused}
+                    value={teacher}
+                    onValueChange={setTeacher}
+                    options={[
+                      { value: "", label: tr("Unassigned") },
+                      ...subject.assignments.map((a) => ({
+                        value: a.id,
+                        label: `${teachers.find((t) => t.id === a.teacherId)?.name ?? tr("Teacher")}${a.status !== "active" ? tr(" (ended)") : ""}`,
+                      })),
+                    ]}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor={`${fieldId}-zone`} className="aura-overlay-label">
+                    {tr("Timezone")}
+                  </label>
+                  <GlassInput
+                    id={`${fieldId}-zone`}
+                    list="schedule-timezones"
+                    value={zone}
+                    required
+                    size="lg"
+                    onValueChange={setZone}
+                    placeholder="Asia/Dubai"
+                    className="aura-overlay-input"
+                  />
+                  <datalist id="schedule-timezones">
+                    {[
+                      "Asia/Dubai",
+                      "Europe/London",
+                      "Europe/Berlin",
+                      "America/New_York",
+                      "Asia/Kolkata",
+                      "UTC",
+                    ].map((z) => (
+                      <option key={z} value={z} />
+                    ))}
+                  </datalist>
+                </div>
+              </div>
+              {scope !== "one" && (
+                <div className="space-y-1.5">
+                  <span className="aura-overlay-label">{tr("Repeat")}</span>
+                  <GlassClassSelect
+                    label={tr("Repeat")}
+                    size="lg"
+                    value={String(repeat)}
+                    disabled={paused}
+                    onValueChange={(value) => setRepeat(Number(value))}
+                    options={Array.from({ length: 8 }, (_, index) => index + 1).map((n) => ({
+                      value: String(n),
+                      label: recurrenceLabel(n),
+                    }))}
+                  />
+                  <span className="aura-overlay-hint block">
+                    {tr("Alternating weeks are anchored to the series beginning date")}
+                    {series ? ` (${series.effective_from})` : ""}.
+                  </span>
+                </div>
+              )}
+              <div className="space-y-1.5">
+                <label htmlFor={`${fieldId}-reason`} className="aura-overlay-label">
+                  {tr("Reason")}
+                </label>
+                <GlassInput
+                  id={`${fieldId}-reason`}
+                  required
+                  size="lg"
+                  value={reason}
+                  onValueChange={setReason}
+                  placeholder={tr("For example: two lessons per week from September")}
+                  className="aura-overlay-input"
+                />
+              </div>
+              <label className="flex items-start gap-2 text-sm text-[var(--lg-foreground)]">
+                <input
+                  className="mt-1"
+                  type="checkbox"
+                  checked={historical}
+                  onChange={(e) => setHistorical(e.target.checked)}
+                />
+                <span>
+                  {tr("Allow a historical correction within these dates.")}
+                  <span className="aura-overlay-hint block">
+                    {tr(
+                      "Past attendance and payment records stay attached. Charges and teacher earnings may change.",
+                    )}
+                  </span>
+                </span>
+              </label>
+            </fieldset>
+            {error && (
+              <div
+                role="alert"
+                className="aura-overlay-error rounded-xl border border-red-500/25 bg-red-500/12 p-3"
+              >
+                <PortalErrorMessage
+                  error={error}
+                  fallback="Could not complete this action. Try again."
+                />
+              </div>
+            )}
+            {!review && (
+              <GlassButton
+                type="submit"
+                variant="filled"
+                size="lg"
+                loading={busy}
+                disabled={busy || loadingLesson}
+                className="min-h-11"
+              >
+                {busy ? tr("Preparing preview…") : tr("Review changes")}
+              </GlassButton>
+            )}
+          </form>
+          {reviewSection}
+        </GlassModal.Body>
+      </GlassModal>
+    );
   }
 
   return (
@@ -440,97 +875,7 @@ function ScheduleEditor({
             </Button>
           )}
         </form>
-        {review && (
-          <section className="space-y-3 rounded-2xl bg-slate-50 p-4">
-            {review.preview.makeup && (
-              <ReplacementSummary
-                preview={review.preview.makeup}
-                cohort={cohort}
-                teachers={teachers}
-              />
-            )}
-            <p className="font-semibold">
-              {review.preview.rows.length} {tr("affected lessons")}
-            </p>
-            <div className="max-h-52 space-y-2 overflow-y-auto">
-              {review.preview.rows.map((row) => (
-                <p key={row.occurrence_on} className="text-sm">
-                  <strong className="capitalize">{row.action}</strong> ·{" "}
-                  {row.old_starts_at && (
-                    <span className="block text-xs text-slate-500">
-                      {tr("Before:")} {scheduleTime(row.old_starts_at, zone, intlLocale)} ·{" "}
-                      {row.old_duration_minutes} {tr("min ·")}{" "}
-                      {teacherLabel(row.old_teaching_assignment_id)}
-                    </span>
-                  )}
-                  {row.starts_at && (
-                    <span className="block text-xs">
-                      {tr("After:")} {scheduleTime(row.starts_at, zone, intlLocale)} ·{" "}
-                      {row.duration_minutes} {tr("min ·")}{" "}
-                      {teacherLabel(row.teaching_assignment_id)}
-                    </span>
-                  )}
-                </p>
-              ))}
-              {!review.preview.rows.length && (
-                <p className="text-sm text-slate-500">
-                  {tr(
-                    "No generated lessons change now. The dated plan is saved for future generation.",
-                  )}
-                </p>
-              )}
-            </div>
-            <p className="text-xs text-slate-600">
-              {review.preview.attendance_records}{" "}
-              {tr(
-                "attendance records remain attached. Individual cancellations and moves are preserved during recurring changes.",
-              )}
-            </p>
-            {review.preview.billing.map((bill) => (
-              <p key={bill.currency} className="text-xs text-slate-600">
-                {tr(
-                  "Current charges: {charges}. Allocated payments: {payments}. Allocations are recalculated on save; this is not a forecast of the new balance.",
-                  {
-                    charges:
-                      bill.current_charges == null
-                        ? tr("Price not set")
-                        : `${bill.current_charges} ${bill.currency}`,
-                    payments: `${bill.allocated_payments} ${bill.currency}`,
-                  },
-                )}
-              </p>
-            ))}
-            {!!review.preview.unassigned_lessons && (
-              <p className="text-sm text-amber-700">
-                {review.preview.unassigned_lessons}{" "}
-                {tr("affected lessons have no eligible teacher on that date.")}
-              </p>
-            )}
-            {!!review.preview.conflicts.length && (
-              <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
-                <p className="font-semibold">{tr("Overlapping cohort or teacher lessons")}</p>
-                {review.preview.conflicts.map((conflict) => (
-                  <p key={conflict.lesson_id}>
-                    {conflict.title} · {scheduleTime(conflict.starts_at, zone, intlLocale)}
-                  </p>
-                ))}
-              </div>
-            )}
-            <div className="flex gap-2">
-              <Button disabled={busy} onClick={save} className="rounded-xl bg-[#173c5a]">
-                {busy ? tr("Saving…") : tr("Save reviewed change")}
-              </Button>
-              <Button
-                disabled={busy}
-                variant="outline"
-                onClick={() => setReview(null)}
-                className="rounded-xl"
-              >
-                {tr("Edit details")}
-              </Button>
-            </div>
-          </section>
-        )}
+        {reviewSection}
       </DialogContent>
     </Dialog>
   );
@@ -548,6 +893,7 @@ export function CohortSchedule({
   onChanged: () => void;
 }) {
   const { tr, count, recurrenceLabel } = usePortalI18n();
+  const glass = useStudentGlass();
 
   const [cancelling, setCancelling] = useState(false);
   const [series, setSeries] = useState<ScheduleSeries[]>([]);
@@ -606,27 +952,58 @@ export function CohortSchedule({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-sm font-semibold">{tr("Weekly teaching plan")}</p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p
+            className={
+              glass ? "mt-1 text-xs text-[var(--lg-muted)]" : "mt-1 text-xs text-slate-500"
+            }
+          >
             {tr("View the plan on any date, including previous and planned changes.")}
           </p>
         </div>
-        <label className="space-y-1 text-xs text-slate-500">
+        <label
+          className={
+            glass ? "space-y-1 text-xs text-[var(--lg-muted)]" : "space-y-1 text-xs text-slate-500"
+          }
+        >
           {tr("Plan effective on")}
-          <Input
-            type="date"
-            required
-            value={viewDate}
-            onChange={(e) => {
-              if (e.target.value) setViewDate(e.target.value);
-            }}
-          />
+          {glass ? (
+            <GlassInput
+              type="date"
+              required
+              size="md"
+              value={viewDate}
+              onValueChange={(value) => {
+                if (value) setViewDate(value);
+              }}
+              className="mt-1 min-w-[160px]"
+            />
+          ) : (
+            <Input
+              type="date"
+              required
+              value={viewDate}
+              onChange={(e) => {
+                if (e.target.value) setViewDate(e.target.value);
+              }}
+            />
+          )}
         </label>
       </div>
-      {connected && (
-        <Button variant="outline" onClick={() => setCancelling(true)}>
-          {tr("Change a lesson")}
-        </Button>
-      )}
+      {connected &&
+        (glass ? (
+          <GlassButton
+            type="button"
+            size="md"
+            className="min-h-11"
+            onClick={() => setCancelling(true)}
+          >
+            {tr("Change a lesson")}
+          </GlassButton>
+        ) : (
+          <Button variant="outline" onClick={() => setCancelling(true)}>
+            {tr("Change a lesson")}
+          </Button>
+        ))}
       {cancelling && (
         <LessonCancellation
           cohort={cohort}
@@ -640,7 +1017,13 @@ export function CohortSchedule({
         />
       )}
       {!connected && (
-        <p className="rounded-xl bg-sky-50 p-3 text-sm text-sky-800">
+        <p
+          className={
+            glass
+              ? "rounded-xl border border-sky-500/25 bg-sky-500/12 p-3 text-sm text-[var(--lg-foreground)]"
+              : "rounded-xl bg-sky-50 p-3 text-sm text-sky-800"
+          }
+        >
           {tr(
             "Schedule history and lesson cancellations are available with a connected staff account.",
           )}
@@ -649,28 +1032,62 @@ export function CohortSchedule({
       {error && (
         <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
           <PortalErrorMessage error={error} fallback="Could not load schedule history:" />
-          <Button variant="ghost" onClick={() => setRevision((v) => v + 1)}>
-            {tr("Retry")}
-          </Button>
+          {glass ? (
+            <GlassButton
+              type="button"
+              size="sm"
+              className="mt-2 min-h-11"
+              onClick={() => setRevision((v) => v + 1)}
+            >
+              {tr("Retry")}
+            </GlassButton>
+          ) : (
+            <Button variant="ghost" onClick={() => setRevision((v) => v + 1)}>
+              {tr("Retry")}
+            </Button>
+          )}
         </div>
       )}
-      {loading && <p className="text-sm text-slate-500">{tr("Loading schedule…")}</p>}
+      {loading && (
+        <p className={glass ? "text-sm text-[var(--lg-muted)]" : "text-sm text-slate-500"}>
+          {tr("Loading schedule…")}
+        </p>
+      )}
       {cohort.subjects.map((subject) => (
-        <article key={subject.id} className="rounded-2xl bg-white/60 p-4">
+        <article
+          key={subject.id}
+          className={
+            glass
+              ? "rounded-2xl border border-[var(--lg-separator)] bg-[var(--lg-within)] p-4"
+              : "rounded-2xl bg-white/60 p-4"
+          }
+        >
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm font-semibold">{subject.name}</p>
-            {canManage && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="rounded-full"
-                disabled={!connected || loading || Boolean(error)}
-                onClick={() => setEditor({ subject })}
-              >
-                <Plus className="mr-1 h-3.5 w-3.5" />
-                {tr("Add weekly lesson")}
-              </Button>
-            )}
+            {canManage &&
+              (glass ? (
+                <GlassButton
+                  type="button"
+                  size="sm"
+                  className="min-h-11 rounded-full"
+                  disabled={!connected || loading || Boolean(error)}
+                  icon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
+                  onClick={() => setEditor({ subject })}
+                >
+                  {tr("Add weekly lesson")}
+                </GlassButton>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="rounded-full"
+                  disabled={!connected || loading || Boolean(error)}
+                  onClick={() => setEditor({ subject })}
+                >
+                  <Plus className="mr-1 h-3.5 w-3.5" />
+                  {tr("Add weekly lesson")}
+                </Button>
+              ))}
           </div>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {series
@@ -686,15 +1103,32 @@ export function CohortSchedule({
                     viewDate > (cohort.regularEndsOn || cohort.endsOn!)),
                 );
                 return (
-                  <div key={s.id} className="rounded-xl bg-white p-3">
+                  <div
+                    key={s.id}
+                    className={
+                      glass
+                        ? "rounded-xl border border-[var(--lg-separator)] bg-[var(--lg-within)] p-3"
+                        : "rounded-xl bg-white p-3"
+                    }
+                  >
                     <div className="flex items-center gap-2">
                       <CalendarDays className="h-4 w-4 shrink-0 text-sky-600" />
                       <div className="flex-1">
                         <p className="text-sm font-medium">
                           {tr(WEEKDAYS[settings.day_of_week])} · {settings.starts_at.slice(0, 5)}{" "}
-                          <span className="text-xs text-slate-500">{settings.timezone}</span>
+                          <span
+                            className={
+                              glass ? "text-xs text-[var(--lg-muted)]" : "text-xs text-slate-500"
+                            }
+                          >
+                            {settings.timezone}
+                          </span>
                         </p>
-                        <p className="text-xs text-slate-500">
+                        <p
+                          className={
+                            glass ? "text-xs text-[var(--lg-muted)]" : "text-xs text-slate-500"
+                          }
+                        >
                           {settings.paused || outsideCohort
                             ? tr("Inactive on this date")
                             : settings.repeat_weeks > 1
@@ -702,28 +1136,51 @@ export function CohortSchedule({
                               : tr("Every week")}{" "}
                           · {settings.duration_minutes} {tr("min")}
                         </p>
-                        <p className="text-xs text-slate-500">
+                        <p
+                          className={
+                            glass ? "text-xs text-[var(--lg-muted)]" : "text-xs text-slate-500"
+                          }
+                        >
                           {assignment
                             ? (teachers.find((t) => t.id === assignment.teacherId)?.name ??
                               tr("Teacher"))
                             : tr("Unassigned")}
                         </p>
                       </div>
-                      {canManage && (
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          aria-label={tr("Change {value0} {value1} lesson", {
-                            value0: subject.name,
-                            value1: tr(WEEKDAYS[s.day_of_week]),
-                          })}
-                          onClick={() => setEditor({ subject, series: s })}
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </Button>
-                      )}
+                      {canManage &&
+                        (glass ? (
+                          <GlassButton
+                            type="button"
+                            size="sm"
+                            className="min-h-11 min-w-11"
+                            aria-label={tr("Change {value0} {value1} lesson", {
+                              value0: subject.name,
+                              value1: tr(WEEKDAYS[s.day_of_week]),
+                            })}
+                            icon={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
+                            onClick={() => setEditor({ subject, series: s })}
+                          />
+                        ) : (
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            aria-label={tr("Change {value0} {value1} lesson", {
+                              value0: subject.name,
+                              value1: tr(WEEKDAYS[s.day_of_week]),
+                            })}
+                            onClick={() => setEditor({ subject, series: s })}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                        ))}
                     </div>
-                    <details className="mt-3 text-xs text-slate-500">
+                    <details
+                      className={
+                        glass
+                          ? "mt-3 text-xs text-[var(--lg-muted)]"
+                          : "mt-3 text-xs text-slate-500"
+                      }
+                    >
                       <summary className="cursor-pointer">
                         {tr("Schedule history ·")} {count("changes", s.schedule_changes.length)}
                       </summary>

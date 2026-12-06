@@ -3,11 +3,14 @@ import { useState } from "react";
 import { CalendarClock } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { GlassButton } from "@/components/ui/portal-glass";
+import { GlassClassSelect } from "@/components/ui/portal-glass-select";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import type { CoursePortalSnapshot } from "@/lib/course-platform/api";
 import { localTime, type Command } from "@/lib/course-platform/domain";
 import { LessonChangeFields, type LessonChangeAction } from "./LessonChangeFields";
 import { useAuth } from "@/context/AuthProvider";
+import { useStudentGlass } from "./StudentPortalShared";
 
 export function CourseLessonCancellation({
   snapshot,
@@ -24,6 +27,7 @@ export function CourseLessonCancellation({
 }) {
   const { tr, intlLocale } = usePortalI18n();
   const { user } = useAuth();
+  const glass = useStudentGlass();
   const [reasonDraft, setReason] = useState<string | null>(null);
   const reason = reasonDraft ?? (user?.role === "teacher" ? tr("Changed by teacher") : "");
   const [selected, setSelected] = useState(lessonId ?? "");
@@ -109,6 +113,25 @@ export function CourseLessonCancellation({
             · {lesson.minutes} {tr("min")}
           </p>
         </div>
+      ) : glass ? (
+        <div className="space-y-2 text-sm font-medium">
+          <span className="block">{tr("Lesson")}</span>
+          <GlassClassSelect
+            label={tr("Lesson")}
+            disabled={busy}
+            size="lg"
+            value={lesson.id}
+            onValueChange={(value) => {
+              setSelected(value);
+              setDraft(null);
+              setError("");
+            }}
+            options={lessons.map((item) => ({
+              value: item.id,
+              label: `${new Date(item.startsAt).toLocaleString(intlLocale, { timeZone: course.timezone })} · ${course.subjects.find((subject) => subject.id === item.subjectId)?.name ?? ""}`,
+            }))}
+          />
+        </div>
       ) : (
         <label className="block space-y-2 text-sm font-medium text-slate-700">
           <span>{tr("Lesson")}</span>
@@ -154,29 +177,60 @@ export function CourseLessonCancellation({
         </div>
       )}
       <div className="flex flex-col-reverse gap-2 border-t border-slate-200 pt-4 sm:flex-row sm:justify-end">
-        {onClose && (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={busy}
-            onClick={onClose}
-            className="h-11 rounded-full"
+        {onClose &&
+          (glass ? (
+            <GlassButton
+              type="button"
+              size="lg"
+              disabled={busy}
+              onClick={onClose}
+              className="min-h-11"
+            >
+              {tr("Keep lesson")}
+            </GlassButton>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={onClose}
+              className="h-11 rounded-full"
+            >
+              {tr("Keep lesson")}
+            </Button>
+          ))}
+        {glass ? (
+          <GlassButton
+            type="submit"
+            variant="filled"
+            destructive={action === "cancel"}
+            size="lg"
+            loading={busy}
+            disabled={
+              busy ||
+              !reason.trim() ||
+              (action === "reschedule" && (!fields.date || !fields.time || !changed))
+            }
+            className="min-h-11"
           >
-            {tr("Keep lesson")}
+            {busy
+              ? tr("Preparing review…")
+              : tr(action === "cancel" ? "Review cancellation" : "Review date change")}
+          </GlassButton>
+        ) : (
+          <Button
+            disabled={
+              busy ||
+              !reason.trim() ||
+              (action === "reschedule" && (!fields.date || !fields.time || !changed))
+            }
+            className={`h-11 rounded-full ${action === "cancel" ? "bg-red-700 hover:bg-red-800" : "bg-[#173c5a] hover:bg-[#214e70]"}`}
+          >
+            {busy
+              ? tr("Preparing review…")
+              : tr(action === "cancel" ? "Review cancellation" : "Review date change")}
           </Button>
         )}
-        <Button
-          disabled={
-            busy ||
-            !reason.trim() ||
-            (action === "reschedule" && (!fields.date || !fields.time || !changed))
-          }
-          className={`h-11 rounded-full ${action === "cancel" ? "bg-red-700 hover:bg-red-800" : "bg-[#173c5a] hover:bg-[#214e70]"}`}
-        >
-          {busy
-            ? tr("Preparing review…")
-            : tr(action === "cancel" ? "Review cancellation" : "Review date change")}
-        </Button>
       </div>
     </form>
   );
