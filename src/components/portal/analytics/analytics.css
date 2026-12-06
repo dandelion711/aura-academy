@@ -100,7 +100,9 @@
   align-items: center;
   gap: 10px;
 }
-.analytics-header-actions .aura-glass-button {
+.analytics-header-actions .aura-glass-button,
+.analytics-header-actions .aura-action-menu .lg-menu > .lg-button,
+.analytics-header-actions .aura-action-menu-fallback {
   width: 44px;
   height: 44px;
 }
@@ -133,7 +135,7 @@
 }
 .analytics-month > .lg-input,
 .analytics-month > input {
-  width: 170px;
+  width: 224px;
 }
 .analytics-month .aura-glass-button {
   width: 38px;
@@ -820,9 +822,12 @@
   .analytics-header-actions {
     gap: 5px;
   }
-  .analytics-header-actions .aura-glass-button {
+  .analytics-header-actions .aura-glass-button,
+  .analytics-header-actions .aura-action-menu .lg-menu > .lg-button,
+  .analytics-header-actions .aura-action-menu-fallback {
     width: 38px;
     height: 38px;
+    min-height: 0;
   }
   .analytics-filter-bar {
     padding: 14px;
@@ -844,7 +849,9 @@
   .analytics-month > .lg-input,
   .analytics-month > input {
     flex: 1;
-    max-width: 220px;
+    width: auto;
+    min-width: 0;
+    max-width: 250px;
   }
   .analytics-cohort-filter {
     width: 100%;
@@ -1047,6 +1054,29 @@
   text-shadow: 0 1px 6px rgb(4 28 66 / 38%);
 }
 
+.portal-glass-workspace .analytics-workspace .analytics-header-actions .aura-glass-button,
+.portal-glass-workspace
+  .analytics-workspace
+  .analytics-header-actions
+  .aura-action-menu
+  .lg-menu
+  > .lg-button,
+.portal-glass-workspace .analytics-workspace .analytics-header-actions .aura-action-menu-fallback {
+  --lg-glass: rgb(255 255 255 / 82%);
+  --lg-glass-active: rgb(255 255 255 / 94%);
+  --lg-edge: rgb(255 255 255 / 72%);
+  --lg-foreground: #102538;
+  color: #102538;
+}
+
+.portal-glass-workspace
+  .analytics-workspace
+  .analytics-header-actions
+  .aura-action-menu
+  .lg-menu-glyph {
+  color: #102538;
+}
+
 .portal-glass-workspace .analytics-workspace .analytics-symbol {
   background: rgb(255 255 255 / 22%);
   color: #fff;
@@ -1111,6 +1141,24 @@
   .portal-glass-workspace .analytics-workspace .analytics-rate-error {
     color: #835713;
   }
+
+  .portal-glass-workspace .analytics-workspace .analytics-header-actions .aura-glass-button,
+  .portal-glass-workspace
+    .analytics-workspace
+    .analytics-header-actions
+    .aura-action-menu
+    .lg-menu
+    > .lg-button,
+  .portal-glass-workspace
+    .analytics-workspace
+    .analytics-header-actions
+    .aura-action-menu-fallback {
+    --lg-glass: #fff;
+    --lg-foreground: #102538;
+    background: #fff;
+    border: 1px solid #64748b;
+    color: #102538;
+  }
 }
 
 @media (prefers-color-scheme: dark) {
@@ -1154,6 +1202,25 @@
 
   .portal-themed-workspace .analytics-workspace .analytics-eyebrow {
     color: #cbd9e8;
+  }
+
+  .portal-themed-workspace
+    .analytics-workspace
+    .analytics-header-actions
+    :is(.aura-glass-button, .aura-action-menu .lg-menu > .lg-button, .aura-action-menu-fallback) {
+    --lg-glass: rgb(22 38 58 / 64%);
+    --lg-glass-active: rgb(36 58 86 / 82%);
+    --lg-edge: rgb(255 255 255 / 24%);
+    --lg-foreground: #eef4fb;
+    color: #eef4fb;
+  }
+
+  .portal-themed-workspace
+    .analytics-workspace
+    .analytics-header-actions
+    .aura-action-menu
+    .lg-menu-glyph {
+    color: #eef4fb;
   }
 
   .portal-themed-workspace .analytics-workspace .analytics-symbol {
@@ -1325,5 +1392,16 @@
     background: #132234;
     border-color: #8eb4d6;
     box-shadow: none;
+  }
+
+  .portal-themed-workspace
+    .analytics-workspace
+    .analytics-header-actions
+    :is(.aura-glass-button, .aura-action-menu .lg-menu > .lg-button, .aura-action-menu-fallback) {
+    --lg-glass: #132234;
+    --lg-foreground: #eef4fb;
+    background: #132234;
+    border-color: #8eb4d6;
+    color: #eef4fb;
   }
 }
