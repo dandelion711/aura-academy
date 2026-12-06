@@ -2,12 +2,14 @@ import { currencyDigits, formatCurrencyAmount } from "@/lib/course-platform/curr
 import { discountFromPrices } from "@/lib/billing";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { GlassButton } from "@/components/ui/portal-glass";
 import { AdminCohortWorkspace } from "./cohort-admin/AdminCohortWorkspace";
 import { ShowInactiveToggle } from "./ShowInactiveToggle";
 import { isInactiveStudent } from "@/lib/student-status";
 import { RecordPaymentDialog } from "./RecordPaymentDialog";
 import { usePortalDetailInfo } from "@/hooks/use-portal-detail";
 import { portalPrimaryAction, portalSecondaryAction } from "./action-styles";
+import { useStudentGlass } from "./StudentPortalShared";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { formatDisplayDate } from "@/lib/date-time";
 import { SearchPicker } from "./cohort-admin/SearchPicker";
@@ -68,7 +70,8 @@ import {
 import { commandsAfterErasure } from "@/lib/course-platform/erasure";
 import { accountReviewFields, reviewAccountChanges } from "@/lib/course-platform/review-impact";
 const box = "rounded-2xl border border-slate-200 bg-white p-5";
-const input = "w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900";
+const input =
+  "w-full rounded-xl border border-slate-300 bg-white/80 px-3 py-2 text-sm text-slate-900";
 const button = portalPrimaryAction;
 const secondary = portalSecondaryAction;
 const minor = (currency: string) => 10 ** currencyDigits(currency);
@@ -118,6 +121,8 @@ export function CoursePlatform({
   const { user } = useAuth();
   const detail = usePortalDetailInfo();
   const { tr, intlLocale } = usePortalI18n();
+  const glass = useStudentGlass();
+  const cardBox = glass ? "portal-card rounded-[22px] p-5" : box;
   const admin = user?.role === "admin";
   const [deviceZone, setDeviceZone] = useState("UTC");
   const [displayZone, setDisplayZone] = useState("UTC");
@@ -647,7 +652,13 @@ export function CoursePlatform({
     );
   }
   const timezoneControl = (
-    <div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4">
+    <div
+      className={
+        glass
+          ? "portal-card flex flex-wrap items-end gap-3 rounded-[22px] p-4"
+          : "flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4"
+      }
+    >
       <label className="min-w-0 flex-1 text-sm font-medium">
         Show lesson times in
         <TimezoneSelect
@@ -657,9 +668,15 @@ export function CoursePlatform({
           label="Display timezone"
         />
       </label>
-      <button className={secondary} onClick={() => setDisplayZone(deviceZone)}>
-        Use my device timezone
-      </button>
+      {glass ? (
+        <GlassButton type="button" onClick={() => setDisplayZone(deviceZone)}>
+          Use my device timezone
+        </GlassButton>
+      ) : (
+        <button className={secondary} onClick={() => setDisplayZone(deviceZone)}>
+          Use my device timezone
+        </button>
+      )}
       <p className="w-full text-xs text-slate-600">
         Display only. Teaching times and billing dates use the cohort timezone.
       </p>
@@ -693,7 +710,7 @@ export function CoursePlatform({
           />
         )}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+        <div className="portal-page-heading">
           <p className="text-xs font-semibold uppercase tracking-widest text-sky-700">
             Administration
           </p>
@@ -722,14 +739,31 @@ export function CoursePlatform({
           >
             <BookOpen size={16} /> System guide
           </a>
-          <button className={secondary} disabled={busy} onClick={() => perform(refresh)}>
-            <RefreshCw size={16} />
-            Refresh
-          </button>
+          {glass ? (
+            <GlassButton
+              type="button"
+              icon={<RefreshCw size={16} />}
+              disabled={busy}
+              onClick={() => perform(refresh)}
+            >
+              Refresh
+            </GlassButton>
+          ) : (
+            <button className={secondary} disabled={busy} onClick={() => perform(refresh)}>
+              <RefreshCw size={16} />
+              Refresh
+            </button>
+          )}
         </div>
       </div>
       {!admin && (
-        <div className="flex flex-wrap items-end gap-3 rounded-xl border border-sky-100 bg-sky-50 p-4">
+        <div
+          className={
+            glass
+              ? "portal-card flex flex-wrap items-end gap-3 rounded-[22px] p-4"
+              : "flex flex-wrap items-end gap-3 rounded-xl border border-sky-100 bg-sky-50 p-4"
+          }
+        >
           <label className="min-w-64 text-sm font-semibold">
             Show lesson times in
             <TimezoneSelect
@@ -739,9 +773,15 @@ export function CoursePlatform({
               label="Display timezone"
             />
           </label>
-          <button className={secondary} onClick={() => setDisplayZone(deviceZone)}>
-            Use my device timezone
-          </button>
+          {glass ? (
+            <GlassButton type="button" onClick={() => setDisplayZone(deviceZone)}>
+              Use my device timezone
+            </GlassButton>
+          ) : (
+            <button className={secondary} onClick={() => setDisplayZone(deviceZone)}>
+              Use my device timezone
+            </button>
+          )}
           <p className="text-sm text-slate-600">
             Detected: {deviceZone}. Changing this view does not reschedule lessons or change billing
             dates.
@@ -893,7 +933,7 @@ export function CoursePlatform({
                 )}
               </div>
               {cohort && (
-                <div className={`${box} flex flex-wrap items-center justify-between gap-4`}>
+                <div className={`${cardBox} flex flex-wrap items-center justify-between gap-4`}>
                   <div>
                     <h2 className="font-bold">{cohort.name}</h2>
                     {cohort.languageCode && (
@@ -1783,7 +1823,7 @@ export function CoursePlatform({
               {showMoney && (
                 <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                   {visibleAccounts.map((a) => (
-                    <div key={`${a.courseId}/${a.studentId}/${a.currency}`} className={box}>
+                    <div key={`${a.courseId}/${a.studentId}/${a.currency}`} className={cardBox}>
                       <div className="flex justify-between">
                         <h2 className="font-semibold">{name(a.studentId)}</h2>
                         <Wallet size={18} />
@@ -1820,7 +1860,7 @@ export function CoursePlatform({
                   )}
                 </section>
               )}
-              <section className={box}>
+              <section className={cardBox}>
                 <div className="flex items-center gap-2">
                   <CalendarDays size={18} />
                   <h2 className="font-bold">Lessons</h2>
@@ -1828,7 +1868,7 @@ export function CoursePlatform({
                 </div>
                 <div className="mt-4 max-h-[36rem] overflow-auto">
                   <table className="w-full text-left text-sm">
-                    <thead className="sticky top-0 bg-white">
+                    <thead className="sticky top-0 bg-slate-50">
                       <tr>
                         <th className="p-2">Date and time</th>
                         <th className="p-2">Subject / teacher</th>
@@ -1914,7 +1954,7 @@ export function CoursePlatform({
                 </div>
               </section>
               {state.earnings.length > 0 && (user?.role === "teacher" || (admin && showMoney)) && (
-                <section className={box}>
+                <section className={cardBox}>
                   <h2 className="font-bold">{admin ? "Teacher earnings" : "Your earnings"}</h2>
                   {state.earnings
                     .filter((e) => !courseId || e.courseId === courseId)
@@ -1937,7 +1977,7 @@ export function CoursePlatform({
                 </section>
               )}
               {admin && (
-                <details className={box}>
+                <details className={cardBox}>
                   <summary className="cursor-pointer font-semibold">Change history</summary>
                   {state.audit
                     .slice()

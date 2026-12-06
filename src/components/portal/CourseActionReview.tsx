@@ -12,7 +12,9 @@ import { CourseReviewFinance } from "./CourseReviewFinance";
 import type { Command } from "@/lib/course-platform/domain";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { GlassButton, GlassModal } from "@/components/ui/portal-glass";
 import { isHistoricalCorrectionError } from "@/lib/course-platform/drafts";
+import { useStudentGlass } from "./StudentPortalShared";
 
 const sessionStatusLabels: Record<string, string> = {
   planned: "Scheduled",
@@ -24,6 +26,7 @@ const sessionStatusLabels: Record<string, string> = {
 export function useCourseActionReview(onSaved: () => void, snapshot?: CoursePortalSnapshot | null) {
   const { tr, intlLocale, number } = usePortalI18n();
   const { user } = useAuth();
+  const glass = useStudentGlass();
 
   const pending = useRef<{ resolve: () => void; reject: (error: Error) => void } | null>(null);
   const [commands, setCommands] = useState<Command[]>([]);
@@ -68,7 +71,224 @@ export function useCourseActionReview(onSaved: () => void, snapshot?: CoursePort
       pending.current = { resolve, reject };
     });
   };
-  const dialog = (
+  const isDestructiveCancel = commands.some((command) => command.type === "session.cancel");
+  const applyReview = async () => {
+    if (!review) return;
+    setBusy(true);
+    setError("");
+    try {
+      await applyCourses(commands, review.token, acknowledged);
+      pending.current?.resolve();
+      pending.current = null;
+      setCommands([]);
+      setReview(null);
+      onSaved();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : tr("Could not save changes"));
+      setReview(null);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const body = (
+    <>
+      {busy && !review && <p className="text-sm text-slate-500">{tr("Preparing your review…")}</p>}
+      {error && (
+        <div
+          role="alert"
+          className={
+            glass ? "aura-evaluation-error" : "rounded-xl bg-red-50 p-3 text-sm text-red-700"
+          }
+        >
+          <PortalErrorMessage error={error} fallback="Could not complete this action. Try again." />
+        </div>
+      )}
+      {historical && !review && (
+        <div className="space-y-3">
+          <p className="text-sm">
+            {tr(
+              "This lesson has already started. Saving a correction may change attendance and tuition charges, while closed financial periods stay locked.",
+            )}
+          </p>
+          {glass ? (
+            <GlassButton
+              type="button"
+              variant="filled"
+              disabled={busy}
+              onClick={() => {
+                const next = commands.map((c) => ({ ...c, data: { ...c.data, historical: true } }));
+                setCommands(next);
+                void prepare(next);
+              }}
+            >
+              {tr("Review historical correction")}
+            </GlassButton>
+          ) : (
+            <Button
+              disabled={busy}
+              onClick={() => {
+                const next = commands.map((c) => ({ ...c, data: { ...c.data, historical: true } }));
+                setCommands(next);
+                void prepare(next);
+              }}
+            >
+              {tr("Review historical correction")}
+            </Button>
+          )}
+        </div>
+      )}
+      {review && (
+        <div className="space-y-4">
+          {commands.filter((c) => c.type === "session.attendance").length > 0 && (
+            <p className="text-sm">
+              {tr(
+                "Updating attendance marks ({value0}). Excused lessons are not charged individually, though package and subscription rules still apply.",
+                {
+                  value0: number(commands.filter((c) => c.type === "session.attendance").length),
+                },
+              )}
+            </p>
+          )}
+          <ul className="space-y-1 text-sm">
+            {commands
+              .filter((c) => c.type === "session.attendance")
+              .map((c) => (
+                <li key={c.id}>{c.reason}</li>
+              ))}
+          </ul>
+          <p className="text-xs text-slate-500">
+            {tr("Times shown in")} {Intl.DateTimeFormat().resolvedOptions().timeZone}.
+          </p>
+          {review.lessons.map((l) => (
+            <div key={l.id} className="rounded-xl bg-sky-50 p-3 text-sm">
+              <p>
+                {new Date(l.after.startsAt).toLocaleString(intlLocale, {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                })}{" "}
+                · {l.after.minutes} {tr("min")}
+              </p>
+              {l.before && l.before.startsAt !== l.after.startsAt && (
+                <p className="mt-1 text-slate-600">
+                  {tr("Previously:")}{" "}
+                  {new Date(l.before.startsAt).toLocaleString(intlLocale, {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  })}
+                </p>
+              )}
+              {l.before?.status !== l.after.status && (
+                <p className="mt-1">
+                  {tr(
+                    l.before?.status
+                      ? (sessionStatusLabels[l.before.status] ?? l.before.status)
+                      : "New lesson",
+                  )}{" "}
+                  → {tr(sessionStatusLabels[l.after.status] ?? l.after.status)}
+                </p>
+              )}
+            </div>
+          ))}
+          {commands.some((c) => ["session.cancel", "session.cancel_replace"].includes(c.type)) && (
+            <p className="text-sm text-slate-500">
+              {tr(
+                "The cancelled lesson stays in history. Its payment applies to the replacement lesson, and other lessons keep their dates.",
+              )}
+            </p>
+          )}
+          {commands.some((c) => c.type === "session.reschedule") && (
+            <p className="text-sm text-slate-600">
+              {tr(
+                "Only this lesson moves. Its attendance and history are kept; other lessons keep their dates.",
+              )}
+            </p>
+          )}
+          {commands
+            .filter((c) =>
+              ["session.cancel", "session.cancel_replace", "session.reschedule"].includes(c.type),
+            )
+            .map((command) => (
+              <p key={command.id} className="text-sm text-slate-600">
+                {tr("Reason")}: {command.reason}
+              </p>
+            ))}
+          {user?.role === "admin" && <CourseReviewFinance review={review} snapshot={snapshot} />}
+          {review.issues.length > 0 && (
+            <label className="block rounded-xl bg-amber-50 p-3 text-sm">
+              {review.issues.map((issue) => (
+                <p key={issue}>{tr(issue)}</p>
+              ))}
+              <span className="mt-3 flex gap-2">
+                <input
+                  type="checkbox"
+                  checked={acknowledged}
+                  onChange={(e) => setAcknowledged(e.target.checked)}
+                />
+                {tr("I have reviewed these warnings.")}
+              </span>
+            </label>
+          )}
+          {glass ? (
+            <GlassButton
+              type="button"
+              variant="filled"
+              destructive={isDestructiveCancel}
+              loading={busy}
+              disabled={busy || (review.issues.length > 0 && !acknowledged)}
+              onClick={() => void applyReview()}
+            >
+              {busy ? tr("Saving…") : tr("Confirm changes")}
+            </GlassButton>
+          ) : (
+            <Button
+              className={`h-11 rounded-full ${isDestructiveCancel ? "bg-red-700 hover:bg-red-800" : ""}`}
+              disabled={busy || (review.issues.length > 0 && !acknowledged)}
+              onClick={() => void applyReview()}
+            >
+              {busy ? tr("Saving…") : tr("Confirm changes")}
+            </Button>
+          )}
+        </div>
+      )}
+      {!review &&
+        !historical &&
+        !busy &&
+        (glass ? (
+          <GlassButton type="button" variant="filled" onClick={() => void prepare(commands)}>
+            {tr("Review again")}
+          </GlassButton>
+        ) : (
+          <Button onClick={() => void prepare(commands)}>{tr("Review again")}</Button>
+        ))}
+      {glass ? (
+        <GlassButton type="button" disabled={busy} onClick={close}>
+          {tr("Cancel")}
+        </GlassButton>
+      ) : (
+        <Button variant="outline" disabled={busy} onClick={close}>
+          {tr("Cancel")}
+        </Button>
+      )}
+    </>
+  );
+  const dialog = glass ? (
+    <GlassModal
+      open={commands.length > 0}
+      onOpenChange={(open) => {
+        if (!open && !busy) close();
+      }}
+      role="dialog"
+      size="lg"
+      dismissible={!busy}
+      className="aura-glass-overlay-modal aura-evaluation-modal"
+    >
+      <GlassModal.Header>
+        <GlassModal.Title>{tr("Review lesson changes")}</GlassModal.Title>
+        <GlassModal.Close aria-label={tr("Close")} data-side="far" disabled={busy} />
+      </GlassModal.Header>
+      <GlassModal.Body className="aura-overlay-body">{body}</GlassModal.Body>
+    </GlassModal>
+  ) : (
     <Dialog
       open={commands.length > 0}
       onOpenChange={(open) => {
@@ -82,160 +302,7 @@ export function useCourseActionReview(onSaved: () => void, snapshot?: CoursePort
         <DialogHeader>
           <DialogTitle>{tr("Review lesson changes")}</DialogTitle>
         </DialogHeader>
-        {busy && !review && (
-          <p className="text-sm text-slate-500">{tr("Preparing your review…")}</p>
-        )}
-        {error && (
-          <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
-            <PortalErrorMessage
-              error={error}
-              fallback="Could not complete this action. Try again."
-            />
-          </div>
-        )}
-        {historical && !review && (
-          <div className="space-y-3">
-            <p className="text-sm">
-              {tr(
-                "This lesson has already started. Saving a correction may change attendance and tuition charges, while closed financial periods stay locked.",
-              )}
-            </p>
-            <Button
-              disabled={busy}
-              onClick={() => {
-                const next = commands.map((c) => ({ ...c, data: { ...c.data, historical: true } }));
-                setCommands(next);
-                void prepare(next);
-              }}
-            >
-              {tr("Review historical correction")}
-            </Button>
-          </div>
-        )}
-        {review && (
-          <div className="space-y-4">
-            {commands.filter((c) => c.type === "session.attendance").length > 0 && (
-              <p className="text-sm">
-                {tr(
-                  "Updating attendance marks ({value0}). Excused lessons are not charged individually, though package and subscription rules still apply.",
-                  {
-                    value0: number(commands.filter((c) => c.type === "session.attendance").length),
-                  },
-                )}
-              </p>
-            )}
-            <ul className="space-y-1 text-sm">
-              {commands
-                .filter((c) => c.type === "session.attendance")
-                .map((c) => (
-                  <li key={c.id}>{c.reason}</li>
-                ))}
-            </ul>
-            <p className="text-xs text-slate-500">
-              {tr("Times shown in")} {Intl.DateTimeFormat().resolvedOptions().timeZone}.
-            </p>
-            {review.lessons.map((l) => (
-              <div key={l.id} className="rounded-xl bg-sky-50 p-3 text-sm">
-                <p>
-                  {new Date(l.after.startsAt).toLocaleString(intlLocale, {
-                    dateStyle: "medium",
-                    timeStyle: "short",
-                  })}{" "}
-                  · {l.after.minutes} {tr("min")}
-                </p>
-                {l.before && l.before.startsAt !== l.after.startsAt && (
-                  <p className="mt-1 text-slate-600">
-                    {tr("Previously:")}{" "}
-                    {new Date(l.before.startsAt).toLocaleString(intlLocale, {
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                    })}
-                  </p>
-                )}
-                {l.before?.status !== l.after.status && (
-                  <p className="mt-1">
-                    {tr(
-                      l.before?.status
-                        ? (sessionStatusLabels[l.before.status] ?? l.before.status)
-                        : "New lesson",
-                    )}{" "}
-                    → {tr(sessionStatusLabels[l.after.status] ?? l.after.status)}
-                  </p>
-                )}
-              </div>
-            ))}
-            {commands.some((c) =>
-              ["session.cancel", "session.cancel_replace"].includes(c.type),
-            ) && (
-              <p className="text-sm text-slate-500">
-                {tr(
-                  "The cancelled lesson stays in history. Its payment applies to the replacement lesson, and other lessons keep their dates.",
-                )}
-              </p>
-            )}
-            {commands.some((c) => c.type === "session.reschedule") && (
-              <p className="text-sm text-slate-600">
-                {tr(
-                  "Only this lesson moves. Its attendance and history are kept; other lessons keep their dates.",
-                )}
-              </p>
-            )}
-            {commands
-              .filter((c) =>
-                ["session.cancel", "session.cancel_replace", "session.reschedule"].includes(c.type),
-              )
-              .map((command) => (
-                <p key={command.id} className="text-sm text-slate-600">
-                  {tr("Reason")}: {command.reason}
-                </p>
-              ))}
-            {user?.role === "admin" && <CourseReviewFinance review={review} snapshot={snapshot} />}
-            {review.issues.length > 0 && (
-              <label className="block rounded-xl bg-amber-50 p-3 text-sm">
-                {review.issues.map((issue) => (
-                  <p key={issue}>{tr(issue)}</p>
-                ))}
-                <span className="mt-3 flex gap-2">
-                  <input
-                    type="checkbox"
-                    checked={acknowledged}
-                    onChange={(e) => setAcknowledged(e.target.checked)}
-                  />
-                  {tr("I have reviewed these warnings.")}
-                </span>
-              </label>
-            )}
-            <Button
-              className={`h-11 rounded-full ${commands.some((command) => command.type === "session.cancel") ? "bg-red-700 hover:bg-red-800" : ""}`}
-              disabled={busy || (review.issues.length > 0 && !acknowledged)}
-              onClick={async () => {
-                setBusy(true);
-                setError("");
-                try {
-                  await applyCourses(commands, review.token, acknowledged);
-                  pending.current?.resolve();
-                  pending.current = null;
-                  setCommands([]);
-                  setReview(null);
-                  onSaved();
-                } catch (e) {
-                  setError(e instanceof Error ? e.message : tr("Could not save changes"));
-                  setReview(null);
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              {busy ? tr("Saving…") : tr("Confirm changes")}
-            </Button>
-          </div>
-        )}
-        {!review && !historical && !busy && (
-          <Button onClick={() => void prepare(commands)}>{tr("Review again")}</Button>
-        )}
-        <Button variant="outline" disabled={busy} onClick={close}>
-          {tr("Cancel")}
-        </Button>
+        {body}
       </DialogContent>
     </Dialog>
   );

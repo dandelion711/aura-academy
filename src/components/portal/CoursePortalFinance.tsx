@@ -383,6 +383,7 @@ export function CourseEarnings({
   role?: "teacher" | "admin";
 }) {
   const { tr, intlLocale } = usePortalI18n();
+  const glass = useStudentGlass();
 
   const { location } = usePortalLocation();
   const [selected, setSelected] = useState(
@@ -402,27 +403,32 @@ export function CourseEarnings({
   const currencies = [...new Set(earnings.map((e) => e.currency))];
   return (
     <>
-      <div className="mb-7">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.19em] text-sky-700">
-          {role === "admin" ? tr("School") : tr("Your teaching")}
-        </p>
-        <h1 className="mt-2 font-serif text-3xl sm:text-4xl">{tr("Payments & earnings")}</h1>
+      <div
+        className={
+          glass
+            ? "student-page-heading"
+            : "mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"
+        }
+      >
+        <div className="portal-page-heading">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.19em] text-sky-700">
+            {role === "admin" ? tr("School") : tr("Your teaching")}
+          </p>
+          <h1 className="mt-2 font-serif text-3xl sm:text-4xl">{tr("Payments & earnings")}</h1>
+        </div>
+        <label className={glass ? "student-heading-class" : "block w-full max-w-sm text-sm"}>
+          <span>{tr("Cohort")}</span>
+          <GlassClassSelect
+            label={tr("Cohort")}
+            value={selected}
+            onValueChange={setSelected}
+            options={[
+              { value: "", label: tr("All cohorts") },
+              ...state.courses.map((c) => ({ value: c.id, label: c.name })),
+            ]}
+          />
+        </label>
       </div>
-      <label className="mb-5 block max-w-sm text-sm">
-        {tr("Cohort")}
-        <select
-          value={selected}
-          onChange={(e) => setSelected(e.target.value)}
-          className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3"
-        >
-          <option value="">{tr("All cohorts")}</option>
-          {state.courses.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      </label>
       <div className="mb-5 grid gap-5 md:grid-cols-2">
         {currencies.map((currency) => {
           const rows = earnings.filter((e) => e.currency === currency);

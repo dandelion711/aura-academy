@@ -8,13 +8,15 @@ import { paymentCommand, paymentDefaults, type PaymentInput } from "@/lib/course
 import { setupPrice } from "@/lib/course-platform/cohort-setup";
 import type { Review } from "@/lib/course-platform/api";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { GlassButton, GlassModal } from "@/components/ui/portal-glass";
 import { CurrencySelect } from "./CurrencySelect";
 import { SearchPicker } from "./cohort-admin/SearchPicker";
 import { PortalErrorMessage } from "./PortalErrorMessage";
+import { useStudentGlass } from "./StudentPortalShared";
 import { portalPrimaryAction, portalSecondaryAction } from "./action-styles";
 
 const input =
-  "mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600";
+  "mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white/80 px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600";
 
 export function RecordPaymentDialog({
   state,
@@ -38,6 +40,7 @@ export function RecordPaymentDialog({
   onSaved: () => Promise<void>;
 }) {
   const { tr, intlLocale } = usePortalI18n();
+  const glass = useStudentGlass();
   const fieldId = useId();
   const today = localTime(new Date().toISOString(), cohort.timezone).slice(0, 10);
   const [requestId] = useState(() => crypto.randomUUID());
@@ -121,6 +124,214 @@ export function RecordPaymentDialog({
   };
   const name =
     students.find((student) => student.id === values.studentId)?.name ?? values.studentId;
+  const body = (
+    <>
+      <p
+        className={
+          glass ? "aura-overlay-description font-medium" : "text-sm font-medium text-slate-800"
+        }
+      >
+        {cohort.name}
+      </p>
+      {error && (
+        <div
+          role="alert"
+          className={
+            glass ? "aura-evaluation-error" : "rounded-xl bg-red-50 p-3 text-sm text-red-800"
+          }
+        >
+          <PortalErrorMessage error={error} fallback="Could not record the payment. Try again." />
+        </div>
+      )}
+      <fieldset disabled={busy} className="space-y-4">
+        {confirmed ? (
+          <>
+            <p role="status">{tr("Payment recorded")}</p>
+            {glass ? (
+              <GlassButton type="button" variant="filled" onClick={() => void finish()}>
+                {tr("Refresh")}
+              </GlassButton>
+            ) : (
+              <button className={portalPrimaryAction} onClick={() => void finish()}>
+                {tr("Refresh")}
+              </button>
+            )}
+          </>
+        ) : review && command ? (
+          <div className="space-y-4">
+            <h3 className="font-semibold">{tr("Review payment")}</h3>
+            <p className="text-sm">
+              {name} · {setupPrice(command.data.amount, command.data.currency)} ·{" "}
+              {formatDisplayDate(values.date, intlLocale)}
+            </p>
+            <p className="text-sm text-slate-600">{command.data.reference}</p>
+            {review.issues.length > 0 && (
+              <label className="block rounded-xl bg-amber-50 p-3 text-sm">
+                <ul className="mb-3 list-disc pl-5">
+                  {review.issues.map((issue) => (
+                    <li key={issue}>{tr(issue)}</li>
+                  ))}
+                </ul>
+                <input
+                  type="checkbox"
+                  checked={acknowledged}
+                  onChange={(event) => setAcknowledged(event.target.checked)}
+                />{" "}
+                {tr("I have reviewed these warnings.")}
+              </label>
+            )}
+            <div className="flex flex-wrap gap-3">
+              {glass ? (
+                <GlassButton
+                  type="button"
+                  variant="filled"
+                  loading={busy}
+                  disabled={busy || (review.issues.length > 0 && !acknowledged)}
+                  onClick={() => void save()}
+                >
+                  {busy ? tr("Saving…") : tr("Record payment")}
+                </GlassButton>
+              ) : (
+                <button
+                  className={portalPrimaryAction}
+                  disabled={busy || (review.issues.length > 0 && !acknowledged)}
+                  onClick={() => void save()}
+                >
+                  {busy ? tr("Saving…") : tr("Record payment")}
+                </button>
+              )}
+              {!saveAttempted &&
+                (glass ? (
+                  <GlassButton type="button" onClick={() => setReview(null)}>
+                    {tr("Back")}
+                  </GlassButton>
+                ) : (
+                  <button className={portalSecondaryAction} onClick={() => setReview(null)}>
+                    {tr("Back")}
+                  </button>
+                ))}
+            </div>
+          </div>
+        ) : (
+          <form
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void prepare();
+            }}
+          >
+            <fieldset disabled={saveAttempted} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium">{tr("Student")}</label>
+                <SearchPicker
+                  label={tr("Student")}
+                  choices={visibleStudents}
+                  value={values.studentId}
+                  onChange={(value) => update("studentId", String(value))}
+                />
+              </div>
+              <ShowInactiveToggle
+                records="students"
+                checked={showInactiveStudents}
+                onChange={(checked) => {
+                  setShowInactiveStudents(checked);
+                  if (
+                    !checked &&
+                    isInactiveStudent(
+                      students.find((student) => student.id === values.studentId)?.status,
+                    )
+                  )
+                    update("studentId", "");
+                }}
+              />
+              <label className="block text-sm font-medium">
+                {tr("Amount")}
+                <input
+                  className={input}
+                  inputMode="decimal"
+                  required
+                  value={values.amount}
+                  onChange={(event) => update("amount", event.target.value)}
+                />
+              </label>
+              <div>
+                <label htmlFor={`${fieldId}-currency`} className="block text-sm font-medium">
+                  {tr("Currency")}
+                </label>
+                <CurrencySelect
+                  id={`${fieldId}-currency`}
+                  label="Currency"
+                  value={values.currency}
+                  onChange={(value) => update("currency", value)}
+                  className={input}
+                />
+              </div>
+              <label className="block text-sm font-medium">
+                {tr("Payment date")}
+                <input
+                  className={input}
+                  type="date"
+                  max={today}
+                  required
+                  value={values.date}
+                  onChange={(event) => update("date", event.target.value)}
+                />
+              </label>
+              <label className="block text-sm font-medium">
+                {tr("Payment reference or note")}
+                <input
+                  className={input}
+                  required
+                  value={values.reference}
+                  onChange={(event) => update("reference", event.target.value)}
+                />
+              </label>
+            </fieldset>
+            {glass ? (
+              <GlassButton type="submit" variant="filled" loading={busy} disabled={busy}>
+                {busy ? tr("Reviewing…") : tr("Review payment")}
+              </GlassButton>
+            ) : (
+              <button className={portalPrimaryAction} disabled={busy}>
+                {busy ? tr("Reviewing…") : tr("Review payment")}
+              </button>
+            )}
+          </form>
+        )}
+        {glass ? (
+          <GlassButton type="button" onClick={onClose}>
+            {tr(confirmed ? "Close" : "Cancel")}
+          </GlassButton>
+        ) : (
+          <button type="button" className={portalSecondaryAction} onClick={onClose}>
+            {tr(confirmed ? "Close" : "Cancel")}
+          </button>
+        )}
+      </fieldset>
+    </>
+  );
+
+  if (glass) {
+    return (
+      <GlassModal
+        open
+        onOpenChange={(open) => {
+          if (!open && !busy) onClose();
+        }}
+        role="dialog"
+        size="lg"
+        dismissible={!busy}
+        className="aura-glass-overlay-modal aura-evaluation-modal"
+      >
+        <GlassModal.Header>
+          <GlassModal.Title>{tr("Record payment")}</GlassModal.Title>
+          <GlassModal.Close aria-label={tr("Close")} data-side="far" disabled={busy} />
+        </GlassModal.Header>
+        <GlassModal.Body className="aura-overlay-body">{body}</GlassModal.Body>
+      </GlassModal>
+    );
+  }
+
   return (
     <Dialog
       open
@@ -135,142 +346,7 @@ export function RecordPaymentDialog({
         <DialogHeader>
           <DialogTitle>{tr("Record payment")}</DialogTitle>
         </DialogHeader>
-        <p className="text-sm font-medium text-slate-800">{cohort.name}</p>
-        {error && (
-          <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">
-            <PortalErrorMessage error={error} fallback="Could not record the payment. Try again." />
-          </div>
-        )}
-        <fieldset disabled={busy} className="space-y-4">
-          {confirmed ? (
-            <>
-              <p role="status">{tr("Payment recorded")}</p>
-              <button className={portalPrimaryAction} onClick={() => void finish()}>
-                {tr("Refresh")}
-              </button>
-            </>
-          ) : review && command ? (
-            <div className="space-y-4">
-              <h3 className="font-semibold">{tr("Review payment")}</h3>
-              <p className="text-sm">
-                {name} · {setupPrice(command.data.amount, command.data.currency)} ·{" "}
-                {formatDisplayDate(values.date, intlLocale)}
-              </p>
-              <p className="text-sm text-slate-600">{command.data.reference}</p>
-              {review.issues.length > 0 && (
-                <label className="block rounded-xl bg-amber-50 p-3 text-sm">
-                  <ul className="mb-3 list-disc pl-5">
-                    {review.issues.map((issue) => (
-                      <li key={issue}>{tr(issue)}</li>
-                    ))}
-                  </ul>
-                  <input
-                    type="checkbox"
-                    checked={acknowledged}
-                    onChange={(event) => setAcknowledged(event.target.checked)}
-                  />{" "}
-                  {tr("I have reviewed these warnings.")}
-                </label>
-              )}
-              <div className="flex flex-wrap gap-3">
-                <button
-                  className={portalPrimaryAction}
-                  disabled={busy || (review.issues.length > 0 && !acknowledged)}
-                  onClick={() => void save()}
-                >
-                  {busy ? tr("Saving…") : tr("Record payment")}
-                </button>
-                {!saveAttempted && (
-                  <button className={portalSecondaryAction} onClick={() => setReview(null)}>
-                    {tr("Back")}
-                  </button>
-                )}
-              </div>
-            </div>
-          ) : (
-            <form
-              className="space-y-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void prepare();
-              }}
-            >
-              <fieldset disabled={saveAttempted} className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium">{tr("Student")}</label>
-                  <SearchPicker
-                    label={tr("Student")}
-                    choices={visibleStudents}
-                    value={values.studentId}
-                    onChange={(value) => update("studentId", String(value))}
-                  />
-                </div>
-                <ShowInactiveToggle
-                  records="students"
-                  checked={showInactiveStudents}
-                  onChange={(checked) => {
-                    setShowInactiveStudents(checked);
-                    if (
-                      !checked &&
-                      isInactiveStudent(
-                        students.find((student) => student.id === values.studentId)?.status,
-                      )
-                    )
-                      update("studentId", "");
-                  }}
-                />
-                <label className="block text-sm font-medium">
-                  {tr("Amount")}
-                  <input
-                    className={input}
-                    inputMode="decimal"
-                    required
-                    value={values.amount}
-                    onChange={(event) => update("amount", event.target.value)}
-                  />
-                </label>
-                <div>
-                  <label htmlFor={`${fieldId}-currency`} className="block text-sm font-medium">
-                    {tr("Currency")}
-                  </label>
-                  <CurrencySelect
-                    id={`${fieldId}-currency`}
-                    label="Currency"
-                    value={values.currency}
-                    onChange={(value) => update("currency", value)}
-                    className={input}
-                  />
-                </div>
-                <label className="block text-sm font-medium">
-                  {tr("Payment date")}
-                  <input
-                    className={input}
-                    type="date"
-                    max={today}
-                    required
-                    value={values.date}
-                    onChange={(event) => update("date", event.target.value)}
-                  />
-                </label>
-                <label className="block text-sm font-medium">
-                  {tr("Payment reference or note")}
-                  <input
-                    className={input}
-                    required
-                    value={values.reference}
-                    onChange={(event) => update("reference", event.target.value)}
-                  />
-                </label>
-              </fieldset>
-              <button className={portalPrimaryAction} disabled={busy}>
-                {busy ? tr("Reviewing…") : tr("Review payment")}
-              </button>
-            </form>
-          )}
-          <button className={portalSecondaryAction} onClick={onClose}>
-            {tr(confirmed ? "Close" : "Cancel")}
-          </button>
-        </fieldset>
+        {body}
       </DialogContent>
     </Dialog>
   );

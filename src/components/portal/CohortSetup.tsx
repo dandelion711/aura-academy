@@ -46,6 +46,8 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { GlassButton, GlassModal } from "@/components/ui/portal-glass";
+import { useStudentGlass } from "./StudentPortalShared";
 import { StudentPasswordField } from "./StudentPasswordField";
 import {
   generateStudentPassword,
@@ -86,7 +88,7 @@ import {
 } from "@/components/ui/alert-dialog";
 
 const input =
-  "cohort-setup-input mt-2 box-border min-h-11 w-full min-w-0 max-w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600";
+  "cohort-setup-input mt-2 box-border min-h-11 w-full min-w-0 max-w-full rounded-xl border border-slate-300 bg-white/80 px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600";
 const primary = portalPrimaryAction;
 const secondary = portalSecondaryAction;
 const panel = "rounded-2xl border border-slate-200 bg-white p-5 sm:p-6";
@@ -180,6 +182,8 @@ function CohortSetupForm({
   }) => Promise<{ id: string }>;
 }) {
   const { tr, count, intlLocale, recurrenceLabel, number } = usePortalI18n();
+  const glass = useStudentGlass();
+  const panelClass = glass ? "portal-card rounded-[22px] p-5 sm:p-6" : panel;
   const date = (value: string) => formatDisplayDate(value, intlLocale);
   const [draft, setDraft] = useState(() => {
     if (initial) return initial.payload.draft;
@@ -370,18 +374,35 @@ function CohortSetupForm({
   return (
     <div className="space-y-6 pb-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <button className={secondary} disabled={busy} onClick={() => setDiscardOpen(true)}>
-          <ArrowLeft size={16} />
-          {tr("Back to cohorts")}
-        </button>
-        <span className="text-sm text-slate-600">
+        {glass ? (
+          <GlassButton
+            type="button"
+            icon={<ArrowLeft size={16} />}
+            disabled={busy}
+            onClick={() => setDiscardOpen(true)}
+          >
+            {tr("Back to cohorts")}
+          </GlassButton>
+        ) : (
+          <button className={secondary} disabled={busy} onClick={() => setDiscardOpen(true)}>
+            <ArrowLeft size={16} />
+            {tr("Back to cohorts")}
+          </button>
+        )}
+        <span
+          className={
+            glass
+              ? "rounded-full bg-white/80 px-3 py-1 text-xs font-medium text-slate-700 backdrop-blur-sm"
+              : "text-sm text-slate-600"
+          }
+        >
           {tr("New cohort · Step {value0} of {value1}", {
             value0: stepPosition + 1,
             value1: visibleSteps.length,
           })}
         </span>
       </div>
-      <div>
+      <div className="portal-page-heading">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-sky-700">
           {tr("Cohort setup")}
         </p>
@@ -396,7 +417,13 @@ function CohortSetupForm({
           </p>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
+      <div
+        className={
+          glass
+            ? "portal-card flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3 text-sm"
+            : "flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
+        }
+      >
         <p
           role="status"
           className={persistence.status === "error" ? "text-red-700" : "text-slate-600"}
@@ -415,12 +442,22 @@ function CohortSetupForm({
         </p>
         {persistence.status === "error" && (
           <>
-            <button
-              className={secondary}
-              onClick={() => void persistence.persist().catch(() => {})}
-            >
-              {tr("Retry saving")}
-            </button>
+            {glass ? (
+              <GlassButton
+                type="button"
+                size="sm"
+                onClick={() => void persistence.persist().catch(() => {})}
+              >
+                {tr("Retry saving")}
+              </GlassButton>
+            ) : (
+              <button
+                className={secondary}
+                onClick={() => void persistence.persist().catch(() => {})}
+              >
+                {tr("Retry saving")}
+              </button>
+            )}
             <div className="w-full text-xs text-red-700">
               <PortalErrorMessage
                 error={persistence.saveError}
@@ -431,7 +468,13 @@ function CohortSetupForm({
         )}
       </div>
       {initial && (
-        <p className="text-sm text-slate-600">
+        <p
+          className={
+            glass
+              ? "portal-card rounded-2xl px-4 py-3 text-sm text-slate-700"
+              : "text-sm text-slate-600"
+          }
+        >
           {tr(
             "Recovered your saved setup. Review it before creating the cohort. Student passwords and sign-in links must be shared again if needed.",
           )}
@@ -444,7 +487,7 @@ function CohortSetupForm({
             disabled={busy || index > step}
             onClick={() => edit(index)}
             aria-current={index === step ? "step" : undefined}
-            className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border px-1 py-3 text-xs font-semibold focus-visible:ring-2 focus-visible:ring-sky-600 sm:flex-row sm:gap-2 sm:text-sm ${index === step ? "border-sky-200 bg-sky-50 text-sky-900" : "border-slate-200 bg-white text-slate-600 disabled:opacity-60"}`}
+            className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border px-1 py-3 text-xs font-semibold focus-visible:ring-2 focus-visible:ring-sky-600 sm:flex-row sm:gap-2 sm:text-sm ${index === step ? "border-sky-200 bg-sky-50 text-sky-900 shadow-sm" : glass ? "portal-card text-slate-600 disabled:opacity-60" : "border-slate-200 bg-white text-slate-600 disabled:opacity-60"}`}
           >
             {index < step ? (
               <Check size={17} aria-hidden="true" />
@@ -455,7 +498,14 @@ function CohortSetupForm({
           </button>
         ))}
       </nav>
-      <p className="text-sm text-slate-600 xl:hidden" aria-label={tr("Setup summary")}>
+      <p
+        className={
+          glass
+            ? "portal-card rounded-xl px-3 py-2 text-sm text-slate-700 xl:hidden"
+            : "text-sm text-slate-600 xl:hidden"
+        }
+        aria-label={tr("Setup summary")}
+      >
         {tr("Timetables: {count} · Students: {students} · Teachers: {teachers}", {
           count: number(draft.timetables.length),
           students: number(draft.students.length),
@@ -464,7 +514,7 @@ function CohortSetupForm({
       </p>
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_280px]">
         <div className="min-w-0 space-y-5">
-          <div>
+          <div className={glass ? "portal-card rounded-2xl px-4 py-3" : undefined}>
             <h2
               ref={heading}
               tabIndex={-1}
@@ -488,7 +538,7 @@ function CohortSetupForm({
           )}
           <fieldset disabled={busy} className="min-w-0 space-y-5">
             {step === 0 && (
-              <div className={`${panel} grid gap-5 sm:grid-cols-2`}>
+              <div className={`${panelClass} grid gap-5 sm:grid-cols-2`}>
                 <div className="sm:col-span-2">
                   <Field label="Cohort name">
                     <input
@@ -677,7 +727,7 @@ function CohortSetupForm({
                   return (
                     <section
                       key={timetable.id}
-                      className={`${panel} space-y-5`}
+                      className={`${panelClass} space-y-5`}
                       aria-label={tr("Timetable {value0}", { value0: index + 1 })}
                     >
                       <div className="flex items-center justify-between gap-3">
@@ -854,7 +904,7 @@ function CohortSetupForm({
                   );
                 })}
                 {!draft.timetables.length && (
-                  <p className={`${panel} text-sm text-slate-600`}>
+                  <p className={`${panelClass} text-sm text-slate-600`}>
                     {tr(
                       "Add a timetable, or continue and save the cohort as a draft to finish later.",
                     )}
@@ -891,7 +941,7 @@ function CohortSetupForm({
                     />
                   </div>
                 )}
-                <div className={`${panel} space-y-4`}>
+                <div className={`${panelClass} space-y-4`}>
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <h3 className="font-semibold">{tr("Add students")}</h3>
                     <button
@@ -1073,7 +1123,7 @@ function CohortSetupForm({
                     )}
                   </div>
                 </div>
-                <section className={`${panel} space-y-4`}>
+                <section className={`${panelClass} space-y-4`}>
                   <h3 className="font-semibold">
                     {tr("Selected students ({value0})", { value0: draft.students.length })}
                   </h3>
@@ -1136,7 +1186,7 @@ function CohortSetupForm({
             )}
             {step === 3 && (
               <>
-                <section className={`${panel} space-y-5`}>
+                <section className={`${panelClass} space-y-5`}>
                   <h3 className="font-semibold">{tr("Shared tuition")}</h3>
                   <p className="text-sm text-slate-600">
                     {tr(
@@ -1212,7 +1262,7 @@ function CohortSetupForm({
                     </p>
                   )}
                 </section>
-                <section className={`${panel} space-y-5`}>
+                <section className={`${panelClass} space-y-5`}>
                   <h3 className="font-semibold">{tr("Student prices & payments")}</h3>
                   <p className="text-sm leading-6 text-slate-600">
                     {tr(
@@ -1318,7 +1368,7 @@ function CohortSetupForm({
                   ))}
                 </section>
                 {!teacherId && teacherIds.length > 0 && (
-                  <section className={`${panel} space-y-5`}>
+                  <section className={`${panelClass} space-y-5`}>
                     <h3 className="font-semibold">{tr("Teacher compensation")}</h3>
                     <p className="text-sm text-slate-600">
                       {tr(
@@ -1382,7 +1432,7 @@ function CohortSetupForm({
             )}
             {step === 4 && (
               <>
-                <section className={`${panel} space-y-4`}>
+                <section className={`${panelClass} space-y-4`}>
                   <div className="flex items-center justify-between gap-3">
                     <h3 className="text-lg font-semibold">{draft.name}</h3>
                     <button className={secondary} onClick={() => edit(0)}>
@@ -1456,7 +1506,7 @@ function CohortSetupForm({
                     }
                   </div>
                 </section>
-                <section className={`${panel} space-y-4`}>
+                <section className={`${panelClass} space-y-4`}>
                   <h3 className="font-semibold">{tr("Ready to create")}</h3>
                   <p className="text-sm text-slate-600">
                     {teacherId ? (
@@ -1514,7 +1564,7 @@ function CohortSetupForm({
                   </p>
                 )}
                 {review && (
-                  <section className={`${panel} space-y-5`}>
+                  <section className={`${panelClass} space-y-5`}>
                     <h3 className="font-semibold">{tr("Lesson & payment preview")}</h3>
                     <p className="text-sm text-slate-600">
                       {tr("Lessons in the current forecast: {count}.", {
@@ -1626,7 +1676,7 @@ function CohortSetupForm({
           </fieldset>
         </div>
         <aside
-          className={`${panel} hidden space-y-5 xl:sticky xl:top-6 xl:block`}
+          className={`${panelClass} hidden space-y-5 xl:sticky xl:top-6 xl:block`}
           aria-label={tr("Setup summary")}
         >
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-600">
@@ -1661,7 +1711,13 @@ function CohortSetupForm({
           </p>
         </aside>
       </div>
-      <div className="sticky bottom-0 z-10 flex flex-wrap justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div
+        className={
+          glass
+            ? "portal-card sticky bottom-0 z-10 flex flex-wrap justify-between gap-3 rounded-2xl p-4"
+            : "sticky bottom-0 z-10 flex flex-wrap justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+        }
+      >
         <button
           className={secondary}
           disabled={busy || step === 0}
@@ -1715,70 +1771,149 @@ function CohortSetupForm({
           </button>
         )}
       </div>
-      <Dialog
-        open={sharingOpen}
-        onOpenChange={(open) => {
-          setSharingOpen(open);
-          if (!open) setSharingConfirmed(false);
-        }}
-      >
-        <DialogContent closeLabel={tr("Close")} className="max-h-[85dvh] max-w-2xl overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{tr("Have you shared the students’ login details?")}</DialogTitle>
-            <DialogDescription>
+      {glass ? (
+        <GlassModal
+          open={sharingOpen}
+          onOpenChange={(open) => {
+            setSharingOpen(open);
+            if (!open) setSharingConfirmed(false);
+          }}
+          role="dialog"
+          size="lg"
+          className="aura-glass-overlay-modal aura-evaluation-modal"
+        >
+          <GlassModal.Header>
+            <GlassModal.Title>
+              {tr("Have you shared the students’ login details?")}
+            </GlassModal.Title>
+            <GlassModal.Close aria-label={tr("Close")} data-side="far" />
+          </GlassModal.Header>
+          <GlassModal.Body className="aura-overlay-body">
+            <p className="aura-overlay-description">
               {tr(
                 "Copy and send each new student their login details now — passwords are only shown during this session.",
               )}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="min-w-0 space-y-4">
-            {[...draft.students]
-              .sort((a, b) => Number(!!credentials[b.id]) - Number(!!credentials[a.id]))
-              .map((student) => (
-                <StudentLoginDetails
-                  key={student.id}
-                  student={student}
-                  credentials={credentials[student.id]}
-                  sharedLink={loginLinks[student.id] ?? null}
-                  onLinkChange={rememberLoginLink}
-                />
-              ))}
-          </div>
-          <div className="sticky -bottom-6 -mx-6 space-y-3 border-t border-slate-200 bg-white px-6 py-4">
-            <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm font-medium text-slate-800">
-              <input
-                type="checkbox"
-                className="mt-1 h-4 w-4 shrink-0"
-                checked={sharingConfirmed}
-                onChange={(event) => setSharingConfirmed(event.target.checked)}
-              />
-              {tr("I have shared the login details with all students who need them.")}
-            </label>
-            <div className="flex flex-wrap justify-end gap-3">
-              <button
-                type="button"
-                className={secondary}
-                onClick={() => {
-                  setSharingOpen(false);
-                  setSharingConfirmed(false);
-                }}
-              >
-                {tr("Back to review")}
-              </button>
-              <button
-                type="button"
-                className={primary}
-                disabled={busy || !sharingConfirmed}
-                onClick={() => void save()}
-              >
-                {tr(
-                  draft.status === "active" ? "Confirm & create cohort" : "Confirm & create draft",
-                )}
-              </button>
+            </p>
+            <div className="min-w-0 space-y-4">
+              {[...draft.students]
+                .sort((a, b) => Number(!!credentials[b.id]) - Number(!!credentials[a.id]))
+                .map((student) => (
+                  <StudentLoginDetails
+                    key={student.id}
+                    student={student}
+                    credentials={credentials[student.id]}
+                    sharedLink={loginLinks[student.id] ?? null}
+                    onLinkChange={rememberLoginLink}
+                  />
+                ))}
             </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+            <div className="space-y-3 border-t border-slate-200 pt-4">
+              <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm font-medium text-slate-800">
+                <input
+                  type="checkbox"
+                  className="mt-1 h-4 w-4 shrink-0"
+                  checked={sharingConfirmed}
+                  onChange={(event) => setSharingConfirmed(event.target.checked)}
+                />
+                {tr("I have shared the login details with all students who need them.")}
+              </label>
+              <div className="flex flex-wrap justify-end gap-3">
+                <GlassButton
+                  type="button"
+                  onClick={() => {
+                    setSharingOpen(false);
+                    setSharingConfirmed(false);
+                  }}
+                >
+                  {tr("Back to review")}
+                </GlassButton>
+                <GlassButton
+                  type="button"
+                  variant="filled"
+                  disabled={busy || !sharingConfirmed}
+                  onClick={() => void save()}
+                >
+                  {tr(
+                    draft.status === "active"
+                      ? "Confirm & create cohort"
+                      : "Confirm & create draft",
+                  )}
+                </GlassButton>
+              </div>
+            </div>
+          </GlassModal.Body>
+        </GlassModal>
+      ) : (
+        <Dialog
+          open={sharingOpen}
+          onOpenChange={(open) => {
+            setSharingOpen(open);
+            if (!open) setSharingConfirmed(false);
+          }}
+        >
+          <DialogContent
+            closeLabel={tr("Close")}
+            className="max-h-[85dvh] max-w-2xl overflow-y-auto"
+          >
+            <DialogHeader>
+              <DialogTitle>{tr("Have you shared the students’ login details?")}</DialogTitle>
+              <DialogDescription>
+                {tr(
+                  "Copy and send each new student their login details now — passwords are only shown during this session.",
+                )}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="min-w-0 space-y-4">
+              {[...draft.students]
+                .sort((a, b) => Number(!!credentials[b.id]) - Number(!!credentials[a.id]))
+                .map((student) => (
+                  <StudentLoginDetails
+                    key={student.id}
+                    student={student}
+                    credentials={credentials[student.id]}
+                    sharedLink={loginLinks[student.id] ?? null}
+                    onLinkChange={rememberLoginLink}
+                  />
+                ))}
+            </div>
+            <div className="sticky -bottom-6 -mx-6 space-y-3 border-t border-slate-200 bg-white px-6 py-4">
+              <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm font-medium text-slate-800">
+                <input
+                  type="checkbox"
+                  className="mt-1 h-4 w-4 shrink-0"
+                  checked={sharingConfirmed}
+                  onChange={(event) => setSharingConfirmed(event.target.checked)}
+                />
+                {tr("I have shared the login details with all students who need them.")}
+              </label>
+              <div className="flex flex-wrap justify-end gap-3">
+                <button
+                  type="button"
+                  className={secondary}
+                  onClick={() => {
+                    setSharingOpen(false);
+                    setSharingConfirmed(false);
+                  }}
+                >
+                  {tr("Back to review")}
+                </button>
+                <button
+                  type="button"
+                  className={primary}
+                  disabled={busy || !sharingConfirmed}
+                  onClick={() => void save()}
+                >
+                  {tr(
+                    draft.status === "active"
+                      ? "Confirm & create cohort"
+                      : "Confirm & create draft",
+                  )}
+                </button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
       <AlertDialog open={discardOpen} onOpenChange={setDiscardOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -1831,6 +1966,8 @@ export function CohortSetup(props: CohortSetupProps) {
 }
 function CohortSetupRecovery({ ownerId, ...props }: CohortSetupProps & { ownerId?: string }) {
   const { tr, intlLocale } = usePortalI18n();
+  const glass = useStudentGlass();
+  const panelClass = glass ? "portal-card rounded-[22px] p-5 sm:p-6" : panel;
   const [saved, setSaved] = useState<SavedSetupDraft[] | null>(ownerId ? null : []);
   const [chosen, setChosen] = useState<SavedSetupDraft | "new" | null>(null);
   const [discardTarget, setDiscardTarget] = useState<SavedSetupDraft | null>(null);
@@ -1865,42 +2002,88 @@ function CohortSetupRecovery({ ownerId, ...props }: CohortSetupProps & { ownerId
     );
   return (
     <div className="space-y-5">
-      <button className={secondary} onClick={props.onClose}>
-        {tr("Back to cohorts")}
-      </button>
-      <h1 className="text-2xl font-semibold">{tr("Saved cohort setups")}</h1>
+      {glass ? (
+        <GlassButton type="button" onClick={props.onClose}>
+          {tr("Back to cohorts")}
+        </GlassButton>
+      ) : (
+        <button className={secondary} onClick={props.onClose}>
+          {tr("Back to cohorts")}
+        </button>
+      )}
+      <div className="portal-page-heading">
+        <h1 className="text-2xl font-semibold">{tr("Saved cohort setups")}</h1>
+      </div>
       {error ? (
         <div role="alert" className="space-y-3 text-sm text-red-700">
           <div>
             <PortalErrorMessage error={error} fallback="Could not load saved setups. Try again." />
           </div>
-          <button className={secondary} onClick={() => setAttempt((value) => value + 1)}>
-            {tr("Try again")}
-          </button>
+          {glass ? (
+            <GlassButton type="button" onClick={() => setAttempt((value) => value + 1)}>
+              {tr("Try again")}
+            </GlassButton>
+          ) : (
+            <button className={secondary} onClick={() => setAttempt((value) => value + 1)}>
+              {tr("Try again")}
+            </button>
+          )}
         </div>
       ) : saved === null ? (
         <p role="status">{tr("Loading saved setups…")}</p>
       ) : (
         <>
           {saved.map((row) => (
-            <div key={row.id} className={`${panel} space-y-3`}>
+            <div key={row.id} className={`${panelClass} space-y-3`}>
               <h2 className="font-semibold">{row.payload.draft.name || tr("Untitled cohort")}</h2>
               <p className="text-sm text-slate-600">
                 {tr(steps[row.step].title)} · {new Date(row.updated_at).toLocaleString(intlLocale)}
               </p>
               <div className="flex flex-wrap gap-3">
-                <button className={primary} disabled={busy} onClick={() => setChosen(row)}>
-                  {tr("Resume setup")}
-                </button>
-                <button className={secondary} disabled={busy} onClick={() => setDiscardTarget(row)}>
-                  {tr("Discard saved setup")}
-                </button>
+                {glass ? (
+                  <>
+                    <GlassButton
+                      type="button"
+                      variant="filled"
+                      disabled={busy}
+                      onClick={() => setChosen(row)}
+                    >
+                      {tr("Resume setup")}
+                    </GlassButton>
+                    <GlassButton
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setDiscardTarget(row)}
+                    >
+                      {tr("Discard saved setup")}
+                    </GlassButton>
+                  </>
+                ) : (
+                  <>
+                    <button className={primary} disabled={busy} onClick={() => setChosen(row)}>
+                      {tr("Resume setup")}
+                    </button>
+                    <button
+                      className={secondary}
+                      disabled={busy}
+                      onClick={() => setDiscardTarget(row)}
+                    >
+                      {tr("Discard saved setup")}
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           ))}
-          <button className={secondary} disabled={busy} onClick={() => setChosen("new")}>
-            {tr("Start a new cohort")}
-          </button>
+          {glass ? (
+            <GlassButton type="button" disabled={busy} onClick={() => setChosen("new")}>
+              {tr("Start a new cohort")}
+            </GlassButton>
+          ) : (
+            <button className={secondary} disabled={busy} onClick={() => setChosen("new")}>
+              {tr("Start a new cohort")}
+            </button>
+          )}
           <AlertDialog
             open={Boolean(discardTarget)}
             onOpenChange={(open) => {

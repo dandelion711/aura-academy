@@ -11,6 +11,8 @@ import {
 import { action, control } from "./styles";
 import { SearchPicker } from "./SearchPicker";
 import { matchesSearch, pageWindow } from "@/lib/course-platform/admin-directory";
+import { GlassButton, GlassSearchField } from "@/components/ui/portal-glass";
+import { useStudentGlass } from "../StudentPortalShared";
 
 export type Column<T> = {
   id: string;
@@ -62,6 +64,7 @@ export function DataTable<T>({
   initialFilters?: Record<string, string>;
   mobileCards?: boolean;
 }) {
+  const glass = useStudentGlass();
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
   const [selected, setSelected] = useState<Record<string, string>>(initialFilters);
@@ -101,7 +104,11 @@ export function DataTable<T>({
   return (
     <section
       aria-label={title}
-      className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white"
+      className={
+        glass
+          ? "portal-card min-w-0 overflow-hidden rounded-[22px]"
+          : "min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white"
+      }
     >
       <div className="flex flex-wrap items-start justify-between gap-3 px-4 pt-5 sm:px-5">
         <div>
@@ -118,23 +125,41 @@ export function DataTable<T>({
       <div className="flex flex-wrap items-end gap-3 px-4 py-4 sm:px-5">
         <label className="min-w-0 flex-[1_1_16rem] text-xs font-medium text-slate-600">
           {searchLabel}
-          <span className="relative mt-1 block">
-            <Search
-              aria-hidden="true"
-              size={16}
-              className="pointer-events-none absolute left-3 top-3.5 text-slate-500"
-            />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setPage(1);
-              }}
-              className={`${control} w-full pl-9`}
-              placeholder={searchLabel}
-            />
-          </span>
+          {glass ? (
+            <div className="mt-1">
+              <GlassSearchField
+                size="md"
+                value={query}
+                onValueChange={(next) => {
+                  setQuery(next);
+                  setPage(1);
+                }}
+                placeholder={searchLabel}
+                aria-label={searchLabel}
+                enterKeyHint="search"
+                clearable
+                className="w-full"
+              />
+            </div>
+          ) : (
+            <span className="relative mt-1 block">
+              <Search
+                aria-hidden="true"
+                size={16}
+                className="pointer-events-none absolute left-3 top-3.5 text-slate-500"
+              />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setPage(1);
+                }}
+                className={`${control} w-full pl-9`}
+                placeholder={searchLabel}
+              />
+            </span>
+          )}
         </label>
         {filters.map((filter) => (
           <div
@@ -174,19 +199,32 @@ export function DataTable<T>({
             )}
           </div>
         ))}
-        {hasFilters && (
-          <button
-            type="button"
-            className={action}
-            onClick={() => {
-              setQuery("");
-              setSelected({});
-              setPage(1);
-            }}
-          >
-            <X size={14} /> Clear filters
-          </button>
-        )}
+        {hasFilters &&
+          (glass ? (
+            <GlassButton
+              type="button"
+              icon={<X size={14} />}
+              onClick={() => {
+                setQuery("");
+                setSelected({});
+                setPage(1);
+              }}
+            >
+              Clear filters
+            </GlassButton>
+          ) : (
+            <button
+              type="button"
+              className={action}
+              onClick={() => {
+                setQuery("");
+                setSelected({});
+                setPage(1);
+              }}
+            >
+              <X size={14} /> Clear filters
+            </button>
+          ))}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 border-y border-slate-200 bg-slate-50 px-4 py-2 text-xs text-slate-600 sm:px-5">
         <p role="status" aria-live="polite">
@@ -197,7 +235,7 @@ export function DataTable<T>({
           Rows per page{" "}
           <select
             aria-label={`${title} rows per page`}
-            className="min-h-8 rounded border border-slate-300 bg-white px-2"
+            className="min-h-8 rounded border border-slate-300 bg-white/80 px-2"
             value={size}
             onChange={(e) => {
               setSize(Number(e.target.value));
@@ -291,7 +329,7 @@ export function DataTable<T>({
                         type="button"
                         aria-label={rowLabel?.(row)}
                         onClick={() => onRowOpen(row)}
-                        className="min-h-11 text-left font-semibold text-[#173c5a] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
+                        className="min-h-11 text-left font-semibold text-sky-800 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
                       >
                         {column.render(row)}
                       </button>
@@ -327,15 +365,26 @@ export function DataTable<T>({
             : "0 results"}
         </p>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            aria-label={`${title} previous page`}
-            className={action}
-            disabled={window.page === 1}
-            onClick={() => setPage(window.page - 1)}
-          >
-            <ChevronLeft size={16} />
-          </button>
+          {glass ? (
+            <GlassButton
+              type="button"
+              aria-label={`${title} previous page`}
+              className="aura-glass-icon"
+              disabled={window.page === 1}
+              onClick={() => setPage(window.page - 1)}
+              icon={<ChevronLeft size={16} />}
+            />
+          ) : (
+            <button
+              type="button"
+              aria-label={`${title} previous page`}
+              className={action}
+              disabled={window.page === 1}
+              onClick={() => setPage(window.page - 1)}
+            >
+              <ChevronLeft size={16} />
+            </button>
+          )}
           <label className="flex items-center gap-2 text-xs text-slate-600">
             Page{" "}
             <select
@@ -352,15 +401,26 @@ export function DataTable<T>({
             </select>
             <span>of {window.pages}</span>
           </label>
-          <button
-            type="button"
-            aria-label={`${title} next page`}
-            className={action}
-            disabled={window.page === window.pages}
-            onClick={() => setPage(window.page + 1)}
-          >
-            <ChevronRight size={16} />
-          </button>
+          {glass ? (
+            <GlassButton
+              type="button"
+              aria-label={`${title} next page`}
+              className="aura-glass-icon"
+              disabled={window.page === window.pages}
+              onClick={() => setPage(window.page + 1)}
+              icon={<ChevronRight size={16} />}
+            />
+          ) : (
+            <button
+              type="button"
+              aria-label={`${title} next page`}
+              className={action}
+              disabled={window.page === window.pages}
+              onClick={() => setPage(window.page + 1)}
+            >
+              <ChevronRight size={16} />
+            </button>
+          )}
         </div>
       </nav>
     </section>

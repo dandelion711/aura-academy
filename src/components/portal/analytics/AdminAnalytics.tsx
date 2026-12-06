@@ -439,7 +439,7 @@ export default function AdminAnalytics({
   return (
     <div className="analytics-workspace" data-analytics>
       <header className="analytics-header">
-        <div>
+        <div className="portal-page-heading">
           <div className="analytics-eyebrow">
             <span className="analytics-symbol">
               <Wallet size={15} />
