@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { GlassButton } from "@/components/ui/portal-glass";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import type { CoursePortalSnapshot } from "@/lib/course-platform/api";
 import type { Command } from "@/lib/course-platform/domain";
 import type { ClassRecord, LessonAttendanceRecord, TeacherRecord } from "@/lib/portal-data";
 import { CourseLessonCancellation } from "./CourseLessonCancellation";
 import { LessonCancellation } from "./LessonCancellation";
+import { useStudentGlass } from "./StudentPortalShared";
 
 export function AttendanceLessonCancellation({
   record,
@@ -27,6 +29,7 @@ export function AttendanceLessonCancellation({
   onSaved: () => void;
 }) {
   const { tr } = usePortalI18n();
+  const glass = useStudentGlass();
   const [open, setOpen] = useState(false);
   const lesson = snapshot?.state.sessions.find(
     (item) => snapshot.identities[item.id] === record.lessonId,
@@ -35,11 +38,22 @@ export function AttendanceLessonCancellation({
   if (cohort.engineId && (!snapshot || !lesson)) return null;
   return (
     <div className="mb-4 space-y-4">
-      {!open && (
-        <Button type="button" variant="outline" disabled={disabled} onClick={() => setOpen(true)}>
-          {tr("Change lesson")}
-        </Button>
-      )}
+      {!open &&
+        (glass ? (
+          <GlassButton
+            type="button"
+            size="md"
+            className="min-h-11"
+            disabled={disabled}
+            onClick={() => setOpen(true)}
+          >
+            {tr("Change lesson")}
+          </GlassButton>
+        ) : (
+          <Button type="button" variant="outline" disabled={disabled} onClick={() => setOpen(true)}>
+            {tr("Change lesson")}
+          </Button>
+        ))}
       {open &&
         (snapshot && lesson ? (
           <CourseLessonCancellation

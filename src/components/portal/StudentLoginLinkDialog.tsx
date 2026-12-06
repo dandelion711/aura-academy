@@ -9,6 +9,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { GlassButton, GlassInput, GlassModal } from "@/components/ui/portal-glass";
 import { useAuth } from "@/context/AuthProvider";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import {
@@ -20,6 +21,7 @@ import {
 } from "@/lib/login-links";
 import { animateEntrance } from "@/lib/motion";
 import { StudentLoginDetails, type StudentLoginDetailsProps } from "./StudentLoginDetails";
+import { useStudentGlass } from "./StudentPortalShared";
 import { portalLoginAction } from "./action-styles";
 
 type Props = StudentLoginDetailsProps & {
@@ -44,6 +46,7 @@ function SignInLinkDialog({
 }: Props & { accountRole?: "student" | "teacher" }) {
   const { tr, intlLocale } = usePortalI18n();
   const { demoMode } = useAuth();
+  const glass = useStudentGlass();
   const [open, setOpen] = useState(false);
   const [link, setLink] = useState<CreatedLoginLink | null>(null);
   const [busyAction, setBusyAction] = useState<"create" | "revoke" | null>(null);
@@ -113,17 +116,193 @@ function SignInLinkDialog({
       if (request === revision.current) setError("Select and copy the sign-in link below.");
     }
   };
+  const handleOpenChange = (value: boolean) => {
+    revision.current++;
+    setOpen(value);
+    setError("");
+    setCopied(false);
+    if (!value) setLink(null);
+  };
+
+  if (glass) {
+    return (
+      <>
+        <GlassButton
+          type="button"
+          size="md"
+          className="min-h-11 max-w-full"
+          disabled={student.status !== "active"}
+          aria-label={tr("Create sign-in link for {value0}", { value0: student.name })}
+          title={tr("Create sign-in link")}
+          icon={<Link2 className="h-4 w-4 shrink-0" aria-hidden="true" />}
+          onClick={() => handleOpenChange(true)}
+        >
+          {tr("Create sign-in link")}
+        </GlassButton>
+        {open && (
+          <GlassModal
+            open
+            onOpenChange={handleOpenChange}
+            role="dialog"
+            size="lg"
+            className="aura-glass-overlay-modal"
+          >
+            <GlassModal.Header>
+              <GlassModal.Title>
+                {tr(accountRole === "teacher" ? "Teacher sign-in link" : "Student sign-in link")}
+              </GlassModal.Title>
+              <GlassModal.Close aria-label={tr("Close")} data-side="far" />
+            </GlassModal.Header>
+            <GlassModal.Body className="aura-overlay-body">
+              <div ref={content} className="space-y-4">
+                <div className="flex items-center gap-3 rounded-2xl border border-[var(--lg-separator)] bg-[var(--lg-within)] p-4">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--lg-surface)] text-[var(--lg-fill)]">
+                    <KeyRound className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-[var(--lg-foreground)]">
+                      {student.name}
+                    </p>
+                    <p className="mt-1 text-sm text-[var(--lg-muted)]">
+                      {tr("One use · Valid for 7 days")}
+                    </p>
+                  </div>
+                </div>
+                <p className="aura-overlay-description">
+                  {tr(
+                    accountRole === "teacher"
+                      ? "Creating a new link replaces this teacher's previous unused link. Their existing sign-ins stay active."
+                      : "Creating a new link replaces this student's previous unused link. Their existing sign-ins stay active.",
+                  )}
+                </p>
+                {demoMode && (
+                  <p className="aura-overlay-muted text-sm leading-6">
+                    {tr("Sign-in links are unavailable in preview mode.")}
+                  </p>
+                )}
+                {link && (
+                  <div className="space-y-3">
+                    <div data-created-link>
+                      <label
+                        htmlFor={`student-link-${student.id}`}
+                        className="aura-overlay-label mb-2"
+                      >
+                        {tr("Sign-in link")}
+                      </label>
+                      <GlassInput
+                        id={`student-link-${student.id}`}
+                        readOnly
+                        size="lg"
+                        value={link.url}
+                        onFocus={(event) => event.target.select()}
+                        className="aura-overlay-input"
+                      />
+                    </div>
+                    <p data-created-link className="aura-overlay-muted text-sm">
+                      {tr("Available until {value0}", {
+                        value0: new Date(link.expires_at).toLocaleString(intlLocale, {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        }),
+                      })}
+                    </p>
+                    <p
+                      data-created-link
+                      className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/12 p-3 text-sm leading-6 text-[var(--lg-foreground)]"
+                    >
+                      <ShieldCheck
+                        className="mt-1 h-4 w-4 shrink-0 text-amber-600"
+                        aria-hidden="true"
+                      />
+                      {tr(
+                        accountRole === "teacher"
+                          ? "Anyone with this unused link can sign in as this teacher. Share it privately with them."
+                          : "Anyone with this unused link can sign in as this student. Share it privately with them.",
+                      )}
+                    </p>
+                    <GlassButton
+                      data-created-link
+                      type="button"
+                      variant="filled"
+                      size="lg"
+                      onClick={() => void copy()}
+                      className="min-h-12 w-full justify-center"
+                      disabled={busy}
+                      icon={
+                        copied ? (
+                          <Check className="h-4 w-4" aria-hidden="true" />
+                        ) : (
+                          <Copy className="h-4 w-4" aria-hidden="true" />
+                        )
+                      }
+                    >
+                      {tr(copied ? "Link copied" : "Copy sign-in link")}
+                    </GlassButton>
+                    {copied && (
+                      <p role="status" className="aura-overlay-success text-sm">
+                        {tr(
+                          accountRole === "teacher"
+                            ? "Link copied. Send it privately to the teacher."
+                            : "Link copied. Send it privately to the student.",
+                        )}
+                      </p>
+                    )}
+                  </div>
+                )}
+                {error && (
+                  <p role="alert" className="aura-overlay-error">
+                    {tr(error)}
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-3 pt-1">
+                  <GlassButton
+                    type="button"
+                    onClick={() => void create()}
+                    disabled={busy || demoMode}
+                    variant={link ? "glass" : "filled"}
+                    size="lg"
+                    loading={busyAction === "create"}
+                    icon={
+                      busyAction === "create" ? undefined : (
+                        <Link2 className="h-4 w-4" aria-hidden="true" />
+                      )
+                    }
+                    className="min-h-12 flex-1 justify-center"
+                  >
+                    {tr(
+                      busyAction === "create"
+                        ? "Creating link…"
+                        : link
+                          ? "Create replacement link"
+                          : "Create sign-in link",
+                    )}
+                  </GlassButton>
+                  {link && (
+                    <GlassButton
+                      type="button"
+                      size="lg"
+                      onClick={() => void revoke()}
+                      disabled={busy}
+                      loading={busyAction === "revoke"}
+                      className="min-h-12"
+                    >
+                      {tr(busyAction === "revoke" ? "Revoking…" : "Revoke link")}
+                    </GlassButton>
+                  )}
+                </div>
+              </div>
+            </GlassModal.Body>
+          </GlassModal>
+        )}
+      </>
+    );
+  }
+
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(value) => {
-        revision.current++;
-        setOpen(value);
-        setError("");
-        setCopied(false);
-        if (!value) setLink(null);
-      }}
-    >
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button
           type="button"

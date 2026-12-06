@@ -9,6 +9,8 @@ import type {
   MonthlyClassworkRecord,
   StudentRecord,
 } from "@/lib/portal-data";
+import { GlassButton } from "@/components/ui/portal-glass";
+import { GlassClassSelect } from "@/components/ui/portal-glass-select";
 import {
   Select,
   SelectContent,
@@ -19,6 +21,7 @@ import {
 import { AttendanceCalendar } from "./AttendanceCalendar";
 import { PerformanceEditor } from "./MonthlyEvaluations";
 import { classesByNextLesson, fieldClass, PageHeader, Panel } from "./StaffPortalPrimitives";
+import { useStudentGlass } from "./StudentPortalShared";
 
 function lessonDate(intlLocale: string, value: string) {
   return new Intl.DateTimeFormat(intlLocale, {
@@ -33,23 +36,34 @@ function StatusButtons({
   status,
   onChange,
   saving,
+  glass,
 }: {
   status: AttendanceStatus | null;
   onChange: (status: AttendanceStatus) => void;
   saving: boolean;
+  glass: boolean;
 }) {
   const { tr } = usePortalI18n();
 
   const options: AttendanceStatus[] = ["present", "late", "absent", "excused"];
+  const activeTone: Record<AttendanceStatus, string> = {
+    present: "bg-emerald-600 text-white shadow-sm",
+    late: "bg-amber-500 text-slate-950 shadow-sm",
+    absent: "bg-red-600 text-white shadow-sm",
+    excused: "bg-sky-600 text-white shadow-sm",
+  };
   return (
-    <div className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1">
+    <div
+      className={`grid grid-cols-4 gap-1 rounded-xl p-1 ${glass ? "border border-slate-200 bg-slate-100" : "bg-slate-100"}`}
+    >
       {options.map((option) => (
         <button
           type="button"
           key={option}
+          aria-pressed={status === option}
           disabled={saving}
           onClick={() => onChange(option)}
-          className={`rounded-lg px-2 py-2 text-[10px] font-semibold capitalize transition-colors disabled:cursor-wait disabled:opacity-60 ${status === option ? (option === "present" ? "bg-emerald-500 text-white" : option === "late" ? "bg-amber-400 text-white" : option === "absent" ? "bg-red-500 text-white" : "bg-sky-500 text-white") : "text-slate-500"}`}
+          className={`rounded-lg px-2 py-2 text-[10px] font-semibold capitalize transition-[transform,background-color,color] duration-150 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 disabled:cursor-wait disabled:opacity-60 ${status === option ? activeTone[option] : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`}
         >
           {tr(option)}
         </button>
@@ -62,10 +76,12 @@ function LessonRegister({
   records,
   onSave,
   renderLessonActions,
+  glass,
 }: {
   records: LessonAttendanceRecord[];
   onSave: (lessonId: string, studentId: string, status: AttendanceStatus) => Promise<void>;
   renderLessonActions?: (record: LessonAttendanceRecord, disabled: boolean) => ReactNode;
+  glass: boolean;
 }) {
   const { tr, intlLocale, count } = usePortalI18n();
 
@@ -125,14 +141,14 @@ function LessonRegister({
           className="flex flex-col gap-3 border-b border-slate-100 py-4 last:border-0 last:pb-0 sm:flex-row sm:items-center"
         >
           <div className="flex flex-1 items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold text-slate-700">
               {record.studentName
                 .split(" ")
                 .map((word) => word[0])
                 .join("")}
             </span>
             <div>
-              <p className="text-sm font-medium">{record.studentName}</p>
+              <p className="text-sm font-medium text-slate-800">{record.studentName}</p>
               <p className="text-xs text-slate-400">
                 {record.level} · {tr(lessonDate(intlLocale, record.startsAt))}
               </p>
@@ -141,6 +157,7 @@ function LessonRegister({
           <StatusButtons
             status={statuses[record.studentId] ?? null}
             saving={savingStudents.has(record.studentId)}
+            glass={glass}
             onChange={(status) => void selectStatus(record, status)}
           />
         </div>
@@ -161,6 +178,7 @@ export function AttendanceManager({
   embedded?: boolean;
 }) {
   const { tr, intlLocale } = usePortalI18n();
+  const glass = useStudentGlass();
 
   const lessonGroups = useMemo(() => {
     const groups = new Map<string, LessonAttendanceRecord[]>();
@@ -216,21 +234,36 @@ export function AttendanceManager({
               {selectedDayGroups.length > 1 && (
                 <Panel className="!p-3">
                   <div className="flex flex-wrap gap-2">
-                    {selectedDayGroups.map((group) => (
-                      <button
-                        type="button"
-                        key={group[0].lessonId}
-                        onClick={() => setSelectedLesson(group[0].lessonId)}
-                        className={`rounded-full px-3 py-2 text-[10px] font-semibold transition ${selectedLesson === group[0].lessonId ? "bg-[#173c5a] text-white" : "bg-slate-100 text-slate-500"}`}
-                      >
-                        {group[0].className} ·{" "}
-                        {new Date(group[0].startsAt).toLocaleTimeString(intlLocale, {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                          timeZoneName: "short",
-                        })}
-                      </button>
-                    ))}
+                    {selectedDayGroups.map((group) => {
+                      const label = `${group[0].className} · ${new Date(
+                        group[0].startsAt,
+                      ).toLocaleTimeString(intlLocale, {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        timeZoneName: "short",
+                      })}`;
+                      const isSelected = selectedLesson === group[0].lessonId;
+                      return glass ? (
+                        <GlassButton
+                          key={group[0].lessonId}
+                          type="button"
+                          size="sm"
+                          variant={isSelected ? "filled" : "glass"}
+                          onClick={() => setSelectedLesson(group[0].lessonId)}
+                        >
+                          {label}
+                        </GlassButton>
+                      ) : (
+                        <button
+                          type="button"
+                          key={group[0].lessonId}
+                          onClick={() => setSelectedLesson(group[0].lessonId)}
+                          className={`rounded-full px-3 py-2 text-[10px] font-semibold transition ${isSelected ? "bg-[#173c5a] text-white" : "bg-slate-100 text-slate-500"}`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
                   </div>
                 </Panel>
               )}
@@ -239,6 +272,7 @@ export function AttendanceManager({
                 records={selected}
                 onSave={onSave}
                 renderLessonActions={renderLessonActions}
+                glass={glass}
               />
             </div>
           ) : (
@@ -284,6 +318,7 @@ export function PerformanceWorkspace({
   ) => Promise<void>;
 }) {
   const { tr } = usePortalI18n();
+  const glass = useStudentGlass();
 
   const [selectedClassId, setSelectedClassId] = useState(classes[0]?.id ?? "");
   const selectedClass =
@@ -294,12 +329,15 @@ export function PerformanceWorkspace({
 
   if (!selectedClass) {
     return (
-      <Panel>
-        <p className="text-sm font-semibold">{tr("No cohorts available")}</p>
-        <p className="mt-2 text-sm text-slate-500">
-          {tr("Performance records will appear after a cohort is assigned.")}
-        </p>
-      </Panel>
+      <>
+        <PageHeader eyebrow={tr("Academic progress")} title={tr("Performance")} />
+        <Panel>
+          <p className="text-sm font-semibold">{tr("No cohorts available")}</p>
+          <p className="mt-2 text-sm text-slate-500">
+            {tr("Performance records will appear after a cohort is assigned.")}
+          </p>
+        </Panel>
+      </>
     );
   }
 
@@ -311,18 +349,32 @@ export function PerformanceWorkspace({
           <div>
             <p className="text-sm font-semibold">{tr("Choose a cohort")}</p>
           </div>
-          <Select value={selectedClass.id} onValueChange={setSelectedClassId}>
-            <SelectTrigger className={`${fieldClass} w-full sm:w-72`}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {classesByNextLesson(classes).map((classRecord) => (
-                <SelectItem key={classRecord.id} value={classRecord.id}>
-                  {classRecord.name} · {classRecord.level}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {glass ? (
+            <div className="w-full sm:w-72">
+              <GlassClassSelect
+                label={tr("Choose a cohort")}
+                value={selectedClass.id}
+                onValueChange={setSelectedClassId}
+                options={classesByNextLesson(classes).map((classRecord) => ({
+                  value: classRecord.id,
+                  label: `${classRecord.name} · ${classRecord.level}`,
+                }))}
+              />
+            </div>
+          ) : (
+            <Select value={selectedClass.id} onValueChange={setSelectedClassId}>
+              <SelectTrigger className={`${fieldClass} w-full sm:w-72`}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {classesByNextLesson(classes).map((classRecord) => (
+                  <SelectItem key={classRecord.id} value={classRecord.id}>
+                    {classRecord.name} · {classRecord.level}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
         </div>
       </Panel>
       <PerformanceEditor

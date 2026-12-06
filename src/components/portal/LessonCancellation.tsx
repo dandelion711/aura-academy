@@ -4,6 +4,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthProvider";
 import { Button } from "@/components/ui/button";
+import { GlassButton, GlassModal } from "@/components/ui/portal-glass";
+import { GlassClassSelect } from "@/components/ui/portal-glass-select";
 import { LessonChangeFields, type LessonChangeAction } from "./LessonChangeFields";
 import { instantFor, localTime } from "@/lib/course-platform/domain";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -16,6 +18,7 @@ import {
 } from "@/lib/schedule-api";
 import { scheduleTime } from "@/lib/schedule";
 import type { ClassRecord, TeacherRecord } from "@/lib/portal-data";
+import { useStudentGlass } from "./StudentPortalShared";
 
 export function ReplacementSummary({
   preview,
@@ -27,13 +30,20 @@ export function ReplacementSummary({
   teachers: TeacherRecord[];
 }) {
   const { tr } = usePortalI18n();
+  const glass = useStudentGlass();
 
   const assignment = cohort.subjects
     .flatMap((subject) => subject.assignments)
     .find((item) => item.id === preview.replacement.teaching_assignment_id);
   const teacher = teachers.find((item) => item.id === assignment?.teacherId);
   return (
-    <div className="space-y-2 rounded-xl bg-sky-50 p-4 text-sm text-sky-900">
+    <div
+      className={
+        glass
+          ? "space-y-2 rounded-xl border border-sky-500/25 bg-sky-500/12 p-4 text-sm text-[var(--lg-foreground)]"
+          : "space-y-2 rounded-xl bg-sky-50 p-4 text-sm text-sky-900"
+      }
+    >
       <p className="font-semibold">{tr("One replacement lesson")}</p>
       <p>
         {scheduleTime(preview.replacement.starts_at, preview.replacement.timezone)} ·{" "}
@@ -67,6 +77,7 @@ export function LessonCancellation({
 }) {
   const { tr } = usePortalI18n();
   const { user } = useAuth();
+  const glass = useStudentGlass();
   const [lessons, setLessons] = useState<Awaited<ReturnType<typeof loadCancellableLessons>>>([]);
   const [lessonId, setLessonId] = useState("");
   const [reasonDraft, setReason] = useState<string | null>(null);
@@ -151,6 +162,165 @@ export function LessonCancellation({
       setBusy(false);
     }
   }
+  const submitDisabled =
+    busy ||
+    loading ||
+    !lessonId ||
+    !reason.trim() ||
+    (action === "reschedule" &&
+      (!fields.date || !fields.time || `${fields.date}T${fields.time}` === wall.slice(0, 16)));
+
+  if (glass) {
+    return (
+      <GlassModal
+        open
+        onOpenChange={(open) => {
+          if (!open && !busy) onClose();
+        }}
+        role="dialog"
+        size="lg"
+        dismissible={!busy}
+        className="aura-glass-overlay-modal"
+      >
+        <GlassModal.Header>
+          <GlassModal.Title>
+            {tr(review ? "Review lesson changes" : "Change a lesson")}
+          </GlassModal.Title>
+          <GlassModal.Close aria-label={tr("Close")} data-side="far" disabled={busy} />
+        </GlassModal.Header>
+        <GlassModal.Body className="aura-overlay-body">
+          {!review ? (
+            <form onSubmit={preview} className="space-y-5">
+              <div className="space-y-2">
+                <span className="aura-overlay-label">{tr("Lesson")}</span>
+                <GlassClassSelect
+                  label={tr("Lesson")}
+                  disabled={busy || loading}
+                  value={lessonId}
+                  size="lg"
+                  placeholder={tr(
+                    loading ? "Loading lessons…" : "No assigned lessons available to change",
+                  )}
+                  onValueChange={(value) => {
+                    setLessonId(value);
+                    setDraft(null);
+                  }}
+                  options={lessons.map((item) => ({
+                    value: item.id,
+                    label: `${item.title} · ${scheduleTime(item.starts_at, timezone)}`,
+                  }))}
+                />
+              </div>
+              <LessonChangeFields
+                action={action}
+                onActionChange={setAction}
+                date={fields.date}
+                time={fields.time}
+                onDateChange={(date) => setDraft({ ...fields, date })}
+                onTimeChange={(time) => setDraft({ ...fields, time })}
+                timezone={timezone}
+                reason={reason}
+                onReasonChange={setReason}
+                disabled={busy || loading || !lesson}
+              />
+              {error && (
+                <div
+                  role="alert"
+                  className="aura-overlay-error rounded-xl border border-red-500/25 bg-red-500/12 p-3"
+                >
+                  <PortalErrorMessage error={error} fallback="Could not save lesson changes" />
+                </div>
+              )}
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <GlassButton
+                  type="button"
+                  size="lg"
+                  disabled={busy}
+                  onClick={onClose}
+                  className="min-h-11"
+                >
+                  {tr("Keep lesson")}
+                </GlassButton>
+                <GlassButton
+                  type="submit"
+                  variant="filled"
+                  destructive={action === "cancel"}
+                  size="lg"
+                  loading={busy}
+                  disabled={submitDisabled}
+                  className="min-h-11"
+                >
+                  {busy
+                    ? tr("Preparing review…")
+                    : tr(action === "cancel" ? "Review cancellation" : "Review date change")}
+                </GlassButton>
+              </div>
+            </form>
+          ) : (
+            <div className="space-y-4">
+              <div className="space-y-2 rounded-2xl border border-[var(--lg-separator)] bg-[var(--lg-within)] p-4 text-sm text-[var(--lg-foreground)]">
+                <p className="font-semibold">{lesson?.title}</p>
+                <p className="text-[var(--lg-muted)]">
+                  {tr("Previously:")} {scheduleTime(review.old_starts_at, review.timezone)}
+                </p>
+                <p className="font-medium">
+                  {review.new_starts_at
+                    ? scheduleTime(review.new_starts_at, review.timezone)
+                    : tr("Cancelled")}
+                </p>
+                <p className="text-[var(--lg-muted)]">
+                  {review.duration_minutes} {tr("min")} · {review.timezone}
+                </p>
+              </div>
+              {review.replacement && (
+                <ReplacementSummary
+                  preview={review as LessonChangePreview & CancellationPreview}
+                  cohort={cohort}
+                  teachers={teachers}
+                />
+              )}
+              <p className="aura-overlay-description">
+                {tr(
+                  review.action === "cancel"
+                    ? "The cancelled lesson stays in history and a replacement is scheduled. Student charges and teacher earnings may change — check payment terms before saving, as financial amounts aren’t shown here."
+                    : "Only this lesson moves. Its attendance and history are kept; other lessons keep their dates.",
+                )}
+              </p>
+              <p className="aura-overlay-muted text-sm">
+                {tr("Reason")}: {reason.trim()}
+              </p>
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <GlassButton
+                  type="button"
+                  size="lg"
+                  disabled={busy}
+                  onClick={() => setReview(null)}
+                  className="min-h-11"
+                >
+                  {tr("Back")}
+                </GlassButton>
+                <GlassButton
+                  type="button"
+                  variant="filled"
+                  destructive={review.action === "cancel"}
+                  size="lg"
+                  loading={busy}
+                  disabled={busy}
+                  onClick={save}
+                  className="min-h-11"
+                >
+                  {busy
+                    ? tr("Saving…")
+                    : tr(review.action === "cancel" ? "Cancel lesson" : "Save date change")}
+                </GlassButton>
+              </div>
+            </div>
+          )}
+        </GlassModal.Body>
+      </GlassModal>
+    );
+  }
+
   return (
     <Dialog
       open

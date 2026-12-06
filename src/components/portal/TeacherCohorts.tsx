@@ -1,11 +1,12 @@
 import { isInactiveCohort } from "@/lib/cohort-status";
 import { PortalErrorMessage } from "@/components/portal/PortalErrorMessage";
 import { LearningFeaturesSummary } from "./LearningFeaturesSummary";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { ArrowLeft, CalendarDays, ChevronDown, Plus, RefreshCw, Users } from "lucide-react";
 import { useAuth } from "@/context/AuthProvider";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { ShowInactiveToggle } from "./ShowInactiveToggle";
+import { useStudentGlass } from "./StudentPortalShared";
 import { isInactiveStudent } from "@/lib/student-status";
 import {
   applyCourses,
@@ -55,6 +56,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  GlassButton,
+  GlassInput,
+  GlassModal,
+  GlassSearchField,
+} from "@/components/ui/portal-glass";
+import { GlassClassSelect } from "@/components/ui/portal-glass-select";
 
 const panel = "rounded-2xl border border-slate-200 bg-white p-5 sm:p-6";
 const primary = portalPrimaryAction;
@@ -81,6 +89,9 @@ export function TeacherCohorts({
 }) {
   const { user } = useAuth();
   const { tr, intlLocale } = usePortalI18n();
+  const glass = useStudentGlass();
+  const fieldId = useId();
+  const panelClass = glass ? "portal-card rounded-[22px] p-5 sm:p-6" : panel;
   const [snapshot, setSnapshot] = useState<CoursePortalSnapshot | null>(() =>
     demoMode
       ? {
@@ -388,20 +399,639 @@ export function TeacherCohorts({
           : editor?.kind === "enroll"
             ? tr("Add student")
             : tr("End enrollment");
-  const field = (label: string, key: string, type = "text", min?: string) => (
-    <label className="block text-sm font-medium text-slate-800">
-      {tr(label)}
-      <input
-        className={input}
-        type={type}
-        min={min}
-        inputMode={key === "amount" ? "decimal" : undefined}
-        value={editor?.values[key] ?? ""}
-        onChange={(e) => change(key, e.target.value)}
-        required={type !== "color" && key !== "level" && key !== "end"}
-      />
-    </label>
+  const field = (label: string, key: string, type = "text", min?: string) =>
+    glass ? (
+      <div className="space-y-1.5">
+        <label htmlFor={`${fieldId}-${key}`} className="aura-overlay-label">
+          {tr(label)}
+        </label>
+        {type === "color" ? (
+          <input
+            id={`${fieldId}-${key}`}
+            type="color"
+            value={editor?.values[key] ?? ""}
+            onChange={(e) => change(key, e.target.value)}
+            className="h-11 w-full cursor-pointer rounded-xl border border-[var(--lg-field-outline)] bg-[var(--lg-field-glass)] p-1.5"
+          />
+        ) : (
+          <GlassInput
+            id={`${fieldId}-${key}`}
+            type={type}
+            min={min}
+            size="lg"
+            inputMode={key === "amount" ? "decimal" : undefined}
+            value={editor?.values[key] ?? ""}
+            onValueChange={(value) => change(key, value)}
+            required={key !== "level" && key !== "end"}
+            className="aura-overlay-input"
+          />
+        )}
+      </div>
+    ) : (
+      <label className="block text-sm font-medium text-slate-800">
+        {tr(label)}
+        <input
+          className={input}
+          type={type}
+          min={min}
+          inputMode={key === "amount" ? "decimal" : undefined}
+          value={editor?.values[key] ?? ""}
+          onChange={(e) => change(key, e.target.value)}
+          required={type !== "color" && key !== "level" && key !== "end"}
+        />
+      </label>
+    );
+  const editorBody = editor && (
+    <>
+      {error && (
+        <div
+          role="alert"
+          className={
+            glass
+              ? "aura-overlay-error rounded-xl border border-red-500/25 bg-red-500/12 p-3"
+              : "rounded-xl bg-red-50 p-3 text-sm text-red-800"
+          }
+        >
+          <PortalErrorMessage error={error} fallback="Could not complete this action. Try again." />
+        </div>
+      )}
+      <fieldset disabled={busy} className="space-y-4">
+        {!review && (
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void prepare();
+            }}
+          >
+            {editor.kind === "details" && (
+              <>
+                {field("Cohort name", "name")}
+                {field("Level (optional)", "level")}
+                {field("Cohort color", "color", "color")}
+              </>
+            )}
+            {editor.kind === "plan" && (
+              <>
+                <p className={glass ? "aura-overlay-description" : "text-sm text-slate-600"}>
+                  {tr("Changes apply from the chosen date. Earlier lessons keep their history.")} ·{" "}
+                  {cohort?.timezone}
+                </p>
+                {glass ? (
+                  <div className="space-y-1.5">
+                    <span className="aura-overlay-label">{tr("Subject")}</span>
+                    <GlassClassSelect
+                      label={tr("Subject")}
+                      size="lg"
+                      disabled={!!editor.plan}
+                      value={editor.values.subjectId}
+                      onValueChange={(value) => change("subjectId", value)}
+                      placeholder={tr("Choose a subject")}
+                      options={(cohort?.subjects ?? []).map((s) => ({
+                        value: s.id,
+                        label: s.name,
+                      }))}
+                    />
+                  </div>
+                ) : (
+                  <div>
+                    <label
+                      htmlFor="teacher-timetable-subject"
+                      className="block text-sm font-medium"
+                    >
+                      {tr("Subject")}
+                    </label>
+                    <select
+                      id="teacher-timetable-subject"
+                      className={input}
+                      required
+                      disabled={!!editor.plan}
+                      value={editor.values.subjectId}
+                      onChange={(e) => change("subjectId", e.target.value)}
+                    >
+                      <option value="">{tr("Choose a subject")}</option>
+                      {cohort?.subjects.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                {field("Effective from", "from", "date", today)}
+                {field("Timetable ends (optional)", "end", "date", editor.values.from)}
+                <fieldset>
+                  <legend className={glass ? "aura-overlay-label" : "text-sm font-medium"}>
+                    {tr("Weekdays")}
+                  </legend>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+                      <label
+                        key={d}
+                        className={
+                          glass
+                            ? "flex min-h-11 items-center gap-2 rounded-xl border border-[var(--lg-separator)] bg-[var(--lg-within)] px-3 text-sm text-[var(--lg-foreground)]"
+                            : "flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm"
+                        }
+                      >
+                        <input
+                          type="checkbox"
+                          checked={editor.values.days.split(",").includes(String(d))}
+                          onChange={(e) => {
+                            const days = editor.values.days.split(",").filter(Boolean);
+                            change(
+                              "days",
+                              (e.target.checked
+                                ? [...days, String(d)]
+                                : days.filter((v) => v !== String(d))
+                              ).join(","),
+                            );
+                          }}
+                        />
+                        {new Intl.DateTimeFormat(intlLocale, {
+                          weekday: "short",
+                          timeZone: "UTC",
+                        }).format(new Date(Date.UTC(2026, 0, 4 + d)))}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {field("Lesson time", "time", "time")}
+                  {field("Duration (minutes)", "minutes", "number", "15")}
+                  {field("Repeat every (weeks)", "every", "number", "1")}
+                </div>
+              </>
+            )}
+            {editor.kind === "enroll" && (
+              <>
+                <div
+                  className={
+                    glass
+                      ? "rounded-xl border border-sky-500/25 bg-sky-500/10 p-4"
+                      : "rounded-xl border border-sky-200 bg-sky-50 p-4"
+                  }
+                >
+                  {glass ? (
+                    <GlassButton
+                      type="button"
+                      size="md"
+                      className="min-h-11"
+                      disabled={busy}
+                      onClick={() => {
+                        setNewStudentOpen(!newStudentOpen);
+                        setNewStudentError("");
+                        setNewStudent({
+                          name: "",
+                          email: "",
+                          password: newStudentOpen ? "" : generateStudentPassword(),
+                        });
+                      }}
+                    >
+                      {tr(newStudentOpen ? "Cancel new account" : "Create new student")}
+                    </GlassButton>
+                  ) : (
+                    <button
+                      type="button"
+                      className={secondary}
+                      disabled={busy}
+                      onClick={() => {
+                        setNewStudentOpen(!newStudentOpen);
+                        setNewStudentError("");
+                        setNewStudent({
+                          name: "",
+                          email: "",
+                          password: newStudentOpen ? "" : generateStudentPassword(),
+                        });
+                      }}
+                    >
+                      {tr(newStudentOpen ? "Cancel new account" : "Create new student")}
+                    </button>
+                  )}
+                  {newStudentOpen && (
+                    <div className="mt-4 space-y-3">
+                      <p className={glass ? "aura-overlay-description" : "text-sm text-slate-600"}>
+                        {tr(
+                          "After creating the account, copy the login details and sign-in link to share privately.",
+                        )}
+                      </p>
+                      {glass ? (
+                        <>
+                          <div className="space-y-1.5">
+                            <label htmlFor={`${fieldId}-new-name`} className="aura-overlay-label">
+                              {tr("Full name")}
+                            </label>
+                            <GlassInput
+                              id={`${fieldId}-new-name`}
+                              size="lg"
+                              disabled={busy}
+                              value={newStudent.name}
+                              onValueChange={(value) =>
+                                setNewStudent({ ...newStudent, name: value })
+                              }
+                              className="aura-overlay-input"
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <label htmlFor={`${fieldId}-new-email`} className="aura-overlay-label">
+                              {tr("Email")}
+                            </label>
+                            <GlassInput
+                              id={`${fieldId}-new-email`}
+                              type="email"
+                              size="lg"
+                              disabled={busy}
+                              value={newStudent.email}
+                              onValueChange={(value) =>
+                                setNewStudent({ ...newStudent, email: value })
+                              }
+                              className="aura-overlay-input"
+                            />
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <label className="block text-sm font-medium">
+                            {tr("Full name")}
+                            <input
+                              className={input}
+                              disabled={busy}
+                              value={newStudent.name}
+                              onChange={(e) =>
+                                setNewStudent({ ...newStudent, name: e.target.value })
+                              }
+                            />
+                          </label>
+                          <label className="block text-sm font-medium">
+                            {tr("Email")}
+                            <input
+                              className={input}
+                              type="email"
+                              disabled={busy}
+                              value={newStudent.email}
+                              onChange={(e) =>
+                                setNewStudent({ ...newStudent, email: e.target.value })
+                              }
+                            />
+                          </label>
+                        </>
+                      )}
+                      <StudentPasswordField
+                        value={newStudent.password}
+                        disabled={busy}
+                        onChange={(password) => setNewStudent({ ...newStudent, password })}
+                      />
+                      {newStudentError && (
+                        <p
+                          role="alert"
+                          className={glass ? "aura-overlay-error" : "text-sm text-red-800"}
+                        >
+                          {newStudentError}
+                        </p>
+                      )}
+                      {glass ? (
+                        <GlassButton
+                          type="button"
+                          variant="filled"
+                          size="lg"
+                          className="min-h-11"
+                          loading={busy}
+                          disabled={busy || !studentAccountReady(newStudent)}
+                          onClick={() => void createStudent()}
+                        >
+                          {tr(busy ? "Creating account…" : "Create student account")}
+                        </GlassButton>
+                      ) : (
+                        <button
+                          type="button"
+                          className={primary}
+                          disabled={busy || !studentAccountReady(newStudent)}
+                          onClick={() => void createStudent()}
+                        >
+                          {tr(busy ? "Creating account…" : "Create student account")}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {createdStudent && (
+                    <div
+                      className={
+                        glass
+                          ? "mt-3 flex flex-wrap items-center gap-2 text-sm text-[var(--lg-foreground)]"
+                          : "mt-3 flex flex-wrap items-center gap-2 text-sm text-sky-950"
+                      }
+                    >
+                      {tr("Account created")}: {createdStudent.name}
+                      <StudentLoginLinkDialog
+                        student={createdStudent}
+                        credentials={createdStudent}
+                      />
+                    </div>
+                  )}
+                </div>
+                {glass ? (
+                  <div className="space-y-1.5">
+                    <label htmlFor={`${fieldId}-find-student`} className="aura-overlay-label">
+                      {tr("Find an existing student")}
+                    </label>
+                    <GlassSearchField
+                      id={`${fieldId}-find-student`}
+                      role="textbox"
+                      clearable
+                      size="lg"
+                      value={query}
+                      onValueChange={setQuery}
+                      placeholder={tr("Search by name")}
+                      className="aura-overlay-input"
+                    />
+                  </div>
+                ) : (
+                  <label className="block text-sm font-medium">
+                    {tr("Find an existing student")}
+                    <input
+                      className={input}
+                      type="search"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder={tr("Search by name")}
+                    />
+                  </label>
+                )}
+                {searching && (
+                  <p
+                    role="status"
+                    className={glass ? "aura-overlay-muted text-sm" : "text-sm text-slate-600"}
+                  >
+                    {tr("Finding students…")}
+                  </p>
+                )}
+                {searchError && (
+                  <p role="alert" className={glass ? "aura-overlay-error" : "text-sm text-red-800"}>
+                    {tr(searchError)}
+                  </p>
+                )}
+                {glass ? (
+                  <div className="space-y-1.5">
+                    <span className="aura-overlay-label">{tr("Student")}</span>
+                    <GlassClassSelect
+                      label={tr("Student")}
+                      size="lg"
+                      value={editor.values.studentId}
+                      onValueChange={(value) => change("studentId", value)}
+                      placeholder={tr("Choose a student")}
+                      options={found
+                        .filter(
+                          (s) =>
+                            !isInactiveStudent(s.status) &&
+                            !enrollments.some((e) => e.studentId === s.id),
+                        )
+                        .map((s) => ({
+                          value: s.id,
+                          label: s.name,
+                        }))}
+                    />
+                  </div>
+                ) : (
+                  <div>
+                    <label
+                      htmlFor="teacher-enrollment-student"
+                      className="block text-sm font-medium"
+                    >
+                      {tr("Student")}
+                    </label>
+                    <select
+                      id="teacher-enrollment-student"
+                      className={input}
+                      required
+                      value={editor.values.studentId}
+                      onChange={(e) => change("studentId", e.target.value)}
+                    >
+                      <option value="">{tr("Choose a student")}</option>
+                      {found
+                        .filter(
+                          (s) =>
+                            !isInactiveStudent(s.status) &&
+                            !enrollments.some((e) => e.studentId === s.id),
+                        )
+                        .map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                )}
+                {!searching && !searchError && !found.length && (
+                  <p className={glass ? "aura-overlay-muted text-sm" : "text-sm text-slate-600"}>
+                    {tr("No matching students. Try another name.")}
+                  </p>
+                )}
+                {field("Joining date", "from", "date", today)}
+              </>
+            )}
+            {editor.kind === "end" && (
+              <>
+                <p className={glass ? "aura-overlay-description" : "text-sm text-slate-600"}>
+                  {tr(
+                    "The student will stop attending from this date. Previous lessons and payments stay in their history.",
+                  )}
+                </p>
+                {field("Leaving date", "until", "date", today)}
+              </>
+            )}
+            {glass ? (
+              <GlassButton
+                type="submit"
+                variant="filled"
+                size="lg"
+                loading={busy}
+                className="min-h-11"
+              >
+                {busy ? tr("Preparing review…") : tr("Review changes")}
+              </GlassButton>
+            ) : (
+              <button className={primary} type="submit">
+                {busy ? tr("Preparing review…") : tr("Review changes")}
+              </button>
+            )}
+          </form>
+        )}
+        {review && (
+          <div className="space-y-4">
+            <p className="text-sm font-medium">
+              {commands[0]?.type === "course.status" ? tr("Activate cohort") : title} ·{" "}
+              {cohort?.name}
+            </p>
+            {editor.kind === "details" && commands[0]?.type !== "course.status" && (
+              <p className="text-sm">
+                {editor.values.name} · {editor.values.level}
+              </p>
+            )}
+            {editor.kind === "enroll" && (
+              <p className="text-sm">
+                {found.find((s) => s.id === editor.values.studentId)?.name} · {tr("Joining date")}:{" "}
+                {editor.values.from}
+              </p>
+            )}
+            {editor.kind === "end" && (
+              <p className="text-sm">
+                {name(enrollments.find((e) => e.id === editor.enrollmentId)?.studentId ?? "")} ·{" "}
+                {tr("Leaving date")}: {editor.values.until}
+              </p>
+            )}
+            {editor.kind === "plan" && (
+              <p className="text-sm">
+                {tr("Effective from")}: {editor.values.from} · {editor.values.time} ·{" "}
+                {cohort?.timezone}
+              </p>
+            )}
+            <p className={glass ? "aura-overlay-muted text-sm" : "text-sm text-slate-600"}>
+              {tr("{value0} lessons affected", { value0: review.lessons.length })}
+            </p>
+            <ul className="max-h-48 space-y-2 overflow-y-auto text-sm">
+              {review.lessons.slice(0, 10).map((l) => (
+                <li
+                  key={l.id}
+                  className={
+                    glass
+                      ? "rounded-xl border border-sky-500/25 bg-sky-500/10 p-3"
+                      : "rounded-xl bg-sky-50 p-3"
+                  }
+                >
+                  {localTime(l.after.startsAt, cohort?.timezone ?? zone)} · {l.after.minutes}{" "}
+                  {tr("min")}
+                </li>
+              ))}
+            </ul>
+            {review.issues.length > 0 && (
+              <label
+                className={
+                  glass
+                    ? "block rounded-xl border border-amber-500/30 bg-amber-500/12 p-3 text-sm"
+                    : "block rounded-xl bg-amber-50 p-3 text-sm"
+                }
+              >
+                <ul className="mb-3 list-disc pl-5">
+                  {review.issues.map((issue) => (
+                    <li key={issue}>{tr(issue)}</li>
+                  ))}
+                </ul>
+                <input
+                  type="checkbox"
+                  checked={acknowledged}
+                  onChange={(e) => setAcknowledged(e.target.checked)}
+                />{" "}
+                {tr("I have reviewed these warnings.")}
+              </label>
+            )}
+            <div className="flex flex-wrap gap-3">
+              {glass ? (
+                <>
+                  <GlassButton
+                    type="button"
+                    variant="filled"
+                    size="lg"
+                    className="min-h-11"
+                    loading={busy}
+                    disabled={review.issues.length > 0 && !acknowledged}
+                    onClick={async () => {
+                      setBusy(true);
+                      setError("");
+                      try {
+                        await applyChanges(commands, review.token, acknowledged);
+                        setEditor(null);
+                        setReview(null);
+                        await saved();
+                      } catch (failure) {
+                        setError(
+                          failure instanceof Error ? failure.message : "Could not save changes",
+                        );
+                        setReview(null);
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                  >
+                    {busy ? tr("Saving…") : tr("Save changes")}
+                  </GlassButton>
+                  <GlassButton
+                    type="button"
+                    size="lg"
+                    className="min-h-11"
+                    onClick={() => {
+                      setReview(null);
+                      setCommands([]);
+                    }}
+                  >
+                    {tr("Back")}
+                  </GlassButton>
+                </>
+              ) : (
+                <>
+                  <button
+                    className={primary}
+                    disabled={review.issues.length > 0 && !acknowledged}
+                    onClick={async () => {
+                      setBusy(true);
+                      setError("");
+                      try {
+                        await applyChanges(commands, review.token, acknowledged);
+                        setEditor(null);
+                        setReview(null);
+                        await saved();
+                      } catch (failure) {
+                        setError(
+                          failure instanceof Error ? failure.message : "Could not save changes",
+                        );
+                        setReview(null);
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                  >
+                    {busy ? tr("Saving…") : tr("Save changes")}
+                  </button>
+                  <button
+                    className={secondary}
+                    onClick={() => {
+                      setReview(null);
+                      setCommands([]);
+                    }}
+                  >
+                    {tr("Back")}
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+        {glass ? (
+          <GlassButton
+            type="button"
+            size="lg"
+            className="min-h-11"
+            onClick={() => {
+              setEditor(null);
+              setError("");
+            }}
+          >
+            {tr("Cancel")}
+          </GlassButton>
+        ) : (
+          <button
+            className={secondary}
+            onClick={() => {
+              setEditor(null);
+              setError("");
+            }}
+          >
+            {tr("Cancel")}
+          </button>
+        )}
+      </fieldset>
+    </>
   );
+
   return (
     <div className="space-y-6">
       {paymentStudentId && state && cohort && (
@@ -427,7 +1057,7 @@ export function TeacherCohorts({
         />
       )}
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
+        <div className="portal-page-heading">
           <h1 className="break-words font-serif text-3xl text-slate-900">
             {cohort?.name ?? tr("My cohorts")}
           </h1>
@@ -444,26 +1074,58 @@ export function TeacherCohorts({
           )}
         </div>
         <div className="flex gap-2">
-          <button
-            className={secondary}
-            disabled={loading || busy}
-            onClick={() => void refresh()}
-            aria-label={tr("Refresh cohorts")}
-          >
-            <RefreshCw size={17} />
-          </button>
-          {!cohort && (
-            <button
-              className={primary}
-              disabled={!snapshot || loading}
-              onClick={() => {
-                setError("");
-                setCreating(true);
-              }}
-            >
-              <Plus size={17} />
-              {tr("New cohort")}
-            </button>
+          {glass ? (
+            <>
+              <GlassButton
+                type="button"
+                size="md"
+                className="min-h-11 min-w-11"
+                disabled={loading || busy}
+                onClick={() => void refresh()}
+                aria-label={tr("Refresh cohorts")}
+                icon={<RefreshCw size={17} aria-hidden="true" />}
+              />
+              {!cohort && (
+                <GlassButton
+                  type="button"
+                  variant="filled"
+                  size="lg"
+                  className="min-h-11"
+                  disabled={!snapshot || loading}
+                  onClick={() => {
+                    setError("");
+                    setCreating(true);
+                  }}
+                  icon={<Plus size={17} aria-hidden="true" />}
+                >
+                  {tr("New cohort")}
+                </GlassButton>
+              )}
+            </>
+          ) : (
+            <>
+              <button
+                className={secondary}
+                disabled={loading || busy}
+                onClick={() => void refresh()}
+                aria-label={tr("Refresh cohorts")}
+              >
+                <RefreshCw size={17} />
+              </button>
+              {!cohort && (
+                <button
+                  className={primary}
+                  disabled={!snapshot || loading}
+                  onClick={() => {
+                    setError("");
+                    setCreating(true);
+                  }}
+                >
+                  <Plus size={17} />
+                  {tr("New cohort")}
+                </button>
+              )}
+            </>
           )}
         </div>
       </div>
@@ -478,18 +1140,36 @@ export function TeacherCohorts({
         </p>
       )}
       {loading && !snapshot ? (
-        <p role="status" className={panel}>
+        <p role="status" className={panelClass}>
           {tr("Loading cohorts…")}
         </p>
       ) : cohort ? (
         <>
-          <button className={secondary} onClick={() => setSelectedId("")}>
-            <ArrowLeft size={16} />
-            {tr("Back to cohorts")}
-          </button>
-          <section className={panel}>
+          {glass ? (
+            <GlassButton
+              type="button"
+              size="md"
+              className="min-h-11"
+              icon={<ArrowLeft size={16} aria-hidden="true" />}
+              onClick={() => setSelectedId("")}
+            >
+              {tr("Back to cohorts")}
+            </GlassButton>
+          ) : (
+            <button className={secondary} onClick={() => setSelectedId("")}>
+              <ArrowLeft size={16} />
+              {tr("Back to cohorts")}
+            </button>
+          )}
+          <section className={panelClass}>
             {cohort.status === "finished" && (
-              <p className="mb-4 rounded-xl bg-sky-50 p-3 text-sm text-sky-900">
+              <p
+                className={
+                  glass
+                    ? "mb-4 rounded-xl border border-sky-500/25 bg-sky-500/12 p-3 text-sm text-[var(--lg-foreground)]"
+                    : "mb-4 rounded-xl bg-sky-50 p-3 text-sm text-sky-900"
+                }
+              >
                 {tr(
                   "Teaching has finished. History and final payments remain available. Reopen the cohort to resume teaching.",
                 )}
@@ -505,23 +1185,52 @@ export function TeacherCohorts({
                 checked={showInactiveStudents}
                 onChange={setShowInactiveStudents}
               />
-              {canManage && !isInactiveCohort(cohort.status) && (
-                <button
-                  className={secondary}
-                  onClick={() =>
-                    openEditor({
-                      kind: "enroll",
-                      values: { studentId: "", from: today > cohort.start ? today : cohort.start },
-                    })
-                  }
-                >
-                  <Plus size={16} />
-                  {tr("Add student")}
-                </button>
-              )}
+              {canManage &&
+                !isInactiveCohort(cohort.status) &&
+                (glass ? (
+                  <GlassButton
+                    type="button"
+                    size="md"
+                    className="min-h-11"
+                    icon={<Plus size={16} aria-hidden="true" />}
+                    onClick={() =>
+                      openEditor({
+                        kind: "enroll",
+                        values: {
+                          studentId: "",
+                          from: today > cohort.start ? today : cohort.start,
+                        },
+                      })
+                    }
+                  >
+                    {tr("Add student")}
+                  </GlassButton>
+                ) : (
+                  <button
+                    className={secondary}
+                    onClick={() =>
+                      openEditor({
+                        kind: "enroll",
+                        values: {
+                          studentId: "",
+                          from: today > cohort.start ? today : cohort.start,
+                        },
+                      })
+                    }
+                  >
+                    <Plus size={16} />
+                    {tr("Add student")}
+                  </button>
+                ))}
             </div>
             {!!visibleEnrollments.length && (
-              <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-600">
+              <p
+                className={
+                  glass
+                    ? "mt-3 max-w-3xl text-sm leading-6 text-[var(--lg-muted)]"
+                    : "mt-3 max-w-3xl text-sm leading-6 text-slate-600"
+                }
+              >
                 {tr(
                   "Due now and unpaid amounts are for this cohort. Current balance includes prepaid tuition across all cohorts in the same currency (priced tuition only).",
                 )}
@@ -530,7 +1239,11 @@ export function TeacherCohorts({
             {visibleEnrollments.map((e) => (
               <div
                 key={e.id}
-                className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4"
+                className={
+                  glass
+                    ? "mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--lg-separator)] pt-4"
+                    : "mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4"
+                }
               >
                 <div>
                   <p className="text-sm font-medium">{name(e.studentId)}</p>
@@ -541,22 +1254,47 @@ export function TeacherCohorts({
                       ),
                     )
                     .map((payment) => (
-                      <p key={payment.id} className="mt-1 text-sm text-slate-600">
+                      <p
+                        key={payment.id}
+                        className={
+                          glass
+                            ? "mt-1 text-sm text-[var(--lg-muted)]"
+                            : "mt-1 text-sm text-slate-600"
+                        }
+                      >
                         {tr("Payment recorded")}: {setupPrice(payment.amount, payment.currency)} ·{" "}
                         {date(payment.date)} · {payment.reference}
                       </p>
                     ))}
-                  <p className="mt-1 text-sm text-slate-600">
+                  <p
+                    className={
+                      glass ? "mt-1 text-sm text-[var(--lg-muted)]" : "mt-1 text-sm text-slate-600"
+                    }
+                  >
                     {tr("Joining date")}: {date(e.from)}
                     {e.until ? ` · ${tr("Leaving date")}: ${date(e.until)}` : ""}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-                  {state && teacherCanRecordPayment(state, user.id, cohort.id) && (
-                    <button className={secondary} onClick={() => setPaymentStudentId(e.studentId)}>
-                      {tr("Record payment")}
-                    </button>
-                  )}
+                  {state &&
+                    teacherCanRecordPayment(state, user.id, cohort.id) &&
+                    (glass ? (
+                      <GlassButton
+                        type="button"
+                        size="md"
+                        className="min-h-11"
+                        onClick={() => setPaymentStudentId(e.studentId)}
+                      >
+                        {tr("Record payment")}
+                      </GlassButton>
+                    ) : (
+                      <button
+                        className={secondary}
+                        onClick={() => setPaymentStudentId(e.studentId)}
+                      >
+                        {tr("Record payment")}
+                      </button>
+                    ))}
                   {canManage && (
                     <StudentLoginLinkDialog
                       student={{
@@ -566,20 +1304,38 @@ export function TeacherCohorts({
                       }}
                     />
                   )}
-                  {canManage && !isInactiveCohort(cohort.status) && (
-                    <button
-                      className={portalDestructiveAction}
-                      onClick={() =>
-                        openEditor({
-                          kind: "end",
-                          enrollmentId: e.id,
-                          values: { until: addDays(today > e.from ? today : e.from, 1) },
-                        })
-                      }
-                    >
-                      {tr("End enrollment")}
-                    </button>
-                  )}
+                  {canManage &&
+                    !isInactiveCohort(cohort.status) &&
+                    (glass ? (
+                      <GlassButton
+                        type="button"
+                        destructive
+                        size="md"
+                        className="min-h-11"
+                        onClick={() =>
+                          openEditor({
+                            kind: "end",
+                            enrollmentId: e.id,
+                            values: { until: addDays(today > e.from ? today : e.from, 1) },
+                          })
+                        }
+                      >
+                        {tr("End enrollment")}
+                      </GlassButton>
+                    ) : (
+                      <button
+                        className={portalDestructiveAction}
+                        onClick={() =>
+                          openEditor({
+                            kind: "end",
+                            enrollmentId: e.id,
+                            values: { until: addDays(today > e.from ? today : e.from, 1) },
+                          })
+                        }
+                      >
+                        {tr("End enrollment")}
+                      </button>
+                    ))}
                 </div>
                 <div className="w-full">
                   <TeacherStudentBilling
@@ -592,7 +1348,11 @@ export function TeacherCohorts({
               </div>
             ))}
             {!visibleEnrollments.length && (
-              <p className="mt-4 text-sm text-slate-600">
+              <p
+                className={
+                  glass ? "mt-4 text-sm text-[var(--lg-muted)]" : "mt-4 text-sm text-slate-600"
+                }
+              >
                 {tr(
                   enrollments.length
                     ? "No active students in this cohort. Turn on Show inactive students to see them."
@@ -603,38 +1363,73 @@ export function TeacherCohorts({
               </p>
             )}
           </section>
-          <section aria-label={tr("Cohort details")} className={panel}>
+          <section aria-label={tr("Cohort details")} className={panelClass}>
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <h2 className="font-semibold">{tr("Cohort details")}</h2>
-                <p className="mt-2 text-sm text-slate-600">
+                <p
+                  className={
+                    glass ? "mt-2 text-sm text-[var(--lg-muted)]" : "mt-2 text-sm text-slate-600"
+                  }
+                >
                   {tr("Timezone")}: {cohort.timezone}
                 </p>
               </div>
-              {canManage && (
-                <button
-                  className={secondary}
-                  onClick={() =>
-                    openEditor({
-                      kind: "details",
-                      values: {
-                        name: cohort.name,
-                        level: cohort.level ?? "",
-                        color: cohort.color ?? "#74a9d8",
-                      },
-                    })
-                  }
-                >
-                  {tr("Edit details")}
-                </button>
-              )}
+              {canManage &&
+                (glass ? (
+                  <GlassButton
+                    type="button"
+                    size="md"
+                    className="min-h-11"
+                    onClick={() =>
+                      openEditor({
+                        kind: "details",
+                        values: {
+                          name: cohort.name,
+                          level: cohort.level ?? "",
+                          color: cohort.color ?? "#74a9d8",
+                        },
+                      })
+                    }
+                  >
+                    {tr("Edit details")}
+                  </GlassButton>
+                ) : (
+                  <button
+                    className={secondary}
+                    onClick={() =>
+                      openEditor({
+                        kind: "details",
+                        values: {
+                          name: cohort.name,
+                          level: cohort.level ?? "",
+                          color: cohort.color ?? "#74a9d8",
+                        },
+                      })
+                    }
+                  >
+                    {tr("Edit details")}
+                  </button>
+                ))}
             </div>
             <div className="mt-4">
               <LearningFeaturesSummary value={cohort.learningFeatures} />
             </div>
             {canManage ? (
-              <details className="group mt-3 text-sm text-slate-600">
-                <summary className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 font-medium text-slate-700">
+              <details
+                className={
+                  glass
+                    ? "group mt-3 text-sm text-[var(--lg-muted)]"
+                    : "group mt-3 text-sm text-slate-600"
+                }
+              >
+                <summary
+                  className={
+                    glass
+                      ? "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 font-medium text-[var(--lg-foreground)]"
+                      : "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 font-medium text-slate-700"
+                  }
+                >
                   {tr("Management permissions")}
                   <ChevronDown size={16} aria-hidden="true" className="group-open:rotate-180" />
                 </summary>
@@ -645,48 +1440,90 @@ export function TeacherCohorts({
                 </p>
               </details>
             ) : (
-              <p className="mt-4 text-sm text-slate-600">
+              <p
+                className={
+                  glass ? "mt-4 text-sm text-[var(--lg-muted)]" : "mt-4 text-sm text-slate-600"
+                }
+              >
                 {tr("An admin must assign you as a cohort manager to edit this cohort.")}
               </p>
             )}
-            {cohort.status === "draft" && canManage && (
-              <button
-                className={`${secondary} mt-4`}
-                disabled={busy}
-                onClick={() => openEditor({ kind: "activate", values: {} })}
-              >
-                {tr("Activate cohort")}
-              </button>
-            )}
+            {cohort.status === "draft" &&
+              canManage &&
+              (glass ? (
+                <GlassButton
+                  type="button"
+                  size="md"
+                  className="mt-4 min-h-11"
+                  disabled={busy}
+                  onClick={() => openEditor({ kind: "activate", values: {} })}
+                >
+                  {tr("Activate cohort")}
+                </GlassButton>
+              ) : (
+                <button
+                  className={`${secondary} mt-4`}
+                  disabled={busy}
+                  onClick={() => openEditor({ kind: "activate", values: {} })}
+                >
+                  {tr("Activate cohort")}
+                </button>
+              ))}
           </section>
-          <section className={panel}>
+          <section className={panelClass}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="flex items-center gap-2 font-semibold">
                 <CalendarDays size={19} />
                 {tr("Cohort timetables")}
               </h2>
-              {canManage && !isInactiveCohort(cohort.status) && (
-                <button
-                  className={primary}
-                  onClick={() =>
-                    openEditor({
-                      kind: "plan",
-                      values: {
-                        subjectId: cohort.subjects[0]?.id ?? "",
-                        from: today > cohort.start ? today : cohort.start,
-                        end: cohort.end ?? "",
-                        days: "",
-                        time: "17:00",
-                        minutes: "60",
-                        every: "1",
-                      },
-                    })
-                  }
-                >
-                  <Plus size={16} />
-                  {tr("Add timetable")}
-                </button>
-              )}
+              {canManage &&
+                !isInactiveCohort(cohort.status) &&
+                (glass ? (
+                  <GlassButton
+                    type="button"
+                    variant="filled"
+                    size="md"
+                    className="min-h-11"
+                    icon={<Plus size={16} aria-hidden="true" />}
+                    onClick={() =>
+                      openEditor({
+                        kind: "plan",
+                        values: {
+                          subjectId: cohort.subjects[0]?.id ?? "",
+                          from: today > cohort.start ? today : cohort.start,
+                          end: cohort.end ?? "",
+                          days: "",
+                          time: "17:00",
+                          minutes: "60",
+                          every: "1",
+                        },
+                      })
+                    }
+                  >
+                    {tr("Add timetable")}
+                  </GlassButton>
+                ) : (
+                  <button
+                    className={primary}
+                    onClick={() =>
+                      openEditor({
+                        kind: "plan",
+                        values: {
+                          subjectId: cohort.subjects[0]?.id ?? "",
+                          from: today > cohort.start ? today : cohort.start,
+                          end: cohort.end ?? "",
+                          days: "",
+                          time: "17:00",
+                          minutes: "60",
+                          every: "1",
+                        },
+                      })
+                    }
+                  >
+                    <Plus size={16} />
+                    {tr("Add timetable")}
+                  </button>
+                ))}
             </div>
             {!!plans.length && (
               <table role="table" className="cohort-timetable-table mt-5 w-full text-left">
@@ -705,7 +1542,13 @@ export function TeacherCohorts({
                   {plans.map((p) => (
                     <tr role="row" key={p.id}>
                       <td role="cell" className="cohort-timetable-subject">
-                        <p className="break-words text-sm font-semibold text-slate-900">
+                        <p
+                          className={
+                            glass
+                              ? "break-words text-sm font-semibold text-[var(--lg-foreground)]"
+                              : "break-words text-sm font-semibold text-slate-900"
+                          }
+                        >
                           {cohort.subjects.find((s) => s.id === p.subjectId)?.name}
                         </p>
                       </td>
@@ -718,7 +1561,13 @@ export function TeacherCohorts({
                         />
                       </td>
                       <td role="cell" className="cohort-timetable-period">
-                        <span className="cohort-timetable-label mb-1 text-xs font-medium text-slate-600">
+                        <span
+                          className={
+                            glass
+                              ? "cohort-timetable-label mb-1 text-xs font-medium text-[var(--lg-muted)]"
+                              : "cohort-timetable-label mb-1 text-xs font-medium text-slate-600"
+                          }
+                        >
                           {tr("Effective dates")}
                         </span>
                         <TimetablePeriod from={p.from} until={p.until} />
@@ -727,7 +1576,31 @@ export function TeacherCohorts({
                         {canManage &&
                           !isInactiveCohort(cohort.status) &&
                           !p.temporary &&
-                          !p.paused && (
+                          !p.paused &&
+                          (glass ? (
+                            <GlassButton
+                              type="button"
+                              size="md"
+                              className="min-h-11"
+                              onClick={() =>
+                                openEditor({
+                                  kind: "plan",
+                                  plan: p,
+                                  values: {
+                                    subjectId: p.subjectId,
+                                    from: p.from > today ? p.from : today,
+                                    end: p.until ? addDays(p.until, -1) : "",
+                                    days: p.days.join(","),
+                                    time: p.time,
+                                    minutes: String(p.minutes),
+                                    every: String(p.every),
+                                  },
+                                })
+                              }
+                            >
+                              {tr("Edit timetable")}
+                            </GlassButton>
+                          ) : (
                             <button
                               className={secondary}
                               onClick={() =>
@@ -748,7 +1621,7 @@ export function TeacherCohorts({
                             >
                               {tr("Edit timetable")}
                             </button>
-                          )}
+                          ))}
                       </td>
                     </tr>
                   ))}
@@ -756,7 +1629,11 @@ export function TeacherCohorts({
               </table>
             )}
             {!plans.length && (
-              <p className="mt-4 text-sm text-slate-600">
+              <p
+                className={
+                  glass ? "mt-4 text-sm text-[var(--lg-muted)]" : "mt-4 text-sm text-slate-600"
+                }
+              >
                 {tr("No timetables yet. Add your first recurring lesson.")}
               </p>
             )}
@@ -789,22 +1666,44 @@ export function TeacherCohorts({
             );
             if (!groupedCourses.length) return null;
             return (
-              <section key={group.title} aria-label={tr(group.title)}>
-                <h2 className="text-lg font-semibold text-slate-900">{tr(group.title)}</h2>
-                <p className="mt-1 mb-4 max-w-2xl text-sm leading-6 text-slate-600">
+              <section
+                key={group.title}
+                aria-label={tr(group.title)}
+                className={glass ? panelClass : undefined}
+              >
+                <h2
+                  className={
+                    glass
+                      ? "text-lg font-semibold text-[var(--lg-foreground)]"
+                      : "text-lg font-semibold text-slate-900"
+                  }
+                >
+                  {tr(group.title)}
+                </h2>
+                <p
+                  className={
+                    glass
+                      ? "mt-1 mb-4 max-w-2xl text-sm leading-6 text-[var(--lg-muted)]"
+                      : "mt-1 mb-4 max-w-2xl text-sm leading-6 text-slate-600"
+                  }
+                >
                   {tr(group.description)}
                 </p>
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                   {groupedCourses.map((c) => (
                     <button
                       key={c.id}
-                      className={`${panel} surface-hover text-left hover:border-sky-400 focus-visible:ring-2 focus-visible:ring-sky-600`}
+                      className={
+                        glass
+                          ? "surface-hover rounded-2xl border border-[var(--lg-separator)] bg-[var(--lg-within)] p-5 text-left hover:bg-[var(--lg-within-active)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--lg-ring)]"
+                          : `${panel} surface-hover text-left hover:border-sky-400 focus-visible:ring-2 focus-visible:ring-sky-600`
+                      }
                       onClick={() => {
                         setSelectedId(c.id);
                         setNotice("");
                       }}
                     >
-                      <span className="text-xs font-semibold text-sky-800">
+                      <span className="text-xs font-semibold text-sky-700">
                         {c.createdBy === user.id
                           ? tr("Created by you")
                           : teacherCanManage(state!, user.id, c.id)
@@ -812,9 +1711,25 @@ export function TeacherCohorts({
                             : tr("Assigned to teach")}{" "}
                         · {tr(c.status)}
                       </span>
-                      <h3 className="mt-2 text-lg font-semibold text-slate-900">{c.name}</h3>
-                      <p className="mt-2 text-sm text-slate-600">{c.level || c.timezone}</p>
-                      <span className="mt-4 block text-sm font-semibold text-sky-900">
+                      <h3
+                        className={
+                          glass
+                            ? "mt-2 text-lg font-semibold text-[var(--lg-foreground)]"
+                            : "mt-2 text-lg font-semibold text-slate-900"
+                        }
+                      >
+                        {c.name}
+                      </h3>
+                      <p
+                        className={
+                          glass
+                            ? "mt-2 text-sm text-[var(--lg-muted)]"
+                            : "mt-2 text-sm text-slate-600"
+                        }
+                      >
+                        {c.level || c.timezone}
+                      </p>
+                      <span className="mt-4 block text-sm font-semibold text-sky-700">
                         {tr(
                           teacherCanManage(state!, user.id, c.id) ? "Manage cohort" : "View cohort",
                         )}{" "}
@@ -827,391 +1742,84 @@ export function TeacherCohorts({
             );
           })}
           {!courses.length && snapshot && (
-            <div className={`${panel} sm:col-span-2`}>
+            <div className={`${panelClass} sm:col-span-2`}>
               <h2 className="font-semibold">{tr("Your cohorts start here")}</h2>
-              <p className="mt-2 text-sm text-slate-600">
+              <p
+                className={
+                  glass ? "mt-2 text-sm text-[var(--lg-muted)]" : "mt-2 text-sm text-slate-600"
+                }
+              >
                 {tr("Create your first cohort, or ask an admin to assign you to one.")}
               </p>
             </div>
           )}
           {!!courses.length && !visibleCourses.length && (
-            <div className={panel}>
+            <div className={panelClass}>
               <h2 className="font-semibold">{tr("No active cohorts.")}</h2>
-              <p className="mt-2 text-sm text-slate-600">
+              <p
+                className={
+                  glass ? "mt-2 text-sm text-[var(--lg-muted)]" : "mt-2 text-sm text-slate-600"
+                }
+              >
                 {tr("Turn on Show inactive cohorts to see finished and archived cohorts.")}
               </p>
             </div>
           )}
         </div>
       )}
-      <Dialog
-        open={!!editor}
-        onOpenChange={(open) => {
-          if (!open && !busy) {
-            setEditor(null);
-            setError("");
-          }
-        }}
-      >
-        <DialogContent
-          className="max-h-[90dvh] overflow-y-auto sm:max-w-xl"
-          closeLabel={tr("Close")}
-        >
-          <DialogHeader>
-            <DialogTitle>{review ? tr("Review cohort changes") : title}</DialogTitle>
-            {review && (
-              <DialogDescription>{tr("Review these changes before saving.")}</DialogDescription>
-            )}
-          </DialogHeader>
-          {error && (
-            <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">
-              <PortalErrorMessage
-                error={error}
-                fallback="Could not complete this action. Try again."
-              />
-            </div>
-          )}
-          {editor && (
-            <fieldset disabled={busy} className="space-y-4">
-              {!review && (
-                <form
-                  className="space-y-4"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void prepare();
-                  }}
-                >
-                  {editor.kind === "details" && (
-                    <>
-                      {field("Cohort name", "name")}
-                      {field("Level (optional)", "level")}
-                      {field("Cohort color", "color", "color")}
-                    </>
-                  )}
-                  {editor.kind === "plan" && (
-                    <>
-                      <p className="text-sm text-slate-600">
-                        {tr(
-                          "Changes apply from the chosen date. Earlier lessons keep their history.",
-                        )}{" "}
-                        · {cohort?.timezone}
-                      </p>
-                      <div>
-                        <label
-                          htmlFor="teacher-timetable-subject"
-                          className="block text-sm font-medium"
-                        >
-                          {tr("Subject")}
-                        </label>
-                        <select
-                          id="teacher-timetable-subject"
-                          className={input}
-                          required
-                          disabled={!!editor.plan}
-                          value={editor.values.subjectId}
-                          onChange={(e) => change("subjectId", e.target.value)}
-                        >
-                          <option value="">{tr("Choose a subject")}</option>
-                          {cohort?.subjects.map((s) => (
-                            <option key={s.id} value={s.id}>
-                              {s.name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      {field("Effective from", "from", "date", today)}
-                      {field("Timetable ends (optional)", "end", "date", editor.values.from)}
-                      <fieldset>
-                        <legend className="text-sm font-medium">{tr("Weekdays")}</legend>
-                        <div className="mt-2 flex flex-wrap gap-2">
-                          {[1, 2, 3, 4, 5, 6, 0].map((d) => (
-                            <label
-                              key={d}
-                              className="flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm"
-                            >
-                              <input
-                                type="checkbox"
-                                checked={editor.values.days.split(",").includes(String(d))}
-                                onChange={(e) => {
-                                  const days = editor.values.days.split(",").filter(Boolean);
-                                  change(
-                                    "days",
-                                    (e.target.checked
-                                      ? [...days, String(d)]
-                                      : days.filter((v) => v !== String(d))
-                                    ).join(","),
-                                  );
-                                }}
-                              />
-                              {new Intl.DateTimeFormat(intlLocale, {
-                                weekday: "short",
-                                timeZone: "UTC",
-                              }).format(new Date(Date.UTC(2026, 0, 4 + d)))}
-                            </label>
-                          ))}
-                        </div>
-                      </fieldset>
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        {field("Lesson time", "time", "time")}
-                        {field("Duration (minutes)", "minutes", "number", "15")}
-                        {field("Repeat every (weeks)", "every", "number", "1")}
-                      </div>
-                    </>
-                  )}
-                  {editor.kind === "enroll" && (
-                    <>
-                      <div className="rounded-xl border border-sky-200 bg-sky-50 p-4">
-                        <button
-                          type="button"
-                          className={secondary}
-                          disabled={busy}
-                          onClick={() => {
-                            setNewStudentOpen(!newStudentOpen);
-                            setNewStudentError("");
-                            setNewStudent({
-                              name: "",
-                              email: "",
-                              password: newStudentOpen ? "" : generateStudentPassword(),
-                            });
-                          }}
-                        >
-                          {tr(newStudentOpen ? "Cancel new account" : "Create new student")}
-                        </button>
-                        {newStudentOpen && (
-                          <div className="mt-4 space-y-3">
-                            <p className="text-sm text-slate-600">
-                              {tr(
-                                "After creating the account, copy the login details and sign-in link to share privately.",
-                              )}
-                            </p>
-                            <label className="block text-sm font-medium">
-                              {tr("Full name")}
-                              <input
-                                className={input}
-                                disabled={busy}
-                                value={newStudent.name}
-                                onChange={(e) =>
-                                  setNewStudent({ ...newStudent, name: e.target.value })
-                                }
-                              />
-                            </label>
-                            <label className="block text-sm font-medium">
-                              {tr("Email")}
-                              <input
-                                className={input}
-                                type="email"
-                                disabled={busy}
-                                value={newStudent.email}
-                                onChange={(e) =>
-                                  setNewStudent({ ...newStudent, email: e.target.value })
-                                }
-                              />
-                            </label>
-                            <StudentPasswordField
-                              value={newStudent.password}
-                              disabled={busy}
-                              onChange={(password) => setNewStudent({ ...newStudent, password })}
-                            />
-                            {newStudentError && (
-                              <p role="alert" className="text-sm text-red-800">
-                                {newStudentError}
-                              </p>
-                            )}
-                            <button
-                              type="button"
-                              className={primary}
-                              disabled={busy || !studentAccountReady(newStudent)}
-                              onClick={() => void createStudent()}
-                            >
-                              {tr(busy ? "Creating account…" : "Create student account")}
-                            </button>
-                          </div>
-                        )}
-                        {createdStudent && (
-                          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-sky-950">
-                            {tr("Account created")}: {createdStudent.name}
-                            <StudentLoginLinkDialog
-                              student={createdStudent}
-                              credentials={createdStudent}
-                            />
-                          </div>
-                        )}
-                      </div>
-                      <label className="block text-sm font-medium">
-                        {tr("Find an existing student")}
-                        <input
-                          className={input}
-                          type="search"
-                          value={query}
-                          onChange={(e) => setQuery(e.target.value)}
-                          placeholder={tr("Search by name")}
-                        />
-                      </label>
-                      {searching && (
-                        <p role="status" className="text-sm text-slate-600">
-                          {tr("Finding students…")}
-                        </p>
-                      )}
-                      {searchError && (
-                        <p role="alert" className="text-sm text-red-800">
-                          {tr(searchError)}
-                        </p>
-                      )}
-                      <div>
-                        <label
-                          htmlFor="teacher-enrollment-student"
-                          className="block text-sm font-medium"
-                        >
-                          {tr("Student")}
-                        </label>
-                        <select
-                          id="teacher-enrollment-student"
-                          className={input}
-                          required
-                          value={editor.values.studentId}
-                          onChange={(e) => change("studentId", e.target.value)}
-                        >
-                          <option value="">{tr("Choose a student")}</option>
-                          {found
-                            .filter(
-                              (s) =>
-                                !isInactiveStudent(s.status) &&
-                                !enrollments.some((e) => e.studentId === s.id),
-                            )
-                            .map((s) => (
-                              <option key={s.id} value={s.id}>
-                                {s.name}
-                              </option>
-                            ))}
-                        </select>
-                      </div>
-                      {!searching && !searchError && !found.length && (
-                        <p className="text-sm text-slate-600">
-                          {tr("No matching students. Try another name.")}
-                        </p>
-                      )}
-                      {field("Joining date", "from", "date", today)}
-                    </>
-                  )}
-                  {editor.kind === "end" && (
-                    <>
-                      <p className="text-sm text-slate-600">
-                        {tr(
-                          "The student will stop attending from this date. Previous lessons and payments stay in their history.",
-                        )}
-                      </p>
-                      {field("Leaving date", "until", "date", today)}
-                    </>
-                  )}
-                  <button className={primary} type="submit">
-                    {busy ? tr("Preparing review…") : tr("Review changes")}
-                  </button>
-                </form>
-              )}
+      {glass ? (
+        editor && (
+          <GlassModal
+            open
+            onOpenChange={(open) => {
+              if (!open && !busy) {
+                setEditor(null);
+                setError("");
+              }
+            }}
+            role="dialog"
+            size="lg"
+            dismissible={!busy}
+            className="aura-glass-overlay-modal"
+          >
+            <GlassModal.Header>
+              <GlassModal.Title>{review ? tr("Review cohort changes") : title}</GlassModal.Title>
+              <GlassModal.Close aria-label={tr("Close")} data-side="far" disabled={busy} />
+            </GlassModal.Header>
+            <GlassModal.Body className="aura-overlay-body">
               {review && (
-                <div className="space-y-4">
-                  <p className="text-sm font-medium">
-                    {commands[0]?.type === "course.status" ? tr("Activate cohort") : title} ·{" "}
-                    {cohort?.name}
-                  </p>
-                  {editor.kind === "details" && commands[0]?.type !== "course.status" && (
-                    <p className="text-sm">
-                      {editor.values.name} · {editor.values.level}
-                    </p>
-                  )}
-                  {editor.kind === "enroll" && (
-                    <p className="text-sm">
-                      {found.find((s) => s.id === editor.values.studentId)?.name} ·{" "}
-                      {tr("Joining date")}: {editor.values.from}
-                    </p>
-                  )}
-                  {editor.kind === "end" && (
-                    <p className="text-sm">
-                      {name(enrollments.find((e) => e.id === editor.enrollmentId)?.studentId ?? "")}{" "}
-                      · {tr("Leaving date")}: {editor.values.until}
-                    </p>
-                  )}
-                  {editor.kind === "plan" && (
-                    <p className="text-sm">
-                      {tr("Effective from")}: {editor.values.from} · {editor.values.time} ·{" "}
-                      {cohort?.timezone}
-                    </p>
-                  )}
-                  <p className="text-sm text-slate-600">
-                    {tr("{value0} lessons affected", { value0: review.lessons.length })}
-                  </p>
-                  <ul className="max-h-48 space-y-2 overflow-y-auto text-sm">
-                    {review.lessons.slice(0, 10).map((l) => (
-                      <li key={l.id} className="rounded-xl bg-sky-50 p-3">
-                        {localTime(l.after.startsAt, cohort?.timezone ?? zone)} · {l.after.minutes}{" "}
-                        {tr("min")}
-                      </li>
-                    ))}
-                  </ul>
-                  {review.issues.length > 0 && (
-                    <label className="block rounded-xl bg-amber-50 p-3 text-sm">
-                      <ul className="mb-3 list-disc pl-5">
-                        {review.issues.map((issue) => (
-                          <li key={issue}>{tr(issue)}</li>
-                        ))}
-                      </ul>
-                      <input
-                        type="checkbox"
-                        checked={acknowledged}
-                        onChange={(e) => setAcknowledged(e.target.checked)}
-                      />{" "}
-                      {tr("I have reviewed these warnings.")}
-                    </label>
-                  )}
-                  <div className="flex flex-wrap gap-3">
-                    <button
-                      className={primary}
-                      disabled={review.issues.length > 0 && !acknowledged}
-                      onClick={async () => {
-                        setBusy(true);
-                        setError("");
-                        try {
-                          await applyChanges(commands, review.token, acknowledged);
-                          setEditor(null);
-                          setReview(null);
-                          await saved();
-                        } catch (failure) {
-                          setError(
-                            failure instanceof Error ? failure.message : "Could not save changes",
-                          );
-                          setReview(null);
-                        } finally {
-                          setBusy(false);
-                        }
-                      }}
-                    >
-                      {busy ? tr("Saving…") : tr("Save changes")}
-                    </button>
-                    <button
-                      className={secondary}
-                      onClick={() => {
-                        setReview(null);
-                        setCommands([]);
-                      }}
-                    >
-                      {tr("Back")}
-                    </button>
-                  </div>
-                </div>
+                <p className="aura-overlay-description">
+                  {tr("Review these changes before saving.")}
+                </p>
               )}
-              <button
-                className={secondary}
-                onClick={() => {
-                  setEditor(null);
-                  setError("");
-                }}
-              >
-                {tr("Cancel")}
-              </button>
-            </fieldset>
-          )}
-        </DialogContent>
-      </Dialog>
+              {editorBody}
+            </GlassModal.Body>
+          </GlassModal>
+        )
+      ) : (
+        <Dialog
+          open={!!editor}
+          onOpenChange={(open) => {
+            if (!open && !busy) {
+              setEditor(null);
+              setError("");
+            }
+          }}
+        >
+          <DialogContent
+            className="max-h-[90dvh] overflow-y-auto sm:max-w-xl"
+            closeLabel={tr("Close")}
+          >
+            <DialogHeader>
+              <DialogTitle>{review ? tr("Review cohort changes") : title}</DialogTitle>
+              {review && (
+                <DialogDescription>{tr("Review these changes before saving.")}</DialogDescription>
+              )}
+            </DialogHeader>
+            {editorBody}
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }

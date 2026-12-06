@@ -85,6 +85,7 @@ import {
   type StudentBillingSaveOptions,
   type TeacherPaymentTerms,
 } from "@/lib/portal-workflows";
+import { GlassSpinner } from "@/components/ui/portal-glass";
 import { portalRequestError } from "@/lib/request-error";
 import { AnnouncementsWorkspace } from "./AnnouncementsWorkspace";
 import { AttendanceLessonCancellation } from "./AttendanceLessonCancellation";
@@ -103,17 +104,18 @@ import { AttendanceManager, PerformanceWorkspace } from "./StaffLearningViews";
 import { StaffOverview } from "./StaffOverview";
 import { StudentsView, TeachersView } from "./StaffPeopleDirectory";
 import { Panel } from "./StaffPortalPrimitives";
+import { useStudentGlass } from "./StudentPortalShared";
 import { TeacherCohorts } from "./TeacherCohorts";
 import { WidgetBoundary, type WidgetStatus } from "./WidgetBoundary";
 
 const AdminAnalytics = lazy(() => import("./analytics/AdminAnalytics"));
 
 const baseNav: PortalNavItem[] = [
-  { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "classes", label: "Cohorts", icon: GraduationCap },
-  { id: "attendance", label: "Attendance", icon: CheckCircle2 },
-  { id: "assignments", label: "Homework", icon: BookOpenCheck },
-  { id: "performance", label: "Performance", icon: BarChart3 },
+  { id: "overview", label: "Overview", tabLabel: "Tab: Overview", icon: LayoutDashboard },
+  { id: "classes", label: "Cohorts", tabLabel: "Tab: Cohorts", icon: GraduationCap },
+  { id: "attendance", label: "Attendance", tabLabel: "Tab: Attendance", icon: CheckCircle2 },
+  { id: "assignments", label: "Homework", tabLabel: "Tab: Homework", icon: BookOpenCheck },
+  { id: "performance", label: "Performance", tabLabel: "Tab: Performance", icon: BarChart3 },
   {
     id: "announcements",
     label: "Announcements",
@@ -121,11 +123,18 @@ const baseNav: PortalNavItem[] = [
     widget: '[data-widget-open="announcements"]',
   },
   { id: "notifications", label: "Notifications", icon: Bell },
-  { id: "payments", label: "Payments", icon: WalletCards, widget: '[data-widget-open="payments"]' },
+  {
+    id: "payments",
+    label: "Payments",
+    tabLabel: "Tab: Payments",
+    icon: WalletCards,
+    widget: '[data-widget-open="payments"]',
+  },
 ];
 
 export function StaffPortal() {
   const { tr, intlLocale } = usePortalI18n();
+  const glass = useStudentGlass();
 
   const { user, demoMode } = useAuth();
   const role = user?.role === "admin" ? "admin" : "teacher";
@@ -325,14 +334,15 @@ export function StaffPortal() {
       role === "admin"
         ? [
             baseNav[0],
-            { id: "analytics", label: "Analytics", icon: BarChart3 },
+            { id: "analytics", label: "Analytics", tabLabel: "Tab: Analytics", icon: BarChart3 },
             baseNav[1],
-            { id: "students", label: tr("Students"), icon: Users },
+            { id: "students", label: tr("Students"), tabLabel: "Tab: Students", icon: Users },
             { id: "teachers", label: tr("Teachers"), icon: ShieldCheck },
             ...baseNav.slice(2),
             {
               id: "cohorts",
               label: tr("Cohort management"),
+              tabLabel: "Tab: Cohorts",
               icon: Settings2,
               widget: '[data-widget-open="classes"]',
             },
@@ -340,9 +350,9 @@ export function StaffPortal() {
         : [
             baseNav[0],
             { ...baseNav[1], widget: '[data-widget-open="classes"]' },
-            { id: "students", label: tr("My students"), icon: Users },
+            { id: "students", label: tr("My students"), tabLabel: "Tab: Students", icon: Users },
             ...baseNav.slice(2),
-            { id: "cohorts", label: tr("My cohorts"), icon: Settings2 },
+            { id: "cohorts", label: tr("My cohorts"), tabLabel: "Tab: Cohorts", icon: Settings2 },
           ],
     [role, tr],
   );
@@ -925,9 +935,19 @@ export function StaffPortal() {
   const content = analyticsActive ? (
     <Suspense
       fallback={
-        <div role="status" className="p-6 text-sm text-slate-600">
-          {tr("Opening analytics…")}
-        </div>
+        glass ? (
+          <div
+            role="status"
+            className="portal-card flex items-center gap-3 rounded-[22px] p-6 text-sm text-slate-600"
+          >
+            <GlassSpinner size="sm" aria-hidden="true" />
+            <span>{tr("Opening analytics…")}</span>
+          </div>
+        ) : (
+          <div role="status" className="p-6 text-sm text-slate-600">
+            {tr("Opening analytics…")}
+          </div>
+        )
       }
     >
       <AdminAnalytics key={user?.id} demoMode={demoMode} onNavigate={setActive} />

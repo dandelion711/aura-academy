@@ -2,7 +2,7 @@ import { discountFromPrices } from "@/lib/billing";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { calendarMonthDays, formatDisplayDate } from "@/lib/date-time";
 import { StudentBillingDetailsDialog } from "./StudentBillingDetails";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import type { ClassRecord, StudentRecord, TeacherRecord } from "@/lib/portal-data";
@@ -16,7 +16,9 @@ import {
 } from "@/lib/portal-workflows";
 import { ExpandableDataSection, PaginatedDataSection } from "./ExpandableDataSection";
 import { Button } from "@/components/ui/button";
-import { GlassButton } from "@/components/ui/portal-glass";
+import { GlassButton, GlassModal, GlassSegmentedControl } from "@/components/ui/portal-glass";
+import { GlassClassSelect } from "@/components/ui/portal-glass-select";
+import { useStudentGlass } from "./StudentPortalShared";
 import {
   Dialog,
   DialogContent,
@@ -37,7 +39,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-const fieldClass = "h-11 rounded-xl border-slate-200 bg-white shadow-none";
+const fieldClass = "h-11 rounded-xl border-slate-200 bg-white/80 shadow-none";
 
 function Panel({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return <div className={`portal-card rounded-[26px] p-5 sm:p-6 ${className}`}>{children}</div>;
@@ -69,10 +71,12 @@ function TeacherTermsDialog({
   onSave: (terms: TeacherPaymentTerms) => Promise<void>;
 }) {
   const { tr } = usePortalI18n();
+  const glass = useStudentGlass();
 
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [currencies, setCurrencies] = useState<Record<string, string>>({});
+  const [status, setStatus] = useState<TeacherPaymentTerms["status"]>(terms.status);
   const teacherCohorts = classes
     .filter((classRecord) => classRecord.teacherIds.includes(teacher.id))
     .map((classRecord) => ({
@@ -107,7 +111,7 @@ function TeacherTermsDialog({
           ...Object.fromEntries(parsedRates),
         },
         nextPayDate: String(form.get("nextPayDate")),
-        status: String(form.get("status")) as TeacherPaymentTerms["status"],
+        status: glass ? status : (String(form.get("status")) as TeacherPaymentTerms["status"]),
       });
       setOpen(false);
       toast.success(tr("{value0}’s payment terms updated", { value0: teacher.name }));
@@ -119,11 +123,157 @@ function TeacherTermsDialog({
       setSaving(false);
     }
   };
+  const formContent = (
+    <form onSubmit={submit} className={glass ? "space-y-4" : "mt-3 space-y-4"}>
+      <div className="space-y-3">
+        <Label>{tr("Cohort rates per 60 minutes")}</Label>
+        {teacherCohorts.length ? (
+          <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
+            {teacherCohorts.map(({ classRecord, subjectNames }) => (
+              <div key={classRecord.id} className="grid gap-3 rounded-2xl bg-slate-50 p-3">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">{classRecord.name}</p>
+                  <p className="mt-0.5 text-[10px] text-slate-400">
+                    {subjectNames.length ? subjectNames.join(" · ") : tr("No subject assigned yet")}
+                  </p>
+                </div>
+                <Input
+                  name={`rate-${classRecord.id}`}
+                  aria-label={tr("{value0} hourly rate", { value0: classRecord.name })}
+                  type="number"
+                  required
+                  min={0}
+                  step={
+                    10 **
+                    -currencyDigits(
+                      currencies[classRecord.id] ??
+                        terms.cohortRates[classRecord.id]?.currency ??
+                        "USD",
+                    )
+                  }
+                  defaultValue={terms.cohortRates[classRecord.id]?.amount ?? 0}
+                  className={fieldClass}
+                />
+                <CurrencySelect
+                  label={`${tr("Currency")} · ${classRecord.name}`}
+                  value={
+                    currencies[classRecord.id] ??
+                    terms.cohortRates[classRecord.id]?.currency ??
+                    "USD"
+                  }
+                  onChange={(currency) =>
+                    setCurrencies((current) => ({ ...current, [classRecord.id]: currency }))
+                  }
+                  className={`${fieldClass} w-full border px-3 py-2 text-sm`}
+                />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-500">
+            {tr("Add this teacher to a cohort before setting a rate.")}
+          </p>
+        )}
+      </div>
+      <div className="space-y-2">
+        <Label>{tr("Next pay date")}</Label>
+        <Input
+          name="nextPayDate"
+          type="date"
+          required
+          defaultValue={inputDate(terms.nextPayDate)}
+          className={fieldClass}
+        />
+      </div>
+      <div className="space-y-2">
+        <Label>{tr("Payment status")}</Label>
+        {glass ? (
+          <GlassClassSelect
+            label={tr("Payment status")}
+            value={status}
+            onValueChange={(value) => setStatus(value as TeacherPaymentTerms["status"])}
+            options={[
+              { value: "active", label: tr("Active") },
+              { value: "on_hold", label: tr("On hold") },
+            ]}
+          />
+        ) : (
+          <Select name="status" defaultValue={terms.status}>
+            <SelectTrigger className={fieldClass}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="active">{tr("Active")}</SelectItem>
+              <SelectItem value="on_hold">{tr("On hold")}</SelectItem>
+            </SelectContent>
+          </Select>
+        )}
+      </div>
+      {glass ? (
+        <GlassButton
+          type="submit"
+          variant="filled"
+          loading={saving}
+          disabled={saving}
+          className="w-full justify-center"
+        >
+          {saving ? tr("Saving…") : tr("Save payment terms")}
+        </GlassButton>
+      ) : (
+        <Button disabled={saving} type="submit" className="h-11 w-full rounded-xl bg-[#173c5a]">
+          {saving ? tr("Saving…") : tr("Save payment terms")}
+        </Button>
+      )}
+    </form>
+  );
+  if (glass) {
+    return (
+      <>
+        <GlassButton
+          type="button"
+          size="sm"
+          icon={<Pencil className="h-3.5 w-3.5" />}
+          onClick={() => {
+            setCurrencies({});
+            setStatus(terms.status);
+            setOpen(true);
+          }}
+        >
+          {tr("Edit terms")}
+        </GlassButton>
+        <GlassModal
+          open={open}
+          onOpenChange={(nextOpen) => {
+            if (nextOpen) {
+              setCurrencies({});
+              setStatus(terms.status);
+            }
+            setOpen(nextOpen);
+          }}
+          role="dialog"
+          size="lg"
+          className="aura-glass-overlay-modal"
+        >
+          <GlassModal.Header>
+            <GlassModal.Title>{tr("Teacher payment")}</GlassModal.Title>
+            <GlassModal.Close aria-label={tr("Close")} data-side="far" />
+          </GlassModal.Header>
+          <GlassModal.Body className="aura-overlay-body">
+            <p className="aura-overlay-description">{teacher.name}</p>
+            {formContent}
+          </GlassModal.Body>
+        </GlassModal>
+      </>
+    );
+  }
   return (
     <Dialog
       open={open}
       onOpenChange={(nextOpen) => {
-        if (nextOpen) setCurrencies({});
+        if (nextOpen) {
+          setCurrencies({});
+          setStatus(terms.status);
+        }
         setOpen(nextOpen);
       }}
     >
@@ -139,85 +289,7 @@ function TeacherTermsDialog({
           </DialogTitle>
           <DialogDescription>{teacher.name}</DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="mt-3 space-y-4">
-          <div className="space-y-3">
-            <Label>{tr("Cohort rates per 60 minutes")}</Label>
-            {teacherCohorts.length ? (
-              <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
-                {teacherCohorts.map(({ classRecord, subjectNames }) => (
-                  <div key={classRecord.id} className="grid gap-3 rounded-2xl bg-slate-50 p-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">{classRecord.name}</p>
-                      <p className="mt-0.5 text-[10px] text-slate-400">
-                        {subjectNames.length
-                          ? subjectNames.join(" · ")
-                          : tr("No subject assigned yet")}
-                      </p>
-                    </div>
-                    <Input
-                      name={`rate-${classRecord.id}`}
-                      aria-label={tr("{value0} hourly rate", { value0: classRecord.name })}
-                      type="number"
-                      required
-                      min={0}
-                      step={
-                        10 **
-                        -currencyDigits(
-                          currencies[classRecord.id] ??
-                            terms.cohortRates[classRecord.id]?.currency ??
-                            "USD",
-                        )
-                      }
-                      defaultValue={terms.cohortRates[classRecord.id]?.amount ?? 0}
-                      className={fieldClass}
-                    />
-                    <CurrencySelect
-                      label={`${tr("Currency")} · ${classRecord.name}`}
-                      value={
-                        currencies[classRecord.id] ??
-                        terms.cohortRates[classRecord.id]?.currency ??
-                        "USD"
-                      }
-                      onChange={(currency) =>
-                        setCurrencies((current) => ({ ...current, [classRecord.id]: currency }))
-                      }
-                      className={`${fieldClass} w-full border px-3 py-2 text-sm`}
-                    />
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-500">
-                {tr("Add this teacher to a cohort before setting a rate.")}
-              </p>
-            )}
-          </div>
-          <div className="space-y-2">
-            <Label>{tr("Next pay date")}</Label>
-            <Input
-              name="nextPayDate"
-              type="date"
-              required
-              defaultValue={inputDate(terms.nextPayDate)}
-              className={fieldClass}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label>{tr("Payment status")}</Label>
-            <Select name="status" defaultValue={terms.status}>
-              <SelectTrigger className={fieldClass}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="active">{tr("Active")}</SelectItem>
-                <SelectItem value="on_hold">{tr("On hold")}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <Button disabled={saving} type="submit" className="h-11 w-full rounded-xl bg-[#173c5a]">
-            {saving ? tr("Saving…") : tr("Save payment terms")}
-          </Button>
-        </form>
+        {formContent}
       </DialogContent>
     </Dialog>
   );
@@ -233,6 +305,7 @@ function StudentBillingDialog({
   onSave: (billing: StudentBilling, options?: StudentBillingSaveOptions) => Promise<void>;
 }) {
   const { tr } = usePortalI18n();
+  const glass = useStudentGlass();
 
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -306,6 +379,219 @@ function StudentBillingDialog({
       ...(currencyScope === "next_lessons" ? { lessonCount: count } : {}),
     });
   };
+  const descriptionText = tr(
+    "Edit lesson pricing for {student} in {cohort}. Other cohorts keep their own rates.",
+    {
+      student: student.name,
+      cohort: billing.className ?? tr("this cohort"),
+    },
+  );
+  const formContent = pendingBilling ? (
+    <form onSubmit={confirmCurrencyChange} className={glass ? "space-y-4" : "mt-3 space-y-4"}>
+      <div className="rounded-2xl bg-amber-50 p-4">
+        <p className="font-semibold text-amber-950">
+          {tr("Where should {from} change to {to}?", {
+            from: billing.currency,
+            to: pendingBilling.currency,
+          })}
+        </p>
+        <p className="mt-1 text-xs text-amber-800">
+          {tr("Amounts stay the same numerically — only the currency changes.")}
+        </p>
+      </div>
+      <div className="space-y-2">
+        {[
+          {
+            value: "future" as const,
+            title: tr("All future unpaid lessons"),
+            body: tr("Keep funded lessons and existing payments in their original currencies."),
+          },
+          {
+            value: "next_lessons" as const,
+            title: tr("A certain number of lessons"),
+            body: tr("Apply the new price and currency only to the next upcoming lessons."),
+          },
+        ].map((option) => (
+          <label
+            key={option.value}
+            className={`block cursor-pointer rounded-2xl border p-3 ${
+              currencyScope === option.value ? "border-[#173c5a] bg-sky-50" : "border-slate-200"
+            }`}
+          >
+            <span className="flex items-start gap-3">
+              <input
+                type="radio"
+                name="currencyScope"
+                value={option.value}
+                checked={currencyScope === option.value}
+                onChange={() => setCurrencyScope(option.value)}
+                className="mt-1"
+              />
+              <span>
+                <span className="block text-sm font-semibold">{option.title}</span>
+                <span className="mt-0.5 block text-xs text-slate-500">{option.body}</span>
+              </span>
+            </span>
+          </label>
+        ))}
+      </div>
+      {currencyScope === "next_lessons" && (
+        <div className="space-y-2">
+          <Label htmlFor="currency-lesson-count">{tr("Number of upcoming lessons")}</Label>
+          <Input
+            id="currency-lesson-count"
+            type="number"
+            min="1"
+            step="1"
+            required
+            value={lessonCount}
+            onChange={(event) => setLessonCount(event.target.value)}
+            className={fieldClass}
+          />
+        </div>
+      )}
+      <div className="grid grid-cols-2 gap-3">
+        {glass ? (
+          <>
+            <GlassButton
+              type="button"
+              disabled={saving}
+              onClick={() => setPendingBilling(null)}
+              className="w-full justify-center"
+            >
+              {tr("Back")}
+            </GlassButton>
+            <GlassButton
+              type="submit"
+              variant="filled"
+              loading={saving}
+              disabled={saving}
+              className="w-full justify-center"
+            >
+              {saving ? tr("Saving…") : tr("Apply currency change")}
+            </GlassButton>
+          </>
+        ) : (
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={saving}
+              className="h-11 rounded-xl"
+              onClick={() => setPendingBilling(null)}
+            >
+              {tr("Back")}
+            </Button>
+            <Button disabled={saving} type="submit" className="h-11 rounded-xl bg-[#173c5a]">
+              {saving ? tr("Saving…") : tr("Apply currency change")}
+            </Button>
+          </>
+        )}
+      </div>
+    </form>
+  ) : (
+    <form onSubmit={submit} className={glass ? "space-y-4" : "mt-3 space-y-4"}>
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label>{tr("Default price")}</Label>
+          <Input
+            name="defaultLessonPrice"
+            type="number"
+            required
+            aria-label={tr("Default price")}
+            min={0}
+            step={10 ** -currencyDigits(currency)}
+            value={defaultPrice}
+            onChange={(event) => setDefaultPrice(event.target.value)}
+            className={fieldClass}
+          />
+        </div>
+        <div className="space-y-2">
+          <Label>{tr("Discounted price")}</Label>
+          <Input
+            name="discountedLessonPrice"
+            type="number"
+            required
+            aria-label={tr("Discounted price")}
+            min={0}
+            max={defaultPrice}
+            step={10 ** -currencyDigits(currency)}
+            value={discountedPrice}
+            onChange={(event) => setDiscountedPrice(event.target.value)}
+            className={fieldClass}
+          />
+        </div>
+      </div>
+      <div className="space-y-2">
+        <Label>{tr("Currency")}</Label>
+        <CurrencySelect
+          label="Currency"
+          value={currency}
+          onChange={setCurrency}
+          className={`${fieldClass} w-full border px-3 py-2 text-sm`}
+        />
+      </div>
+      <div className="flex items-center justify-between rounded-2xl bg-slate-50 p-3">
+        <span className="text-xs text-slate-500">{tr("Calculated discount")}</span>
+        <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
+          {discountPercent}%
+        </span>
+      </div>
+      <p className="text-sm text-slate-500">
+        {tr(
+          "New prices apply only to future unpaid lessons. Started and paid lessons keep their agreed price.",
+        )}
+      </p>
+      {glass ? (
+        <GlassButton
+          type="submit"
+          variant="filled"
+          loading={saving}
+          disabled={saving}
+          className="w-full justify-center"
+        >
+          {saving ? tr("Saving…") : tr("Save billing")}
+        </GlassButton>
+      ) : (
+        <Button disabled={saving} type="submit" className="h-11 w-full rounded-xl bg-[#173c5a]">
+          {saving ? tr("Saving…") : tr("Save billing")}
+        </Button>
+      )}
+    </form>
+  );
+  if (glass) {
+    return (
+      <>
+        <GlassButton
+          type="button"
+          size="sm"
+          icon={<Pencil className="h-4 w-4" />}
+          className="aura-glass-icon"
+          aria-label={tr("Edit {value0} billing", { value0: student.name })}
+          onClick={() => setOpen(true)}
+        />
+        <GlassModal
+          open={open}
+          onOpenChange={(value) => {
+            setOpen(value);
+            if (!value) setPendingBilling(null);
+          }}
+          role="dialog"
+          size="lg"
+          className="aura-glass-overlay-modal"
+        >
+          <GlassModal.Header>
+            <GlassModal.Title>{tr("Student billing")}</GlassModal.Title>
+            <GlassModal.Close aria-label={tr("Close")} data-side="far" />
+          </GlassModal.Header>
+          <GlassModal.Body className="aura-overlay-body">
+            <p className="aura-overlay-description">{descriptionText}</p>
+            {formContent}
+          </GlassModal.Body>
+        </GlassModal>
+      </>
+    );
+  }
   return (
     <Dialog
       open={open}
@@ -329,157 +615,9 @@ function StudentBillingDialog({
           <DialogTitle className="font-serif text-2xl font-normal">
             {tr("Student billing")}
           </DialogTitle>
-          <DialogDescription>
-            {tr(
-              "Edit lesson pricing for {student} in {cohort}. Other cohorts keep their own rates.",
-              {
-                student: student.name,
-                cohort: billing.className ?? tr("this cohort"),
-              },
-            )}
-          </DialogDescription>
+          <DialogDescription>{descriptionText}</DialogDescription>
         </DialogHeader>
-        {pendingBilling ? (
-          <form onSubmit={confirmCurrencyChange} className="mt-3 space-y-4">
-            <div className="rounded-2xl bg-amber-50 p-4">
-              <p className="font-semibold text-amber-950">
-                {tr("Where should {from} change to {to}?", {
-                  from: billing.currency,
-                  to: pendingBilling.currency,
-                })}
-              </p>
-              <p className="mt-1 text-xs text-amber-800">
-                {tr("Amounts stay the same numerically — only the currency changes.")}
-              </p>
-            </div>
-            <div className="space-y-2">
-              {[
-                {
-                  value: "future" as const,
-                  title: tr("All future unpaid lessons"),
-                  body: tr(
-                    "Keep funded lessons and existing payments in their original currencies.",
-                  ),
-                },
-                {
-                  value: "next_lessons" as const,
-                  title: tr("A certain number of lessons"),
-                  body: tr("Apply the new price and currency only to the next upcoming lessons."),
-                },
-              ].map((option) => (
-                <label
-                  key={option.value}
-                  className={`block cursor-pointer rounded-2xl border p-3 ${
-                    currencyScope === option.value
-                      ? "border-[#173c5a] bg-sky-50"
-                      : "border-slate-200"
-                  }`}
-                >
-                  <span className="flex items-start gap-3">
-                    <input
-                      type="radio"
-                      name="currencyScope"
-                      value={option.value}
-                      checked={currencyScope === option.value}
-                      onChange={() => setCurrencyScope(option.value)}
-                      className="mt-1"
-                    />
-                    <span>
-                      <span className="block text-sm font-semibold">{option.title}</span>
-                      <span className="mt-0.5 block text-xs text-slate-500">{option.body}</span>
-                    </span>
-                  </span>
-                </label>
-              ))}
-            </div>
-            {currencyScope === "next_lessons" && (
-              <div className="space-y-2">
-                <Label htmlFor="currency-lesson-count">{tr("Number of upcoming lessons")}</Label>
-                <Input
-                  id="currency-lesson-count"
-                  type="number"
-                  min="1"
-                  step="1"
-                  required
-                  value={lessonCount}
-                  onChange={(event) => setLessonCount(event.target.value)}
-                  className={fieldClass}
-                />
-              </div>
-            )}
-            <div className="grid grid-cols-2 gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={saving}
-                className="h-11 rounded-xl"
-                onClick={() => setPendingBilling(null)}
-              >
-                {tr("Back")}
-              </Button>
-              <Button disabled={saving} type="submit" className="h-11 rounded-xl bg-[#173c5a]">
-                {saving ? tr("Saving…") : tr("Apply currency change")}
-              </Button>
-            </div>
-          </form>
-        ) : (
-          <form onSubmit={submit} className="mt-3 space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>{tr("Default price")}</Label>
-                <Input
-                  name="defaultLessonPrice"
-                  type="number"
-                  required
-                  aria-label={tr("Default price")}
-                  min={0}
-                  step={10 ** -currencyDigits(currency)}
-                  value={defaultPrice}
-                  onChange={(event) => setDefaultPrice(event.target.value)}
-                  className={fieldClass}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>{tr("Discounted price")}</Label>
-                <Input
-                  name="discountedLessonPrice"
-                  type="number"
-                  required
-                  aria-label={tr("Discounted price")}
-                  min={0}
-                  max={defaultPrice}
-                  step={10 ** -currencyDigits(currency)}
-                  value={discountedPrice}
-                  onChange={(event) => setDiscountedPrice(event.target.value)}
-                  className={fieldClass}
-                />
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label>{tr("Currency")}</Label>
-              <CurrencySelect
-                label="Currency"
-                value={currency}
-                onChange={setCurrency}
-                className={`${fieldClass} w-full border px-3 py-2 text-sm`}
-              />
-            </div>
-            <div className="flex items-center justify-between rounded-2xl bg-slate-50 p-3">
-              <span className="text-xs text-slate-500">{tr("Calculated discount")}</span>
-              <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
-                {discountPercent}%
-              </span>
-            </div>
-            <p className="text-sm text-slate-500">
-              {tr(
-                "New prices apply only to future unpaid lessons. Started and paid lessons keep their agreed price.",
-              )}
-            </p>
-            <Button disabled={saving} type="submit" className="h-11 w-full rounded-xl bg-[#173c5a]">
-              {saving ? tr("Saving…") : tr("Save billing")}
-            </Button>
-          </form>
-        )}
+        {formContent}
       </DialogContent>
     </Dialog>
   );
@@ -650,6 +788,7 @@ export function PaymentsWorkspace({
   onBillingRefresh: (billing: StudentBilling) => void;
 }) {
   const { tr, intlLocale } = usePortalI18n();
+  const glass = useStudentGlass();
 
   const [cohortId, setCohortId] = useState("");
   const cohortBilling = billing.filter((account) => !cohortId || account.classId === cohortId);
@@ -741,7 +880,7 @@ export function PaymentsWorkspace({
   return (
     <>
       <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
+        <div className="portal-page-heading">
           <p className="text-[11px] font-semibold uppercase tracking-[0.19em] text-sky-700">
             {role === "admin" ? tr("Finance operations") : tr("Your compensation")}
           </p>
@@ -749,59 +888,105 @@ export function PaymentsWorkspace({
             {role === "admin" ? tr("Payments & billing") : tr("Pay calendar")}
           </h1>
         </div>
-        {role === "admin" && (
-          <div className="flex rounded-xl bg-white/55 p-1 shadow-sm">
-            <button
-              type="button"
-              onClick={() => setSection("teacher")}
-              className={`rounded-lg px-4 py-2 text-xs font-semibold ${section === "teacher" ? "bg-[#173c5a] text-white" : "text-slate-500"}`}
-            >
-              {tr("Teacher payments")}
-            </button>
-            <button
-              type="button"
-              onClick={() => setSection("student")}
-              className={`rounded-lg px-4 py-2 text-xs font-semibold ${section === "student" ? "bg-[#173c5a] text-white" : "text-slate-500"}`}
-            >
-              {tr("Student billing")}
-            </button>
-          </div>
-        )}
+        {role === "admin" &&
+          (glass ? (
+            <GlassSegmentedControl
+              size="sm"
+              aria-label={tr("Payments & billing")}
+              value={section}
+              onValueChange={(value) => setSection(value as "teacher" | "student")}
+              items={[
+                { value: "teacher", label: tr("Teacher payments") },
+                { value: "student", label: tr("Student billing") },
+              ]}
+              className="portal-segmented-filter"
+              style={
+                {
+                  "--lg-tab-width": "min(156px, calc((100vw - 64px) / 2))",
+                } as CSSProperties
+              }
+            />
+          ) : (
+            <div className="flex rounded-xl bg-white/55 p-1 shadow-sm">
+              <button
+                type="button"
+                onClick={() => setSection("teacher")}
+                className={`rounded-lg px-4 py-2 text-xs font-semibold ${section === "teacher" ? "bg-[#173c5a] text-white" : "text-slate-500"}`}
+              >
+                {tr("Teacher payments")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSection("student")}
+                className={`rounded-lg px-4 py-2 text-xs font-semibold ${section === "student" ? "bg-[#173c5a] text-white" : "text-slate-500"}`}
+              >
+                {tr("Student billing")}
+              </button>
+            </div>
+          ))}
       </div>
 
-      <label className="mb-5 block max-w-sm space-y-2 text-sm">
-        {tr("Cohort")}
-        <select
-          value={cohortId}
-          onChange={(event) => setCohortId(event.target.value)}
-          className={`${fieldClass} w-full`}
-        >
-          <option value="">{tr("All cohorts")}</option>
-          {classes.map((cohort) => (
-            <option key={cohort.id} value={cohort.id}>
-              {cohort.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      {glass ? (
+        <label className="student-heading-class mb-5 block max-w-sm">
+          <span>{tr("Cohort")}</span>
+          <GlassClassSelect
+            label={tr("Cohort")}
+            value={cohortId}
+            onValueChange={setCohortId}
+            options={[
+              { value: "", label: tr("All cohorts") },
+              ...classes.map((cohort) => ({ value: cohort.id, label: cohort.name })),
+            ]}
+          />
+        </label>
+      ) : (
+        <label className="mb-5 block max-w-sm space-y-2 text-sm">
+          {tr("Cohort")}
+          <select
+            value={cohortId}
+            onChange={(event) => setCohortId(event.target.value)}
+            className={`${fieldClass} w-full`}
+          >
+            <option value="">{tr("All cohorts")}</option>
+            {classes.map((cohort) => (
+              <option key={cohort.id} value={cohort.id}>
+                {cohort.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {(role === "teacher" || section === "teacher") && activeTeacher && activeTerms && (
         <>
           <Panel className="mb-5">
             <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
               {role === "admin" ? (
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                  <Select value={selectedTeacherId} onValueChange={setSelectedTeacherId}>
-                    <SelectTrigger className={`${fieldClass} min-w-64`}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {teachers.map((teacher) => (
-                        <SelectItem key={teacher.id} value={teacher.id}>
-                          {teacher.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  {glass ? (
+                    <GlassClassSelect
+                      label={tr("Teacher")}
+                      value={selectedTeacherId}
+                      onValueChange={setSelectedTeacherId}
+                      options={teachers.map((teacher) => ({
+                        value: teacher.id,
+                        label: teacher.name,
+                      }))}
+                      className="min-w-64"
+                    />
+                  ) : (
+                    <Select value={selectedTeacherId} onValueChange={setSelectedTeacherId}>
+                      <SelectTrigger className={`${fieldClass} min-w-64`}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {teachers.map((teacher) => (
+                          <SelectItem key={teacher.id} value={teacher.id}>
+                            {teacher.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
                   <TeacherTermsDialog
                     teacher={activeTeacher}
                     classes={classes}

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { Archive, Eye, Pencil, Power, PowerOff, Search, Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { usePortalDetail } from "@/hooks/use-portal-detail";
@@ -30,10 +30,19 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  GlassButton,
+  GlassDialog,
+  GlassInput,
+  GlassModal,
+  GlassSearchField,
+} from "@/components/ui/portal-glass";
+import { GlassClassSelect } from "@/components/ui/portal-glass-select";
 import { PaginatedDataSection } from "./ExpandableDataSection";
 import { ShowInactiveToggle } from "./ShowInactiveToggle";
 import { fieldClass, PageHeader } from "./StaffPortalPrimitives";
 import { StudentLoginLinkDialog, TeacherLoginLinkDialog } from "./StudentLoginLinkDialog";
+import { useStudentGlass } from "./StudentPortalShared";
 import { StudentView } from "./StudentView";
 
 function AccountDialog({
@@ -46,6 +55,8 @@ function AccountDialog({
   onSave: (value: { name: string; email: string; password: string }) => Promise<void>;
 }) {
   const { tr } = usePortalI18n();
+  const glass = useStudentGlass();
+  const fieldId = useId();
 
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -72,6 +83,127 @@ function AccountDialog({
       setSaving(false);
     }
   };
+
+  if (glass) {
+    return (
+      <>
+        {initial ? (
+          <GlassButton
+            type="button"
+            size="md"
+            className="min-h-11 min-w-11"
+            aria-label={tr("Edit {value0}", { value0: initial.name })}
+            icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+            onClick={() => setOpen(true)}
+          />
+        ) : (
+          <GlassButton
+            type="button"
+            variant="filled"
+            size="lg"
+            className="min-h-11 rounded-full"
+            icon={<UserPlus className="h-4 w-4" aria-hidden="true" />}
+            onClick={() => setOpen(true)}
+          >
+            {tr(role === "student" ? "Add student" : "Add teacher")}
+          </GlassButton>
+        )}
+        {open && (
+          <GlassModal
+            open
+            onOpenChange={(next) => !saving && setOpen(next)}
+            role="dialog"
+            size="lg"
+            dismissible={!saving}
+            className="aura-glass-overlay-modal"
+          >
+            <GlassModal.Header>
+              <GlassModal.Title>
+                {initial
+                  ? tr("Edit {value0}", { value0: role })
+                  : tr("Create {value0} account", { value0: role })}
+              </GlassModal.Title>
+              <GlassModal.Close aria-label={tr("Close")} data-side="far" disabled={saving} />
+            </GlassModal.Header>
+            <GlassModal.Body className="aura-overlay-body">
+              {!initial && (
+                <p className="aura-overlay-description">
+                  {tr("After creating the account, add the {value0} inside each cohort.", {
+                    value0: role,
+                  })}
+                </p>
+              )}
+              <form onSubmit={submit} className="grid gap-4">
+                <div className="space-y-2">
+                  <label htmlFor={`${fieldId}-name`} className="aura-overlay-label">
+                    {tr("Full name")}
+                  </label>
+                  <GlassInput
+                    id={`${fieldId}-name`}
+                    name="name"
+                    required
+                    size="lg"
+                    defaultValue={initial?.name ?? ""}
+                    className="aura-overlay-input"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label htmlFor={`${fieldId}-email`} className="aura-overlay-label">
+                    {tr("Email address")}
+                  </label>
+                  <GlassInput
+                    id={`${fieldId}-email`}
+                    name="email"
+                    type="email"
+                    required
+                    size="lg"
+                    defaultValue={initial?.email ?? ""}
+                    className="aura-overlay-input"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label htmlFor={`${fieldId}-password`} className="aura-overlay-label">
+                    {initial ? tr("New password (optional)") : tr("Temporary password")}
+                  </label>
+                  <GlassInput
+                    id={`${fieldId}-password`}
+                    name="password"
+                    type="password"
+                    autoComplete="new-password"
+                    required={!initial}
+                    minLength={8}
+                    size="lg"
+                    placeholder={
+                      initial
+                        ? tr("Leave blank to keep current password")
+                        : tr("At least 8 characters")
+                    }
+                    className="aura-overlay-input"
+                  />
+                  {!initial && (
+                    <p className="aura-overlay-hint">
+                      {tr("The {value0} should change this after signing in.", { value0: role })}
+                    </p>
+                  )}
+                </div>
+                <GlassButton
+                  type="submit"
+                  variant="filled"
+                  size="lg"
+                  loading={saving}
+                  disabled={saving}
+                  className="mt-2 min-h-11 w-full justify-center"
+                >
+                  {saving ? tr("Saving…") : initial ? tr("Save changes") : tr("Create account")}
+                </GlassButton>
+              </form>
+            </GlassModal.Body>
+          </GlassModal>
+        )}
+      </>
+    );
+  }
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
@@ -154,6 +286,7 @@ function AccountStatusButton({
   onToggle: () => Promise<void>;
 }) {
   const { tr } = usePortalI18n();
+  const glass = useStudentGlass();
 
   const [saving, setSaving] = useState(false);
   const action = active ? tr("Deactivate") : tr("Activate");
@@ -178,6 +311,31 @@ function AccountStatusButton({
     }
   };
 
+  if (glass) {
+    return (
+      <GlassButton
+        type="button"
+        size="md"
+        variant="glass"
+        tint={active ? undefined : "#047857"}
+        disabled={saving}
+        loading={saving}
+        onClick={toggle}
+        aria-label={`${action} ${name}`}
+        className="min-h-11"
+        icon={
+          active ? (
+            <PowerOff className="h-4 w-4" aria-hidden="true" />
+          ) : (
+            <Power className="h-4 w-4" aria-hidden="true" />
+          )
+        }
+      >
+        {saving ? tr("Saving…") : action}
+      </GlassButton>
+    );
+  }
+
   return (
     <Button
       type="button"
@@ -196,12 +354,13 @@ function AccountStatusButton({
 
 function DeleteStudentButton({ name, onDelete }: { name: string; onDelete: () => Promise<void> }) {
   const { tr } = usePortalI18n();
+  const glass = useStudentGlass();
 
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  const remove = async (event: React.MouseEvent<HTMLButtonElement>) => {
-    event.preventDefault();
+  const remove = async (event?: React.MouseEvent<HTMLButtonElement>) => {
+    event?.preventDefault();
     setDeleting(true);
     try {
       await onDelete();
@@ -217,6 +376,61 @@ function DeleteStudentButton({ name, onDelete }: { name: string; onDelete: () =>
       setDeleting(false);
     }
   };
+
+  if (glass) {
+    return (
+      <>
+        <GlassButton
+          type="button"
+          size="md"
+          destructive
+          disabled={deleting}
+          aria-label={tr("Delete {value0}", { value0: name })}
+          className="min-h-11 min-w-11"
+          icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+          onClick={() => setOpen(true)}
+        />
+        {open && (
+          <GlassDialog
+            open
+            onOpenChange={(next) => !deleting && setOpen(next)}
+            role="alertdialog"
+            dismissible={!deleting}
+            className="aura-glass-overlay-dialog"
+            title={tr("Permanently delete {name}?", { name })}
+            description={`${tr(
+              "This removes the student's login, cohort memberships, billing, attendance, homework, and performance records.",
+            )} ${tr("This action cannot be undone.")}`}
+            actions={
+              <>
+                <GlassButton
+                  type="button"
+                  size="md"
+                  disabled={deleting}
+                  className="min-h-11"
+                  onClick={() => setOpen(false)}
+                >
+                  {tr("Keep account")}
+                </GlassButton>
+                <GlassButton
+                  type="button"
+                  variant="filled"
+                  destructive
+                  size="md"
+                  loading={deleting}
+                  disabled={deleting}
+                  className="min-h-11"
+                  onClick={() => void remove()}
+                >
+                  {deleting ? tr("Deleting…") : tr("Delete permanently")}
+                </GlassButton>
+              </>
+            }
+          />
+        )}
+      </>
+    );
+  }
 
   return (
     <AlertDialog open={open} onOpenChange={(next) => !deleting && setOpen(next)}>
@@ -266,12 +480,13 @@ function ArchiveTeacherButton({
   onArchive: () => Promise<void>;
 }) {
   const { tr } = usePortalI18n();
+  const glass = useStudentGlass();
 
   const [open, setOpen] = useState(false);
   const [archiving, setArchiving] = useState(false);
 
-  const archive = async (event: React.MouseEvent<HTMLButtonElement>) => {
-    event.preventDefault();
+  const archive = async (event?: React.MouseEvent<HTMLButtonElement>) => {
+    event?.preventDefault();
     setArchiving(true);
     try {
       await onArchive();
@@ -287,6 +502,60 @@ function ArchiveTeacherButton({
       setArchiving(false);
     }
   };
+
+  if (glass) {
+    return (
+      <>
+        <GlassButton
+          type="button"
+          size="md"
+          disabled={archiving}
+          aria-label={tr("Archive {value0}", { value0: name })}
+          className="min-h-11 min-w-11"
+          icon={<Archive className="h-4 w-4" aria-hidden="true" />}
+          onClick={() => setOpen(true)}
+        />
+        {open && (
+          <GlassDialog
+            open
+            onOpenChange={(next) => !archiving && setOpen(next)}
+            role="alertdialog"
+            dismissible={!archiving}
+            className="aura-glass-overlay-dialog"
+            title={tr("Archive {value0}?", { value0: name })}
+            description={tr(
+              "This disables the teacher's sign-in and hides them from active lists. Past lessons, cohort records, and payment history stay intact.",
+            )}
+            actions={
+              <>
+                <GlassButton
+                  type="button"
+                  size="md"
+                  disabled={archiving}
+                  className="min-h-11"
+                  onClick={() => setOpen(false)}
+                >
+                  {tr("Keep account")}
+                </GlassButton>
+                <GlassButton
+                  type="button"
+                  variant="filled"
+                  tint="#b45309"
+                  size="md"
+                  loading={archiving}
+                  disabled={archiving}
+                  className="min-h-11"
+                  onClick={() => void archive()}
+                >
+                  {archiving ? tr("Archiving…") : tr("Archive teacher")}
+                </GlassButton>
+              </>
+            }
+          />
+        )}
+      </>
+    );
+  }
 
   return (
     <AlertDialog open={open} onOpenChange={(next) => !archiving && setOpen(next)}>
@@ -353,6 +622,7 @@ export function StudentsView({
   onDelete: (item: StudentRecord) => Promise<void>;
 }) {
   const { tr, intlLocale } = usePortalI18n();
+  const glass = useStudentGlass();
 
   const [query, setQuery] = useState("");
   const [cohortId, setCohortId] = useState("");
@@ -407,29 +677,59 @@ export function StudentsView({
         emptyLabel="No students match this search"
         controls={
           <div className="flex flex-wrap gap-3">
-            <div className="flex min-w-0 flex-1 items-center gap-3 rounded-xl bg-slate-50 px-4">
-              <Search className="h-4 w-4 text-slate-400" />
-              <input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                aria-label={tr(role === "teacher" ? "Search your students" : "Search students")}
-                placeholder={tr(role === "teacher" ? "Search your students" : "Search students")}
-                className="h-11 w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
-              />
-            </div>
-            <select
-              aria-label={tr("Filter students by cohort")}
-              value={cohortId}
-              onChange={(event) => setCohortId(event.target.value)}
-              className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm sm:w-auto sm:max-w-xs"
-            >
-              <option value="">{tr("All cohorts")}</option>
-              {classes.map((cohort) => (
-                <option key={cohort.id} value={cohort.id}>
-                  {cohort.name}
-                </option>
-              ))}
-            </select>
+            {glass ? (
+              <>
+                <GlassSearchField
+                  role="textbox"
+                  clearable
+                  size="lg"
+                  value={query}
+                  onValueChange={setQuery}
+                  aria-label={tr(role === "teacher" ? "Search your students" : "Search students")}
+                  placeholder={tr(role === "teacher" ? "Search your students" : "Search students")}
+                  className="min-w-0 flex-1 basis-56"
+                />
+                <GlassClassSelect
+                  label={tr("Filter students by cohort")}
+                  value={cohortId}
+                  onValueChange={setCohortId}
+                  size="lg"
+                  className="w-full sm:w-auto sm:max-w-xs"
+                  options={[
+                    { value: "", label: tr("All cohorts") },
+                    ...classes.map((cohort) => ({ value: cohort.id, label: cohort.name })),
+                  ]}
+                />
+              </>
+            ) : (
+              <>
+                <div className="flex min-w-0 flex-1 items-center gap-3 rounded-xl bg-slate-50 px-4">
+                  <Search className="h-4 w-4 text-slate-400" />
+                  <input
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    aria-label={tr(role === "teacher" ? "Search your students" : "Search students")}
+                    placeholder={tr(
+                      role === "teacher" ? "Search your students" : "Search students",
+                    )}
+                    className="h-11 w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
+                  />
+                </div>
+                <select
+                  aria-label={tr("Filter students by cohort")}
+                  value={cohortId}
+                  onChange={(event) => setCohortId(event.target.value)}
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm sm:w-auto sm:max-w-xs"
+                >
+                  <option value="">{tr("All cohorts")}</option>
+                  {classes.map((cohort) => (
+                    <option key={cohort.id} value={cohort.id}>
+                      {cohort.name}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
             <ShowInactiveToggle
               records="students"
               checked={showInactive}
@@ -528,16 +828,29 @@ export function StudentsView({
                         </td>
                         <td role="cell" data-label={tr("Actions")} className="py-4 text-right">
                           <div className="flex flex-wrap items-center justify-end gap-2">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="min-h-11 gap-2 rounded-xl"
-                              aria-label={tr("View as {name}", { name: student.name })}
-                              onClick={() => setSelectedId(student.id)}
-                            >
-                              <Eye aria-hidden="true" className="h-4 w-4" />
-                              {tr("Student view")}
-                            </Button>
+                            {glass ? (
+                              <GlassButton
+                                type="button"
+                                size="md"
+                                className="min-h-11"
+                                icon={<Eye aria-hidden="true" className="h-4 w-4" />}
+                                aria-label={tr("View as {name}", { name: student.name })}
+                                onClick={() => setSelectedId(student.id)}
+                              >
+                                {tr("Student view")}
+                              </GlassButton>
+                            ) : (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="min-h-11 gap-2 rounded-xl"
+                                aria-label={tr("View as {name}", { name: student.name })}
+                                onClick={() => setSelectedId(student.id)}
+                              >
+                                <Eye aria-hidden="true" className="h-4 w-4" />
+                                {tr("Student view")}
+                              </Button>
+                            )}
                             {role === "admin" && <StudentLoginLinkDialog student={student} />}
                             {role === "admin" && (
                               <AccountStatusButton
@@ -602,6 +915,7 @@ export function TeachersView({
   onArchive: (item: TeacherRecord) => Promise<void>;
 }) {
   const { tr, count } = usePortalI18n();
+  const glass = useStudentGlass();
 
   const [query, setQuery] = useState("");
   const assignmentsForTeacher = (teacherId: string) =>
@@ -636,15 +950,28 @@ export function TeachersView({
         initialCount={5}
         emptyLabel="No teachers match this search"
         controls={
-          <div className="flex items-center gap-3 rounded-xl bg-slate-50 px-4">
-            <Search className="h-4 w-4 text-slate-400" />
-            <input
+          glass ? (
+            <GlassSearchField
+              role="textbox"
+              clearable
+              size="lg"
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onValueChange={setQuery}
+              aria-label={tr("Search teachers")}
               placeholder={tr("Search teachers")}
-              className="h-11 w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
+              className="w-full"
             />
-          </div>
+          ) : (
+            <div className="flex items-center gap-3 rounded-xl bg-slate-50 px-4">
+              <Search className="h-4 w-4 text-slate-400" />
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={tr("Search teachers")}
+                className="h-11 w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
+              />
+            </div>
+          )
         }
         renderContent={(visibleCount) => (
           <div className="grid gap-5 py-3 md:grid-cols-2 xl:grid-cols-3">
@@ -652,7 +979,11 @@ export function TeachersView({
               <div
                 data-record-reveal
                 key={teacher.id}
-                className="rounded-2xl border border-white bg-white/55 p-5"
+                className={
+                  glass
+                    ? "rounded-2xl border border-[var(--lg-separator)] bg-[var(--lg-within)] p-5"
+                    : "rounded-2xl border border-white bg-white/55 p-5"
+                }
               >
                 <div className="flex items-start justify-between">
                   <span className="flex h-12 w-12 items-center justify-center rounded-full bg-violet-100 font-serif text-lg text-violet-700">
@@ -684,22 +1015,63 @@ export function TeachersView({
                     />
                   </div>
                 </div>
-                <h2 className="mt-5 font-serif text-xl text-slate-900">{teacher.name}</h2>
-                <p className="mt-1 text-xs text-slate-400">{teacher.email}</p>
+                <h2
+                  className={
+                    glass
+                      ? "mt-5 font-serif text-xl text-[var(--lg-foreground)]"
+                      : "mt-5 font-serif text-xl text-slate-900"
+                  }
+                >
+                  {teacher.name}
+                </h2>
+                <p
+                  className={
+                    glass ? "mt-1 text-xs text-[var(--lg-muted)]" : "mt-1 text-xs text-slate-400"
+                  }
+                >
+                  {teacher.email}
+                </p>
                 <div className="mt-4 min-h-20 space-y-2">
                   {assignmentsForTeacher(teacher.id).length ? (
                     assignmentsForTeacher(teacher.id)
                       .slice(0, 3)
                       .map(({ classRecord, subject, assignment }) => (
-                        <div key={assignment.id} className="rounded-xl bg-white/65 px-3 py-2">
-                          <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                        <div
+                          key={assignment.id}
+                          className={
+                            glass
+                              ? "rounded-xl border border-[var(--lg-separator)] bg-[var(--lg-within)] px-3 py-2"
+                              : "rounded-xl bg-white/65 px-3 py-2"
+                          }
+                        >
+                          <p
+                            className={
+                              glass
+                                ? "truncate text-[10px] font-semibold uppercase tracking-wider text-[var(--lg-muted)]"
+                                : "truncate text-[10px] font-semibold uppercase tracking-wider text-slate-400"
+                            }
+                          >
                             {classRecord.name}
                           </p>
-                          <p className="mt-1 text-sm text-slate-700">{subject.name}</p>
+                          <p
+                            className={
+                              glass
+                                ? "mt-1 text-sm text-[var(--lg-foreground)]"
+                                : "mt-1 text-sm text-slate-700"
+                            }
+                          >
+                            {subject.name}
+                          </p>
                         </div>
                       ))
                   ) : (
-                    <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-400">
+                    <p
+                      className={
+                        glass
+                          ? "rounded-xl bg-[var(--lg-within)] p-3 text-xs text-[var(--lg-muted)]"
+                          : "rounded-xl bg-slate-50 p-3 text-xs text-slate-400"
+                      }
+                    >
                       {tr("No subject assignments yet")}
                     </p>
                   )}
@@ -707,8 +1079,16 @@ export function TeachersView({
                 <div className="mt-4">
                   <TeacherLoginLinkDialog teacher={teacher} />
                 </div>
-                <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4">
-                  <span className="text-xs text-slate-500">
+                <div
+                  className={
+                    glass
+                      ? "mt-6 flex items-center justify-between border-t border-[var(--lg-separator)] pt-4"
+                      : "mt-6 flex items-center justify-between border-t border-slate-100 pt-4"
+                  }
+                >
+                  <span
+                    className={glass ? "text-xs text-[var(--lg-muted)]" : "text-xs text-slate-500"}
+                  >
                     {count("cohorts", teacher.cohortIds.length)} ·{" "}
                     {count("subjects", assignmentsForTeacher(teacher.id).length)}
                   </span>

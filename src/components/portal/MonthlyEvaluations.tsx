@@ -8,6 +8,8 @@ import { useAuth } from "@/context/AuthProvider";
 import { useNotifications } from "@/context/NotificationProvider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { GlassButton, GlassInput, GlassModal, GlassSpinner } from "@/components/ui/portal-glass";
+import { GlassClassSelect } from "@/components/ui/portal-glass-select";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
@@ -21,6 +23,7 @@ import { canUseSupabase, supabase } from "@/lib/supabase";
 import { latestCompletedSchoolMonth } from "@/lib/billing";
 import type { ClassRecord, MonthlyClassworkRecord, StudentRecord } from "@/lib/portal-data";
 import { learningFeatures } from "@/lib/course-platform/learning-features";
+import { useStudentGlass } from "./StudentPortalShared";
 
 type SaveEvaluation = (
   subject: string,
@@ -35,11 +38,13 @@ function EvaluationRow({
   record,
   progress,
   onSave,
+  glass,
 }: {
   student: Pick<StudentRecord, "id" | "name">;
   record?: MonthlyClassworkRecord;
   progress?: ReportProgress;
   onSave: (score: number, note: string, submit: boolean) => Promise<void>;
+  glass: boolean;
 }) {
   const { tr } = usePortalI18n();
 
@@ -64,7 +69,7 @@ function EvaluationRow({
   };
   const missing = progress?.subjects.filter((subject) => !subject.submitted) ?? [];
   return (
-    <form onSubmit={save} className="space-y-4 rounded-2xl border bg-white/60 p-4">
+    <form onSubmit={save} className="space-y-4 rounded-2xl border border-slate-200 bg-white/60 p-4">
       <div className="flex flex-wrap justify-between gap-2">
         <div>
           <p className="font-semibold">{student.name}</p>
@@ -94,44 +99,94 @@ function EvaluationRow({
           {missing.map((s) => `${s.subject_name} (${s.class_name})`).join(", ")}
         </p>
       )}
-      <div className="grid gap-3 sm:grid-cols-[110px_1fr]">
+      <div className="grid gap-3 sm:grid-cols-[128px_1fr]">
         <label className="text-xs font-medium">
           {tr("Score (%)")}
-          <Input
-            name="score"
-            aria-label={tr("{value0} evaluation score", { value0: student.name })}
-            type="number"
-            min="0"
-            max="100"
-            step="0.01"
-            required
-            defaultValue={record?.score ?? ""}
-            className="mt-2 bg-white"
-          />
+          {glass ? (
+            <GlassInput
+              name="score"
+              aria-label={tr("{value0} evaluation score", { value0: student.name })}
+              type="number"
+              min={0}
+              max={100}
+              step={0.01}
+              required
+              size="lg"
+              defaultValue={record?.score !== undefined ? String(record.score) : ""}
+              className="aura-overlay-input mt-2"
+            />
+          ) : (
+            <Input
+              name="score"
+              aria-label={tr("{value0} evaluation score", { value0: student.name })}
+              type="number"
+              min="0"
+              max="100"
+              step="0.01"
+              required
+              defaultValue={record?.score ?? ""}
+              className="mt-2 bg-white"
+            />
+          )}
         </label>
         <label className="text-xs font-medium">
           {tr("Teacher feedback")}
-          <Textarea
-            name="note"
-            aria-label={tr("{value0} teacher feedback", { value0: student.name })}
-            defaultValue={record?.note ?? ""}
-            maxLength={5000}
-            placeholder={tr("Feedback to include in the monthly report")}
-            className="mt-2 bg-white"
-          />
+          {glass ? (
+            <textarea
+              name="note"
+              aria-label={tr("{value0} teacher feedback", { value0: student.name })}
+              defaultValue={record?.note ?? ""}
+              maxLength={5000}
+              placeholder={tr("Feedback to include in the monthly report")}
+              className="aura-overlay-textarea mt-2 min-h-[76px]"
+            />
+          ) : (
+            <Textarea
+              name="note"
+              aria-label={tr("{value0} teacher feedback", { value0: student.name })}
+              defaultValue={record?.note ?? ""}
+              maxLength={5000}
+              placeholder={tr("Feedback to include in the monthly report")}
+              className="mt-2 bg-white"
+            />
+          )}
         </label>
       </div>
       <div className="flex flex-wrap justify-end gap-2">
-        <Button type="submit" value="draft" variant="outline" disabled={saving}>
-          {tr("Save draft")}
-        </Button>
-        <Button type="submit" value="submit" disabled={saving} className="bg-[#173c5a]">
-          {saving
-            ? tr("Saving…")
-            : progress && progress.revision > 0
-              ? tr("Submit revision")
-              : tr("Submit evaluation")}
-        </Button>
+        {glass ? (
+          <>
+            <GlassButton type="submit" value="draft" variant="glass" size="md" disabled={saving}>
+              {tr("Save draft")}
+            </GlassButton>
+            <GlassButton
+              type="submit"
+              value="submit"
+              variant="filled"
+              size="md"
+              loading={saving}
+              disabled={saving}
+            >
+              {saving
+                ? tr("Saving…")
+                : progress && progress.revision > 0
+                  ? tr("Submit revision")
+                  : tr("Submit evaluation")}
+            </GlassButton>
+          </>
+        ) : (
+          <>
+            <Button type="submit" value="draft" variant="outline" disabled={saving}>
+              {tr("Save draft")}
+            </Button>
+            <Button type="submit" value="submit" disabled={saving} className="bg-[#173c5a]">
+              {saving
+                ? tr("Saving…")
+                : progress && progress.revision > 0
+                  ? tr("Submit revision")
+                  : tr("Submit evaluation")}
+            </Button>
+          </>
+        )}
       </div>
     </form>
   );
@@ -149,6 +204,7 @@ export function PerformanceEditor({
   onSave: SaveEvaluation;
 }) {
   const { tr } = usePortalI18n();
+  const glass = useStudentGlass();
 
   const { user, demoMode } = useAuth();
   const demoSubjects = classRecord.subjects.filter(
@@ -233,47 +289,91 @@ export function PerformanceEditor({
       <div className="my-5 flex flex-wrap gap-4">
         <label className="text-xs font-medium">
           {tr("Subject")}
-          <select
-            aria-label={tr("Evaluation subject")}
-            value={subjectId}
-            onChange={(event) => setSubjectId(event.target.value)}
-            className="mt-2 block rounded-xl border bg-white p-3 text-sm"
-          >
-            {editableSubjects.map((subject) => (
-              <option key={subject.id} value={subject.id}>
-                {subject.name}
-              </option>
-            ))}
-          </select>
+          {glass ? (
+            <div className="mt-2 min-w-48">
+              <GlassClassSelect
+                label={tr("Evaluation subject")}
+                value={subjectId}
+                onValueChange={setSubjectId}
+                options={editableSubjects.map((subject) => ({
+                  value: subject.id,
+                  label: subject.name,
+                }))}
+              />
+            </div>
+          ) : (
+            <select
+              aria-label={tr("Evaluation subject")}
+              value={subjectId}
+              onChange={(event) => setSubjectId(event.target.value)}
+              className="mt-2 block rounded-xl border bg-white p-3 text-sm"
+            >
+              {editableSubjects.map((subject) => (
+                <option key={subject.id} value={subject.id}>
+                  {subject.name}
+                </option>
+              ))}
+            </select>
+          )}
         </label>
         <label className="text-xs font-medium">
           {tr("Month")}
-          <Input
-            aria-label={tr("Evaluation month")}
-            type="month"
-            value={month}
-            max={latestCompletedSchoolMonth()}
-            onChange={(event) => {
-              setMonth(event.target.value);
-              setError("");
-              setLimit(10);
-            }}
-            className="mt-2 bg-white"
-          />
+          {glass ? (
+            <GlassInput
+              aria-label={tr("Evaluation month")}
+              type="month"
+              value={month}
+              max={latestCompletedSchoolMonth()}
+              onValueChange={(next) => {
+                setMonth(next);
+                setError("");
+                setLimit(10);
+              }}
+              size="lg"
+              className="aura-overlay-input mt-2 w-48"
+            />
+          ) : (
+            <Input
+              aria-label={tr("Evaluation month")}
+              type="month"
+              value={month}
+              max={latestCompletedSchoolMonth()}
+              onChange={(event) => {
+                setMonth(event.target.value);
+                setError("");
+                setLimit(10);
+              }}
+              className="mt-2 bg-white"
+            />
+          )}
         </label>
       </div>
       {error && (
-        <div className="mb-4 text-sm text-red-700">
+        <div className="mb-4 flex flex-wrap items-center gap-2 text-sm text-red-700">
           <PortalErrorMessage error={error} fallback="Could not check evaluation progress." />
-          <Button variant="ghost" onClick={() => setReload((v) => v + 1)}>
-            {tr("Try again")}
-          </Button>
+          {glass ? (
+            <GlassButton
+              type="button"
+              variant="glass"
+              size="sm"
+              onClick={() => setReload((v) => v + 1)}
+            >
+              {tr("Try again")}
+            </GlassButton>
+          ) : (
+            <Button variant="ghost" onClick={() => setReload((v) => v + 1)}>
+              {tr("Try again")}
+            </Button>
+          )}
         </div>
       )}
       {!validMonth ? (
         <p className="text-sm text-slate-500">{tr("Choose a completed month.")}</p>
       ) : loading ? (
-        <p className="text-sm text-slate-500">{tr("Loading…")}</p>
+        <p role="status" className="flex items-center gap-2.5 text-sm text-slate-500">
+          {glass && <GlassSpinner size="sm" aria-hidden="true" />}
+          <span>{tr("Loading…")}</span>
+        </p>
       ) : error ? null : !subjectId ? (
         <p className="text-slate-500">
           {tr("No lessons or assigned subjects to evaluate for this month.")}
@@ -293,6 +393,7 @@ export function PerformanceEditor({
                 student={student}
                 record={record}
                 progress={cohortProgress.find((item) => item.student_id === student.id)}
+                glass={glass}
                 onSave={async (score, note, submit) => {
                   await onSave(subjectId, student.id, month, score, note, submit);
                   setReload((v) => v + 1);
@@ -302,17 +403,29 @@ export function PerformanceEditor({
           })}
         </div>
       )}
-      {eligibleStudents.length > limit && (
-        <Button variant="outline" className="mt-4" onClick={() => setLimit((v) => v + 10)}>
-          {tr("Load more students")}
-        </Button>
-      )}
+      {eligibleStudents.length > limit &&
+        (glass ? (
+          <GlassButton
+            type="button"
+            variant="glass"
+            size="md"
+            className="mt-4"
+            onClick={() => setLimit((v) => v + 10)}
+          >
+            {tr("Load more students")}
+          </GlassButton>
+        ) : (
+          <Button variant="outline" className="mt-4" onClick={() => setLimit((v) => v + 10)}>
+            {tr("Load more students")}
+          </Button>
+        ))}
     </section>
   );
 }
 
 export function NotificationOperations() {
   const { tr, intlLocale, locale, number } = usePortalI18n();
+  const glass = useStudentGlass();
 
   const { user, demoMode } = useAuth();
   const { dataVersion: refreshVersion } = useNotifications();
@@ -363,6 +476,26 @@ export function NotificationOperations() {
         ).values(),
       ]
     : [];
+  const saveSubjects = async () => {
+    if (!editing?.report_id) return;
+    setSaving(true);
+    try {
+      await reconcileReport(editing.report_id, selected, reason);
+      setEditing(null);
+      setReload((v) => v + 1);
+      toast.success(tr("Report subjects saved"));
+    } catch (caught) {
+      toast.error(
+        portalErrorPresentation(
+          locale,
+          caught instanceof Error ? caught.message : "",
+          "Could not save report subjects. Try again.",
+        ).message,
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
   return (
     <section className="portal-card mb-5 rounded-[26px] p-5 sm:p-6">
       <h2 className="font-serif text-2xl">{tr("Report delivery status")}</h2>
@@ -373,14 +506,25 @@ export function NotificationOperations() {
       ) : (
         <>
           {error && (
-            <div className="mt-3 text-sm text-red-700">
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-red-700">
               <PortalErrorMessage
                 error={error}
                 fallback="Could not load reports and notification status. Try again."
               />
-              <Button variant="ghost" onClick={() => setReload((v) => v + 1)}>
-                {tr("Try again")}
-              </Button>
+              {glass ? (
+                <GlassButton
+                  type="button"
+                  variant="glass"
+                  size="sm"
+                  onClick={() => setReload((v) => v + 1)}
+                >
+                  {tr("Try again")}
+                </GlassButton>
+              ) : (
+                <Button variant="ghost" onClick={() => setReload((v) => v + 1)}>
+                  {tr("Try again")}
+                </Button>
+              )}
             </div>
           )}
           {health && (
@@ -410,17 +554,33 @@ export function NotificationOperations() {
           )}
           <label className="text-xs font-medium">
             {tr("Report month")}
-            <Input
-              type="month"
-              value={month}
-              max={latestCompletedSchoolMonth()}
-              onChange={(e) => setMonth(e.target.value)}
-              className="mt-2 w-48 bg-white"
-            />
+            {glass ? (
+              <GlassInput
+                type="month"
+                value={month}
+                max={latestCompletedSchoolMonth()}
+                onValueChange={setMonth}
+                size="lg"
+                className="aura-overlay-input mt-2 w-48"
+              />
+            ) : (
+              <Input
+                type="month"
+                value={month}
+                max={latestCompletedSchoolMonth()}
+                onChange={(e) => setMonth(e.target.value)}
+                className="mt-2 w-48 bg-white"
+              />
+            )}
           </label>
-          <div className="mt-4 max-h-96 divide-y overflow-auto">
+          <div className="mt-4 max-h-96 divide-y divide-slate-100 overflow-auto">
             {reports.map((report) => {
               const missing = report.subjects.filter((s) => !s.submitted);
+              const openEdit = () => {
+                setEditing(report);
+                setSelected(report.subjects.map((s) => s.subject_id));
+                setReason("");
+              };
               return (
                 <div
                   key={`${report.class_id}:${report.student_id}`}
@@ -448,99 +608,146 @@ export function NotificationOperations() {
                       </p>
                     )}
                   </div>
-                  {report.report_id && (
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        setEditing(report);
-                        setSelected(report.subjects.map((s) => s.subject_id));
-                        setReason("");
-                      }}
-                    >
-                      {tr("Edit required subjects")}
-                    </Button>
-                  )}
+                  {report.report_id &&
+                    (glass ? (
+                      <GlassButton type="button" variant="glass" size="md" onClick={openEdit}>
+                        {tr("Edit required subjects")}
+                      </GlassButton>
+                    ) : (
+                      <Button variant="outline" onClick={openEdit}>
+                        {tr("Edit required subjects")}
+                      </Button>
+                    ))}
                 </div>
               );
             })}
           </div>
         </>
       )}
-      <Dialog
-        open={Boolean(editing)}
-        onOpenChange={(open) => {
-          if (!open && !saving) setEditing(null);
-        }}
-      >
-        <DialogContent closeLabel={tr("Close")} className="rounded-2xl">
-          <DialogHeader>
-            <DialogTitle>{tr("Required report subjects")}</DialogTitle>
-            <DialogDescription>
+      {glass ? (
+        <GlassModal
+          open={Boolean(editing)}
+          onOpenChange={(open) => {
+            if (!open && !saving) setEditing(null);
+          }}
+          role="dialog"
+          size="lg"
+          className="aura-glass-overlay-modal"
+        >
+          <GlassModal.Header>
+            <GlassModal.Title>{tr("Required report subjects")}</GlassModal.Title>
+            <GlassModal.Close aria-label={tr("Close")} data-side="far" disabled={saving} />
+          </GlassModal.Header>
+          <GlassModal.Body className="aura-overlay-body">
+            <p className="aura-overlay-description">
               {tr(
                 "Select the required subjects for {student}’s report in {cohort}. If all are submitted, saving publishes the report.",
                 { student: editing?.student_name, cohort: editing?.class_name },
               )}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="max-h-64 space-y-3 overflow-auto">
-            {choices.map((subject) => (
-              <label key={subject.subject_id} className="flex items-center gap-3 text-sm">
-                <input
-                  type="checkbox"
-                  checked={selected.includes(subject.subject_id)}
-                  onChange={(e) =>
-                    setSelected((items) =>
-                      e.target.checked
-                        ? [...items, subject.subject_id]
-                        : items.filter((id) => id !== subject.subject_id),
-                    )
-                  }
-                />
-                {subject.subject_name} · {subject.class_name}
-              </label>
-            ))}
-          </div>
-          {!selected.length && (
-            <p className="text-sm text-amber-800">
-              {tr(
-                "With no subjects selected, saving publishes a new version that removes scores from this report. Earlier versions stay in history.",
-              )}
             </p>
-          )}
-          <Textarea
-            aria-label={tr("Reason for changing report subjects")}
-            placeholder={tr("Reason for changing required subjects")}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            required
-          />
-          <Button
-            disabled={saving || !reason.trim()}
-            onClick={async () => {
-              if (!editing?.report_id) return;
-              setSaving(true);
-              try {
-                await reconcileReport(editing.report_id, selected, reason);
-                setEditing(null);
-                setReload((v) => v + 1);
-                toast.success(tr("Report subjects saved"));
-              } catch (caught) {
-                toast.error(
-                  portalErrorPresentation(
-                    locale,
-                    caught instanceof Error ? caught.message : "",
-                    "Could not save report subjects. Try again.",
-                  ).message,
-                );
-              } finally {
-                setSaving(false);
-              }
-            }}
-          >
-            {tr("Save subjects")}
-          </Button>
-        </DialogContent>
-      </Dialog>
+            <div className="max-h-64 space-y-3 overflow-auto">
+              {choices.map((subject) => (
+                <label key={subject.subject_id} className="flex items-center gap-3 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={selected.includes(subject.subject_id)}
+                    onChange={(e) =>
+                      setSelected((items) =>
+                        e.target.checked
+                          ? [...items, subject.subject_id]
+                          : items.filter((id) => id !== subject.subject_id),
+                      )
+                    }
+                  />
+                  <span>
+                    {subject.subject_name} · {subject.class_name}
+                  </span>
+                </label>
+              ))}
+            </div>
+            {!selected.length && (
+              <p className="text-sm text-amber-800">
+                {tr(
+                  "With no subjects selected, saving publishes a new version that removes scores from this report. Earlier versions stay in history.",
+                )}
+              </p>
+            )}
+            <textarea
+              aria-label={tr("Reason for changing report subjects")}
+              placeholder={tr("Reason for changing required subjects")}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              required
+              className="aura-overlay-textarea"
+            />
+            <GlassButton
+              type="button"
+              variant="filled"
+              size="lg"
+              loading={saving}
+              disabled={saving || !reason.trim()}
+              className="w-full justify-center"
+              onClick={saveSubjects}
+            >
+              {tr("Save subjects")}
+            </GlassButton>
+          </GlassModal.Body>
+        </GlassModal>
+      ) : (
+        <Dialog
+          open={Boolean(editing)}
+          onOpenChange={(open) => {
+            if (!open && !saving) setEditing(null);
+          }}
+        >
+          <DialogContent closeLabel={tr("Close")} className="rounded-2xl">
+            <DialogHeader>
+              <DialogTitle>{tr("Required report subjects")}</DialogTitle>
+              <DialogDescription>
+                {tr(
+                  "Select the required subjects for {student}’s report in {cohort}. If all are submitted, saving publishes the report.",
+                  { student: editing?.student_name, cohort: editing?.class_name },
+                )}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="max-h-64 space-y-3 overflow-auto">
+              {choices.map((subject) => (
+                <label key={subject.subject_id} className="flex items-center gap-3 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={selected.includes(subject.subject_id)}
+                    onChange={(e) =>
+                      setSelected((items) =>
+                        e.target.checked
+                          ? [...items, subject.subject_id]
+                          : items.filter((id) => id !== subject.subject_id),
+                      )
+                    }
+                  />
+                  {subject.subject_name} · {subject.class_name}
+                </label>
+              ))}
+            </div>
+            {!selected.length && (
+              <p className="text-sm text-amber-800">
+                {tr(
+                  "With no subjects selected, saving publishes a new version that removes scores from this report. Earlier versions stay in history.",
+                )}
+              </p>
+            )}
+            <Textarea
+              aria-label={tr("Reason for changing report subjects")}
+              placeholder={tr("Reason for changing required subjects")}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              required
+            />
+            <Button disabled={saving || !reason.trim()} onClick={saveSubjects}>
+              {tr("Save subjects")}
+            </Button>
+          </DialogContent>
+        </Dialog>
+      )}
     </section>
   );
 }
