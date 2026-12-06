@@ -5,5 +5,9 @@ export function Panel({
   children: React.ReactNode;
   className?: string;
 }) {
-  return <div className={`portal-card rounded-[26px] p-5 sm:p-6 ${className}`}>{children}</div>;
+  return (
+    <div data-motion-enter className={`portal-card rounded-[26px] p-5 sm:p-6 ${className}`}>
+      {children}
+    </div>
+  );
 }

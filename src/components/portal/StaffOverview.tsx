@@ -32,8 +32,10 @@ import {
   RetargetableAccordionContent,
 } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
+import { GlassButton, GlassSpinner } from "@/components/ui/portal-glass";
 import { PortalErrorMessage } from "./PortalErrorMessage";
 import { classesByNextLesson, PageHeader, Panel } from "./StaffPortalPrimitives";
+import { useStudentGlass } from "./StudentPortalShared";
 import type { WidgetStatus } from "./WidgetBoundary";
 
 export function StaffOverview({
@@ -71,6 +73,7 @@ export function StaffOverview({
 }) {
   const { tr, intlLocale, count, scheduleLabel } = usePortalI18n();
   const greeting = useLocalGreeting();
+  const glass = useStudentGlass();
 
   const { user, demoMode } = useAuth();
   const { dataVersion: reportRefresh } = useNotifications();
@@ -270,85 +273,134 @@ export function StaffOverview({
   return (
     <>
       {reportError && (
-        <div role="status" className="mb-4 text-sm text-red-700">
+        <div role="status" className="mb-4 flex flex-wrap items-center gap-2 text-sm text-red-700">
           <PortalErrorMessage error={reportError} fallback="Could not check evaluation progress." />
-          <Button variant="ghost" onClick={() => setReportRetry((value) => value + 1)}>
-            {tr("Try again")}
-          </Button>
+          {glass ? (
+            <GlassButton
+              type="button"
+              size="sm"
+              variant="glass"
+              onClick={() => setReportRetry((value) => value + 1)}
+            >
+              {tr("Try again")}
+            </GlassButton>
+          ) : (
+            <Button variant="ghost" onClick={() => setReportRetry((value) => value + 1)}>
+              {tr("Try again")}
+            </Button>
+          )}
         </div>
       )}
       <PageHeader
         eyebrow={tr("{value0} workspace", { value0: role === "admin" ? "School" : "Teaching" })}
         title={tr(greeting, { value0: user?.name.split(" ")[0] })}
       />
-      <Panel status={status} label="Your cohorts" className="mb-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-sm font-semibold text-slate-800">{tr("Your cohorts")}</p>
-            <p className="mt-1 text-xs text-slate-400">{tr("Nearest scheduled lessons first")}</p>
-          </div>
-          <Button
-            variant="outline"
-            data-widget-open="classes"
-            onClick={() => navigate(role === "admin" ? "cohorts" : "classes")}
-            className="rounded-full border-white/80 bg-white/60"
-          >
-            {role === "admin" ? (
-              <>
-                <Plus className="mr-1 h-4 w-4" />
-                {tr("Manage cohorts")}
-              </>
+      <div className="staff-overview-grid mb-5">
+        <Panel status={status} label="Your cohorts" overview>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold text-slate-800">{tr("Your cohorts")}</p>
+              <p className="mt-1 text-xs text-slate-400">{tr("Nearest scheduled lessons first")}</p>
+            </div>
+            {glass ? (
+              <GlassButton
+                type="button"
+                variant="glass"
+                size="md"
+                data-widget-open="classes"
+                onClick={() => navigate(role === "admin" ? "cohorts" : "classes")}
+                icon={
+                  role === "admin" ? (
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <CalendarDays className="h-4 w-4" aria-hidden="true" />
+                  )
+                }
+              >
+                {role === "admin" ? tr("Manage cohorts") : tr("Full schedule")}
+              </GlassButton>
             ) : (
-              <>
-                <CalendarDays className="mr-1 h-4 w-4" />
-                {tr("Full schedule")}
-              </>
+              <Button
+                variant="outline"
+                data-widget-open="classes"
+                onClick={() => navigate(role === "admin" ? "cohorts" : "classes")}
+                className="rounded-full border-white/80 bg-white/60"
+              >
+                {role === "admin" ? (
+                  <>
+                    <Plus className="mr-1 h-4 w-4" />
+                    {tr("Manage cohorts")}
+                  </>
+                ) : (
+                  <>
+                    <CalendarDays className="mr-1 h-4 w-4" />
+                    {tr("Full schedule")}
+                  </>
+                )}
+              </Button>
             )}
-          </Button>
-        </div>
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          {relevantClasses.slice(0, visibleClassCount).map((item) => (
-            <button
-              type="button"
-              key={item.id}
-              data-widget-open={`class:${item.id}`}
-              onClick={() => openClass(item)}
-              className="surface-hover group flex min-w-0 items-center gap-4 rounded-2xl border border-slate-100 bg-slate-50/70 p-4 text-left transition-colors hover:border-sky-200 hover:bg-sky-50/60"
-            >
-              <span
-                className="h-12 w-2 shrink-0 rounded-full"
-                style={{ backgroundColor: item.color }}
-              />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold text-slate-800">
-                  {item.name}
-                </span>
-                <span className="mt-1 block truncate text-xs text-slate-400">
-                  {scheduleLabel(item)}
-                </span>
-              </span>
-              <ChevronRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-sky-600" />
-            </button>
-          ))}
-        </div>
-        {visibleClassCount < relevantClasses.length && (
-          <div className="mt-4 border-t border-slate-100 pt-4 text-center">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setVisibleClassCount((value) => Math.min(value + 4, classes.length))}
-              className="rounded-full bg-white/70"
-            >
-              {tr("Show {count} more", { count: relevantClasses.length - visibleClassCount })}
-            </Button>
           </div>
-        )}
-      </Panel>
-      <div className="grid items-start gap-5 xl:grid-cols-[1.12fr_.88fr]">
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            {relevantClasses.slice(0, visibleClassCount).map((item) => (
+              <button
+                type="button"
+                key={item.id}
+                data-widget-open={`class:${item.id}`}
+                onClick={() => openClass(item)}
+                className="surface-hover group flex min-w-0 items-center gap-4 rounded-2xl border border-slate-100 bg-slate-50/70 p-4 text-left transition-colors hover:border-sky-200 hover:bg-sky-50/60"
+              >
+                <span
+                  className="h-12 w-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: item.color }}
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold text-slate-800">
+                    {item.name}
+                  </span>
+                  <span className="mt-1 block truncate text-xs text-slate-400">
+                    {scheduleLabel(item)}
+                  </span>
+                </span>
+                <ChevronRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-sky-600" />
+              </button>
+            ))}
+          </div>
+          {visibleClassCount < relevantClasses.length && (
+            <div className="mt-4 border-t border-slate-100 pt-4 text-center">
+              {glass ? (
+                <GlassButton
+                  type="button"
+                  variant="glass"
+                  size="md"
+                  onClick={() =>
+                    setVisibleClassCount((value) => Math.min(value + 4, classes.length))
+                  }
+                  className="portal-show-more-button"
+                >
+                  {tr("Show {count} more", { count: relevantClasses.length - visibleClassCount })}
+                </GlassButton>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() =>
+                    setVisibleClassCount((value) => Math.min(value + 4, classes.length))
+                  }
+                  className="rounded-full bg-white/70"
+                >
+                  {tr("Show {count} more", { count: relevantClasses.length - visibleClassCount })}
+                </Button>
+              )}
+            </div>
+          )}
+        </Panel>
+      </div>
+      <div className="staff-overview-grid grid items-start gap-5 xl:grid-cols-[1.12fr_.88fr]">
         <Panel
           status={status}
           label="Today’s teaching plan"
-          className="portal-next-lesson !bg-[#173c5a] text-white"
+          overview
+          className={`portal-next-lesson text-white ${glass ? "" : "!bg-[#173c5a]"}`}
         >
           <div className="flex items-start justify-between">
             <div>
@@ -399,8 +451,8 @@ export function StaffOverview({
             )}
           </div>
         </Panel>
-        <div className="space-y-5">
-          <Panel status={status} label="Needs attention">
+        <div className="staff-overview-grid space-y-5">
+          <Panel status={status} label="Needs attention" overview>
             <div className="flex items-center justify-between">
               <p className="font-sans text-sm font-semibold leading-5 text-slate-800">
                 {tr("Needs attention")}
@@ -478,12 +530,15 @@ export function StaffOverview({
                 ))}
               </Accordion>
             ) : !reportsReady ? (
-              <p role="status" className="mt-4 text-sm text-slate-600">
-                {tr(
-                  reportError
-                    ? "Could not check evaluation progress."
-                    : "Checking evaluation progress…",
-                )}
+              <p role="status" className="mt-4 flex items-center gap-2.5 text-sm text-slate-600">
+                {glass && !reportError && <GlassSpinner size="sm" aria-hidden="true" />}
+                <span>
+                  {tr(
+                    reportError
+                      ? "Could not check evaluation progress."
+                      : "Checking evaluation progress…",
+                  )}
+                </span>
               </p>
             ) : !homeworkReady ? null : (
               <div className="mt-4 flex items-center gap-3 rounded-2xl bg-emerald-50/80 p-4 text-emerald-700">
@@ -494,21 +549,37 @@ export function StaffOverview({
               </div>
             )}
             {homeworkLoading && (
-              <p role="status" className="mt-4 flex items-center gap-3 text-sm text-slate-600">
-                <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-slate-300" />
-                {tr("Checking homework…")}
+              <p role="status" className="mt-4 flex items-center gap-2.5 text-sm text-slate-600">
+                {glass ? (
+                  <GlassSpinner size="sm" aria-hidden="true" />
+                ) : (
+                  <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-slate-300" />
+                )}
+                <span>{tr("Checking homework…")}</span>
               </p>
             )}
             {homeworkError && (
               <div role="status" className="mt-4 text-sm text-slate-600">
                 <p>{tr("Could not check homework.")}</p>
-                <Button variant="ghost" size="sm" className="mt-2" onClick={onRetryHomework}>
-                  {tr("Try again")}
-                </Button>
+                {glass ? (
+                  <GlassButton
+                    type="button"
+                    variant="glass"
+                    size="sm"
+                    className="mt-2"
+                    onClick={onRetryHomework}
+                  >
+                    {tr("Try again")}
+                  </GlassButton>
+                ) : (
+                  <Button variant="ghost" size="sm" className="mt-2" onClick={onRetryHomework}>
+                    {tr("Try again")}
+                  </Button>
+                )}
               </div>
             )}
           </Panel>
-          <Panel status={status} label="Announcements">
+          <Panel status={status} label="Announcements" overview>
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-orange-100 text-orange-700">
@@ -565,14 +636,14 @@ export function StaffOverview({
             onClick={() => navigate("payments")}
             className="block w-full text-left"
           >
-            <Panel className="portal-card-hover">
+            <Panel overview className="portal-card-hover">
               <div className="flex items-start justify-between">
                 <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
                   <WalletCards className="h-5 w-5" />
                 </span>
                 <ChevronRight className="h-4 w-4 text-slate-300" />
               </div>
-              <p className="mt-5 text-sm font-semibold">
+              <p className="mt-5 text-sm font-semibold text-slate-800">
                 {role === "admin" ? tr("Payments & earnings") : tr("Your lesson earnings")}
               </p>
               <p className="mt-1 text-xs text-slate-400">

@@ -7,6 +7,7 @@ import type { ClassRecord } from "@/lib/portal-data";
 import type { HomeworkRecord, HomeworkStatus } from "@/lib/portal-workflows";
 import { AttendanceCalendar } from "./AttendanceCalendar";
 import { Button } from "@/components/ui/button";
+import { GlassButton } from "@/components/ui/portal-glass";
 import {
   Command,
   CommandEmpty,
@@ -19,6 +20,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 
 import { statusMeta, formatLessonDate } from "./homework-shared";
 import { Panel } from "./HomeworkPanel";
+import { useStudentGlass } from "./StudentPortalShared";
 
 export function HomeworkTracker({
   classes,
@@ -32,6 +34,7 @@ export function HomeworkTracker({
   embedded?: boolean;
 }) {
   const { tr, intlLocale, count } = usePortalI18n();
+  const glass = useStudentGlass();
 
   const lessonGroups = useMemo(() => {
     const groups = new Map<string, HomeworkRecord[]>();
@@ -82,7 +85,7 @@ export function HomeworkTracker({
   return (
     <>
       {!embedded && (
-        <div className="mb-7">
+        <div data-motion-enter className="portal-page-heading mb-7">
           <p className="text-[11px] font-semibold uppercase tracking-[0.19em] text-sky-700">
             {tr("Lesson follow-through")}
           </p>
@@ -109,7 +112,11 @@ export function HomeworkTracker({
                     variant="outline"
                     role="combobox"
                     aria-expanded={classPickerOpen}
-                    className="h-11 w-full justify-between rounded-xl bg-white px-4 font-normal"
+                    className={
+                      glass
+                        ? "h-11 w-full justify-between rounded-xl border-slate-200 bg-white/80 px-4 font-normal text-slate-800 shadow-none"
+                        : "h-11 w-full justify-between rounded-xl bg-white px-4 font-normal"
+                    }
                   >
                     <span className="truncate">{activeClass?.name ?? tr("Choose a cohort")}</span>
                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 text-slate-400" />
@@ -185,20 +192,35 @@ export function HomeworkTracker({
           <Panel>
             {selectedDayGroups.length > 1 && (
               <div className="mb-4 flex flex-wrap gap-2 border-b border-slate-100 pb-4">
-                {selectedDayGroups.map((group) => (
-                  <button
-                    type="button"
-                    key={group[0].lessonId}
-                    onClick={() => setSelectedLessonId(group[0].lessonId)}
-                    className={`rounded-full px-3 py-2 text-[10px] font-semibold transition ${selectedLessonId === group[0].lessonId ? "bg-[#173c5a] text-white" : "bg-slate-100 text-slate-500"}`}
-                  >
-                    {group[0].subjectName} ·{" "}
-                    {new Date(group[0].startsAt).toLocaleTimeString(intlLocale, {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </button>
-                ))}
+                {selectedDayGroups.map((group) => {
+                  const label = `${group[0].subjectName} · ${new Date(
+                    group[0].startsAt,
+                  ).toLocaleTimeString(intlLocale, {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}`;
+                  const isSelected = selectedLessonId === group[0].lessonId;
+                  return glass ? (
+                    <GlassButton
+                      key={group[0].lessonId}
+                      type="button"
+                      size="sm"
+                      variant={isSelected ? "filled" : "glass"}
+                      onClick={() => setSelectedLessonId(group[0].lessonId)}
+                    >
+                      {label}
+                    </GlassButton>
+                  ) : (
+                    <button
+                      type="button"
+                      key={group[0].lessonId}
+                      onClick={() => setSelectedLessonId(group[0].lessonId)}
+                      className={`rounded-full px-3 py-2 text-[10px] font-semibold transition ${isSelected ? "bg-[#173c5a] text-white" : "bg-slate-100 text-slate-500"}`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
               </div>
             )}
             <div className="flex flex-col gap-4 border-b border-slate-100 pb-5 sm:flex-row sm:items-center sm:justify-between">
@@ -210,34 +232,71 @@ export function HomeworkTracker({
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    void updateStatus(
-                      selected.map((item) => item.id),
-                      "completed",
-                      tr("Everyone marked completed"),
-                    );
-                  }}
-                  className="rounded-full"
-                >
-                  <Check className="mr-1 h-4 w-4" /> {tr("All completed")}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    void updateStatus(
-                      selected.map((item) => item.id),
-                      "not_assigned",
-                      tr("Marked as no homework"),
-                    );
-                  }}
-                  className="rounded-full"
-                >
-                  <MinusCircle className="mr-1 h-4 w-4" /> {tr("No homework")}
-                </Button>
+                {glass ? (
+                  <>
+                    <GlassButton
+                      type="button"
+                      variant="glass"
+                      size="md"
+                      icon={<Check className="h-4 w-4" aria-hidden="true" />}
+                      onClick={() => {
+                        void updateStatus(
+                          selected.map((item) => item.id),
+                          "completed",
+                          tr("Everyone marked completed"),
+                        );
+                      }}
+                    >
+                      {tr("All completed")}
+                    </GlassButton>
+                    <GlassButton
+                      type="button"
+                      variant="glass"
+                      size="md"
+                      icon={<MinusCircle className="h-4 w-4" aria-hidden="true" />}
+                      onClick={() => {
+                        void updateStatus(
+                          selected.map((item) => item.id),
+                          "not_assigned",
+                          tr("Marked as no homework"),
+                        );
+                      }}
+                    >
+                      {tr("No homework")}
+                    </GlassButton>
+                  </>
+                ) : (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        void updateStatus(
+                          selected.map((item) => item.id),
+                          "completed",
+                          tr("Everyone marked completed"),
+                        );
+                      }}
+                      className="rounded-full"
+                    >
+                      <Check className="mr-1 h-4 w-4" /> {tr("All completed")}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        void updateStatus(
+                          selected.map((item) => item.id),
+                          "not_assigned",
+                          tr("Marked as no homework"),
+                        );
+                      }}
+                      className="rounded-full"
+                    >
+                      <MinusCircle className="mr-1 h-4 w-4" /> {tr("No homework")}
+                    </Button>
+                  </>
+                )}
               </div>
             </div>
 
@@ -263,7 +322,9 @@ export function HomeworkTracker({
                       </p>
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 sm:grid-cols-4">
+                  <div
+                    className={`grid grid-cols-2 gap-1 rounded-xl p-1 sm:grid-cols-4 ${glass ? "border border-slate-200 bg-slate-100" : "bg-slate-100"}`}
+                  >
                     {(Object.keys(statusMeta) as HomeworkStatus[]).map((status) => {
                       const option = statusMeta[status];
                       return (
@@ -272,7 +333,7 @@ export function HomeworkTracker({
                           key={status}
                           aria-pressed={record.status === status}
                           onClick={() => void updateStatus([record.id], status)}
-                          className={`rounded-lg px-2.5 py-2 text-[10px] font-semibold transition-colors ${record.status === status ? option.style : "text-slate-500 hover:bg-white/70"}`}
+                          className={`rounded-lg px-2.5 py-2 text-[10px] font-semibold transition-[transform,background-color,color] duration-150 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 ${record.status === status ? option.style : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`}
                         >
                           {tr(option.shortLabel)}
                         </button>
