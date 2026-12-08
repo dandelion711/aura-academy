@@ -392,6 +392,7 @@ try {
     return send([]);
   });
   await page.goto(`${origin}/login`);
+  await page.locator('button[type="submit"].lg-button').waitFor();
   await page.waitForFunction(
     () => document.querySelector('button[type="submit"]')?.disabled === false,
   );
@@ -399,7 +400,7 @@ try {
   await page.getByLabel("Password", { exact: true }).fill("synthetic-password");
   await page.getByRole("button", { name: /^Sign in(?: securely)?$/ }).click();
   // Everyday admin work uses the same teaching screens; cohort editing has one entry point.
-  const navigation = page.locator("aside").getByRole("navigation");
+  const navigation = page.locator('aside nav, nav[aria-label="Portal navigation"]');
   await page.getByText("Today’s teaching plan", { exact: true }).first().waitFor();
   assert.equal(await page.getByRole("region", { name: "Cohort directory" }).count(), 0);
   assert.equal(await page.getByRole("button", { name: "New cohort", exact: true }).count(), 0);

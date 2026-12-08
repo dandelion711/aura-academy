@@ -220,7 +220,7 @@ try {
   await page.getByLabel("Password", { exact: true }).fill("synthetic-password");
   await page.getByRole("button", { name: /^Sign in(?: securely)?$/ }).click();
   await page
-    .locator("aside")
+    .locator('aside, nav[aria-label="Portal navigation"]')
     .getByRole("button", { name: "Cohort management", exact: true })
     .click();
   await page.getByRole("button", { name: "New cohort", exact: true }).waitFor();
@@ -241,7 +241,7 @@ try {
   const interruptedId = [...setupDrafts.keys()][0];
   await page.reload();
   await page
-    .locator("aside")
+    .locator('aside, nav[aria-label="Portal navigation"]')
     .getByRole("button", { name: "Cohort management", exact: true })
     .click();
   await page.getByRole("button", { name: "New cohort", exact: true }).click();

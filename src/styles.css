@@ -460,6 +460,10 @@ body:has(.learning-workspace) {
   -webkit-backdrop-filter: none;
 }
 
+.learning-workspace .portal-card.sticky {
+  position: sticky;
+}
+
 .learning-workspace .portal-card-hover {
   transition:
     box-shadow 180ms ease,

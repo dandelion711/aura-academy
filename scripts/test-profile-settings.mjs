@@ -88,6 +88,7 @@ try {
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(`${origin}/login?returnTo=%2Fcertificates`);
+    await page.locator('button[type="submit"].lg-button').waitFor();
     await page.getByLabel("Email address", { exact: true }).fill(profile.email);
     await page.getByLabel("Password", { exact: true }).fill("synthetic-password");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();

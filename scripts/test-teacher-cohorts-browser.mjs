@@ -541,7 +541,10 @@ try {
   await page.getByLabel("Email address", { exact: true }).fill(admin.email);
   await page.getByLabel("Password", { exact: true }).fill("synthetic-password");
   await page.getByRole("button", { name: /^Sign in(?: securely)?$/ }).click();
-  await page.locator("aside").getByRole("button", { name: "My cohorts", exact: true }).click();
+  await page
+    .locator('aside, nav[aria-label="Portal navigation"]')
+    .getByRole("button", { name: "My cohorts", exact: true })
+    .click();
   await page.getByRole("heading", { name: "Assigned cohort", exact: true }).waitFor();
   const inactiveCohorts = page.getByRole("switch", { name: "Show inactive cohorts", exact: true });
   assert.equal(await inactiveCohorts.isChecked(), false);
