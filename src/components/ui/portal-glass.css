@@ -3,6 +3,7 @@
 @import "./portal-glass-overlays.css";
 
 :root {
+  --lg-corner-shape: squircle;
   --lg-fill: #0a66d6;
   --lg-on: #34c759;
   --lg-destructive: #ff3b30;
@@ -48,6 +49,7 @@
   --lg-scrim: rgb(7 26 52 / 24%);
   --lg-scrim-over: rgb(7 26 52 / 40%);
   --lg-field-glass: rgb(252 254 255 / 56%);
+  --lg-field-glass-active: rgb(232 242 252 / 78%);
   --lg-field-outline: rgb(21 36 54 / 7%);
   --lg-field-shade: rgb(21 36 54 / 7%);
   --lg-field-inner: rgb(11 38 72 / 2%);
@@ -56,6 +58,36 @@
   --lg-ring: rgb(10 102 214 / 65%);
   --lg-lens-shine: -1.5;
   --lg-rim-shine: 0.36;
+}
+
+/* Match Aura's custom glass cards, overview tiles, and overlay panels to
+   Glisse's --lg-corner-shape (squircle in Chrome/Edge 139+ and Safari 27.3+,
+   falling back to round elsewhere). Zero specificity so per-element overrides win. */
+:where(
+    .portal-glass-workspace .portal-overview-widget,
+    .portal-glass-workspace .portal-overview-widget > .widget-content,
+    .portal-glass-workspace .overview-widget-material,
+    .portal-glass-workspace .portal-tile-icon,
+    .portal-glass-workspace .portal-card,
+    .portal-glass-workspace .portal-announcement-card,
+    .portal-glass-workspace .student-sidebar-profile,
+    .portal-glass-workspace .student-location-capsule,
+    .portal-glass-workspace .student-location-face,
+    .portal-glass-workspace .aura-inbox-card,
+    .portal-glass-workspace .aura-inbox-row,
+    .portal-glass-workspace .aura-inbox-error,
+    .aura-settings-group,
+    .aura-settings-switch-card,
+    .aura-settings-icon,
+    .aura-evaluation-question,
+    .aura-evaluation-privacy,
+    .aura-evaluation-error,
+    .aura-overlay-textarea,
+    .aura-overlay-details
+  ),
+:where(.portal-glass-workspace .overview-widget-material)::before,
+:where(.portal-glass-workspace .overview-widget-material)::after {
+  corner-shape: var(--lg-corner-shape, round);
 }
 
 .aura-action-menu,
@@ -458,6 +490,7 @@
   --lg-dialog-action: rgb(16 37 56 / 10%);
   --lg-dialog-action-active: rgb(16 37 56 / 16%);
   --lg-field-glass: rgb(252 254 255 / 56%);
+  --lg-field-glass-active: rgb(232 242 252 / 78%);
   --lg-field-outline: rgb(21 36 54 / 7%);
   --lg-field-shade: rgb(21 36 54 / 7%);
   --lg-field-inner: rgb(11 38 72 / 2%);
@@ -781,7 +814,8 @@ html
   min-height: 44px;
   padding: 8px 18px 8px 0;
 }
-.student-location-capsule .student-location-back.aura-glass-button {
+.student-location-capsule .student-location-back.aura-glass-button,
+.student-location-capsule .student-location-back.aura-glass-button.lg-button[data-rim] {
   margin: 0;
   flex-shrink: 0;
   height: auto;
@@ -1255,6 +1289,7 @@ body[data-scroll-locked]:has(.portal-themed-workspace) {
     --lg-rim: none !important;
   }
   .aura-glass.lg-glass,
+  .aura-glass-button.lg-button.lg-glass[data-rim],
   .portal-glass-workspace .lg-sidebar-panel.lg-glass,
   .portal-glass-workspace .lg-sidebar-trigger.lg-button,
   .portal-glass-workspace .lg-toolbar-group.lg-glass,
@@ -1278,10 +1313,16 @@ body[data-scroll-locked]:has(.portal-themed-workspace) {
     border-color: var(--lg-fill);
     color: #fff;
   }
+  .aura-glass-button.lg-button[data-destructive] {
+    background: var(--lg-destructive);
+    border-color: var(--lg-destructive);
+    color: #fff;
+  }
 }
 
 @media (forced-colors: active) {
   .aura-glass.lg-glass,
+  .aura-glass-button.lg-button.lg-glass[data-rim],
   .portal-glass-workspace .lg-sidebar-panel.lg-glass,
   .lg-modal-card.lg-glass,
   .lg-dialog-card.lg-glass,
@@ -1385,6 +1426,7 @@ body[data-scroll-locked]:has(.portal-themed-workspace) {
     --lg-scrim: rgb(0 6 16 / 44%);
     --lg-scrim-over: rgb(0 6 16 / 62%);
     --lg-field-glass: rgb(24 40 62 / 52%);
+    --lg-field-glass-active: rgb(36 58 86 / 68%);
     --lg-field-outline: rgb(255 255 255 / 16%);
     --lg-field-shade: rgb(0 6 16 / 28%);
     --lg-field-inner: transparent;
@@ -1617,6 +1659,7 @@ body[data-scroll-locked]:has(.portal-themed-workspace) {
     --lg-rim: none !important;
   }
   body:has(.portal-themed-workspace) .aura-glass.lg-glass,
+  .aura-glass-button.lg-button.lg-glass[data-rim],
   .portal-glass-workspace .lg-sidebar-panel.lg-glass,
   .portal-glass-workspace .lg-sidebar-trigger.lg-button,
   .portal-glass-workspace .lg-toolbar-group.lg-glass,
@@ -1636,5 +1679,17 @@ body[data-scroll-locked]:has(.portal-themed-workspace) {
     box-shadow: none;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
+  }
+  body:has(.portal-themed-workspace) .aura-glass-button.lg-button[data-variant="filled"],
+  .aura-glass-button.lg-button[data-variant="filled"] {
+    background: var(--lg-fill) !important;
+    border-color: var(--lg-fill);
+    color: #fff;
+  }
+  body:has(.portal-themed-workspace) .aura-glass-button.lg-button[data-destructive],
+  .aura-glass-button.lg-button[data-destructive] {
+    background: var(--lg-destructive) !important;
+    border-color: var(--lg-destructive);
+    color: #fff;
   }
 }

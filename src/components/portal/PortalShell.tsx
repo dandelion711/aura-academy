@@ -389,6 +389,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
                   >
                     {active !== "overview" || detail ? (
                       <GlassButton
+                        data-glisse-refraction="off"
                         aria-label={tr(detail ? "Back" : "Back to overview")}
                         onClick={detail ? detail.onBack : () => navigate("overview")}
                         className="student-location-back student-location-control portal-overview-back"
@@ -479,6 +480,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
                 ref={main}
                 id="portal-content"
                 tabIndex={-1}
+                data-glisse-refraction="off"
                 className="portal-main mx-auto max-w-[1440px] px-4 pb-14 pt-7 sm:px-7 lg:px-10 lg:pt-9"
               >
                 <div ref={content}>
