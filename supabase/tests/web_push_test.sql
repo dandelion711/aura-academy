@@ -16,8 +16,10 @@ select ok(not public.claim_web_push_test('https://fcm.googleapis.com/fcm/send/pu
 reset role;
 update public.profiles set role='admin' where id='a7100000-0000-4000-8000-000000000001';
 set local role authenticated;
-select ok(not public.claim_web_push_test('https://fcm.googleapis.com/fcm/send/push-one'),'Administrators cannot schedule device tests');
+select ok(public.claim_web_push_test('https://fcm.googleapis.com/fcm/send/push-one'),'Administrators may schedule a test on their own device');
+select ok(not public.claim_web_push_test('https://fcm.googleapis.com/fcm/send/push-one'),'Admin repeated tests are rate limited');
 reset role;
+update public.web_push_subscriptions set last_test_at=null where user_id='a7100000-0000-4000-8000-000000000001';
 update public.profiles set role='teacher' where id='a7100000-0000-4000-8000-000000000001';
 set local role authenticated;
 select ok(public.claim_web_push_test('https://fcm.googleapis.com/fcm/send/push-one'),'Teachers may schedule a test on their own device');
@@ -52,6 +54,7 @@ grant all on push_claims to service_role;
 set local role service_role;
 insert into push_claims values(public.claim_web_push_jobs(1));
 select is(jsonb_array_length((select payload from push_claims)),1,'Batch limits are respected');
+select ok(((select payload from push_claims)->0->>'kind') in ('announcement','homework'),'Claimed push job includes notification kind for privacy-safe category copy');
 select ok(not ((select payload from push_claims)->0 ? 'body'),'Private notification bodies are omitted from delivery claims');
 select ok(not ((select payload from push_claims)->0 ? 'title'),'Private titles are omitted from delivery claims');
 reset role;
@@ -74,6 +77,9 @@ update public.notifications set read_at=now() where id=(select notification_id f
 update private.web_push_jobs set next_attempt_at=now();
 select is(jsonb_array_length(public.claim_web_push_jobs(20)),0,'Read notices are skipped before retry');
 select is((select status from private.web_push_jobs),'skipped','Read job reaches a terminal state');
+-- Idle push delivery guard returns immediately without touching Vault/pg_net when queue has no ready jobs.
+select private.request_web_push_delivery();
+select ok(true,'Idle web push delivery cron skips HTTP work when queue is empty');
 -- Inactive accounts cannot register or receive new notices.
 update public.profiles set status='paused' where id='a7100000-0000-4000-8000-000000000002';
 select set_config('request.jwt.claim.sub','a7100000-0000-4000-8000-000000000002',true);

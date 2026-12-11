@@ -41,7 +41,8 @@ select is((select count(*) from public.lessons),3::bigint,'Lessons remain readab
 select is((select count(*) from public.class_subjects),2::bigint,'Homework subject names remain readable');
 select is((select count(*) from public.lesson_homework_register where subject_name is null),0::bigint,'Homework includes subject names');
 select is((select count(*) from public.lesson_homework_register where student_id<>auth.uid()),0::bigint,'Peer homework is private even within the same cohort');
-select is((select count(*) from public.classes where private.is_student_in_class(id)),0::bigint,'Historical read access does not turn ended enrollment into active membership');
+select is((select count(*) from public.classes where course_platform_id='homework-history' and private.is_student_in_class(id)),0::bigint,'Historical read access does not turn ended enrollment into active membership');
+select is((select count(*) from public.classes where course_platform_id='homework-future' and private.is_student_in_class(id)),1::bigint,'Active bounded enrollment with future left_at counts as active membership');
 update public.lesson_homework set status='incomplete' where student_id=auth.uid();
 select is((select count(*) from public.lesson_homework where status='incomplete'),0::bigint,'Historical read access does not grant homework writes');
 select ok(not has_function_privilege('anon','private.can_read_managed_cohort_history(uuid)','EXECUTE'),'Anonymous users cannot call the history helper');

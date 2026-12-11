@@ -24,6 +24,8 @@ select set_config('request.jwt.claim.sub','e1000000-0000-4000-8000-000000000004'
 update public.course_assessments set midterm_score=0,final_score=80;
 select set_config('request.jwt.claim.sub','e1000000-0000-4000-8000-000000000002',true);
 select is((select count(*) from public.notifications where kind='teacher_evaluation'),1::bigint,'Recorded midterm sends one student notification');
+select is((select count(*) from public.notifications where kind='exam'),1::bigint,'Unlocked recorded final sends one exam notification');
+select ok((select target->>'exam'='final' and target->>'cohort'='e2000000-0000-4000-8000-000000000001' and target->>'course_name'='Evaluation course' and target->>'view'='performance' from public.notifications where kind='exam'),'Exam notification carries structured performance target');
 select is((select target->>'evaluation' from public.notifications where kind='teacher_evaluation'),'midterm','Notification targets the matching exam form');
 select is((select target->>'cohort' from public.notifications where kind='teacher_evaluation'),'e2000000-0000-4000-8000-000000000001','Notification targets the matching cohort');
 select is((select target->>'view' from public.notifications where kind='teacher_evaluation'),'performance','Notification opens student performance');
@@ -33,9 +35,11 @@ select set_config('request.jwt.claim.sub','e1000000-0000-4000-8000-000000000004'
 update public.course_assessments set midterm_score=55;
 select set_config('request.jwt.claim.sub','e1000000-0000-4000-8000-000000000002',true);
 select is((select count(*) from public.notifications where kind='teacher_evaluation'),1::bigint,'Editing an uploaded result does not duplicate notices');
+select is((select count(*) from public.notifications where kind='exam'),1::bigint,'Editing an unlocked exam does not duplicate exam notices');
 select ok((select read_at is not null from public.notifications where kind='teacher_evaluation'),'Editing a score preserves read status');
 reset role;
-select is((select count(*) from private.web_push_jobs),1::bigint,'Required evaluation is queued for an opted-in device');
+select is((select count(*) from private.web_push_jobs j join public.notifications n on n.id=j.notification_id where n.kind='teacher_evaluation'),1::bigint,'Required evaluation is queued for an opted-in device');
+select is((select count(*) from private.web_push_jobs j join public.notifications n on n.id=j.notification_id where n.kind='exam'),1::bigint,'Unlocked exam result is queued for an opted-in device');
 set local role authenticated;
 select set_config('request.jwt.claim.sub','e1000000-0000-4000-8000-000000000003',true);
 select is((select count(*) from public.notifications where kind='teacher_evaluation'),0::bigint,'Other students cannot read the evaluation notice');
@@ -43,6 +47,7 @@ select set_config('request.jwt.claim.sub','e1000000-0000-4000-8000-000000000004'
 update public.course_assessments set final_evaluation_required=true;
 select set_config('request.jwt.claim.sub','e1000000-0000-4000-8000-000000000002',true);
 select is((select count(*) from public.notifications where kind='teacher_evaluation'),2::bigint,'Opting in a recorded final creates a separate notice');
+select is((select count(*) from public.notifications where kind='exam' and resolved_at is null),0::bigint,'Locking final behind evaluation resolves the unlocked exam notice');
 select public.submit_teacher_evaluation('e2000000-0000-4000-8000-000000000001','midterm',20,20,40,20);
 select ok((select resolved_at is not null from public.notifications where kind='teacher_evaluation' and target->>'evaluation'='midterm'),'Midterm submission resolves its notice');
 select ok((select resolved_at is null from public.notifications where kind='teacher_evaluation' and target->>'evaluation'='final'),'Midterm submission leaves final notice pending');
