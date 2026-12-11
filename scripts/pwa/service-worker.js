@@ -127,6 +127,77 @@ async function matchPublicAsset(request, includeRetained) {
   }
 }
 
+const PUSH_CATEGORY_COPY = {
+  announcement: {
+    en: "You have a new academy announcement.",
+    ru: "Новое объявление в учебном центре.",
+    zh: "学习中心有新公告。",
+  },
+  monthly_report: {
+    en: "Your monthly report has been updated.",
+    ru: "Ежемесячный отчёт обновлён.",
+    zh: "月度报告已更新。",
+  },
+  homework: {
+    en: "You have a homework update.",
+    ru: "Обновление по домашнему заданию.",
+    zh: "您有新的作业通知。",
+  },
+  payment: {
+    en: "You have a payment update.",
+    ru: "Обновление по оплате.",
+    zh: "您有新的缴费通知。",
+  },
+  teacher_evaluation: {
+    en: "You have a teacher evaluation update.",
+    ru: "Обновление по оценке преподавателя.",
+    zh: "您有新的教师评价通知。",
+  },
+  exam: {
+    en: "You have an exam update.",
+    ru: "Обновление по экзамену.",
+    zh: "您有新的考试通知。",
+  },
+  certificate: {
+    en: "You have a certificate update.",
+    ru: "Обновление по сертификату.",
+    zh: "您有新的证书通知。",
+  },
+  schedule: {
+    en: "Your class schedule has been updated.",
+    ru: "Обновление в расписании занятий.",
+    zh: "课程安排有更新。",
+  },
+  attendance: {
+    en: "You have an attendance update.",
+    ru: "Обновление по посещаемости.",
+    zh: "您有新的出勤通知。",
+  },
+  earnings: {
+    en: "You have an earnings update.",
+    ru: "Обновление по заработку.",
+    zh: "您有新的课酬通知。",
+  },
+};
+
+function pushNotificationBody(payload, matchesDevice) {
+  if (!matchesDevice) return "You have a new learning center notification.";
+  const locale = payload.locale === "zh" || payload.locale === "ru" ? payload.locale : "en";
+  if (payload.test === true) {
+    if (locale === "zh") return "此设备可以正常接收通知。";
+    if (locale === "ru") return "Уведомления работают на этом устройстве.";
+    return "Notifications are working on this device.";
+  }
+  const kindCopy =
+    typeof payload.kind === "string" && Object.hasOwn(PUSH_CATEGORY_COPY, payload.kind)
+      ? PUSH_CATEGORY_COPY[payload.kind][locale]
+      : null;
+  if (kindCopy) return kindCopy;
+  if (locale === "zh") return "学习中心有新通知。";
+  if (locale === "ru") return "Новое уведомление в учебном центре.";
+  return "You have a new learning center notification.";
+}
+
 self.addEventListener("push", (event) => {
   let payload = {};
   try {
@@ -139,23 +210,16 @@ self.addEventListener("push", (event) => {
       // Check browser ownership at delivery time, including after offline logout.
       const subscription = await self.registration.pushManager.getSubscription();
       const matchesDevice = subscription && subscription.endpoint === payload.endpoint;
+      const notificationId = matchesDevice && typeof payload.id === "string" ? payload.id : null;
       await self.registration.showNotification("Aura Academy", {
-        body:
-          matchesDevice && payload.test === true
-            ? payload.locale === "zh"
-              ? "此设备可以正常接收通知。"
-              : payload.locale === "ru"
-                ? "Уведомления работают на этом устройстве."
-                : "Notifications are working on this device."
-            : matchesDevice && payload.locale === "zh"
-              ? "学习中心有新通知。"
-              : matchesDevice && payload.locale === "ru"
-                ? "Новое уведомление в учебном центре."
-                : "You have a new learning center notification.",
+        body: pushNotificationBody(payload, matchesDevice),
         icon: "/pwa/icon-192.png",
         badge: "/pwa/badge.png",
-        tag: matchesDevice && typeof payload.id === "string" ? `aura-${payload.id}` : "aura-notice",
-        data: { url: safePortalUrl(matchesDevice ? payload.url : "/portal") },
+        tag: notificationId ? `aura-${notificationId}` : "aura-notice",
+        data: {
+          url: safePortalUrl(matchesDevice ? payload.url : "/portal"),
+          notificationId,
+        },
       });
       // Badge count is reconciled from the authenticated inbox when it is opened.
     })(),
@@ -167,11 +231,12 @@ self.addEventListener("notificationclick", (event) => {
   event.waitUntil(
     (async () => {
       const url = safePortalUrl(event.notification.data?.url);
+      const notificationId = event.notification.data?.notificationId ?? null;
       const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       const portal = windows.find((client) => new URL(client.url).pathname === "/portal");
       if (portal) {
         // Ask an existing tab to navigate without throwing away an unsaved form.
-        portal.postMessage({ type: "OPEN_NOTIFICATION", url });
+        portal.postMessage({ type: "OPEN_NOTIFICATION", url, notificationId });
         await portal.focus();
       } else {
         await self.clients.openWindow(url);

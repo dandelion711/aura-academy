@@ -6,6 +6,7 @@ export type MaintenanceServices = {
   verifyToken: (token: string) => Promise<boolean>;
   snapshot: (token: string) => Promise<State | null>;
   commit: (expected: number, state: State) => Promise<void>;
+  syncPaymentReminders?: (state: State, now: string) => Promise<void>;
   complete: (token: string) => Promise<void>;
   fetchRupRate?: (signal: AbortSignal) => Promise<Rate>;
   saveRupRate: (rate: Rate, source: string) => Promise<void>;
@@ -56,15 +57,21 @@ export function createCourseMaintenanceHandler(services: MaintenanceServices) {
         .filter((c) => !state.audit.some((a) => a.id === c.id));
       // Daily identities make retries safe. The next hourly invocation catches a
       // missed run or concurrent edit without changing an already committed result.
+      let nextState = state;
       if (commands.length) {
-        const next = execute(
+        nextState = execute(
           state,
           commands.slice(0, 250),
           { id: "system", role: "admin", active: true },
           now,
           state.revision,
         );
-        await services.commit(state.revision, next);
+        await services.commit(state.revision, nextState);
+      }
+      try {
+        await services.syncPaymentReminders?.(nextState, now);
+      } catch (error) {
+        console.error("Course payment reminder sync failed", error);
       }
       await services.complete(token);
       return Response.json({ renewed: Math.min(commands.length, 250) });

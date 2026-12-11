@@ -96,6 +96,7 @@ test("course-maintenance renews open-ended active cohorts once per day and repor
   );
   let committed = 0;
   let completed = 0;
+  const synced: Array<{ revision: number; now: string }> = [];
   let current = state;
   const handler = createCourseMaintenanceHandler({
     verifyToken: async () => true,
@@ -103,6 +104,9 @@ test("course-maintenance renews open-ended active cohorts once per day and repor
     commit: async (_expected, next) => {
       committed++;
       current = next;
+    },
+    syncPaymentReminders: async (syncedState, syncNow) => {
+      synced.push({ revision: syncedState.revision, now: syncNow });
     },
     complete: async () => {
       completed++;
@@ -120,6 +124,7 @@ test("course-maintenance renews open-ended active cohorts once per day and repor
   assert.deepEqual(await first.json(), { renewed: 1 });
   assert.equal(committed, 1);
   assert.equal(completed, 1);
+  assert.deepEqual(synced, [{ revision: current.revision, now }]);
 
   const second = await handler(
     new Request("https://example.invalid", {
@@ -131,12 +136,45 @@ test("course-maintenance renews open-ended active cohorts once per day and repor
   assert.deepEqual(await second.json(), { renewed: 0 });
   assert.equal(committed, 1);
   assert.equal(completed, 2);
+  assert.deepEqual(synced, [
+    { revision: current.revision, now },
+    { revision: current.revision, now },
+  ]);
 
+  let syncErrorsHandled = 0;
+  const resilient = createCourseMaintenanceHandler({
+    verifyToken: async () => true,
+    snapshot: async () => structuredClone(current),
+    commit: async () => {},
+    syncPaymentReminders: async () => {
+      syncErrorsHandled++;
+      throw new Error("notification sync unavailable");
+    },
+    complete: async () => {
+      completed++;
+    },
+    saveRupRate: async () => {},
+    now: () => now,
+  });
+  const third = await resilient(
+    new Request("https://example.invalid", {
+      method: "POST",
+      headers: { "x-course-job-token": "valid-token" },
+    }),
+  );
+  assert.equal(third.status, 200);
+  assert.equal(syncErrorsHandled, 1);
+  assert.equal(completed, 3);
+
+  let commitFailSynced = 0;
   const failing = createCourseMaintenanceHandler({
     verifyToken: async () => true,
     snapshot: async () => structuredClone(state),
     commit: async () => {
       throw new Error("revision conflict");
+    },
+    syncPaymentReminders: async () => {
+      commitFailSynced++;
     },
     complete: async () => {},
     saveRupRate: async () => {},
@@ -153,4 +191,5 @@ test("course-maintenance renews open-ended active cohorts once per day and repor
     ).status,
     503,
   );
+  assert.equal(commitFailSynced, 0);
 });

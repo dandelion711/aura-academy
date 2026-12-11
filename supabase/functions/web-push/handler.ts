@@ -5,6 +5,7 @@ export type PushJob = {
   lease: string;
   subscription_id: string;
   notification_id: string;
+  kind?: string;
   endpoint: string;
   keys: { p256dh: string; auth: string };
   locale: string;
@@ -24,6 +25,7 @@ export type PushDeliveryState = {
     read_at: string | null;
     resolved_at: string | null;
     target: Record<string, unknown> | null;
+    kind?: string | null;
   } | null;
   profileStatus: string | null;
   deviceOwnerId: string | null;
@@ -74,7 +76,7 @@ export function createWebPushHandler(services: WebPushServices) {
         return Response.json({ error: "Push credentials are not configured." }, { status: 503 });
       }
       services.configureVapid(subject, publicKey, privateKey);
-      const jobs = await services.claimJobs(20);
+      const jobs = await services.claimJobs(25);
       const counts = {
         delivered: 0,
         retry: 0,
@@ -110,9 +112,10 @@ export function createWebPushHandler(services: WebPushServices) {
                       { endpoint: job.endpoint, keys: job.keys },
                       JSON.stringify({
                         id: job.notification_id,
+                        kind: notice.kind ?? job.kind,
                         endpoint: job.endpoint,
                         locale: job.locale,
-                        url: portalPushPath(notice.target),
+                        url: portalPushPath(notice.target, job.notification_id),
                       }),
                       { TTL: 3600, urgency: "normal", timeout: 10000 },
                     );

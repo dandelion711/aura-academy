@@ -191,18 +191,39 @@ test("pausing an account during the delay cancels delivery", async () => {
   assert.equal(f.sends.length, 0);
 });
 
-test("students and administrators cannot queue device tests", async () => {
-  for (const role of ["student", "admin"]) {
+test("students and inactive staff cannot queue device tests", async () => {
+  for (const [role, status] of [
+    ["student", "active"],
+    ["teacher", "paused"],
+    ["admin", "paused"],
+  ]) {
     const f = fixture();
     f.state.role = role;
-    assert.equal((await f.request()).status, 403);
+    f.state.status = status;
+    const response = await f.request();
+    assert.equal(response.status, 403);
+    assert.equal((await response.json()).error, "Only active staff may test device notifications");
     assert.equal(f.tasks.length, 0);
   }
 });
-test("losing the teacher role during the delay cancels delivery", async () => {
+test("administrators can queue and receive device tests", async () => {
   const f = fixture();
-  await f.request();
-  f.state.role = "student";
-  await f.advance();
+  f.state.role = "admin";
+  assert.equal((await f.request()).status, 202);
   assert.equal(f.sends.length, 0);
+  await f.advance();
+  assert.equal(f.sends.length, 1);
+  assert.equal(f.sends[0].device.endpoint, f.endpoint);
+  assert.equal(f.sends[0].payload.test, true);
+  assert.equal(f.sends[0].payload.url, "/portal");
+});
+test("losing the staff role during the delay cancels delivery", async () => {
+  for (const initialRole of ["teacher", "admin"]) {
+    const f = fixture();
+    f.state.role = initialRole;
+    await f.request();
+    f.state.role = "student";
+    await f.advance();
+    assert.equal(f.sends.length, 0);
+  }
 });

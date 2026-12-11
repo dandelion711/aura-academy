@@ -220,6 +220,161 @@ test("Chinese push copy follows the owned device locale and hides stale-account 
   }
 });
 
+test("push notifications map all 10 kinds across en/ru/zh without PII and hand off notificationId on click", async () => {
+  const handlers = {};
+  const notices = [];
+  const posted = [];
+  const opened = [];
+  let portalWindows = [];
+  runInNewContext(source, {
+    self: {
+      location: { origin },
+      addEventListener: (kind, handler) => {
+        handlers[kind] = handler;
+      },
+      registration: {
+        pushManager: { getSubscription: async () => ({ endpoint: "https://push.example/owned" }) },
+        showNotification: async (title, options) => notices.push({ title, ...options }),
+      },
+      clients: {
+        matchAll: async () => portalWindows,
+        openWindow: async (url) => opened.push(url),
+      },
+    },
+    URL,
+  });
+  const kinds = [
+    "announcement",
+    "monthly_report",
+    "homework",
+    "payment",
+    "teacher_evaluation",
+    "exam",
+    "certificate",
+    "schedule",
+    "attendance",
+    "earnings",
+  ];
+  for (const locale of ["en", "ru", "zh"]) {
+    const bodies = new Set();
+    for (const kind of kinds) {
+      let pending;
+      handlers.push({
+        data: {
+          json: () => ({
+            id: `notice-${kind}-${locale}`,
+            kind,
+            endpoint: "https://push.example/owned",
+            locale,
+            url: `/portal?view=${kind}&notice=notice-${kind}-${locale}`,
+          }),
+        },
+        waitUntil: (value) => {
+          pending = value;
+        },
+      });
+      await pending;
+      const notice = notices.at(-1);
+      assert.equal(notice.data.notificationId, `notice-${kind}-${locale}`);
+      assert.equal(
+        notice.data.url,
+        `${origin}/portal?view=${kind}&notice=notice-${kind}-${locale}`,
+      );
+      assert.ok(notice.body.length > 0);
+      bodies.add(notice.body);
+    }
+    assert.equal(bodies.size, kinds.length, `Each kind has distinct ${locale} copy`);
+  }
+
+  let fallbackPending;
+  handlers.push({
+    data: {
+      json: () => ({
+        id: "notice-unknown",
+        kind: "unknown_kind",
+        endpoint: "https://push.example/owned",
+        locale: "ru",
+        url: "/portal?notice=notice-unknown",
+      }),
+    },
+    waitUntil: (value) => {
+      fallbackPending = value;
+    },
+  });
+  await fallbackPending;
+  assert.equal(notices.at(-1).body, "Новое уведомление в учебном центре.");
+
+  let stalePending;
+  handlers.push({
+    data: {
+      json: () => ({
+        id: "notice-stale",
+        kind: "exam",
+        endpoint: "https://push.example/other",
+        locale: "ru",
+        url: "/portal?view=exam&notice=notice-stale",
+      }),
+    },
+    waitUntil: (value) => {
+      stalePending = value;
+    },
+  });
+  await stalePending;
+  assert.equal(notices.at(-1).body, "You have a new learning center notification.");
+  assert.equal(notices.at(-1).data.notificationId, null);
+  assert.equal(notices.at(-1).data.url, `${origin}/portal`);
+
+  let focused = false;
+  portalWindows = [
+    {
+      url: `${origin}/portal`,
+      postMessage: (msg) => posted.push(msg),
+      focus: async () => {
+        focused = true;
+      },
+    },
+  ];
+  let clickPending;
+  handlers.notificationclick({
+    notification: {
+      close: () => {},
+      data: {
+        url: "/portal?view=exam&notice=notice-exam-en",
+        notificationId: "notice-exam-en",
+      },
+    },
+    waitUntil: (value) => {
+      clickPending = value;
+    },
+  });
+  await clickPending;
+  assert.equal(focused, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(posted)), [
+    {
+      type: "OPEN_NOTIFICATION",
+      url: `${origin}/portal?view=exam&notice=notice-exam-en`,
+      notificationId: "notice-exam-en",
+    },
+  ]);
+
+  portalWindows = [];
+  let openPending;
+  handlers.notificationclick({
+    notification: {
+      close: () => {},
+      data: {
+        url: "/portal?view=certificate&notice=notice-cert-1",
+        notificationId: "notice-cert-1",
+      },
+    },
+    waitUntil: (value) => {
+      openPending = value;
+    },
+  });
+  await openPending;
+  assert.deepEqual(opened, [`${origin}/portal?view=certificate&notice=notice-cert-1`]);
+});
+
 test("navigation preload is optional and activation survives enable failures", async () => {
   let enabled = 0;
   for (const navigationPreload of [

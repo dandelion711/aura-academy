@@ -19,6 +19,7 @@ import {
   type State,
   type Command,
 } from "../../../src/lib/course-platform/domain.ts";
+import { extractCourseNotifications } from "../../../src/lib/course-platform/notifications.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -381,6 +382,18 @@ Deno.serve(async (request) => {
       p_state: result.next,
     });
     if (commitError) throw commitError;
+    try {
+      const sync = extractCourseNotifications(state, result.next, commands, profile.id, now);
+      if (sync.items.length || sync.resolve.length) {
+        const { error: syncError } = await admin.rpc("sync_course_platform_notifications", {
+          p_items: sync.items,
+          p_resolve: sync.resolve,
+        });
+        if (syncError) console.error("Course notification sync failed", syncError);
+      }
+    } catch (syncError) {
+      console.error("Course notification sync failed", syncError);
+    }
     return response({
       state: filterCourseState(result.next, profile.id, profile.role),
       balances: visibleCourseBalances(result.next, profile.id, profile.role, now),

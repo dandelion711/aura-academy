@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.114.0";
 import type { State } from "../../../src/lib/course-platform/domain.ts";
+import { computeManagedPaymentReminders } from "../../../src/lib/course-platform/notifications.ts";
 import { createCourseMaintenanceHandler } from "./handler.ts";
 
 const client = createClient(
@@ -25,6 +26,15 @@ Deno.serve(
         p_actor: null,
         p_expected: expected,
         p_state: next,
+      });
+      if (error) throw error;
+    },
+    syncPaymentReminders: async (state, now) => {
+      const sync = computeManagedPaymentReminders(state, now);
+      if (!sync.items.length && !sync.resolve.length) return;
+      const { error } = await client.rpc("sync_course_platform_notifications", {
+        p_items: sync.items,
+        p_resolve: sync.resolve,
       });
       if (error) throw error;
     },

@@ -19,7 +19,7 @@ export function isPushEndpoint(endpoint: string) {
   }
 }
 
-export function portalPushPath(target: Record<string, unknown> | null) {
+export function portalPushPath(target: Record<string, unknown> | null, notificationId?: string) {
   const params = new URLSearchParams();
   for (const key of ["view", "cohort", "report", "lesson", "announcement", "paid_through"]) {
     const value = target?.[key];
@@ -30,6 +30,15 @@ export function portalPushPath(target: Record<string, unknown> | null) {
   }
   if (target?.evaluation === "midterm" || target?.evaluation === "final") {
     params.set("evaluation", target.evaluation);
+  }
+  if (
+    typeof notificationId === "string" &&
+    notificationId.length > 0 &&
+    notificationId.length <= 80 &&
+    /^[a-zA-Z0-9_-]+$/.test(notificationId)
+  ) {
+    params.set("notice", notificationId);
+    if (params.toString().length > 1024) params.delete("notice");
   }
   return params.size ? `/portal?${params}` : "/portal";
 }

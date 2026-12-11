@@ -45,7 +45,7 @@ Deno.serve(
       const [noticeResult, deviceResult] = await Promise.all([
         client
           .from("notifications")
-          .select("recipient_id,read_at,resolved_at,target")
+          .select("recipient_id,read_at,resolved_at,target,kind")
           .eq("id", job.notification_id)
           .maybeSingle(),
         client

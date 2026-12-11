@@ -43,8 +43,8 @@ Deno.serve(async (request) => {
       .eq("id", identity.user.id)
       .maybeSingle();
     if (callerError) throw callerError;
-    if (caller?.status !== "active" || caller.role !== "teacher") {
-      return reply({ error: "Only active teachers may test device notifications" }, 403);
+    if (caller?.status !== "active" || (caller.role !== "teacher" && caller.role !== "admin")) {
+      return reply({ error: "Only active staff may test device notifications" }, 403);
     }
     const body = await request.json();
     if (
@@ -102,7 +102,12 @@ Deno.serve(async (request) => {
           if (deviceError || profileError) {
             throw new Error("Device lookup failed");
           }
-          if (!device || profile?.status !== "active" || profile.role !== "teacher") return;
+          if (
+            !device ||
+            profile?.status !== "active" ||
+            (profile.role !== "teacher" && profile.role !== "admin")
+          )
+            return;
           webPush.setVapidDetails(
             configuration.subject!,
             configuration.publicKey!,
