@@ -28,7 +28,7 @@ import {
 import { setupPrice } from "@/lib/course-platform/cohort-setup";
 import { teacherCanManage, teacherCanRecordPayment } from "@/lib/course-platform/teacher-access";
 import { teacherReview } from "@/lib/course-platform/teacher-review";
-import { browserTimezone } from "@/lib/course-platform/timezones";
+import { browserTimezone, convertPlanSchedule } from "@/lib/course-platform/timezones";
 import { createManagedAccount } from "@/lib/portal-api";
 import { RecordPaymentDialog } from "./RecordPaymentDialog";
 import { TeacherStudentBilling } from "./TeacherStudentBilling";
@@ -200,6 +200,7 @@ export function TeacherCohorts({
   const visibleCourses = courses.filter((c) => showInactive || !isInactiveCohort(c.status));
   const canManage = !!state && !!cohort && teacherCanManage(state, user.id, cohort.id);
   const today = localTime(new Date().toISOString(), cohort?.timezone ?? zone).slice(0, 10);
+  const todayInZone = localTime(new Date().toISOString(), zone).slice(0, 10);
   const enrollments =
     state?.enrollments.filter(
       (e) =>
@@ -331,19 +332,35 @@ export function TeacherCohorts({
         const days = v.days.split(",").filter(Boolean).map(Number);
         if (!days.length) throw new Error(tr("Choose weekdays"));
         if (!v.subjectId) throw new Error(tr("Choose a subject"));
-        if (v.from < today || v.from < cohort.start || (cohort.end && v.from > cohort.end))
+        const converted = convertPlanSchedule(
+          {
+            days,
+            time: v.time,
+            from: v.from,
+            until: v.end ? addDays(v.end, 1) : null,
+            anchor: v.from,
+            every: Number(v.every),
+            timezone: zone,
+          },
+          cohort.timezone,
+        );
+        if (
+          converted.from < today ||
+          converted.from < cohort.start ||
+          (cohort.end && converted.from > cohort.end)
+        )
           throw new Error(tr("Choose a future date within the cohort dates"));
         type = "plan.set";
         data = {
           series: editor.plan?.series ?? editor.requestId,
           subjectId: v.subjectId,
-          from: v.from,
-          until: v.end ? addDays(v.end, 1) : null,
-          days,
-          time: v.time,
+          from: converted.from,
+          until: converted.until,
+          days: converted.days,
+          time: converted.time,
           minutes: Number(v.minutes),
           every: Number(v.every),
-          anchor: v.from,
+          anchor: converted.anchor,
           timezone: cohort.timezone,
           teachers: editor.plan?.teachers ?? [user.id],
           resourceId: editor.plan?.resourceId ?? null,
@@ -493,7 +510,7 @@ export function TeacherCohorts({
                     "Changes the cohort timezone from the chosen date. Past lessons and manual reschedules keep their current times.",
                   )}
                 </p>
-                {field("Effective from", "from", "date", today)}
+                {field("Effective from", "from", "date", todayInZone)}
                 {glass ? (
                   <div className="space-y-1.5">
                     <span className="aura-overlay-label">{tr("New timezone")}</span>
@@ -549,7 +566,16 @@ export function TeacherCohorts({
               <>
                 <p className={glass ? "aura-overlay-description" : "text-sm text-slate-600"}>
                   {tr("Changes apply from the chosen date. Earlier lessons keep their history.")} ·{" "}
-                  {cohort?.timezone}
+                  {zone}
+                  <span
+                    className={
+                      glass
+                        ? "mt-0.5 block text-xs text-[var(--lg-muted)]"
+                        : "mt-0.5 block text-xs text-slate-500"
+                    }
+                  >
+                    {tr("Cohort timezone:")} {cohort?.timezone}
+                  </span>
                 </p>
                 {glass ? (
                   <div className="space-y-1.5">
@@ -592,7 +618,7 @@ export function TeacherCohorts({
                     </select>
                   </div>
                 )}
-                {field("Effective from", "from", "date", today)}
+                {field("Effective from", "from", "date", todayInZone)}
                 {field("Timetable ends (optional)", "end", "date", editor.values.from)}
                 <fieldset>
                   <legend className={glass ? "aura-overlay-label" : "text-sm font-medium"}>
@@ -960,10 +986,14 @@ export function TeacherCohorts({
               </p>
             )}
             {editor.kind === "plan" && (
-              <p className="text-sm">
-                {tr("Effective from")}: {editor.values.from} · {editor.values.time} ·{" "}
-                {cohort?.timezone}
-              </p>
+              <div className="space-y-0.5 text-sm">
+                <p>
+                  {tr("Effective from")}: {editor.values.from} · {editor.values.time} · {zone}
+                </p>
+                <p className={glass ? "text-xs text-[var(--lg-muted)]" : "text-xs text-slate-500"}>
+                  {tr("Cohort timezone:")} {cohort?.timezone}
+                </p>
+              </div>
             )}
             <p className={glass ? "aura-overlay-muted text-sm" : "text-sm text-slate-600"}>
               {tr("{value0} lessons affected", { value0: review.lessons.length })}
@@ -978,7 +1008,19 @@ export function TeacherCohorts({
                       : "rounded-xl bg-sky-50 p-3"
                   }
                 >
-                  {localTime(l.after.startsAt, l.after.timezone)} · {l.after.minutes} {tr("min")}
+                  <p>
+                    {localTime(l.after.startsAt, zone)} · {l.after.minutes} {tr("min")}
+                  </p>
+                  <p
+                    className={
+                      glass
+                        ? "mt-0.5 text-xs text-[var(--lg-muted)]"
+                        : "mt-0.5 text-xs text-slate-500"
+                    }
+                  >
+                    {tr("Cohort timezone:")} {l.after.timezone} (
+                    {localTime(l.after.startsAt, l.after.timezone)})
+                  </p>
                 </li>
               ))}
             </ul>
@@ -1608,7 +1650,7 @@ export function TeacherCohorts({
                         kind: "plan",
                         values: {
                           subjectId: cohort.subjects[0]?.id ?? "",
-                          from: today > cohort.start ? today : cohort.start,
+                          from: todayInZone > cohort.start ? todayInZone : cohort.start,
                           end: cohort.end ?? "",
                           days: "",
                           time: "17:00",
@@ -1628,7 +1670,7 @@ export function TeacherCohorts({
                         kind: "plan",
                         values: {
                           subjectId: cohort.subjects[0]?.id ?? "",
-                          from: today > cohort.start ? today : cohort.start,
+                          from: todayInZone > cohort.start ? todayInZone : cohort.start,
                           end: cohort.end ?? "",
                           days: "",
                           time: "17:00",
@@ -1657,92 +1699,110 @@ export function TeacherCohorts({
                   </tr>
                 </thead>
                 <tbody role="rowgroup">
-                  {plans.map((p) => (
-                    <tr role="row" key={p.id}>
-                      <td role="cell" className="cohort-timetable-subject">
-                        <p
-                          className={
-                            glass
-                              ? "break-words text-sm font-semibold text-[var(--lg-foreground)]"
-                              : "break-words text-sm font-semibold text-slate-900"
-                          }
-                        >
-                          {cohort.subjects.find((s) => s.id === p.subjectId)?.name}
-                        </p>
-                      </td>
-                      <td role="cell" className="cohort-timetable-pattern">
-                        <TimetablePattern
-                          days={p.days}
-                          time={p.time}
-                          minutes={p.minutes}
-                          every={p.every}
-                        />
-                      </td>
-                      <td role="cell" className="cohort-timetable-period">
-                        <span
-                          className={
-                            glass
-                              ? "cohort-timetable-label mb-1 text-xs font-medium text-[var(--lg-muted)]"
-                              : "cohort-timetable-label mb-1 text-xs font-medium text-slate-600"
-                          }
-                        >
-                          {tr("Effective dates")}
-                        </span>
-                        <TimetablePeriod from={p.from} until={p.until} />
-                      </td>
-                      <td role="cell" className="cohort-timetable-actions">
-                        {canManage &&
-                          !isInactiveCohort(cohort.status) &&
-                          !p.temporary &&
-                          !p.paused &&
-                          (glass ? (
-                            <GlassButton
-                              type="button"
-                              size="md"
-                              className="min-h-11"
-                              onClick={() =>
-                                openEditor({
-                                  kind: "plan",
-                                  plan: p,
-                                  values: {
-                                    subjectId: p.subjectId,
-                                    from: p.from > today ? p.from : today,
-                                    end: p.until ? addDays(p.until, -1) : "",
-                                    days: p.days.join(","),
-                                    time: p.time,
-                                    minutes: String(p.minutes),
-                                    every: String(p.every),
-                                  },
-                                })
-                              }
-                            >
-                              {tr("Edit timetable")}
-                            </GlassButton>
-                          ) : (
-                            <button
-                              className={secondary}
-                              onClick={() =>
-                                openEditor({
-                                  kind: "plan",
-                                  plan: p,
-                                  values: {
-                                    subjectId: p.subjectId,
-                                    from: p.from > today ? p.from : today,
-                                    end: p.until ? addDays(p.until, -1) : "",
-                                    days: p.days.join(","),
-                                    time: p.time,
-                                    minutes: String(p.minutes),
-                                    every: String(p.every),
-                                  },
-                                })
-                              }
-                            >
-                              {tr("Edit timetable")}
-                            </button>
-                          ))}
-                      </td>
-                    </tr>
-                  ))}
+                  {plans.map((p) => {
+                    const displayPlan = convertPlanSchedule(p, zone);
+                    return (
+                      <tr role="row" key={p.id}>
+                        <td role="cell" className="cohort-timetable-subject">
+                          <p
+                            className={
+                              glass
+                                ? "break-words text-sm font-semibold text-[var(--lg-foreground)]"
+                                : "break-words text-sm font-semibold text-slate-900"
+                            }
+                          >
+                            {cohort.subjects.find((s) => s.id === p.subjectId)?.name}
+                          </p>
+                        </td>
+                        <td role="cell" className="cohort-timetable-pattern">
+                          <TimetablePattern
+                            days={displayPlan.days}
+                            time={displayPlan.time}
+                            minutes={p.minutes}
+                            every={p.every}
+                          />
+                          <p
+                            className={
+                              glass
+                                ? "mt-1 text-xs text-[var(--lg-muted)]"
+                                : "mt-1 text-xs text-slate-500"
+                            }
+                          >
+                            {tr("Cohort timezone:")} {p.timezone} · {p.time}
+                          </p>
+                        </td>
+                        <td role="cell" className="cohort-timetable-period">
+                          <span
+                            className={
+                              glass
+                                ? "cohort-timetable-label mb-1 text-xs font-medium text-[var(--lg-muted)]"
+                                : "cohort-timetable-label mb-1 text-xs font-medium text-slate-600"
+                            }
+                          >
+                            {tr("Effective dates")}
+                          </span>
+                          <TimetablePeriod from={displayPlan.from} until={displayPlan.until} />
+                        </td>
+                        <td role="cell" className="cohort-timetable-actions">
+                          {canManage &&
+                            !isInactiveCohort(cohort.status) &&
+                            !p.temporary &&
+                            !p.paused &&
+                            (glass ? (
+                              <GlassButton
+                                type="button"
+                                size="md"
+                                className="min-h-11"
+                                onClick={() =>
+                                  openEditor({
+                                    kind: "plan",
+                                    plan: p,
+                                    values: {
+                                      subjectId: p.subjectId,
+                                      from:
+                                        displayPlan.from > todayInZone
+                                          ? displayPlan.from
+                                          : todayInZone,
+                                      end: displayPlan.until ? addDays(displayPlan.until, -1) : "",
+                                      days: displayPlan.days.join(","),
+                                      time: displayPlan.time,
+                                      minutes: String(p.minutes),
+                                      every: String(p.every),
+                                    },
+                                  })
+                                }
+                              >
+                                {tr("Edit timetable")}
+                              </GlassButton>
+                            ) : (
+                              <button
+                                className={secondary}
+                                onClick={() =>
+                                  openEditor({
+                                    kind: "plan",
+                                    plan: p,
+                                    values: {
+                                      subjectId: p.subjectId,
+                                      from:
+                                        displayPlan.from > todayInZone
+                                          ? displayPlan.from
+                                          : todayInZone,
+                                      end: displayPlan.until ? addDays(displayPlan.until, -1) : "",
+                                      days: displayPlan.days.join(","),
+                                      time: displayPlan.time,
+                                      minutes: String(p.minutes),
+                                      every: String(p.every),
+                                    },
+                                  })
+                                }
+                              >
+                                {tr("Edit timetable")}
+                              </button>
+                            ))}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             )}

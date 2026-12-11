@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { convertLessonInput, lessonInputs, timezoneChoices } from "./timezones.ts";
+import {
+  convertLessonInput,
+  convertPlanSchedule,
+  lessonInputs,
+  timezoneChoices,
+} from "./timezones.ts";
 import { instantFor } from "./domain.ts";
 
 test("local input crosses midnight without moving the saved instant", () => {
@@ -41,4 +46,31 @@ test("an explicit repeated-hour choice survives conversion to the calendar zone"
 test("zone choices retain device and historical IANA aliases", () => {
   assert.ok(timezoneChoices("Asia/Kolkata").includes("Asia/Kolkata"));
   assert.ok(timezoneChoices("UTC").includes("UTC"));
+});
+test("convertPlanSchedule shifts weekdays and time across midnight and round-trips", () => {
+  const inShanghai = convertPlanSchedule(
+    {
+      days: [2],
+      time: "20:00",
+      from: "2026-12-15",
+      until: null,
+      anchor: "2026-12-15",
+      every: 1,
+      timezone: "Europe/Moscow",
+    },
+    "Asia/Shanghai",
+  );
+  assert.deepEqual(inShanghai.days, [3]);
+  assert.equal(inShanghai.time, "01:00");
+  assert.equal(inShanghai.from, "2026-12-16");
+  const backToMoscow = convertPlanSchedule(
+    {
+      ...inShanghai,
+      every: 1,
+    },
+    "Europe/Moscow",
+  );
+  assert.deepEqual(backToMoscow.days, [2]);
+  assert.equal(backToMoscow.time, "20:00");
+  assert.equal(backToMoscow.from, "2026-12-15");
 });

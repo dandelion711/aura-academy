@@ -80,6 +80,8 @@ const messages = {
     "Cancel this lesson without scheduling a replacement.",
   "New lesson date": "New lesson date",
   "Date and time use the cohort timezone:": "Date and time use the cohort timezone:",
+  "Date and time use your timezone:": "Date and time use your timezone:",
+  "Cohort timezone:": "Cohort timezone:",
   "The lesson stays in your history as cancelled. No replacement will be added. Billing and teacher pay follow the existing rules.":
     "The lesson stays in your history as cancelled. No replacement will be added. Billing and teacher pay follow the existing rules.",
   "Changed by teacher": "Changed by teacher",

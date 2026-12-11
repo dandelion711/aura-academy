@@ -8,6 +8,7 @@ import { GlassClassSelect } from "@/components/ui/portal-glass-select";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import type { CoursePortalSnapshot } from "@/lib/course-platform/api";
 import { localTime, type Command } from "@/lib/course-platform/domain";
+import { browserTimezone, convertLessonInput } from "@/lib/course-platform/timezones";
 import { LessonChangeFields, type LessonChangeAction } from "./LessonChangeFields";
 import { useAuth } from "@/context/AuthProvider";
 import { useStudentGlass } from "./StudentPortalShared";
@@ -46,7 +47,8 @@ export function CourseLessonCancellation({
     lessons.find((item) => item.id === (lessonId ?? selected)) ??
     (!lessonId ? defaultLesson : undefined);
   if (!lesson || course?.status !== "active") return null;
-  const wall = localTime(lesson.startsAt, course.timezone);
+  const displayZone = browserTimezone();
+  const wall = localTime(lesson.startsAt, displayZone);
   const fields =
     draft?.lessonId === lesson.id
       ? draft
@@ -60,6 +62,10 @@ export function CourseLessonCancellation({
         setBusy(true);
         setError("");
         try {
+          const converted =
+            action === "reschedule"
+              ? convertLessonInput(fields.date, fields.time, displayZone, course.timezone)
+              : null;
           await onReview([
             {
               id: crypto.randomUUID(),
@@ -68,7 +74,7 @@ export function CourseLessonCancellation({
               reason: reason.trim(),
               data: {
                 id: lesson.id,
-                ...(action === "reschedule" ? { date: fields.date, time: fields.time } : {}),
+                ...(converted ? { date: converted.date, time: converted.time } : {}),
                 ...(Date.parse(lesson.startsAt) <= Date.now() ? { historical: true } : {}),
               },
             },
@@ -108,9 +114,13 @@ export function CourseLessonCancellation({
             {new Date(lesson.startsAt).toLocaleString(intlLocale, {
               dateStyle: "medium",
               timeStyle: "short",
-              timeZone: course.timezone,
+              timeZone: displayZone,
+              timeZoneName: "short",
             })}{" "}
             · {lesson.minutes} {tr("min")}
+          </p>
+          <p className="mt-0.5 text-xs text-slate-500">
+            {tr("Cohort timezone:")} {course.timezone}
           </p>
         </div>
       ) : glass ? (
@@ -128,7 +138,7 @@ export function CourseLessonCancellation({
             }}
             options={lessons.map((item) => ({
               value: item.id,
-              label: `${new Date(item.startsAt).toLocaleString(intlLocale, { timeZone: course.timezone })} · ${course.subjects.find((subject) => subject.id === item.subjectId)?.name ?? ""}`,
+              label: `${new Date(item.startsAt).toLocaleString(intlLocale, { timeZone: displayZone, timeZoneName: "short" })} · ${course.subjects.find((subject) => subject.id === item.subjectId)?.name ?? ""}`,
             }))}
           />
         </div>
@@ -148,7 +158,10 @@ export function CourseLessonCancellation({
           >
             {lessons.map((item) => (
               <option key={item.id} value={item.id}>
-                {new Date(item.startsAt).toLocaleString(intlLocale, { timeZone: course.timezone })}{" "}
+                {new Date(item.startsAt).toLocaleString(intlLocale, {
+                  timeZone: displayZone,
+                  timeZoneName: "short",
+                })}{" "}
                 · {course.subjects.find((subject) => subject.id === item.subjectId)?.name}
               </option>
             ))}
@@ -166,7 +179,8 @@ export function CourseLessonCancellation({
         time={fields.time}
         onDateChange={(date) => setDraft({ ...fields, date })}
         onTimeChange={(time) => setDraft({ ...fields, time })}
-        timezone={course.timezone}
+        timezone={displayZone}
+        cohortTimezone={course.timezone}
         reason={reason}
         onReasonChange={setReason}
         disabled={busy}

@@ -13,6 +13,7 @@ export function LessonChangeFields({
   onDateChange,
   onTimeChange,
   timezone,
+  cohortTimezone,
   reason,
   onReasonChange,
   disabled,
@@ -25,6 +26,7 @@ export function LessonChangeFields({
   onDateChange: (date: string) => void;
   onTimeChange: (time: string) => void;
   timezone: string;
+  cohortTimezone?: string;
   reason: string;
   onReasonChange: (reason: string) => void;
   disabled: boolean;
@@ -113,7 +115,17 @@ export function LessonChangeFields({
             </label>
           </div>
           <p className="text-xs leading-relaxed text-slate-600">
-            {tr("Date and time use the cohort timezone:")} {timezone}.
+            {tr(
+              cohortTimezone
+                ? "Date and time use your timezone:"
+                : "Date and time use the cohort timezone:",
+            )}{" "}
+            {timezone}.
+            {cohortTimezone && (
+              <span className="mt-0.5 block text-[11px] text-slate-500">
+                {tr("Cohort timezone:")} {cohortTimezone}
+              </span>
+            )}
           </p>
         </div>
       ) : (

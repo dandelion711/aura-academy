@@ -8,6 +8,7 @@ import { GlassButton, GlassModal } from "@/components/ui/portal-glass";
 import { GlassClassSelect } from "@/components/ui/portal-glass-select";
 import { LessonChangeFields, type LessonChangeAction } from "./LessonChangeFields";
 import { instantFor, localTime } from "@/lib/course-platform/domain";
+import { browserTimezone } from "@/lib/course-platform/timezones";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   saveLessonChange,
@@ -46,9 +47,12 @@ export function ReplacementSummary({
     >
       <p className="font-semibold">{tr("One replacement lesson")}</p>
       <p>
-        {scheduleTime(preview.replacement.starts_at, preview.replacement.timezone)} ·{" "}
+        {scheduleTime(preview.replacement.starts_at, browserTimezone())} ·{" "}
         {preview.replacement.duration_minutes} {tr("min")}
         {teacher ? ` · ${teacher.name}` : ""}
+      </p>
+      <p className="text-xs opacity-75">
+        {tr("Cohort timezone:")} {preview.replacement.timezone}
       </p>
       {preview.new_ends_on && (
         <p>
@@ -116,11 +120,12 @@ export function LessonCancellation({
   }, [cohort.id, canManage, user?.id, initialLessonId]);
   const lesson = lessons.find((item) => item.id === lessonId);
   const slot = lesson?.subject_schedule_slots;
-  const timezone =
+  const cohortTimezone =
     (Array.isArray(slot)
       ? slot[0]?.timezone
       : (slot as unknown as { timezone: string } | null)?.timezone) ?? "Asia/Dubai";
-  const wall = lesson ? localTime(lesson.starts_at, timezone) : "";
+  const displayZone = browserTimezone();
+  const wall = lesson ? localTime(lesson.starts_at, displayZone) : "";
   const fields =
     draft?.lessonId === lessonId
       ? draft
@@ -131,7 +136,7 @@ export function LessonCancellation({
     setError("");
     try {
       const newStartsAt =
-        action === "reschedule" ? instantFor(`${fields.date}T${fields.time}`, timezone) : null;
+        action === "reschedule" ? instantFor(`${fields.date}T${fields.time}`, displayZone) : null;
       setReview(await previewLessonChange(lessonId, action, reason.trim(), newStartsAt));
       setRequestId(crypto.randomUUID());
     } catch (error) {
@@ -207,7 +212,7 @@ export function LessonCancellation({
                   }}
                   options={lessons.map((item) => ({
                     value: item.id,
-                    label: `${item.title} · ${scheduleTime(item.starts_at, timezone)}`,
+                    label: `${item.title} · ${scheduleTime(item.starts_at, displayZone)}`,
                   }))}
                 />
               </div>
@@ -218,7 +223,8 @@ export function LessonCancellation({
                 time={fields.time}
                 onDateChange={(date) => setDraft({ ...fields, date })}
                 onTimeChange={(time) => setDraft({ ...fields, time })}
-                timezone={timezone}
+                timezone={displayZone}
+                cohortTimezone={cohortTimezone}
                 reason={reason}
                 onReasonChange={setReason}
                 disabled={busy || loading || !lesson}
@@ -261,15 +267,18 @@ export function LessonCancellation({
               <div className="space-y-2 rounded-2xl border border-[var(--lg-separator)] bg-[var(--lg-within)] p-4 text-sm text-[var(--lg-foreground)]">
                 <p className="font-semibold">{lesson?.title}</p>
                 <p className="text-[var(--lg-muted)]">
-                  {tr("Previously:")} {scheduleTime(review.old_starts_at, review.timezone)}
+                  {tr("Previously:")} {scheduleTime(review.old_starts_at, displayZone)}
                 </p>
                 <p className="font-medium">
                   {review.new_starts_at
-                    ? scheduleTime(review.new_starts_at, review.timezone)
+                    ? scheduleTime(review.new_starts_at, displayZone)
                     : tr("Cancelled")}
                 </p>
                 <p className="text-[var(--lg-muted)]">
-                  {review.duration_minutes} {tr("min")} · {review.timezone}
+                  {review.duration_minutes} {tr("min")} · {displayZone}
+                </p>
+                <p className="text-xs text-[var(--lg-muted)]">
+                  {tr("Cohort timezone:")} {review.timezone}
                 </p>
               </div>
               {review.replacement && (
@@ -356,7 +365,7 @@ export function LessonCancellation({
                 )}
                 {lessons.map((item) => (
                   <option key={item.id} value={item.id}>
-                    {item.title} · {scheduleTime(item.starts_at, timezone)}
+                    {item.title} · {scheduleTime(item.starts_at, displayZone)}
                   </option>
                 ))}
               </select>
@@ -368,7 +377,8 @@ export function LessonCancellation({
               time={fields.time}
               onDateChange={(date) => setDraft({ ...fields, date })}
               onTimeChange={(time) => setDraft({ ...fields, time })}
-              timezone={timezone}
+              timezone={displayZone}
+              cohortTimezone={cohortTimezone}
               reason={reason}
               onReasonChange={setReason}
               disabled={busy || loading || !lesson}
@@ -413,15 +423,18 @@ export function LessonCancellation({
             <div className="space-y-2 rounded-2xl bg-sky-50 p-4 text-sm text-slate-700">
               <p className="font-semibold text-slate-900">{lesson?.title}</p>
               <p>
-                {tr("Previously:")} {scheduleTime(review.old_starts_at, review.timezone)}
+                {tr("Previously:")} {scheduleTime(review.old_starts_at, displayZone)}
               </p>
               <p className="font-medium">
                 {review.new_starts_at
-                  ? scheduleTime(review.new_starts_at, review.timezone)
+                  ? scheduleTime(review.new_starts_at, displayZone)
                   : tr("Cancelled")}
               </p>
               <p>
-                {review.duration_minutes} {tr("min")} · {review.timezone}
+                {review.duration_minutes} {tr("min")} · {displayZone}
+              </p>
+              <p className="text-xs text-slate-500">
+                {tr("Cohort timezone:")} {review.timezone}
               </p>
             </div>
             {review.replacement && (

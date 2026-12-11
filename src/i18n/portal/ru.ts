@@ -79,6 +79,8 @@ const messages = {
   "Cancel this lesson without scheduling a replacement.": "Отмените занятие без назначения замены.",
   "New lesson date": "Новая дата занятия",
   "Date and time use the cohort timezone:": "Дата и время указаны в часовом поясе группы:",
+  "Date and time use your timezone:": "Дата и время указаны в вашем часовом поясе:",
+  "Cohort timezone:": "Часовой пояс группы:",
   "The lesson stays in your history as cancelled. No replacement will be added. Billing and teacher pay follow the existing rules.":
     "Занятие сохранится в истории как отменённое. Замена не назначается. Оплата обучения и работа преподавателя рассчитываются по действующим правилам.",
   "Changed by teacher": "Изменено преподавателем",

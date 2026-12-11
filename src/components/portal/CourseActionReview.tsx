@@ -168,6 +168,9 @@ export function useCourseActionReview(onSaved: () => void, snapshot?: CoursePort
                 })}{" "}
                 · {l.after.minutes} {tr("min")}
               </p>
+              <p className="mt-0.5 text-xs text-slate-500">
+                {tr("Cohort timezone:")} {l.after.timezone}
+              </p>
               {l.before && l.before.startsAt !== l.after.startsAt && (
                 <p className="mt-1 text-slate-600">
                   {tr("Previously:")}{" "}

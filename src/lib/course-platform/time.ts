@@ -160,7 +160,7 @@ export function instantForRecurring(local: string, zone: string) {
   return resolved;
 }
 
-function convertPlanTimezone(source: Plan, timezone: string, keepWallTime = false) {
+export function convertPlanTimezone(source: Plan, timezone: string, keepWallTime = false) {
   const plan = { ...source, days: [...source.days], timezone };
   delete plan.displayTimezone;
   if (keepWallTime || source.timezone === timezone) return { source, plan, shift: 0 };
