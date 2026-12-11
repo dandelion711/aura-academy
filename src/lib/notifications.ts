@@ -6,18 +6,40 @@ export type NotificationKind =
   | "monthly_report"
   | "homework"
   | "payment"
-  | "teacher_evaluation";
+  | "teacher_evaluation"
+  | "exam"
+  | "certificate"
+  | "schedule"
+  | "attendance"
+  | "earnings";
 export type PortalLocation = {
   cohort?: string;
   evaluation?: "midterm" | "final";
+  exam?: "midterm" | "final";
   course_name?: string;
   view?: string;
   report?: string;
   lesson?: string;
   announcement?: string;
+  author_name?: string;
+  notice?: string;
   paid_through?: string;
+  due_date?: string;
+  payment_state?: "coverage_ending" | "due_soon" | "overdue" | "received" | "refunded";
+  amount?: number;
+  currency?: string;
   lesson_starts_at?: string;
+  new_lesson_starts_at?: string;
   lesson_subject?: string;
+  homework_status?: "incomplete" | "poor" | "not_assigned";
+  month?: string;
+  subject_count?: number;
+  withdrawn?: boolean;
+  is_update?: boolean;
+  schedule_action?: "cancelled" | "rescheduled" | "assigned";
+  unmarked_count?: number;
+  digest_date?: string;
+  earning_action?: "approved" | "paid";
 };
 export type PortalNotification = {
   id: string;
@@ -35,7 +57,31 @@ export const notificationLabels: Record<NotificationKind, string> = {
   homework: "Homework",
   payment: "Payments",
   teacher_evaluation: "Teacher evaluations",
+  exam: "Exams",
+  certificate: "Certificates",
+  schedule: "Schedule",
+  attendance: "Attendance",
+  earnings: "Earnings",
 };
+
+export function notificationKindsForRole(role?: string): NotificationKind[] {
+  if (role === "student") {
+    return [
+      "announcement",
+      "monthly_report",
+      "homework",
+      "payment",
+      "teacher_evaluation",
+      "exam",
+      "certificate",
+      "schedule",
+    ];
+  }
+  if (role === "teacher") {
+    return ["announcement", "schedule", "attendance", "earnings"];
+  }
+  return ["announcement"];
+}
 
 export async function loadNotifications(
   options: { kind?: NotificationKind; unread?: boolean; page?: number; size?: number } = {},

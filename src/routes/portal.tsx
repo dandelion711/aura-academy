@@ -33,11 +33,13 @@ export const Route = createFileRoute("/portal")({
       "announcement",
       "paid_through",
       "cohort",
+      "notice",
     ] as const) {
       if (typeof search[key] === "string" && search[key].length <= 80) result[key] = search[key];
     }
     if (search.evaluation === "midterm" || search.evaluation === "final")
       result.evaluation = search.evaluation;
+    if (search.exam === "midterm" || search.exam === "final") result.exam = search.exam;
     return result;
   },
   head: () => ({

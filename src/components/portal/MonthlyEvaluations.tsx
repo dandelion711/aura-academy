@@ -435,6 +435,8 @@ export function NotificationOperations() {
     last_run: string | null;
     failed_runs: number;
     missing_billing_dates: number;
+    push_pending?: number;
+    push_failed_24h?: number;
   } | null>(null);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<ReportProgress | null>(null);
@@ -528,7 +530,7 @@ export function NotificationOperations() {
             </div>
           )}
           {health && (
-            <div className="my-4 grid gap-3 sm:grid-cols-3">
+            <div className="my-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               <p
                 className={`rounded-xl bg-white/70 p-3 text-sm ${stale ? "text-amber-800" : "text-slate-600"}`}
               >
@@ -550,6 +552,22 @@ export function NotificationOperations() {
                   value0: number(health.missing_billing_dates),
                 })}
               </p>
+              {typeof health.push_pending === "number" && (
+                <p className="rounded-xl bg-white/70 p-3 text-sm">
+                  {tr("Pending push notifications: {value0}", {
+                    value0: number(health.push_pending),
+                  })}
+                </p>
+              )}
+              {typeof health.push_failed_24h === "number" && (
+                <p
+                  className={`rounded-xl bg-white/70 p-3 text-sm ${health.push_failed_24h > 0 ? "text-amber-800" : ""}`}
+                >
+                  {tr("Failed push deliveries (24h): {value0}", {
+                    value0: number(health.push_failed_24h),
+                  })}
+                </p>
+              )}
             </div>
           )}
           <label className="text-xs font-medium">

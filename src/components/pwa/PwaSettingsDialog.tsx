@@ -359,7 +359,7 @@ export function PwaSettingsDialog({
                 >
                   {pushStatusText}
                 </p>
-                {pwa.pushEnabled && user?.role === "teacher" && !demoMode && (
+                {pwa.pushEnabled && (user?.role === "teacher" || user?.role === "admin") && !demoMode && (
                   <div className="space-y-2">
                     <GlassButton
                       type="button"
@@ -565,7 +565,7 @@ export function PwaSettingsDialog({
                   )}
                 </Button>
               )}
-              {pwa.pushEnabled && user?.role === "teacher" && !demoMode && (
+              {pwa.pushEnabled && (user?.role === "teacher" || user?.role === "admin") && !demoMode && (
                 <div className="space-y-2">
                   <Button
                     variant="outline"

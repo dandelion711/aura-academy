@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useAuth } from "./AuthProvider";
 import { usePwa } from "./PwaProvider";
@@ -18,6 +19,7 @@ import {
   loadNotifications,
   unreadNotificationCount,
   markNotificationsRead,
+  type PortalLocation,
   type PortalNotification,
 } from "@/lib/notifications";
 
@@ -188,6 +190,18 @@ function NotificationSession({
     },
     [refresh],
   );
+  const search = useSearch({ strict: false }) as PortalLocation;
+  const navigate = useNavigate();
+  const markedNoticesRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const notice = search.notice;
+    if (demoMode || !userId || typeof notice !== "string" || !notice) return;
+    if (markedNoticesRef.current.has(notice)) return;
+    markedNoticesRef.current.add(notice);
+    void markRead(notice);
+    const { notice: _removed, ...rest } = search;
+    void navigate({ to: "/portal", search: rest, replace: true });
+  }, [demoMode, userId, search, markRead, navigate]);
   return (
     <Context.Provider
       value={{ recent, unread, error, loading, refreshVersion, dataVersion, refresh, markRead }}

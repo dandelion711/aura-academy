@@ -7,8 +7,8 @@ import { usePortalCatalog } from "@/i18n/use-portal-catalog";
 import { translatePortal } from "@/i18n/portal-messages";
 import { disablePush, enablePush, pushPublicKey } from "@/lib/web-push";
 import { canOfferInstallation, installGuide } from "@/lib/pwa-install";
-import { applicationServerKey } from "@/lib/pwa";
-import type { PortalLocation } from "@/lib/notifications";
+import { applicationServerKey, notificationPath } from "@/lib/pwa";
+import { markNotificationsRead, type PortalLocation } from "@/lib/notifications";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -35,6 +35,30 @@ function invitationAllowed(kind: "install" | "notification", userId: string) {
   } catch {
     return true;
   }
+}
+
+function hasActiveDialogOrUnsavedForm() {
+  if (typeof document === "undefined") return false;
+  if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return true;
+  const forms = document.querySelectorAll("form");
+  for (const form of forms) {
+    if (form.closest("nav, header")) continue;
+    const fields = form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+      "input:not([type='hidden']):not([type='submit']):not([type='button']), textarea, select",
+    );
+    for (const field of fields) {
+      if (field instanceof HTMLInputElement && (field.type === "checkbox" || field.type === "radio")) {
+        if (field.checked !== field.defaultChecked) return true;
+      } else if (field instanceof HTMLSelectElement) {
+        if (Array.from(field.options).some((opt) => opt.selected !== opt.defaultSelected)) {
+          return true;
+        }
+      } else if (field.value !== field.defaultValue) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 export function PwaUi() {
@@ -66,6 +90,7 @@ export function PwaUi() {
   const [error, setError] = useState("");
   const [testQueued, setTestQueued] = useState(false);
   const [settingsView, setSettingsView] = useState<"menu" | "app" | "account">("menu");
+  const [pendingNotificationId, setPendingNotificationId] = useState<string | null>(null);
   const notificationPermission = pwa.notificationPermission;
   const pushSupported = Boolean(
     pwa.registration?.pushManager && typeof Notification !== "undefined",
@@ -104,6 +129,30 @@ export function PwaUi() {
     const timer = window.setTimeout(() => setTestQueued(false), 60000);
     return () => window.clearTimeout(timer);
   }, [testQueued]);
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+    const onMessage = (event: MessageEvent) => {
+      if (event.data?.type !== "OPEN_NOTIFICATION" || typeof event.data.url !== "string") return;
+      const notificationId =
+        typeof event.data.notificationId === "string" ? event.data.notificationId : null;
+      const safePath = notificationPath(event.data.url, window.location.origin);
+      if (!hasActiveDialogOrUnsavedForm()) {
+        const url = new URL(safePath, window.location.origin);
+        const target: PortalLocation = Object.fromEntries(url.searchParams.entries());
+        const idToMark = notificationId ?? (typeof target.notice === "string" ? target.notice : null);
+        if (idToMark && userId && !demoMode) {
+          void markNotificationsRead(idToMark).catch(() => {});
+        }
+        setPendingNotificationId(null);
+        pwa.clearNotificationLink();
+        void navigate({ to: "/portal", search: target });
+      } else {
+        setPendingNotificationId(notificationId);
+      }
+    };
+    navigator.serviceWorker.addEventListener("message", onMessage);
+    return () => navigator.serviceWorker.removeEventListener("message", onMessage);
+  }, [demoMode, navigate, pwa, userId]);
 
   const togglePush = async () => {
     if (!pwa.registration || !user || demoMode || notificationStatus) return false;
@@ -172,7 +221,6 @@ export function PwaUi() {
         )}
 
       {overview &&
-        pwa.installed &&
         pwa.online &&
         user &&
         !demoMode &&
@@ -213,7 +261,10 @@ export function PwaUi() {
       <Dialog
         open={Boolean(pwa.notificationLink)}
         onOpenChange={(open) => {
-          if (!open) pwa.clearNotificationLink();
+          if (!open) {
+            setPendingNotificationId(null);
+            pwa.clearNotificationLink();
+          }
         }}
       >
         <DialogContent closeLabel={tr("Close")}>
@@ -224,7 +275,14 @@ export function PwaUi() {
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-wrap justify-end gap-3">
-            <Button variant="outline" className="min-h-11" onClick={pwa.clearNotificationLink}>
+            <Button
+              variant="outline"
+              className="min-h-11"
+              onClick={() => {
+                setPendingNotificationId(null);
+                pwa.clearNotificationLink();
+              }}
+            >
               {tr("Later")}
             </Button>
             <Button
@@ -232,6 +290,12 @@ export function PwaUi() {
               onClick={() => {
                 const url = new URL(pwa.notificationLink ?? "/portal", window.location.origin);
                 const target: PortalLocation = Object.fromEntries(url.searchParams.entries());
+                const idToMark =
+                  pendingNotificationId ?? (typeof target.notice === "string" ? target.notice : null);
+                if (idToMark && userId && !demoMode) {
+                  void markNotificationsRead(idToMark).catch(() => {});
+                }
+                setPendingNotificationId(null);
                 pwa.clearNotificationLink();
                 void navigate({ to: "/portal", search: target });
               }}

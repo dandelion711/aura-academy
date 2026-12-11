@@ -6,7 +6,7 @@ import { usePortalI18n } from "@/i18n/PortalI18n";
 import { NotificationOperations } from "./MonthlyEvaluations";
 import { BackgroundRefreshNotice } from "./BackgroundRefreshNotice";
 import { PortalErrorMessage } from "./PortalErrorMessage";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { Bell, CheckCheck, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,16 +17,18 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useAuth } from "@/context/AuthProvider";
 import { useNotifications } from "@/context/NotificationProvider";
 import { usePortalLocation } from "@/hooks/use-portal-location";
 import {
   loadNotifications,
+  notificationKindsForRole,
   notificationLabels,
   type NotificationKind,
   type PortalNotification,
 } from "@/lib/notifications";
 
-import { notificationBody } from "@/lib/notification-presentation";
+import { notificationBody, notificationTitle } from "@/lib/notification-presentation";
 
 function NotificationSummary({
   item,
@@ -56,7 +58,7 @@ function NotificationSummary({
               : "block text-sm font-semibold"
           }
         >
-          {item.kind === "teacher_evaluation" ? tr(item.title) : item.title}
+          {notificationTitle(item, intlLocale)}
         </span>
         <span
           className={
@@ -163,7 +165,7 @@ export function NotificationBell({ glass: requestedGlass = false }: { glass?: bo
           disabled: true,
           label: (
             <span className="aura-menu-heading aura-notification-body">
-              {tr("No notifications yet.")}
+              {tr("No unread notifications.")}
             </span>
           ),
         });
@@ -252,7 +254,7 @@ export function NotificationBell({ glass: requestedGlass = false }: { glass?: bo
           ) : loading ? (
             <p className="p-4 text-sm">{tr("Loading…")}</p>
           ) : !recent.length ? (
-            <p className="p-4 text-sm text-slate-500">{tr("No notifications yet.")}</p>
+            <p className="p-4 text-sm text-slate-500">{tr("No unread notifications.")}</p>
           ) : (
             recent.map((item) => (
               <DropdownMenuItem
@@ -288,8 +290,10 @@ export function NotificationInbox({ glass: requestedGlass = false }: { glass?: b
   const { tr, count } = usePortalI18n();
   const unreadSwitchId = useId();
 
+  const { user } = useAuth();
   const { refreshVersion, markRead, unread } = useNotifications();
   const { open } = usePortalLocation();
+  const allowedKinds = useMemo(() => notificationKindsForRole(user?.role), [user?.role]);
   const [kind, setKind] = useState<NotificationKind | "all">("all");
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [page, setPage] = useState(0);
@@ -306,6 +310,9 @@ export function NotificationInbox({ glass: requestedGlass = false }: { glass?: b
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    if (kind !== "all" && !allowedKinds.includes(kind)) setKind("all");
+  }, [kind, allowedKinds]);
   useEffect(() => {
     setPage(0);
   }, [kind, unreadOnly]);
@@ -359,35 +366,36 @@ export function NotificationInbox({ glass: requestedGlass = false }: { glass?: b
           )}
         </div>
         <div className="my-5 flex flex-wrap items-center gap-3">
-          {glass ? (
-            <GlassClassSelect
-              label={tr("Notification type")}
-              value={kind}
-              onValueChange={(value) => setKind(value as NotificationKind | "all")}
-              className="w-auto min-w-[180px]"
-              options={[
-                { value: "all", label: tr("All types") },
-                ...Object.entries(notificationLabels).map(([value, label]) => ({
-                  value,
-                  label: tr(label),
-                })),
-              ]}
-            />
-          ) : (
-            <select
-              aria-label={tr("Notification type")}
-              value={kind}
-              onChange={(e) => setKind(e.target.value as NotificationKind | "all")}
-              className="min-h-11 rounded-xl border border-input bg-background px-3 text-sm"
-            >
-              <option value="all">{tr("All types")}</option>
-              {Object.entries(notificationLabels).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {tr(label)}
-                </option>
-              ))}
-            </select>
-          )}
+          {allowedKinds.length > 1 &&
+            (glass ? (
+              <GlassClassSelect
+                label={tr("Notification type")}
+                value={kind}
+                onValueChange={(value) => setKind(value as NotificationKind | "all")}
+                className="w-auto min-w-[180px]"
+                options={[
+                  { value: "all", label: tr("All types") },
+                  ...allowedKinds.map((value) => ({
+                    value,
+                    label: tr(notificationLabels[value]),
+                  })),
+                ]}
+              />
+            ) : (
+              <select
+                aria-label={tr("Notification type")}
+                value={kind}
+                onChange={(e) => setKind(e.target.value as NotificationKind | "all")}
+                className="min-h-11 rounded-xl border border-input bg-background px-3 text-sm"
+              >
+                <option value="all">{tr("All types")}</option>
+                {allowedKinds.map((value) => (
+                  <option key={value} value={value}>
+                    {tr(notificationLabels[value])}
+                  </option>
+                ))}
+              </select>
+            ))}
           {glass ? (
             <div className="aura-inbox-switch-row">
               <GlassSwitch

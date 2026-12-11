@@ -212,6 +212,13 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
         (c) => c.id === location.cohort || snapshot.identities[c.id] === location.cohort,
       )?.id ?? "",
   );
+  useEffect(() => {
+    if (!location.cohort) return;
+    const match = snapshot.state.courses.find(
+      (c) => c.id === location.cohort || snapshot.identities[c.id] === location.cohort,
+    );
+    if (match) setSelected(match.id);
+  }, [location.cohort, snapshot.state.courses, snapshot.identities]);
   const { state, balances } = snapshot;
   const courseId = state.courses.some((c) => c.id === selected) ? selected : state.courses[0]?.id;
   const accounts = balances.filter((a) => a.courseId === courseId);
@@ -392,6 +399,13 @@ export function CourseEarnings({
         (c) => c.id === location.cohort || snapshot.identities[c.id] === location.cohort,
       )?.id ?? "",
   );
+  useEffect(() => {
+    if (!location.cohort) return;
+    const match = snapshot.state.courses.find(
+      (c) => c.id === location.cohort || snapshot.identities[c.id] === location.cohort,
+    );
+    if (match) setSelected(match.id);
+  }, [location.cohort, snapshot.state.courses, snapshot.identities]);
   const { state } = snapshot;
   const earnings = state.earnings
     .filter((e) => !selected || e.courseId === selected)
