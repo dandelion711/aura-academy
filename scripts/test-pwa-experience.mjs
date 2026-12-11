@@ -606,12 +606,12 @@ try {
     .click();
   await page.getByText("Notification permission is allowed on this device.").waitFor();
   const testButton = page.getByRole("button", { name: "Test push in 20 seconds", exact: true });
-  if (profile.role === "teacher") {
+  if (profile.role === "teacher" || profile.role === "admin") {
     await testButton.click();
     await page.getByRole("button", { name: "Test notification scheduled", exact: true }).waitFor();
     await page.getByText(/A test notification will be sent in 20 seconds/).waitFor();
   } else {
-    assert.equal(await testButton.count(), 0, "Only teachers see the device test button");
+    assert.equal(await testButton.count(), 0, "Only staff see the device test button");
   }
   await page.getByRole("button", { name: "Disable on this device", exact: true }).click();
   await page.getByRole("button", { name: "Enable on this device", exact: true }).waitFor();

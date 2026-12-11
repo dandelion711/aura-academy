@@ -1,52 +1,36 @@
 # Portal inbox notifications
 
-The portal delivers the following in-app notifications through the bell and inbox.
-Optional device push for these same inbox notices is implemented through the PWA.
-Production delivery requires the deployment and activation steps in
+The portal delivers in-app notifications through the bell and inbox, with localized
+English, Russian, and Chinese (EN/RU/ZH) titles and bodies rendered from structured
+`target` metadata. Optional device push for these same inbox notices is implemented
+through the PWA. Production delivery requires the deployment and activation steps in
 [PWA support](pwa-support.md). No email or course-update notification is configured.
 
-| Notification                                | Recipient                                                        | Trigger                                                                                                                                                                                                                                                                                                                 |
-| ------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Announcement (title supplied by the author) | Active users in the selected audience, excluding the author      | A new announcement is published. A staff announcement goes to teachers and administrators; a student announcement goes to all active student accounts, or active enrolled students in the selected active cohort. Teachers must target an assigned cohort; administrators can publish schoolwide.                       |
-| Your monthly report is ready                | The report's student                                             | All required subject evaluations for a completed month and cohort have been submitted, publishing the first report version. Drafts and partial submissions are silent.                                                                                                                                                  |
-| Your monthly report has been updated        | The report's student                                             | Changed submitted scores, notes, or teacher attribution publish a new complete report version. An administrator's checklist reconciliation can also publish a changed complete version, including withdrawing a previously published report by clearing its checklist. Identical resubmissions are silent.              |
-| Homework not completed                      | The affected student                                             | Authorized staff insert an `incomplete` homework record or change its status to `incomplete` for a lesson that is not cancelled.                                                                                                                                                                                        |
-| Homework needs improvement                  | The affected student                                             | Authorized staff insert a `poor` homework record or change its status to `poor` for a lesson that is not cancelled.                                                                                                                                                                                                     |
-| No homework assigned                        | The affected student                                             | Authorized staff insert a `not_assigned` homework record or change its status to `not_assigned` for a lesson that is not cancelled.                                                                                                                                                                                     |
-| Payment coverage ends soon                  | An active student with an active, open enrollment in that cohort | Coverage enters the reminder window: from 09:00 Asia/Dubai seven calendar days before `paid_through`, through the coverage end date. The hourly scheduler checks this window; billing record inserts and coverage-date changes also reconcile immediately. One notice is stored per student, cohort, and coverage date. |
+## Active notifications
 
-Teacher evaluation requests are sent when a teacher records an exam that requires evaluation,
-or enables the requirement for an already recorded exam. The notice opens the matching
-course and exam form directly in **Performance & certificates**. The exam card shows a lock
-and a prompt while its score and original record link are withheld. Submission unlocks that
-exam and resolves its notice. Midterm and final requests are independent.
+| Notification                                  | Recipient                                                          | Trigger                                                                                                                                                                                                                                                                                                                           |
+| --------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Announcement (title supplied by the author)   | Active users in the selected audience, excluding the author        | A new announcement is published. A staff announcement goes to teachers and administrators; a student announcement goes to all active student accounts, or active enrolled students in the selected active cohort (`left_at IS NULL OR left_at > now()`, so fixed-end-date cohorts are included). Teachers must target an assigned cohort; administrators can publish schoolwide. |
+| Monthly report ready / updated                | The report's student                                               | All required subject evaluations for a completed month and cohort are submitted, publishing the first report version. Changed submitted scores, notes, or teacher attribution publish a new complete version (including checklist reconciliation). Drafts, partial submissions, and identical resubmissions are silent.                |
+| Homework not completed / needs improvement    | The affected student                                               | Authorized staff insert or update a homework record to `incomplete` or `poor` for a lesson that is not cancelled and where homework is enabled. `not_assigned` no longer triggers alerts.                                                                                                                                         |
+| Payment reminder (due soon / overdue)         | Active student with an open enrollment or managed-cohort obligation| Open-enrollment cohorts: coverage enters the window 7 calendar days before `paid_through` through the coverage end date (checked hourly at 09:00 Asia/Dubai and on billing/date changes). Managed cohorts: obligation `due` dates (derived from `dueDays`) trigger `payment-due` from 7 days before the due date through the due date, and `payment-overdue` after the due date. |
+| Payment receipt / refund confirmation         | The affected student                                               | A payment receipt or refund is recorded for the student's account.                                                                                                                                                                                                                                                                |
+| Teacher evaluation request                    | The report's student                                               | A teacher records an exam that requires evaluation, or enables the requirement for an already recorded exam. Opens the matching course and exam form in **Performance & certificates**; submitting the evaluation unlocks the exam and resolves the notice. Midterm and final requests are independent.                            |
+| Certificate issued                            | The certificate's student                                          | A certificate is issued for the student.                                                                                                                                                                                                                                                                                          |
+| Exam result available                         | The exam's student                                                 | An exam score/result is published when teacher evaluation is not required or has already been unlocked.                                                                                                                                                                                                                           |
+| Short-notice schedule change (48h) / assigned | Affected student or teacher                                        | Student: a lesson is cancelled or rescheduled within 48 hours. Teacher: a schedule change occurs within 48 hours, or an administrator assigns a class/schedule to the teacher.                                                                                                                                                    |
+| Unmarked attendance digest                    | The lesson's teacher                                               | Daily digest of past lessons with unmarked attendance.                                                                                                                                                                                                                                                                            |
+| Earnings approved / paid                      | The teacher                                                        | Teacher earnings are approved or marked paid.                                                                                                                                                                                                                                                                                     |
 
-Score edits do not duplicate requests. Disabling the requirement or removing the exam record
-resolves an obsolete notice. Re-enabling an outstanding requirement reuses its notice.
-Existing uploaded records remain unlocked and receive no retrospective notifications.
-Opted-in devices use the existing push queue; delivery requires the PWA setup described above.
-Apply `20261010132545_teacher_evaluation_notifications.sql` after the teacher evaluation
-migration, then `20261010134629_anonymous_teacher_evaluations.sql`, and deploy the matching
-frontend and push link policy. The evaluation migrations were applied to the hosted database
-on 10 October 2026, and the web-push Edge Function link policy was updated. The matching frontend
-is available in the [test-student preview](test-student-environment.md); the production website
-has not been promoted to that version.
+## Lifecycle, localization, and retention
 
-Homework saves with an unchanged status are silent. A changed status resolves the
-previous notice for that lesson; `completed` resolves it without creating a notice.
-Automatically generated completed homework registers are silent.
-
-Editing an announcement updates its existing notification title without creating a
-new notification. Deleting it resolves the existing notice. Its audience cannot be
-changed; publish a new announcement to target another audience.
-
-Coverage changes and closed enrollments resolve obsolete payment reminders during
-reconciliation. Missing coverage dates do not trigger reminders. Restoring the same
-coverage date can reactivate its existing reminder instead of duplicating it.
-
-Read and resolved notices remain in inbox history, but do not contribute to the
-unread badge. Paused accounts cannot read their inbox. Staff delivery oversight
-shows missing billing dates and scheduler health; these are dashboard diagnostics.
+- **Bell & inbox UX:** The bell dropdown displays `"No unread notifications."` when there are no unread notices. Inbox filters are scoped to the user's role. Read and resolved notices remain in inbox history, but do not contribute to the unread badge. Paused accounts cannot read their inbox.
+- **Tap-to-read navigation:** Opening a push notification passes `notice=<id>` (or `OPEN_NOTIFICATION` with `notificationId` to an active tab), marks the notification read, and opens the target view. Active tabs only prompt for confirmation before navigating when a dialog or form is currently open.
+- **Homework lifecycle:** Saves with an unchanged status are silent. A changed status resolves the previous notice for that lesson; `completed`, `not_assigned`, disabled homework, or cancelled lessons resolve or skip alerts without creating a new notice. Automatically generated completed homework registers are silent.
+- **Announcement lifecycle:** Editing an announcement updates its existing notification without creating a duplicate. Deleting it resolves the existing notice. Audience cannot be changed after publishing.
+- **Payment reminder lifecycle:** Payments, obligation closures, coverage changes, and closed enrollments resolve obsolete `payment-due` / `payment-overdue` and `paid_through` reminders during reconciliation. Missing dates do not trigger reminders. Restoring the same coverage date can reactivate its existing reminder instead of duplicating it.
+- **Teacher evaluation lifecycle:** Score edits do not duplicate requests. Disabling the evaluation requirement or removing the exam record resolves an obsolete notice; re-enabling an outstanding requirement reuses its notice.
+- **Retention & diagnostics:** Read and resolved notifications are pruned after 365 days. Staff delivery oversight includes passive push health metrics (`push_pending`, `push_failed_24h`), missing billing dates, and scheduler health.
 
 ## Removing course-update notices
 

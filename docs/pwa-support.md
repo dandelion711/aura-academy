@@ -70,22 +70,27 @@ requires installing the secure app and choosing **Yes**.
 - Safe-area padding, dynamic viewport sizing, virtual-keyboard-aware dialogs, and
   16px mobile form controls to avoid Safari's automatic input zoom. User zoom stays
   enabled. New actions have at least 44px touch targets and accessible labels.
-- Optional device push for **existing** announcement, homework, monthly-report, and
-  payment inbox notices. Retired course-update notifications stay retired.
-- Installed apps offer notifications in a bottom-right Overview invitation after
-  the page settles. **Yes** requests OS permission directly from the click; **No**
-  dismisses it for that browsing session. **Don’t ask again** persists per account
-  and origin, and does not prevent manually enabling notifications in App settings.
-  The supplied notification mascot appears on the left with the text on the right,
-  using GSAP with reduced-motion support.
+- Optional device push for active inbox notices (announcements, monthly reports,
+  homework alerts, payment reminders and receipts/refunds, teacher evaluation requests,
+  certificates issued, exam results, short-notice 48h schedule changes/assignments,
+  teacher attendance digests, and teacher earnings). Retired course-update
+  notifications stay retired.
+- Non-Apple browsers (desktop and Android) can be offered the bottom-right Overview
+  notification invitation without requiring Home Screen installation, while iOS/iPadOS
+  (16.4+) still requires Home Screen installation first. **Yes** requests OS
+  permission directly from the click; **No** dismisses it for that browsing session.
+  **Don’t ask again** persists per account and origin, and does not prevent manually
+  enabling notifications in App settings. The supplied notification mascot appears on
+  the left with the text on the right, using GSAP with reduced-motion support.
   There are no automatic permission requests on launch, login, install or navigation.
 - Permission, browser capability, service-worker preparation, HTTPS requirements and
   school push configuration are reported separately. A granted permission is shown
   even when school delivery credentials have not been deployed.
-- Generic notification text, an authenticated destination inside `/portal`, and
-  app-icon badging reconciled to the unread inbox count after explicit opt-in.
-  Permission alone does not trigger badge API calls; startup without a subscription
-  does not send a clear-notifications message to the worker.
+- Privacy-safe localized category text (EN/RU/ZH) on lock-screen notifications, an
+  authenticated destination inside `/portal`, and app-icon badging reconciled to the
+  unread inbox count after explicit opt-in. Permission alone does not trigger badge
+  API calls; startup without a subscription does not send a clear-notifications
+  message to the worker.
 
 ## Custom domain transition
 
@@ -213,12 +218,13 @@ badge. Browser-side removal still works when the backend is unreachable.
 
 A notification trigger creates recipient/device jobs in a private outbox in the
 same database transaction as an inbox notice. Enabling a new device does not replay
-historical notices. A minute-based Cron invocation claims bounded batches with
-`SKIP LOCKED`, distinct leases, five-minute crash recovery, and exponential retry.
-The sender rechecks account activity, device ownership, and notice read/resolved
-state immediately before sending. Delivery is at least once: a crash after a push
-service accepts a message but before its acknowledgement can cause a retry. A
-stable browser notification tag replaces an existing display of that notice.
+historical notices. A minute-based Cron invocation includes an idle guard that skips
+the HTTP call when `private.web_push_jobs` has no ready jobs; when work is ready, it
+claims bounded batches of 25 with `SKIP LOCKED`, distinct leases, five-minute crash
+recovery, and exponential retry. The sender rechecks account activity, device ownership,
+and notice read/resolved state immediately before sending. Delivery is at least once:
+a crash after a push service accepts a message but before its acknowledgement can cause
+a retry. A stable browser notification tag replaces an existing display of that notice.
 
 HTTP 404/410 prune expired endpoints. Transient failures retry up to five attempts;
 other permanent failures stop immediately. Pending work older than a day is skipped;
@@ -227,10 +233,13 @@ acceptance does not prove that the device displayed or read a notification.
 
 Payloads contain a notification identity, device endpoint, locale, and allowed
 portal target fields, encrypted by the Web Push library. The operating-system
-notification displays only the school name and a generic message, never grades,
-payment details, titles, or student names. Notification destinations are restricted
-to the app's own `/portal` route. Opening an already-active tab asks the user before
-navigating away from work. Authorization remains in the existing portal and RLS.
+notification displays only the school name and privacy-safe localized category text
+(EN/RU/ZH) with zero PII—never grades, payment details, titles, or student names.
+Notification destinations are restricted to the app's own `/portal` route, using
+`notice=<id>` (and `OPEN_NOTIFICATION` with `notificationId` for active clients) to
+mark the tapped notice read. Opening an already-active tab asks the user before
+navigating away only when a dialog or form is open. Authorization remains in the
+existing portal and RLS.
 
 The sender accepts only a private scheduler token and makes external requests only
 to FCM, Apple Push, and Mozilla Push hosts. It has no browser-facing CORS endpoint.
@@ -360,7 +369,9 @@ and track the baseline without rewriting unrelated components.
 
 ## Operations and rollback
 
-Monitor the `aura-web-push-minute` job in Cron and `web-push` logs. Privileged queries:
+Monitor the `aura-web-push-minute` job in Cron, `web-push` logs, and passive push
+health metrics (`push_pending`, `push_failed_24h`). Read and resolved inbox
+notifications are pruned after 365 days. Privileged queries:
 
 ```sql
 select status,count(*) from private.web_push_jobs group by status;
@@ -416,10 +427,10 @@ and uses `EdgeRuntime.waitUntil` to send real Web Push after 20 seconds. Deliver
 rechecks subscription ownership and account activity, so opt-out or logout during
 the delay cancels the test. Closing the browser does not cancel the server timer.
 
-Use **Settings → App settings → Test push in 20 seconds** after enabling device
-notifications, then minimize Aura. The test is not an inbox notice and does not
-create school records. A successful schedule or push-service acceptance still does
-not prove that the operating system displayed the notification.
+Use **Settings → App settings → Test push in 20 seconds** (available to teachers and
+administrators) after enabling device notifications, then minimize Aura. The test is not
+an inbox notice and does not create school records. A successful schedule or push-service
+acceptance still does not prove that the operating system displayed the notification.
 
 The October 5 fix was deployed directly to the Cloudflare Worker as version
 `14d2e0c5-6a74-4bff-b919-78530cc0b4d1`, with an intentionally empty public-key
