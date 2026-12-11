@@ -1,9 +1,10 @@
 import { GlassButton, GlassSegmentedControl, GlassSheet } from "@/components/ui/portal-glass";
+import { usePortalLocation } from "@/hooks/use-portal-location";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { localDateKey } from "@/lib/course-platform/portal-adapter";
 import type { HomeworkRecord } from "@/lib/portal-workflows";
 import { ArrowLeft, BookOpenCheck } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AttendanceCalendar } from "./AttendanceCalendar";
 import { ExpandableDataSection } from "./ExpandableDataSection";
 import { formatLessonDate, statusMeta } from "./homework-shared";
@@ -21,11 +22,32 @@ export function StudentHomeworkHistory({
   summaryRecords: HomeworkRecord[];
 }) {
   const { tr, intlLocale, count } = usePortalI18n();
+  const { location } = usePortalLocation();
   const glass = useStudentGlass();
   const compact = useCompactViewport();
 
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [filter, setFilter] = useState<HomeworkFilter>("all");
+  const appliedLessonRef = useRef<string | null>(null);
+  const targetLesson = location.lesson;
+  const matchedLessonDate = useMemo(() => {
+    if (!targetLesson) return null;
+    const match = records.find((record) => record.lessonId === targetLesson);
+    if (match) return localDateKey(match.startsAt);
+    if (location.lesson_starts_at && Number.isFinite(Date.parse(location.lesson_starts_at)))
+      return localDateKey(location.lesson_starts_at);
+    return null;
+  }, [targetLesson, location.lesson_starts_at, records]);
+
+  useEffect(() => {
+    if (!targetLesson) {
+      appliedLessonRef.current = null;
+      return;
+    }
+    if (!matchedLessonDate || appliedLessonRef.current === targetLesson) return;
+    appliedLessonRef.current = targetLesson;
+    setSelectedDate(matchedLessonDate);
+  }, [targetLesson, matchedLessonDate]);
   const visible = [...records].sort(
     (a, b) => new Date(b.startsAt).getTime() - new Date(a.startsAt).getTime(),
   );

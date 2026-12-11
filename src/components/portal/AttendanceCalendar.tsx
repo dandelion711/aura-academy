@@ -5,7 +5,7 @@ import { localDateKey } from "@/lib/course-platform/portal-adapter";
 import { calendarMonthDays } from "@/lib/date-time";
 import type { AttendanceStatus } from "@/lib/portal-data";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useStudentGlass } from "./StudentPortalShared";
 
 export type CalendarAttendanceStatus =
@@ -115,6 +115,16 @@ export function AttendanceCalendar({
   const [month, setMonth] = useState(
     new Date(initialMonth.getFullYear(), initialMonth.getMonth(), 1),
   );
+  useEffect(() => {
+    if (!selectedDate) return;
+    const target = dateFromKey(selectedDate);
+    if (Number.isNaN(target.getTime())) return;
+    setMonth((current) =>
+      current.getFullYear() === target.getFullYear() && current.getMonth() === target.getMonth()
+        ? current
+        : new Date(target.getFullYear(), target.getMonth(), 1),
+    );
+  }, [selectedDate]);
   const entriesByDate = useMemo(() => {
     const result = new Map<string, CalendarAttendanceEntry[]>();
     entries.forEach((entry) => {

@@ -194,7 +194,7 @@ function PortalShellContent({ active, onNavigate, nav, children, motionKey }: Po
   const mainContent =
     active === "notifications" ? (
       <NotificationInbox glass={glass} />
-    ) : location.report || location.lesson || location.announcement ? (
+    ) : location.report || location.announcement ? (
       <PortalRecordDetail />
     ) : (
       children
