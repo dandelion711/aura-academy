@@ -265,7 +265,7 @@ function LoginPage() {
               <p className="mt-8 text-center text-xs text-slate-400">
                 {tr("Need help?")}{" "}
                 <a
-                  href="mailto:support@aura-academy.uk"
+                  href="mailto:yaroslav@aura-academy.uk"
                   className="text-slate-600 hover:text-sky-700"
                 >
                   {tr("Contact student support")}

@@ -1,6 +1,8 @@
 # Test student environment
 
-Prepared on 10 October 2026 for **test.student@aura.academy**.
+Prepared on 10 October 2026 for **test.student@aura.academy**. The preview frontend was refreshed
+to the current `main` on 11 December 2026 with
+`wrangler versions upload --preview-alias test-student` (production traffic is unchanged).
 
 [Open the test preview](https://test-student-aura-academy.yaroslav-dolzhenkov.workers.dev/login)
 and sign in with the account's existing password. The password and sign-in settings were not changed.
