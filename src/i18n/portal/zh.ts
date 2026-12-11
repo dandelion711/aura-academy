@@ -223,21 +223,16 @@ const messages = {
   "Performance scores are disabled for this cohort": "本班未启用成绩评分",
   "Subscribe to calendar": "订阅课表",
   "Your lessons in your calendar": "在日历中查看课程",
-  "Subscribe once to see your lesson schedule in Apple Calendar or another calendar app. Changes appear when your calendar refreshes.":
-    "将课表订阅到Apple日历或其他日历应用。课表变动会在日历刷新后显示。",
   "Live calendar subscriptions are available when you sign in to your student account.":
     "请先登录学员账号，再订阅课表。",
   "Live calendar subscriptions are available when you sign in to your teacher account.":
     "请先登录教师账号，再订阅课表。",
-  "This is a live, read-only subscription. Manage lesson changes in Aura. Your calendar controls how soon updates appear.":
-    "订阅课表仅供查看，并会随日历刷新而更新。调整课程请在Aura中操作。刷新频率由日历应用决定。",
   "Loading calendar subscription…": "正在加载日历订阅…",
-  "Enable live feed": "开启订阅",
-  "Enabling live feed…": "正在开启订阅…",
-  "Subscribe in Apple Calendar": "在Apple日历中订阅",
+  "Enable calendar subscription": "开启订阅",
+  "Enabling calendar subscription…": "正在开启订阅…",
+  "Add to calendar": "添加到日历",
   "Subscription link copied": "订阅链接已复制",
   "Copy subscription link": "复制链接",
-  "Private subscription URL": "个人订阅链接",
   "Keep this link private. Anyone with it can view your lesson schedule.":
     "请勿分享此链接，持有链接的人可以查看您的课表。",
   "Use another calendar app": "在其他日历中订阅",
@@ -247,16 +242,11 @@ const messages = {
     "Outlook：依次选择“添加日历”→“从Internet订阅”，粘贴订阅链接。",
   "Choose a calendar subscription, not a file import. Updates can take several hours; Outlook may take over 24 hours.":
     "请选择订阅日历，而非导入文件。更新可能需要数小时；Outlook可能超过一天。",
-  "Disable live feed": "关闭订阅",
-  "Disable this calendar feed?": "停用此订阅链接？",
-  "This link will stop working. Events already saved in your calendar may remain. Enabling the feed again creates a new link that you will need to subscribe to.":
-    "链接将失效。已保存的日程可能仍会保留在日历中。重新开启后会生成新链接，需要重新订阅。",
   "Disabling…": "正在关闭…",
-  "Keep live feed": "保留订阅",
   "Could not load your calendar subscription. Try again.": "日历订阅加载失败，请重试。",
   "Could not update your calendar subscription. Try again.": "日历订阅修改失败，请重试。",
   "Could not copy the link. Select and copy it below.": "链接复制失败，请在下方选中并手动复制。",
-  "This account has read-only access.": "此账号仅支持查看。",
+  "You can’t change calendar settings in this view.": "当前视图无法更改日历设置。",
   "An admin must assign you as a cohort manager to edit this cohort.":
     "管理员需将您设为班级负责人，您才能编辑本班。",
   "You can view these cohorts and record direct payments. Editing requires a separate cohort manager assignment from an admin.":

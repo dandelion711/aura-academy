@@ -180,7 +180,7 @@ try {
         .getByRole("dialog")
         .getByRole("button", { name: "Enable calendar subscription", exact: true })
         .click();
-      await page.getByRole("link", { name: "Subscribe in Apple Calendar", exact: true }).waitFor();
+      await page.getByRole("link", { name: "Add to calendar", exact: true }).waitFor();
       await page.getByRole("button", { name: "Close", exact: true }).click();
       await page.locator(".portal-overview-back").click();
       await page.waitForURL(

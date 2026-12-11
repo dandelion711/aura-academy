@@ -5,7 +5,7 @@ import {
   GlassModal,
   GlassSpinner,
 } from "@/components/ui/portal-glass";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CalendarPlus, Check, Copy, LoaderCircle } from "lucide-react";
 import { useAuth } from "@/context/AuthProvider";
 import { usePortalAppearance } from "@/hooks/use-portal-appearance";
@@ -36,17 +36,21 @@ export function CalendarSubscription() {
   const [copied, setCopied] = useState(false);
   const [confirmDisable, setConfirmDisable] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const requestId = useRef(0);
   const demoMessage =
     user?.role === "teacher"
       ? "Live calendar subscriptions are available when you sign in to your teacher account."
       : "Live calendar subscriptions are available when you sign in to your student account.";
   const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen);
-    if (!nextOpen) setConfirmDisable(false);
+    if (!nextOpen) {
+      requestId.current += 1;
+      setConfirmDisable(false);
+    }
   };
   useEffect(() => {
     if (!open || demoMode) return;
-    let alive = true;
+    const id = ++requestId.current;
     setBusy(true);
     setReady(false);
     setError("");
@@ -54,37 +58,43 @@ export function CalendarSubscription() {
     setConfirmDisable(false);
     manageCalendarSubscription("status")
       .then((value) => {
-        if (alive) {
+        if (requestId.current === id) {
           setUrl(value);
           setReady(true);
         }
       })
       .catch(() => {
-        if (alive) setError("Could not load your calendar subscription. Try again.");
+        if (requestId.current === id)
+          setError("Could not load your calendar subscription. Try again.");
       })
       .finally(() => {
-        if (alive) setBusy(false);
+        if (requestId.current === id) setBusy(false);
       });
     return () => {
-      alive = false;
+      requestId.current += 1;
     };
   }, [open, demoMode, attempt]);
 
   async function manage(action: "enable" | "revoke") {
+    const id = ++requestId.current;
     setBusy(true);
     setError("");
     setCopied(false);
     try {
-      setUrl(await manageCalendarSubscription(action));
+      const nextUrl = await manageCalendarSubscription(action);
+      if (requestId.current !== id) return;
+      setUrl(nextUrl);
       setConfirmDisable(false);
     } catch (error) {
+      if (requestId.current !== id) return;
+      setConfirmDisable(false);
       setError(
         error instanceof Error && error.message === "calendar_read_only"
           ? "You can’t change calendar settings in this view."
           : "Could not update your calendar subscription. Try again.",
       );
     } finally {
-      setBusy(false);
+      if (requestId.current === id) setBusy(false);
     }
   }
 
@@ -160,7 +170,7 @@ export function CalendarSubscription() {
                         className="aura-glass-primary-link"
                       >
                         <CalendarPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        <span>{tr("Subscribe in Apple Calendar")}</span>
+                        <span>{tr("Add to calendar")}</span>
                       </a>
                       <GlassButton
                         type="button"
@@ -344,7 +354,7 @@ export function CalendarSubscription() {
                     className={`${button} bg-primary text-center text-primary-foreground hover:bg-primary/90`}
                   >
                     <CalendarPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    {tr("Subscribe in Apple Calendar")}
+                    {tr("Add to calendar")}
                   </a>
                   <button
                     type="button"

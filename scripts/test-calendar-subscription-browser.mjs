@@ -133,9 +133,12 @@ try {
     await subscribe.click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("button", { name: "Enable calendar subscription", exact: true }).click();
-    const apple = dialog.getByRole("link", { name: "Subscribe in Apple Calendar", exact: true });
-    await apple.waitFor();
-    assert.equal(await apple.getAttribute("href"), subscriptionUrl.replace(/^https:/, "webcal:"));
+    const addToCalendar = dialog.getByRole("link", { name: "Add to calendar", exact: true });
+    await addToCalendar.waitFor();
+    assert.equal(
+      await addToCalendar.getAttribute("href"),
+      subscriptionUrl.replace(/^https:/, "webcal:"),
+    );
     assert.equal(await dialog.locator("[download]").count(), 0);
     assert.equal(
       await dialog.locator('a[href^="https:"]').count(),
@@ -153,7 +156,7 @@ try {
     await page.screenshot({ path: `/tmp/aura-calendar-preview/subscription-${role}-${width}.png` });
     await dialog.getByRole("button", { name: "Close", exact: true }).click();
     await subscribe.click();
-    await apple.waitFor();
+    await addToCalendar.waitFor();
     assert.equal(
       actions.filter((action) => action === "enable").length,
       1,

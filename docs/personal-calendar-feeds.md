@@ -1,6 +1,6 @@
 # Live lesson calendar subscriptions
 
-Students and teachers can open **Attendance → Subscribe to calendar** and enable a personal feed. The dialog offers **Subscribe in Apple Calendar** (`webcal:`) and a copyable subscription URL for Google Calendar, Outlook, and other compatible apps. It has no download, one-off event creation, or file-import action. Calendar subscriptions are read-only; the calendar app controls refresh timing.
+Students and teachers can open **Attendance → Subscribe to calendar** and enable a personal feed. The dialog offers **Add to calendar** (`webcal:`, opening the device's default calendar app) and a copyable subscription URL for Google Calendar, Outlook, and other compatible apps. It has no download, one-off event creation, or file-import action. Calendar subscriptions are read-only; the calendar app controls refresh timing.
 
 ## Production activation — 27 October 2026
 
