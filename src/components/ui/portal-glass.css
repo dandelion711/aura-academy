@@ -3,7 +3,6 @@
 @import "./portal-glass-overlays.css";
 
 :root {
-  --lg-corner-shape: squircle;
   --lg-fill: #0a66d6;
   --lg-on: #34c759;
   --lg-destructive: #ff3b30;
@@ -58,36 +57,6 @@
   --lg-ring: rgb(10 102 214 / 65%);
   --lg-lens-shine: -1.5;
   --lg-rim-shine: 0.36;
-}
-
-/* Match Aura's custom glass cards, overview tiles, and overlay panels to
-   Glisse's --lg-corner-shape (squircle in Chrome/Edge 139+ and Safari 27.3+,
-   falling back to round elsewhere). Zero specificity so per-element overrides win. */
-:where(
-    .portal-glass-workspace .portal-overview-widget,
-    .portal-glass-workspace .portal-overview-widget > .widget-content,
-    .portal-glass-workspace .overview-widget-material,
-    .portal-glass-workspace .portal-tile-icon,
-    .portal-glass-workspace .portal-card,
-    .portal-glass-workspace .portal-announcement-card,
-    .portal-glass-workspace .student-sidebar-profile,
-    .portal-glass-workspace .student-location-capsule,
-    .portal-glass-workspace .student-location-face,
-    .portal-glass-workspace .aura-inbox-card,
-    .portal-glass-workspace .aura-inbox-row,
-    .portal-glass-workspace .aura-inbox-error,
-    .aura-settings-group,
-    .aura-settings-switch-card,
-    .aura-settings-icon,
-    .aura-evaluation-question,
-    .aura-evaluation-privacy,
-    .aura-evaluation-error,
-    .aura-overlay-textarea,
-    .aura-overlay-details
-  ),
-:where(.portal-glass-workspace .overview-widget-material)::before,
-:where(.portal-glass-workspace .overview-widget-material)::after {
-  corner-shape: var(--lg-corner-shape, round);
 }
 
 .aura-action-menu,
