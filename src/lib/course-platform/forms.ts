@@ -608,13 +608,19 @@ operations.push({
   type: "course.timezone",
   label: "Change cohort timezone",
   group: "Calendar",
-  help: "Changes the one timezone used by every timetable and lesson in this cohort. Preserve booked instants or keep the same clock times explicitly. Converted weekly rules use the new cohort timezone; already booked occurrences are preserved when daylight-saving calendars differ.",
+  help: "Changes the timezone used by every timetable and lesson in this cohort. Convert current times into the new timezone (updating future regular lessons to follow its daylight saving rules) or keep the same clock hours explicitly.",
   fields: [
     date,
     { key: "timezone", label: "New timezone" },
     {
       key: "preserveInstant",
       label: "Preserve booked meeting times",
+      type: "check",
+      value: true,
+    },
+    {
+      key: "followNewTimezone",
+      label: "Follow new timezone daylight saving for future regular lessons",
       type: "check",
       value: true,
     },

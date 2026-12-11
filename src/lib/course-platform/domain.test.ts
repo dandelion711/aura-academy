@@ -7,6 +7,7 @@ import {
   preview,
   balances,
   instantFor,
+  instantForRecurring,
   issues,
   addDays,
   normalizeCohortTimezones,
@@ -3116,4 +3117,163 @@ test("recovered teacher advances can be advanced again when earnings are restore
   state = run(state, "earning.advance", { id: earningId, amount: 4000 });
   const earning = state.earnings.find((item) => item.id === earningId)!;
   assert.equal(earning.paid - (earning.recovered ?? 0), full);
+});
+
+test("Cohort timezone change with followNewTimezone updates future regular lessons for DST while keeping history and manual exceptions", () => {
+  let s = emptyState();
+  s = run(
+    s,
+    "course.create",
+    {
+      id: "c",
+      name: "German B1",
+      start: "2026-09-01",
+      end: "2026-11-17",
+      timezone: "Asia/Dubai",
+      subjects: [{ id: "sub", name: "German" }],
+    },
+    "",
+  );
+  s = run(s, "course.status", { status: "active" });
+  s = run(s, "plan.set", {
+    series: "weekly",
+    subjectId: "sub",
+    from: "2026-09-01",
+    days: [2],
+    time: "18:00",
+    minutes: 60,
+    teachers: ["teacher"],
+  });
+  // Reschedule one future November lesson manually before switching timezone.
+  const nov10 = s.sessions.find((l) => l.date === "2026-11-10")!;
+  s = run(
+    s,
+    "session.edit",
+    { id: nov10.id, date: "2026-11-12", time: "19:30" },
+    "c",
+    "2026-10-01T00:00:00.000Z",
+  );
+  const manualInstant = s.sessions.find((l) => l.id === nov10.id)!.startsAt;
+  const pastLesson = s.sessions.find((l) => l.date === "2026-09-08")!;
+  const beforeIds = s.sessions.map((l) => l.id);
+
+  // Switch from Asia/Dubai (no DST) to Europe/Berlin (falls back on Oct 25) starting Oct 1.
+  const switched = run(
+    s,
+    "course.timezone",
+    {
+      from: "2026-10-01",
+      timezone: "Europe/Berlin",
+      preserveInstant: true,
+      followNewTimezone: true,
+    },
+    "c",
+    "2026-10-01T00:00:00.000Z",
+  );
+
+  assert.equal(switched.courses[0].timezone, "Europe/Berlin");
+  assert.deepEqual(
+    switched.sessions.map((l) => l.id),
+    beforeIds,
+  );
+  // Past lesson retains its exact UTC timestamp.
+  assert.equal(
+    switched.sessions.find((l) => l.id === pastLesson.id)!.startsAt,
+    pastLesson.startsAt,
+  );
+  // Pre-DST regular lesson (Oct 6): 16:00 CEST = 14:00Z.
+  const oct6 = switched.sessions.find((l) => l.date === "2026-10-06")!;
+  assert.equal(oct6.exception, false);
+  assert.equal(localTime(oct6.startsAt, "Europe/Berlin"), "2026-10-06T16:00");
+  assert.equal(oct6.startsAt, "2026-10-06T14:00:00.000Z");
+  // Post-DST regular lessons (Oct 27, Nov 3, Nov 17): stay at 16:00 CET = 15:00Z (not frozen at 15:00 Berlin!).
+  for (const day of ["2026-10-27", "2026-11-03", "2026-11-17"]) {
+    const lesson = switched.sessions.find((l) => l.date === day)!;
+    assert.equal(lesson.exception, false);
+    assert.equal(localTime(lesson.startsAt, "Europe/Berlin"), `${day}T16:00`);
+    assert.equal(lesson.startsAt, `${day}T15:00:00.000Z`);
+  }
+  // Manual exception keeps its exact booked UTC timestamp untouched.
+  const keptManual = switched.sessions.find((l) => l.id === nov10.id)!;
+  assert.equal(keptManual.exception, true);
+  assert.equal(keptManual.startsAt, manualInstant);
+  // Renewal remains idempotent.
+  assert.deepEqual(
+    run(switched, "renew", {}, "c", "2026-10-01T00:00:00.000Z").sessions,
+    switched.sessions,
+  );
+});
+
+test("Recurring generation resolves DST spring-forward gaps and fall-back repeats without crashing", () => {
+  // Spring-forward gap: 02:30 in America/New_York on 2026-03-08 shifts forward to 03:30 EDT.
+  assert.equal(
+    instantForRecurring("2026-03-08T02:30", "America/New_York"),
+    "2026-03-08T07:30:00.000Z",
+  );
+  assert.equal(
+    localTime(instantForRecurring("2026-03-08T02:30", "America/New_York"), "America/New_York"),
+    "2026-03-08T03:30",
+  );
+  // Fall-back repeat: 01:30 in America/New_York on 2026-11-01 picks the first (EDT) occurrence.
+  assert.equal(
+    instantForRecurring("2026-11-01T01:30", "America/New_York"),
+    "2026-11-01T05:30:00.000Z",
+  );
+  // Manual instantFor remains strict for human one-off inputs.
+  assert.throws(() => instantFor("2026-03-08T02:30", "America/New_York"), /does not exist/);
+  assert.throws(() => instantFor("2026-11-01T01:30", "America/New_York"), /twice/);
+
+  // Active recurring plans crossing both transitions generate cleanly without blocking saves.
+  let s = emptyState();
+  s = run(
+    s,
+    "course.create",
+    {
+      id: "c",
+      name: "Night cohort",
+      start: "2026-03-01",
+      end: "2026-11-08",
+      timezone: "America/New_York",
+      subjects: [{ id: "sub", name: "English" }],
+    },
+    "",
+    "2026-02-01T00:00:00.000Z",
+  );
+  s = run(s, "course.status", { status: "active" }, "c", "2026-02-01T00:00:00.000Z");
+  s = run(
+    s,
+    "plan.set",
+    {
+      series: "spring-gap",
+      subjectId: "sub",
+      from: "2026-03-01",
+      until: "2026-03-16",
+      days: [0],
+      time: "02:30",
+      minutes: 60,
+      teachers: ["teacher"],
+    },
+    "c",
+    "2026-02-01T00:00:00.000Z",
+  );
+  s = run(
+    s,
+    "plan.set",
+    {
+      series: "fall-repeat",
+      subjectId: "sub",
+      from: "2026-10-25",
+      until: "2026-11-09",
+      days: [0],
+      time: "01:30",
+      minutes: 60,
+      teachers: ["teacher"],
+    },
+    "c",
+    "2026-02-01T00:00:00.000Z",
+  );
+  const gapLesson = s.sessions.find((l) => l.anchorDate === "2026-03-08")!;
+  assert.equal(gapLesson.startsAt, "2026-03-08T07:30:00.000Z");
+  const repeatLesson = s.sessions.find((l) => l.anchorDate === "2026-11-01")!;
+  assert.equal(repeatLesson.startsAt, "2026-11-01T05:30:00.000Z");
 });

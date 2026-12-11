@@ -2503,6 +2503,17 @@ const messages = {
     "{course}。此版本已移除成绩，历史版本仍保留。",
   "{lessons} still need attendance marks ({date}).": "还有 {lessons} 未登记考勤（{date}）。",
   "{lessons} still need attendance marks.": "还有 {lessons} 未登记考勤。",
+  "Change timezone": "更改时区",
+  "New timezone": "新时区",
+  "Choose a different timezone": "请选择不同的时区",
+  "Choose today or a future date": "请选择今天或之后的日期",
+  "Changes the cohort timezone from the chosen date. Past lessons and manual reschedules keep their current times.":
+    "从所选日期起更改班级时区。已结束的课程和手动改期的课程将保持原时间不变。",
+  "Convert current lesson times to the new timezone": "将当前上课时间换算为新时区",
+  "Keeps today's actual meeting times and updates future regular lessons to follow the new timezone's daylight saving rules.":
+    "保持当前实际开课时刻，并让后续常规课程按新时区的夏令时规则自动调整。",
+  "Keeps the same clock hours (for example, 18:00 stays 18:00) in the new timezone from the effective date forward.":
+    "从生效日期起，在新时区保留相同的钟面时间（例如 18:00 仍为 18:00）。",
 } satisfies PortalCatalog & Record<string, string>;
 
 export default messages;

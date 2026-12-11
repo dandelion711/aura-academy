@@ -588,13 +588,15 @@ export const actionHelp: Record<string, ActionHelp> = {
   },
   "course.timezone": {
     example:
-      "Move an online cohort’s display to another region while keeping the same global meeting moments.",
+      "Move an online cohort’s schedule to another region so future lessons follow that region’s daylight-saving calendar.",
     fields: {
       preserveInstant:
-        "Checked: preserve booked meeting timestamps and convert every timetable to the new cohort timezone. Bookings with different seasonal offsets are retained as explicit exceptions. Unchecked: keep future local wall-clock times in the new zone, changing the actual moments. Review dates that cross midnight and daylight-saving transitions.",
+        "Checked: convert timetables from the current schedule into the new cohort timezone while keeping past lessons and manual reschedules at their booked timestamps. Unchecked: keep the same local clock hours in the new timezone from the effective date forward.",
+      followNewTimezone:
+        "Applies when Preserve booked meeting times is checked. Checked: future regular lessons from the effective date onward follow the new timezone’s daylight-saving rules instead of freezing as exceptions. Unchecked: every already-booked lesson keeps its exact UTC timestamp as an exception when seasonal offsets differ.",
     },
     notes: [
-      "The one new timezone governs all timetable and lesson metadata, including historical records. Historical timestamps remain unchanged. Future wall-time changes start on the effective date; preserving instants keeps all booked timestamps. Review enrollment eligibility when local dates shift.",
+      "The one new timezone governs all timetable and lesson metadata, including historical records. Historical timestamps and manual reschedules remain unchanged. Review enrollment eligibility when local dates shift.",
     ],
   },
 };

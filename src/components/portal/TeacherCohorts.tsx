@@ -34,6 +34,7 @@ import { RecordPaymentDialog } from "./RecordPaymentDialog";
 import { TeacherStudentBilling } from "./TeacherStudentBilling";
 import { visibleTeacherStudentBilling } from "@/lib/course-platform/teacher-billing";
 import { CohortSetup } from "./CohortSetup";
+import { TimezoneSelect } from "./TimezoneSelect";
 import { StudentLoginLinkDialog } from "./StudentLoginLinkDialog";
 import { TimetablePattern, TimetablePeriod } from "./TimetableSummary";
 import { usePortalDetail } from "@/hooks/use-portal-detail";
@@ -70,7 +71,7 @@ const secondary = portalSecondaryAction;
 const input =
   "mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600";
 type Editor = {
-  kind: "details" | "plan" | "enroll" | "end" | "activate";
+  kind: "details" | "timezone" | "plan" | "enroll" | "end" | "activate";
   requestId: string;
   values: Record<string, string>;
   plan?: Plan;
@@ -314,6 +315,18 @@ export function TeacherCohorts({
         if (!v.name.trim()) throw new Error(tr("Enter a cohort name"));
         type = "course.edit";
         data = { name: v.name.trim(), level: v.level.trim(), color: v.color };
+      } else if (editor.kind === "timezone") {
+        if (!v.timezone || v.timezone === cohort.timezone)
+          throw new Error(tr("Choose a different timezone"));
+        if (!v.from || v.from < today) throw new Error(tr("Choose today or a future date"));
+        const convertTimes = v.convertTimes !== "false";
+        type = "course.timezone";
+        data = {
+          from: v.from,
+          timezone: v.timezone,
+          preserveInstant: convertTimes,
+          followNewTimezone: convertTimes,
+        };
       } else if (editor.kind === "plan") {
         const days = v.days.split(",").filter(Boolean).map(Number);
         if (!days.length) throw new Error(tr("Choose weekdays"));
@@ -394,11 +407,13 @@ export function TeacherCohorts({
       ? tr("Activate cohort")
       : editor?.kind === "details"
         ? tr("Edit details")
-        : editor?.kind === "plan"
-          ? tr("Edit timetable")
-          : editor?.kind === "enroll"
-            ? tr("Add student")
-            : tr("End enrollment");
+        : editor?.kind === "timezone"
+          ? tr("Change timezone")
+          : editor?.kind === "plan"
+            ? tr("Edit timetable")
+            : editor?.kind === "enroll"
+              ? tr("Add student")
+              : tr("End enrollment");
   const field = (label: string, key: string, type = "text", min?: string) =>
     glass ? (
       <div className="space-y-1.5">
@@ -469,6 +484,65 @@ export function TeacherCohorts({
                 {field("Cohort name", "name")}
                 {field("Level (optional)", "level")}
                 {field("Cohort color", "color", "color")}
+              </>
+            )}
+            {editor.kind === "timezone" && (
+              <>
+                <p className={glass ? "aura-overlay-description" : "text-sm text-slate-600"}>
+                  {tr(
+                    "Changes the cohort timezone from the chosen date. Past lessons and manual reschedules keep their current times.",
+                  )}
+                </p>
+                {field("Effective from", "from", "date", today)}
+                {glass ? (
+                  <div className="space-y-1.5">
+                    <span className="aura-overlay-label">{tr("New timezone")}</span>
+                    <TimezoneSelect
+                      value={editor.values.timezone || cohort?.timezone || zone}
+                      onChange={(value) => change("timezone", value)}
+                      localZone={zone}
+                      label="New timezone"
+                    />
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <span className="block text-sm font-medium text-slate-800">
+                      {tr("New timezone")}
+                    </span>
+                    <TimezoneSelect
+                      value={editor.values.timezone || cohort?.timezone || zone}
+                      onChange={(value) => change("timezone", value)}
+                      localZone={zone}
+                      label="New timezone"
+                    />
+                  </div>
+                )}
+                <label className="flex items-start gap-3 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={editor.values.convertTimes !== "false"}
+                    onChange={(e) => change("convertTimes", e.target.checked ? "true" : "false")}
+                  />
+                  <span>
+                    <span className="font-medium">
+                      {tr("Convert current lesson times to the new timezone")}
+                    </span>
+                    <span
+                      className={
+                        glass
+                          ? "mt-1 block text-xs text-[var(--lg-muted)]"
+                          : "mt-1 block text-xs text-slate-600"
+                      }
+                    >
+                      {tr(
+                        editor.values.convertTimes !== "false"
+                          ? "Keeps today's actual meeting times and updates future regular lessons to follow the new timezone's daylight saving rules."
+                          : "Keeps the same clock hours (for example, 18:00 stays 18:00) in the new timezone from the effective date forward.",
+                      )}
+                    </span>
+                  </span>
+                </label>
               </>
             )}
             {editor.kind === "plan" && (
@@ -867,6 +941,12 @@ export function TeacherCohorts({
                 {editor.values.name} · {editor.values.level}
               </p>
             )}
+            {editor.kind === "timezone" && (
+              <p className="text-sm">
+                {tr("Effective from")}: {editor.values.from} · {cohort?.timezone} →{" "}
+                {editor.values.timezone}
+              </p>
+            )}
             {editor.kind === "enroll" && (
               <p className="text-sm">
                 {found.find((s) => s.id === editor.values.studentId)?.name} · {tr("Joining date")}:{" "}
@@ -898,8 +978,7 @@ export function TeacherCohorts({
                       : "rounded-xl bg-sky-50 p-3"
                   }
                 >
-                  {localTime(l.after.startsAt, cohort?.timezone ?? zone)} · {l.after.minutes}{" "}
-                  {tr("min")}
+                  {localTime(l.after.startsAt, l.after.timezone)} · {l.after.minutes} {tr("min")}
                 </li>
               ))}
             </ul>
@@ -1375,42 +1454,81 @@ export function TeacherCohorts({
                   {tr("Timezone")}: {cohort.timezone}
                 </p>
               </div>
-              {canManage &&
-                (glass ? (
-                  <GlassButton
-                    type="button"
-                    size="md"
-                    className="min-h-11"
-                    onClick={() =>
-                      openEditor({
-                        kind: "details",
-                        values: {
-                          name: cohort.name,
-                          level: cohort.level ?? "",
-                          color: cohort.color ?? "#74a9d8",
-                        },
-                      })
-                    }
-                  >
-                    {tr("Edit details")}
-                  </GlassButton>
-                ) : (
-                  <button
-                    className={secondary}
-                    onClick={() =>
-                      openEditor({
-                        kind: "details",
-                        values: {
-                          name: cohort.name,
-                          level: cohort.level ?? "",
-                          color: cohort.color ?? "#74a9d8",
-                        },
-                      })
-                    }
-                  >
-                    {tr("Edit details")}
-                  </button>
-                ))}
+              {canManage && (
+                <div className="flex flex-wrap gap-2">
+                  {!isInactiveCohort(cohort.status) &&
+                    (glass ? (
+                      <GlassButton
+                        type="button"
+                        size="md"
+                        className="min-h-11"
+                        onClick={() =>
+                          openEditor({
+                            kind: "timezone",
+                            values: {
+                              from: today,
+                              timezone: cohort.timezone,
+                              convertTimes: "true",
+                            },
+                          })
+                        }
+                      >
+                        {tr("Change timezone")}
+                      </GlassButton>
+                    ) : (
+                      <button
+                        className={secondary}
+                        onClick={() =>
+                          openEditor({
+                            kind: "timezone",
+                            values: {
+                              from: today,
+                              timezone: cohort.timezone,
+                              convertTimes: "true",
+                            },
+                          })
+                        }
+                      >
+                        {tr("Change timezone")}
+                      </button>
+                    ))}
+                  {glass ? (
+                    <GlassButton
+                      type="button"
+                      size="md"
+                      className="min-h-11"
+                      onClick={() =>
+                        openEditor({
+                          kind: "details",
+                          values: {
+                            name: cohort.name,
+                            level: cohort.level ?? "",
+                            color: cohort.color ?? "#74a9d8",
+                          },
+                        })
+                      }
+                    >
+                      {tr("Edit details")}
+                    </GlassButton>
+                  ) : (
+                    <button
+                      className={secondary}
+                      onClick={() =>
+                        openEditor({
+                          kind: "details",
+                          values: {
+                            name: cohort.name,
+                            level: cohort.level ?? "",
+                            color: cohort.color ?? "#74a9d8",
+                          },
+                        })
+                      }
+                    >
+                      {tr("Edit details")}
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
             <div className="mt-4">
               <LearningFeaturesSummary value={cohort.learningFeatures} />

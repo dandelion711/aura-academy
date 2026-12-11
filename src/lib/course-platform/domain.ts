@@ -30,6 +30,7 @@ import {
   enrolled,
   inPeriod,
   instantFor,
+  instantForRecurring,
   localTime,
   normalizeCohortTimezones,
   overlaps,
@@ -59,6 +60,7 @@ export {
   emptyState,
   enrolled,
   instantFor,
+  instantForRecurring,
   localTime,
   normalizeCohortTimezones,
   requireValue,
@@ -211,14 +213,15 @@ export function regenerate(s: State, now: string, historicalCourses = new Set<st
           minutes >= 15,
           "The remaining teaching-hours target is shorter than 15 minutes; adjust the target or final lesson",
         );
+        const startsAt = instantForRecurring(`${day}T${p.time}`, c.timezone);
         desired.push({
           id,
           courseId: c.id,
           subjectId: p.subjectId,
           series,
           anchorDate: day,
-          date: day,
-          startsAt: instantFor(`${day}T${p.time}`, c.timezone),
+          date: localTime(startsAt, c.timezone).slice(0, 10),
+          startsAt,
           timezone: c.timezone,
           minutes,
           actualMinutes: null,
@@ -391,12 +394,7 @@ export function findReplacement(s: State, lesson: Session, now: string) {
         ) / 7,
       );
       if (((week % plan.every) + plan.every) % plan.every !== 0) continue;
-      let startsAt: string;
-      try {
-        startsAt = instantFor(`${day}T${plan.time}`, owner.timezone);
-      } catch {
-        continue;
-      }
+      const startsAt = instantForRecurring(`${day}T${plan.time}`, owner.timezone);
       const timezone = owner.timezone;
       const wall = localTime(startsAt, timezone),
         date = wall.slice(0, 10);
@@ -584,6 +582,7 @@ function applyOne(
       retimeCohort(s, c, d.timezone, now, {
         from: d.from,
         preserveInstant: d.preserveInstant === true,
+        followNewTimezone: d.followNewTimezone === true,
         id: cmd.id,
       });
       break;

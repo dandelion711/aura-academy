@@ -236,6 +236,18 @@ export const teacherCohortEnglish = {
     "You can only enroll students in your own or assigned cohorts",
   "Choose a leaving date after the joining date and within the enrollment":
     "Choose a leaving date after the joining date and within the enrollment",
+  "Change timezone": "Change timezone",
+  "New timezone": "New timezone",
+  "Choose a different timezone": "Choose a different timezone",
+  "Choose today or a future date": "Choose today or a future date",
+  "Changes the cohort timezone from the chosen date. Past lessons and manual reschedules keep their current times.":
+    "Changes the cohort timezone from the chosen date. Past lessons and manual reschedules keep their current times.",
+  "Convert current lesson times to the new timezone":
+    "Convert current lesson times to the new timezone",
+  "Keeps today's actual meeting times and updates future regular lessons to follow the new timezone's daylight saving rules.":
+    "Keeps today's actual meeting times and updates future regular lessons to follow the new timezone's daylight saving rules.",
+  "Keeps the same clock hours (for example, 18:00 stays 18:00) in the new timezone from the effective date forward.":
+    "Keeps the same clock hours (for example, 18:00 stays 18:00) in the new timezone from the effective date forward.",
 };
 
 export const teacherCohortRussian = {
@@ -476,4 +488,16 @@ export const teacherCohortRussian = {
     "Вы можете зачислять студентов только в созданные вами или назначенные вам группы",
   "Choose a leaving date after the joining date and within the enrollment":
     "Выберите дату завершения после даты зачисления и в пределах периода обучения",
+  "Change timezone": "Изменить часовой пояс",
+  "New timezone": "Новый часовой пояс",
+  "Choose a different timezone": "Выберите другой часовой пояс",
+  "Choose today or a future date": "Выберите сегодняшнюю или будущую дату",
+  "Changes the cohort timezone from the chosen date. Past lessons and manual reschedules keep their current times.":
+    "Меняет часовой пояс группы с выбранной даты. Прошедшие занятия и ручные переносы сохранят текущее время.",
+  "Convert current lesson times to the new timezone":
+    "Перевести текущее время занятий в новый часовой пояс",
+  "Keeps today's actual meeting times and updates future regular lessons to follow the new timezone's daylight saving rules.":
+    "Сохраняет фактическое время ближайших занятий и переводит будущие регулярные занятия на правила летнего и зимнего времени нового пояса.",
+  "Keeps the same clock hours (for example, 18:00 stays 18:00) in the new timezone from the effective date forward.":
+    "Сохраняет те же часы на циферблате (например, 18:00 останется 18:00) в новом часовом поясе с выбранной даты.",
 };

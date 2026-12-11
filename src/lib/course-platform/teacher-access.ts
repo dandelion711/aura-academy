@@ -49,6 +49,7 @@ export function teacherCanRecordPayment(
 export const teacherCommandTypes = [
   "course.create",
   "course.edit",
+  "course.timezone",
   "course.status",
   "plan.set",
   "enrollment.set",
@@ -119,6 +120,13 @@ export function assertTeacherCommand(
   switch (command.type) {
     case "course.edit":
       if (!only("name", "level", "color")) deny();
+      return;
+    case "course.timezone":
+      if (
+        isInactiveCohort(course!.status) ||
+        !only("from", "timezone", "preserveInstant", "followNewTimezone")
+      )
+        deny();
       return;
     case "course.status":
       if (

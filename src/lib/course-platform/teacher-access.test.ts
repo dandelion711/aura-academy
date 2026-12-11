@@ -401,3 +401,53 @@ test("recording a payment never grants cohort management and admin assignment co
   assert.throws(() => save(revoked, [edits[0]]), /administrator/);
   assert.equal(save(revoked, [{ ...receipt, id: "receipt-after-revocation" }]).events.length, 2);
 });
+
+test("managing teachers can change future cohort timezone while non-managers and historical overrides are denied", () => {
+  const state = managedFixture();
+  // Managed cohort starts in UTC at 17:00 Tuesdays across Oct-Nov 2026 (Europe/Berlin falls back Oct 25).
+  const switched = save(state, [
+    command("course.timezone", {
+      from: "2026-10-13",
+      timezone: "Europe/Berlin",
+      preserveInstant: true,
+      followNewTimezone: true,
+    }),
+  ]);
+  assert.equal(switched.courses[0].timezone, "Europe/Berlin");
+  // Oct 20 (CEST): 17:00 UTC -> 19:00 Berlin (17:00Z). Oct 27 (CET): stays 19:00 Berlin (18:00Z).
+  const oct20 = switched.sessions.find((l) => l.date === "2026-10-20")!;
+  const oct27 = switched.sessions.find((l) => l.date === "2026-10-27")!;
+  assert.equal(oct20.startsAt, "2026-10-20T17:00:00.000Z");
+  assert.equal(oct27.startsAt, "2026-10-27T18:00:00.000Z");
+  assert.equal(oct27.exception, false);
+
+  // Teachers cannot bypass past checks with historical: true.
+  assert.throws(
+    () =>
+      save(state, [
+        command("course.timezone", {
+          from: "2026-10-01",
+          timezone: "Europe/Berlin",
+          preserveInstant: true,
+          followNewTimezone: true,
+          historical: true,
+        }),
+      ]),
+    /administrator/,
+  );
+
+  // Non-managing teachers cannot change another cohort's timezone.
+  const unmanaged = fixture(admin);
+  assert.throws(
+    () =>
+      save(unmanaged, [
+        command("course.timezone", {
+          from: "2026-10-13",
+          timezone: "Europe/Berlin",
+          preserveInstant: true,
+          followNewTimezone: true,
+        }),
+      ]),
+    /administrator/,
+  );
+});

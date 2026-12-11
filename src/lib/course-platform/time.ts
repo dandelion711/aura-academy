@@ -69,6 +69,30 @@ export function replacePeriod<T extends Period & { id: string; retired?: boolean
 
 const formatters = new Map<string, Intl.DateTimeFormat>();
 const instants = new Map<string, string>();
+const recurringInstants = new Map<string, string>();
+
+function offsetAt(ms: number, zone: string) {
+  return Date.parse(`${localTime(new Date(ms).toISOString(), zone)}:00Z`) - ms;
+}
+
+function localMatches(local: string, zone: string) {
+  requireValue(
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(local) && validDate(local.slice(0, 10)),
+    "Choose a valid local date and time",
+  );
+  const wall = Date.parse(`${local}:00Z`);
+  requireValue(Number.isFinite(wall), "Choose a valid time");
+  const offsets = new Set<number>();
+  for (let hours = -36; hours <= 36; hours += 6) {
+    const probe = wall + hours * 3600000;
+    offsets.add(offsetAt(probe, zone));
+  }
+  const matches = [...offsets]
+    .map((offset) => new Date(wall - offset).toISOString())
+    .filter((value) => localTime(value, zone) === local)
+    .sort();
+  return { wall, offsets, matches };
+}
 
 export function localTime(instant: string, zone: string) {
   let formatter = formatters.get(zone);
@@ -108,19 +132,32 @@ export function instantFor(local: string, zone: string, offsetMinutes?: number) 
   const key = `${zone}/${local}`;
   const cached = instants.get(key);
   if (cached) return cached;
-  const offsets = new Set<number>();
-  for (let hours = -36; hours <= 36; hours += 6) {
-    const probe = wall + hours * 3600000;
-    offsets.add(Date.parse(`${localTime(new Date(probe).toISOString(), zone)}:00Z`) - probe);
-  }
-  const matches = [...offsets]
-    .map((offset) => new Date(wall - offset).toISOString())
-    .filter((value) => localTime(value, zone) === local);
+  const { matches } = localMatches(local, zone);
   requireValue(matches.length > 0, "This local time does not exist. Choose another time");
   requireValue(matches.length === 1, "This local time occurs twice. Choose an explicit UTC offset");
   if (instants.size > 20000) instants.clear();
   instants.set(key, matches[0]);
   return matches[0];
+}
+
+/** Resolve recurring local times across DST transitions without failing generation. */
+export function instantForRecurring(local: string, zone: string) {
+  const key = `${zone}/${local}`;
+  const cached = recurringInstants.get(key);
+  if (cached) return cached;
+  const { wall, offsets, matches } = localMatches(local, zone);
+  let resolved: string;
+  if (matches.length >= 1) {
+    // On fall-back repeats, deterministically pick the first (pre-transition) occurrence.
+    resolved = matches[0];
+  } else {
+    // On spring-forward gaps, shift forward by the gap duration using the pre-transition offset.
+    const before = wall - Math.max(...offsets) - 6 * 3600000;
+    resolved = new Date(wall - offsetAt(before, zone)).toISOString();
+  }
+  if (recurringInstants.size > 20000) recurringInstants.clear();
+  recurringInstants.set(key, resolved);
+  return resolved;
 }
 
 function convertPlanTimezone(source: Plan, timezone: string, keepWallTime = false) {
@@ -143,7 +180,10 @@ function convertPlanTimezone(source: Plan, timezone: string, keepWallTime = fals
     )
       break;
   }
-  const wall = localTime(instantFor(`${reference}T${source.time}`, source.timezone), timezone);
+  const wall = localTime(
+    instantForRecurring(`${reference}T${source.time}`, source.timezone),
+    timezone,
+  );
   const shift = distance(wall.slice(0, 10), reference);
   requireValue(
     source.every === 1 ||
@@ -170,7 +210,7 @@ export function retimeCohort(
   c: Course,
   timezone: string,
   now: string,
-  change?: { from: string; preserveInstant: boolean; id: string },
+  change?: { from: string; preserveInstant: boolean; followNewTimezone?: boolean; id: string },
 ) {
   const originals = s.plans.filter((p) => p.courseId === c.id);
   const converted = originals.flatMap((p) => {
@@ -198,22 +238,33 @@ export function retimeCohort(
     const futureWallChange = Boolean(
       change && !change.preserveInstant && lesson.date >= change.from && lesson.startsAt > now,
     );
+    const futureFollowNewZone = Boolean(
+      change &&
+      change.preserveInstant &&
+      change.followNewTimezone &&
+      !lesson.exception &&
+      lesson.status !== "delivered" &&
+      originalDay >= change.from &&
+      lesson.startsAt > now,
+    );
     if (futureWallChange && lesson.exception) {
       const wall = localTime(lesson.startsAt, lesson.timezone);
-      lesson.startsAt = instantFor(wall, timezone);
+      lesson.startsAt = instantForRecurring(wall, timezone);
     }
     lesson.timezone = timezone;
     lesson.date = localTime(lesson.startsAt, timezone).slice(0, 10);
     if (entry) {
       lesson.anchorDate = addDays(originalDay, entry.shift);
+      const outOfBounds = lesson.date < c.start || (c.end !== null && lesson.date > c.end);
       // Different DST calendars cannot preserve every booked instant with one
-      // weekly clock rule. Keep those occurrences explicitly in the cohort zone.
+      // weekly clock rule. Freeze differing occurrences unless re-anchoring
+      // future regular lessons to follow the new timezone's DST schedule.
       if (
         !futureWallChange &&
-        (lesson.date !== lesson.anchorDate ||
-          localTime(lesson.startsAt, timezone).slice(11) !== entry.plan.time ||
-          lesson.date < c.start ||
-          (c.end !== null && lesson.date > c.end))
+        (outOfBounds ||
+          (!futureFollowNewZone &&
+            (lesson.date !== lesson.anchorDate ||
+              localTime(lesson.startsAt, timezone).slice(11) !== entry.plan.time)))
       ) {
         lesson.exception = true;
       }
