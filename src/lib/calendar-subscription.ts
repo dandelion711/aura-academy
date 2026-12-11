@@ -25,6 +25,8 @@ export async function manageCalendarSubscription(action: "status" | "enable" | "
       !url.pathname.endsWith(".ics")
     )
       throw new Error("calendar_unavailable");
+    const token = url.pathname.slice("/functions/v1/calendar-feed/".length);
+    return `${window.location.origin}/calendar/${token}`;
   }
-  return data.url as string | null;
+  return null;
 }

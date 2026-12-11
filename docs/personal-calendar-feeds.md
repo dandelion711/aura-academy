@@ -48,7 +48,7 @@ The free plan includes 500,000 Edge Function invocations, 5 GB egress, and a 500
 1. Apply the checked-in `student_calendar_feeds` migration through the usual database migration workflow.
 2. Generate a dedicated random secret with at least 32 bytes of entropy, for example `openssl rand -hex 32`. Store it as the **server-side Edge Function secret** `CALENDAR_FEED_SIGNING_KEY`. Never put it in a `VITE_` variable, the frontend environment, or Git.
 3. Deploy `calendar-feed`. Its `verify_jwt = false` setting is intentional: management POSTs verify the signed-in user through Auth; calendar GETs verify their own feed signature and check current database access. Existing Supabase backend credentials are used only inside the function.
-4. Deploy the frontend normally. The feed uses the stable configured Supabase project URL, so frontend host changes and deploys do not change subscriptions.
+4. Deploy the frontend normally. Subscription links are served on the app's own domain via `/calendar/<token>.ics` (proxying to the `calendar-feed` Edge Function), while existing `/functions/v1/calendar-feed/...` links continue to work.
 
 The function fails closed with HTTP 503 when its signing secret is missing or too short. Keep the signing secret stable across deployments. Changing it invalidates every existing subscription URL; students will need to copy their current link and subscribe again. It does not require changing their Aura password or signing in to Apple through Aura.
 

@@ -19,6 +19,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as PortalRouteImport } from './routes/portal'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as ApiPwaHandoffRouteImport } from './routes/api.pwa-handoff'
+import { Route as CalendarTokenRouteImport } from './routes/calendar.$token'
 import { Route as SignInBrowserRouteImport } from './routes/sign-in_.browser'
 import { Route as VerifyTokenRouteImport } from './routes/verify.$token'
 
@@ -72,6 +73,11 @@ const ApiPwaHandoffRoute = ApiPwaHandoffRouteImport.update({
   path: '/api/pwa-handoff',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CalendarTokenRoute = CalendarTokenRouteImport.update({
+  id: '/calendar/$token',
+  path: '/calendar/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SignInBrowserRoute = SignInBrowserRouteImport.update({
   id: '/sign-in_/browser',
   path: '/sign-in/browser',
@@ -94,6 +100,7 @@ export interface FileRoutesByFullPath {
   '/portal': typeof PortalRoute
   '/sign-in': typeof SignInRoute
   '/api/pwa-handoff': typeof ApiPwaHandoffRoute
+  '/calendar/$token': typeof CalendarTokenRoute
   '/sign-in/browser': typeof SignInBrowserRoute
   '/verify/$token': typeof VerifyTokenRoute
 }
@@ -108,6 +115,7 @@ export interface FileRoutesByTo {
   '/portal': typeof PortalRoute
   '/sign-in': typeof SignInRoute
   '/api/pwa-handoff': typeof ApiPwaHandoffRoute
+  '/calendar/$token': typeof CalendarTokenRoute
   '/sign-in/browser': typeof SignInBrowserRoute
   '/verify/$token': typeof VerifyTokenRoute
 }
@@ -123,6 +131,7 @@ export interface FileRoutesById {
   '/portal': typeof PortalRoute
   '/sign-in': typeof SignInRoute
   '/api/pwa-handoff': typeof ApiPwaHandoffRoute
+  '/calendar/$token': typeof CalendarTokenRoute
   '/sign-in_/browser': typeof SignInBrowserRoute
   '/verify/$token': typeof VerifyTokenRoute
 }
@@ -139,6 +148,7 @@ export interface FileRouteTypes {
     | '/portal'
     | '/sign-in'
     | '/api/pwa-handoff'
+    | '/calendar/$token'
     | '/sign-in/browser'
     | '/verify/$token'
   fileRoutesByTo: FileRoutesByTo
@@ -153,6 +163,7 @@ export interface FileRouteTypes {
     | '/portal'
     | '/sign-in'
     | '/api/pwa-handoff'
+    | '/calendar/$token'
     | '/sign-in/browser'
     | '/verify/$token'
   id:
@@ -167,6 +178,7 @@ export interface FileRouteTypes {
     | '/portal'
     | '/sign-in'
     | '/api/pwa-handoff'
+    | '/calendar/$token'
     | '/sign-in_/browser'
     | '/verify/$token'
   fileRoutesById: FileRoutesById
@@ -182,6 +194,7 @@ export interface RootRouteChildren {
   PortalRoute: typeof PortalRoute
   SignInRoute: typeof SignInRoute
   ApiPwaHandoffRoute: typeof ApiPwaHandoffRoute
+  CalendarTokenRoute: typeof CalendarTokenRoute
   SignInBrowserRoute: typeof SignInBrowserRoute
   VerifyTokenRoute: typeof VerifyTokenRoute
 }
@@ -258,6 +271,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPwaHandoffRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/calendar/$token': {
+      id: '/calendar/$token'
+      path: '/calendar/$token'
+      fullPath: '/calendar/$token'
+      preLoaderRoute: typeof CalendarTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sign-in_/browser': {
       id: '/sign-in_/browser'
       path: '/sign-in/browser'
@@ -286,6 +306,7 @@ const rootRouteChildren: RootRouteChildren = {
   PortalRoute: PortalRoute,
   SignInRoute: SignInRoute,
   ApiPwaHandoffRoute: ApiPwaHandoffRoute,
+  CalendarTokenRoute: CalendarTokenRoute,
   SignInBrowserRoute: SignInBrowserRoute,
   VerifyTokenRoute: VerifyTokenRoute,
 }

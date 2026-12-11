@@ -60,7 +60,9 @@ const makeSession = (profile) => {
     },
   };
 };
-const subscriptionUrl = `${backend}/functions/v1/calendar-feed/v1.a2000000-0000-4000-8000-000000000001.${"a".repeat(64)}.ics`;
+const token = `v1.a2000000-0000-4000-8000-000000000001.${"a".repeat(64)}.ics`;
+const subscriptionUrl = `${backend}/functions/v1/calendar-feed/${token}`;
+const appSubscriptionUrl = `${origin}/calendar/${token}`;
 mkdirSync("/tmp/aura-calendar-preview", { recursive: true });
 try {
   for (const [role, width] of [
@@ -137,7 +139,7 @@ try {
     await addToCalendar.waitFor();
     assert.equal(
       await addToCalendar.getAttribute("href"),
-      subscriptionUrl.replace(/^https:/, "webcal:"),
+      appSubscriptionUrl.replace(/^https?:/, "webcal:"),
     );
     assert.equal(await dialog.locator("[download]").count(), 0);
     assert.equal(
@@ -147,8 +149,8 @@ try {
     );
     await dialog.getByRole("button", { name: "Copy subscription link", exact: true }).click();
     await dialog.getByRole("button", { name: "Subscription link copied", exact: true }).waitFor();
-    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), subscriptionUrl);
-    assert.equal(await dialog.getByLabel("Subscription link").inputValue(), subscriptionUrl);
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), appSubscriptionUrl);
+    assert.equal(await dialog.getByLabel("Subscription link").inputValue(), appSubscriptionUrl);
     assert.ok(
       await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth + 1),
       "Dialog fits the viewport",
