@@ -170,11 +170,13 @@ export function AttendanceManager({
   records,
   onSave,
   renderLessonActions,
+  calendarAction,
   embedded = false,
 }: {
   records: LessonAttendanceRecord[];
   onSave: (lessonId: string, studentId: string, status: AttendanceStatus) => Promise<void>;
   renderLessonActions?: (record: LessonAttendanceRecord, disabled: boolean) => ReactNode;
+  calendarAction?: ReactNode;
   embedded?: boolean;
 }) {
   const { tr, intlLocale } = usePortalI18n();
@@ -201,11 +203,14 @@ export function AttendanceManager({
       {lessonGroups.length ? (
         <div className="grid gap-5 xl:grid-cols-[.9fr_1.1fr]">
           <Panel className="h-fit">
-            <div className="mb-5">
-              <p className="text-sm font-semibold">{tr("Register calendar")}</p>
-              <p className="mt-1 text-xs text-slate-400">
-                {tr("Blue dates are scheduled lessons. Amber dates still need marking.")}
-              </p>
+            <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold">{tr("Register calendar")}</p>
+                <p className="mt-1 text-xs text-slate-400">
+                  {tr("Blue dates are scheduled lessons. Amber dates still need marking.")}
+                </p>
+              </div>
+              {calendarAction}
             </div>
             <AttendanceCalendar
               mode="teacher"
@@ -288,10 +293,15 @@ export function AttendanceManager({
         </div>
       ) : (
         <Panel>
-          <p className="text-sm font-semibold">{tr("No scheduled lessons yet")}</p>
-          <p className="mt-2 text-sm text-slate-500">
-            {tr("Registers appear here once lessons are scheduled.")}
-          </p>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold">{tr("No scheduled lessons yet")}</p>
+              <p className="mt-2 text-sm text-slate-500">
+                {tr("Registers appear here once lessons are scheduled.")}
+              </p>
+            </div>
+            {calendarAction}
+          </div>
         </Panel>
       )}
     </>

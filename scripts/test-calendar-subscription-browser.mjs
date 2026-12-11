@@ -15,34 +15,63 @@ const browser = await chromium.launch({
     process.env.AURA_CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
   headless: true,
 });
-const profile = {
-  id: "a1000000-0000-4000-8000-000000000002",
-  role: "student",
-  full_name: "Calendar Student",
-  email: "calendar@example.invalid",
-  status: "active",
+const profiles = {
+  student: {
+    id: "a1000000-0000-4000-8000-000000000002",
+    role: "student",
+    full_name: "Calendar Student",
+    email: "calendar@example.invalid",
+    status: "active",
+  },
+  teacher: {
+    id: "a1000000-0000-4000-8000-000000000004",
+    role: "teacher",
+    full_name: "Calendar Teacher",
+    email: "calendar-teacher@example.invalid",
+    status: "active",
+  },
+  admin: {
+    id: "a1000000-0000-4000-8000-000000000001",
+    role: "admin",
+    full_name: "Calendar Admin",
+    email: "calendar-admin@example.invalid",
+    status: "active",
+  },
 };
-const user = {
-  id: profile.id,
-  email: profile.email,
-  aud: "authenticated",
-  role: "authenticated",
-  app_metadata: { role: "student" },
-  user_metadata: {},
-  created_at: new Date().toISOString(),
-};
-const session = {
-  access_token: `e30.${Buffer.from(JSON.stringify({ sub: profile.id, role: "authenticated", exp: Math.floor(Date.now() / 1000) + 3600 })).toString("base64url")}.test`,
-  refresh_token: "fixture",
-  expires_at: Math.floor(Date.now() / 1000) + 3600,
-  expires_in: 3600,
-  token_type: "bearer",
-  user,
+const makeSession = (profile) => {
+  const user = {
+    id: profile.id,
+    email: profile.email,
+    aud: "authenticated",
+    role: "authenticated",
+    app_metadata: { role: profile.role },
+    user_metadata: {},
+    created_at: new Date().toISOString(),
+  };
+  return {
+    user,
+    session: {
+      access_token: `e30.${Buffer.from(JSON.stringify({ sub: profile.id, role: "authenticated", exp: Math.floor(Date.now() / 1000) + 3600 })).toString("base64url")}.test`,
+      refresh_token: "fixture",
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+      expires_in: 3600,
+      token_type: "bearer",
+      user,
+    },
+  };
 };
 const subscriptionUrl = `${backend}/functions/v1/calendar-feed/v1.a2000000-0000-4000-8000-000000000001.${"a".repeat(64)}.ics`;
 mkdirSync("/tmp/aura-calendar-preview", { recursive: true });
 try {
-  for (const width of [1440, 390, 320]) {
+  for (const [role, width] of [
+    ["student", 1440],
+    ["student", 390],
+    ["student", 320],
+    ["teacher", 1440],
+    ["teacher", 390],
+  ]) {
+    const profile = profiles[role];
+    const { user, session } = makeSession(profile);
     const context = await browser.newContext({
       viewport: { width, height: 900 },
       reducedMotion: "reduce",
@@ -121,7 +150,7 @@ try {
       await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth + 1),
       "Dialog fits the viewport",
     );
-    await page.screenshot({ path: `/tmp/aura-calendar-preview/subscription-${width}.png` });
+    await page.screenshot({ path: `/tmp/aura-calendar-preview/subscription-${role}-${width}.png` });
     await dialog.getByRole("button", { name: "Close", exact: true }).click();
     await subscribe.click();
     await apple.waitFor();
@@ -162,7 +191,51 @@ try {
       .getByRole("button", { name: "Enable calendar subscription", exact: true })
       .waitFor();
     assert.deepEqual(errors, []);
-    console.log(`Live calendar subscription flow passed at ${width}px`);
+    console.log(`Live calendar subscription flow (${role}) passed at ${width}px`);
+    await context.close();
+  }
+  {
+    const profile = profiles.admin;
+    const { user, session } = makeSession(profile);
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      reducedMotion: "reduce",
+    });
+    await context.routeWebSocket(`${backend.replace(/^http/, "ws")}/**`, (socket) =>
+      socket.close(),
+    );
+    await context.route(`${backend}/**`, async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      const send = (body, status = 200) =>
+        route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+      if (request.method() === "OPTIONS") return send({});
+      if (url.pathname === "/auth/v1/user") return send(user);
+      if (url.pathname === "/auth/v1/token") return send(session);
+      if (url.pathname === "/rest/v1/profiles") return send(profile);
+      if (url.pathname === "/functions/v1/course-platform")
+        return send({
+          state: emptyState(),
+          balances: [],
+          identities: {},
+          now: new Date().toISOString(),
+          people: [],
+        });
+      return send([]);
+    });
+    await context.addInitScript(
+      ({ key, session }) => localStorage.setItem(key, JSON.stringify(session)),
+      { key: `sb-${new URL(backend).hostname.split(".")[0]}-auth-token`, session },
+    );
+    const page = await context.newPage();
+    await page.goto(`${origin}/portal?view=attendance`);
+    await page.getByRole("heading", { name: "Attendance", exact: true }).waitFor({ timeout: 20000 });
+    assert.equal(
+      await page.getByRole("button", { name: "Subscribe to calendar", exact: true }).count(),
+      0,
+      "Admins do not see personal calendar subscription controls",
+    );
+    console.log("Admin attendance omits calendar subscription controls");
     await context.close();
   }
 } finally {

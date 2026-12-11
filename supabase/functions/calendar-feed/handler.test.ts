@@ -216,6 +216,16 @@ test("backend or serialization failures never masquerade as an empty calendar", 
     ).status,
     403,
   );
+  assert.equal(
+    (
+      await fixture({
+        manage: async () => {
+          throw new Error("calendar_access_denied");
+        },
+      }).post("enable")
+    ).status,
+    403,
+  );
 });
 
 test("iCalendar text is escaped, folded by UTF-8 octets, and uses absolute UTC instants", () => {

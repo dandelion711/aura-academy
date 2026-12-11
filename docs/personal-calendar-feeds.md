@@ -1,6 +1,6 @@
 # Live lesson calendar subscriptions
 
-Students can open **Attendance → Subscribe to calendar** and enable a personal feed. The dialog offers **Subscribe in Apple Calendar** (`webcal:`) and a copyable subscription URL for Google Calendar, Outlook, and other compatible apps. It has no download, one-off event creation, or file-import action. Calendar subscriptions are read-only; the calendar app controls refresh timing.
+Students and teachers can open **Attendance → Subscribe to calendar** and enable a personal feed. The dialog offers **Subscribe in Apple Calendar** (`webcal:`) and a copyable subscription URL for Google Calendar, Outlook, and other compatible apps. It has no download, one-off event creation, or file-import action. Calendar subscriptions are read-only; the calendar app controls refresh timing.
 
 ## Production activation — 27 October 2026
 
@@ -56,7 +56,7 @@ The function fails closed with HTTP 503 when its signing secret is missing or to
 
 The private feed table contains a random feed ID and its owning student, with one active feed per student. The URL combines that ID with an HMAC-SHA256 signature using a dedicated domain prefix. The raw bearer URL and signing secret are not stored in the database. Authenticated status requests reconstruct the same URL so reopening the dialog does not invalidate subscriptions.
 
-Only active student accounts can manage feeds. The handler derives the student from verified Auth, ignoring any caller-supplied student identity. Audit accounts can read status but cannot enable or revoke feeds; the database repeats this restriction. Both database RPCs are restricted to the service role. Anonymous and normally authenticated callers cannot bypass signatures by invoking the RPC directly.
+Only active student and teacher accounts can manage feeds. The handler derives the owner from verified Auth, ignoring any caller-supplied identity. Audit accounts can read status but cannot enable or revoke feeds; the database repeats this restriction. Both database RPCs are restricted to the service role. Anonymous and normally authenticated callers cannot bypass signatures by invoking the RPC directly.
 
 Every calendar request checks the live feed record, profile role/status, and Auth ban status before returning data or honoring an ETag. Disabling a feed deletes its identifier, immediately preventing future authorized fetches. Re-enabling creates a new identifier and URL. A student who signs out of Aura can still receive calendar updates. Copies already stored by calendar providers cannot be remotely erased by revocation.
 
@@ -64,7 +64,7 @@ Feed URLs are bearer credentials. Do not send them to analytics or log complete 
 
 ## Schedule behavior
 
-The feed reads course-generated lessons from the same authoritative session records and portal projection used by the student attendance view. Its participation predicate matches `participates()` / `portalLessons()`: enrollment start/end dates and pauses, plus retained attendance history. The database integration test compares results with the actual frontend predicate and engine-generated state. Legacy-only cohorts are not added because the current student portal replaces them with course-engine sessions.
+The feed reads course-generated lessons from the same authoritative session records and portal projection used by the attendance views. For students, its participation predicate matches `participates()` / `portalLessons()`: enrollment start/end dates and pauses, plus retained attendance history. For teachers, it exports non-cancelled lessons in non-draft cohorts where the teacher is assigned (`session.teachers`), matching `filterCourseState()`. The database integration test compares results with the actual frontend predicates and engine-generated state. Legacy-only cohorts are not added because the current portal replaces them with course-engine sessions.
 
 Exported information is limited to lesson title, class name, start/end time, persistent event identity, and event revision. Attendance marks, staff notes, finances, student identifiers, and meeting credentials are excluded.
 

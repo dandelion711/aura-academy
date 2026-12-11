@@ -90,6 +90,7 @@ import { portalRequestError } from "@/lib/request-error";
 import { AnnouncementsWorkspace } from "./AnnouncementsWorkspace";
 import { AttendanceLessonCancellation } from "./AttendanceLessonCancellation";
 import { BackgroundRefreshNotice } from "./BackgroundRefreshNotice";
+import { CalendarSubscription } from "./CalendarSubscription";
 import { CohortSetup } from "./CohortSetup";
 import { CohortsView, CohortWorkspace } from "./CohortWorkspace";
 import { useCourseActionReview } from "./CourseActionReview";
@@ -1202,6 +1203,9 @@ export function StaffPortal() {
       records={visibleAttendanceRecords}
       onSave={saveLessonAttendance}
       renderLessonActions={renderAttendanceLessonActions}
+      calendarAction={
+        role === "teacher" ? <CalendarSubscription key={user?.id ?? "preview"} /> : undefined
+      }
     />
   ) : active === "assignments" ? (
     <StaffHomework

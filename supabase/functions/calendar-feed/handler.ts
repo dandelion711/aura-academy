@@ -126,7 +126,10 @@ export function createCalendarFeedHandler(services: CalendarFeedServices) {
       );
       return respond({ url: `${base.href.replace(/\/$/, "")}/v1.${id}.${signature}.ics` });
     } catch (error) {
-      if (error instanceof Error && ["student_required", "audit_read_only"].includes(error.message))
+      if (
+        error instanceof Error &&
+        ["student_required", "calendar_access_denied", "audit_read_only"].includes(error.message)
+      )
         return respond({ error: error.message }, 403);
       // Never return a successful empty calendar on an upstream failure.
       return respond({ error: "temporarily_unavailable" }, 503);

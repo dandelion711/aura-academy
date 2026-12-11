@@ -36,6 +36,10 @@ export function CalendarSubscription() {
   const [copied, setCopied] = useState(false);
   const [confirmDisable, setConfirmDisable] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const demoMessage =
+    user?.role === "teacher"
+      ? "Live calendar subscriptions are available when you sign in to your teacher account."
+      : "Live calendar subscriptions are available when you sign in to your student account.";
   const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen);
     if (!nextOpen) setConfirmDisable(false);
@@ -125,11 +129,7 @@ export function CalendarSubscription() {
               )}
             </p>
             {demoMode ? (
-              <p className="aura-overlay-muted text-sm leading-6">
-                {tr(
-                  "Live calendar subscriptions are available when you sign in to your student account.",
-                )}
-              </p>
+              <p className="aura-overlay-muted text-sm leading-6">{tr(demoMessage)}</p>
             ) : (
               <div className="space-y-4">
                 {!ready && busy && (
@@ -313,11 +313,7 @@ export function CalendarSubscription() {
           </DialogDescription>
         </DialogHeader>
         {demoMode ? (
-          <p className="text-sm leading-6 text-slate-600">
-            {tr(
-              "Live calendar subscriptions are available when you sign in to your student account.",
-            )}
-          </p>
+          <p className="text-sm leading-6 text-slate-600">{tr(demoMessage)}</p>
         ) : (
           <div className="space-y-4">
             {!ready && busy && (

@@ -5,6 +5,8 @@ export const calendarSubscriptionEnglish = {
     "Subscribe once to see your lesson schedule in Apple Calendar or another calendar app. Changes appear when your calendar refreshes.",
   "Live calendar subscriptions are available when you sign in to your student account.":
     "Live calendar subscriptions are available when you sign in to your student account.",
+  "Live calendar subscriptions are available when you sign in to your teacher account.":
+    "Live calendar subscriptions are available when you sign in to your teacher account.",
   "This is a live, read-only subscription. Manage lesson changes in Aura. Your calendar controls how soon updates appear.":
     "This is a live, read-only subscription. Manage lesson changes in Aura. Your calendar controls how soon updates appear.",
   "Loading calendar subscription…": "Loading calendar subscription…",
@@ -46,6 +48,8 @@ export const calendarSubscriptionRussian: Record<keyof typeof calendarSubscripti
       "Подпишитесь на расписание в Apple Календаре или другом приложении. Изменения появятся, когда календарь обновится.",
     "Live calendar subscriptions are available when you sign in to your student account.":
       "Чтобы подписаться на расписание, войдите в свой аккаунт студента.",
+    "Live calendar subscriptions are available when you sign in to your teacher account.":
+      "Чтобы подписаться на расписание, войдите в свой аккаунт преподавателя.",
     "This is a live, read-only subscription. Manage lesson changes in Aura. Your calendar controls how soon updates appear.":
       "Расписание обновляется по подписке и доступно только для просмотра. Изменять занятия нужно в Aura. Частота обновлений зависит от вашего календаря.",
     "Loading calendar subscription…": "Загружаем подписку на календарь…",

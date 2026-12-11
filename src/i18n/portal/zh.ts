@@ -227,6 +227,8 @@ const messages = {
     "将课表订阅到Apple日历或其他日历应用。课表变动会在日历刷新后显示。",
   "Live calendar subscriptions are available when you sign in to your student account.":
     "请先登录学员账号，再订阅课表。",
+  "Live calendar subscriptions are available when you sign in to your teacher account.":
+    "请先登录教师账号，再订阅课表。",
   "This is a live, read-only subscription. Manage lesson changes in Aura. Your calendar controls how soon updates appear.":
     "订阅课表仅供查看，并会随日历刷新而更新。调整课程请在Aura中操作。刷新频率由日历应用决定。",
   "Loading calendar subscription…": "正在加载日历订阅…",
