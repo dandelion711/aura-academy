@@ -218,10 +218,7 @@ test("exam and certificate notifications localize across EN, RU, and ZH", () => 
   assert.equal(notificationTitle(cert, "en-GB"), "Certificate issued");
   assert.equal(notificationTitle(cert, "ru-RU"), "Выдан сертификат");
   assert.equal(notificationTitle(cert, "zh-CN"), "证书已颁发");
-  assert.equal(
-    notificationBody(cert, "zh-CN"),
-    "Chinese A2 · 您的课程证书已可查看。",
-  );
+  assert.equal(notificationBody(cert, "zh-CN"), "Chinese A2 · 您的课程证书已可查看。");
 });
 
 test("schedule, attendance, and earnings notifications localize with timezone, counts, and currency", () => {
@@ -236,7 +233,10 @@ test("schedule, attendance, and earnings notifications localize with timezone, c
     },
   };
   assert.equal(notificationTitle(cancelled, "en-GB"), "Lesson cancelled");
-  assert.match(notificationBody(cancelled, "en-GB", "Asia/Tokyo"), /HSK 2 · Lesson on 6 Oct 2026.*18:00/);
+  assert.match(
+    notificationBody(cancelled, "en-GB", "Asia/Tokyo"),
+    /HSK 2 · Lesson on 6 Oct 2026.*18:00/,
+  );
 
   const rescheduled = {
     kind: "schedule",
@@ -250,7 +250,10 @@ test("schedule, attendance, and earnings notifications localize with timezone, c
     },
   };
   assert.equal(notificationTitle(rescheduled, "ru-RU"), "Занятие перенесено");
-  assert.match(notificationBody(rescheduled, "en-GB", "UTC"), /Moved from 6 Oct 2026.*09:00.*to 7 Oct 2026.*10:30/);
+  assert.match(
+    notificationBody(rescheduled, "en-GB", "UTC"),
+    /Moved from 6 Oct 2026.*09:00.*to 7 Oct 2026.*10:30/,
+  );
 
   const assigned = {
     kind: "schedule",
@@ -259,7 +262,10 @@ test("schedule, attendance, and earnings notifications localize with timezone, c
     target: { course_name: "HSK 5", schedule_action: "assigned" },
   };
   assert.equal(notificationTitle(assigned, "zh-CN"), "已分配班级");
-  assert.equal(notificationBody(assigned, "ru-RU"), "Вы назначены преподавателем в группу «HSK 5».");
+  assert.equal(
+    notificationBody(assigned, "ru-RU"),
+    "Вы назначены преподавателем в группу «HSK 5».",
+  );
 
   const attendance = {
     kind: "attendance",
@@ -268,7 +274,10 @@ test("schedule, attendance, and earnings notifications localize with timezone, c
     target: { unmarked_count: 2, digest_date: "2026-04-10" },
   };
   assert.equal(notificationTitle(attendance, "en-GB"), "Unmarked attendance");
-  assert.match(notificationBody(attendance, "en-GB"), /2 lessons still need attendance marks \(10 Apr 2026\)\./);
+  assert.match(
+    notificationBody(attendance, "en-GB"),
+    /2 lessons still need attendance marks \(10 Apr 2026\)\./,
+  );
   assert.match(notificationBody(attendance, "ru-RU"), /2 занятия/);
   assert.match(notificationBody(attendance, "zh-CN"), /2节课/);
 

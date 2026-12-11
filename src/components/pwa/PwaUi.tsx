@@ -43,11 +43,14 @@ function hasActiveDialogOrUnsavedForm() {
   const forms = document.querySelectorAll("form");
   for (const form of forms) {
     if (form.closest("nav, header")) continue;
-    const fields = form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
-      "input:not([type='hidden']):not([type='submit']):not([type='button']), textarea, select",
-    );
+    const fields = form.querySelectorAll<
+      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+    >("input:not([type='hidden']):not([type='submit']):not([type='button']), textarea, select");
     for (const field of fields) {
-      if (field instanceof HTMLInputElement && (field.type === "checkbox" || field.type === "radio")) {
+      if (
+        field instanceof HTMLInputElement &&
+        (field.type === "checkbox" || field.type === "radio")
+      ) {
         if (field.checked !== field.defaultChecked) return true;
       } else if (field instanceof HTMLSelectElement) {
         if (Array.from(field.options).some((opt) => opt.selected !== opt.defaultSelected)) {
@@ -139,7 +142,8 @@ export function PwaUi() {
       if (!hasActiveDialogOrUnsavedForm()) {
         const url = new URL(safePath, window.location.origin);
         const target: PortalLocation = Object.fromEntries(url.searchParams.entries());
-        const idToMark = notificationId ?? (typeof target.notice === "string" ? target.notice : null);
+        const idToMark =
+          notificationId ?? (typeof target.notice === "string" ? target.notice : null);
         if (idToMark && userId && !demoMode) {
           void markNotificationsRead(idToMark).catch(() => {});
         }
@@ -291,7 +295,8 @@ export function PwaUi() {
                 const url = new URL(pwa.notificationLink ?? "/portal", window.location.origin);
                 const target: PortalLocation = Object.fromEntries(url.searchParams.entries());
                 const idToMark =
-                  pendingNotificationId ?? (typeof target.notice === "string" ? target.notice : null);
+                  pendingNotificationId ??
+                  (typeof target.notice === "string" ? target.notice : null);
                 if (idToMark && userId && !demoMode) {
                   void markNotificationsRead(idToMark).catch(() => {});
                 }

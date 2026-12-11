@@ -49,9 +49,7 @@ function languageForLocale(locale: string): Locale {
 }
 
 function isIsoInstant(value?: string): value is string {
-  return Boolean(
-    value && /(Z|[+-]\d{2}:\d{2})$/.test(value) && Number.isFinite(Date.parse(value)),
-  );
+  return Boolean(value && /(Z|[+-]\d{2}:\d{2})$/.test(value) && Number.isFinite(Date.parse(value)));
 }
 
 function isCalendarDate(value?: string): value is string {
@@ -63,8 +61,8 @@ function isCalendarDate(value?: string): value is string {
 function isYearMonth(value?: string): value is string {
   return Boolean(
     value &&
-      /^\d{4}-(0[1-9]|1[0-2])$/.test(value) &&
-      Number.isFinite(Date.parse(`${value}-15T12:00:00Z`)),
+    /^\d{4}-(0[1-9]|1[0-2])$/.test(value) &&
+    Number.isFinite(Date.parse(`${value}-15T12:00:00Z`)),
   );
 }
 
@@ -149,7 +147,9 @@ export function notificationTitle(item: NotificationTitleInput, locale: string):
     }
 
     case "payment": {
-      const state = target.payment_state ?? (isCalendarDate(target.paid_through) ? "coverage_ending" : undefined);
+      const state =
+        target.payment_state ??
+        (isCalendarDate(target.paid_through) ? "coverage_ending" : undefined);
       if (state === "coverage_ending")
         return translatePortal(language, "Tuition coverage ending soon");
       if (state === "due_soon") return translatePortal(language, "Tuition payment due soon");
@@ -165,8 +165,7 @@ export function notificationTitle(item: NotificationTitleInput, locale: string):
     case "exam": {
       if (target.exam === "midterm")
         return translatePortal(language, "Midterm exam result published");
-      if (target.exam === "final")
-        return translatePortal(language, "Final exam result published");
+      if (target.exam === "final") return translatePortal(language, "Final exam result published");
       if (target.course_name) return translatePortal(language, "Exam result published");
       return item.title;
     }
@@ -258,7 +257,9 @@ export function notificationBody(
     }
 
     case "payment": {
-      const state = target.payment_state ?? (isCalendarDate(target.paid_through) ? "coverage_ending" : undefined);
+      const state =
+        target.payment_state ??
+        (isCalendarDate(target.paid_through) ? "coverage_ending" : undefined);
       const course = target.course_name;
       if (state === "coverage_ending" && isCalendarDate(target.paid_through)) {
         const date = formatCalendarDate(target.paid_through, locale);

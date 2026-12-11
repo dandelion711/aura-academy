@@ -359,42 +359,44 @@ export function PwaSettingsDialog({
                 >
                   {pushStatusText}
                 </p>
-                {pwa.pushEnabled && (user?.role === "teacher" || user?.role === "admin") && !demoMode && (
-                  <div className="space-y-2">
-                    <GlassButton
-                      type="button"
-                      size="md"
-                      loading={busy}
-                      disabled={busy || testQueued || !pwa.online}
-                      onClick={async () => {
-                        if (!pwa.registration) return;
-                        setBusy(true);
-                        setError("");
-                        try {
-                          await schedulePushTest(pwa.registration);
-                          setTestQueued(true);
-                        } catch (caught) {
-                          setError(
-                            caught instanceof Error
-                              ? caught.message
-                              : "The test could not be scheduled. Wait a minute and try again.",
-                          );
-                        } finally {
-                          setBusy(false);
-                        }
-                      }}
-                    >
-                      {tr(testQueued ? "Test notification scheduled" : "Test push in 20 seconds")}
-                    </GlassButton>
-                    {testQueued && (
-                      <p role="status" className="aura-overlay-muted text-sm leading-5">
-                        {tr(
-                          "A test notification will be sent in 20 seconds. Minimize Aura to check background delivery.",
-                        )}
-                      </p>
-                    )}
-                  </div>
-                )}
+                {pwa.pushEnabled &&
+                  (user?.role === "teacher" || user?.role === "admin") &&
+                  !demoMode && (
+                    <div className="space-y-2">
+                      <GlassButton
+                        type="button"
+                        size="md"
+                        loading={busy}
+                        disabled={busy || testQueued || !pwa.online}
+                        onClick={async () => {
+                          if (!pwa.registration) return;
+                          setBusy(true);
+                          setError("");
+                          try {
+                            await schedulePushTest(pwa.registration);
+                            setTestQueued(true);
+                          } catch (caught) {
+                            setError(
+                              caught instanceof Error
+                                ? caught.message
+                                : "The test could not be scheduled. Wait a minute and try again.",
+                            );
+                          } finally {
+                            setBusy(false);
+                          }
+                        }}
+                      >
+                        {tr(testQueued ? "Test notification scheduled" : "Test push in 20 seconds")}
+                      </GlassButton>
+                      {testQueued && (
+                        <p role="status" className="aura-overlay-muted text-sm leading-5">
+                          {tr(
+                            "A test notification will be sent in 20 seconds. Minimize Aura to check background delivery.",
+                          )}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 {error && (
                   <p role="alert" className="aura-overlay-error">
                     {tr(error)}
@@ -565,41 +567,43 @@ export function PwaSettingsDialog({
                   )}
                 </Button>
               )}
-              {pwa.pushEnabled && (user?.role === "teacher" || user?.role === "admin") && !demoMode && (
-                <div className="space-y-2">
-                  <Button
-                    variant="outline"
-                    className="min-h-11"
-                    disabled={busy || testQueued || !pwa.online}
-                    onClick={async () => {
-                      if (!pwa.registration) return;
-                      setBusy(true);
-                      setError("");
-                      try {
-                        await schedulePushTest(pwa.registration);
-                        setTestQueued(true);
-                      } catch (caught) {
-                        setError(
-                          caught instanceof Error
-                            ? caught.message
-                            : "The test could not be scheduled. Wait a minute and try again.",
-                        );
-                      } finally {
-                        setBusy(false);
-                      }
-                    }}
-                  >
-                    {tr(testQueued ? "Test notification scheduled" : "Test push in 20 seconds")}
-                  </Button>
-                  {testQueued && (
-                    <p role="status" className="text-sm text-muted-foreground">
-                      {tr(
-                        "A test notification will be sent in 20 seconds. Minimize Aura to check background delivery.",
-                      )}
-                    </p>
-                  )}
-                </div>
-              )}
+              {pwa.pushEnabled &&
+                (user?.role === "teacher" || user?.role === "admin") &&
+                !demoMode && (
+                  <div className="space-y-2">
+                    <Button
+                      variant="outline"
+                      className="min-h-11"
+                      disabled={busy || testQueued || !pwa.online}
+                      onClick={async () => {
+                        if (!pwa.registration) return;
+                        setBusy(true);
+                        setError("");
+                        try {
+                          await schedulePushTest(pwa.registration);
+                          setTestQueued(true);
+                        } catch (caught) {
+                          setError(
+                            caught instanceof Error
+                              ? caught.message
+                              : "The test could not be scheduled. Wait a minute and try again.",
+                          );
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                    >
+                      {tr(testQueued ? "Test notification scheduled" : "Test push in 20 seconds")}
+                    </Button>
+                    {testQueued && (
+                      <p role="status" className="text-sm text-muted-foreground">
+                        {tr(
+                          "A test notification will be sent in 20 seconds. Minimize Aura to check background delivery.",
+                        )}
+                      </p>
+                    )}
+                  </div>
+                )}
               {error && (
                 <p role="alert" className="text-sm text-red-700">
                   {tr(error)}
