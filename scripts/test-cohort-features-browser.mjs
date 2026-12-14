@@ -210,6 +210,8 @@ try {
           assert.equal(saved.performance_score, 94);
           assert.equal(saved.midterm_evaluation_required, false);
         } else await dialog.getByRole("button", { name: "Close", exact: true }).click();
+        if (role === "admin")
+          await page.getByRole("button", { name: "All certificates", exact: true }).click();
         await page.getByRole("button", { name: "Issue certificate", exact: true }).click();
         if (mode === "ungraded")
           await page

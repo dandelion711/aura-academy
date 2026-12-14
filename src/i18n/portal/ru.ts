@@ -636,6 +636,7 @@ const messages = {
     "Войдите, чтобы посмотреть оценки, скачать сертификаты в PDF и скопировать ссылки для работодателей.",
   "Verify the certificate to see who issued it and how to contact them. You can request available exam papers and performance records on the same page.":
     "На странице проверки есть контакты сотрудника, который выдал сертификат. Там же можно запросить доступные экзаменационные работы и сведения об успеваемости.",
+  "Copy link": "Скопировать ссылку",
   "Copy verification link": "Скопировать ссылку",
   "Copy this verification link": "Скопируйте ссылку для проверки",
   Revoked: "Отозван",

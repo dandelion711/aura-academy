@@ -378,7 +378,16 @@ function RecordList({
         ? tr("Organization, requester or serial number")
         : searchLabel;
   const actions =
-    staff && (tab === "progress" || tab === "certificates") ? (
+    admin && tab === "progress" ? (
+      <GlassButton
+        variant="filled"
+        disabled={demoMode}
+        onClick={() => edit({ type: "assessment" })}
+      >
+        <Plus size={16} />
+        {tr("Record assessments")}
+      </GlassButton>
+    ) : staff && (tab === "progress" || tab === "certificates") ? (
       <GlassButton variant="filled" disabled={demoMode} onClick={() => edit({ type: "issue" })}>
         <Plus size={16} />
         {tr("Issue certificate")}
@@ -472,6 +481,7 @@ function RecordList({
           <CourseRecord
             key={row.key}
             row={row}
+            showWeights={admin}
             edit={staff ? (type) => edit({ type, enrollment: row.enrollment }) : undefined}
             evaluate={(component) =>
               evaluate({
@@ -632,9 +642,9 @@ function RecordList({
             />
           )}
         </div>
-        {tab === "progress" && (staff || scoped) && (
+        {tab === "progress" && ((staff && !admin) || scoped) && (
           <div className="cert-actions mt-4">
-            {staff && (
+            {staff && !admin && (
               <>
                 <GlassButton disabled={demoMode} onClick={() => edit({ type: "weights" })}>
                   <Settings2 size={16} />
@@ -703,7 +713,11 @@ function RecordEditor({
     weights: tr("Course grading weights"),
     issue: tr("Issue a certificate"),
     template: tr("Add certificate template"),
-    manage: tr("Manage"),
+    manage: tr(
+      editor.type === "manage" && editor.certificate.revoked_at
+        ? "Permanently erase certificate"
+        : "Revoke certificate",
+    ),
     request: tr("Examination-paper request"),
   }[editor.type];
   const description =

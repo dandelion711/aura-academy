@@ -7,6 +7,7 @@ import {
   BookOpen,
   FilePenLine,
   LockKeyhole,
+  Settings2,
 } from "lucide-react";
 import { GlassButton } from "@/components/ui/portal-glass";
 import { useAuth } from "@/context/AuthProvider";
@@ -84,8 +85,9 @@ export function AwardRecord({
           <CopyVerification token={c.verification_token} />
         )}
         {manage && (
-          <GlassButton disabled={demoMode} onClick={() => manage(c)}>
-            {tr("Manage")}
+          <GlassButton variant="filled" destructive disabled={demoMode} onClick={() => manage(c)}>
+            <Ban size={16} />
+            {tr(c.revoked_at ? "Permanently erase certificate" : "Revoke certificate")}
           </GlassButton>
         )}
       </div>
@@ -96,10 +98,12 @@ export function AwardRecord({
 export function CourseRecord({
   row,
   edit,
+  showWeights,
   evaluate,
 }: {
   row: CertificateRecords["progress"][number];
-  edit?: (type: "issue" | "assessment") => void;
+  edit?: (type: "issue" | "assessment" | "weights") => void;
+  showWeights: boolean;
   evaluate: (component: ExamComponent) => void;
 }) {
   const { tr } = usePortalI18n();
@@ -245,10 +249,18 @@ export function CourseRecord({
             )
           )}
           {edit && gradeable && !!enabled.length && (
-            <GlassButton disabled={demoMode} onClick={() => edit("assessment")}>
-              <FilePenLine size={16} />
-              {tr("Edit scores")}
-            </GlassButton>
+            <>
+              <GlassButton disabled={demoMode} onClick={() => edit("assessment")}>
+                <FilePenLine size={16} />
+                {tr("Edit scores")}
+              </GlassButton>
+              {showWeights && (
+                <GlassButton disabled={demoMode} onClick={() => edit("weights")}>
+                  <Settings2 size={16} />
+                  {tr("Grading weights")}
+                </GlassButton>
+              )}
+            </>
           )}
         </footer>
       )}

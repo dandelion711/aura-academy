@@ -399,7 +399,8 @@ try {
       );
     await page.goto(`${origin}/certificates`);
     await page.getByRole("heading", { name: "Certificates", exact: true }).waitFor();
-    await page.locator(".cert-header .lg-glass").first().waitFor();
+    await page.locator(".cert-header .aura-menu-language .lg-button:not([inert])").waitFor();
+    assert.equal(await page.locator(".cert-header > .cert-material").count(), 0);
     if (role === "teacher" || role === "admin") {
       await page.getByRole("button", { name: /Paper requests/ }).click();
       await checkTabAlignment(page);
@@ -609,7 +610,7 @@ try {
         .getByRole("heading", { name: "English B2 · Academic communication", exact: true })
         .waitFor();
       assert.match(await page.locator("main").innerText(), /92/);
-      if (role === "student")
+      if (role !== "teacher")
         assert.equal(
           await page.getByRole("button", { name: "Issue certificate", exact: true }).count(),
           0,
@@ -697,6 +698,26 @@ try {
           assert.equal(evaluationReads, 0);
         }
         await page.getByRole("button", { name: "Course progress", exact: true }).click();
+      }
+      if (role === "admin") {
+        includeExtraCourse = true;
+        await page.goto(`${origin}/certificates?tab=progress`);
+        await page.getByRole("button", { name: "Record assessments", exact: true }).click();
+        const dialog = page.getByRole("dialog");
+        await dialog.getByRole("combobox", { name: "Student", exact: true }).waitFor();
+        await dialog.getByRole("button", { name: "Close" }).click();
+        const actions = page
+          .locator(".certificate-record")
+          .filter({ hasText: "River Lin" })
+          .locator("footer");
+        await actions.getByRole("button", { name: "Edit scores" }).waitFor();
+        await actions.getByRole("button", { name: "Grading weights" }).click();
+        assert.equal(
+          await dialog.getByRole("combobox", { name: "Course", exact: true }).inputValue(),
+          extraCourse,
+        );
+        await dialog.getByRole("button", { name: "Close" }).click();
+        includeExtraCourse = false;
       }
       if (role === "teacher") {
         await page.getByRole("button", { name: "Grading weights", exact: true }).click();
@@ -833,13 +854,23 @@ try {
         .click();
       await page.getByText("AB-ENG-12345", { exact: true }).waitFor();
       if (role === "admin") {
-        await page.getByRole("button", { name: "Manage", exact: true }).click();
+        await page.getByRole("button", { name: "Issue certificate", exact: true }).waitFor();
+        await page.getByRole("button", { name: "Copy link", exact: true }).waitFor();
+        const revoke = page.getByRole("button", { name: "Revoke certificate", exact: true });
+        await revoke.click();
+        assert.equal(certificates[0].revoked_at ?? null, null);
+        const dialog = page.getByRole("dialog");
         await page.getByLabel("Revocation reason").fill("Issued in error");
-        await page.getByRole("button", { name: "Revoke certificate", exact: true }).click();
+        await dialog.getByRole("button", { name: "Revoke certificate", exact: true }).click();
         await page.getByRole("dialog").waitFor({ state: "hidden" });
         assert.equal(certificates[0].revocation_reason, "Issued in error");
+        await page.getByText("Issued in error", { exact: true }).waitFor();
+        assert.equal(await revoke.count(), 0);
       } else
-        assert.equal(await page.getByRole("button", { name: "Manage", exact: true }).count(), 0);
+        assert.equal(
+          await page.getByRole("button", { name: "Revoke certificate", exact: true }).count(),
+          0,
+        );
     }
     if (role === "student") {
       assessment = {

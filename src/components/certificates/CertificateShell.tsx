@@ -33,27 +33,29 @@ export function CertificateShell({
         {tr("Skip to content")}
       </a>
       <header className="cert-header print:hidden">
-        <GlassSurface aria-hidden="true" className="cert-material" />
-        <Link to="/" className="cert-brand">
-          <AuraLogo alt="Aura Academy" sizes="100px" className="w-24" />
-        </Link>
-        {verify ? (
-          <Link to="/certificates" className="cert-back">
-            <ArrowLeft size={17} />
-            {tr("Certificate portal")}
+        <div className="cert-location">
+          <GlassSurface aria-hidden="true" className="cert-material" />
+          <Link to="/" className="cert-brand">
+            <AuraLogo alt="Aura Academy" sizes="100px" className="w-24" />
           </Link>
-        ) : (
-          user && (
-            <Link
-              to="/portal"
-              search={cohort ? { view: "performance", cohort } : {}}
-              className="cert-back"
-            >
+          {verify ? (
+            <Link to="/certificates" className="cert-back">
               <ArrowLeft size={17} />
-              {tr("Learning center")}
+              {tr("Certificate portal")}
             </Link>
-          )
-        )}
+          ) : (
+            user && (
+              <Link
+                to="/portal"
+                search={cohort ? { view: "performance", cohort } : {}}
+                className="cert-back"
+              >
+                <ArrowLeft size={17} />
+                {tr("Learning center")}
+              </Link>
+            )
+          )}
+        </div>
         <div className="ml-auto flex items-center gap-1.5 sm:gap-3">
           <LanguageSwitcher glass />
           <GlassButton
@@ -106,6 +108,7 @@ export function CertificateMark() {
 export function CopyVerification({ token }: { token: string }) {
   const { tr } = usePortalI18n();
   const [state, setState] = useState<"idle" | "copied" | "manual">("idle");
+  const { user } = useAuth();
   const url = certificateVerificationUrl(token);
   useEffect(() => {
     if (state !== "copied") return;
@@ -137,7 +140,7 @@ export function CopyVerification({ token }: { token: string }) {
       <span className="cert-copy-label" aria-live="polite" aria-atomic="true">
         <span aria-hidden={state === "copied"}>
           <Link2 size={16} />
-          {tr("Copy verification link")}
+          {tr(user?.role === "admin" ? "Copy link" : "Copy verification link")}
         </span>
         <span aria-hidden={state !== "copied"}>
           <Check size={16} />

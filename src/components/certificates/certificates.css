@@ -27,7 +27,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.cert-header,
+.cert-location,
 .cert-side {
   position: relative;
   isolation: isolate;
@@ -45,12 +45,26 @@
 .cert-header {
   display: flex;
   align-items: center;
-  gap: 22px;
-  min-height: 64px;
+  gap: 12px;
   margin-bottom: 24px;
-  padding: 10px 14px 10px 24px;
-  border-radius: 34px;
+  position: relative;
   z-index: 10;
+}
+.cert-location {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 4px 20px;
+  border-radius: 30px;
+}
+.cert-header .cert-brand {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.cert-header .cert-icon,
+.cert-header .aura-menu-language .lg-button {
+  background-color: rgb(244 250 255 / 65%);
 }
 .cert-back,
 .cert-link,
@@ -267,6 +281,10 @@
   align-items: stretch;
   max-width: 240px;
 }
+.cert-award .cert-actions .lg-button[data-destructive] {
+  /* Maintain readable white labels on the filled destructive action in both themes. */
+  --lg-destructive: #c52b29;
+}
 .cert-mark {
   position: relative;
   display: flex;
@@ -461,19 +479,30 @@
   }
   .cert-header {
     margin-bottom: 14px;
-    padding: 7px 9px 7px 16px;
     gap: 6px;
-    min-height: 58px;
     flex-wrap: wrap;
+  }
+  .cert-location {
+    padding: 0 14px;
+    max-width: 100%;
+  }
+  .cert-header:has(.cert-back) {
+    flex-wrap: nowrap;
   }
   .cert-header:has(.cert-back) .cert-brand {
     display: none;
+  }
+  .cert-location:has(.cert-back) {
+    min-width: 0;
+    padding-inline: 10px;
   }
   .cert-header .cert-back {
     padding: 0;
     border: none;
     flex: 1;
-    min-width: 92px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: clamp(0.8125rem, 4vw, 0.875rem);
   }
   .cert-header .cert-brand {
     width: 64px;
@@ -594,7 +623,7 @@
     flex-basis: 100%;
   }
 }
-@container (max-width:510px) {
+@container (340px < width <= 510px) {
   .cert-stats button {
     flex: 1 1 0;
     flex-direction: column-reverse;
@@ -615,7 +644,13 @@
     --portal-muted: #c0d0e0;
     --portal-focus: #92cdff;
   }
-  .cert-shell.portal-glass-workspace :is(.cert-side, .cert-header) {
+  .cert-shell.portal-glass-workspace
+    :is(
+      .cert-side,
+      .cert-location,
+      .cert-header .cert-icon,
+      .cert-header .aura-menu-language .lg-button
+    ) {
     background: rgb(8 23 44 / 78%);
   }
   .cert-shell.portal-glass-workspace .cert-card:not(.cert-hero .cert-verify) {

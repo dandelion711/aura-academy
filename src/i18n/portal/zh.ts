@@ -1186,6 +1186,7 @@ const messages = {
     "登录后可查看成绩、下载 PDF 证书，并复制验证链接分享给雇主。",
   "Verify the certificate to see who issued it and how to contact them. You can request available exam papers and performance records on the same page.":
     "验证证书后，您可以查看签发人及其联系方式，也可以在同一页面申请查阅可提供的试卷和成绩记录。",
+  "Copy link": "复制链接",
   "Copy verification link": "复制验证链接",
   "Copy this verification link": "请复制此验证链接",
   Revoked: "已撤销",

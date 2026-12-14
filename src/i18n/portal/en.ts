@@ -634,6 +634,7 @@ const messages = {
     "Sign in to check your scores, download certificates as PDFs and copy links to share with employers.",
   "Verify the certificate to see who issued it and how to contact them. You can request available exam papers and performance records on the same page.":
     "Verify the certificate to see who issued it and how to contact them. You can request available exam papers and performance records on the same page.",
+  "Copy link": "Copy link",
   "Copy verification link": "Copy verification link",
   "Copy this verification link": "Copy this verification link",
   Revoked: "Revoked",
