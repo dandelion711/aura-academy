@@ -97,6 +97,9 @@ try {
         details: { ...initialCertificate.details, course_name: "English C1 · Advanced" },
       });
     const evaluations = [];
+    const extraStudent = "10000000-0000-4000-8000-000000000002";
+    const extraCourse = "30000000-0000-4000-8000-000000000004";
+    let includeExtraCourse = false;
     let evaluationReads = 0;
     const submittedPayloads = [];
     let failEvaluation = false;
@@ -169,9 +172,27 @@ try {
               starts_on: "2026-09-01",
               ends_on: "2026-12-01",
             },
+            ...(includeExtraCourse
+              ? [
+                  {
+                    id: extraCourse,
+                    name: "Mandarin A2",
+                    language: "Chinese",
+                    language_code: "ZHO",
+                    status: "active",
+                    level: "A2",
+                  },
+                ]
+              : []),
           ],
-          people: [{ id: student, full_name: "Alex Morgan" }],
-          enrollments: [{ class_id: course, student_id: student }],
+          people: [
+            { id: student, full_name: "Alex Morgan" },
+            ...(includeExtraCourse ? [{ id: extraStudent, full_name: "River Lin" }] : []),
+          ],
+          enrollments: [
+            { class_id: course, student_id: student },
+            ...(includeExtraCourse ? [{ class_id: extraCourse, student_id: extraStudent }] : []),
+          ],
         });
       if (table === "verify_certificate")
         return send(
@@ -212,7 +233,12 @@ try {
             result.feedback = "";
           }
         }
-        return send([result]);
+        return send([
+          result,
+          ...(includeExtraCourse
+            ? [{ ...result, class_id: extraCourse, student_id: extraStudent }]
+            : []),
+        ]);
       }
       if (table === "submit_teacher_evaluation") {
         assert.equal(Object.hasOwn(body, "student_id"), false);
@@ -327,8 +353,11 @@ try {
       );
     await page.goto(`${origin}/certificates`);
     await page.getByRole("heading", { name: "Certificates", exact: true }).waitFor();
+    await page.locator(".cert-header .lg-glass").first().waitFor();
     if (role === "teacher" || role === "admin") {
       await page.getByRole("button", { name: /Paper requests/ }).click();
+      await page.getByLabel("Search requests").fill("Hiring AB-ENG");
+      await page.getByRole("combobox", { name: "Status" }).selectOption("pending");
       await page.getByRole("button", { name: "Review request" }).click();
       assert.equal(
         await page.getByRole("link", { name: "Open Final exam record" }).getAttribute("href"),
@@ -341,11 +370,20 @@ try {
       await page.getByRole("button", { name: "Save request status" }).click();
       await page.getByRole("dialog").waitFor({ state: "hidden" });
       assert.equal(requests[0].status, "reviewing");
+      await page.getByText("No matching requests.").waitFor();
+      await page.getByRole("button", { name: "Reset filters" }).click();
+      await page.getByRole("button", { name: "Review request" }).waitFor();
       await page.getByRole("button", { name: "Course progress", exact: true }).click();
     }
     if (role === "public") {
-      await page.getByRole("heading", { name: "Every step of your study." }).waitFor();
-      await page.getByLabel("Certificate serial number").fill("AB-ENG-12345");
+      await page.getByRole("heading", { name: "Your academic records" }).waitFor();
+      await page.screenshot({ path: `${output}/public.png`, fullPage: true });
+      await page
+        .getByLabel("Certificate serial number")
+        .fill("https://example.org/verify/AB-ENG-12345");
+      await page.getByRole("button", { name: "Verify certificate" }).click();
+      await page.locator("#invalid-serial").waitFor();
+      await page.getByLabel("Certificate serial number").fill(" ab-eng-12345 ");
       await page.getByRole("button", { name: "Verify certificate" }).click();
       await page.getByRole("heading", { name: "Certificate of Completion", exact: true }).waitFor();
       assert.equal(
@@ -360,6 +398,13 @@ try {
         true,
       );
       await page.screenshot({ path: `${output}/verification-desktop.png`, fullPage: true });
+      const courseColor = () =>
+        page.locator("main [data-certificate-course]").evaluate((el) => getComputedStyle(el).color);
+      const ink = await courseColor();
+      await page.emulateMedia({ colorScheme: "dark" });
+      assert.equal(await courseColor(), ink, "The paper document keeps its ink color in dark mode");
+      await page.screenshot({ path: `${output}/verification-dark.png`, fullPage: true });
+      await page.emulateMedia({ colorScheme: "light" });
       await page.setViewportSize({ width: 390, height: 844 });
       assert.equal(
         await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
@@ -436,7 +481,10 @@ try {
       assert.equal(requests.length, 1);
       certificates[0].revoked_at = "2026-09-30T00:00:00Z";
       certificates[0].revocation_reason = "Issued in error";
-      await page.goto(`${origin}/verify/${initialCertificate.verification_token}`);
+      await page
+        .getByLabel("Certificate serial number")
+        .fill(`https://aura-academy.uk/verify/${initialCertificate.verification_token}`);
+      await page.getByRole("button", { name: "Verify certificate" }).click();
       await page.locator("main .certificate-document").getByRole("alert").waitFor();
       assert.match(await page.locator("main .certificate-document").innerText(), /Revoked on/);
       assert.match(await page.locator("main .certificate-document").innerText(), /Issued in error/);
@@ -452,6 +500,13 @@ try {
           page.locator(".certificate-record .font-mono").allTextContents();
         assert.deepEqual(await serials(), ["AB-ENG-99999", "AB-ENG-12345"]);
         await page.getByText("English C1 · Advanced · English", { exact: true }).waitFor();
+        await page.getByRole("combobox", { name: "Sort by" }).selectOption("old");
+        assert.deepEqual(await serials(), ["AB-ENG-12345", "AB-ENG-99999"]);
+        await page.getByRole("combobox", { name: "Sort by" }).selectOption("new");
+        await page.getByRole("combobox", { name: "Status" }).selectOption("Revoked");
+        await page.getByText("No certificates match your search.").waitFor();
+        await page.getByRole("button", { name: "Reset filters" }).click();
+        assert.deepEqual(await serials(), ["AB-ENG-99999", "AB-ENG-12345"]);
         await page.screenshot({ path: `${output}/all-certificates-desktop.png`, fullPage: true });
         await page.setViewportSize({ width: 390, height: 844 });
         assert.equal(
@@ -459,13 +514,34 @@ try {
           true,
         );
         await page.screenshot({ path: `${output}/all-certificates-mobile.png`, fullPage: true });
+        await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+        await page.screenshot({ path: `${output}/student-dark.png`, fullPage: true });
+        await page.emulateMedia({ colorScheme: "light", reducedMotion: "no-preference" });
+        await page.evaluate(() => localStorage.setItem("aura-portal-appearance", "classic"));
+        await page.reload();
+        await page.locator(".cert-classic .certificate-record").first().waitFor();
+        await page.getByLabel("Search certificates").fill("Advanced");
+        assert.deepEqual(await serials(), ["AB-ENG-99999"]);
+        await page.evaluate(() => localStorage.removeItem("aura-portal-appearance"));
         await page.setViewportSize({ width: 1440, height: 1050 });
         // Old links with a cohort filter must still show all certificates.
         await page.goto(`${origin}/certificates?tab=certificates&cohort=${course}`);
         await page.getByText("AB-ENG-99999", { exact: true }).waitFor();
         assert.deepEqual(await serials(), ["AB-ENG-99999", "AB-ENG-12345"]);
-        await page.getByLabel("Search certificates").fill("Advanced");
+        await page.locator(".cert-filters .lg-input").waitFor();
+        await page.getByLabel("Search certificates").fill("Advanced alex");
         assert.deepEqual(await serials(), ["AB-ENG-99999"]);
+        await page.evaluate(() =>
+          Object.defineProperty(navigator, "clipboard", {
+            value: { writeText: async (value) => (window.copiedLink = value) },
+          }),
+        );
+        await page.getByRole("button", { name: "Copy verification link" }).click();
+        await page.getByText("Link copied", { exact: true }).waitFor();
+        assert.equal(
+          await page.evaluate(() => window.copiedLink),
+          `https://aura-academy.uk/verify/${certificates[1].verification_token}`,
+        );
         await page.getByRole("button", { name: "Course progress", exact: true }).click();
       }
       await page
@@ -654,6 +730,39 @@ try {
         await page.getByRole("button", { name: "Create template" }).click();
         await page.getByRole("dialog").waitFor({ state: "hidden" });
         assert.equal(templates.length, 2);
+        await page.getByLabel("Search templates").fill("Diploma");
+        await page.getByRole("button", { name: "Use template" }).click();
+        const dialog = page.getByRole("dialog");
+        assert.equal(
+          await dialog.getByRole("combobox", { name: "Template", exact: true }).inputValue(),
+          "new-template",
+        );
+        await dialog.getByRole("button", { name: "Close" }).click();
+        includeExtraCourse = true;
+        await page.goto(`${origin}/certificates?tab=progress`);
+        await page.getByRole("button", { name: /Ready to issue/ }).click();
+        assert.equal(await page.locator(".certificate-record").count(), 1);
+        await page.getByRole("button", { name: "Issue for this student" }).click();
+        assert.equal(
+          await dialog.getByRole("combobox", { name: "Course", exact: true }).inputValue(),
+          extraCourse,
+        );
+        assert.equal(
+          await dialog.getByRole("combobox", { name: "Student", exact: true }).inputValue(),
+          extraStudent,
+        );
+        await dialog.getByRole("button", { name: "Close" }).click();
+        await page.getByRole("button", { name: "Edit scores" }).click();
+        assert.equal(
+          await dialog.getByRole("combobox", { name: "Course", exact: true }).inputValue(),
+          extraCourse,
+        );
+        assert.equal(
+          await dialog.getByRole("combobox", { name: "Student", exact: true }).inputValue(),
+          extraStudent,
+        );
+        await dialog.getByRole("button", { name: "Close" }).click();
+        includeExtraCourse = false;
       }
       await page
         .getByRole("button", {
@@ -729,20 +838,24 @@ try {
         .getByRole("button", { name: "Submit evaluation and view results" })
         .click({ noWaitAfter: true });
       assert.equal(evaluations.length, 0, "Empty required fields cannot submit");
-      await dialog.getByLabel("Teaching attitude", { exact: true }).fill("1.5");
-      await dialog.getByLabel("Course content", { exact: true }).fill("20");
-      await dialog.getByLabel("Teaching methodology", { exact: true }).fill("40");
-      await dialog.getByLabel("Teaching effectiveness", { exact: true }).fill("20");
+      await dialog.getByRole("spinbutton", { name: "Teaching attitude", exact: true }).fill("1.5");
+      await dialog.getByRole("spinbutton", { name: "Course content", exact: true }).fill("20");
+      await dialog
+        .getByRole("spinbutton", { name: "Teaching methodology", exact: true })
+        .fill("40");
+      await dialog
+        .getByRole("spinbutton", { name: "Teaching effectiveness", exact: true })
+        .fill("20");
       await dialog
         .getByRole("button", { name: "Submit evaluation and view results" })
         .click({ noWaitAfter: true });
       assert.equal(evaluations.length, 0, "Fractional values cannot submit");
-      await dialog.getByLabel("Teaching attitude", { exact: true }).fill("21");
+      await dialog.getByRole("spinbutton", { name: "Teaching attitude", exact: true }).fill("21");
       await dialog
         .getByRole("button", { name: "Submit evaluation and view results" })
         .click({ noWaitAfter: true });
       assert.equal(evaluations.length, 0, "Out-of-range values cannot submit");
-      await dialog.getByLabel("Teaching attitude", { exact: true }).fill("0");
+      await dialog.getByRole("spinbutton", { name: "Teaching attitude", exact: true }).fill("0");
       await page.setViewportSize({ width: 390, height: 844 });
       assert.equal(
         await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -754,7 +867,12 @@ try {
         .getByRole("button", { name: "Submit evaluation and view results" })
         .click({ noWaitAfter: true });
       await dialog.getByRole("alert").waitFor();
-      assert.equal(await dialog.getByLabel("Teaching attitude", { exact: true }).inputValue(), "0");
+      assert.equal(
+        await dialog
+          .getByRole("spinbutton", { name: "Teaching attitude", exact: true })
+          .inputValue(),
+        "0",
+      );
       assert.equal(evaluations.length, 0, "Failed save must keep exam locked");
       await dialog
         .getByRole("button", { name: "Submit evaluation and view results" })
@@ -783,6 +901,7 @@ try {
     await page.getByText("Loading your account…", { exact: true }).waitFor({ state: "hidden" });
     if (role !== "public")
       await page.getByRole("button", { name: "Sign out", exact: true }).waitFor();
+    await page.locator(".cert-header .aura-menu-language .lg-button:not([inert])").waitFor();
     await page.getByRole("button", { name: "Language", exact: true }).click();
     await page.getByRole("menuitem", { name: "Русский" }).click();
     await page.getByRole("heading", { name: "Сертификаты", exact: true }).waitFor();
@@ -795,10 +914,14 @@ try {
       await page.getByRole("button", { name: "Оценить преподавателя" }).click();
       const dialog = page.getByRole("dialog");
       await dialog.getByText("Ваша оценка анонимна", { exact: true }).waitFor();
-      await dialog.getByLabel("Отношение к преподаванию", { exact: true }).fill("20");
-      await dialog.getByLabel("Учебный материал", { exact: true }).fill("20");
-      await dialog.getByLabel("Методика преподавания", { exact: true }).fill("40");
-      await dialog.getByLabel("Результаты обучения", { exact: true }).fill("20");
+      await dialog
+        .getByRole("spinbutton", { name: "Отношение к преподаванию", exact: true })
+        .fill("20");
+      await dialog.getByRole("spinbutton", { name: "Содержание курса", exact: true }).fill("20");
+      await dialog
+        .getByRole("spinbutton", { name: "Методика преподавания", exact: true })
+        .fill("40");
+      await dialog.getByRole("spinbutton", { name: "Результаты обучения", exact: true }).fill("20");
       assert.equal(
         await dialog
           .getByText("Обязательное поле · Введите целое число от 0 до 20", { exact: true })
@@ -812,7 +935,9 @@ try {
         1,
       );
       await dialog
-        .getByLabel("Что вам больше всего понравилось в этом курсе? (необязательно)")
+        .getByLabel(
+          "Какие стороны курса и преподавания оказались наиболее удачными? (необязательно)",
+        )
         .fill("Практические занятия");
       await page.setViewportSize({ width: 390, height: 844 });
       assert.equal(
@@ -864,9 +989,19 @@ try {
       );
       await page.setViewportSize({ width: 1440, height: 1050 });
       await page.goto(`${origin}/portal`);
-      await page.getByText("Menu", { exact: true }).waitFor();
+      await page.getByText("Overview", { exact: true }).first().waitFor();
       assert.equal(await page.locator("html").getAttribute("lang"), "en-GB");
       assert.equal(await page.getByRole("button", { name: "Язык", exact: true }).count(), 0);
+    }
+    if (role === "student") {
+      await page.goto(`${origin}/certificates`);
+      await page.locator(".cert-header .aura-menu-language .lg-button:not([inert])").waitFor();
+      await page.getByRole("button", { name: "Язык", exact: true }).click();
+      await page.getByRole("menuitem", { name: "简体中文" }).click();
+      await page.getByRole("button", { name: "复制验证链接" }).first().waitFor();
+      await page.setViewportSize({ width: 320, height: 740 });
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await page.screenshot({ path: `${output}/student-zh.png`, fullPage: true });
     }
     await context.close();
   }
