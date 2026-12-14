@@ -83,7 +83,7 @@ export function CertificateDocument({ certificate: c }: { certificate: Certifica
     );
   const url = certificateVerificationUrl(c.verification_token);
   return (
-    <div className="space-y-6">
+    <div className="cert-result space-y-6">
       <div className="cert-card flex flex-wrap items-center justify-between gap-3 print:hidden">
         <span
           className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm ${c.revoked_at ? "bg-red-50 text-red-800" : "bg-emerald-50 text-emerald-800"}`}

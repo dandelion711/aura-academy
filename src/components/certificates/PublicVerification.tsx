@@ -161,7 +161,7 @@ export function PublicVerification({ token }: { token: string }) {
                   {receipt ? (
                     <div
                       role="status"
-                      className="mt-5 rounded-xl bg-emerald-50 p-5 text-emerald-900"
+                      className="cert-receipt mt-5 rounded-xl bg-emerald-50 p-5 text-emerald-900"
                     >
                       <strong>{tr("Request received")}</strong>
                       <p className="mt-2 text-sm">

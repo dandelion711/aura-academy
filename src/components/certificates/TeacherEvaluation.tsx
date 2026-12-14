@@ -243,7 +243,7 @@ export function AdminTeacherEvaluations({
   }
   return (
     <section className="space-y-4">
-      <div className="cert-card space-y-4">
+      <div data-motion-enter className="cert-card space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h2 className="text-xl font-semibold">
@@ -272,10 +272,12 @@ export function AdminTeacherEvaluations({
         </div>
       </div>
       {!responses.length && (
-        <p className="cert-card text-center text-sm text-slate-500">{tr("No evaluations yet")}</p>
+        <p data-motion-enter className="cert-card text-center text-sm text-slate-500">
+          {tr("No evaluations yet")}
+        </p>
       )}
       {responses.map((evaluation) => (
-        <article key={evaluation.id} className="cert-card">
+        <article data-motion-enter key={evaluation.id} className="cert-card">
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
             <div>
               <h3 className="font-semibold">{evaluation.evaluation_id}</h3>

@@ -60,6 +60,52 @@ const initialCertificate = {
     performance_weight: 40,
   },
 };
+async function checkTabAlignment(page) {
+  const aligned = await page.locator(".cert-side nav").evaluate((nav) => {
+    const labels = nav.querySelector(".cert-selection").children;
+    return Array.from(nav.querySelectorAll("button")).every((button, i) =>
+      ["offsetLeft", "offsetTop", "offsetWidth", "offsetHeight"].every(
+        (key) => button[key] === labels[i][key],
+      ),
+    );
+  });
+  assert.ok(aligned, "The sliding selection must align with every tab");
+}
+
+// Observe the new record's entrance from the first frame. A snapshot after
+// Playwright waits for the next control to settle can miss the whole animation.
+async function checkProgressMotion(page, reduced) {
+  await page.evaluate(() => {
+    window.progressMotion = new Promise((resolve) => {
+      const sample = () => {
+        const record = document.querySelector(".cert-content article:has([data-motion-progress])");
+        const entrance = record?.getAnimations()[0];
+        if (!entrance) return requestAnimationFrame(sample);
+        const selection = document.querySelector(".cert-selection");
+        resolve({
+          moves: entrance.effect.getKeyframes().some((frame) => frame.transform),
+          fills: record.querySelector("[data-motion-progress]").getAnimations().length > 0,
+          slides: selection
+            .getAnimations()
+            .some((animation) => animation.transitionProperty === "clip-path"),
+        });
+      };
+      requestAnimationFrame(sample);
+    });
+  });
+  await page.getByRole("button", { name: "Course progress", exact: true }).click();
+  await page.locator(".cert-content article [data-motion-progress]").first().waitFor();
+  const motion = await page.evaluate(() =>
+    Promise.race([
+      window.progressMotion,
+      new Promise((resolve) => setTimeout(() => resolve(null), 1500)),
+    ]),
+  );
+  assert.deepEqual(motion, { moves: !reduced, fills: !reduced, slides: !reduced });
+  await page.getByRole("button", { name: "My certificates", exact: true }).click();
+  await page.locator(".cert-award").first().waitFor();
+}
+
 const browser = await chromium.launch({
   headless: true,
   channel: process.env.AURA_BROWSER_CHANNEL || "chrome",
@@ -356,6 +402,7 @@ try {
     await page.locator(".cert-header .lg-glass").first().waitFor();
     if (role === "teacher" || role === "admin") {
       await page.getByRole("button", { name: /Paper requests/ }).click();
+      await checkTabAlignment(page);
       await page.getByLabel("Search requests").fill("Hiring AB-ENG");
       await page.getByRole("combobox", { name: "Status" }).selectOption("pending");
       await page.getByRole("button", { name: "Review request" }).click();
@@ -514,7 +561,10 @@ try {
           true,
         );
         await page.screenshot({ path: `${output}/all-certificates-mobile.png`, fullPage: true });
+        await checkTabAlignment(page);
+        await checkProgressMotion(page, false);
         await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+        await checkProgressMotion(page, true);
         await page.screenshot({ path: `${output}/student-dark.png`, fullPage: true });
         await page.emulateMedia({ colorScheme: "light", reducedMotion: "no-preference" });
         await page.evaluate(() => localStorage.setItem("aura-portal-appearance", "classic"));
@@ -536,8 +586,19 @@ try {
             value: { writeText: async (value) => (window.copiedLink = value) },
           }),
         );
-        await page.getByRole("button", { name: "Copy verification link" }).click();
-        await page.getByText("Link copied", { exact: true }).waitFor();
+        const copyButton = page.getByRole("button", { name: "Copy verification link" });
+        const copySize = await copyButton.evaluate((el) => [el.offsetWidth, el.offsetHeight]);
+        await copyButton.click();
+        const copied = page.getByRole("button", { name: "Link copied" });
+        await copied.waitFor();
+        assert.deepEqual(
+          await copied.evaluate((el) => [el.offsetWidth, el.offsetHeight]),
+          copySize,
+        );
+        assert.equal(
+          await copied.locator(".cert-copy-label > [aria-hidden=false] svg").isVisible(),
+          true,
+        );
         assert.equal(
           await page.evaluate(() => window.copiedLink),
           `https://aura-academy.uk/verify/${certificates[1].verification_token}`,

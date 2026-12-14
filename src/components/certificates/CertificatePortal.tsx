@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import {
   ArrowUpRight,
@@ -11,6 +11,8 @@ import {
   Settings2,
   ShieldCheck,
 } from "lucide-react";
+import { usePageEntrance } from "@/hooks/use-page-entrance";
+import { useCertificateNavigation } from "./useCertificateNavigation";
 import { PortalErrorMessage } from "@/components/portal/PortalErrorMessage";
 import {
   GlassButton,
@@ -114,6 +116,10 @@ function PortalContent() {
     [data, staff, userId],
   );
   const fetching = Boolean(user && !data && !error);
+  const navigation = useCertificateNavigation(tab, Boolean(user && !loading));
+  const content = useRef<HTMLDivElement>(null);
+  // Animate a section once when its records arrive. Searching and sorting stay instant.
+  usePageEntrance(content, tab, Boolean(data && !loading));
   useEffect(() => {
     if (!userId) return;
     if (demoMode) {
@@ -153,6 +159,18 @@ function PortalContent() {
     reload();
   }
   const pending = records?.requests.filter((r) => r.request.status === "pending").length ?? 0;
+  function tabLabel(t: Tab) {
+    const Icon = sections[t];
+    return (
+      <>
+        <Icon size={18} aria-hidden="true" />
+        {titles[t]}
+        {t === "requests" && pending > 0 && (
+          <span className="rounded-full bg-amber-100 px-2 text-xs text-amber-900">{pending}</span>
+        )}
+      </>
+    );
+  }
   const verification = (
     <section className="cert-card cert-verify">
       <h2 className="flex items-center gap-2 font-semibold">
@@ -222,28 +240,27 @@ function PortalContent() {
                   {user.name} · {tr(user.role)}
                 </p>
               </div>
-              <nav aria-label={tr("Certificate workspace")}>
-                {tabs.map((t) => {
-                  const Icon = sections[t];
-                  return (
-                    <button
-                      key={t}
-                      aria-current={tab === t ? "page" : undefined}
-                      onClick={() => go(t, cohort)}
-                    >
-                      <Icon size={18} aria-hidden="true" />
-                      {titles[t]}
-                      {t === "requests" && pending > 0 && (
-                        <span className="rounded-full bg-amber-100 px-2 text-xs text-amber-900">
-                          {pending}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
+              <nav ref={navigation} aria-label={tr("Certificate workspace")}>
+                {tabs.map((t) => (
+                  <button
+                    key={t}
+                    className="cert-tab"
+                    aria-current={tab === t ? "page" : undefined}
+                    onClick={() => go(t, cohort)}
+                  >
+                    {tabLabel(t)}
+                  </button>
+                ))}
+                <div className="cert-selection" aria-hidden="true" inert>
+                  {tabs.map((t) => (
+                    <span key={t} className="cert-tab">
+                      {tabLabel(t)}
+                    </span>
+                  ))}
+                </div>
               </nav>
             </div>
-            <div className="cert-content min-w-0 space-y-4">
+            <div ref={content} data-motion-scope className="cert-content min-w-0 space-y-4">
               {demoMode && (
                 <p className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">
                   {tr(
@@ -485,7 +502,11 @@ function RecordList({
     total = requests.length;
     emptyText = tr(filtered ? "No matching requests." : "No examination-paper requests yet.");
     rows = requests.slice(0, limit).map(({ request: r, record }) => (
-      <article key={r.id} className="cert-card flex flex-wrap items-center justify-between gap-4">
+      <article
+        data-motion-enter
+        key={r.id}
+        className="cert-card flex flex-wrap items-center justify-between gap-4"
+      >
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
             <span className="cert-status">{tr(r.status)}</span>
@@ -514,7 +535,7 @@ function RecordList({
     rows = (
       <div className="cert-grid">
         {templates.slice(0, limit).map((t) => (
-          <article key={t.id} className="cert-card">
+          <article data-motion-enter key={t.id} className="cert-card">
             <p className="text-sm font-medium text-blue-800">
               {tr("English ·")} {t.name}
             </p>
@@ -538,7 +559,7 @@ function RecordList({
   }
   return (
     <>
-      <section className="cert-card">
+      <section data-motion-enter className="cert-card">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-2xl font-semibold tracking-tight">
@@ -632,7 +653,7 @@ function RecordList({
       {total ? (
         rows
       ) : (
-        <div className="cert-card py-12 text-center text-sm">
+        <div data-motion-enter className="cert-card py-12 text-center text-sm">
           <Award className="mx-auto mb-4 text-blue-800" size={32} />
           <p>{emptyText}</p>
           {filtered ? (

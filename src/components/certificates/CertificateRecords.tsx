@@ -53,7 +53,7 @@ export function AwardRecord({
   const { demoMode } = useAuth();
   const { certificate: c, courseName, language, recipient } = row;
   return (
-    <article className="cert-card certificate-record cert-award">
+    <article data-motion-enter className="cert-card certificate-record cert-award">
       <CertificateMark />
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -117,7 +117,7 @@ export function CourseRecord({
     gradeable,
   } = row;
   return (
-    <article className="cert-card certificate-record">
+    <article data-motion-enter className="cert-card certificate-record">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1 basis-52">
           <p className="flex items-center gap-2 text-sm font-medium text-blue-800">
@@ -160,10 +160,11 @@ export function CourseRecord({
           </div>
           <div className="mt-2 mb-3 flex gap-1" aria-hidden="true">
             {enabled.map((k) => (
-              <div
-                key={k}
-                className={`h-1.5 flex-1 rounded-full ${a?.[`${k}_score`] != null ? "bg-[var(--lg-fill)]" : "bg-slate-300"}`}
-              />
+              <div key={k} className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-300">
+                {a?.[`${k}_score`] != null && (
+                  <div data-motion-progress className="h-full rounded-full bg-[var(--lg-fill)]" />
+                )}
+              </div>
             ))}
           </div>
           <div className="divide-y divide-slate-900/10">

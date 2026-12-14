@@ -126,6 +126,7 @@ export function CopyVerification({ token }: { token: string }) {
     );
   return (
     <GlassButton
+      className="cert-copy"
       onClick={() =>
         void copyText(url).then(
           () => setState("copied"),
@@ -133,9 +134,15 @@ export function CopyVerification({ token }: { token: string }) {
         )
       }
     >
-      {state === "copied" ? <Check size={16} /> : <Link2 size={16} />}
-      <span aria-live="polite">
-        {tr(state === "copied" ? "Link copied" : "Copy verification link")}
+      <span className="cert-copy-label" aria-live="polite" aria-atomic="true">
+        <span aria-hidden={state === "copied"}>
+          <Link2 size={16} />
+          {tr("Copy verification link")}
+        </span>
+        <span aria-hidden={state !== "copied"}>
+          <Check size={16} />
+          {tr("Link copied")}
+        </span>
       </span>
     </GlassButton>
   );
