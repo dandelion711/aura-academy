@@ -8,7 +8,6 @@ import {
   LayoutDashboard,
   Megaphone,
   Settings2,
-  ShieldCheck,
   Users,
   WalletCards,
 } from "lucide-react";
@@ -102,7 +101,7 @@ import { PortalShell, type PortalNavItem } from "./PortalShell";
 import { StaffHomework } from "./StaffHomework";
 import { AttendanceManager, PerformanceWorkspace } from "./StaffLearningViews";
 import { StaffOverview } from "./StaffOverview";
-import { StudentsView, TeachersView } from "./StaffPeopleDirectory";
+import { StaffPeopleDirectory } from "./StaffPeopleDirectory";
 import { Panel } from "./StaffPortalPrimitives";
 import { useStudentGlass } from "./StudentPortalShared";
 import { TeacherCohorts } from "./TeacherCohorts";
@@ -138,7 +137,9 @@ export function StaffPortal() {
 
   const { user, demoMode } = useAuth();
   const role = user?.role === "admin" ? "admin" : "teacher";
-  const { active, setActive } = usePortalLocation();
+  const { active: view, setActive } = usePortalLocation();
+  // Both existing directory URLs share one navigation item.
+  const active = view === "teachers" ? "students" : view;
   const { dataVersion } = useNotifications();
   const [dataRevision, setRefreshVersion] = useState(0);
   const analyticsActive = role === "admin" && active === "analytics";
@@ -336,8 +337,7 @@ export function StaffPortal() {
             baseNav[0],
             { id: "analytics", label: "Analytics", tabLabel: "Tab: Analytics", icon: BarChart3 },
             baseNav[1],
-            { id: "students", label: tr("Students"), tabLabel: "Tab: Students", icon: Users },
-            { id: "teachers", label: tr("Teachers"), icon: ShieldCheck },
+            { id: "students", label: tr("People"), icon: Users },
             ...baseNav.slice(2),
             {
               id: "cohorts",
@@ -1139,29 +1139,27 @@ export function StaffPortal() {
       }}
     />
   ) : active === "students" ? (
-    <StudentsView
+    <StaffPeopleDirectory
+      key={role === "admin" && view === "teachers" ? "teachers" : "students"}
       role={role}
-      courseSnapshot={courseSnapshot}
-      students={
-        demoMode
-          ? visibleStudents
-          : visibleStudents.map((student) => ({
-              ...student,
-              paidThrough: tr("See cohort billing"),
-            }))
-      }
+      showTeachers={role === "admin" && view === "teachers"}
+      onScopeChange={setActive}
+      students={visibleStudents}
+      teachers={role === "admin" ? teachers : []}
       classes={visibleClasses}
-      onCreate={createStudent}
-      onEdit={editStudent}
-      onDelete={deleteStudent}
-    />
-  ) : active === "teachers" && role === "admin" ? (
-    <TeachersView
-      teachers={teachers}
-      classes={classes}
-      onCreate={createTeacher}
-      onEdit={editTeacher}
-      onArchive={archiveTeacher}
+      snapshot={courseSnapshot}
+      attendance={visibleAttendanceRecords}
+      classwork={monthlyClasswork}
+      homework={workspaceHomework}
+      homeworkLoading={homeworkLoading}
+      homeworkError={homeworkError}
+      retryHomework={retryHomework}
+      createStudent={createStudent}
+      editStudent={editStudent}
+      deleteStudent={deleteStudent}
+      createTeacher={createTeacher}
+      editTeacher={editTeacher}
+      archiveTeacher={archiveTeacher}
     />
   ) : active === "attendance" ? (
     <AttendanceManager

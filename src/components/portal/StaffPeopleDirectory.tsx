@@ -1,11 +1,22 @@
-import { useId, useState, type FormEvent } from "react";
-import { Archive, Eye, Pencil, Power, PowerOff, Search, Trash2, UserPlus } from "lucide-react";
+import { useId, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  Archive,
+  ArrowLeft,
+  ChevronRight,
+  Eye,
+  Pencil,
+  Power,
+  PowerOff,
+  Search,
+  Trash2,
+  UserPlus,
+} from "lucide-react";
 import { toast } from "sonner";
 import { usePortalDetail } from "@/hooks/use-portal-detail";
 import { usePortalI18n } from "@/i18n/PortalI18n";
-import type { CoursePortalSnapshot } from "@/lib/course-platform/api";
-import { currencyDigits, formatCurrencyAmount } from "@/lib/course-platform/currencies";
-import { studentBalanceTotals } from "@/lib/course-platform/student-balances";
+import { formatCourseMoney } from "@/lib/course-platform/portal-adapter";
+import { followUpStudents, studentDirectory, teacherDirectory } from "@/lib/staff-directory";
+import { StaffStudentProfile, TeacherProfile, type StaffRecords } from "./StaffProfiles";
 import type { ClassRecord, StudentRecord, TeacherRecord } from "@/lib/portal-data";
 import { isInactiveStudent } from "@/lib/student-status";
 import {
@@ -38,11 +49,10 @@ import {
   GlassSearchField,
 } from "@/components/ui/portal-glass";
 import { GlassClassSelect } from "@/components/ui/portal-glass-select";
-import { PaginatedDataSection } from "./ExpandableDataSection";
 import { ShowInactiveToggle } from "./ShowInactiveToggle";
-import { fieldClass, PageHeader } from "./StaffPortalPrimitives";
+import { fieldClass } from "./StaffPortalPrimitives";
 import { StudentLoginLinkDialog, TeacherLoginLinkDialog } from "./StudentLoginLinkDialog";
-import { useStudentGlass } from "./StudentPortalShared";
+import { useCompactViewport, useStudentGlass } from "./StudentPortalShared";
 import { StudentView } from "./StudentView";
 
 function AccountDialog({
@@ -208,7 +218,12 @@ function AccountDialog({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         {initial ? (
-          <Button variant="ghost" size="icon" className="rounded-xl">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="rounded-xl"
+            aria-label={tr("Edit {value0}", { value0: initial.name })}
+          >
             <Pencil className="h-4 w-4" />
           </Button>
         ) : (
@@ -596,513 +611,502 @@ function ArchiveTeacherButton({
   );
 }
 
-export function StudentsView({
-  role,
-  students,
-  classes,
-  courseSnapshot,
-  onCreate,
-  onEdit,
-  onDelete,
-}: {
-  role: "teacher" | "admin";
+type AccountInput = { name: string; email: string; password: string };
+type AccountChange = {
+  name: string;
+  email: string;
+  password?: string;
+  status?: StudentRecord["status"];
+};
+type DirectoryProps = StaffRecords & {
+  showTeachers: boolean;
+  onScopeChange: (view: "teachers" | "students") => void;
   students: StudentRecord[];
+  teachers: TeacherRecord[];
   classes: ClassRecord[];
-  courseSnapshot: CoursePortalSnapshot | null;
-  onCreate: (value: { name: string; email: string; password: string }) => Promise<void>;
-  onEdit: (
-    item: StudentRecord,
-    value: {
-      name: string;
-      email?: string;
-      password?: string;
-      status?: StudentRecord["status"];
-    },
-  ) => Promise<void>;
-  onDelete: (item: StudentRecord) => Promise<void>;
-}) {
-  const { tr, intlLocale } = usePortalI18n();
-  const glass = useStudentGlass();
+  createStudent: (value: AccountInput) => Promise<void>;
+  createTeacher: (value: AccountInput) => Promise<void>;
+  editStudent: (student: StudentRecord, value: AccountChange) => Promise<void>;
+  editTeacher: (teacher: TeacherRecord, value: AccountChange) => Promise<void>;
+  deleteStudent: (student: StudentRecord) => Promise<void>;
+  archiveTeacher: (teacher: TeacherRecord) => Promise<void>;
+};
 
-  const [query, setQuery] = useState("");
-  const [cohortId, setCohortId] = useState("");
-  const [showInactive, setShowInactive] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const selectedStudent = students.find((student) => student.id === selectedId);
-  usePortalDetail(
-    selectedStudent ? tr("Student view · {name}", { name: selectedStudent.name }) : undefined,
-    () => setSelectedId(null),
-  );
-
-  const filtered = students.filter((item) => {
-    if (!showInactive && isInactiveStudent(item.status)) return false;
-    const cohortNames = item.cohortIds
-      .map((id) => classes.find((classRecord) => classRecord.id === id)?.name ?? "")
-      .join(" ");
-    if (cohortId && !item.cohortIds.includes(cohortId)) return false;
-    return `${item.name} ${item.email} ${cohortNames}`.toLowerCase().includes(query.toLowerCase());
-  });
-  if (selectedStudent)
-    return (
-      <StudentView
-        key={selectedStudent.id}
-        student={selectedStudent}
-        snapshot={courseSnapshot}
-        onClose={() => setSelectedId(null)}
-      />
-    );
+function Initials({ name, large = false }: { name: string; large?: boolean }) {
   return (
-    <>
-      <PageHeader
-        eyebrow={tr("People")}
-        title={tr(role === "teacher" ? "My students" : "Students")}
-        body={
-          role === "admin"
-            ? tr("Cohort membership is managed inside each cohort.")
-            : tr("View students in your cohorts. Edit accounts and enrollments in My cohorts.")
-        }
-        action={role === "admin" ? <AccountDialog role="student" onSave={onCreate} /> : undefined}
-      />
-      <PaginatedDataSection
-        title={tr("Student records")}
-        description={
-          role === "admin"
-            ? tr(
-                "Current balance includes prepaid tuition across all cohorts in the same currency. Amounts cover priced tuition only.",
-              )
-            : undefined
-        }
-        total={filtered.length}
-        initialCount={5}
-        emptyLabel="No students match this search"
-        controls={
-          <div className="flex flex-wrap gap-3">
-            {glass ? (
-              <>
-                <GlassSearchField
-                  role="textbox"
-                  clearable
-                  size="lg"
-                  value={query}
-                  onValueChange={setQuery}
-                  aria-label={tr(role === "teacher" ? "Search your students" : "Search students")}
-                  placeholder={tr(role === "teacher" ? "Search your students" : "Search students")}
-                  className="min-w-0 flex-1 basis-56"
-                />
-                <GlassClassSelect
-                  label={tr("Filter students by cohort")}
-                  value={cohortId}
-                  onValueChange={setCohortId}
-                  size="lg"
-                  className="w-full sm:w-auto sm:max-w-xs"
-                  options={[
-                    { value: "", label: tr("All cohorts") },
-                    ...classes.map((cohort) => ({ value: cohort.id, label: cohort.name })),
-                  ]}
-                />
-              </>
-            ) : (
-              <>
-                <div className="flex min-w-0 flex-1 items-center gap-3 rounded-xl bg-slate-50 px-4">
-                  <Search className="h-4 w-4 text-slate-400" />
-                  <input
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    aria-label={tr(role === "teacher" ? "Search your students" : "Search students")}
-                    placeholder={tr(
-                      role === "teacher" ? "Search your students" : "Search students",
-                    )}
-                    className="h-11 w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
-                  />
-                </div>
-                <select
-                  aria-label={tr("Filter students by cohort")}
-                  value={cohortId}
-                  onChange={(event) => setCohortId(event.target.value)}
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm sm:w-auto sm:max-w-xs"
-                >
-                  <option value="">{tr("All cohorts")}</option>
-                  {classes.map((cohort) => (
-                    <option key={cohort.id} value={cohort.id}>
-                      {cohort.name}
-                    </option>
-                  ))}
-                </select>
-              </>
-            )}
-            <ShowInactiveToggle
-              records="students"
-              checked={showInactive}
-              onChange={setShowInactive}
-            />
-          </div>
-        }
-        renderContent={(visibleCount) => (
-          <>
-            <div className="overflow-x-auto">
-              <table role="table" className="portal-roster-table w-full min-w-[720px] text-left">
-                <thead>
-                  <tr className="border-b border-slate-100 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                    <th className="pb-3">{tr("Student")}</th>
-                    <th className="pb-3">{tr("Cohorts")}</th>
-                    {role === "admin" && <th className="pb-3">{tr("Current balance")}</th>}
-                    {role === "admin" && <th className="pb-3">{tr("Paid through")}</th>}
-                    <th className="pb-3">{tr("Status")}</th>
-                    <th className="pb-3 text-right">{tr("Actions")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filtered.slice(0, visibleCount).map((student) => {
-                    const balances = courseSnapshot
-                      ? studentBalanceTotals(courseSnapshot.balances, student.id)
-                      : undefined;
-                    return (
-                      <tr
-                        data-record-reveal
-                        role="row"
-                        key={student.id}
-                        className="border-b border-slate-100 last:border-0"
-                      >
-                        <td className="py-4">
-                          <div className="flex items-center gap-3">
-                            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-100 text-[11px] font-semibold text-sky-700">
-                              {student.name
-                                .split(" ")
-                                .map((word) => word[0])
-                                .join("")}
-                            </span>
-                            <span>
-                              <span className="block text-sm font-medium">{student.name}</span>
-                              <span className="block text-xs text-slate-400">{student.email}</span>
-                            </span>
-                          </div>
-                        </td>
-                        <td
-                          role="cell"
-                          data-label={tr("Cohorts")}
-                          className="py-4 text-sm text-slate-600"
-                        >
-                          {student.cohortIds.length
-                            ? student.cohortIds
-                                .map((id) => classes.find((item) => item.id === id)?.name)
-                                .filter(Boolean)
-                                .join(", ")
-                            : tr("Unassigned")}
-                        </td>
-                        {role === "admin" && (
-                          <td
-                            role="cell"
-                            data-label={tr("Current balance")}
-                            className="py-4 text-sm font-semibold tabular-nums text-slate-900"
-                          >
-                            {balances
-                              ? balances.length
-                                ? balances.map((balance) => (
-                                    <span key={balance.currency} className="block">
-                                      {formatCurrencyAmount(
-                                        balance.amount / 10 ** currencyDigits(balance.currency),
-                                        balance.currency,
-                                        intlLocale,
-                                      )}
-                                    </span>
-                                  ))
-                                : tr("No billing activity yet.")
-                              : tr("Billing information is unavailable.")}
-                          </td>
-                        )}
-                        {role === "admin" && (
-                          <td
-                            role="cell"
-                            data-label={tr("Paid through")}
-                            className="py-4 text-sm text-slate-600"
-                          >
-                            {student.paidThrough}
-                          </td>
-                        )}
-                        <td role="cell" data-label={tr("Status")} className="py-4">
-                          <span
-                            className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase ${student.status === "active" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}
-                          >
-                            {student.status === "active" ? tr("Active") : tr("Inactive")}
-                          </span>
-                        </td>
-                        <td role="cell" data-label={tr("Actions")} className="py-4 text-right">
-                          <div className="flex flex-wrap items-center justify-end gap-2">
-                            {glass ? (
-                              <GlassButton
-                                type="button"
-                                size="md"
-                                className="min-h-11"
-                                icon={<Eye aria-hidden="true" className="h-4 w-4" />}
-                                aria-label={tr("View as {name}", { name: student.name })}
-                                onClick={() => setSelectedId(student.id)}
-                              >
-                                {tr("Student view")}
-                              </GlassButton>
-                            ) : (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="min-h-11 gap-2 rounded-xl"
-                                aria-label={tr("View as {name}", { name: student.name })}
-                                onClick={() => setSelectedId(student.id)}
-                              >
-                                <Eye aria-hidden="true" className="h-4 w-4" />
-                                {tr("Student view")}
-                              </Button>
-                            )}
-                            {role === "admin" && <StudentLoginLinkDialog student={student} />}
-                            {role === "admin" && (
-                              <AccountStatusButton
-                                active={student.status === "active"}
-                                name={student.name}
-                                onToggle={() =>
-                                  onEdit(student, {
-                                    name: student.name,
-                                    email: student.email,
-                                    status: student.status === "active" ? "paused" : "active",
-                                  })
-                                }
-                              />
-                            )}
-                            {role === "admin" && (
-                              <AccountDialog
-                                role="student"
-                                initial={student}
-                                onSave={(value) => onEdit(student, value)}
-                              />
-                            )}
-                            {role === "admin" && (
-                              <DeleteStudentButton
-                                name={student.name}
-                                onDelete={() => onDelete(student)}
-                              />
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
-      />
-    </>
+    <span
+      aria-hidden="true"
+      className={`grid shrink-0 place-items-center rounded-full bg-sky-100 font-semibold text-sky-800 ${large ? "size-10 min-[360px]:size-14 min-[360px]:text-lg" : "size-10 text-xs"}`}
+    >
+      {name
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => part[0])
+        .join("")
+        .toUpperCase()}
+    </span>
   );
 }
 
-export function TeachersView({
-  teachers,
-  classes,
-  onCreate,
-  onEdit,
-  onArchive,
+function DirectoryFilter({
+  label,
+  value,
+  onChange,
+  options,
 }: {
-  teachers: TeacherRecord[];
-  classes: ClassRecord[];
-  onCreate: (value: { name: string; email: string; password: string }) => Promise<void>;
-  onEdit: (
-    item: TeacherRecord,
-    value: {
-      name: string;
-      email: string;
-      password?: string;
-      status?: TeacherRecord["status"];
-    },
-  ) => Promise<void>;
-  onArchive: (item: TeacherRecord) => Promise<void>;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; label: string }[];
 }) {
-  const { tr, count } = usePortalI18n();
   const glass = useStudentGlass();
-
-  const [query, setQuery] = useState("");
-  const assignmentsForTeacher = (teacherId: string) =>
-    classes.flatMap((classRecord) =>
-      classRecord.subjects.flatMap((subject) =>
-        subject.assignments
-          .filter(
-            (assignment) => assignment.teacherId === teacherId && assignment.status === "active",
-          )
-          .map((assignment) => ({ classRecord, subject, assignment })),
-      ),
+  if (glass)
+    return (
+      <GlassClassSelect
+        label={label}
+        value={value}
+        onValueChange={onChange}
+        size="lg"
+        className="w-full"
+        options={options}
+      />
     );
-  const filtered = teachers.filter((teacher) => {
-    const assignmentSearch = assignmentsForTeacher(teacher.id)
-      .map(({ classRecord, subject }) => `${classRecord.name} ${subject.name}`)
-      .join(" ");
-    return `${teacher.name} ${teacher.email} ${teacher.status} ${assignmentSearch}`
-      .toLowerCase()
-      .includes(query.toLowerCase());
-  });
   return (
-    <>
-      <PageHeader
-        eyebrow={tr("Administration")}
-        title={tr("Teachers")}
-        body={tr("Cohort and subject assignments are managed inside each cohort.")}
-        action={<AccountDialog role="teacher" onSave={onCreate} />}
+    <select
+      aria-label={label}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      className="h-11 w-full rounded-xl border border-[var(--portal-line)] bg-white px-3"
+    >
+      {options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+export function StaffPeopleDirectory(props: DirectoryProps) {
+  const { role, students, teachers, classes, snapshot, onScopeChange } = props;
+  const admin = role === "admin";
+  const teaching = admin && props.showTeachers;
+  const { tr, count, intlLocale } = usePortalI18n();
+  const glass = useStudentGlass();
+  const compact = useCompactViewport(960);
+  const [query, setQuery] = useState("");
+  const [cohortId, setCohortId] = useState("");
+  const [review, setReview] = useState("");
+  const [showInactive, setShowInactive] = useState(false);
+  const [selectedId, setSelectedId] = useState("");
+  const [limit, setLimit] = useState(25);
+  const [preview, setPreview] = useState(false);
+  const roster = useRef<HTMLDivElement>(null);
+  const selectedButton = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const entries = useMemo(() => {
+    const rows = teaching
+      ? teacherDirectory(teachers, classes, snapshot)
+      : studentDirectory(students, classes, admin ? snapshot?.balances : undefined);
+    return rows.sort((a, b) =>
+      a.person.name.localeCompare(b.person.name, intlLocale, { numeric: true }),
+    );
+  }, [teaching, teachers, classes, snapshot, students, admin, intlLocale]);
+  const matching = useMemo(
+    () =>
+      followUpStudents(
+        review,
+        classes.filter((c) => !cohortId || c.id === cohortId),
+        props.attendance,
+        props.homework,
+        Date.now(),
+      ),
+    [review, cohortId, classes, props.attendance, props.homework],
+  );
+  const term = query.trim().toLowerCase();
+  const filtered = entries.filter(
+    (entry) =>
+      (teaching || showInactive || !isInactiveStudent(entry.person.status)) &&
+      (!cohortId || entry.cohorts.some((c) => c.id === cohortId)) &&
+      (!matching || matching.has(entry.person.id)) &&
+      (review !== "unassigned" || !entry.cohorts.length) &&
+      (review !== "due" ||
+        (entry.kind === "student" &&
+          entry.billing.some(
+            (a) =>
+              a.dueNow > 0 &&
+              (!cohortId ||
+                entry.cohorts.some((c) => c.id === cohortId && c.engineId === a.courseId)),
+          ))) &&
+      entry.search.includes(term),
+  );
+  const current =
+    filtered.find((row) => row.person.id === selectedId) ?? (compact ? undefined : filtered[0]);
+  const previewStudent =
+    preview && current?.kind === "student" && current.person.id === selectedId
+      ? current.person
+      : undefined;
+  function back() {
+    const button = selectedButton.current;
+    if (preview) setPreview(false);
+    else setSelectedId("");
+    requestAnimationFrame(() => {
+      if (preview) heading.current?.focus();
+      else button?.focus();
+    });
+  }
+  usePortalDetail(
+    previewStudent
+      ? tr("Student view · {name}", { name: previewStudent.name })
+      : compact
+        ? current?.person.name
+        : undefined,
+    back,
+  );
+  function resetResults() {
+    setSelectedId("");
+    setLimit(25);
+    roster.current?.scrollTo(0, 0);
+  }
+  const search = tr(
+    teaching ? "Search teachers" : admin ? "Search students" : "Search your students",
+  );
+  const filter = tr(teaching ? "Filter teachers by cohort" : "Filter students by cohort");
+  const options = [
+    { value: "", label: tr("All cohorts") },
+    ...classes.map((c) => ({ value: c.id, label: c.name })),
+  ];
+  const onSearch = (text: string) => {
+    setQuery(text);
+    resetResults();
+  };
+  const onFilter = (id: string) => {
+    setCohortId(id);
+    if (id && review === "unassigned") setReview("");
+    resetResults();
+  };
+  const person = current?.person;
+  const edit = async (value: AccountChange) => {
+    if (!current) return;
+    if (current.kind === "teacher") await props.editTeacher(current.person, value);
+    else await props.editStudent(current.person, value);
+  };
+  const reviewOptions = [
+    { value: "", label: tr("All students") },
+    { value: "absent", label: tr("Absent in the last 30 days") },
+    { value: "homework", label: tr("Homework to review · 30 days") },
+    ...(admin
+      ? [
+          { value: "due", label: tr("Due now") },
+          { value: "unassigned", label: tr("Unassigned") },
+        ]
+      : []),
+  ];
+  function onReview(value: string) {
+    setReview(value);
+    if (value === "unassigned") setCohortId("");
+    resetResults();
+  }
+  if (previewStudent)
+    return (
+      <StudentView
+        key={previewStudent.id}
+        student={previewStudent}
+        snapshot={snapshot}
+        onClose={back}
       />
-      <PaginatedDataSection
-        title={tr("Teacher records")}
-        total={filtered.length}
-        initialCount={5}
-        emptyLabel="No teachers match this search"
-        controls={
-          glass ? (
-            <GlassSearchField
-              role="textbox"
-              clearable
-              size="lg"
-              value={query}
-              onValueChange={setQuery}
-              aria-label={tr("Search teachers")}
-              placeholder={tr("Search teachers")}
-              className="w-full"
-            />
-          ) : (
-            <div className="flex items-center gap-3 rounded-xl bg-slate-50 px-4">
-              <Search className="h-4 w-4 text-slate-400" />
-              <input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={tr("Search teachers")}
-                className="h-11 w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
-              />
-            </div>
-          )
-        }
-        renderContent={(visibleCount) => (
-          <div className="grid gap-5 py-3 md:grid-cols-2 xl:grid-cols-3">
-            {filtered.slice(0, visibleCount).map((teacher) => (
-              <div
-                data-record-reveal
-                key={teacher.id}
-                className={
-                  glass
-                    ? "rounded-2xl border border-[var(--lg-separator)] bg-[var(--lg-within)] p-5"
-                    : "rounded-2xl border border-white bg-white/55 p-5"
-                }
-              >
-                <div className="flex items-start justify-between">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-violet-100 font-serif text-lg text-violet-700">
-                    {teacher.name
-                      .split(" ")
-                      .map((word) => word[0])
-                      .join("")}
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <AccountStatusButton
-                      active={teacher.status === "active"}
-                      name={teacher.name}
-                      onToggle={() =>
-                        onEdit(teacher, {
-                          name: teacher.name,
-                          email: teacher.email,
-                          status: teacher.status === "active" ? "paused" : "active",
-                        })
-                      }
-                    />
-                    <AccountDialog
-                      role="teacher"
-                      initial={teacher}
-                      onSave={(value) => onEdit(teacher, value)}
-                    />
-                    <ArchiveTeacherButton
-                      name={teacher.name}
-                      onArchive={() => onArchive(teacher)}
-                    />
-                  </div>
-                </div>
-                <h2
-                  className={
-                    glass
-                      ? "mt-5 font-serif text-xl text-[var(--lg-foreground)]"
-                      : "mt-5 font-serif text-xl text-slate-900"
-                  }
-                >
-                  {teacher.name}
-                </h2>
-                <p
-                  className={
-                    glass ? "mt-1 text-xs text-[var(--lg-muted)]" : "mt-1 text-xs text-slate-400"
-                  }
-                >
-                  {teacher.email}
-                </p>
-                <div className="mt-4 min-h-20 space-y-2">
-                  {assignmentsForTeacher(teacher.id).length ? (
-                    assignmentsForTeacher(teacher.id)
-                      .slice(0, 3)
-                      .map(({ classRecord, subject, assignment }) => (
-                        <div
-                          key={assignment.id}
-                          className={
-                            glass
-                              ? "rounded-xl border border-[var(--lg-separator)] bg-[var(--lg-within)] px-3 py-2"
-                              : "rounded-xl bg-white/65 px-3 py-2"
-                          }
-                        >
-                          <p
-                            className={
-                              glass
-                                ? "truncate text-[10px] font-semibold uppercase tracking-wider text-[var(--lg-muted)]"
-                                : "truncate text-[10px] font-semibold uppercase tracking-wider text-slate-400"
-                            }
-                          >
-                            {classRecord.name}
-                          </p>
-                          <p
-                            className={
-                              glass
-                                ? "mt-1 text-sm text-[var(--lg-foreground)]"
-                                : "mt-1 text-sm text-slate-700"
-                            }
-                          >
-                            {subject.name}
-                          </p>
-                        </div>
-                      ))
-                  ) : (
-                    <p
-                      className={
-                        glass
-                          ? "rounded-xl bg-[var(--lg-within)] p-3 text-xs text-[var(--lg-muted)]"
-                          : "rounded-xl bg-slate-50 p-3 text-xs text-slate-400"
-                      }
+    );
+  return (
+    <div className="space-y-4 text-sm text-slate-900">
+      {(!compact || !current) && (
+        <div className="portal-card flex flex-wrap items-center gap-3 px-4 py-3 sm:px-6">
+          <h1 className="mr-auto font-serif text-3xl tracking-tight">
+            {tr(admin ? "People" : "My students")}
+          </h1>
+          {admin && (
+            <>
+              <div className="order-last flex w-full flex-wrap rounded-2xl bg-slate-100 p-1 sm:order-none sm:w-auto">
+                {(["students", "teachers"] as const).map((scope) => {
+                  const selected = (scope === "teachers") === teaching;
+                  return (
+                    <button
+                      key={scope}
+                      aria-pressed={selected}
+                      onClick={() => {
+                        if (!selected) onScopeChange(scope);
+                      }}
+                      className={`min-h-11 flex-1 rounded-xl px-4 font-medium ${selected ? "bg-white text-sky-800 shadow-sm" : "text-slate-600 hover:text-sky-700"}`}
                     >
-                      {tr("No subject assignments yet")}
-                    </p>
-                  )}
-                </div>
-                <div className="mt-4">
-                  <TeacherLoginLinkDialog teacher={teacher} />
-                </div>
-                <div
-                  className={
-                    glass
-                      ? "mt-6 flex items-center justify-between border-t border-[var(--lg-separator)] pt-4"
-                      : "mt-6 flex items-center justify-between border-t border-slate-100 pt-4"
-                  }
-                >
-                  <span
-                    className={glass ? "text-xs text-[var(--lg-muted)]" : "text-xs text-slate-500"}
-                  >
-                    {count("cohorts", teacher.cohortIds.length)} ·{" "}
-                    {count("subjects", assignmentsForTeacher(teacher.id).length)}
-                  </span>
-                  <span
-                    className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase ${teacher.status === "active" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}
-                  >
-                    {teacher.status === "active" ? tr("Active") : tr("Inactive")}
-                  </span>
-                </div>
+                      {tr(scope === "students" ? "Students" : "Teachers")}
+                    </button>
+                  );
+                })}
               </div>
-            ))}
+              <AccountDialog
+                role={teaching ? "teacher" : "student"}
+                onSave={teaching ? props.createTeacher : props.createStudent}
+              />
+            </>
+          )}
+        </div>
+      )}
+      <div
+        className={
+          compact ? "" : "grid grid-cols-[minmax(16rem,32%)_minmax(0,1fr)] items-start gap-4"
+        }
+      >
+        <section
+          hidden={compact && !!current}
+          aria-label={tr(teaching ? "Teacher records" : "Student records")}
+          className="portal-card overflow-hidden"
+        >
+          <div className="space-y-2 p-4 pb-2">
+            {glass ? (
+              <GlassSearchField
+                role="textbox"
+                clearable
+                size="lg"
+                value={query}
+                onValueChange={onSearch}
+                aria-label={search}
+                placeholder={search}
+                className="w-full [&_input:focus-visible]:outline-none!"
+              />
+            ) : (
+              <label className="flex min-h-11 items-center gap-2 rounded-xl bg-slate-50 px-3 focus-within:ring-2 focus-within:ring-sky-600">
+                <Search aria-hidden className="size-4 shrink-0 text-slate-600" />
+                <input
+                  className="min-w-0 flex-1 bg-transparent outline-none"
+                  aria-label={search}
+                  placeholder={search}
+                  value={query}
+                  onChange={(e) => onSearch(e.target.value)}
+                />
+              </label>
+            )}
+            <DirectoryFilter
+              label={filter}
+              value={cohortId}
+              onChange={onFilter}
+              options={options}
+            />
+            {!teaching && (
+              <DirectoryFilter
+                label={tr("Filter student records")}
+                value={review}
+                onChange={onReview}
+                options={reviewOptions}
+              />
+            )}
+            {!teaching && (
+              <ShowInactiveToggle
+                records="students"
+                checked={showInactive}
+                onChange={(value) => {
+                  setShowInactive(value);
+                  resetResults();
+                }}
+              />
+            )}
+            <div className="flex min-h-8 items-center justify-between gap-2 text-xs font-medium text-slate-600">
+              <span aria-live="polite">
+                {count(teaching ? "teachers" : "students", filtered.length)}
+              </span>
+              {(term || cohortId || review || showInactive) && (
+                <button
+                  className="min-h-9 text-sky-700 hover:underline"
+                  onClick={() => {
+                    onSearch("");
+                    setCohortId("");
+                    setReview("");
+                    setShowInactive(false);
+                  }}
+                >
+                  {tr("Clear filters")}
+                </button>
+              )}
+            </div>
           </div>
+          <div
+            ref={roster}
+            className={
+              compact
+                ? "p-2 pt-0"
+                : "max-h-[max(23rem,calc(100dvh-30rem))] overflow-y-auto p-2 pt-0"
+            }
+          >
+            {filtered.slice(0, limit).map((row) => {
+              const { person: p, cohorts } = row;
+              const selected = current?.person.id === p.id;
+              return (
+                <button
+                  key={p.id}
+                  ref={selected ? selectedButton : undefined}
+                  aria-label={tr("Open profile for {name}", { name: p.name })}
+                  title={p.email}
+                  aria-pressed={selected}
+                  onClick={() => {
+                    setSelectedId(p.id);
+                    requestAnimationFrame(() => {
+                      heading.current?.focus({ preventScroll: true });
+                      if (compact || (heading.current?.getBoundingClientRect().top ?? 0) < 60)
+                        heading.current?.scrollIntoView({ block: "center" });
+                    });
+                  }}
+                  className={`flex w-full items-center gap-3 rounded-2xl p-3 text-left outline-offset-[-2px] active:bg-sky-100 ${selected ? "bg-sky-50 ring-1 ring-sky-600/40 ring-inset" : "hover:bg-slate-50"}`}
+                >
+                  <Initials name={p.name} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{p.name}</span>
+                    <span className="block truncate text-xs text-slate-600">{p.email}</span>
+                    <span className="mt-0.5 block truncate text-xs text-slate-600">
+                      {cohorts[0]?.name ?? tr("Unassigned")}
+                      {cohorts.length > 1 && ` +${cohorts.length - 1}`}
+                    </span>
+                    {p.status !== "active" && (
+                      <span className="text-xs font-medium text-amber-800">{tr("Inactive")} </span>
+                    )}
+                    {row.kind === "student" &&
+                      admin &&
+                      row.totals.map((b) => (
+                        <span
+                          key={b.currency}
+                          aria-label={tr("Current balance")}
+                          className="mr-2 inline-block text-xs font-semibold text-sky-800 tabular-nums"
+                        >
+                          {formatCourseMoney(b.amount, b.currency, intlLocale)}
+                        </span>
+                      ))}
+                  </span>
+                  <ChevronRight aria-hidden className="size-4 shrink-0 text-slate-500" />
+                </button>
+              );
+            })}
+            {filtered.length > limit && (
+              <button
+                className="min-h-11 w-full text-sky-800 hover:underline"
+                onClick={() => setLimit(limit + 25)}
+              >
+                {tr("Show {count} more", { count: Math.min(25, filtered.length - limit) })}
+              </button>
+            )}
+            {review === "homework" && props.homeworkError ? (
+              <button
+                className="min-h-11 px-4 text-sky-700 underline"
+                onClick={props.retryHomework}
+              >
+                {tr("Retry homework")}
+              </button>
+            ) : review === "homework" && props.homeworkLoading ? (
+              <p role="status" className="p-4">
+                {tr("Loading homework…")}
+              </p>
+            ) : (
+              !filtered.length && (
+                <p className="p-4 text-slate-600">
+                  {tr(teaching ? "No teachers match this search" : "No students match this search")}
+                </p>
+              )
+            )}
+          </div>
+        </section>
+        {current && person && (
+          <section
+            key={person.id}
+            aria-label={person.name}
+            className="portal-card min-w-0 p-4 [overflow-wrap:anywhere] sm:p-6"
+          >
+            {compact && !glass && (
+              <button
+                className="mb-2 flex min-h-11 items-center gap-2 font-medium text-sky-800"
+                onClick={back}
+              >
+                <ArrowLeft aria-hidden className="size-4" />
+                {tr(teaching ? "Back to teachers" : "Back to students")}
+              </button>
+            )}
+            <div className="flex items-center gap-3">
+              <Initials name={person.name} large />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-x-3">
+                  <h2
+                    ref={heading}
+                    tabIndex={-1}
+                    className="font-serif text-2xl tracking-tight outline-none sm:text-3xl"
+                  >
+                    {person.name}
+                  </h2>
+                  <span
+                    className={`rounded-full px-2 py-1 text-xs font-medium ${person.status === "active" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}
+                  >
+                    {tr(person.status === "active" ? "Active" : "Inactive")}
+                  </span>
+                </div>
+                <a
+                  className="text-slate-600 hover:underline max-[359px]:text-xs"
+                  href={`mailto:${person.email}`}
+                >
+                  {person.email}
+                </a>
+              </div>
+              {admin && <AccountDialog role={current.kind} initial={person} onSave={edit} />}
+            </div>
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              {current.kind === "student" && (
+                <button
+                  className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-[var(--portal-line)] px-4 font-medium hover:bg-slate-50 max-[374px]:px-3"
+                  aria-label={tr("View as {name}", { name: person.name })}
+                  onClick={() => {
+                    setSelectedId(person.id);
+                    setPreview(true);
+                  }}
+                >
+                  <Eye aria-hidden className="size-4" />
+                  <span className={admin ? "max-[374px]:sr-only" : ""}>{tr("Student view")}</span>
+                </button>
+              )}
+              {admin &&
+                (current.kind === "student" ? (
+                  <StudentLoginLinkDialog student={current.person} />
+                ) : (
+                  <TeacherLoginLinkDialog teacher={current.person} />
+                ))}
+            </div>
+            {current.kind === "student" ? (
+              <StaffStudentProfile entry={current} records={props} />
+            ) : (
+              <TeacherProfile entry={current} snapshot={snapshot} />
+            )}
+            {admin && (
+              <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-[var(--portal-line)] pt-4">
+                <AccountStatusButton
+                  active={person.status === "active"}
+                  name={person.name}
+                  onToggle={() =>
+                    edit({
+                      name: person.name,
+                      email: person.email,
+                      status: person.status === "active" ? "paused" : "active",
+                    })
+                  }
+                />
+                {current.kind === "student" ? (
+                  <DeleteStudentButton
+                    name={person.name}
+                    onDelete={() => props.deleteStudent(current.person)}
+                  />
+                ) : (
+                  <ArchiveTeacherButton
+                    name={person.name}
+                    onArchive={() => props.archiveTeacher(current.person)}
+                  />
+                )}
+              </div>
+            )}
+          </section>
         )}
-      />
-    </>
+      </div>
+    </div>
   );
 }

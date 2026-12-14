@@ -405,8 +405,8 @@ try {
   assert.equal(await page.getByRole("region", { name: "Cohort directory" }).count(), 0);
   assert.equal(await page.getByRole("button", { name: "New cohort", exact: true }).count(), 0);
   await page.screenshot({ path: `${output}/overview-desktop.png`, fullPage: true });
-  await navigation.getByRole("button", { name: "Students", exact: true }).click();
-  await page.getByRole("columnheader", { name: "Current balance", exact: true }).waitFor();
+  await navigation.getByRole("button", { name: "People", exact: true }).click();
+  await page.getByRole("heading", { name: "People", exact: true }).waitFor();
   const inactiveStudents = page.getByRole("switch", {
     name: "Show inactive students",
     exact: true,
@@ -416,12 +416,16 @@ try {
   await studentSearch.fill("student-1@example.invalid");
   await page.getByText("No students match this search", { exact: true }).waitFor();
   await inactiveStudents.check();
-  await page.getByRole("row").filter({ hasText: "Student 0001" }).waitFor();
+  await page.getByRole("button", { name: "Open profile for Student 0001" }).waitFor();
   await inactiveStudents.uncheck();
   await page.getByText("No students match this search", { exact: true }).waitFor();
   await studentSearch.fill("");
-  const studentBalance = page.locator('td[data-label="Current balance"]').first();
+  const studentBalance = page
+    .getByRole("button", { name: "Open profile for Student 0000" })
+    .getByLabel("Current balance")
+    .first();
   assert.equal(await studentBalance.innerText(), "$125.00");
+  await page.locator(".widget-boundary[data-resizing]").waitFor({ state: "detached" });
   await page.screenshot({ path: `${output}/student-balances-desktop.png`, fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await studentBalance.innerText(), "$125.00");

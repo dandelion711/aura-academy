@@ -283,7 +283,22 @@ try {
       if (url.pathname.includes("/auth/v1/"))
         return send({ user: { ...profile, aud: "authenticated" } });
       const table = url.pathname.split("/").at(-1);
-      if (studentViewOnly && table === "staff_course_assessments")
+      if (studentViewOnly && table === "subject_performance")
+        return send([
+          {
+            student_id: student,
+            class_subject_id: id(`${courseId}/speaking`),
+            class_subjects: { class_id: id(courseId) },
+            period_start: today.slice(0, 7) + "-01",
+            score: 86,
+            note: "Clearer pronunciation",
+            submitted_at: now,
+          },
+        ]);
+      if (
+        studentViewOnly &&
+        (table === "staff_course_assessments" || table === "portal_course_assessments")
+      )
         return send([
           {
             class_id: id(courseId),
@@ -495,11 +510,11 @@ try {
     if (studentViewOnly) {
       const staffNav = page.getByRole("navigation", { name: "Portal navigation", exact: true });
       await staffNav
-        .getByRole("button", { name: role === "teacher" ? "My students" : "Students", exact: true })
+        .getByRole("button", { name: role === "teacher" ? "My students" : "People", exact: true })
         .click();
       await page
         .getByRole("heading", {
-          name: role === "teacher" ? "My students" : "Students",
+          name: role === "teacher" ? "My students" : "People",
           exact: true,
         })
         .waitFor();
@@ -517,7 +532,61 @@ try {
       const search = page.getByRole("textbox", {
         name: role === "teacher" ? "Search your students" : "Search students",
       });
+      assert.equal(
+        await staffNav.getByRole("button", { name: "Teachers", exact: true }).count(),
+        0,
+      );
+      const teacherScope = page.getByRole("button", { name: "Teachers", exact: true });
+      if (role === "admin") {
+        await teacherScope.click();
+        await page.getByRole("heading", { name: "Elena Rossi" }).waitFor();
+        await page.getByText("Speaking & pronunciation", { exact: true }).waitFor();
+        await page.getByRole("textbox", { name: "Search teachers" }).fill("Speaking");
+        await page.getByRole("heading", { name: "Elena Rossi" }).waitFor();
+        await page.screenshot({ path: `${output}/people-teachers.png` });
+        await page.getByRole("button", { name: "Students", exact: true }).click();
+      } else assert.equal(await teacherScope.count(), 0);
+      const followUp = page.getByLabel("Filter student records", { exact: true });
+      await followUp.selectOption("absent");
+      await page.getByText("No students match this search", { exact: true }).waitFor();
+      await page.getByRole("button", { name: "Clear filters" }).click();
       await search.fill("Maya");
+      const profile = page.getByRole("region", { name: "Maya Chen", exact: true });
+      await profile.getByRole("heading", { name: "Lesson history" }).waitFor();
+      await profile.getByText("Done", { exact: true }).waitFor();
+      await page.locator(".widget-boundary[data-resizing]").waitFor({ state: "detached" });
+      await search.blur();
+      await page.screenshot({ path: `${output}/${role}-profile.png` });
+      await profile.getByRole("button", { name: /Next lesson/ }).click();
+      await profile.getByRole("heading", { name: "Upcoming lessons", exact: true }).waitFor();
+      await profile.getByRole("button", { name: /Past lessons/ }).click();
+      await profile.getByRole("heading", { name: "Lesson history", exact: true }).waitFor();
+      await profile.getByRole("button", { name: "Performance", exact: true }).click();
+      await profile.getByText("86%").waitFor();
+      await profile.getByText("Clearer pronunciation").waitFor();
+      await profile.getByText("Awaiting evaluation").waitFor();
+      assert.equal(await profile.getByText("42%").count(), 0);
+      await profile.getByRole("button", { name: "Cohorts", exact: true }).click();
+      await profile.getByRole("heading", { name: "English B2 · Autumn" }).waitFor();
+      const billing = profile.getByRole("button", { name: "Billing", exact: true });
+      if (role === "admin") {
+        await billing.click();
+        await profile.getByText("Paid through", { exact: true }).first().waitFor();
+        await page.screenshot({ path: `${output}/people-billing.png` });
+      } else {
+        assert.equal(await billing.count(), 0);
+        assert.equal(
+          await profile
+            .getByRole("button", { name: /Edit|Deactivate|Delete|sign-in link/ })
+            .count(),
+          0,
+        );
+      }
+      assert.equal(
+        reads.some((r) => r.path.endsWith("/staff_course_assessments")),
+        false,
+      );
+
       assert.equal(await page.getByRole("button", { name: /^View as / }).count(), 1);
       await page.getByLabel("Filter students by cohort").selectOption(id(courseId));
       await page.getByRole("button", { name: "View as Maya Chen", exact: true }).click();
@@ -574,9 +643,19 @@ try {
       );
       await page.screenshot({ path: `${output}/${role}-student-view-mobile.png`, fullPage: true });
       await preview.getByRole("button", { name: "Back to students", exact: true }).click();
+      await page.getByRole("button", { name: "Back", exact: true }).click();
       assert.equal(await search.inputValue(), "Maya", "Returning preserves roster search");
       assert.equal(await page.getByLabel("Filter students by cohort").inputValue(), id(courseId));
       await search.fill("Leo");
+      await page.getByRole("button", { name: "Open profile for Leo Park" }).click();
+      await page.getByRole("heading", { name: "Leo Park" }).waitFor();
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+      await page.screenshot({ path: `${output}/${role}-profile-mobile.png`, fullPage: true });
+      await page.setViewportSize({ width: 320, height: 800 });
+      await page.emulateMedia({ colorScheme: "dark" });
+      await page.screenshot({ path: `${output}/${role}-profile-dark.png`, fullPage: true });
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+      await page.setViewportSize({ width: 390, height: 844 });
       await page.getByRole("button", { name: "View as Leo Park", exact: true }).click();
       await preview
         .getByRole("heading", { name: /Good (morning|afternoon|evening), Leo/ })
