@@ -19,7 +19,75 @@ import {
   type State,
   type Command,
 } from "../../../src/lib/course-platform/domain.ts";
+import { executeAttendance } from "../../../src/lib/course-platform/attendance.ts";
 import { extractCourseNotifications } from "../../../src/lib/course-platform/notifications.ts";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+type SupabaseClients = {
+  factory: typeof createClient;
+  cacheKey: string;
+  admin: ReturnType<typeof createClient>;
+  authClient: ReturnType<typeof createClient>;
+};
+
+let cachedClients: SupabaseClients | null = null;
+
+function getClients(url: string, key: string, secret: string) {
+  const cacheKey = `${url}|${key}|${secret}`;
+  if (
+    cachedClients &&
+    cachedClients.factory === createClient &&
+    cachedClients.cacheKey === cacheKey
+  ) {
+    return cachedClients;
+  }
+  const admin = createClient(url, secret, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const authClient = createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  cachedClients = { factory: createClient, cacheKey, admin, authClient };
+  return cachedClients;
+}
+
+async function authenticateAttendance(
+  authClient: ReturnType<typeof createClient>,
+  url: string,
+  key: string,
+  authorization: string,
+): Promise<{ userId: string; sessionId: string | null; lighthouseAudit: boolean } | null> {
+  const match = /^Bearer\s+(\S+)$/i.exec(authorization.trim());
+  if (!match) return null;
+  const jwt = match[1];
+  if (typeof authClient.auth?.getClaims === "function") {
+    const { data, error } = await authClient.auth.getClaims(jwt);
+    const claims = data?.claims as
+      | { sub?: unknown; session_id?: unknown; app_metadata?: { lighthouse_audit?: unknown } }
+      | undefined;
+    if (error || typeof claims?.sub !== "string" || !UUID_RE.test(claims.sub)) return null;
+    return {
+      userId: claims.sub,
+      sessionId:
+        typeof claims.session_id === "string" && UUID_RE.test(claims.session_id)
+          ? claims.session_id
+          : null,
+      lighthouseAudit: claims.app_metadata?.lighthouse_audit === true,
+    };
+  }
+  const caller = createClient(url, key, {
+    global: { headers: { Authorization: authorization } },
+    auth: { persistSession: false },
+  });
+  const { data: auth, error: authError } = await caller.auth.getUser();
+  if (authError || !auth.user) return null;
+  return {
+    userId: auth.user.id,
+    sessionId: null,
+    lighthouseAudit: auth.user.app_metadata?.lighthouse_audit === true,
+  };
+}
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -47,12 +115,101 @@ Deno.serve(async (request) => {
       secret = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const authorization = request.headers.get("Authorization");
     if (!authorization) return response({ error: "Sign in to continue" }, 401);
+    const text = await request.text();
+    if (text.length > 1_000_000)
+      return response({ error: "This change is too large. Split it into smaller batches" }, 413);
+    const body = JSON.parse(text);
+    const { admin, authClient } = getClients(url, key, secret);
+
+    if (body.action === "attendance") {
+      const identity = await authenticateAttendance(authClient, url, key, authorization);
+      if (!identity) return response({ error: "Sign in to continue" }, 401);
+      if (identity.lighthouseAudit) return response({ error: "Audit accounts are read-only" }, 403);
+      if (!Array.isArray(body.commands) || body.commands.length < 1 || body.commands.length > 250) {
+        return response({ error: "Submit 1–250 operations" }, 400);
+      }
+      const commands = body.commands as Command[];
+      const firstLessonId = commands[0]?.data?.id;
+      const firstCourseId = commands[0]?.courseId;
+      if (
+        commands.some(
+          (c) =>
+            c.type !== "session.attendance" ||
+            typeof c.data?.id !== "string" ||
+            c.data.id !== firstLessonId ||
+            typeof c.courseId !== "string" ||
+            c.courseId !== firstCourseId ||
+            typeof c.data?.studentId !== "string" ||
+            !UUID_RE.test(c.data.studentId),
+        )
+      ) {
+        return response({ error: "Choose a participating student" }, 400);
+      }
+      const studentIds = [...new Set(commands.map((c) => String(c.data.studentId)))];
+      const commandIds = commands
+        .map((c) => c.id)
+        .filter((id): id is string => typeof id === "string" && id.length > 0);
+      let outcome: ReturnType<typeof executeAttendance> | null = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const { data: ctx, error: ctxError } = await admin.rpc(
+          "course_platform_attendance_context",
+          {
+            p_actor: identity.userId,
+            p_session_id: identity.sessionId,
+            p_lesson_id: firstLessonId,
+            p_course_id: firstCourseId,
+            p_student_ids: studentIds,
+            p_command_ids: commandIds,
+          },
+        );
+        if (ctxError) throw Object.assign(new Error("rpc_failed"), { internal: true });
+        if (ctx?.error) return response({ error: ctx.error }, ctx.status ?? 403);
+        const now = new Date().toISOString();
+        outcome = executeAttendance(
+          ctx.state as State,
+          commands,
+          { id: ctx.actor.id, role: ctx.actor.role, active: true },
+          now,
+        );
+        if (outcome.replayed) return response(outcome.delta);
+        const { error: commitError } = await admin.rpc("course_platform_commit_attendance", {
+          p_actor: identity.userId,
+          p_session_id: identity.sessionId,
+          p_expected: (ctx.state as State).revision,
+          p_next_revision: outcome.nextRevision,
+          p_lesson: outcome.lesson,
+          p_obligations: outcome.changedObligations,
+          p_earnings: outcome.changedEarnings,
+          p_audit: outcome.newAudit,
+        });
+        if (!commitError) break;
+        if (
+          commitError.message ===
+            "The course or financial data changed. Refresh the preview; your draft is retained" &&
+          attempt === 0
+        ) {
+          continue;
+        }
+        throw commitError;
+      }
+      if (!outcome) throw Object.assign(new Error("rpc_failed"), { internal: true });
+      if (outcome.notifications.items.length || outcome.notifications.resolve.length) {
+        try {
+          const { error: syncError } = await admin.rpc("sync_course_platform_notifications", {
+            p_items: outcome.notifications.items,
+            p_resolve: outcome.notifications.resolve,
+          });
+          if (syncError) console.error("Course notification sync failed", syncError);
+        } catch (syncError) {
+          console.error("Course notification sync failed", syncError);
+        }
+      }
+      return response(outcome.delta);
+    }
+
     const caller = createClient(url, key, {
       global: { headers: { Authorization: authorization } },
       auth: { persistSession: false },
-    });
-    const admin = createClient(url, secret, {
-      auth: { persistSession: false, autoRefreshToken: false },
     });
     const { data: auth, error: authError } = await caller.auth.getUser();
     if (authError || !auth.user) return response({ error: "Sign in to continue" }, 401);
@@ -63,10 +220,6 @@ Deno.serve(async (request) => {
       .single();
     if (profileError || !profile || profile.status !== "active")
       return response({ error: "An active portal account is required" }, 403);
-    const text = await request.text();
-    if (text.length > 1_000_000)
-      return response({ error: "This change is too large. Split it into smaller batches" }, 413);
-    const body = JSON.parse(text);
     // Preserve the normal dashboard and pure previews; reject every mutation before any RPC.
     if (
       auth.user.app_metadata?.lighthouse_audit === true &&
@@ -403,12 +556,15 @@ Deno.serve(async (request) => {
     if (error && typeof error === "object" && "internal" in error) {
       return response({ error: "Unable to complete this change. Try again." }, 503);
     }
-    if (error instanceof Error) {
-      return response({ error: error.message || "Unable to complete this change" }, 400);
-    }
     const dbError = error as { code?: string; message?: string } | null;
     if (dbError?.message && (dbError.code === "P0001" || dbError.code === "42501")) {
-      return response({ error: dbError.message }, dbError.code === "42501" ? 403 : 400);
+      return response(
+        { error: dbError.message },
+        dbError.message === "Sign in to continue" ? 401 : dbError.code === "42501" ? 403 : 400,
+      );
+    }
+    if (error instanceof Error) {
+      return response({ error: error.message || "Unable to complete this change" }, 400);
     }
     return response({ error: "Unable to complete this change. Try again." }, 503);
   }

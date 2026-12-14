@@ -363,6 +363,243 @@ function reconcileMonthlySubscriptions(s: State, now: string) {
   }
 }
 
+export function ensureSessionObligations(
+  s: State,
+  l: Session,
+  obligationById: Map<string, Obligation>,
+  represented: Set<string>,
+) {
+  if (l.status === "cancelled" || course(s, l.courseId).status === "draft") return;
+  for (const student of new Set(
+    s.enrollments.filter((e) => e.courseId === l.courseId).map((e) => e.studentId),
+  )) {
+    if (!enrolled(s, student, l.courseId, l.date) || represented.has(`${student}|${l.id}`))
+      continue;
+    const t = resolveTerm(s, l, student);
+    const linked = l.predecessors.length
+      ? s.obligations.find(
+          (o) =>
+            o.studentId === student &&
+            !o.retired &&
+            l.predecessors.some((id) => o.sessionIds.includes(id)),
+        )
+      : undefined;
+    if (linked) {
+      linked.sessionIds.push(l.id);
+      represented.add(`${student}|${l.id}`);
+      continue;
+    }
+    if (!t || t.basis === "month") continue;
+    let grouping = l.id;
+    if (t.basis === "course") grouping = t.id;
+    if (t.basis === "package") {
+      const eligible = s.sessions
+        .filter(
+          (x) =>
+            x.courseId === l.courseId &&
+            x.status !== "cancelled" &&
+            enrolled(s, student, x.courseId, x.date) &&
+            resolveTerm(s, x, student)?.id === t.id,
+        )
+        .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+      grouping = `${t.id}/package/${Math.floor(eligible.findIndex((x) => x.id === l.id) / t.units)}`;
+    }
+    const id = `${student}/${grouping}${obligationById.get(`${student}/${grouping}`)?.retired ? `/${t.id}` : ""}`;
+    const existing = obligationById.get(id);
+    if (existing) existing.sessionIds.push(l.id);
+    else
+      s.obligations.push({
+        id,
+        courseId: l.courseId,
+        studentId: student,
+        sessionIds: [l.id],
+        date: l.date,
+        due: addDays(l.date, -course(s, l.courseId).dueDays),
+        amount: tuitionAmount(t, l.minutes),
+        currency: t.currency,
+        committed: l.status === "delivered",
+        termId: t.id,
+        override: null,
+        active: true,
+        invoice: null,
+        adjustment: 0,
+        basis: t.basis,
+      });
+    if (!existing) obligationById.set(id, s.obligations.at(-1)!);
+    represented.add(`${student}|${l.id}`);
+  }
+}
+
+export function reconcileObligation(
+  s: State,
+  o: Obligation,
+  sessionById: Map<string, Session>,
+  now: string,
+) {
+  if (o.retired) {
+    o.active = false;
+    return;
+  }
+  if (o.basis === "month") return;
+  const lessons = o.sessionIds.map((id) => sessionById.get(id)).filter((l): l is Session => !!l);
+  const eligible = lessons.filter(
+    (l) =>
+      l.studentCharge &&
+      l.attendance?.[o.studentId]?.charge !== false &&
+      (l.status !== "cancelled" || l.exception) &&
+      enrolled(s, o.studentId, l.courseId, l.date),
+  );
+  o.active =
+    eligible.length > 0 ||
+    (o.committed &&
+      lessons.some(
+        (l) =>
+          l.status === "delivered" &&
+          l.studentCharge &&
+          l.attendance?.[o.studentId]?.charge !== false,
+      ));
+  if (!o.committed && eligible.length) {
+    const l = eligible.sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0],
+      t = resolveTerm(s, l, o.studentId);
+    if (t) {
+      const originalBasis = o.basis ?? s.terms.find((x) => x.id === o.termId)?.basis;
+      requireValue(
+        !originalBasis || originalBasis === t.basis,
+        "Changing the purchase model requires ending the old agreement and explicitly mapping existing obligations",
+      );
+      Object.assign(
+        o,
+        o.override ?? {
+          amount: tuitionAmount(
+            t,
+            l.predecessors.length
+              ? lessons.filter((x) => !x.predecessors.length).reduce((n, x) => n + x.minutes, 0)
+              : l.minutes,
+          ),
+          currency: t.currency,
+        },
+      );
+      o.termId = t.id;
+    } else if (!o.override) o.active = false;
+    o.date = l.date;
+    o.due = addDays(l.date, -course(s, o.courseId).dueDays);
+  }
+  if (eligible.length) {
+    o.date = eligible.map((l) => l.date).sort()[0];
+    if (!o.invoice) o.due = addDays(o.date, -course(s, o.courseId).dueDays);
+  }
+  if (
+    lessons.some((l) => l.status === "delivered" || (l.status !== "cancelled" && l.startsAt <= now))
+  )
+    o.committed = true;
+}
+
+export function reconcileLessonEarnings(
+  s: State,
+  l: Session,
+  sessionById: Map<string, Session>,
+  earningsById: Map<string, Earning>,
+) {
+  for (const teacher of l.teachers) {
+    const rate = s.rates.filter(
+      (r) => r.courseId === l.courseId && r.teacherId === teacher && inPeriod(l.date, r),
+    )[0];
+    if (!rate) continue;
+    const id = `${l.id}/${teacher}`,
+      old = earningsById.get(id);
+    if (old?.committed || old?.agreed) {
+      if (l.status === "delivered") old.committed = true;
+      continue;
+    }
+    const amount =
+      !l.teacherPay || (l.status === "cancelled" && !l.exception)
+        ? 0
+        : Math.max(
+            rate.minimum,
+            rate.basis === "hour"
+              ? Math.round(
+                  (rate.amount * (l.teacherMinutes?.[teacher] ?? l.actualMinutes ?? l.minutes)) /
+                    60,
+                )
+              : rate.basis === "lesson"
+                ? rate.amount
+                : Math.round(
+                    (s.obligations
+                      .filter(
+                        (o) =>
+                          o.sessionIds.includes(l.id) &&
+                          (o.active ||
+                            (l.attendancePayFactor !== undefined &&
+                              !o.retired &&
+                              l.studentCharge &&
+                              enrolled(s, o.studentId, l.courseId, l.date) &&
+                              l.attendance?.[o.studentId]?.status === "excused")) &&
+                          o.currency === rate.currency,
+                      )
+                      .reduce((a, o) => {
+                        const deliveries = o.sessionIds
+                          .map((sid) => sessionById.get(sid))
+                          .filter((x): x is Session => !!x && x.status !== "cancelled");
+                        const minutes = deliveries.reduce((n, x) => n + x.minutes, 0);
+                        if (rate.amount === 10000 && minutes) {
+                          // Allocate rounding remainders across lessons so a full
+                          // tuition share pays every minor unit of each purchase.
+                          deliveries.sort(
+                            (a, b) =>
+                              a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id),
+                          );
+                          const index = deliveries.findIndex((x) => x.id === l.id);
+                          if (index < 0) return a;
+                          const before = deliveries
+                            .slice(0, index)
+                            .reduce((n, x) => n + x.minutes, 0);
+                          const total = o.amount + o.adjustment;
+                          return (
+                            a +
+                            Math.round((total * (before + l.minutes)) / minutes) -
+                            Math.round((total * before) / minutes)
+                          );
+                        }
+                        return (
+                          a + (minutes ? ((o.amount + o.adjustment) * l.minutes) / minutes : 0)
+                        );
+                      }, 0) *
+                      rate.amount) /
+                      10000,
+                  ),
+          ) + rate.extra;
+    const entry: Earning = {
+      id,
+      courseId: l.courseId,
+      sessionId: l.id,
+      teacherId: teacher,
+      amount,
+      currency: rate.currency,
+      committed: l.status === "delivered",
+      approved: false,
+      paid: 0,
+      adjustment: 0,
+      attendanceDeduction: 0,
+    };
+    if (old) Object.assign(old, entry);
+    else {
+      s.earnings.push(entry);
+      earningsById.set(id, entry);
+    }
+  }
+}
+
+export function reconcileEarningDeductions(e: Earning, lesson: Session) {
+  const factor = lesson.attendancePayFactor ?? 1;
+  const manualAdjustment =
+    e.adjustment + (e.attendanceDeduction ?? 0) + (e.cancellationDeduction ?? 0);
+  const deduction = Math.round(Math.max(0, e.amount + manualAdjustment) * (1 - factor));
+  const cancellation = lesson.teacherPay ? 0 : Math.max(0, e.amount + manualAdjustment - deduction);
+  e.adjustment = manualAdjustment - deduction - cancellation;
+  e.attendanceDeduction = deduction;
+  e.cancellationDeduction = cancellation;
+}
+
 export function reconcile(s: State, now: string) {
   reconcileMonthlySubscriptions(s, now);
   const obligationById = new Map(s.obligations.map((o) => [o.id, o]));
@@ -375,233 +612,23 @@ export function reconcile(s: State, now: string) {
   for (const l of s.sessions.filter(
     (l) => l.status !== "cancelled" && course(s, l.courseId).status !== "draft",
   )) {
-    for (const student of new Set(
-      s.enrollments.filter((e) => e.courseId === l.courseId).map((e) => e.studentId),
-    )) {
-      if (!enrolled(s, student, l.courseId, l.date) || represented.has(`${student}|${l.id}`))
-        continue;
-      const t = resolveTerm(s, l, student);
-      const linked = l.predecessors.length
-        ? s.obligations.find(
-            (o) =>
-              o.studentId === student &&
-              !o.retired &&
-              l.predecessors.some((id) => o.sessionIds.includes(id)),
-          )
-        : undefined;
-      if (linked) {
-        linked.sessionIds.push(l.id);
-        represented.add(`${student}|${l.id}`);
-        continue;
-      }
-      if (!t || t.basis === "month") continue;
-      let grouping = l.id;
-      if (t.basis === "course") grouping = t.id;
-      if (t.basis === "package") {
-        const eligible = s.sessions
-          .filter(
-            (x) =>
-              x.courseId === l.courseId &&
-              x.status !== "cancelled" &&
-              enrolled(s, student, x.courseId, x.date) &&
-              resolveTerm(s, x, student)?.id === t.id,
-          )
-          .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-        grouping = `${t.id}/package/${Math.floor(eligible.findIndex((x) => x.id === l.id) / t.units)}`;
-      }
-      const id = `${student}/${grouping}${obligationById.get(`${student}/${grouping}`)?.retired ? `/${t.id}` : ""}`;
-      const existing = obligationById.get(id);
-      if (existing) existing.sessionIds.push(l.id);
-      else
-        s.obligations.push({
-          id,
-          courseId: l.courseId,
-          studentId: student,
-          sessionIds: [l.id],
-          date: l.date,
-          due: addDays(l.date, -course(s, l.courseId).dueDays),
-          amount: tuitionAmount(t, l.minutes),
-          currency: t.currency,
-          committed: l.status === "delivered",
-          termId: t.id,
-          override: null,
-          active: true,
-          invoice: null,
-          adjustment: 0,
-          basis: t.basis,
-        });
-      if (!existing) obligationById.set(id, s.obligations.at(-1)!);
-      represented.add(`${student}|${l.id}`);
-    }
+    ensureSessionObligations(s, l, obligationById, represented);
   }
   for (const o of s.obligations) {
-    if (o.retired) {
-      o.active = false;
-      continue;
-    }
-    if (o.basis === "month") continue;
-    const lessons = o.sessionIds.map((id) => sessionById.get(id)).filter((l): l is Session => !!l);
-    const eligible = lessons.filter(
-      (l) =>
-        l.studentCharge &&
-        l.attendance?.[o.studentId]?.charge !== false &&
-        (l.status !== "cancelled" || l.exception) &&
-        enrolled(s, o.studentId, l.courseId, l.date),
-    );
-    o.active =
-      eligible.length > 0 ||
-      (o.committed &&
-        lessons.some(
-          (l) =>
-            l.status === "delivered" &&
-            l.studentCharge &&
-            l.attendance?.[o.studentId]?.charge !== false,
-        ));
-    if (!o.committed && eligible.length) {
-      const l = eligible.sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0],
-        t = resolveTerm(s, l, o.studentId);
-      if (t) {
-        const originalBasis = o.basis ?? s.terms.find((x) => x.id === o.termId)?.basis;
-        requireValue(
-          !originalBasis || originalBasis === t.basis,
-          "Changing the purchase model requires ending the old agreement and explicitly mapping existing obligations",
-        );
-        Object.assign(
-          o,
-          o.override ?? {
-            amount: tuitionAmount(
-              t,
-              l.predecessors.length
-                ? lessons.filter((x) => !x.predecessors.length).reduce((n, x) => n + x.minutes, 0)
-                : l.minutes,
-            ),
-            currency: t.currency,
-          },
-        );
-        o.termId = t.id;
-      } else if (!o.override) o.active = false;
-      o.date = l.date;
-      o.due = addDays(l.date, -course(s, o.courseId).dueDays);
-    }
-    if (eligible.length) {
-      o.date = eligible.map((l) => l.date).sort()[0];
-      if (!o.invoice) o.due = addDays(o.date, -course(s, o.courseId).dueDays);
-    }
-    if (
-      lessons.some(
-        (l) => l.status === "delivered" || (l.status !== "cancelled" && l.startsAt <= now),
-      )
-    )
-      o.committed = true;
+    reconcileObligation(s, o, sessionById, now);
   }
   const funded = new Set(
     balances(s, now).flatMap((a) => a.coverage.filter((x) => x.paid > 0).map((x) => x.id)),
   );
   for (const o of s.obligations) if (funded.has(o.id)) o.committed = true;
   const earningsById = new Map(s.earnings.map((e) => [e.id, e]));
-  for (const l of s.sessions)
-    for (const teacher of l.teachers) {
-      const rate = s.rates.filter(
-        (r) => r.courseId === l.courseId && r.teacherId === teacher && inPeriod(l.date, r),
-      )[0];
-      if (!rate) continue;
-      const id = `${l.id}/${teacher}`,
-        old = earningsById.get(id);
-      if (old?.committed || old?.agreed) {
-        if (l.status === "delivered") old.committed = true;
-        continue;
-      }
-      const amount =
-        !l.teacherPay || (l.status === "cancelled" && !l.exception)
-          ? 0
-          : Math.max(
-              rate.minimum,
-              rate.basis === "hour"
-                ? Math.round(
-                    (rate.amount * (l.teacherMinutes?.[teacher] ?? l.actualMinutes ?? l.minutes)) /
-                      60,
-                  )
-                : rate.basis === "lesson"
-                  ? rate.amount
-                  : Math.round(
-                      (s.obligations
-                        .filter(
-                          (o) =>
-                            o.sessionIds.includes(l.id) &&
-                            (o.active ||
-                              (l.attendancePayFactor !== undefined &&
-                                !o.retired &&
-                                l.studentCharge &&
-                                enrolled(s, o.studentId, l.courseId, l.date) &&
-                                l.attendance?.[o.studentId]?.status === "excused")) &&
-                            o.currency === rate.currency,
-                        )
-                        .reduce((a, o) => {
-                          const deliveries = o.sessionIds
-                            .map((sid) => sessionById.get(sid))
-                            .filter((x): x is Session => !!x && x.status !== "cancelled");
-                          const minutes = deliveries.reduce((n, x) => n + x.minutes, 0);
-                          if (rate.amount === 10000 && minutes) {
-                            // Allocate rounding remainders across lessons so a full
-                            // tuition share pays every minor unit of each purchase.
-                            deliveries.sort(
-                              (a, b) =>
-                                a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id),
-                            );
-                            const index = deliveries.findIndex((x) => x.id === l.id);
-                            if (index < 0) return a;
-                            const before = deliveries
-                              .slice(0, index)
-                              .reduce((n, x) => n + x.minutes, 0);
-                            const total = o.amount + o.adjustment;
-                            return (
-                              a +
-                              Math.round((total * (before + l.minutes)) / minutes) -
-                              Math.round((total * before) / minutes)
-                            );
-                          }
-                          return (
-                            a + (minutes ? ((o.amount + o.adjustment) * l.minutes) / minutes : 0)
-                          );
-                        }, 0) *
-                        rate.amount) /
-                        10000,
-                    ),
-            ) + rate.extra;
-      const entry: Earning = {
-        id,
-        courseId: l.courseId,
-        sessionId: l.id,
-        teacherId: teacher,
-        amount,
-        currency: rate.currency,
-        committed: l.status === "delivered",
-        approved: false,
-        paid: 0,
-        adjustment: 0,
-        attendanceDeduction: 0,
-      };
-      if (old) Object.assign(old, entry);
-      else {
-        s.earnings.push(entry);
-        earningsById.set(id, entry);
-      }
-    }
+  for (const l of s.sessions) reconcileLessonEarnings(s, l, sessionById, earningsById);
   // Keep recorded payouts and manual adjustments intact when attendance is corrected.
   // The separate deduction makes repeated reconciliation idempotent and reversible.
   for (const e of s.earnings) {
     const lesson = sessionById.get(e.sessionId);
     requireValue(lesson, "The selected record no longer exists");
-    const factor = lesson.attendancePayFactor ?? 1;
-    const manualAdjustment =
-      e.adjustment + (e.attendanceDeduction ?? 0) + (e.cancellationDeduction ?? 0);
-    const deduction = Math.round(Math.max(0, e.amount + manualAdjustment) * (1 - factor));
-    const cancellation = lesson.teacherPay
-      ? 0
-      : Math.max(0, e.amount + manualAdjustment - deduction);
-    e.adjustment = manualAdjustment - deduction - cancellation;
-    e.attendanceDeduction = deduction;
-    e.cancellationDeduction = cancellation;
+    reconcileEarningDeductions(e, lesson);
   }
   for (const e of s.earnings) {
     const lesson = sessionById.get(e.sessionId);

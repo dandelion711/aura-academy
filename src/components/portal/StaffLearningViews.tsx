@@ -184,9 +184,14 @@ export function AttendanceManager({
 
   const lessonGroups = useMemo(() => {
     const groups = new Map<string, LessonAttendanceRecord[]>();
-    records.forEach((record) =>
-      groups.set(record.lessonId, [...(groups.get(record.lessonId) ?? []), record]),
-    );
+    for (const record of records) {
+      let list = groups.get(record.lessonId);
+      if (!list) {
+        list = [];
+        groups.set(record.lessonId, list);
+      }
+      list.push(record);
+    }
     return [...groups.values()].sort(
       (a, b) => new Date(b[0].startsAt).getTime() - new Date(a[0].startsAt).getTime(),
     );

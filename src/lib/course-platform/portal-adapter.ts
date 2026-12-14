@@ -104,38 +104,55 @@ export function portalAttendance(
   snapshot: CoursePortalSnapshot,
   studentId?: string,
 ): LessonAttendanceRecord[] {
+  const coursesById = new Map(snapshot.state.courses.map((course) => [course.id, course]));
+  const peopleById = new Map((snapshot.people ?? []).map((person) => [person.id, person]));
+  const enrollmentsByCourse = new Map<string, typeof snapshot.state.enrollments>();
+  for (const enrollment of snapshot.state.enrollments) {
+    if (studentId && enrollment.studentId !== studentId) continue;
+    let list = enrollmentsByCourse.get(enrollment.courseId);
+    if (!list) {
+      list = [];
+      enrollmentsByCourse.set(enrollment.courseId, list);
+    }
+    list.push(enrollment);
+  }
   const sessions = snapshot.state.sessions.filter((lesson) => lesson.status !== "cancelled");
   return sessions.flatMap((lesson) => {
-    const course = snapshot.state.courses.find((item) => item.id === lesson.courseId)!;
+    const course = coursesById.get(lesson.courseId)!;
+    const courseEnrollments = enrollmentsByCourse.get(course.id) ?? [];
     const students = [
       ...new Set(
-        snapshot.state.enrollments
+        courseEnrollments
           .filter(
-            (enrollment) =>
-              enrollment.courseId === course.id &&
-              (!studentId || enrollment.studentId === studentId) &&
-              participates(snapshot.state, enrollment.studentId, lesson),
+            (e) =>
+              e.from <= lesson.date &&
+              (!e.until || lesson.date < e.until) &&
+              !e.pauses.some((p) => p.from <= lesson.date && (!p.until || lesson.date < p.until)),
           )
           .map((enrollment) => enrollment.studentId),
       ),
     ];
+    const subjectName =
+      course.subjects.find((subject) => subject.id === lesson.subjectId)?.name ?? "Lesson";
+    const mappedLessonId = portalId(snapshot, lesson.id);
+    const mappedClassId = portalId(snapshot, course.id);
+    const lessonStatus =
+      lesson.status === "planned"
+        ? ("scheduled" as const)
+        : lesson.status === "delivered"
+          ? ("completed" as const)
+          : ("cancelled" as const);
     return students.map((id) => ({
-      lessonId: portalId(snapshot, lesson.id),
-      classId: portalId(snapshot, course.id),
+      lessonId: mappedLessonId,
+      classId: mappedClassId,
       className: course.name,
       level: course.level ?? "",
-      lessonTitle:
-        course.subjects.find((subject) => subject.id === lesson.subjectId)?.name ?? "Lesson",
+      lessonTitle: subjectName,
       startsAt: lesson.startsAt,
       durationMinutes: lesson.minutes,
       studentId: id,
-      studentName: snapshot.people?.find((person) => person.id === id)?.name ?? "Student",
-      lessonStatus:
-        lesson.status === "planned"
-          ? ("scheduled" as const)
-          : lesson.status === "delivered"
-            ? ("completed" as const)
-            : ("cancelled" as const),
+      studentName: peopleById.get(id)?.name ?? "Student",
+      lessonStatus,
       status: lesson.status === "cancelled" ? null : (lesson.attendance?.[id]?.status ?? null),
     }));
   });

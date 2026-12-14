@@ -12,6 +12,7 @@ import {
   addDays,
 } from "../src/lib/course-platform/domain.ts";
 import { filterCourseState } from "../src/lib/course-platform/access.ts";
+import { executeAttendance } from "../src/lib/course-platform/attendance.ts";
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.AURA_PLAYWRIGHT_PATH || "playwright");
 const backend = readFileSync(".env.local", "utf8").match(
@@ -230,6 +231,35 @@ try {
           });
         }
         try {
+          if (body.action === "attendance") {
+            const outcome = executeAttendance(
+              state,
+              body.commands,
+              { id: profile.id, role, active: true },
+              now,
+            );
+            if (!outcome.replayed) {
+              const mergeRows = (rows, updates) => {
+                if (!updates.length) return rows;
+                const byId = new Map(updates.map((row) => [row.id, row]));
+                const next = rows.map((row) => byId.get(row.id) ?? row);
+                const existing = new Set(rows.map((row) => row.id));
+                return [...next, ...updates.filter((row) => !existing.has(row.id))];
+              };
+              state = {
+                ...state,
+                revision: outcome.nextRevision,
+                sessions: state.sessions.map((item) =>
+                  item.id === outcome.lesson.id ? outcome.lesson : item,
+                ),
+                obligations: mergeRows(state.obligations, outcome.changedObligations),
+                earnings: mergeRows(state.earnings, outcome.changedEarnings),
+                audit: [...state.audit, ...outcome.newAudit],
+              };
+              applied++;
+            }
+            return send(outcome.delta);
+          }
           const result = preview(state, body.commands, { id: profile.id, role, active: true }, now);
           if (body.action === "preview")
             return send({

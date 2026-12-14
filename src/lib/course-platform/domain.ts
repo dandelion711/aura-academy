@@ -464,6 +464,61 @@ export function findReplacement(s: State, lesson: Session, now: string) {
   return replacement;
 }
 
+export function applySessionAttendance(s: State, cmd: Command, now: string): Session {
+  const d = cmd.data;
+  const c = cmd.courseId ? course(s, cmd.courseId) : null;
+  requireValue(
+    cmd.id && cmd.reason.trim() && cmd.reason.length <= 1000,
+    "Enter a reason for the change",
+  );
+  const historical = d.historical === true;
+  const l = byId(s.sessions, d.id);
+  requireValue(
+    !s.closedThrough || l.date > s.closedThrough,
+    "This period is closed. Post a current adjustment instead",
+  );
+  requireValue(
+    l.date >= localTime(now, c?.timezone ?? "Asia/Dubai").slice(0, 10) || historical,
+    "Review this as a historical correction",
+  );
+  requireValue(
+    l.startsAt > now || historical,
+    "This lesson has started. Review this as a historical correction",
+  );
+  requireValue(
+    l.courseId === c?.id && enrolled(s, d.studentId, l.courseId, l.date),
+    "Choose a participating student",
+  );
+  requireValue(
+    ["present", "late", "absent", "excused"].includes(d.status),
+    "Choose a valid attendance outcome",
+  );
+  requireValue(
+    l.status !== "cancelled",
+    "Restore the cancelled lesson before recording attendance",
+  );
+  requireValue(
+    !s.closedThrough || !d.from || d.from > s.closedThrough,
+    "This period is closed. Post a current adjustment instead",
+  );
+  l.attendance = {
+    ...l.attendance,
+    [d.studentId]: { status: d.status, charge: d.charge ?? d.status !== "excused" },
+  };
+  const students = [
+    ...new Set(
+      s.enrollments
+        .filter((e) => e.courseId === l.courseId && enrolled(s, e.studentId, l.courseId, l.date))
+        .map((e) => e.studentId),
+    ),
+  ];
+  const excused = students.filter((id) => l.attendance?.[id]?.status === "excused").length;
+  l.attendancePayFactor = c?.payExcusedStudents ? 1 : (students.length - excused) / students.length;
+  if (l.status === "planned" && students.length > 0 && students.every((id) => l.attendance?.[id]))
+    l.status = "delivered";
+  return l;
+}
+
 function applyOne(
   s: State,
   cmd: Command,
@@ -837,42 +892,7 @@ function applyOne(
       break;
     }
     case "session.attendance": {
-      const l = byId(s.sessions, d.id);
-      requireValue(
-        l.courseId === c?.id && enrolled(s, d.studentId, l.courseId, l.date),
-        "Choose a participating student",
-      );
-      requireValue(
-        ["present", "late", "absent", "excused"].includes(d.status),
-        "Choose a valid attendance outcome",
-      );
-      requireValue(
-        l.status !== "cancelled",
-        "Restore the cancelled lesson before recording attendance",
-      );
-      l.attendance = {
-        ...l.attendance,
-        [d.studentId]: { status: d.status, charge: d.charge ?? d.status !== "excused" },
-      };
-      const students = [
-        ...new Set(
-          s.enrollments
-            .filter(
-              (e) => e.courseId === l.courseId && enrolled(s, e.studentId, l.courseId, l.date),
-            )
-            .map((e) => e.studentId),
-        ),
-      ];
-      const excused = students.filter((id) => l.attendance?.[id]?.status === "excused").length;
-      l.attendancePayFactor = c?.payExcusedStudents
-        ? 1
-        : (students.length - excused) / students.length;
-      if (
-        l.status === "planned" &&
-        students.length > 0 &&
-        students.every((id) => l.attendance?.[id])
-      )
-        l.status = "delivered";
+      applySessionAttendance(s, cmd, now);
       break;
     }
     case "course.subject": {

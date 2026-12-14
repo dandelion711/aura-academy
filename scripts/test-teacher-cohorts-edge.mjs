@@ -209,7 +209,7 @@ test("audit accounts can read dashboards and preview, but cannot mutate courses"
   try {
     for (actor of [profiles[0], profiles[1], profiles[2]]) {
       assert.equal((await call({ action: "load" })).status, 200);
-      for (const action of ["apply", "draft", "erase", "future-mutation"]) {
+      for (const action of ["apply", "attendance", "draft", "erase", "future-mutation"]) {
         const result = await call({ action, lighthouse_audit: false });
         assert.equal(result.status, 403);
         assert.equal(result.data.error, "Audit accounts are read-only");

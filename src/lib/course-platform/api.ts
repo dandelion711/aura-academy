@@ -1,3 +1,4 @@
+import type { AttendanceDelta } from "./attendance.ts";
 import type { PortalReadScope } from "./read-scope.ts";
 import { supabase, canUseSupabase } from "../supabase";
 import { portalRequestError } from "../request-error";
@@ -108,6 +109,10 @@ export async function reviewCourses(commands: Command[]): Promise<Review> {
 export async function findCohortStudents(courseId: string | undefined, query: string) {
   const result = await call({ action: "students", courseId, query });
   return result.students as { id: string; name: string; status: string }[];
+}
+export type { AttendanceDelta };
+export async function recordAttendance(commands: Command[]): Promise<AttendanceDelta> {
+  return mutate({ action: "attendance", commands });
 }
 export async function applyCourses(
   commands: Command[],

@@ -127,10 +127,15 @@ export function AttendanceCalendar({
   }, [selectedDate]);
   const entriesByDate = useMemo(() => {
     const result = new Map<string, CalendarAttendanceEntry[]>();
-    entries.forEach((entry) => {
+    for (const entry of entries) {
       const key = entryKey(entry.date);
-      result.set(key, [...(result.get(key) ?? []), entry]);
-    });
+      let list = result.get(key);
+      if (!list) {
+        list = [];
+        result.set(key, list);
+      }
+      list.push(entry);
+    }
     return result;
   }, [entries]);
   const days = calendarMonthDays(month);

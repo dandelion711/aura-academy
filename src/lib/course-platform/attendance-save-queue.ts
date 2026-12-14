@@ -32,8 +32,10 @@ export function createAttendanceSaveQueue(
         const batch = pending.filter((item) => item.mark.lessonId === lessonId).slice(0, 250);
         const selected = new Set(batch);
         pending = pending.filter((item) => !selected.has(item));
+        const deduped = new Map<string, AttendanceMark>();
+        for (const item of batch) deduped.set(item.mark.studentId, item.mark);
         try {
-          await save(batch.map((item) => item.mark));
+          await save([...deduped.values()]);
           batch.forEach((item) => item.resolve());
         } catch (error) {
           batch.forEach((item) => item.reject(error));

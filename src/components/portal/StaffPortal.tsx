@@ -19,17 +19,16 @@ import { usePortalLocation } from "@/hooks/use-portal-location";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { discountFromPrices } from "@/lib/billing";
 import {
-  applyCourses,
   loadCourses,
-  reviewCourses,
+  recordAttendance,
   type CoursePortalSnapshot,
 } from "@/lib/course-platform/api";
+import { patchAttendanceSnapshot } from "@/lib/course-platform/attendance";
 import {
   createAttendanceSaveQueue,
   type AttendanceMark,
 } from "@/lib/course-platform/attendance-save-queue";
 import { emptyState, execute, preview } from "@/lib/course-platform/domain";
-import { isHistoricalCorrectionError } from "@/lib/course-platform/drafts";
 import { courseLanguageName } from "@/lib/course-platform/languages";
 import { portalAttendance, portalClasses } from "@/lib/course-platform/portal-adapter";
 import { browserTimezone } from "@/lib/course-platform/timezones";
@@ -201,7 +200,7 @@ export function StaffPortal() {
   const [demoCohortEditing, setDemoCohortEditing] = useState(false);
   const attendanceBatchSaveRef = useRef<(marks: AttendanceMark[]) => Promise<void>>(async () => {});
   const [enqueueAttendance] = useState(() =>
-    createAttendanceSaveQueue((marks) => attendanceBatchSaveRef.current(marks)),
+    createAttendanceSaveQueue((marks) => attendanceBatchSaveRef.current(marks), 0),
   );
   useEffect(() => {
     if (demoMode || analyticsActive) return;
@@ -572,8 +571,6 @@ export function StaffPortal() {
     const record = attendanceRecords.find((item) => item.lessonId === lessonId);
     const classRecord = classes.find((item) => item.id === record?.classId);
     if (classRecord?.engineId) {
-      // Preview/apply already load authoritative state on the server. The local
-      // snapshot is only needed to resolve stable lesson/course identities.
       const snapshot = courseSnapshotRef.current;
       if (!snapshot)
         throw new Error(tr("This lesson is out of date. Refresh the page and try again."));
@@ -583,7 +580,7 @@ export function StaffPortal() {
       );
       if (!lesson)
         throw new Error(tr("This lesson is out of date. Refresh the page and try again."));
-      let commands = marks.map(({ studentId, status }) => ({
+      const commands = marks.map(({ studentId, status }) => ({
         id: crypto.randomUUID(),
         type: "session.attendance",
         courseId: lesson.courseId,
@@ -592,57 +589,13 @@ export function StaffPortal() {
           id: lesson.id,
           studentId,
           status,
-          ...(lesson.startsAt <= new Date().toISOString() ? { historical: true } : {}),
+          historical: true,
         },
       }));
-      let review;
-      try {
-        review = await reviewCourses(commands);
-      } catch (error) {
-        if (
-          commands.every((command) => command.data.historical) ||
-          !isHistoricalCorrectionError(error)
-        )
-          throw error;
-        commands = commands.map((command) => ({
-          ...command,
-          data: { ...command.data, historical: true },
-        }));
-        review = await reviewCourses(commands);
-      }
-      const result = await applyCourses(commands, review.token, false);
-      attendanceRevisionRef.current = Math.max(
-        attendanceRevisionRef.current,
-        result.state.revision,
-      );
-      const nextSnapshot = { ...snapshot, state: result.state, balances: result.balances };
-      // Concurrent course changes can introduce identities absent from the
-      // cached snapshot. Reload those mappings only when they are needed.
-      if (
-        result.state.courses.some(
-          (course) =>
-            !snapshot.identities[course.id] ||
-            course.subjects.some((subject) => !snapshot.identities[`${course.id}/${subject.id}`]),
-        ) ||
-        result.state.sessions.some((session) => !snapshot.identities[session.id])
-      ) {
-        // The save succeeded. Refresh new mappings in the background so a
-        // failed refresh cannot incorrectly roll back the saved mark in the UI.
-        setRefreshVersion((value) => value + 1);
-        const savedLesson = result.state.sessions.find((session) => session.id === lesson.id)!;
-        setAttendanceRecords((records) =>
-          records.map((record) =>
-            record.lessonId === lessonId
-              ? {
-                  ...record,
-                  status: savedLesson.attendance?.[record.studentId]?.status ?? null,
-                  lessonStatus: savedLesson.status === "delivered" ? "completed" : "scheduled",
-                }
-              : record,
-          ),
-        );
-        return;
-      }
+      const delta = await recordAttendance(commands);
+      attendanceRevisionRef.current = Math.max(attendanceRevisionRef.current, delta.revision);
+      const base = courseSnapshotRef.current ?? snapshot;
+      const nextSnapshot = patchAttendanceSnapshot(base, delta);
       if (
         !courseSnapshotRef.current ||
         nextSnapshot.state.revision >= courseSnapshotRef.current.state.revision
@@ -650,8 +603,20 @@ export function StaffPortal() {
         courseSnapshotRef.current = nextSnapshot;
       const latestSnapshot = courseSnapshotRef.current;
       setCourseSnapshot(latestSnapshot);
-      setClasses(portalClasses(latestSnapshot));
-      setAttendanceRecords(portalAttendance(latestSnapshot));
+      setAttendanceRecords((records) =>
+        records.map((item) =>
+          item.lessonId === lessonId
+            ? {
+                ...item,
+                status: delta.lesson.attendance?.[item.studentId]?.status ?? null,
+                lessonStatus: delta.lesson.status === "delivered" ? "completed" : "scheduled",
+              }
+            : item,
+        ),
+      );
+      if (lesson.status !== delta.lesson.status) {
+        setClasses(portalClasses(latestSnapshot));
+      }
       return;
     }
     const statuses = Object.fromEntries(marks.map((mark) => [mark.studentId, mark.status]));

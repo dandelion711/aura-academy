@@ -1,7 +1,7 @@
 import { currencyDigits, formatCurrencyAmount } from "./currencies.ts";
 import { balances } from "./ledger.ts";
 import { addDays, enrolled, inPeriod, localTime } from "./time.ts";
-import type { Command, Course, State } from "./types.ts";
+import type { AccountSummary, Command, Course, State } from "./types.ts";
 
 export type CourseNotificationKind = "payment" | "schedule" | "earnings";
 
@@ -97,19 +97,23 @@ function activeStudentsForSessionDates(state: State, courseId: string, dates: st
 }
 
 /**
- * Computes managed-cohort payment reminders using obligation due dates (`dueDays`)
- * and emits prefix resolve rules so paid, paused, ended, or archived accounts auto-resolve.
+ * Computes managed-cohort payment reminders for the specified students (or all students)
+ * using obligation due dates (`dueDays`) and emits prefix resolve rules so paid, paused,
+ * ended, or archived accounts auto-resolve.
  */
-export function computeManagedPaymentReminders(
+export function computeManagedPaymentRemindersForStudents(
   state: State,
   now: string,
+  studentIds?: ReadonlySet<string>,
+  precomputedAccounts?: AccountSummary[],
 ): CourseNotificationSyncPayload {
+  if (studentIds && studentIds.size === 0) return { items: [], resolve: [] };
   const items: CourseNotificationItem[] = [];
   const resolve: CourseNotificationResolveRule[] = [];
 
   const coursesById = new Map<string, Course>(state.courses.map((c) => [c.id, c]));
   const obligationsById = new Map(state.obligations.map((o) => [o.id, o]));
-  const accounts = balances(state, now);
+  const accounts = precomputedAccounts ?? balances(state, now);
 
   // Collect every (courseId, studentId) pair so resolved/archived/paused accounts still get cleanup rules.
   const pairMap = new Map<
@@ -127,12 +131,17 @@ export function computeManagedPaymentReminders(
   };
 
   for (const enrollment of state.enrollments) {
-    ensurePair(enrollment.courseId, enrollment.studentId);
+    if (!studentIds || studentIds.has(enrollment.studentId)) {
+      ensurePair(enrollment.courseId, enrollment.studentId);
+    }
   }
   for (const obligation of state.obligations) {
-    ensurePair(obligation.courseId, obligation.studentId);
+    if (!studentIds || studentIds.has(obligation.studentId)) {
+      ensurePair(obligation.courseId, obligation.studentId);
+    }
   }
   for (const account of accounts) {
+    if (studentIds && !studentIds.has(account.studentId)) continue;
     const entry = ensurePair(account.courseId, account.studentId);
     for (const cov of account.coverage) {
       if (cov.remaining <= 0) continue;
@@ -225,6 +234,17 @@ export function computeManagedPaymentReminders(
   }
 
   return { items, resolve };
+}
+
+/**
+ * Computes managed-cohort payment reminders using obligation due dates (`dueDays`)
+ * and emits prefix resolve rules so paid, paused, ended, or archived accounts auto-resolve.
+ */
+export function computeManagedPaymentReminders(
+  state: State,
+  now: string,
+): CourseNotificationSyncPayload {
+  return computeManagedPaymentRemindersForStudents(state, now);
 }
 
 /**
