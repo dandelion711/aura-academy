@@ -27,8 +27,9 @@ import {
   type Course,
   type ExamComponent,
 } from "@/lib/certificates/domain";
+import { GlassClassSelect } from "@/components/ui/portal-glass-select";
 import { evaluationCsv } from "@/lib/certificates/evaluation-export";
-import { Button } from "@/components/ui/button";
+
 import { ShieldCheck, Download } from "lucide-react";
 import { MutationForm } from "./CertificateForms";
 
@@ -195,7 +196,9 @@ export function TeacherEvaluationForm({
         </div>
       ))}
       <label className="block space-y-2 text-sm font-medium">
-        <span>{tr("What aspects of the course or instruction were most effective? (optional)")}</span>
+        <span>
+          {tr("What aspects of the course or instruction were most effective? (optional)")}
+        </span>
         <textarea
           name="liked"
           maxLength={4000}
@@ -203,7 +206,9 @@ export function TeacherEvaluationForm({
         />
       </label>
       <label className="block space-y-2 text-sm font-medium">
-        <span>{tr("What suggestions do you have for improving the course or instruction? (optional)")}</span>
+        <span>
+          {tr("What suggestions do you have for improving the course or instruction? (optional)")}
+        </span>
         <textarea
           name="improvements"
           maxLength={4000}
@@ -237,41 +242,40 @@ export function AdminTeacherEvaluations({
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   return (
-    <section className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-semibold">{tr("Teacher evaluations")}</h2>
-          <p className="mt-2 text-sm text-slate-500">
-            {tr("Anonymous responses · Administrators only")}
-          </p>
+    <section className="space-y-4">
+      <div className="cert-card space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="text-xl font-semibold">
+              {tr("Teacher evaluations")} · {responses.length}
+            </h2>
+            <p className="mt-2 text-sm text-slate-500">
+              {tr("Anonymous responses · Administrators only")}
+            </p>
+          </div>
+          <GlassButton variant="filled" onClick={download} disabled={!responses.length}>
+            <Download size={16} className="mr-2" />
+            {tr("Export CSV")}
+          </GlassButton>
         </div>
-        <Button variant="outline" onClick={download} disabled={!responses.length}>
-          <Download size={16} className="mr-2" />
-          {tr("Export CSV")}
-        </Button>
+        <div className="max-w-sm">
+          <GlassClassSelect
+            value={courseId}
+            label={tr("Course")}
+            onValueChange={setCourseId}
+            size="lg"
+            options={[
+              { value: "", label: tr("All courses") },
+              ...courses.map((course) => ({ value: course.id, label: course.name })),
+            ]}
+          />
+        </div>
       </div>
-      <label className="block max-w-sm space-y-2 text-sm font-medium">
-        <span>{tr("Course")}</span>
-        <select
-          value={courseId}
-          onChange={(event) => setCourseId(event.target.value)}
-          className="w-full rounded-lg border border-slate-200 bg-white p-3"
-        >
-          <option value="">{tr("All courses")}</option>
-          {courses.map((course) => (
-            <option key={course.id} value={course.id}>
-              {course.name}
-            </option>
-          ))}
-        </select>
-      </label>
       {!responses.length && (
-        <p className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-sm text-slate-500">
-          {tr("No evaluations yet")}
-        </p>
+        <p className="cert-card text-center text-sm text-slate-500">{tr("No evaluations yet")}</p>
       )}
       {responses.map((evaluation) => (
-        <article key={evaluation.id} className="rounded-xl border border-slate-200 bg-white p-5">
+        <article key={evaluation.id} className="cert-card">
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
             <div>
               <h3 className="font-semibold">{evaluation.evaluation_id}</h3>

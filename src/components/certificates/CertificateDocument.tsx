@@ -2,7 +2,8 @@ import { usePortalI18n } from "@/i18n/PortalI18n";
 import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useRef, useState } from "react";
 import { Award, ShieldCheck, Download } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { GlassButton } from "@/components/ui/portal-glass";
+import { CopyVerification } from "./CertificateShell";
 import type { Certificate } from "@/lib/certificates/domain";
 
 import {
@@ -74,7 +75,7 @@ export function CertificateDocument({ certificate: c }: { certificate: Certifica
   const d = c.details;
   if (!d)
     return (
-      <p>
+      <p className="cert-card">
         {tr(
           "This historical certificate has no online document. Contact the academy for assistance.",
         )}
@@ -83,31 +84,36 @@ export function CertificateDocument({ certificate: c }: { certificate: Certifica
   const url = certificateVerificationUrl(c.verification_token);
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
+      <div className="cert-card flex flex-wrap items-center justify-between gap-3 print:hidden">
         <span
           className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm ${c.revoked_at ? "bg-red-50 text-red-800" : "bg-emerald-50 text-emerald-800"}`}
         >
           <ShieldCheck size={16} />
           {c.revoked_at ? tr("Revoked certificate") : tr("Verified academy record")}
         </span>
-        {pdfUrl ? (
-          <Button variant="outline" asChild>
-            <a href={pdfUrl} download={certificatePdfFilename(c.credential_code)}>
+        <div className="cert-actions">
+          {!c.revoked_at && <CopyVerification token={c.verification_token} />}
+          {pdfUrl ? (
+            <a
+              className="cert-link"
+              href={pdfUrl}
+              download={certificatePdfFilename(c.credential_code)}
+            >
               <Download size={16} /> {tr("Download PDF")}
             </a>
-          </Button>
-        ) : (
-          <Button
-            variant="outline"
-            disabled={!downloadError}
-            onClick={() => setRetry((v) => v + 1)}
-          >
-            <Download size={16} /> {downloadError ? tr("Retry") : tr("Preparing PDF…")}
-          </Button>
-        )}
+          ) : (
+            <GlassButton
+              variant="filled"
+              disabled={!downloadError}
+              onClick={() => setRetry((v) => v + 1)}
+            >
+              <Download size={16} /> {downloadError ? tr("Retry") : tr("Preparing PDF…")}
+            </GlassButton>
+          )}
+        </div>
       </div>
       {downloadError && (
-        <p role="alert" className="text-sm text-red-800">
+        <p role="alert" className="cert-card text-sm text-red-800">
           {tr(downloadError)}
         </p>
       )}

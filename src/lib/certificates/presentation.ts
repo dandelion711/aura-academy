@@ -22,3 +22,15 @@ export function certificateLanguageName(code: string) {
     return code;
   }
 }
+
+// Extract only an academy lookup value. Never navigate to a pasted URL.
+export function certificateLookup(value: string) {
+  let token = value.trim();
+  const prefix = certificatePublicOrigin + "/verify/";
+  if (token.startsWith(prefix))
+    token = token.slice(prefix.length).split(/[?#]/)[0].replace(/\/$/, "");
+  if (!/^[a-zA-Z0-9_-]{1,36}$/.test(token)) return null;
+  return /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(token)
+    ? token.toLowerCase()
+    : token.toUpperCase();
+}

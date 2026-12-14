@@ -1,44 +1,60 @@
 import { PortalErrorMessage } from "@/components/portal/PortalErrorMessage";
-import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { CertificateShell } from "./CertificateShell";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { useEffect, useState, type FormEvent } from "react";
-import { Link } from "@tanstack/react-router";
-import { Search, ArrowLeft, FileCheck2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Search, FileCheck2 } from "lucide-react";
+import { GlassButton, GlassInput } from "@/components/ui/portal-glass";
 import { Input } from "@/components/ui/input";
 import { verifyCertificate, requestPapers } from "@/lib/certificates/api";
 import { labels, components, type Certificate } from "@/lib/certificates/domain";
+import { certificateLookup } from "@/lib/certificates/presentation";
 import { CertificateDocument } from "./CertificateDocument";
 
 export function VerificationSearch() {
   const { tr } = usePortalI18n();
 
   const [serial, setSerial] = useState("");
+  const [invalid, setInvalid] = useState(false);
   return (
     <form
       action="/certificates"
-      className="flex flex-wrap gap-2"
+      className="cert-search"
       onSubmit={(e) => {
         e.preventDefault();
-        if (serial.trim())
-          window.location.assign(`/verify/${encodeURIComponent(serial.trim().toUpperCase())}`);
+        const lookup = certificateLookup(serial);
+        if (!lookup) {
+          setInvalid(true);
+          return;
+        }
+        window.location.assign(`/verify/${encodeURIComponent(lookup)}`);
       }}
     >
       <label className="sr-only" htmlFor="certificate-search">
         {tr("Certificate serial number")}
       </label>
-      <Input
+      <GlassInput
+        size="lg"
         id="certificate-search"
         placeholder={tr("AB-ZHO-12345")}
         value={serial}
-        onChange={(e) => setSerial(e.target.value)}
-        maxLength={36}
+        onValueChange={(v) => {
+          setSerial(v);
+          setInvalid(false);
+        }}
+        aria-invalid={invalid}
+        aria-describedby={invalid ? "invalid-serial" : undefined}
+        maxLength={512}
         required
-        className="min-w-44 flex-1 bg-white font-mono"
+        className="min-w-0 flex-1 font-mono"
       />
-      <Button type="submit">
+      <GlassButton variant="filled" type="submit" disabled={!serial.trim()}>
         <Search size={16} /> {tr("Verify certificate")}
-      </Button>
+      </GlassButton>
+      {invalid && (
+        <p role="alert" id="invalid-serial" className="basis-full text-sm text-red-800">
+          {tr("Check the serial number or paste the full Aura Academy verification link.")}
+        </p>
+      )}
     </form>
   );
 }
@@ -95,38 +111,28 @@ export function PublicVerification({ token }: { token: string }) {
     }
   }
   return (
-    <main className="certificate-public min-h-screen bg-[#f4f6f8] px-4 py-8 text-slate-800 sm:px-8">
-      <div className="mx-auto max-w-4xl space-y-8">
-        <div className="print:hidden">
-          <Link
-            to="/certificates"
-            className="mb-7 inline-flex items-center gap-2 text-sm text-slate-600"
-          >
-            <ArrowLeft size={16} /> {tr("Certificate portal")}
-          </Link>
-          <div className="mb-4 flex justify-end">
-            <LanguageSwitcher />
-          </div>
+    <CertificateShell verify>
+      <main id="certificate-content" tabIndex={-1} className="mx-auto max-w-4xl space-y-5">
+        <section className="cert-card print:hidden">
+          <h2 className="mb-3 font-semibold">{tr("Verify a certificate")}</h2>
           <VerificationSearch />
-        </div>
+        </section>
         {loading ? (
-          <p role="status">{tr("Checking the academy register…")}</p>
+          <p role="status" className="cert-card">
+            {tr("Checking the academy register…")}
+          </p>
         ) : error ? (
           <div role="alert" className="rounded-xl bg-red-50 p-5 text-red-800">
             <div>
               <PortalErrorMessage error={error} fallback="Verification is unavailable:" />
             </div>
-            <Button
-              className="mt-4"
-              variant="outline"
-              onClick={() => setRetry((value) => value + 1)}
-            >
+            <GlassButton className="mt-4" onClick={() => setRetry((value) => value + 1)}>
               {tr("Retry")}
-            </Button>
+            </GlassButton>
           </div>
         ) : !certificate ? (
-          <section className="rounded-2xl bg-white p-8">
-            <h1 className="font-serif text-3xl">{tr("Certificate not found")}</h1>
+          <section className="cert-card">
+            <h1 className="text-2xl font-semibold">{tr("Certificate not found")}</h1>
             <p className="mt-3 text-slate-500">
               {tr(
                 "Check the serial number or contact the academy. This link does not identify a published certificate.",
@@ -140,10 +146,10 @@ export function PublicVerification({ token }: { token: string }) {
               components.some(
                 (k) => certificate.details?.[k === "final" ? "exam_score" : `${k}_score`] != null,
               ) && (
-                <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 print:hidden">
+                <section className="cert-card cert-form print:hidden">
                   <div className="flex items-center gap-3">
                     <FileCheck2 className="text-sky-700" />
-                    <h2 className="font-serif text-2xl">
+                    <h2 className="text-xl font-semibold">
                       {tr("Request original examination papers")}
                     </h2>
                   </div>
@@ -249,16 +255,21 @@ export function PublicVerification({ token }: { token: string }) {
                           {tr(requestError)}
                         </p>
                       )}
-                      <Button type="submit" disabled={sending} className="w-fit">
+                      <GlassButton
+                        variant="filled"
+                        type="submit"
+                        disabled={sending}
+                        className="w-fit"
+                      >
                         {sending ? tr("Submitting…") : tr("Submit request")}
-                      </Button>
+                      </GlassButton>
                     </form>
                   )}
                 </section>
               )}
           </>
         )}
-      </div>
-    </main>
+      </main>
+    </CertificateShell>
   );
 }

@@ -1,47 +1,34 @@
-import { PortalErrorMessage } from "@/components/portal/PortalErrorMessage";
-import { usePwa } from "@/context/PwaProvider";
-import { usePageEntrance } from "@/hooks/use-page-entrance";
-import { useNavigationIndicator } from "@/hooks/use-navigation-indicator";
-import { LanguageSwitcher } from "@/components/LanguageSwitcher";
-import { usePortalI18n } from "@/i18n/PortalI18n";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import {
-  LockKeyhole,
-  Award,
-  ArrowLeft,
   ArrowUpRight,
+  Award,
   BookOpen,
   FileCheck2,
+  Files,
+  MessageSquareText,
   Plus,
-  Search,
   Settings2,
   ShieldCheck,
 } from "lucide-react";
-import { useAuth } from "@/context/AuthProvider";
-import { Button } from "@/components/ui/button";
+import { PortalErrorMessage } from "@/components/portal/PortalErrorMessage";
+import {
+  GlassButton,
+  GlassModal,
+  GlassSearchField,
+  GlassSurface,
+} from "@/components/ui/portal-glass";
+import { GlassClassSelect } from "@/components/ui/portal-glass-select";
 import { Input } from "@/components/ui/input";
+import { usePortalI18n } from "@/i18n/PortalI18n";
+import { useAuth } from "@/context/AuthProvider";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
-import {
-  enabledComponents,
-  effectiveWeights,
   labels,
-  defaultWeights,
-  finalScore,
   safeUrl,
-  newestCertificates,
-  evaluationLocked,
-  examAvailable,
-  type ExamComponent,
   type Workspace,
   type Certificate,
   type PaperRequest,
+  type Enrollment,
 } from "@/lib/certificates/domain";
 import {
   loadWorkspace,
@@ -50,7 +37,7 @@ import {
   updateRequest,
 } from "@/lib/certificates/api";
 import { previewWorkspace } from "@/lib/certificates/demo";
-import { certificateLanguageName } from "@/lib/certificates/presentation";
+import { certificateRecords, matchesRecord } from "@/lib/certificates/workspace";
 import {
   AssessmentForm,
   IssueForm,
@@ -59,872 +46,686 @@ import {
   MutationForm,
   selectClass,
 } from "./CertificateForms";
-import { TeacherEvaluationDialog, AdminTeacherEvaluations } from "./TeacherEvaluation";
+import {
+  TeacherEvaluationDialog,
+  AdminTeacherEvaluations,
+  type EvaluationTarget,
+} from "./TeacherEvaluation";
 import { VerificationSearch } from "./PublicVerification";
-import { AuraLogo } from "@/components/AuraLogo";
+import { CertificateMark, CertificateShell } from "./CertificateShell";
+import { AwardRecord, CourseRecord } from "./CertificateRecords";
 
-type Tab = "progress" | "certificates" | "requests" | "templates" | "evaluations";
-type Editor = "assessment" | "weights" | "issue" | "template" | null;
+const sections = {
+  progress: BookOpen,
+  certificates: Award,
+  requests: FileCheck2,
+  templates: Files,
+  evaluations: MessageSquareText,
+};
+type Tab = keyof typeof sections;
+type Editor =
+  | {
+      type: "assessment" | "weights" | "issue" | "template";
+      enrollment?: Enrollment;
+      template?: string;
+    }
+  | { type: "manage"; certificate: Certificate }
+  | { type: "request"; request: PaperRequest };
+const requestStatuses = ["pending", "reviewing", "fulfilled", "declined"];
+
 export function CertificatePortal() {
-  const { tr, intlLocale } = usePortalI18n();
-  const { setSettingsOpen } = usePwa();
+  const { user, demoMode } = useAuth();
+  return <PortalContent key={`${user?.id}:${user?.role}:${demoMode}`} />;
+}
 
-  const { user, loading, demoMode, signOut } = useAuth();
+function PortalContent() {
+  const { tr } = usePortalI18n();
+  const { user, loading, demoMode } = useAuth();
   const { tab: selectedTab, cohort } = useSearch({ from: "/certificates" });
   const navigate = useNavigate();
   const admin = user?.role === "admin";
-  const staff = Boolean(user && user.role !== "student");
-  const [data, setData] = useState<Workspace | null>(null),
-    [error, setError] = useState(""),
-    [fetching, setFetching] = useState(false),
-    [revision, setRevision] = useState(0);
-  const tab: Tab =
-    (!staff && (selectedTab === "requests" || selectedTab === "templates")) ||
-    (!admin && selectedTab === "evaluations")
-      ? "certificates"
-      : (selectedTab ?? (staff ? "progress" : "certificates"));
-  function setTab(value: Tab) {
-    void navigate({
-      to: "/certificates",
-      search: { tab: value, ...(value === "progress" && cohort ? { cohort } : {}) },
-    });
-  }
-  const [editor, setEditor] = useState<Editor>(null),
-    [query, setQuery] = useState("");
-  const [manage, setManage] = useState<Certificate | null>(null),
-    [request, setRequest] = useState<PaperRequest | null>(null);
-  const [evaluation, setEvaluation] = useState<{
-    classId: string;
-    studentId: string;
-    component: ExamComponent;
-  } | null>(null);
-  const page = useRef<HTMLDivElement>(null);
-  const navigation = useRef<HTMLElement>(null);
-  const records = useRef<HTMLDivElement>(null);
-  usePageEntrance(page, user?.id ?? "public", !staff);
-  useNavigationIndicator(navigation, Boolean(user) && !staff, "x");
+  const staff = admin || user?.role === "teacher";
+  const tabs: Tab[] = staff
+    ? ["progress", "certificates", "requests", "templates"]
+    : ["certificates", "progress"];
+  if (admin) tabs.push("evaluations");
+  const tab =
+    selectedTab && tabs.includes(selectedTab)
+      ? selectedTab
+      : selectedTab
+        ? "certificates"
+        : tabs[0];
+  const titles = {
+    progress: tr("Course progress"),
+    certificates: tr(staff ? "All certificates" : "My certificates"),
+    requests: tr("Paper requests"),
+    templates: tr("Templates"),
+    evaluations: tr("Teacher evaluations"),
+  };
+  const [data, setData] = useState<Workspace | null>(null);
+  const [error, setError] = useState("");
+  const [registerVersion, setRegisterVersion] = useState(0);
+  const [revision, setRevision] = useState(0);
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const [evaluation, setEvaluation] = useState<EvaluationTarget | null>(null);
+  const userId = user?.id;
+  const records = useMemo(
+    () => (data ? certificateRecords(data, staff ? undefined : userId) : null),
+    [data, staff, userId],
+  );
+  const fetching = Boolean(user && !data && !error);
   useEffect(() => {
-    let active = true;
-    setData(null);
-    setEvaluation(null);
-    setError("");
-    if (!user) return;
+    if (!userId) return;
     if (demoMode) {
-      setData(previewWorkspace(user.id));
+      setData(previewWorkspace(userId));
       return;
     }
-    setFetching(true);
+    let active = true;
     loadWorkspace(staff, admin)
-      .then((d) => {
-        if (active) setData(d);
+      .then((result) => {
+        if (active) setData(result);
       })
       .catch((e) => {
-        if (active) setError(e.message);
-      })
-      .finally(() => {
-        if (active) setFetching(false);
+        if (active) setError(e.message || "Unable to load records.");
       });
     return () => {
       active = false;
     };
-  }, [user, demoMode, revision, staff, admin]);
+  }, [userId, demoMode, revision, staff, admin]);
+  function reload() {
+    setData(null);
+    setError("");
+    setRevision((v) => v + 1);
+  }
+  function go(next: Tab, course?: string) {
+    void navigate({
+      to: "/certificates",
+      search: { tab: next, ...(next === "progress" && course ? { cohort: course } : {}) },
+    });
+  }
   function done() {
-    if (editor === "issue") {
-      setTab("certificates");
-      setQuery("");
+    if (editor?.type === "issue") {
+      setRegisterVersion((v) => v + 1);
+      go("certificates");
     }
     setEditor(null);
     setEvaluation(null);
-    setManage(null);
-    setRequest(null);
-    setRevision((v) => v + 1);
+    reload();
   }
-  const certificates = newestCertificates(data?.certificates ?? []).filter((c) =>
-    `${c.credential_code} ${c.title} ${c.details?.student_name ?? ""} ${c.details?.course_name ?? data?.courses.find((course) => course.id === c.class_id)?.name ?? ""}`
-      .toLowerCase()
-      .includes(query.trim().toLowerCase()),
-  );
-  const enrollments =
-    data?.enrollments.filter(
-      (e) =>
-        (staff || e.student_id === user?.id) &&
-        (!cohort || e.class_id === cohort) &&
-        `${data.courses.find((c) => c.id === e.class_id)?.name} ${data.people.find((p) => p.id === e.student_id)?.full_name}`
-          .toLowerCase()
-          .includes(query.toLowerCase()),
-    ) ?? [];
-  // Rebuild when displayed DOM records change, without replaying for unchanged search results.
-  const recordMotionKey = JSON.stringify([
-    tab,
-    data ? "ready" : "loading",
-    tab === "progress"
-      ? enrollments.map((e) => [e.class_id, e.student_id])
-      : certificates.map((c) => c.id),
-  ]);
-  usePageEntrance(records, recordMotionKey, !staff);
-  const completed =
-    data?.assessments.filter(
-      (a) =>
-        finalScore(
-          a,
-          data.grading.find((g) => g.class_id === a.class_id) ?? defaultWeights,
-          data.courses.find((c) => c.id === a.class_id)?.learning_features,
-        ) !== null &&
-        data.enrollments.some((e) => e.class_id === a.class_id && e.student_id === a.student_id),
-    ).length ?? 0;
+  const pending = records?.requests.filter((r) => r.request.status === "pending").length ?? 0;
   const verification = (
-    <section
-      data-motion-enter
-      className="certificate-verification mb-8 grid items-center gap-5 rounded-2xl border border-slate-200 bg-white p-5 md:grid-cols-2"
-    >
-      <div className="flex items-center gap-3">
-        <ShieldCheck className="text-emerald-700" size={24} />
-        <div>
-          <h2 className="text-sm font-semibold">{tr("Verify a certificate")}</h2>
-          <p className="mt-1 text-xs text-slate-500">
-            {tr("Search by its unique serial number. No account needed.")}
-          </p>
-        </div>
-      </div>
+    <section className="cert-card cert-verify">
+      <h2 className="flex items-center gap-2 font-semibold">
+        <ShieldCheck size={21} className="text-blue-700" />
+        {tr("Verify a certificate")}
+      </h2>
+      <p className="mt-2 mb-4 text-sm leading-5 text-slate-600">
+        {tr("Enter a serial number or paste a verification link. No sign-in needed.")}
+      </p>
       <VerificationSearch />
     </section>
   );
   return (
-    <div
-      ref={page}
-      data-motion-scope
-      className={`min-h-screen bg-[#f4f6f8] text-slate-800 ${!staff ? "certificate-portal" : ""}`}
-    >
-      <a href="#certificate-content" className="portal-skip-link">
-        {tr("Skip to content")}
-      </a>
-      <header className="pwa-page-header border-b border-slate-200 bg-white px-5 sm:px-8">
-        <div className="mx-auto flex min-h-20 max-w-7xl flex-wrap items-center justify-between gap-4 py-4">
-          <Link to="/">
-            <AuraLogo sizes="112px" alt="Aura Academy" className="w-28" />
-          </Link>
-          <div className="flex flex-wrap items-center gap-3 text-sm">
-            <LanguageSwitcher />
-            <button
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              className="inline-flex min-h-11 items-center gap-2 text-slate-600"
-            >
-              <Settings2 size={16} aria-hidden="true" /> {tr("Settings")}
-            </button>
-            {user ? (
-              <>
-                <Link
-                  to="/portal"
-                  search={cohort ? { view: "performance", cohort } : {}}
-                  className="inline-flex items-center gap-2 text-slate-500"
-                >
-                  <ArrowLeft size={15} />
-                  <span>{tr("Learning center")}</span>
-                </Link>
-                <span className="hidden text-slate-500 sm:block">
-                  {user.name} · {tr(user.role)}
-                </span>
-                <button className="text-slate-600 hover:underline" onClick={() => void signOut()}>
-                  {tr("Sign out")}
-                </button>
-              </>
-            ) : (
-              <Link
-                to="/login"
-                search={{ returnTo: "/certificates" }}
-                className="rounded-lg bg-[#17324b] px-4 py-2 text-white"
-              >
-                {tr("Student & staff sign in")}
-              </Link>
-            )}
-          </div>
-        </div>
-      </header>
+    <CertificateShell cohort={cohort}>
       <main
         id="certificate-content"
         aria-busy={loading || fetching}
-        data-ready={Boolean(user && data && !fetching && !error)}
+        data-ready={Boolean(user && data && !error)}
         data-failed={Boolean(error)}
         tabIndex={-1}
-        className="mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-12"
       >
-        <div data-motion-enter className="mb-8 flex flex-wrap items-end justify-between gap-6">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-sky-700">
-              {tr("Aura Academy · Academic records")}
-            </p>
-            <h1 className="mt-3 font-serif text-4xl tracking-tight sm:text-5xl">
-              {tr("Certificate portal")}
-            </h1>
-            <p className="mt-3 max-w-xl text-sm leading-6 text-slate-500">
-              {user
-                ? staff
-                  ? tr("Your progress, achievements and verified credentials in one place.")
-                  : tr("Your certificates from every course, newest first.")
-                : tr("Verify an achievement. Request the records behind it.")}
-            </p>
-          </div>
-          {staff && (
-            <Button
-              disabled={!data || demoMode}
-              onClick={() => setEditor("issue")}
-              className="bg-[#17324b]"
-            >
-              <Plus size={16} /> {tr("Issue certificate")}
-            </Button>
-          )}
-        </div>
-        {demoMode && (
-          <p className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-            {tr(
-              "Preview data · Explore the portal. Sign in with an academy account to save records or issue certificates.",
-            )}
-          </p>
-        )}
-        {!user && verification}
         {loading ? (
-          <p role="status">{tr("Loading your account…")}</p>
+          <p className="cert-card" role="status">
+            {tr("Loading your account…")}
+          </p>
         ) : !user ? (
-          <div className="grid gap-6 md:grid-cols-2">
-            <section className="rounded-2xl bg-[#17324b] p-8 text-white">
-              <BookOpen size={28} className="text-sky-200" />
-              <h2 className="mt-5 font-serif text-3xl">{tr("Every step of your study.")}</h2>
-              <p className="mt-3 max-w-md text-sm leading-7 text-slate-300">
+          <div className="cert-landing">
+            <div className="cert-card cert-hero">
+              <div>
+                <h1>{tr("Certificate portal")}</h1>
+                {verification}
+              </div>
+              <div className="cert-artwork">
+                <CertificateMark />
+              </div>
+            </div>
+            <section className="cert-card">
+              <BookOpen className="text-blue-700" size={26} />
+              <h2 className="mt-4 text-xl font-semibold">{tr("Your academic records")}</h2>
+              <p className="mt-2 mb-5 text-sm leading-6 text-slate-600">
                 {tr(
-                  "Sign in with your existing student portal account to follow your course scores, explore your assessment records and view your certificates.",
+                  "Sign in to check your scores, download certificates as PDFs and copy links to share with employers.",
                 )}
               </p>
-              <Button asChild className="mt-6 bg-white text-slate-900 hover:bg-slate-100">
-                <Link to="/login" search={{ returnTo: "/certificates" }}>
-                  {tr("Open my records")} <ArrowUpRight size={16} />
-                </Link>
-              </Button>
+              <Link to="/login" search={{ returnTo: "/certificates" }} className="cert-link">
+                {tr("Open my records")}
+                <ArrowUpRight size={16} />
+              </Link>
             </section>
-            <section className="rounded-2xl border border-slate-200 bg-white p-8">
-              <FileCheck2 size={28} className="text-sky-700" />
-              <h2 className="mt-5 font-serif text-3xl">{tr("For employers & organizations")}</h2>
-              <p className="mt-3 text-sm leading-7 text-slate-500">
+            <section className="cert-card">
+              <FileCheck2 className="text-blue-700" size={26} />
+              <h2 className="mt-4 text-xl font-semibold">{tr("For employers & organizations")}</h2>
+              <p className="mt-2 text-sm leading-6 text-slate-600">
                 {tr(
-                  "Enter a certificate serial number above or scan its QR code to see the original online record and issuer contacts. Request midterm, final examination or performance records from the verified certificate page.",
+                  "Verify the certificate to see who issued it and how to contact them. You can request available exam papers and performance records on the same page.",
                 )}
               </p>
             </section>
           </div>
         ) : (
-          <>
-            {staff && (
-              <div className="certificate-stats mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                {[
-                  [
-                    BookOpen,
-                    staff ? tr("Course enrollments") : tr("My courses"),
-                    data?.enrollments.length ?? "—",
-                  ],
-                  [Award, tr("Completed assessments"), data ? completed : "—"],
-                  [
-                    FileCheck2,
-                    tr("Active certificates"),
-                    data ? data.certificates.filter((c) => !c.revoked_at).length : "—",
-                  ],
-                ].map(([Icon, title, value]) => {
-                  const I = Icon as typeof Award;
+          <div className="cert-layout">
+            <div className="cert-side">
+              <GlassSurface aria-hidden="true" className="cert-material" />
+              <div className="cert-identity">
+                <h1>{tr("Certificate portal")}</h1>
+                <p className="mt-1 text-sm text-slate-600">
+                  {user.name} · {tr(user.role)}
+                </p>
+              </div>
+              <nav aria-label={tr("Certificate workspace")}>
+                {tabs.map((t) => {
+                  const Icon = sections[t];
                   return (
-                    <div
-                      key={String(title)}
-                      data-motion-enter
-                      className="certificate-summary flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5"
+                    <button
+                      key={t}
+                      aria-current={tab === t ? "page" : undefined}
+                      onClick={() => go(t, cohort)}
                     >
-                      <div>
-                        <p className="text-xs text-slate-500">{String(title)}</p>
-                        <p className="mt-2 text-3xl font-semibold">{String(value)}</p>
-                      </div>
-                      <I size={25} className="text-sky-700" strokeWidth={1.5} />
-                    </div>
+                      <Icon size={18} aria-hidden="true" />
+                      {titles[t]}
+                      {t === "requests" && pending > 0 && (
+                        <span className="rounded-full bg-amber-100 px-2 text-xs text-amber-900">
+                          {pending}
+                        </span>
+                      )}
+                    </button>
                   );
                 })}
-              </div>
-            )}
-            <div className="certificate-workspace-toolbar mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200">
-              <nav
-                ref={navigation}
-                className="certificate-tabs flex max-w-full gap-5 overflow-x-auto"
-                aria-label={tr("Certificate workspace")}
-              >
-                {!staff && (
-                  <span
-                    data-nav-indicator
-                    aria-hidden="true"
-                    className="certificate-tab-indicator"
-                  />
-                )}
-                {(
-                  [
-                    ...(staff
-                      ? [
-                          "progress",
-                          "certificates",
-                          "requests",
-                          "templates",
-                          ...(admin ? ["evaluations"] : []),
-                        ]
-                      : ["certificates", "progress"]),
-                  ] as Tab[]
-                ).map((t) => (
-                  <button
-                    key={t}
-                    onClick={() => {
-                      setTab(t);
-                      setQuery("");
-                    }}
-                    aria-current={tab === t ? "page" : undefined}
-                    className={`whitespace-nowrap border-b-2 py-4 text-sm ${tab === t ? "border-sky-800 font-semibold text-sky-900" : "border-transparent text-slate-500"}`}
-                  >
-                    {
-                      {
-                        progress: tr("Course progress"),
-                        certificates: staff ? tr("All certificates") : tr("My certificates"),
-                        requests: tr("Paper requests"),
-                        templates: tr("Templates"),
-                        evaluations: tr("Teacher evaluations"),
-                      }[t]
-                    }
-                    {t === "requests" && data?.requests.some((r) => r.status === "pending") && (
-                      <span className="ml-2 rounded-full bg-amber-100 px-2 text-xs text-amber-800">
-                        {data.requests.filter((r) => r.status === "pending").length}
-                      </span>
-                    )}
-                  </button>
-                ))}
               </nav>
             </div>
-            {error && (
-              <div role="alert" className="mb-6 rounded-xl bg-red-50 p-5 text-sm text-red-800">
-                <PortalErrorMessage error={error} fallback="Could not load certificate records:" />
-                <Button
-                  variant="outline"
-                  className="ml-4"
-                  onClick={() => setRevision((v) => v + 1)}
-                >
-                  {tr("Retry")}
-                </Button>
-              </div>
-            )}
-            {fetching && (
-              <p role="status" className="mb-6 text-sm text-slate-500">
-                {tr("Loading academic records…")}
-              </p>
-            )}
-            {data && (
-              <div ref={records} data-motion-scope>
-                {(tab === "progress" || tab === "certificates") && (
-                  <div className="mb-5 flex flex-wrap justify-between gap-3">
-                    <div className="relative w-full sm:max-w-sm">
-                      <Search className="absolute left-3 top-3 text-slate-400" size={16} />
-                      <Input
-                        aria-label={
-                          tab === "certificates"
-                            ? tr("Search certificates")
-                            : staff
-                              ? tr("Search courses or students")
-                              : tr("Search courses")
-                        }
-                        value={query}
-                        onChange={(e) => setQuery(e.target.value)}
-                        className="bg-white pl-9"
-                        placeholder={
-                          tab === "certificates"
-                            ? staff
-                              ? tr("Search serial, student or certificate…")
-                              : tr("Search serial or certificate…")
-                            : staff
-                              ? tr("Search courses or students…")
-                              : tr("Search courses…")
-                        }
-                      />
-                    </div>
-                    {staff && tab === "progress" && (
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          variant="outline"
-                          disabled={demoMode}
-                          onClick={() => setEditor("weights")}
-                        >
-                          <Settings2 size={15} /> {tr("Grading weights")}
-                        </Button>
-                        <Button disabled={demoMode} onClick={() => setEditor("assessment")}>
-                          <Plus size={15} /> {tr("Record assessments")}
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                )}
-                {cohort && tab === "progress" && (
-                  <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl bg-white p-4 text-sm">
-                    <span className="min-w-0 flex-1 text-slate-600">
-                      {data.courses.find((course) => course.id === cohort)?.name ??
-                        tr("Selected class")}
-                    </span>
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        setQuery("");
-                        void navigate({ to: "/certificates", search: { tab } });
-                      }}
-                    >
-                      {tr("Show all courses")}
-                    </Button>
-                  </div>
-                )}
-                {tab === "progress" && (
-                  <div className="grid gap-5 lg:grid-cols-2">
-                    {enrollments.map((e) => {
-                      const c = data.courses.find((c) => c.id === e.class_id),
-                        a = data.assessments.find(
-                          (a) => a.class_id === e.class_id && a.student_id === e.student_id,
-                        ),
-                        w = effectiveWeights(
-                          data.grading.find((w) => w.class_id === e.class_id) ?? defaultWeights,
-                          c?.learning_features,
-                        ),
-                        enabled = enabledComponents(c?.learning_features),
-                        score = finalScore(a, w, c?.learning_features),
-                        count = enabled.filter((k) => a?.[`${k}_score`] != null).length;
-                      return (
-                        <article
-                          key={`${e.class_id}:${e.student_id}`}
-                          data-motion-enter
-                          className="certificate-record rounded-2xl border border-slate-200 bg-white p-6"
-                        >
-                          <div className="flex items-start justify-between gap-4">
-                            <div>
-                              <p className="text-xs uppercase tracking-wider text-sky-700">
-                                {c?.level} · {c?.language}
-                              </p>
-                              <h2 className="mt-2 text-lg font-semibold">
-                                {c?.name ?? tr("Course")}
-                              </h2>
-                              {staff && (
-                                <p className="mt-1 text-sm text-slate-500">
-                                  {data.people.find((p) => p.id === e.student_id)?.full_name ??
-                                    tr("Student")}
-                                </p>
-                              )}
-                            </div>
-                            <span
-                              className={`whitespace-nowrap rounded-full px-3 py-1 text-xs ${score === null ? "bg-sky-50 text-sky-700" : "bg-emerald-50 text-emerald-700"}`}
-                            >
-                              {!enabled.length
-                                ? tr("Ungraded")
-                                : score === null
-                                  ? tr("In progress")
-                                  : tr("Graded")}
-                            </span>
-                          </div>
-                          {!enabled.length && (
-                            <p className="my-6 text-sm text-slate-500">
-                              {tr(
-                                "Scores and exams are disabled for this cohort. Certificates can be issued without grades.",
-                              )}
-                            </p>
-                          )}
-                          {!!enabled.length && (
-                            <div className="my-6 flex flex-wrap items-end justify-between gap-3">
-                              <div>
-                                <p className="text-xs text-slate-500">{tr("Final course score")}</p>
-                                <p className="mt-1 whitespace-nowrap font-serif text-4xl">
-                                  {score ?? "—"}
-                                  <span className="text-lg text-slate-400"> / 100</span>
-                                </p>
-                              </div>
-                              <p className="text-xs text-slate-500">
-                                {tr("{value0} of {value1} components graded", {
-                                  value0: count,
-                                  value1: enabled.length,
-                                })}
-                              </p>
-                            </div>
-                          )}
-                          <div className="mb-5 h-1.5 rounded-full bg-slate-100">
-                            <div
-                              data-motion-progress
-                              className="h-full rounded-full bg-sky-700"
-                              style={{
-                                width: `${enabled.length ? (count / enabled.length) * 100 : 0}%`,
-                              }}
-                            />
-                          </div>
-                          <div className="space-y-3">
-                            {enabled.map((k) => {
-                              const locked =
-                                !staff && k !== "performance" && evaluationLocked(a, k);
-                              const available =
-                                k === "performance"
-                                  ? Boolean(
-                                      a && (a.performance_score !== null || a.performance_url),
-                                    )
-                                  : examAvailable(a, k);
-                              const url = locked ? undefined : safeUrl(a?.[`${k}_url`]);
-                              return (
-                                <div
-                                  key={k}
-                                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-3 text-sm"
-                                >
-                                  <div>
-                                    {url ? (
-                                      <a
-                                        href={url}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1 text-sky-800 underline underline-offset-4"
-                                      >
-                                        {tr(labels[k])}
-                                        <ArrowUpRight size={13} />
-                                      </a>
-                                    ) : (
-                                      <span>
-                                        {tr(labels[k])}
-                                        <span className="ml-2 text-xs text-slate-400">
-                                          {locked
-                                            ? tr("Complete evaluation to view result")
-                                            : available
-                                              ? tr("Record not shared")
-                                              : tr("No records yet")}
-                                        </span>
-                                      </span>
-                                    )}
-                                    <span className="ml-2 text-xs text-slate-500">
-                                      {w[`${k}_weight`]}%
-                                    </span>
-                                  </div>
-                                  {locked ? (
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      disabled={demoMode}
-                                      onClick={() =>
-                                        setEvaluation({
-                                          classId: e.class_id,
-                                          studentId: e.student_id,
-                                          component: k,
-                                        })
-                                      }
-                                    >
-                                      <LockKeyhole size={15} aria-hidden="true" />
-                                      {tr("Evaluate teacher")}
-                                    </Button>
-                                  ) : (
-                                    <strong>{a?.[`${k}_score`] ?? "—"}</strong>
-                                  )}
-                                </div>
-                              );
-                            })}
-                          </div>
-                          {!staff &&
-                            score !== null &&
-                            !data.certificates.some(
-                              (certificate) =>
-                                certificate.class_id === e.class_id && !certificate.revoked_at,
-                            ) && (
-                              <p className="mt-5 border-t border-slate-200 pt-4 text-sm leading-6 text-slate-600">
-                                {tr(
-                                  "Assessments complete. Your certificate will appear here when the academy issues it.",
-                                )}
-                              </p>
-                            )}
-                          {a?.feedback && (
-                            <p className="mt-5 text-sm leading-6 text-slate-500">{a.feedback}</p>
-                          )}
-                        </article>
-                      );
-                    })}
-                    {!enrollments.length && (
-                      <Empty
-                        text={
-                          query.trim() || cohort
-                            ? tr("No matching course enrollments.")
-                            : tr(
-                                "No course records yet. The academy will add your enrolled courses here.",
-                              )
-                        }
-                      >
-                        {(query.trim() || cohort) && (
-                          <Button
-                            variant="outline"
-                            onClick={() => {
-                              setQuery("");
-                              void navigate({ to: "/certificates", search: { tab } });
-                            }}
-                          >
-                            {tr("Show all courses")}
-                          </Button>
-                        )}
-                      </Empty>
-                    )}
-                  </div>
-                )}
-                {tab === "certificates" && (
-                  <div className="space-y-3">
-                    {certificates.map((c) => (
-                      <article
-                        key={c.id}
-                        data-motion-enter
-                        className="certificate-record flex flex-wrap items-center justify-between gap-5 rounded-2xl border border-slate-200 bg-white p-5"
-                      >
-                        <div className="flex items-center gap-4">
-                          <div
-                            className={`rounded-xl p-3 ${c.revoked_at ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-700"}`}
-                          >
-                            <Award size={24} />
-                          </div>
-                          <div>
-                            <p className="font-mono text-xs tracking-wider text-slate-500">
-                              {c.credential_code}
-                            </p>
-                            <h2 className="mt-1 font-semibold">{c.title}</h2>
-                            {c.details?.course_name && (
-                              <p className="mt-1 text-sm text-slate-600">
-                                {c.details.course_name} ·{" "}
-                                {tr(certificateLanguageName(c.language_code))}
-                              </p>
-                            )}
-                            <p className="mt-1 text-sm text-slate-500">
-                              {c.details?.student_name} {tr("· Issued")}{" "}
-                              {new Date(c.issued_at).toLocaleDateString(intlLocale)}
-                              {c.revoked_at && tr(" · Revoked")}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex gap-2">
-                          {c.details ? (
-                            <Button variant="outline" asChild>
-                              <Link to="/verify/$token" params={{ token: c.verification_token }}>
-                                {tr("View certificate")} <ArrowUpRight size={15} />
-                              </Link>
-                            </Button>
-                          ) : safeUrl(c.file_url) ? (
-                            <Button variant="outline" asChild>
-                              <a
-                                href={safeUrl(c.file_url)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                              >
-                                {tr("View legacy file")}
-                              </a>
-                            </Button>
-                          ) : (
-                            <span className="text-xs text-slate-500">
-                              {tr("Historical record")}
-                            </span>
-                          )}
-                          {user.role === "admin" && (
-                            <Button
-                              variant="outline"
-                              disabled={demoMode}
-                              onClick={() => setManage(c)}
-                            >
-                              {tr("Manage")}{" "}
-                            </Button>
-                          )}
-                        </div>
-                      </article>
-                    ))}
-                    {!certificates.length && (
-                      <Empty
-                        text={
-                          query.trim()
-                            ? tr("No certificates match your search.")
-                            : tr(
-                                "No certificates issued yet. The academy issues certificates after reviewing your completed assessments.",
-                              )
-                        }
-                      >
-                        {query.trim() ? (
-                          <Button variant="outline" onClick={() => setQuery("")}>
-                            {tr("Clear search")}
-                          </Button>
-                        ) : (
-                          <Button variant="outline" onClick={() => setTab("progress")}>
-                            {tr("View course progress")}
-                          </Button>
-                        )}
-                      </Empty>
-                    )}
-                  </div>
-                )}
-                {admin && tab === "evaluations" && (
-                  <AdminTeacherEvaluations
-                    evaluations={data.evaluations ?? []}
-                    courses={data.courses}
+            <div className="cert-content min-w-0 space-y-4">
+              {demoMode && (
+                <p className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">
+                  {tr(
+                    "Preview data · Explore the portal. Sign in with an academy account to save records or issue certificates.",
+                  )}
+                </p>
+              )}
+              {error && (
+                <div role="alert" className="rounded-2xl bg-red-50 p-5 text-sm text-red-800">
+                  <PortalErrorMessage
+                    error={error}
+                    fallback="Could not load certificate records:"
                   />
-                )}
-                {tab === "templates" && (
-                  <>
-                    <div className="mb-5 flex justify-end">
-                      <Button disabled={demoMode} onClick={() => setEditor("template")}>
-                        <Plus size={16} /> {tr("Add template")}
-                      </Button>
-                    </div>
-                    <div className="grid gap-5 md:grid-cols-2">
-                      {data.templates.map((t) => (
-                        <article
-                          key={t.id}
-                          className="rounded-2xl border border-slate-200 bg-white p-6"
-                        >
-                          <p className="text-xs uppercase tracking-wider text-sky-700">
-                            {tr("English ·")} {t.name}
-                          </p>
-                          <h2 className="mt-3 font-serif text-2xl">{t.title}</h2>
-                          <p className="mt-3 text-sm leading-6 text-slate-500">{t.statement}</p>
-                          <p className="mt-5 text-xs text-slate-500">
-                            {t.required_fields.length
-                              ? tr("Additional fields: {value0}", {
-                                  value0: t.required_fields.join(", "),
-                                })
-                              : tr("Standard certificate fields")}
-                          </p>
-                        </article>
-                      ))}
-                    </div>
-                  </>
-                )}
-                {tab === "requests" && (
-                  <div className="space-y-3">
-                    {[...data.requests]
-                      .sort((a, b) => b.created_at.localeCompare(a.created_at))
-                      .map((r) => (
-                        <article
-                          key={r.id}
-                          className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5"
-                        >
-                          <div>
-                            <p className="text-xs uppercase tracking-wide text-sky-700">
-                              {tr(r.status)}
-                            </p>
-                            <h2 className="mt-2 font-semibold">{r.organization}</h2>
-                            <p className="mt-1 text-sm text-slate-500">
-                              {r.requester_name} ·{" "}
-                              {
-                                data.certificates.find((c) => c.id === r.certificate_id)
-                                  ?.credential_code
-                              }{" "}
-                              · {new Date(r.created_at).toLocaleDateString(intlLocale)}
-                            </p>
-                          </div>
-                          <Button variant="outline" onClick={() => setRequest(r)}>
-                            {tr("Review request")}
-                          </Button>
-                        </article>
-                      ))}
-                    {!data.requests.length && (
-                      <Empty text={tr("No examination-paper requests yet.")} />
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-          </>
+                  <GlassButton onClick={reload}>{tr("Retry")}</GlassButton>
+                </div>
+              )}
+              {fetching && (
+                <p className="cert-card text-sm" role="status">
+                  {tr("Loading academic records…")}
+                </p>
+              )}
+              <RecordList
+                key={tab === "certificates" ? tab + registerVersion : tab}
+                {...{ tab, data, records, staff, admin, demoMode, cohort, go }}
+                title={titles[tab]}
+                edit={setEditor}
+                evaluate={setEvaluation}
+              />
+            </div>
+            {verification}
+          </div>
         )}
-        {user && <div className="mt-10">{verification}</div>}
-        <p className="mt-12 text-center text-xs text-slate-400">
-          {tr("Aura Academy · All certificates are issued in English.")}
-        </p>
       </main>
       <TeacherEvaluationDialog
-        evaluation={
-          evaluation
-            ? {
-                ...evaluation,
-                courseName: data?.courses.find((c) => c.id === evaluation.classId)?.name,
-              }
-            : null
-        }
+        evaluation={evaluation}
         onClose={() => setEvaluation(null)}
         onDone={done}
       />
-      <Dialog
-        open={Boolean(editor)}
-        onOpenChange={(v) => {
-          if (!v) setEditor(null);
-        }}
-      >
-        <DialogContent
-          closeLabel={tr("Close")}
-          className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
-        >
-          <DialogHeader>
-            <DialogTitle>
-              {
-                {
-                  assessment: tr("Record course assessments"),
-                  weights: tr("Course grading weights"),
-                  issue: tr("Issue a certificate"),
-                  template: tr("Add certificate template"),
-                }[editor ?? "issue"]
-              }
-            </DialogTitle>
-            <DialogDescription>
-              {editor === "weights"
-                ? tr("Set the contribution of each assessment to the final course score.")
-                : tr("Academic records · Aura Academy")}
-            </DialogDescription>
-          </DialogHeader>
-          {data && editor === "assessment" && <AssessmentForm data={data} onDone={done} />}{" "}
-          {data && editor === "weights" && <WeightsForm data={data} onDone={done} />}{" "}
-          {data && editor === "issue" && <IssueForm data={data} onDone={done} />}{" "}
-          {editor === "template" && <TemplateForm onDone={done} />}
-        </DialogContent>
-      </Dialog>
-      <Dialog
-        open={Boolean(manage)}
-        onOpenChange={(v) => {
-          if (!v) setManage(null);
-        }}
-      >
-        <DialogContent closeLabel={tr("Close")}>
-          <DialogHeader>
-            <DialogTitle>
-              {tr("Manage")} {manage?.credential_code}
-            </DialogTitle>
-            <DialogDescription>
-              {tr("Only administrators can revoke or permanently erase certificates.")}
-            </DialogDescription>
-          </DialogHeader>
-          {manage && <ManageCertificate certificate={manage} onDone={done} />}
-        </DialogContent>
-      </Dialog>
-      <Dialog
-        open={Boolean(request)}
-        onOpenChange={(v) => {
-          if (!v) setRequest(null);
-        }}
-      >
-        <DialogContent
-          closeLabel={tr("Close")}
-          className="max-h-[90vh] overflow-y-auto sm:max-w-xl"
-        >
-          <DialogHeader>
-            <DialogTitle>{tr("Examination-paper request")}</DialogTitle>
-            <DialogDescription>
-              {tr("Verify the requester’s authority before sharing original records.")}
-            </DialogDescription>
-          </DialogHeader>
-          {request && data && <RequestReview request={request} data={data} onDone={done} />}
-        </DialogContent>
-      </Dialog>
-    </div>
+      {staff && data && editor && (
+        <RecordEditor
+          editor={editor}
+          data={data}
+          cohort={tab === "progress" ? cohort : undefined}
+          close={() => setEditor(null)}
+          done={done}
+        />
+      )}
+    </CertificateShell>
   );
 }
-function Empty({ text, children }: { text: string; children?: React.ReactNode }) {
+
+function RecordList({
+  tab,
+  data,
+  records,
+  staff,
+  admin,
+  demoMode,
+  cohort,
+  title,
+  edit,
+  evaluate,
+  go,
+}: {
+  tab: Tab;
+  data: Workspace | null;
+  records: ReturnType<typeof certificateRecords> | null;
+  staff: boolean;
+  admin: boolean;
+  demoMode: boolean;
+  cohort?: string;
+  title: string;
+  edit: (editor: Editor) => void;
+  evaluate: (target: EvaluationTarget) => void;
+  go: (tab: Tab, cohort?: string) => void;
+}) {
+  const { tr, intlLocale } = usePortalI18n();
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("");
+  const [oldest, setOldest] = useState(false);
+  const [limit, setLimit] = useState(12);
+  if (!data || !records) return null;
+  const scoped = tab === "progress" && cohort;
+  const courseOptions = data.courses.filter((c) => c.status !== "draft" || c.id === cohort);
+  const filtered = Boolean(query.trim() || status || scoped);
+  function reset() {
+    setQuery("");
+    setStatus("");
+    setLimit(12);
+    if (scoped) go("progress");
+  }
+  const statuses =
+    tab === "requests"
+      ? requestStatuses
+      : tab === "certificates"
+        ? ["Active", "Revoked"]
+        : tab === "progress"
+          ? [...(staff ? ["Ready to issue"] : []), "In progress", "Graded", "Ungraded"]
+          : [];
+  const searchLabel = tr(
+    tab === "certificates"
+      ? "Search certificates"
+      : tab === "progress"
+        ? staff
+          ? "Search courses or students"
+          : "Search courses"
+        : tab === "requests"
+          ? "Search requests"
+          : "Search templates",
+  );
+  const placeholder =
+    tab === "certificates"
+      ? tr(staff ? "Search serial, student or certificate…" : "Search serial or certificate…")
+      : tab === "requests"
+        ? tr("Organization, requester or serial number")
+        : searchLabel;
+  const actions =
+    staff && (tab === "progress" || tab === "certificates") ? (
+      <GlassButton variant="filled" disabled={demoMode} onClick={() => edit({ type: "issue" })}>
+        <Plus size={16} />
+        {tr("Issue certificate")}
+      </GlassButton>
+    ) : tab === "templates" ? (
+      <GlassButton variant="filled" disabled={demoMode} onClick={() => edit({ type: "template" })}>
+        <Plus size={16} />
+        {tr("Add template")}
+      </GlassButton>
+    ) : null;
+  let total = 0,
+    rows: ReactNode,
+    emptyText = "",
+    summary: ReactNode;
+  if (tab === "evaluations" && admin)
+    return <AdminTeacherEvaluations evaluations={data.evaluations ?? []} courses={data.courses} />;
+  if (tab === "certificates") {
+    const awards = records.certificates.filter(
+      ({ certificate: c, recipient, courseName, language }) =>
+        (!status || (c.revoked_at ? "Revoked" : "Active") === status) &&
+        matchesRecord(query, c.credential_code, c.title, recipient, courseName, language),
+    );
+    if (oldest) awards.reverse();
+    total = awards.length;
+    summary =
+      tr("Active certificates") +
+      " · " +
+      records.certificates.filter((r) => !r.certificate.revoked_at).length;
+    emptyText = tr(filtered ? "No certificates match your search." : "No certificates issued yet.");
+    rows = awards
+      .slice(0, limit)
+      .map((row) => (
+        <AwardRecord
+          key={row.certificate.id ?? row.certificate.credential_code}
+          row={row}
+          manage={admin ? (certificate) => edit({ type: "manage", certificate }) : undefined}
+        />
+      ));
+  } else if (tab === "progress") {
+    const scopedRows = records.progress.filter((r) => !cohort || r.enrollment.class_id === cohort);
+    const progress = scopedRows.filter(
+      (r) =>
+        (!status ||
+          (status === "Ready to issue"
+            ? r.ready
+            : status ===
+              (!r.enabled.length ? "Ungraded" : r.score === null ? "In progress" : "Graded"))) &&
+        matchesRecord(query, r.course?.name, r.person, r.course?.level, r.course?.language),
+    );
+    total = progress.length;
+    if (staff)
+      summary = (
+        <div className="cert-stats">
+          {[
+            { filter: "", label: tr("Course enrollments"), count: scopedRows.length },
+            {
+              filter: "Graded",
+              label: tr("Completed assessments"),
+              count: scopedRows.filter((row) => row.score !== null).length,
+            },
+            {
+              filter: "Ready to issue",
+              label: tr("Ready to issue"),
+              count: scopedRows.filter((row) => row.ready).length,
+            },
+          ].map(({ filter, label, count }) => (
+            <button
+              key={filter}
+              type="button"
+              aria-pressed={filter === status && !query}
+              onClick={() => {
+                setQuery("");
+                setStatus(filter);
+                setLimit(12);
+              }}
+            >
+              <span>{label}</span>
+              <strong>{count}</strong>
+            </button>
+          ))}
+        </div>
+      );
+    emptyText = tr(
+      filtered
+        ? "No matching course enrollments."
+        : "No course records yet. The academy will add your enrolled courses here.",
+    );
+    rows = (
+      <div className="cert-grid">
+        {progress.slice(0, limit).map((row) => (
+          <CourseRecord
+            key={row.key}
+            row={row}
+            edit={staff ? (type) => edit({ type, enrollment: row.enrollment }) : undefined}
+            evaluate={(component) =>
+              evaluate({
+                component,
+                classId: row.enrollment.class_id,
+                studentId: row.enrollment.student_id,
+                courseName: row.course?.name,
+              })
+            }
+          />
+        ))}
+      </div>
+    );
+  } else if (tab === "requests") {
+    const requests = records.requests.filter(
+      ({ request: r, record }) =>
+        (!status || r.status === status) &&
+        matchesRecord(
+          query,
+          r.organization,
+          r.requester_name,
+          r.email,
+          record?.certificate.credential_code,
+          record?.recipient,
+          record?.courseName,
+        ),
+    );
+    total = requests.length;
+    emptyText = tr(filtered ? "No matching requests." : "No examination-paper requests yet.");
+    rows = requests.slice(0, limit).map(({ request: r, record }) => (
+      <article key={r.id} className="cert-card flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
+            <span className="cert-status">{tr(r.status)}</span>
+            {new Date(r.created_at).toLocaleDateString(intlLocale)}
+          </div>
+          <h2 className="mt-3 text-lg font-semibold">{r.organization}</h2>
+          <p className="mt-1 text-sm">
+            {r.requester_name} ·{" "}
+            {r.papers.map((p) => tr(labels[p as keyof typeof labels])).join(", ")}
+          </p>
+          <p className="mt-2 text-sm text-slate-600">
+            {[record?.recipient, record?.certificate.credential_code].filter(Boolean).join(" · ")}
+          </p>
+        </div>
+        <GlassButton onClick={() => edit({ type: "request", request: r })}>
+          {tr("Review request")}
+        </GlassButton>
+      </article>
+    ));
+  } else {
+    const templates = data.templates.filter((t) =>
+      matchesRecord(query, t.title, t.name, t.statement, ...t.required_fields),
+    );
+    total = templates.length;
+    emptyText = tr(filtered ? "No matching templates." : "No templates yet.");
+    rows = (
+      <div className="cert-grid">
+        {templates.slice(0, limit).map((t) => (
+          <article key={t.id} className="cert-card">
+            <p className="text-sm font-medium text-blue-800">
+              {tr("English ·")} {t.name}
+            </p>
+            <h2 className="mt-3 font-serif text-2xl">{t.title}</h2>
+            <p className="mt-3 text-sm leading-6 text-slate-600">{t.statement}</p>
+            <p className="mt-4 mb-5 text-sm">
+              {t.required_fields.length
+                ? tr("Additional fields: {value0}", { value0: t.required_fields.join(", ") })
+                : tr("Standard certificate fields")}
+            </p>
+            <GlassButton
+              disabled={demoMode}
+              onClick={() => edit({ type: "issue", template: t.id })}
+            >
+              {tr("Use template")}
+            </GlassButton>
+          </article>
+        ))}
+      </div>
+    );
+  }
   return (
-    <div
-      data-motion-enter
-      className="certificate-empty col-span-full rounded-2xl border border-dashed border-slate-300 bg-white/50 px-6 py-16 text-center"
+    <>
+      <section className="cert-card">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-2xl font-semibold tracking-tight">
+              {title}{" "}
+              <span role="status" className="ml-1 text-base font-medium text-slate-500">
+                {total}
+              </span>
+            </h2>
+            {tab === "certificates" && summary && (
+              <p className="mt-1 text-sm text-slate-600">{summary}</p>
+            )}
+          </div>
+          {actions}
+        </div>
+        {tab === "progress" && summary}
+        <div className="cert-filters">
+          <GlassSearchField
+            role="textbox"
+            clearable
+            size="lg"
+            value={query}
+            onValueChange={(v) => {
+              setQuery(v);
+              setLimit(12);
+            }}
+            aria-label={searchLabel}
+            placeholder={placeholder}
+            className="min-w-0 flex-1 basis-52"
+          />
+          {tab === "progress" && (scoped || courseOptions.length > 1) && (
+            <GlassClassSelect
+              label={tr("Course")}
+              size="lg"
+              value={cohort ?? ""}
+              onValueChange={(v) => {
+                setLimit(12);
+                go(tab, v);
+              }}
+              options={[
+                { value: "", label: tr("All courses") },
+                ...courseOptions.map((c) => ({ value: c.id, label: c.name })),
+              ]}
+            />
+          )}
+          {!!statuses.length && (
+            <GlassClassSelect
+              label={tr("Status")}
+              value={status}
+              size="lg"
+              onValueChange={(v) => {
+                setStatus(v);
+                setLimit(12);
+              }}
+              options={["", ...statuses].map((value) => ({
+                value,
+                label: tr(value || "All statuses"),
+              }))}
+            />
+          )}
+          {tab === "certificates" && (
+            <GlassClassSelect
+              label={tr("Sort by")}
+              size="lg"
+              value={oldest ? "old" : "new"}
+              onValueChange={(v) => setOldest(v === "old")}
+              options={[
+                { value: "new", label: tr("Newest first") },
+                { value: "old", label: tr("Oldest first") },
+              ]}
+            />
+          )}
+        </div>
+        {tab === "progress" && (staff || scoped) && (
+          <div className="cert-actions mt-4">
+            {staff && (
+              <>
+                <GlassButton disabled={demoMode} onClick={() => edit({ type: "weights" })}>
+                  <Settings2 size={16} />
+                  {tr("Grading weights")}
+                </GlassButton>
+                <GlassButton disabled={demoMode} onClick={() => edit({ type: "assessment" })}>
+                  <Plus size={16} />
+                  {tr("Record assessments")}
+                </GlassButton>
+              </>
+            )}
+            {scoped && <GlassButton onClick={reset}>{tr("Show all courses")}</GlassButton>}
+          </div>
+        )}
+      </section>
+      {total ? (
+        rows
+      ) : (
+        <div className="cert-card py-12 text-center text-sm">
+          <Award className="mx-auto mb-4 text-blue-800" size={32} />
+          <p>{emptyText}</p>
+          {filtered ? (
+            <GlassButton className="mt-5" onClick={reset}>
+              {tr("Reset filters")}
+            </GlassButton>
+          ) : (
+            tab === "certificates" && (
+              <GlassButton className="mt-5" onClick={() => go("progress")}>
+                {tr("View course progress")}
+              </GlassButton>
+            )
+          )}
+        </div>
+      )}
+      {total > limit && (
+        <div className="cert-card flex justify-center">
+          <GlassButton onClick={() => setLimit(limit + 12)}>{tr("Show more")}</GlassButton>
+        </div>
+      )}
+    </>
+  );
+}
+function RecordEditor({
+  editor,
+  data,
+  cohort,
+  close,
+  done,
+}: {
+  editor: Editor;
+  data: Workspace;
+  cohort?: string;
+  close: () => void;
+  done: () => void;
+}) {
+  const { tr } = usePortalI18n();
+  const enrollment = "enrollment" in editor ? editor.enrollment : undefined;
+  const props = {
+    data,
+    onDone: done,
+    initialCourse: enrollment?.class_id ?? cohort,
+    initialStudent: enrollment?.student_id,
+  };
+  const title = {
+    assessment: tr("Record course assessments"),
+    weights: tr("Course grading weights"),
+    issue: tr("Issue a certificate"),
+    template: tr("Add certificate template"),
+    manage: tr("Manage"),
+    request: tr("Examination-paper request"),
+  }[editor.type];
+  const description =
+    editor.type === "weights"
+      ? tr("Set the contribution of each assessment to the final course score.")
+      : editor.type === "manage"
+        ? tr("Only administrators can revoke or permanently erase certificates.")
+        : editor.type === "request"
+          ? tr("Verify the requester’s authority before sharing original records.")
+          : tr("Academic records · Aura Academy");
+  return (
+    <GlassModal
+      open
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
+      role="dialog"
+      size="lg"
+      className="aura-glass-overlay-modal cert-modal"
+      aria-describedby="record-description"
     >
-      <Award className="mx-auto mb-4 text-slate-300" size={32} />
-      <p className="mx-auto max-w-lg text-sm leading-6 text-slate-600">{text}</p>
-      {children && <div className="mt-5 flex flex-wrap justify-center gap-3">{children}</div>}
-    </div>
+      <GlassModal.Header>
+        <GlassModal.Title>
+          {title} {editor.type === "manage" && editor.certificate.credential_code}
+        </GlassModal.Title>
+        <GlassModal.Close aria-label={tr("Close")} data-side="far" />
+      </GlassModal.Header>
+      <GlassModal.Body className="aura-overlay-body">
+        <p id="record-description" className="aura-overlay-description">
+          {description}
+        </p>
+        {editor.type === "assessment" && <AssessmentForm {...props} />}
+        {editor.type === "weights" && <WeightsForm {...props} />}
+        {editor.type === "issue" && <IssueForm {...props} initialTemplate={editor.template} />}
+        {editor.type === "template" && <TemplateForm onDone={done} />}
+        {editor.type === "manage" && (
+          <ManageCertificate certificate={editor.certificate} onDone={done} />
+        )}
+        {editor.type === "request" && (
+          <RequestReview request={editor.request} data={data} onDone={done} />
+        )}
+      </GlassModal.Body>
+    </GlassModal>
   );
 }
 function ManageCertificate({
@@ -939,6 +740,8 @@ function ManageCertificate({
   const [erase, setErase] = useState(false);
   return (
     <MutationForm
+      destructive
+      disabled={!erase && Boolean(c.revoked_at)}
       label={erase ? tr("Permanently erase certificate") : tr("Revoke certificate")}
       onDone={onDone}
       submit={async (f) => {
@@ -1011,7 +814,7 @@ function RequestReview({
         </p>
         <p className="whitespace-pre-wrap rounded-xl bg-slate-50 p-4 leading-6">{r.purpose}</p>
         <p>
-          {tr("Requested:")} {r.papers.map((p) => labels[p as keyof typeof labels]).join(", ")}
+          {tr("Requested:")} {r.papers.map((p) => tr(labels[p as keyof typeof labels])).join(", ")}
         </p>
       </div>
       <div className="space-y-3">
@@ -1045,9 +848,9 @@ function RequestReview({
       <label className="block text-sm">
         {tr("Status")}
         <select name="status" defaultValue={r.status} className={selectClass}>
-          {["pending", "reviewing", "fulfilled", "declined"].map((s) => (
+          {requestStatuses.map((s) => (
             <option key={s} value={s}>
-              {s}
+              {tr(s)}
             </option>
           ))}
         </select>

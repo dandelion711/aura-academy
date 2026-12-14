@@ -1,7 +1,7 @@
 import { PortalErrorMessage } from "@/components/portal/PortalErrorMessage";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import { useEffect, useId, useState, type FormEvent } from "react";
-import { Button } from "@/components/ui/button";
+import { GlassButton } from "@/components/ui/portal-glass";
 import { Input } from "@/components/ui/input";
 import {
   components,
@@ -39,11 +39,15 @@ export function MutationForm({
   children,
   submit,
   label = "Save",
+  disabled = false,
+  destructive = false,
   onDone,
 }: {
   children: React.ReactNode;
   submit: (form: FormData) => Promise<unknown>;
   label?: string;
+  disabled?: boolean;
+  destructive?: boolean;
   onDone: () => void;
 }) {
   const { tr } = usePortalI18n();
@@ -71,20 +75,44 @@ export function MutationForm({
           <PortalErrorMessage error={error} fallback="Unable to save." />
         </div>
       )}
-      <Button type="submit" disabled={busy}>
+      <GlassButton
+        type="submit"
+        variant="filled"
+        loading={busy}
+        disabled={busy || disabled}
+        destructive={destructive}
+      >
         {busy ? tr("Saving…") : tr(label)}
-      </Button>
+      </GlassButton>
     </form>
   );
 }
-export function AssessmentForm({ data, onDone }: { data: Workspace; onDone: () => void }) {
+type RecordFormProps = {
+  data: Workspace;
+  onDone: () => void;
+  initialCourse?: string;
+  initialStudent?: string;
+  initialTemplate?: string;
+};
+function useCourseSelection(data: Workspace, initialCourse?: string, initialStudent?: string) {
+  const courses = gradeableCourses(data);
+  const [course, setCourse] = useState(
+    courses.find((c) => c.id === initialCourse)?.id ?? courses[0]?.id ?? "",
+  );
+  const [student, setStudent] = useState(initialStudent ?? "");
+  const people = data.enrollments.filter((e) => e.class_id === course);
+  const selected =
+    people.find((e) => e.student_id === student)?.student_id ?? people[0]?.student_id ?? "";
+  return { courses, course, setCourse, people, selected, setStudent };
+}
+export function AssessmentForm({ data, onDone, initialCourse, initialStudent }: RecordFormProps) {
   const { tr } = usePortalI18n();
 
-  const courses = gradeableCourses(data);
-  const [course, setCourse] = useState(courses[0]?.id ?? "");
-  const [student, setStudent] = useState("");
-  const people = data.enrollments.filter((e) => e.class_id === course);
-  const selected = student || people[0]?.student_id || "";
+  const { courses, course, setCourse, people, selected, setStudent } = useCourseSelection(
+    data,
+    initialCourse,
+    initialStudent,
+  );
   const a =
     data.assessments.find((a) => a.class_id === course && a.student_id === selected) ??
     emptyAssessment(course, selected);
@@ -288,11 +316,13 @@ function AssessmentFields({
     </MutationForm>
   );
 }
-export function WeightsForm({ data, onDone }: { data: Workspace; onDone: () => void }) {
+export function WeightsForm({ data, onDone, initialCourse }: RecordFormProps) {
   const { tr } = usePortalI18n();
 
   const courses = gradeableCourses(data);
-  const [course, setCourse] = useState(courses[0]?.id ?? "");
+  const [course, setCourse] = useState(
+    courses.find((c) => c.id === initialCourse)?.id ?? courses[0]?.id ?? "",
+  );
   return (
     <div className="space-y-5">
       <label className="block text-sm">
@@ -395,17 +425,26 @@ const certificateFields = [
   ["issuer_email", "Your public contact email"],
   ["issuer_phone", "Your public contact phone (optional)"],
 ] as const;
-export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => void }) {
+export function IssueForm({
+  data,
+  onDone,
+  initialCourse,
+  initialStudent,
+  initialTemplate,
+}: RecordFormProps) {
   const { tr } = usePortalI18n();
 
   const { user } = useAuth();
-  const courses = gradeableCourses(data);
-  const [course, setCourse] = useState(courses[0]?.id ?? "");
-  const [student, setStudent] = useState("");
-  const [templateId, setTemplateId] = useState(data.templates[0]?.id ?? "");
+  const {
+    courses,
+    course,
+    setCourse,
+    people: enrollments,
+    selected,
+    setStudent,
+  } = useCourseSelection(data, initialCourse, initialStudent);
+  const [templateId, setTemplateId] = useState(initialTemplate ?? data.templates[0]?.id ?? "");
   const [issueId] = useState(() => crypto.randomUUID());
-  const enrollments = data.enrollments.filter((e) => e.class_id === course),
-    selected = student || enrollments[0]?.student_id || "";
   const c = data.courses.find((c) => c.id === course),
     template = data.templates.find((t) => t.id === templateId);
   const a = data.assessments.find((a) => a.class_id === course && a.student_id === selected),
@@ -427,6 +466,7 @@ export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => voi
   return (
     <MutationForm
       label={tr("Issue English certificate")}
+      disabled={!ready || !course || !selected || !template}
       onDone={onDone}
       submit={async (f) => {
         if (!ready) throw new Error("Save all enabled scores before issuing.");
@@ -466,6 +506,11 @@ export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => voi
           ))}
         </select>
       </label>
+      {!template && (
+        <p role="status" className="text-sm">
+          {tr("No templates yet.")}
+        </p>
+      )}
       {template && (
         <div className="border-l-2 border-sky-200 pl-4 text-sm">
           <strong>{template.title}</strong>
@@ -581,7 +626,7 @@ export function IssueForm({ data, onDone }: { data: Workspace; onDone: () => voi
           ". The document and the issuer contacts above will be visible to anyone with its serial number or QR link.",
         )}
       </p>
-      <label className="flex items-start gap-3 text-sm">
+      <label key={`${course}:${selected}:${templateId}`} className="flex items-start gap-3 text-sm">
         <input type="checkbox" required className="mt-1" />
         {tr(
           "I have checked the details, confirm the student earned this award, and confirm all certificate text is in English.",
