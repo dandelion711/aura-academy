@@ -1,6 +1,6 @@
 import { PortalErrorMessage } from "@/components/portal/PortalErrorMessage";
 import { usePortalI18n } from "@/i18n/PortalI18n";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { toast } from "sonner";
 import { coverageSummary, schoolDate, type LessonCoverage } from "@/lib/billing";
 import { latestPaymentDefaults } from "@/lib/course-platform/payment";
@@ -19,6 +19,8 @@ import { formatManualPrice, formatPriceTotals, type StudentBilling } from "@/lib
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { GlassButton, GlassInput, GlassModal, GlassSpinner } from "@/components/ui/portal-glass";
+import { useStudentGlass } from "./StudentPortalShared";
 import {
   Dialog,
   DialogContent,
@@ -42,6 +44,7 @@ const coverageStatusLabel: Partial<Record<LessonCoverage["status"], string>> = {
 
 export function LessonCoverageList({ lessons }: { lessons: LessonCoverage[] }) {
   const { tr, intlLocale } = usePortalI18n();
+  const glass = useStudentGlass();
   const [displayZone, setDisplayZone] = useState("UTC");
   useEffect(() => {
     setDisplayZone(browserTimezone());
@@ -50,7 +53,7 @@ export function LessonCoverageList({ lessons }: { lessons: LessonCoverage[] }) {
   const [limit, setLimit] = useState(12);
   if (!lessons.length)
     return (
-      <p className="py-4 text-sm text-slate-500">
+      <p className={`py-4 text-sm ${glass ? "text-[var(--lg-muted)]" : "text-slate-500"}`}>
         {tr(
           "No enrolled lessons scheduled yet. Payments remain as credit until lessons are added.",
         )}
@@ -61,7 +64,13 @@ export function LessonCoverageList({ lessons }: { lessons: LessonCoverage[] }) {
       <div className="overflow-x-auto">
         <table className="w-full min-w-[540px] text-left text-sm">
           <thead>
-            <tr className="border-b text-slate-500">
+            <tr
+              className={
+                glass
+                  ? "border-b border-[var(--lg-separator)] text-[var(--lg-muted)]"
+                  : "border-b text-slate-500"
+              }
+            >
               <th className="py-3">{tr("Lesson ({value0})", { value0: displayZone })}</th>
               <th>{tr("Price")}</th>
               <th>{tr("Applied")}</th>
@@ -70,12 +79,17 @@ export function LessonCoverageList({ lessons }: { lessons: LessonCoverage[] }) {
           </thead>
           <tbody>
             {lessons.slice(0, limit).map((lesson) => (
-              <tr key={lesson.lessonId} className="border-b border-slate-100">
+              <tr
+                key={lesson.lessonId}
+                className={
+                  glass ? "border-b border-[var(--lg-separator)]" : "border-b border-slate-100"
+                }
+              >
                 <td className="py-3 pr-3">
                   <p className="font-medium">
                     {scheduleTime(lesson.startsAt, displayZone, intlLocale)}
                   </p>
-                  <p className="mt-1 text-slate-500">
+                  <p className={`mt-1 ${glass ? "text-[var(--lg-muted)]" : "text-slate-500"}`}>
                     {lesson.className} · {lesson.title}
                   </p>
                 </td>
@@ -107,21 +121,32 @@ export function LessonCoverageList({ lessons }: { lessons: LessonCoverage[] }) {
           </tbody>
         </table>
       </div>
-      {limit < lessons.length && (
-        <Button
-          variant="outline"
-          className="mt-4 rounded-xl"
-          onClick={() => setLimit((value) => value + 24)}
-        >
-          {tr("Show more lessons ({count} left)", { count: lessons.length - limit })}
-        </Button>
-      )}
+      {limit < lessons.length &&
+        (glass ? (
+          <GlassButton
+            type="button"
+            size="md"
+            className="mt-4 min-h-11"
+            onClick={() => setLimit((value) => value + 24)}
+          >
+            {tr("Show more lessons ({count} left)", { count: lessons.length - limit })}
+          </GlassButton>
+        ) : (
+          <Button
+            variant="outline"
+            className="mt-4 rounded-xl"
+            onClick={() => setLimit((value) => value + 24)}
+          >
+            {tr("Show more lessons ({count} left)", { count: lessons.length - limit })}
+          </Button>
+        ))}
     </div>
   );
 }
 
 export function BillingTotals({ details }: { details: BillingDetails }) {
   const { tr, intlLocale } = usePortalI18n();
+  const glass = useStudentGlass();
 
   const currencyLabels = new Map<string, string>();
   [
@@ -161,20 +186,44 @@ export function BillingTotals({ details }: { details: BillingDetails }) {
           [tr("Remaining credit"), totalLabel("credit")],
           [tr("Due for started lessons"), totalLabel("outstanding")],
         ].map(([label, value]) => (
-          <div key={label} className="rounded-xl bg-slate-50 p-3">
-            <p className="text-sm text-slate-500">{tr(label)}</p>
+          <div
+            key={label}
+            className={
+              glass
+                ? "rounded-2xl border border-[var(--lg-separator)] bg-[var(--lg-within)] p-3"
+                : "rounded-xl bg-slate-50 p-3"
+            }
+          >
+            <p className={`text-sm ${glass ? "text-[var(--lg-muted)]" : "text-slate-500"}`}>
+              {tr(label)}
+            </p>
             <p className="mt-2 font-semibold">{value}</p>
           </div>
         ))}
-        <div className="rounded-xl bg-slate-50 p-3">
-          <p className="text-sm text-slate-500">{tr("Covered lessons")}</p>
+        <div
+          className={
+            glass
+              ? "rounded-2xl border border-[var(--lg-separator)] bg-[var(--lg-within)] p-3"
+              : "rounded-xl bg-slate-50 p-3"
+          }
+        >
+          <p className={`text-sm ${glass ? "text-[var(--lg-muted)]" : "text-slate-500"}`}>
+            {tr("Covered lessons")}
+          </p>
           <p className="mt-2 font-semibold">
             {summaries.reduce((total, item) => total + item.summary.coveredLessons, 0)}
           </p>
         </div>
       </div>
       {unusedCredit.map(({ currency, summary }) => (
-        <p key={currency} className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
+        <p
+          key={currency}
+          className={
+            glass
+              ? "rounded-2xl border border-amber-500/25 bg-amber-500/12 p-3 text-sm text-[var(--lg-foreground)]"
+              : "rounded-xl bg-amber-50 p-3 text-sm text-amber-800"
+          }
+        >
           {tr("{amount} credit remaining. It will automatically cover future {currency} lessons.", {
             amount: formatManualPrice({ amount: summary.credit, currency }, intlLocale),
             currency,
@@ -206,6 +255,7 @@ export function StudentBillingDetailsDialog({
   onRefresh: (billing: StudentBilling) => void;
 }) {
   const { tr, intlLocale } = usePortalI18n();
+  const glass = useStudentGlass();
 
   const [open, setOpen] = useState(false);
   const [details, setDetails] = useState<BillingDetails | null>(null);
@@ -316,60 +366,64 @@ export function StudentBillingDetailsDialog({
     }
   };
 
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(value) => {
-        if (!saving) {
-          if (value) {
-            amountEdited.current = false;
-            if (!pendingPayment.current) setAmount(details ? defaultPaymentAmount(details) : "");
-          }
-          setOpen(value);
-        }
-      }}
-    >
-      <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="rounded-xl">
-          {tr("Payments")}
-        </Button>
-      </DialogTrigger>
-      <DialogContent
-        closeLabel={tr("Close")}
-        className="max-h-[90vh] overflow-y-auto rounded-3xl sm:max-w-4xl"
-      >
-        <DialogHeader>
-          <DialogTitle className="font-serif text-2xl font-normal">
-            {name} · {billing.className ?? tr("Cohort billing")}
-          </DialogTitle>
-          <DialogDescription>
-            {tr(
-              "Payments cover same-currency lessons in date order. Cancelled lessons and excused absences aren’t charged.",
-            )}
-          </DialogDescription>
-        </DialogHeader>
-        {loading && (
+  const handleOpenChange = (value: boolean) => {
+    if (!saving) {
+      if (value) {
+        amountEdited.current = false;
+        if (!pendingPayment.current) setAmount(details ? defaultPaymentAmount(details) : "");
+      }
+      setOpen(value);
+    }
+  };
+
+  const modalBody = (
+    <>
+      {loading &&
+        (glass ? (
+          <div role="status" className="aura-overlay-loading py-6">
+            <GlassSpinner size="sm" aria-hidden="true" />
+            <span>{tr("Loading billing…")}</span>
+          </div>
+        ) : (
           <p className="py-6 text-sm" role="status">
             {tr("Loading billing…")}
           </p>
-        )}
-        {error && (
-          <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
-            {pendingPayment.current ? (
-              <>
-                <p>
-                  {tr(
-                    "Could not confirm whether this payment was recorded. Retry the same payment to check.",
-                  )}
-                </p>
-                <details className="mt-2 break-words text-xs">
-                  <summary>{tr("Technical details")}</summary>
-                  {error}
-                </details>
-              </>
-            ) : (
-              <PortalErrorMessage error={error} fallback="Could not load billing details" />
-            )}
+        ))}
+      {error && (
+        <div
+          role="alert"
+          className={
+            glass
+              ? "aura-overlay-error rounded-xl border border-red-500/25 bg-red-500/12 p-3"
+              : "rounded-xl bg-red-50 p-3 text-sm text-red-700"
+          }
+        >
+          {pendingPayment.current ? (
+            <>
+              <p>
+                {tr(
+                  "Could not confirm whether this payment was recorded. Retry the same payment to check.",
+                )}
+              </p>
+              <details className="mt-2 break-words text-xs">
+                <summary>{tr("Technical details")}</summary>
+                {error}
+              </details>
+            </>
+          ) : (
+            <PortalErrorMessage error={error} fallback="Could not load billing details" />
+          )}
+          {glass ? (
+            <GlassButton
+              type="button"
+              size="sm"
+              className="mt-2 min-h-11"
+              disabled={saving}
+              onClick={() => setRevision((value) => value + 1)}
+            >
+              {tr("Reload billing")}
+            </GlassButton>
+          ) : (
             <Button
               variant="outline"
               size="sm"
@@ -379,49 +433,88 @@ export function StudentBillingDetailsDialog({
             >
               {tr("Reload billing")}
             </Button>
+          )}
+        </div>
+      )}
+      {details && !loading && (
+        <div className="space-y-6">
+          <div
+            className={
+              glass
+                ? "portal-next-lesson rounded-2xl p-4 text-white"
+                : "rounded-2xl bg-[#173c5a] p-4 text-white"
+            }
+          >
+            <p className="text-sm text-sky-100">{tr("Paid through · calculated automatically")}</p>
+            <p className="mt-1 text-2xl">
+              {tr(billingDate(intlLocale, details.billing.paidThrough))}
+            </p>
+            {details.billing.openingPaidThrough && (
+              <p className="mt-2 text-sm text-sky-100">
+                {tr(
+                  "Lessons through {date} were already covered before your current balance started.",
+                  {
+                    date: tr(billingDate(intlLocale, details.billing.openingPaidThrough)),
+                  },
+                )}
+              </p>
+            )}
           </div>
-        )}
-        {details && !loading && (
-          <div className="space-y-6">
-            <div className="rounded-2xl bg-[#173c5a] p-4 text-white">
-              <p className="text-sm text-sky-100">
-                {tr("Paid through · calculated automatically")}
+          <BillingTotals details={details} />
+          {!!details.unassignedPayments?.length && (
+            <div
+              className={
+                glass
+                  ? "rounded-2xl border border-amber-500/25 bg-amber-500/12 p-4 text-sm text-[var(--lg-foreground)]"
+                  : "rounded-xl bg-amber-50 p-4 text-sm"
+              }
+            >
+              <p className="font-semibold">{tr("Payments awaiting a cohort")}</p>
+              <p>
+                {tr(
+                  "These payments aren’t linked to a cohort yet. Assigning one applies it only to {cohort}.",
+                  {
+                    cohort: billing.className ?? tr("this cohort"),
+                  },
+                )}
               </p>
-              <p className="mt-1 text-2xl">
-                {tr(billingDate(intlLocale, details.billing.paidThrough))}
-              </p>
-              {details.billing.openingPaidThrough && (
-                <p className="mt-2 text-sm text-sky-100">
-                  {tr(
-                    "Lessons through {date} were already covered before your current balance started.",
-                    {
-                      date: tr(billingDate(intlLocale, details.billing.openingPaidThrough)),
-                    },
-                  )}
-                </p>
-              )}
-            </div>
-            <BillingTotals details={details} />
-            {!!details.unassignedPayments?.length && (
-              <div className="rounded-xl bg-amber-50 p-4 text-sm">
-                <p className="font-semibold">{tr("Payments awaiting a cohort")}</p>
-                <p>
-                  {tr(
-                    "These payments aren’t linked to a cohort yet. Assigning one applies it only to {cohort}.",
-                    {
-                      cohort: billing.className ?? tr("this cohort"),
-                    },
-                  )}
-                </p>
-                {details.unassignedPayments.map((payment) => (
-                  <div
-                    key={payment.id}
-                    className="mt-3 flex flex-wrap items-center justify-between gap-2"
-                  >
-                    <span>
-                      {tr(billingDate(intlLocale, payment.paidAt))} ·{" "}
-                      {formatManualPrice(payment, intlLocale)} · {payment.description}
-                    </span>
+              {details.unassignedPayments.map((payment) => (
+                <div
+                  key={payment.id}
+                  className="mt-3 flex flex-wrap items-center justify-between gap-2"
+                >
+                  <span>
+                    {tr(billingDate(intlLocale, payment.paidAt))} ·{" "}
+                    {formatManualPrice(payment, intlLocale)} · {payment.description}
+                  </span>
+                  {glass ? (
+                    <GlassButton
+                      type="button"
+                      size="sm"
+                      className="min-h-11"
+                      disabled={
+                        saving ||
+                        payment.currency.trim().toLowerCase() !==
+                          details.billing.currency.trim().toLowerCase()
+                      }
+                      onClick={async () => {
+                        if (!billing.classId) return;
+                        setSaving(true);
+                        try {
+                          await assignPaymentToCohort(payment.id, billing.classId);
+                          setRevision((value) => value + 1);
+                        } catch (error) {
+                          setError(
+                            error instanceof Error ? error.message : "Could not assign payment",
+                          );
+                        } finally {
+                          setSaving(false);
+                        }
+                      }}
+                    >
+                      {tr("Assign to this cohort")}
+                    </GlassButton>
+                  ) : (
                     <Button
                       type="button"
                       size="sm"
@@ -447,32 +540,59 @@ export function StudentBillingDetailsDialog({
                     >
                       {tr("Assign to this cohort")}
                     </Button>
-                  </div>
-                ))}
-              </div>
-            )}
-            <form onSubmit={submit} className="space-y-3 rounded-2xl border border-slate-200 p-4">
-              <h3 className="font-semibold">{tr("Add payment")}</h3>
-              {details.billing.defaultLessonPrice <= 0 && (
-                <p className="text-sm text-amber-700">
-                  {tr("Set the lesson price before recording a payment.")}
-                </p>
-              )}
-              {!canUseSupabase() && (
-                <p className="text-sm text-slate-500">
-                  {tr("Preview payments are kept for this session.")}
-                </p>
-              )}
-              <fieldset
-                disabled={
-                  saving || details.billing.defaultLessonPrice <= 0 || !!pendingPayment.current
-                }
-                className="grid gap-3 sm:grid-cols-3"
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+          <form
+            onSubmit={submit}
+            className={
+              glass
+                ? "space-y-3 rounded-2xl border border-[var(--lg-separator)] bg-[var(--lg-within)] p-4"
+                : "space-y-3 rounded-2xl border border-slate-200 p-4"
+            }
+          >
+            <h3 className="font-semibold">{tr("Add payment")}</h3>
+            {details.billing.defaultLessonPrice <= 0 && (
+              <p
+                className={`text-sm ${glass ? "text-amber-600 dark:text-amber-300" : "text-amber-700"}`}
               >
-                <div className="space-y-2">
-                  <Label htmlFor="payment-amount">
-                    {tr("Amount ({currency})", { currency: details.billing.currency })}
-                  </Label>
+                {tr("Set the lesson price before recording a payment.")}
+              </p>
+            )}
+            {!canUseSupabase() && (
+              <p className={`text-sm ${glass ? "text-[var(--lg-muted)]" : "text-slate-500"}`}>
+                {tr("Preview payments are kept for this session.")}
+              </p>
+            )}
+            <fieldset
+              disabled={
+                saving || details.billing.defaultLessonPrice <= 0 || !!pendingPayment.current
+              }
+              className="grid gap-3 sm:grid-cols-3"
+            >
+              <div className="space-y-2">
+                <Label htmlFor="payment-amount">
+                  {tr("Amount ({currency})", { currency: details.billing.currency })}
+                </Label>
+                {glass ? (
+                  <GlassInput
+                    id="payment-amount"
+                    type="number"
+                    size="lg"
+                    min="0.01"
+                    max="99999999.99"
+                    step="0.01"
+                    required
+                    value={amount}
+                    className="aura-overlay-input"
+                    onValueChange={(nextValue) => {
+                      amountEdited.current = true;
+                      setAmount(nextValue);
+                    }}
+                  />
+                ) : (
                   <Input
                     id="payment-amount"
                     type="number"
@@ -486,9 +606,22 @@ export function StudentBillingDetailsDialog({
                       setAmount(event.target.value);
                     }}
                   />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="payment-date">{tr("Payment date (Dubai)")}</Label>
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="payment-date">{tr("Payment date (Dubai)")}</Label>
+                {glass ? (
+                  <GlassInput
+                    id="payment-date"
+                    type="date"
+                    size="lg"
+                    required
+                    max={schoolDate()}
+                    value={paidOn}
+                    className="aura-overlay-input"
+                    onValueChange={setPaidOn}
+                  />
+                ) : (
                   <Input
                     id="payment-date"
                     type="date"
@@ -497,9 +630,21 @@ export function StudentBillingDetailsDialog({
                     value={paidOn}
                     onChange={(event) => setPaidOn(event.target.value)}
                   />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="payment-description">{tr("Note / reference")}</Label>
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="payment-description">{tr("Note / reference")}</Label>
+                {glass ? (
+                  <GlassInput
+                    id="payment-description"
+                    size="lg"
+                    maxLength={500}
+                    placeholder={tr("Tuition payment")}
+                    value={description}
+                    className="aura-overlay-input"
+                    onValueChange={setDescription}
+                  />
+                ) : (
                   <Input
                     id="payment-description"
                     maxLength={500}
@@ -507,8 +652,24 @@ export function StudentBillingDetailsDialog({
                     value={description}
                     onChange={(event) => setDescription(event.target.value)}
                   />
-                </div>
-              </fieldset>
+                )}
+              </div>
+            </fieldset>
+            {glass ? (
+              <GlassButton
+                type="submit"
+                variant="filled"
+                loading={saving}
+                disabled={saving || details.billing.defaultLessonPrice <= 0}
+                className="min-h-11"
+              >
+                {saving
+                  ? tr("Recording…")
+                  : pendingPayment.current
+                    ? tr("Retry same payment")
+                    : tr("Record payment")}
+              </GlassButton>
+            ) : (
               <Button
                 type="submit"
                 disabled={saving || details.billing.defaultLessonPrice <= 0}
@@ -520,34 +681,102 @@ export function StudentBillingDetailsDialog({
                     ? tr("Retry same payment")
                     : tr("Record payment")}
               </Button>
-            </form>
-            <section>
-              <h3 className="font-semibold">{tr("Lesson coverage")}</h3>
-              <LessonCoverageList lessons={details.lessons} />
-            </section>
-            <section>
-              <h3 className="font-semibold">{tr("Payment history")}</h3>
-              {!details.payments.length ? (
-                <p className="mt-3 text-sm text-slate-500">{tr("No payments recorded yet.")}</p>
-              ) : (
-                <div className="mt-2 max-h-64 overflow-y-auto">
-                  {details.payments.map((payment) => (
-                    <div
-                      key={payment.id}
-                      className="flex justify-between gap-4 border-b border-slate-100 py-3 text-sm"
-                    >
-                      <div>
-                        <p>{tr(billingDate(intlLocale, payment.paidAt))}</p>
-                        <p className="mt-1 text-slate-500">{payment.description}</p>
-                      </div>
-                      <p className="font-semibold">{formatManualPrice(payment, intlLocale)}</p>
+            )}
+          </form>
+          <section>
+            <h3 className="font-semibold">{tr("Lesson coverage")}</h3>
+            <LessonCoverageList lessons={details.lessons} />
+          </section>
+          <section>
+            <h3 className="font-semibold">{tr("Payment history")}</h3>
+            {!details.payments.length ? (
+              <p className={`mt-3 text-sm ${glass ? "text-[var(--lg-muted)]" : "text-slate-500"}`}>
+                {tr("No payments recorded yet.")}
+              </p>
+            ) : (
+              <div className="mt-2 max-h-64 overflow-y-auto">
+                {details.payments.map((payment) => (
+                  <div
+                    key={payment.id}
+                    className={`flex justify-between gap-4 border-b py-3 text-sm ${glass ? "border-[var(--lg-separator)]" : "border-slate-100"}`}
+                  >
+                    <div>
+                      <p>{tr(billingDate(intlLocale, payment.paidAt))}</p>
+                      <p className={`mt-1 ${glass ? "text-[var(--lg-muted)]" : "text-slate-500"}`}>
+                        {payment.description}
+                      </p>
                     </div>
-                  ))}
-                </div>
+                    <p className="font-semibold">{formatManualPrice(payment, intlLocale)}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+    </>
+  );
+
+  if (glass) {
+    return (
+      <>
+        <GlassButton
+          type="button"
+          size="sm"
+          className="min-h-11"
+          onClick={() => handleOpenChange(true)}
+        >
+          {tr("Payments")}
+        </GlassButton>
+        <GlassModal
+          open={open}
+          onOpenChange={handleOpenChange}
+          size="lg"
+          dismissible={!saving}
+          className="aura-glass-overlay-modal"
+          style={{ "--lg-modal-width": "896px" } as CSSProperties}
+        >
+          <GlassModal.Header>
+            <GlassModal.Title>
+              {name} · {billing.className ?? tr("Cohort billing")}
+            </GlassModal.Title>
+            <GlassModal.Close aria-label={tr("Close")} data-side="far" disabled={saving} />
+          </GlassModal.Header>
+          <GlassModal.Body className="aura-overlay-body">
+            <p className="aura-overlay-description">
+              {tr(
+                "Payments cover same-currency lessons in date order. Cancelled lessons and excused absences aren’t charged.",
               )}
-            </section>
-          </div>
-        )}
+            </p>
+            {modalBody}
+          </GlassModal.Body>
+        </GlassModal>
+      </>
+    );
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm" className="rounded-xl">
+          {tr("Payments")}
+        </Button>
+      </DialogTrigger>
+      <DialogContent
+        closeLabel={tr("Close")}
+        className="max-h-[90vh] overflow-y-auto rounded-3xl sm:max-w-4xl"
+      >
+        <DialogHeader>
+          <DialogTitle className="font-serif text-2xl font-normal">
+            {name} · {billing.className ?? tr("Cohort billing")}
+          </DialogTitle>
+          <DialogDescription>
+            {tr(
+              "Payments cover same-currency lessons in date order. Cancelled lessons and excused absences aren’t charged.",
+            )}
+          </DialogDescription>
+        </DialogHeader>
+        {modalBody}
       </DialogContent>
     </Dialog>
   );

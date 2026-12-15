@@ -47,10 +47,11 @@ import {
   GlassInput,
   GlassModal,
   GlassSearchField,
+  GlassSegmentedControl,
 } from "@/components/ui/portal-glass";
 import { GlassClassSelect } from "@/components/ui/portal-glass-select";
 import { ShowInactiveToggle } from "./ShowInactiveToggle";
-import { fieldClass } from "./StaffPortalPrimitives";
+import { fieldClass, PageHeader } from "./StaffPortalPrimitives";
 import { StudentLoginLinkDialog, TeacherLoginLinkDialog } from "./StudentLoginLinkDialog";
 import { useCompactViewport, useStudentGlass } from "./StudentPortalShared";
 import { StudentView } from "./StudentView";
@@ -332,7 +333,6 @@ function AccountStatusButton({
         type="button"
         size="md"
         variant="glass"
-        tint={active ? undefined : "#047857"}
         disabled={saving}
         loading={saving}
         onClick={toggle}
@@ -555,7 +555,6 @@ function ArchiveTeacherButton({
                 <GlassButton
                   type="button"
                   variant="filled"
-                  tint="#b45309"
                   size="md"
                   loading={archiving}
                   disabled={archiving}
@@ -819,38 +818,66 @@ export function StaffPeopleDirectory(props: DirectoryProps) {
     );
   return (
     <div className="space-y-4 text-sm text-slate-900">
-      {(!compact || !current) && (
-        <div className="portal-card flex flex-wrap items-center gap-3 px-4 py-3 sm:px-6">
-          <h1 className="mr-auto font-serif text-3xl tracking-tight">
-            {tr(admin ? "People" : "My students")}
-          </h1>
-          {admin && (
-            <>
-              <div className="order-last flex w-full flex-wrap rounded-2xl bg-slate-100 p-1 sm:order-none sm:w-auto">
-                {(["students", "teachers"] as const).map((scope) => {
-                  const selected = (scope === "teachers") === teaching;
-                  return (
-                    <button
-                      key={scope}
-                      aria-pressed={selected}
-                      onClick={() => {
-                        if (!selected) onScopeChange(scope);
-                      }}
-                      className={`min-h-11 flex-1 rounded-xl px-4 font-medium ${selected ? "bg-white text-sky-800 shadow-sm" : "text-slate-600 hover:text-sky-700"}`}
-                    >
-                      {tr(scope === "students" ? "Students" : "Teachers")}
-                    </button>
-                  );
-                })}
-              </div>
-              <AccountDialog
-                role={teaching ? "teacher" : "student"}
-                onSave={teaching ? props.createTeacher : props.createStudent}
-              />
-            </>
-          )}
-        </div>
-      )}
+      {(!compact || !current) &&
+        (glass ? (
+          <PageHeader
+            eyebrow={tr("Directory")}
+            title={tr(admin ? "People" : "My students")}
+            action={
+              admin ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <GlassSegmentedControl
+                    value={teaching ? "teachers" : "students"}
+                    onValueChange={(value) => {
+                      const scope = value as "students" | "teachers";
+                      if ((scope === "teachers") !== teaching) onScopeChange(scope);
+                    }}
+                    aria-label={tr("Directory")}
+                    items={[
+                      { value: "students", label: tr("Students") },
+                      { value: "teachers", label: tr("Teachers") },
+                    ]}
+                  />
+                  <AccountDialog
+                    role={teaching ? "teacher" : "student"}
+                    onSave={teaching ? props.createTeacher : props.createStudent}
+                  />
+                </div>
+              ) : undefined
+            }
+          />
+        ) : (
+          <div className="portal-card flex flex-wrap items-center gap-3 px-4 py-3 sm:px-6">
+            <h1 className="mr-auto font-serif text-3xl tracking-tight">
+              {tr(admin ? "People" : "My students")}
+            </h1>
+            {admin && (
+              <>
+                <div className="order-last flex w-full flex-wrap rounded-2xl bg-slate-100 p-1 sm:order-none sm:w-auto">
+                  {(["students", "teachers"] as const).map((scope) => {
+                    const selected = (scope === "teachers") === teaching;
+                    return (
+                      <button
+                        key={scope}
+                        aria-pressed={selected}
+                        onClick={() => {
+                          if (!selected) onScopeChange(scope);
+                        }}
+                        className={`min-h-11 flex-1 rounded-xl px-4 font-medium ${selected ? "bg-white text-sky-800 shadow-sm" : "text-slate-600 hover:text-sky-700"}`}
+                      >
+                        {tr(scope === "students" ? "Students" : "Teachers")}
+                      </button>
+                    );
+                  })}
+                </div>
+                <AccountDialog
+                  role={teaching ? "teacher" : "student"}
+                  onSave={teaching ? props.createTeacher : props.createStudent}
+                />
+              </>
+            )}
+          </div>
+        ))}
       <div
         className={
           compact ? "" : "grid grid-cols-[minmax(16rem,32%)_minmax(0,1fr)] items-start gap-4"
@@ -913,19 +940,34 @@ export function StaffPeopleDirectory(props: DirectoryProps) {
               <span aria-live="polite">
                 {count(teaching ? "teachers" : "students", filtered.length)}
               </span>
-              {(term || cohortId || review || showInactive) && (
-                <button
-                  className="min-h-9 text-sky-700 hover:underline"
-                  onClick={() => {
-                    onSearch("");
-                    setCohortId("");
-                    setReview("");
-                    setShowInactive(false);
-                  }}
-                >
-                  {tr("Clear filters")}
-                </button>
-              )}
+              {(term || cohortId || review || showInactive) &&
+                (glass ? (
+                  <GlassButton
+                    type="button"
+                    size="sm"
+                    className="min-h-11"
+                    onClick={() => {
+                      onSearch("");
+                      setCohortId("");
+                      setReview("");
+                      setShowInactive(false);
+                    }}
+                  >
+                    {tr("Clear filters")}
+                  </GlassButton>
+                ) : (
+                  <button
+                    className="min-h-9 text-sky-700 hover:underline"
+                    onClick={() => {
+                      onSearch("");
+                      setCohortId("");
+                      setReview("");
+                      setShowInactive(false);
+                    }}
+                  >
+                    {tr("Clear filters")}
+                  </button>
+                ))}
             </div>
           </div>
           <div
@@ -983,14 +1025,24 @@ export function StaffPeopleDirectory(props: DirectoryProps) {
                 </button>
               );
             })}
-            {filtered.length > limit && (
-              <button
-                className="min-h-11 w-full text-sky-800 hover:underline"
-                onClick={() => setLimit(limit + 25)}
-              >
-                {tr("Show {count} more", { count: Math.min(25, filtered.length - limit) })}
-              </button>
-            )}
+            {filtered.length > limit &&
+              (glass ? (
+                <GlassButton
+                  type="button"
+                  size="md"
+                  className="mt-2 min-h-11 w-full justify-center"
+                  onClick={() => setLimit(limit + 25)}
+                >
+                  {tr("Show {count} more", { count: Math.min(25, filtered.length - limit) })}
+                </GlassButton>
+              ) : (
+                <button
+                  className="min-h-11 w-full text-sky-800 hover:underline"
+                  onClick={() => setLimit(limit + 25)}
+                >
+                  {tr("Show {count} more", { count: Math.min(25, filtered.length - limit) })}
+                </button>
+              ))}
             {review === "homework" && props.homeworkError ? (
               <button
                 className="min-h-11 px-4 text-sky-700 underline"
@@ -1053,19 +1105,34 @@ export function StaffPeopleDirectory(props: DirectoryProps) {
               {admin && <AccountDialog role={current.kind} initial={person} onSave={edit} />}
             </div>
             <div className="mt-4 flex flex-wrap items-center gap-2">
-              {current.kind === "student" && (
-                <button
-                  className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-[var(--portal-line)] px-4 font-medium hover:bg-slate-50 max-[374px]:px-3"
-                  aria-label={tr("View as {name}", { name: person.name })}
-                  onClick={() => {
-                    setSelectedId(person.id);
-                    setPreview(true);
-                  }}
-                >
-                  <Eye aria-hidden className="size-4" />
-                  <span className={admin ? "max-[374px]:sr-only" : ""}>{tr("Student view")}</span>
-                </button>
-              )}
+              {current.kind === "student" &&
+                (glass ? (
+                  <GlassButton
+                    type="button"
+                    size="md"
+                    className="min-h-11"
+                    icon={<Eye aria-hidden className="size-4" />}
+                    aria-label={tr("View as {name}", { name: person.name })}
+                    onClick={() => {
+                      setSelectedId(person.id);
+                      setPreview(true);
+                    }}
+                  >
+                    <span className={admin ? "max-[374px]:sr-only" : ""}>{tr("Student view")}</span>
+                  </GlassButton>
+                ) : (
+                  <button
+                    className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-[var(--portal-line)] px-4 font-medium hover:bg-slate-50 max-[374px]:px-3"
+                    aria-label={tr("View as {name}", { name: person.name })}
+                    onClick={() => {
+                      setSelectedId(person.id);
+                      setPreview(true);
+                    }}
+                  >
+                    <Eye aria-hidden className="size-4" />
+                    <span className={admin ? "max-[374px]:sr-only" : ""}>{tr("Student view")}</span>
+                  </button>
+                ))}
               {admin &&
                 (current.kind === "student" ? (
                   <StudentLoginLinkDialog student={current.person} />

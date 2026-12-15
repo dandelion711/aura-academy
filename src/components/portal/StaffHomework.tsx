@@ -31,7 +31,7 @@ export function StaffHomework({
       error={error}
       onRetry={onRetry}
       label="Homework"
-      className={!hasLoaded ? "portal-card rounded-[26px] p-5 sm:p-6" : ""}
+      className={!hasLoaded ? "portal-card rounded-[22px] p-5 sm:p-6" : ""}
     >
       {error && hasLoaded && <BackgroundRefreshNotice error={error} onRetry={onRetry} />}
       {loading && hasLoaded && (

@@ -51,6 +51,8 @@ export function HomeworkTracker({
   const [classPickerOpen, setClassPickerOpen] = useState(false);
   const [selectedLessonId, setSelectedLessonId] = useState("");
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [pendingIds, setPendingIds] = useState<Set<string>>(() => new Set());
+  const [bulkPendingStatus, setBulkPendingStatus] = useState<HomeworkStatus | null>(null);
   const activeClassId = embedded ? classes[0]?.id : selectedClassId;
   const activeClass = classes.find((classRecord) => classRecord.id === activeClassId) ?? classes[0];
   const visibleLessonGroups = lessonGroups.filter((group) => group[0].classId === activeClass?.id);
@@ -63,11 +65,25 @@ export function HomeworkTracker({
     status: HomeworkStatus,
     successMessage?: string,
   ) => {
+    const isBulk = Boolean(successMessage);
+    if (isBulk) setBulkPendingStatus(status);
+    setPendingIds((current) => {
+      const next = new Set(current);
+      recordIds.forEach((id) => next.add(id));
+      return next;
+    });
     try {
       await onChange(recordIds, status);
       if (successMessage) toast.success(successMessage);
     } catch (error) {
       toast.error(tr(error instanceof Error ? error.message : tr("Could not update homework")));
+    } finally {
+      if (isBulk) setBulkPendingStatus(null);
+      setPendingIds((current) => {
+        const next = new Set(current);
+        recordIds.forEach((id) => next.delete(id));
+        return next;
+      });
     }
   };
 
@@ -107,24 +123,34 @@ export function HomeworkTracker({
               </p>
               <Popover open={classPickerOpen} onOpenChange={setClassPickerOpen}>
                 <PopoverTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    role="combobox"
-                    aria-expanded={classPickerOpen}
-                    className={
-                      glass
-                        ? "h-11 w-full justify-between rounded-xl border-slate-200 bg-white/80 px-4 font-normal text-slate-800 shadow-none"
-                        : "h-11 w-full justify-between rounded-xl bg-white px-4 font-normal"
-                    }
-                  >
-                    <span className="truncate">{activeClass?.name ?? tr("Choose a cohort")}</span>
-                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 text-slate-400" />
-                  </Button>
+                  {glass ? (
+                    <button
+                      type="button"
+                      role="combobox"
+                      aria-expanded={classPickerOpen}
+                      className="aura-glass aura-glass-field-trigger w-full"
+                    >
+                      <span className="truncate">{activeClass?.name ?? tr("Choose a cohort")}</span>
+                      <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 text-slate-400" />
+                    </button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      role="combobox"
+                      aria-expanded={classPickerOpen}
+                      className="h-11 w-full justify-between rounded-xl bg-white px-4 font-normal"
+                    >
+                      <span className="truncate">{activeClass?.name ?? tr("Choose a cohort")}</span>
+                      <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 text-slate-400" />
+                    </Button>
+                  )}
                 </PopoverTrigger>
                 <PopoverContent
                   align="start"
-                  className="w-[var(--radix-popover-trigger-width)] p-0"
+                  className={`w-[var(--radix-popover-trigger-width)] p-0 ${
+                    glass ? "aura-glass aura-glass-popover" : ""
+                  }`}
                 >
                   <Command>
                     <CommandInput placeholder={tr("Search cohorts…")} />
@@ -206,6 +232,7 @@ export function HomeworkTracker({
                       type="button"
                       size="sm"
                       variant={isSelected ? "filled" : "glass"}
+                      className="min-h-11"
                       onClick={() => setSelectedLessonId(group[0].lessonId)}
                     >
                       {label}
@@ -238,6 +265,9 @@ export function HomeworkTracker({
                       type="button"
                       variant="glass"
                       size="md"
+                      className="min-h-11"
+                      loading={bulkPendingStatus === "completed"}
+                      disabled={bulkPendingStatus !== null}
                       icon={<Check className="h-4 w-4" aria-hidden="true" />}
                       onClick={() => {
                         void updateStatus(
@@ -253,6 +283,9 @@ export function HomeworkTracker({
                       type="button"
                       variant="glass"
                       size="md"
+                      className="min-h-11"
+                      loading={bulkPendingStatus === "not_assigned"}
+                      disabled={bulkPendingStatus !== null}
                       icon={<MinusCircle className="h-4 w-4" aria-hidden="true" />}
                       onClick={() => {
                         void updateStatus(
@@ -323,7 +356,12 @@ export function HomeworkTracker({
                     </div>
                   </div>
                   <div
-                    className={`grid grid-cols-2 gap-1 rounded-xl p-1 sm:grid-cols-4 ${glass ? "border border-slate-200 bg-slate-100" : "bg-slate-100"}`}
+                    aria-busy={pendingIds.has(record.id) || undefined}
+                    className={`grid grid-cols-2 gap-1 rounded-2xl p-1 sm:grid-cols-4 ${
+                      glass
+                        ? "border border-[var(--lg-separator)] bg-[var(--lg-within)]"
+                        : "bg-slate-100"
+                    }`}
                   >
                     {(Object.keys(statusMeta) as HomeworkStatus[]).map((status) => {
                       const option = statusMeta[status];
@@ -332,8 +370,13 @@ export function HomeworkTracker({
                           type="button"
                           key={status}
                           aria-pressed={record.status === status}
+                          disabled={pendingIds.has(record.id)}
                           onClick={() => void updateStatus([record.id], status)}
-                          className={`rounded-lg px-2.5 py-2 text-[10px] font-semibold transition-[transform,background-color,color] duration-150 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 ${record.status === status ? option.style : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`}
+                          className={`min-h-11 rounded-xl px-3 py-2 text-xs font-semibold transition-[transform,background-color,color] duration-150 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 disabled:cursor-wait disabled:opacity-60 ${
+                            record.status === status
+                              ? option.style
+                              : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                          }`}
                         >
                           {tr(option.shortLabel)}
                         </button>

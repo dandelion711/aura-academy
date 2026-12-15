@@ -16,7 +16,12 @@ import {
 } from "@/lib/portal-workflows";
 import { ExpandableDataSection, PaginatedDataSection } from "./ExpandableDataSection";
 import { Button } from "@/components/ui/button";
-import { GlassButton, GlassModal, GlassSegmentedControl } from "@/components/ui/portal-glass";
+import {
+  GlassButton,
+  GlassInput,
+  GlassModal,
+  GlassSegmentedControl,
+} from "@/components/ui/portal-glass";
 import { GlassClassSelect } from "@/components/ui/portal-glass-select";
 import { useStudentGlass } from "./StudentPortalShared";
 import {
@@ -42,7 +47,7 @@ import {
 const fieldClass = "h-11 rounded-xl border-slate-200 bg-white/80 shadow-none";
 
 function Panel({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <div className={`portal-card rounded-[26px] p-5 sm:p-6 ${className}`}>{children}</div>;
+  return <div className={`portal-card rounded-[22px] p-5 sm:p-6 ${className}`}>{children}</div>;
 }
 
 function dateLabel(intlLocale: string, value: string) {
@@ -130,30 +135,58 @@ function TeacherTermsDialog({
         {teacherCohorts.length ? (
           <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
             {teacherCohorts.map(({ classRecord, subjectNames }) => (
-              <div key={classRecord.id} className="grid gap-3 rounded-2xl bg-slate-50 p-3">
+              <div
+                key={classRecord.id}
+                className={
+                  glass
+                    ? "grid gap-3 rounded-2xl border border-[var(--lg-separator)] bg-[var(--lg-within)] p-3"
+                    : "grid gap-3 rounded-2xl bg-slate-50 p-3"
+                }
+              >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">{classRecord.name}</p>
                   <p className="mt-0.5 text-[10px] text-slate-400">
                     {subjectNames.length ? subjectNames.join(" · ") : tr("No subject assigned yet")}
                   </p>
                 </div>
-                <Input
-                  name={`rate-${classRecord.id}`}
-                  aria-label={tr("{value0} hourly rate", { value0: classRecord.name })}
-                  type="number"
-                  required
-                  min={0}
-                  step={
-                    10 **
-                    -currencyDigits(
-                      currencies[classRecord.id] ??
-                        terms.cohortRates[classRecord.id]?.currency ??
-                        "USD",
-                    )
-                  }
-                  defaultValue={terms.cohortRates[classRecord.id]?.amount ?? 0}
-                  className={fieldClass}
-                />
+                {glass ? (
+                  <GlassInput
+                    name={`rate-${classRecord.id}`}
+                    aria-label={tr("{value0} hourly rate", { value0: classRecord.name })}
+                    type="number"
+                    size="lg"
+                    required
+                    min={0}
+                    step={
+                      10 **
+                      -currencyDigits(
+                        currencies[classRecord.id] ??
+                          terms.cohortRates[classRecord.id]?.currency ??
+                          "USD",
+                      )
+                    }
+                    defaultValue={String(terms.cohortRates[classRecord.id]?.amount ?? 0)}
+                    className="aura-overlay-input"
+                  />
+                ) : (
+                  <Input
+                    name={`rate-${classRecord.id}`}
+                    aria-label={tr("{value0} hourly rate", { value0: classRecord.name })}
+                    type="number"
+                    required
+                    min={0}
+                    step={
+                      10 **
+                      -currencyDigits(
+                        currencies[classRecord.id] ??
+                          terms.cohortRates[classRecord.id]?.currency ??
+                          "USD",
+                      )
+                    }
+                    defaultValue={terms.cohortRates[classRecord.id]?.amount ?? 0}
+                    className={fieldClass}
+                  />
+                )}
                 <CurrencySelect
                   label={`${tr("Currency")} · ${classRecord.name}`}
                   value={
@@ -177,13 +210,24 @@ function TeacherTermsDialog({
       </div>
       <div className="space-y-2">
         <Label>{tr("Next pay date")}</Label>
-        <Input
-          name="nextPayDate"
-          type="date"
-          required
-          defaultValue={inputDate(terms.nextPayDate)}
-          className={fieldClass}
-        />
+        {glass ? (
+          <GlassInput
+            name="nextPayDate"
+            type="date"
+            size="lg"
+            required
+            defaultValue={inputDate(terms.nextPayDate)}
+            className="aura-overlay-input"
+          />
+        ) : (
+          <Input
+            name="nextPayDate"
+            type="date"
+            required
+            defaultValue={inputDate(terms.nextPayDate)}
+            className={fieldClass}
+          />
+        )}
       </div>
       <div className="space-y-2">
         <Label>{tr("Payment status")}</Label>
@@ -415,7 +459,13 @@ function StudentBillingDialog({
           <label
             key={option.value}
             className={`block cursor-pointer rounded-2xl border p-3 ${
-              currencyScope === option.value ? "border-[#173c5a] bg-sky-50" : "border-slate-200"
+              currencyScope === option.value
+                ? glass
+                  ? "border-[var(--lg-fill)] bg-[var(--lg-highlight)]"
+                  : "border-[#173c5a] bg-sky-50"
+                : glass
+                  ? "border-[var(--lg-separator)] bg-[var(--lg-within)]"
+                  : "border-slate-200"
             }`}
           >
             <span className="flex items-start gap-3">
@@ -438,16 +488,30 @@ function StudentBillingDialog({
       {currencyScope === "next_lessons" && (
         <div className="space-y-2">
           <Label htmlFor="currency-lesson-count">{tr("Number of upcoming lessons")}</Label>
-          <Input
-            id="currency-lesson-count"
-            type="number"
-            min="1"
-            step="1"
-            required
-            value={lessonCount}
-            onChange={(event) => setLessonCount(event.target.value)}
-            className={fieldClass}
-          />
+          {glass ? (
+            <GlassInput
+              id="currency-lesson-count"
+              type="number"
+              size="lg"
+              min="1"
+              step="1"
+              required
+              value={lessonCount}
+              onValueChange={setLessonCount}
+              className="aura-overlay-input"
+            />
+          ) : (
+            <Input
+              id="currency-lesson-count"
+              type="number"
+              min="1"
+              step="1"
+              required
+              value={lessonCount}
+              onChange={(event) => setLessonCount(event.target.value)}
+              className={fieldClass}
+            />
+          )}
         </div>
       )}
       <div className="grid grid-cols-2 gap-3">
@@ -494,32 +558,63 @@ function StudentBillingDialog({
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label>{tr("Default price")}</Label>
-          <Input
-            name="defaultLessonPrice"
-            type="number"
-            required
-            aria-label={tr("Default price")}
-            min={0}
-            step={10 ** -currencyDigits(currency)}
-            value={defaultPrice}
-            onChange={(event) => setDefaultPrice(event.target.value)}
-            className={fieldClass}
-          />
+          {glass ? (
+            <GlassInput
+              name="defaultLessonPrice"
+              type="number"
+              size="lg"
+              required
+              aria-label={tr("Default price")}
+              min={0}
+              step={10 ** -currencyDigits(currency)}
+              value={defaultPrice}
+              onValueChange={setDefaultPrice}
+              className="aura-overlay-input"
+            />
+          ) : (
+            <Input
+              name="defaultLessonPrice"
+              type="number"
+              required
+              aria-label={tr("Default price")}
+              min={0}
+              step={10 ** -currencyDigits(currency)}
+              value={defaultPrice}
+              onChange={(event) => setDefaultPrice(event.target.value)}
+              className={fieldClass}
+            />
+          )}
         </div>
         <div className="space-y-2">
           <Label>{tr("Discounted price")}</Label>
-          <Input
-            name="discountedLessonPrice"
-            type="number"
-            required
-            aria-label={tr("Discounted price")}
-            min={0}
-            max={defaultPrice}
-            step={10 ** -currencyDigits(currency)}
-            value={discountedPrice}
-            onChange={(event) => setDiscountedPrice(event.target.value)}
-            className={fieldClass}
-          />
+          {glass ? (
+            <GlassInput
+              name="discountedLessonPrice"
+              type="number"
+              size="lg"
+              required
+              aria-label={tr("Discounted price")}
+              min={0}
+              max={defaultPrice}
+              step={10 ** -currencyDigits(currency)}
+              value={discountedPrice}
+              onValueChange={setDiscountedPrice}
+              className="aura-overlay-input"
+            />
+          ) : (
+            <Input
+              name="discountedLessonPrice"
+              type="number"
+              required
+              aria-label={tr("Discounted price")}
+              min={0}
+              max={defaultPrice}
+              step={10 ** -currencyDigits(currency)}
+              value={discountedPrice}
+              onChange={(event) => setDiscountedPrice(event.target.value)}
+              className={fieldClass}
+            />
+          )}
         </div>
       </div>
       <div className="space-y-2">
@@ -531,7 +626,13 @@ function StudentBillingDialog({
           className={`${fieldClass} w-full border px-3 py-2 text-sm`}
         />
       </div>
-      <div className="flex items-center justify-between rounded-2xl bg-slate-50 p-3">
+      <div
+        className={
+          glass
+            ? "flex items-center justify-between rounded-2xl border border-[var(--lg-separator)] bg-[var(--lg-within)] p-3"
+            : "flex items-center justify-between rounded-2xl bg-slate-50 p-3"
+        }
+      >
         <span className="text-xs text-slate-500">{tr("Calculated discount")}</span>
         <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
           {discountPercent}%
@@ -653,6 +754,7 @@ function PaymentCalendar({
   onDateSelect: (date: string) => void;
 }) {
   const { tr, intlLocale } = usePortalI18n();
+  const glass = useStudentGlass();
 
   const recordsByDate = useMemo(() => {
     const map = new Map<string, LessonEarning[]>();
@@ -725,7 +827,9 @@ function PaymentCalendar({
                   ? `${day.toLocaleDateString(intlLocale, { month: "long", day: "numeric" })}, ${tr(tone)}`
                   : undefined
               }
-              className={`portal-record-hover relative mx-auto flex h-10 w-10 items-center justify-center rounded-xl text-xs transition-[background-color,color,box-shadow,translate] ${
+              className={`portal-record-hover relative mx-auto flex h-11 w-11 items-center justify-center rounded-xl text-xs transition-[background-color,color,box-shadow,translate] ${
+                glass ? "portal-calendar-day " : ""
+              }${
                 tone
                   ? `${calendarTone[tone]} ${selectedDate === key ? "ring-2 ring-[#173c5a] ring-offset-2" : ""}`
                   : inMonth
@@ -751,7 +855,7 @@ function PaymentCalendar({
           ["bg-sky-100", tr("Scheduled")],
         ].map(([tone, label]) => (
           <span key={label} className="flex items-center gap-2 text-[11px] text-slate-500">
-            <span className={`h-2 w-2 rounded-full ${tr(tone)}`} /> {tr(label)}
+            <span className={`h-2 w-2 rounded-full ${tone}`} /> {tr(label)}
           </span>
         ))}
       </div>
@@ -1035,7 +1139,14 @@ export function PaymentsWorkspace({
                   <p className="text-sm font-semibold">{tr(dateLabel(intlLocale, selectedDate))}</p>
                   <div className="mt-5 space-y-3">
                     {selectedRecords.map((record) => (
-                      <div key={record.id} className="rounded-2xl bg-white/65 p-4">
+                      <div
+                        key={record.id}
+                        className={
+                          glass
+                            ? "rounded-2xl border border-[var(--lg-separator)] bg-[var(--lg-within)] p-4"
+                            : "rounded-2xl bg-white/65 p-4"
+                        }
+                      >
                         <div className="flex items-start justify-between gap-3">
                           <div>
                             <p className="text-sm font-medium">{record.className}</p>
@@ -1211,16 +1322,18 @@ export function PaymentsWorkspace({
                           </span>
                         </td>
                         <td className="py-4 text-right">
-                          <StudentBillingDetailsDialog
-                            name={student.name}
-                            billing={account}
-                            onRefresh={onBillingRefresh}
-                          />
-                          <StudentBillingDialog
-                            student={student}
-                            billing={account}
-                            onSave={onUpdateStudentBilling}
-                          />
+                          <div className="inline-flex flex-wrap items-center justify-end gap-2">
+                            <StudentBillingDetailsDialog
+                              name={student.name}
+                              billing={account}
+                              onRefresh={onBillingRefresh}
+                            />
+                            <StudentBillingDialog
+                              student={student}
+                              billing={account}
+                              onSave={onUpdateStudentBilling}
+                            />
+                          </div>
                         </td>
                       </tr>
                     );

@@ -12,7 +12,7 @@ import { CourseReviewFinance } from "./CourseReviewFinance";
 import type { Command } from "@/lib/course-platform/domain";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { GlassButton, GlassModal } from "@/components/ui/portal-glass";
+import { GlassButton, GlassModal, GlassSpinner } from "@/components/ui/portal-glass";
 import { isHistoricalCorrectionError } from "@/lib/course-platform/drafts";
 import { useStudentGlass } from "./StudentPortalShared";
 
@@ -92,7 +92,16 @@ export function useCourseActionReview(onSaved: () => void, snapshot?: CoursePort
   };
   const body = (
     <>
-      {busy && !review && <p className="text-sm text-slate-500">{tr("Preparing your review…")}</p>}
+      {busy &&
+        !review &&
+        (glass ? (
+          <div role="status" className="aura-overlay-loading">
+            <GlassSpinner size="sm" aria-hidden="true" />
+            <span>{tr("Preparing your review…")}</span>
+          </div>
+        ) : (
+          <p className="text-sm text-slate-500">{tr("Preparing your review…")}</p>
+        ))}
       {error && (
         <div
           role="alert"
@@ -160,7 +169,14 @@ export function useCourseActionReview(onSaved: () => void, snapshot?: CoursePort
             {tr("Times shown in")} {Intl.DateTimeFormat().resolvedOptions().timeZone}.
           </p>
           {review.lessons.map((l) => (
-            <div key={l.id} className="rounded-xl bg-sky-50 p-3 text-sm">
+            <div
+              key={l.id}
+              className={
+                glass
+                  ? "rounded-xl border border-[var(--lg-separator)] bg-[var(--lg-within)] p-3 text-sm"
+                  : "rounded-xl bg-sky-50 p-3 text-sm"
+              }
+            >
               <p>
                 {new Date(l.after.startsAt).toLocaleString(intlLocale, {
                   dateStyle: "medium",
@@ -217,7 +233,13 @@ export function useCourseActionReview(onSaved: () => void, snapshot?: CoursePort
             ))}
           {user?.role === "admin" && <CourseReviewFinance review={review} snapshot={snapshot} />}
           {review.issues.length > 0 && (
-            <label className="block rounded-xl bg-amber-50 p-3 text-sm">
+            <label
+              className={
+                glass
+                  ? "block rounded-xl border border-amber-500/25 bg-amber-500/12 p-3 text-sm text-[var(--lg-foreground)]"
+                  : "block rounded-xl bg-amber-50 p-3 text-sm"
+              }
+            >
               {review.issues.map((issue) => (
                 <p key={issue}>{tr(issue)}</p>
               ))}
@@ -231,18 +253,7 @@ export function useCourseActionReview(onSaved: () => void, snapshot?: CoursePort
               </span>
             </label>
           )}
-          {glass ? (
-            <GlassButton
-              type="button"
-              variant="filled"
-              destructive={isDestructiveCancel}
-              loading={busy}
-              disabled={busy || (review.issues.length > 0 && !acknowledged)}
-              onClick={() => void applyReview()}
-            >
-              {busy ? tr("Saving…") : tr("Confirm changes")}
-            </GlassButton>
-          ) : (
+          {!glass && (
             <Button
               className={`h-11 rounded-full ${isDestructiveCancel ? "bg-red-700 hover:bg-red-800" : ""}`}
               disabled={busy || (review.issues.length > 0 && !acknowledged)}
@@ -253,21 +264,10 @@ export function useCourseActionReview(onSaved: () => void, snapshot?: CoursePort
           )}
         </div>
       )}
-      {!review &&
-        !historical &&
-        !busy &&
-        (glass ? (
-          <GlassButton type="button" variant="filled" onClick={() => void prepare(commands)}>
-            {tr("Review again")}
-          </GlassButton>
-        ) : (
-          <Button onClick={() => void prepare(commands)}>{tr("Review again")}</Button>
-        ))}
-      {glass ? (
-        <GlassButton type="button" disabled={busy} onClick={close}>
-          {tr("Cancel")}
-        </GlassButton>
-      ) : (
+      {!glass && !review && !historical && !busy && (
+        <Button onClick={() => void prepare(commands)}>{tr("Review again")}</Button>
+      )}
+      {!glass && (
         <Button variant="outline" disabled={busy} onClick={close}>
           {tr("Cancel")}
         </Button>
@@ -290,6 +290,36 @@ export function useCourseActionReview(onSaved: () => void, snapshot?: CoursePort
         <GlassModal.Close aria-label={tr("Close")} data-side="far" disabled={busy} />
       </GlassModal.Header>
       <GlassModal.Body className="aura-overlay-body">{body}</GlassModal.Body>
+      <GlassModal.Footer>
+        <GlassButton type="button" className="min-h-11" disabled={busy} onClick={close}>
+          {tr("Cancel")}
+        </GlassButton>
+        {review ? (
+          <GlassButton
+            type="button"
+            variant="filled"
+            destructive={isDestructiveCancel}
+            className="min-h-11"
+            loading={busy}
+            disabled={busy || (review.issues.length > 0 && !acknowledged)}
+            onClick={() => void applyReview()}
+          >
+            {busy ? tr("Saving…") : tr("Confirm changes")}
+          </GlassButton>
+        ) : (
+          !historical &&
+          !busy && (
+            <GlassButton
+              type="button"
+              variant="filled"
+              className="min-h-11"
+              onClick={() => void prepare(commands)}
+            >
+              {tr("Review again")}
+            </GlassButton>
+          )
+        )}
+      </GlassModal.Footer>
     </GlassModal>
   ) : (
     <Dialog

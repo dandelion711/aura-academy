@@ -46,7 +46,15 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { GlassButton, GlassModal } from "@/components/ui/portal-glass";
+import {
+  GlassButton,
+  GlassDialog,
+  GlassInput,
+  GlassModal,
+  GlassSearchField,
+  GlassSpinner,
+} from "@/components/ui/portal-glass";
+import { GlassClassSelect } from "@/components/ui/portal-glass-select";
 import { useStudentGlass } from "./StudentPortalShared";
 import { StudentPasswordField } from "./StudentPasswordField";
 import {
@@ -112,15 +120,20 @@ const countLabel = (count: number, noun: string) => `${count} ${noun}${count ===
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   const { tr } = usePortalI18n();
+  const glass = useStudentGlass();
   const id = useId();
   const directControl =
     isValidElement(children) &&
-    (children.type === "input" || children.type === "select" || children.type === CurrencySelect);
+    (children.type === "input" ||
+      children.type === "select" ||
+      children.type === CurrencySelect ||
+      children.type === GlassInput ||
+      children.type === GlassClassSelect);
   return (
     <div className="min-w-0">
       <label
         htmlFor={directControl ? id : undefined}
-        className="block text-sm font-medium text-slate-800"
+        className={`block text-sm font-medium ${glass ? "text-[var(--lg-foreground)]" : "text-slate-800"}`}
       >
         {tr(label)}
         {!directControl && children}
@@ -131,7 +144,10 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
           "aria-describedby": hint ? `${id}-hint` : undefined,
         })}
       {hint && (
-        <span id={`${id}-hint`} className="mt-2 block text-xs font-normal leading-5 text-slate-600">
+        <span
+          id={`${id}-hint`}
+          className={`mt-2 block text-xs font-normal leading-5 ${glass ? "text-[var(--lg-muted)]" : "text-slate-600"}`}
+        >
           {tr(hint)}
         </span>
       )}
@@ -392,7 +408,7 @@ function CohortSetupForm({
         <span
           className={
             glass
-              ? "rounded-full bg-white/80 px-3 py-1 text-xs font-medium text-slate-700 backdrop-blur-sm"
+              ? "rounded-full border border-[var(--lg-separator)] bg-[var(--lg-within)] px-3 py-1 text-xs font-medium text-[var(--lg-foreground)] backdrop-blur-sm"
               : "text-sm text-slate-600"
           }
         >
@@ -487,7 +503,15 @@ function CohortSetupForm({
             disabled={busy || index > step}
             onClick={() => edit(index)}
             aria-current={index === step ? "step" : undefined}
-            className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border px-1 py-3 text-xs font-semibold focus-visible:ring-2 focus-visible:ring-sky-600 sm:flex-row sm:gap-2 sm:text-sm ${index === step ? "border-sky-200 bg-sky-50 text-sky-900 shadow-sm" : glass ? "portal-card text-slate-600 disabled:opacity-60" : "border-slate-200 bg-white text-slate-600 disabled:opacity-60"}`}
+            className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border px-1 py-3 text-xs font-semibold focus-visible:ring-2 focus-visible:ring-sky-600 sm:flex-row sm:gap-2 sm:text-sm ${
+              index === step
+                ? glass
+                  ? "border-[var(--lg-fill)] bg-[var(--lg-highlight)] text-[var(--lg-fill)] shadow-sm"
+                  : "border-sky-200 bg-sky-50 text-sky-900 shadow-sm"
+                : glass
+                  ? "portal-card text-[var(--lg-muted)] disabled:opacity-60"
+                  : "border-slate-200 bg-white text-slate-600 disabled:opacity-60"
+            }`}
           >
             {index < step ? (
               <Check size={17} aria-hidden="true" />
@@ -541,32 +565,58 @@ function CohortSetupForm({
               <div className={`${panelClass} grid gap-5 sm:grid-cols-2`}>
                 <div className="sm:col-span-2">
                   <Field label="Cohort name">
-                    <input
-                      autoComplete="off"
-                      className={input}
-                      value={draft.name}
-                      onChange={(e) => update({ name: e.target.value })}
-                      placeholder="English B1 · Autumn"
-                      required
-                    />
+                    {glass ? (
+                      <GlassInput
+                        size="lg"
+                        autoComplete="off"
+                        className="mt-2"
+                        value={draft.name}
+                        onValueChange={(value) => update({ name: value })}
+                        placeholder="English B1 · Autumn"
+                        required
+                      />
+                    ) : (
+                      <input
+                        autoComplete="off"
+                        className={input}
+                        value={draft.name}
+                        onChange={(e) => update({ name: e.target.value })}
+                        placeholder="English B1 · Autumn"
+                        required
+                      />
+                    )}
                   </Field>
                 </div>
                 <Field label="Course language" hint="Shown in course progress and certificates.">
-                  <select
-                    className={input}
-                    value={draft.languageCode}
-                    onChange={(e) => update({ languageCode: e.target.value })}
-                    required
-                  >
-                    <option value="" disabled>
-                      {tr("Choose a language")}
-                    </option>
-                    {courseLanguages.map(({ code, name }) => (
-                      <option key={code} value={code}>
-                        {name}
+                  {glass ? (
+                    <GlassClassSelect
+                      label={tr("Course language")}
+                      className="mt-2 w-full"
+                      value={draft.languageCode}
+                      onValueChange={(value) => update({ languageCode: value })}
+                      required
+                      options={[
+                        { value: "", label: tr("Choose a language") },
+                        ...courseLanguages.map(({ code, name }) => ({ value: code, label: name })),
+                      ]}
+                    />
+                  ) : (
+                    <select
+                      className={input}
+                      value={draft.languageCode}
+                      onChange={(e) => update({ languageCode: e.target.value })}
+                      required
+                    >
+                      <option value="" disabled>
+                        {tr("Choose a language")}
                       </option>
-                    ))}
-                  </select>
+                      {courseLanguages.map(({ code, name }) => (
+                        <option key={code} value={code}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </Field>
                 <Field
                   label="Start date"
@@ -576,38 +626,76 @@ function CohortSetupForm({
                       : undefined
                   }
                 >
-                  <input
-                    className={input}
-                    type="date"
-                    value={draft.start}
-                    onChange={(e) => update({ start: e.target.value })}
-                    required
-                  />
+                  {glass ? (
+                    <GlassInput
+                      size="lg"
+                      className="mt-2"
+                      type="date"
+                      value={draft.start}
+                      onValueChange={(value) => update({ start: value })}
+                      required
+                    />
+                  ) : (
+                    <input
+                      className={input}
+                      type="date"
+                      value={draft.start}
+                      onChange={(e) => update({ start: e.target.value })}
+                      required
+                    />
+                  )}
                 </Field>
                 <Field
                   label="Regular teaching ends (optional)"
                   hint="Leave blank for an ongoing cohort or lesson/minute target."
                 >
-                  <input
-                    className={input}
-                    type="date"
-                    min={draft.start}
-                    value={draft.end}
-                    onChange={(e) => update({ end: e.target.value })}
-                  />
+                  {glass ? (
+                    <GlassInput
+                      size="lg"
+                      className="mt-2"
+                      type="date"
+                      min={draft.start}
+                      value={draft.end}
+                      onValueChange={(value) => update({ end: value })}
+                    />
+                  ) : (
+                    <input
+                      className={input}
+                      type="date"
+                      min={draft.start}
+                      value={draft.end}
+                      onChange={(e) => update({ end: e.target.value })}
+                    />
+                  )}
                 </Field>
                 <Field label="Course finishes by">
-                  <select
-                    className={input}
-                    value={draft.endRule}
-                    onChange={(e) =>
-                      update({ endRule: e.target.value as CohortSetupDraft["endRule"] })
-                    }
-                  >
-                    <option value="date">{tr("Date or ongoing")}</option>
-                    <option value="sessions">{tr("Number of lessons")}</option>
-                    <option value="minutes">{tr("Teaching minutes")}</option>
-                  </select>
+                  {glass ? (
+                    <GlassClassSelect
+                      label={tr("Course finishes by")}
+                      className="mt-2 w-full"
+                      value={draft.endRule}
+                      onValueChange={(value) =>
+                        update({ endRule: value as CohortSetupDraft["endRule"] })
+                      }
+                      options={[
+                        { value: "date", label: tr("Date or ongoing") },
+                        { value: "sessions", label: tr("Number of lessons") },
+                        { value: "minutes", label: tr("Teaching minutes") },
+                      ]}
+                    />
+                  ) : (
+                    <select
+                      className={input}
+                      value={draft.endRule}
+                      onChange={(e) =>
+                        update({ endRule: e.target.value as CohortSetupDraft["endRule"] })
+                      }
+                    >
+                      <option value="date">{tr("Date or ongoing")}</option>
+                      <option value="sessions">{tr("Number of lessons")}</option>
+                      <option value="minutes">{tr("Teaching minutes")}</option>
+                    </select>
+                  )}
                 </Field>
                 {draft.endRule !== "date" && (
                   <Field
@@ -615,19 +703,32 @@ function CohortSetupForm({
                       draft.endRule === "sessions" ? "Target lessons" : "Target teaching minutes"
                     }
                   >
-                    <input
-                      className={input}
-                      type="number"
-                      min={1}
-                      step={1}
-                      required
-                      value={draft.target}
-                      onChange={(e) => update({ target: e.target.value })}
-                    />
+                    {glass ? (
+                      <GlassInput
+                        size="lg"
+                        className="mt-2"
+                        type="number"
+                        min={1}
+                        step={1}
+                        required
+                        value={draft.target}
+                        onValueChange={(value) => update({ target: value })}
+                      />
+                    ) : (
+                      <input
+                        className={input}
+                        type="number"
+                        min={1}
+                        step={1}
+                        required
+                        value={draft.target}
+                        onChange={(e) => update({ target: e.target.value })}
+                      />
+                    )}
                   </Field>
                 )}
                 {
-                  <label className="flex items-center gap-3 text-sm font-medium sm:col-span-2">
+                  <label className="flex min-h-11 items-center gap-3 text-sm font-medium sm:col-span-2">
                     <input
                       type="checkbox"
                       checked={draft.payExcusedStudents}
@@ -650,12 +751,22 @@ function CohortSetupForm({
                   </div>
                 </Field>
                 <Field label="Level (optional)">
-                  <input
-                    className={input}
-                    value={draft.level}
-                    onChange={(e) => update({ level: e.target.value })}
-                    placeholder="B1"
-                  />
+                  {glass ? (
+                    <GlassInput
+                      size="lg"
+                      className="mt-2"
+                      value={draft.level}
+                      onValueChange={(value) => update({ level: value })}
+                      placeholder="B1"
+                    />
+                  ) : (
+                    <input
+                      className={input}
+                      value={draft.level}
+                      onChange={(e) => update({ level: e.target.value })}
+                      placeholder="B1"
+                    />
+                  )}
                 </Field>
                 <Field label="Cohort color">
                   <input
@@ -665,9 +776,17 @@ function CohortSetupForm({
                     onChange={(e) => update({ color: e.target.value })}
                   />
                 </Field>
-                <fieldset className="space-y-3 rounded-xl border border-slate-200 p-4 sm:col-span-2">
+                <fieldset
+                  className={
+                    glass
+                      ? "space-y-3 rounded-xl border border-[var(--lg-separator)] bg-[var(--lg-within)] p-4 sm:col-span-2"
+                      : "space-y-3 rounded-xl border border-slate-200 p-4 sm:col-span-2"
+                  }
+                >
                   <legend className="px-2 text-sm font-semibold">{tr("Scores and exams")}</legend>
-                  <p className="text-sm leading-6 text-slate-600">
+                  <p
+                    className={`text-sm leading-6 ${glass ? "text-[var(--lg-muted)]" : "text-slate-600"}`}
+                  >
                     {tr(
                       "Only enabled items count toward overall performance. Cannot be changed after creation.",
                     )}
@@ -676,7 +795,11 @@ function CohortSetupForm({
                     {learningFeatureKeys.map((key) => (
                       <label
                         key={key}
-                        className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg bg-slate-50 px-3 py-2 text-sm"
+                        className={
+                          glass
+                            ? "flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-[var(--lg-separator)] bg-[var(--lg-surface)] px-3 py-2 text-sm"
+                            : "flex min-h-11 cursor-pointer items-center gap-3 rounded-lg bg-slate-50 px-3 py-2 text-sm"
+                        }
                       >
                         <input
                           type="checkbox"
@@ -695,7 +818,9 @@ function CohortSetupForm({
                       </label>
                     ))}
                   </div>
-                  <p className="text-xs leading-5 text-slate-500">
+                  <p
+                    className={`text-xs leading-5 ${glass ? "text-[var(--lg-muted)]" : "text-slate-500"}`}
+                  >
                     {tr(
                       "Attendance tracking and homework activities remain available when their scores are disabled.",
                     )}
@@ -703,14 +828,27 @@ function CohortSetupForm({
                 </fieldset>
                 {!teacherId && (
                   <Field label="After creation">
-                    <select
-                      className={input}
-                      value={draft.status}
-                      onChange={(e) => update({ status: e.target.value as "draft" | "active" })}
-                    >
-                      <option value="active">{tr("Activate cohort")}</option>
-                      <option value="draft">{tr("Keep as draft — finish later")}</option>
-                    </select>
+                    {glass ? (
+                      <GlassClassSelect
+                        label={tr("After creation")}
+                        className="mt-2 w-full"
+                        value={draft.status}
+                        onValueChange={(value) => update({ status: value as "draft" | "active" })}
+                        options={[
+                          { value: "active", label: tr("Activate cohort") },
+                          { value: "draft", label: tr("Keep as draft — finish later") },
+                        ]}
+                      />
+                    ) : (
+                      <select
+                        className={input}
+                        value={draft.status}
+                        onChange={(e) => update({ status: e.target.value as "draft" | "active" })}
+                      >
+                        <option value="active">{tr("Activate cohort")}</option>
+                        <option value="draft">{tr("Keep as draft — finish later")}</option>
+                      </select>
+                    )}
                   </Field>
                 )}
               </div>
@@ -734,33 +872,63 @@ function CohortSetupForm({
                         <h3 className="font-semibold text-slate-900">
                           {tr("Timetable {value0}", { value0: index + 1 })}
                         </h3>
-                        <button
-                          className={secondary}
-                          aria-label={tr("Remove timetable {number}", { number: index + 1 })}
-                          disabled={!!teacherId && draft.timetables.length === 1}
-                          onClick={() =>
-                            update({
-                              timetables: draft.timetables.filter((t) => t.id !== timetable.id),
-                            })
-                          }
-                        >
-                          <Trash2 size={16} />
-                          {tr("Remove")}
-                        </button>
+                        {glass ? (
+                          <GlassButton
+                            type="button"
+                            className="min-h-11"
+                            icon={<Trash2 size={16} />}
+                            aria-label={tr("Remove timetable {number}", { number: index + 1 })}
+                            disabled={!!teacherId && draft.timetables.length === 1}
+                            onClick={() =>
+                              update({
+                                timetables: draft.timetables.filter((t) => t.id !== timetable.id),
+                              })
+                            }
+                          >
+                            {tr("Remove")}
+                          </GlassButton>
+                        ) : (
+                          <button
+                            className={secondary}
+                            aria-label={tr("Remove timetable {number}", { number: index + 1 })}
+                            disabled={!!teacherId && draft.timetables.length === 1}
+                            onClick={() =>
+                              update({
+                                timetables: draft.timetables.filter((t) => t.id !== timetable.id),
+                              })
+                            }
+                          >
+                            <Trash2 size={16} />
+                            {tr("Remove")}
+                          </button>
+                        )}
                       </div>
                       <Field
                         label="Subject"
                         hint="Use the same subject name in several timetables to group its lessons."
                       >
-                        <input
-                          className={input}
-                          value={timetable.subject}
-                          onChange={(e) => change({ subject: e.target.value })}
-                          placeholder="Speaking & pronunciation"
-                          autoComplete="off"
-                          list={`cohort-setup-subjects-${timetable.id}`}
-                          required
-                        />
+                        {glass ? (
+                          <GlassInput
+                            size="lg"
+                            className="mt-2"
+                            value={timetable.subject}
+                            onValueChange={(value) => change({ subject: value })}
+                            placeholder="Speaking & pronunciation"
+                            autoComplete="off"
+                            list={`cohort-setup-subjects-${timetable.id}`}
+                            required
+                          />
+                        ) : (
+                          <input
+                            className={input}
+                            value={timetable.subject}
+                            onChange={(e) => change({ subject: e.target.value })}
+                            placeholder="Speaking & pronunciation"
+                            autoComplete="off"
+                            list={`cohort-setup-subjects-${timetable.id}`}
+                            required
+                          />
+                        )}
                       </Field>
                       <datalist id={`cohort-setup-subjects-${timetable.id}`}>
                         {[
@@ -785,7 +953,15 @@ function CohortSetupForm({
                               type="button"
                               aria-label={tr(dayNames[day])}
                               aria-pressed={timetable.days.includes(day)}
-                              className={`min-h-11 min-w-11 rounded-xl border px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-sky-600 ${timetable.days.includes(day) ? "border-[#173c5a] bg-[#173c5a] text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}
+                              className={`min-h-11 min-w-11 rounded-xl border px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-sky-600 ${
+                                timetable.days.includes(day)
+                                  ? glass
+                                    ? "border-[var(--lg-fill)] bg-[var(--lg-fill)] text-white"
+                                    : "border-[#173c5a] bg-[#173c5a] text-white"
+                                  : glass
+                                    ? "border-[var(--lg-separator)] bg-[var(--lg-within)] text-[var(--lg-foreground)]"
+                                    : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                              }`}
                               onClick={() =>
                                 change({
                                   days: timetable.days.includes(day)
@@ -801,32 +977,66 @@ function CohortSetupForm({
                       </fieldset>
                       <div className="grid gap-4 sm:grid-cols-3">
                         <Field label={tr("Lesson time ({timezone})", { timezone: draft.timezone })}>
-                          <input
-                            type="time"
-                            className={input}
-                            value={timetable.time}
-                            onChange={(e) => change({ time: e.target.value })}
-                          />
+                          {glass ? (
+                            <GlassInput
+                              type="time"
+                              size="lg"
+                              className="mt-2"
+                              value={timetable.time}
+                              onValueChange={(value) => change({ time: value })}
+                            />
+                          ) : (
+                            <input
+                              type="time"
+                              className={input}
+                              value={timetable.time}
+                              onChange={(e) => change({ time: e.target.value })}
+                            />
+                          )}
                         </Field>
                         <Field label="Duration (minutes)">
-                          <input
-                            type="number"
-                            min={15}
-                            max={1440}
-                            className={input}
-                            value={timetable.minutes}
-                            onChange={(e) => change({ minutes: e.target.value })}
-                          />
+                          {glass ? (
+                            <GlassInput
+                              type="number"
+                              size="lg"
+                              min={15}
+                              max={1440}
+                              className="mt-2"
+                              value={String(timetable.minutes)}
+                              onValueChange={(value) => change({ minutes: value })}
+                            />
+                          ) : (
+                            <input
+                              type="number"
+                              min={15}
+                              max={1440}
+                              className={input}
+                              value={timetable.minutes}
+                              onChange={(e) => change({ minutes: e.target.value })}
+                            />
+                          )}
                         </Field>
                         <Field label="Repeat every (weeks)">
-                          <input
-                            type="number"
-                            min={1}
-                            max={52}
-                            className={input}
-                            value={timetable.every}
-                            onChange={(e) => change({ every: e.target.value })}
-                          />
+                          {glass ? (
+                            <GlassInput
+                              type="number"
+                              size="lg"
+                              min={1}
+                              max={52}
+                              className="mt-2"
+                              value={String(timetable.every)}
+                              onValueChange={(value) => change({ every: value })}
+                            />
+                          ) : (
+                            <input
+                              type="number"
+                              min={1}
+                              max={52}
+                              className={input}
+                              value={timetable.every}
+                              onChange={(e) => change({ every: e.target.value })}
+                            />
+                          )}
                         </Field>
                       </div>
                       {!teacherId ? (
@@ -839,7 +1049,11 @@ function CohortSetupForm({
                               {activeTeachers.map((teacher) => (
                                 <label
                                   key={teacher.id}
-                                  className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm"
+                                  className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-sm ${
+                                    glass
+                                      ? "border-[var(--lg-separator)] bg-[var(--lg-within)]"
+                                      : "border-slate-200"
+                                  }`}
                                 >
                                   <input
                                     className="h-4 w-4 accent-[#173c5a]"
@@ -870,33 +1084,63 @@ function CohortSetupForm({
                           )}
                         </p>
                       )}
-                      <details className="rounded-xl bg-slate-50 p-4">
-                        <summary className="cursor-pointer text-sm font-medium text-slate-700">
+                      <details
+                        className={
+                          glass
+                            ? "rounded-xl border border-[var(--lg-separator)] bg-[var(--lg-within)] p-4"
+                            : "rounded-xl bg-slate-50 p-4"
+                        }
+                      >
+                        <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-slate-700">
                           {tr("Different dates")}
                         </summary>
                         <div className="mt-4 grid gap-4 sm:grid-cols-2">
                           <Field label="Timetable begins" hint={`Default: ${date(draft.start)}`}>
-                            <input
-                              className={input}
-                              type="date"
-                              min={draft.start}
-                              max={draft.end || undefined}
-                              value={timetable.from}
-                              onChange={(e) => change({ from: e.target.value })}
-                            />
+                            {glass ? (
+                              <GlassInput
+                                size="lg"
+                                className="mt-2"
+                                type="date"
+                                min={draft.start}
+                                max={draft.end || undefined}
+                                value={timetable.from}
+                                onValueChange={(value) => change({ from: value })}
+                              />
+                            ) : (
+                              <input
+                                className={input}
+                                type="date"
+                                min={draft.start}
+                                max={draft.end || undefined}
+                                value={timetable.from}
+                                onChange={(e) => change({ from: e.target.value })}
+                              />
+                            )}
                           </Field>
                           <Field
                             label="Timetable ends"
                             hint={`Default: ${draft.end ? date(draft.end) : tr("Ongoing")}`}
                           >
-                            <input
-                              className={input}
-                              type="date"
-                              min={timetable.from || draft.start}
-                              max={draft.end || undefined}
-                              value={timetable.end}
-                              onChange={(e) => change({ end: e.target.value })}
-                            />
+                            {glass ? (
+                              <GlassInput
+                                size="lg"
+                                className="mt-2"
+                                type="date"
+                                min={timetable.from || draft.start}
+                                max={draft.end || undefined}
+                                value={timetable.end}
+                                onValueChange={(value) => change({ end: value })}
+                              />
+                            ) : (
+                              <input
+                                className={input}
+                                type="date"
+                                min={timetable.from || draft.start}
+                                max={draft.end || undefined}
+                                value={timetable.end}
+                                onChange={(e) => change({ end: e.target.value })}
+                              />
+                            )}
                           </Field>
                         </div>
                       </details>
@@ -910,29 +1154,56 @@ function CohortSetupForm({
                     )}
                   </p>
                 )}
-                <button
-                  className={secondary}
-                  onClick={() =>
-                    update({
-                      timetables: [
-                        ...draft.timetables,
-                        { ...newSetupTimetable(), teachers: teacherId ? [teacherId] : [] },
-                      ],
-                    })
-                  }
-                >
-                  <Plus size={16} />
-                  {tr("Add timetable")}
-                </button>
+                {glass ? (
+                  <GlassButton
+                    type="button"
+                    className="min-h-11"
+                    icon={<Plus size={16} />}
+                    onClick={() =>
+                      update({
+                        timetables: [
+                          ...draft.timetables,
+                          { ...newSetupTimetable(), teachers: teacherId ? [teacherId] : [] },
+                        ],
+                      })
+                    }
+                  >
+                    {tr("Add timetable")}
+                  </GlassButton>
+                ) : (
+                  <button
+                    className={secondary}
+                    onClick={() =>
+                      update({
+                        timetables: [
+                          ...draft.timetables,
+                          { ...newSetupTimetable(), teachers: teacherId ? [teacherId] : [] },
+                        ],
+                      })
+                    }
+                  >
+                    <Plus size={16} />
+                    {tr("Add timetable")}
+                  </button>
+                )}
               </>
             )}
             {step === 2 && (
               <>
-                {findingStudents && (
-                  <p role="status" className="text-sm text-slate-600">
-                    {tr("Finding students…")}
-                  </p>
-                )}
+                {findingStudents &&
+                  (glass ? (
+                    <div
+                      role="status"
+                      className="flex items-center gap-2 text-sm text-[var(--lg-muted)]"
+                    >
+                      <GlassSpinner size="sm" aria-hidden="true" />
+                      <span>{tr("Finding students…")}</span>
+                    </div>
+                  ) : (
+                    <p role="status" className="text-sm text-slate-600">
+                      {tr("Finding students…")}
+                    </p>
+                  ))}
                 {studentSearchError && (
                   <div role="alert" className="text-sm text-red-700">
                     <PortalErrorMessage
@@ -944,27 +1215,51 @@ function CohortSetupForm({
                 <div className={`${panelClass} space-y-4`}>
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <h3 className="font-semibold">{tr("Add students")}</h3>
-                    <button
-                      className={secondary}
-                      disabled={busy}
-                      onClick={() => {
-                        setAccountOpen(!accountOpen);
-                        setAccountError("");
-                        setAccount({
-                          name: "",
-                          email: "",
-                          password: accountOpen ? "" : generateStudentPassword(),
-                        });
-                      }}
-                    >
-                      <UserPlus size={16} />{" "}
-                      {accountOpen ? "Cancel new account" : "Create new student"}
-                    </button>
+                    {glass ? (
+                      <GlassButton
+                        type="button"
+                        className="min-h-11"
+                        icon={<UserPlus size={16} />}
+                        disabled={busy}
+                        onClick={() => {
+                          setAccountOpen(!accountOpen);
+                          setAccountError("");
+                          setAccount({
+                            name: "",
+                            email: "",
+                            password: accountOpen ? "" : generateStudentPassword(),
+                          });
+                        }}
+                      >
+                        {accountOpen ? "Cancel new account" : "Create new student"}
+                      </GlassButton>
+                    ) : (
+                      <button
+                        className={secondary}
+                        disabled={busy}
+                        onClick={() => {
+                          setAccountOpen(!accountOpen);
+                          setAccountError("");
+                          setAccount({
+                            name: "",
+                            email: "",
+                            password: accountOpen ? "" : generateStudentPassword(),
+                          });
+                        }}
+                      >
+                        <UserPlus size={16} />{" "}
+                        {accountOpen ? "Cancel new account" : "Create new student"}
+                      </button>
+                    )}
                   </div>
                   {accountOpen && (
                     <form
                       ref={accountForm}
-                      className="space-y-4 rounded-xl border border-sky-200 bg-sky-50 p-4"
+                      className={
+                        glass
+                          ? "space-y-4 rounded-xl border border-[var(--lg-separator)] bg-[var(--lg-within)] p-4"
+                          : "space-y-4 rounded-xl border border-sky-200 bg-sky-50 p-4"
+                      }
                       onSubmit={async (e) => {
                         e.preventDefault();
                         if (busy || !studentAccountReady(account)) return;
@@ -1018,8 +1313,14 @@ function CohortSetupForm({
                         }
                       }}
                     >
-                      <h4 className="font-semibold text-sky-950">{tr("New student account")}</h4>
-                      <p className="text-sm leading-6 text-slate-600">
+                      <h4
+                        className={`font-semibold ${glass ? "text-[var(--lg-foreground)]" : "text-sky-950"}`}
+                      >
+                        {tr("New student account")}
+                      </h4>
+                      <p
+                        className={`text-sm leading-6 ${glass ? "text-[var(--lg-muted)]" : "text-slate-600"}`}
+                      >
                         {tr(
                           "Saved immediately (enrollment and payments save with the cohort). Copy the login details after creating.",
                         )}
@@ -1033,85 +1334,179 @@ function CohortSetupForm({
                         </div>
                       )}
                       <Field label="Full name">
-                        <input
-                          className={input}
-                          autoComplete="name"
-                          required
-                          disabled={busy}
-                          value={account.name}
-                          onChange={(e) => setAccount({ ...account, name: e.target.value })}
-                        />
+                        {glass ? (
+                          <GlassInput
+                            size="lg"
+                            className="mt-2"
+                            autoComplete="name"
+                            required
+                            disabled={busy}
+                            value={account.name}
+                            onValueChange={(value) => setAccount({ ...account, name: value })}
+                          />
+                        ) : (
+                          <input
+                            className={input}
+                            autoComplete="name"
+                            required
+                            disabled={busy}
+                            value={account.name}
+                            onChange={(e) => setAccount({ ...account, name: e.target.value })}
+                          />
+                        )}
                       </Field>
                       <Field label="Email">
-                        <input
-                          className={input}
-                          type="email"
-                          autoComplete="off"
-                          required
-                          disabled={busy}
-                          value={account.email}
-                          onChange={(e) => setAccount({ ...account, email: e.target.value })}
-                        />
+                        {glass ? (
+                          <GlassInput
+                            size="lg"
+                            className="mt-2"
+                            type="email"
+                            autoComplete="off"
+                            required
+                            disabled={busy}
+                            value={account.email}
+                            onValueChange={(value) => setAccount({ ...account, email: value })}
+                          />
+                        ) : (
+                          <input
+                            className={input}
+                            type="email"
+                            autoComplete="off"
+                            required
+                            disabled={busy}
+                            value={account.email}
+                            onChange={(e) => setAccount({ ...account, email: e.target.value })}
+                          />
+                        )}
                       </Field>
                       <StudentPasswordField
                         value={account.password}
                         disabled={busy}
                         onChange={(password) => setAccount({ ...account, password })}
                       />
-                      <button
-                        type="submit"
-                        className={primary}
-                        disabled={busy || !studentAccountReady(account)}
-                      >
-                        {busy ? "Creating account…" : "Create account & add"}
-                      </button>
+                      {glass ? (
+                        <GlassButton
+                          type="submit"
+                          variant="filled"
+                          className="min-h-11"
+                          loading={busy}
+                          disabled={busy || !studentAccountReady(account)}
+                        >
+                          {busy ? "Creating account…" : "Create account & add"}
+                        </GlassButton>
+                      ) : (
+                        <button
+                          type="submit"
+                          className={primary}
+                          disabled={busy || !studentAccountReady(account)}
+                        >
+                          {busy ? "Creating account…" : "Create account & add"}
+                        </button>
+                      )}
                     </form>
                   )}
                   <Field label="Find an existing student">
-                    <div className="relative">
-                      <Search size={16} className="absolute left-3 top-5 text-slate-500" />
-                      <input
-                        className={`${input} pl-9`}
-                        type="search"
+                    {glass ? (
+                      <GlassSearchField
+                        size="lg"
+                        clearable
+                        className="mt-2 w-full"
                         value={search}
-                        onChange={(e) => setSearch(e.target.value)}
+                        onValueChange={setSearch}
                         placeholder={tr(teacherId ? "Search by name" : "Search by name or email")}
                       />
-                    </div>
+                    ) : (
+                      <div className="relative">
+                        <Search size={16} className="absolute left-3 top-5 text-slate-500" />
+                        <input
+                          className={`${input} pl-9`}
+                          type="search"
+                          value={search}
+                          onChange={(e) => setSearch(e.target.value)}
+                          placeholder={tr(teacherId ? "Search by name" : "Search by name or email")}
+                        />
+                      </div>
+                    )}
                   </Field>
-                  {available.length > 1 && (
-                    <button
-                      className={secondary}
-                      onClick={() =>
-                        update({
-                          students: [
-                            ...draft.students,
-                            ...available.map((student) => setupStudent(student)),
-                          ],
-                        })
-                      }
-                    >
-                      <Plus size={16} />{" "}
-                      {tr("Add all {count} matching students", { count: number(available.length) })}
-                    </button>
-                  )}
-                  <div className="max-h-72 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100">
+                  {available.length > 1 &&
+                    (glass ? (
+                      <GlassButton
+                        type="button"
+                        className="min-h-11"
+                        icon={<Plus size={16} />}
+                        onClick={() =>
+                          update({
+                            students: [
+                              ...draft.students,
+                              ...available.map((student) => setupStudent(student)),
+                            ],
+                          })
+                        }
+                      >
+                        {tr("Add all {count} matching students", {
+                          count: number(available.length),
+                        })}
+                      </GlassButton>
+                    ) : (
+                      <button
+                        className={secondary}
+                        onClick={() =>
+                          update({
+                            students: [
+                              ...draft.students,
+                              ...available.map((student) => setupStudent(student)),
+                            ],
+                          })
+                        }
+                      >
+                        <Plus size={16} />{" "}
+                        {tr("Add all {count} matching students", {
+                          count: number(available.length),
+                        })}
+                      </button>
+                    ))}
+                  <div
+                    className={
+                      glass
+                        ? "max-h-72 divide-y divide-[var(--lg-separator)] overflow-y-auto rounded-xl border border-[var(--lg-separator)] bg-[var(--lg-within)]"
+                        : "max-h-72 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200"
+                    }
+                  >
                     {available.map((student) => (
                       <div key={student.id} className="flex items-center justify-between gap-3 p-3">
                         <div className="min-w-0">
                           <p className="text-sm font-medium">{student.name}</p>
-                          <p className="break-all text-xs text-slate-600">{student.email}</p>
+                          <p
+                            className={`break-all text-xs ${glass ? "text-[var(--lg-muted)]" : "text-slate-600"}`}
+                          >
+                            {student.email}
+                          </p>
                         </div>
-                        <button
-                          className={secondary}
-                          aria-label={tr("Add {value0}", { value0: student.name })}
-                          onClick={() =>
-                            update({ students: [...draft.students, setupStudent(student)] })
-                          }
-                        >
-                          <Plus size={16} />
-                          {tr("Add")}
-                        </button>
+                        {glass ? (
+                          <GlassButton
+                            type="button"
+                            size="sm"
+                            className="min-h-11"
+                            icon={<Plus size={16} />}
+                            aria-label={tr("Add {value0}", { value0: student.name })}
+                            onClick={() =>
+                              update({ students: [...draft.students, setupStudent(student)] })
+                            }
+                          >
+                            {tr("Add")}
+                          </GlassButton>
+                        ) : (
+                          <button
+                            className={secondary}
+                            aria-label={tr("Add {value0}", { value0: student.name })}
+                            onClick={() =>
+                              update({ students: [...draft.students, setupStudent(student)] })
+                            }
+                          >
+                            <Plus size={16} />
+                            {tr("Add")}
+                          </button>
+                        )}
                       </div>
                     ))}
                     {!available.length && (
@@ -1160,25 +1555,50 @@ function CohortSetupForm({
                           label={`Joining date for ${student.name}`}
                           hint={`Default: ${date(draft.start)}`}
                         >
-                          <input
-                            className={input}
-                            type="date"
-                            min={draft.start}
-                            max={draft.end || undefined}
-                            value={student.from}
-                            onChange={(e) => updateStudent(student.id, { from: e.target.value })}
-                          />
+                          {glass ? (
+                            <GlassInput
+                              size="lg"
+                              className="mt-2"
+                              type="date"
+                              min={draft.start}
+                              max={draft.end || undefined}
+                              value={student.from}
+                              onValueChange={(value) => updateStudent(student.id, { from: value })}
+                            />
+                          ) : (
+                            <input
+                              className={input}
+                              type="date"
+                              min={draft.start}
+                              max={draft.end || undefined}
+                              value={student.from}
+                              onChange={(e) => updateStudent(student.id, { from: e.target.value })}
+                            />
+                          )}
                         </Field>
                       </div>
-                      <button
-                        className={secondary}
-                        aria-label={`Remove ${student.name} from cohort`}
-                        onClick={() =>
-                          update({ students: draft.students.filter((s) => s.id !== student.id) })
-                        }
-                      >
-                        <Trash2 size={16} />
-                      </button>
+                      {glass ? (
+                        <GlassButton
+                          type="button"
+                          size="md"
+                          className="aura-glass-icon min-h-11"
+                          icon={<Trash2 size={16} />}
+                          aria-label={`Remove ${student.name} from cohort`}
+                          onClick={() =>
+                            update({ students: draft.students.filter((s) => s.id !== student.id) })
+                          }
+                        />
+                      ) : (
+                        <button
+                          className={secondary}
+                          aria-label={`Remove ${student.name} from cohort`}
+                          onClick={() =>
+                            update({ students: draft.students.filter((s) => s.id !== student.id) })
+                          }
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      )}
                     </div>
                   ))}
                 </section>
@@ -1195,15 +1615,28 @@ function CohortSetupForm({
                   </p>
                   <div className="grid gap-4 sm:grid-cols-3">
                     <Field label="Full cohort price">
-                      <input
-                        className={input}
-                        type="number"
-                        min={0}
-                        step={moneyStep(draft.currency)}
-                        value={draft.amount}
-                        onChange={(e) => update({ amount: e.target.value })}
-                        placeholder="0.00"
-                      />
+                      {glass ? (
+                        <GlassInput
+                          size="lg"
+                          className="mt-2"
+                          type="number"
+                          min={0}
+                          step={moneyStep(draft.currency)}
+                          value={draft.amount}
+                          onValueChange={(value) => update({ amount: value })}
+                          placeholder="0.00"
+                        />
+                      ) : (
+                        <input
+                          className={input}
+                          type="number"
+                          min={0}
+                          step={moneyStep(draft.currency)}
+                          value={draft.amount}
+                          onChange={(e) => update({ amount: e.target.value })}
+                          placeholder="0.00"
+                        />
+                      )}
                     </Field>
                     <Field label="Currency">
                       <CurrencySelect
@@ -1214,44 +1647,83 @@ function CohortSetupForm({
                       />
                     </Field>
                     <Field label="Price applies">
-                      <select
-                        className={input}
-                        value={draft.basis}
-                        onChange={(e) =>
-                          update({ basis: e.target.value as CohortSetupDraft["basis"] })
-                        }
-                      >
-                        {Object.entries(basisLabels).map(([value, label]) => (
-                          <option key={value} value={value}>
-                            {tr(label)}
-                          </option>
-                        ))}
-                      </select>
+                      {glass ? (
+                        <GlassClassSelect
+                          label={tr("Price applies")}
+                          className="mt-2 w-full"
+                          value={draft.basis}
+                          onValueChange={(value) =>
+                            update({ basis: value as CohortSetupDraft["basis"] })
+                          }
+                          options={Object.entries(basisLabels).map(([value, label]) => ({
+                            value,
+                            label: tr(label),
+                          }))}
+                        />
+                      ) : (
+                        <select
+                          className={input}
+                          value={draft.basis}
+                          onChange={(e) =>
+                            update({ basis: e.target.value as CohortSetupDraft["basis"] })
+                          }
+                        >
+                          {Object.entries(basisLabels).map(([value, label]) => (
+                            <option key={value} value={value}>
+                              {tr(label)}
+                            </option>
+                          ))}
+                        </select>
+                      )}
                     </Field>
                     {draft.basis === "package" && (
                       <Field label="Lessons per package">
-                        <input
-                          className={input}
-                          type="number"
-                          min={1}
-                          step={1}
-                          value={draft.units}
-                          onChange={(e) => update({ units: e.target.value })}
-                        />
+                        {glass ? (
+                          <GlassInput
+                            size="lg"
+                            className="mt-2"
+                            type="number"
+                            min={1}
+                            step={1}
+                            value={draft.units}
+                            onValueChange={(value) => update({ units: value })}
+                          />
+                        ) : (
+                          <input
+                            className={input}
+                            type="number"
+                            min={1}
+                            step={1}
+                            value={draft.units}
+                            onChange={(e) => update({ units: e.target.value })}
+                          />
+                        )}
                       </Field>
                     )}
                     <Field
                       label="Payment due (days in advance)"
                       hint="0 means payment is due on the lesson or charge date."
                     >
-                      <input
-                        className={input}
-                        type="number"
-                        min={0}
-                        max={365}
-                        value={draft.dueDays}
-                        onChange={(e) => update({ dueDays: e.target.value })}
-                      />
+                      {glass ? (
+                        <GlassInput
+                          size="lg"
+                          className="mt-2"
+                          type="number"
+                          min={0}
+                          max={365}
+                          value={draft.dueDays}
+                          onValueChange={(value) => update({ dueDays: value })}
+                        />
+                      ) : (
+                        <input
+                          className={input}
+                          type="number"
+                          min={0}
+                          max={365}
+                          value={draft.dueDays}
+                          onChange={(e) => update({ dueDays: e.target.value })}
+                        />
+                      )}
                     </Field>
                   </div>
                   {draft.basis === "month" && (
@@ -1278,7 +1750,11 @@ function CohortSetupForm({
                     <section
                       key={student.id}
                       aria-label={tr("{student} payment settings", { student: student.name })}
-                      className="space-y-4 rounded-xl border border-slate-200 p-4"
+                      className={
+                        glass
+                          ? "space-y-4 rounded-xl border border-[var(--lg-separator)] bg-[var(--lg-within)] p-4"
+                          : "space-y-4 rounded-xl border border-slate-200 p-4"
+                      }
                     >
                       <h4 className="text-sm font-semibold">{student.name}</h4>
                       <div className="grid gap-4 sm:grid-cols-3">
@@ -1288,16 +1764,34 @@ function CohortSetupForm({
                             currency: draft.currency,
                           })}
                         >
-                          <input
-                            className={input}
-                            type="number"
-                            min={0}
-                            step={moneyStep(draft.currency)}
-                            max={draft.amount || undefined}
-                            placeholder={draft.amount || "Full cohort price"}
-                            value={student.amount}
-                            onChange={(e) => updateStudent(student.id, { amount: e.target.value })}
-                          />
+                          {glass ? (
+                            <GlassInput
+                              size="lg"
+                              className="mt-2"
+                              type="number"
+                              min={0}
+                              step={moneyStep(draft.currency)}
+                              max={draft.amount || undefined}
+                              placeholder={draft.amount || "Full cohort price"}
+                              value={student.amount}
+                              onValueChange={(value) =>
+                                updateStudent(student.id, { amount: value })
+                              }
+                            />
+                          ) : (
+                            <input
+                              className={input}
+                              type="number"
+                              min={0}
+                              step={moneyStep(draft.currency)}
+                              max={draft.amount || undefined}
+                              placeholder={draft.amount || "Full cohort price"}
+                              value={student.amount}
+                              onChange={(e) =>
+                                updateStudent(student.id, { amount: e.target.value })
+                              }
+                            />
+                          )}
                         </Field>
                         <div className="space-y-2">
                           <p className="text-sm font-medium">{tr("Calculated discount")}</p>
@@ -1320,14 +1814,26 @@ function CohortSetupForm({
                             currency: draft.currency,
                           })}
                         >
-                          <input
-                            className={input}
-                            type="number"
-                            min={0}
-                            step={moneyStep(draft.currency)}
-                            value={student.paid}
-                            onChange={(e) => updateStudent(student.id, { paid: e.target.value })}
-                          />
+                          {glass ? (
+                            <GlassInput
+                              size="lg"
+                              className="mt-2"
+                              type="number"
+                              min={0}
+                              step={moneyStep(draft.currency)}
+                              value={student.paid}
+                              onValueChange={(value) => updateStudent(student.id, { paid: value })}
+                            />
+                          ) : (
+                            <input
+                              className={input}
+                              type="number"
+                              min={0}
+                              step={moneyStep(draft.currency)}
+                              value={student.paid}
+                              onChange={(e) => updateStudent(student.id, { paid: e.target.value })}
+                            />
+                          )}
                         </Field>
                         {Number(student.paid) > 0 && (
                           <>
@@ -1335,15 +1841,28 @@ function CohortSetupForm({
                               label={tr("Payment date for {student}", { student: student.name })}
                               hint="Dates are recorded in UTC."
                             >
-                              <input
-                                className={input}
-                                type="date"
-                                max={new Date().toISOString().slice(0, 10)}
-                                value={student.paymentDate}
-                                onChange={(e) =>
-                                  updateStudent(student.id, { paymentDate: e.target.value })
-                                }
-                              />
+                              {glass ? (
+                                <GlassInput
+                                  size="lg"
+                                  className="mt-2"
+                                  type="date"
+                                  max={new Date().toISOString().slice(0, 10)}
+                                  value={student.paymentDate}
+                                  onValueChange={(value) =>
+                                    updateStudent(student.id, { paymentDate: value })
+                                  }
+                                />
+                              ) : (
+                                <input
+                                  className={input}
+                                  type="date"
+                                  max={new Date().toISOString().slice(0, 10)}
+                                  value={student.paymentDate}
+                                  onChange={(e) =>
+                                    updateStudent(student.id, { paymentDate: e.target.value })
+                                  }
+                                />
+                              )}
                             </Field>
                             <div className="sm:col-span-2">
                               <Field
@@ -1351,14 +1870,26 @@ function CohortSetupForm({
                                   student: student.name,
                                 })}
                               >
-                                <input
-                                  className={input}
-                                  value={student.reference}
-                                  onChange={(e) =>
-                                    updateStudent(student.id, { reference: e.target.value })
-                                  }
-                                  placeholder={tr("Bank transfer or receipt number")}
-                                />
+                                {glass ? (
+                                  <GlassInput
+                                    size="lg"
+                                    className="mt-2"
+                                    value={student.reference}
+                                    onValueChange={(value) =>
+                                      updateStudent(student.id, { reference: value })
+                                    }
+                                    placeholder={tr("Bank transfer or receipt number")}
+                                  />
+                                ) : (
+                                  <input
+                                    className={input}
+                                    value={student.reference}
+                                    onChange={(e) =>
+                                      updateStudent(student.id, { reference: e.target.value })
+                                    }
+                                    placeholder={tr("Bank transfer or receipt number")}
+                                  />
+                                )}
                               </Field>
                             </div>
                           </>
@@ -1384,19 +1915,35 @@ function CohortSetupForm({
                       const change = (values: Partial<typeof rate>) =>
                         update({ rates: { ...draft.rates, [id]: { ...rate, ...values } } });
                       return (
-                        <div key={id} className="space-y-3 border-t border-slate-100 pt-4">
+                        <div
+                          key={id}
+                          className={`space-y-3 border-t pt-4 ${glass ? "border-[var(--lg-separator)]" : "border-slate-100"}`}
+                        >
                           <h4 className="text-sm font-semibold">{personName(id)}</h4>
                           <div className="grid gap-4 sm:grid-cols-3">
                             <Field label={tr("Rate for {teacher}", { teacher: personName(id) })}>
-                              <input
-                                className={input}
-                                type="number"
-                                min={0}
-                                step={moneyStep(rate.currency)}
-                                value={rate.amount}
-                                onChange={(e) => change({ amount: e.target.value })}
-                                placeholder="Set later"
-                              />
+                              {glass ? (
+                                <GlassInput
+                                  size="lg"
+                                  className="mt-2"
+                                  type="number"
+                                  min={0}
+                                  step={moneyStep(rate.currency)}
+                                  value={rate.amount}
+                                  onValueChange={(value) => change({ amount: value })}
+                                  placeholder="Set later"
+                                />
+                              ) : (
+                                <input
+                                  className={input}
+                                  type="number"
+                                  min={0}
+                                  step={moneyStep(rate.currency)}
+                                  value={rate.amount}
+                                  onChange={(e) => change({ amount: e.target.value })}
+                                  placeholder="Set later"
+                                />
+                              )}
                             </Field>
                             <Field
                               label={tr("Currency for {teacher}", { teacher: personName(id) })}
@@ -1411,16 +1958,33 @@ function CohortSetupForm({
                             <Field
                               label={tr("Rate basis for {teacher}", { teacher: personName(id) })}
                             >
-                              <select
-                                className={input}
-                                value={rate.basis}
-                                onChange={(e) =>
-                                  change({ basis: e.target.value as "hour" | "lesson" })
-                                }
-                              >
-                                <option value="hour">{tr("Per hour")}</option>
-                                <option value="lesson">{tr("Per lesson")}</option>
-                              </select>
+                              {glass ? (
+                                <GlassClassSelect
+                                  label={tr("Rate basis for {teacher}", {
+                                    teacher: personName(id),
+                                  })}
+                                  className="mt-2 w-full"
+                                  value={rate.basis}
+                                  onValueChange={(value) =>
+                                    change({ basis: value as "hour" | "lesson" })
+                                  }
+                                  options={[
+                                    { value: "hour", label: tr("Per hour") },
+                                    { value: "lesson", label: tr("Per lesson") },
+                                  ]}
+                                />
+                              ) : (
+                                <select
+                                  className={input}
+                                  value={rate.basis}
+                                  onChange={(e) =>
+                                    change({ basis: e.target.value as "hour" | "lesson" })
+                                  }
+                                >
+                                  <option value="hour">{tr("Per hour")}</option>
+                                  <option value="lesson">{tr("Per lesson")}</option>
+                                </select>
+                              )}
                             </Field>
                           </div>
                         </div>
@@ -1435,9 +1999,15 @@ function CohortSetupForm({
                 <section className={`${panelClass} space-y-4`}>
                   <div className="flex items-center justify-between gap-3">
                     <h3 className="text-lg font-semibold">{draft.name}</h3>
-                    <button className={secondary} onClick={() => edit(0)}>
-                      {tr("Edit details")}
-                    </button>
+                    {glass ? (
+                      <GlassButton type="button" className="min-h-11" onClick={() => edit(0)}>
+                        {tr("Edit details")}
+                      </GlassButton>
+                    ) : (
+                      <button className={secondary} onClick={() => edit(0)}>
+                        {tr("Edit details")}
+                      </button>
+                    )}
                   </div>
                   <p className="text-sm text-slate-600">
                     {date(draft.start)} → {draft.end ? date(draft.end) : tr("Ongoing")} ·{" "}
@@ -1493,17 +2063,31 @@ function CohortSetupForm({
                     ))}
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <button className={secondary} onClick={() => edit(1)}>
-                      {tr("Edit timetables")}
-                    </button>
-                    <button className={secondary} onClick={() => edit(2)}>
-                      {tr("Edit students")}
-                    </button>
-                    {
-                      <button className={secondary} onClick={() => edit(3)}>
-                        {tr("Edit payments")}
-                      </button>
-                    }
+                    {glass ? (
+                      <>
+                        <GlassButton type="button" className="min-h-11" onClick={() => edit(1)}>
+                          {tr("Edit timetables")}
+                        </GlassButton>
+                        <GlassButton type="button" className="min-h-11" onClick={() => edit(2)}>
+                          {tr("Edit students")}
+                        </GlassButton>
+                        <GlassButton type="button" className="min-h-11" onClick={() => edit(3)}>
+                          {tr("Edit payments")}
+                        </GlassButton>
+                      </>
+                    ) : (
+                      <>
+                        <button className={secondary} onClick={() => edit(1)}>
+                          {tr("Edit timetables")}
+                        </button>
+                        <button className={secondary} onClick={() => edit(2)}>
+                          {tr("Edit students")}
+                        </button>
+                        <button className={secondary} onClick={() => edit(3)}>
+                          {tr("Edit payments")}
+                        </button>
+                      </>
+                    )}
                   </div>
                 </section>
                 <section className={`${panelClass} space-y-4`}>
@@ -1521,18 +2105,37 @@ function CohortSetupForm({
                     )}
                   </p>
                   <Field label="After creation">
-                    <select
-                      className={input}
-                      value={draft.status}
-                      onChange={(e) => {
-                        update({ status: e.target.value as "draft" | "active" });
-                      }}
-                    >
-                      <option value="active">
-                        {tr("Activate cohort — publish its teaching plan")}
-                      </option>
-                      <option value="draft">{tr("Keep as draft — finish setup later")}</option>
-                    </select>
+                    {glass ? (
+                      <GlassClassSelect
+                        label={tr("After creation")}
+                        className="mt-2 w-full"
+                        value={draft.status}
+                        onValueChange={(value) => update({ status: value as "draft" | "active" })}
+                        options={[
+                          {
+                            value: "active",
+                            label: tr("Activate cohort — publish its teaching plan"),
+                          },
+                          {
+                            value: "draft",
+                            label: tr("Keep as draft — finish setup later"),
+                          },
+                        ]}
+                      />
+                    ) : (
+                      <select
+                        className={input}
+                        value={draft.status}
+                        onChange={(e) => {
+                          update({ status: e.target.value as "draft" | "active" });
+                        }}
+                      >
+                        <option value="active">
+                          {tr("Activate cohort — publish its teaching plan")}
+                        </option>
+                        <option value="draft">{tr("Keep as draft — finish setup later")}</option>
+                      </select>
+                    )}
                   </Field>
                   {!draft.students.length && (
                     <p className="text-sm text-amber-900">
@@ -1558,11 +2161,21 @@ function CohortSetupForm({
                     </p>
                   )}
                 </section>
-                {busy && !review && (
-                  <p role="status" className="text-sm text-slate-600">
-                    {tr("Checking lessons, conflicts, and payment balances…")}
-                  </p>
-                )}
+                {busy &&
+                  !review &&
+                  (glass ? (
+                    <div
+                      role="status"
+                      className="flex items-center gap-2 text-sm text-[var(--lg-muted)]"
+                    >
+                      <GlassSpinner size="sm" aria-hidden="true" />
+                      <span>{tr("Checking lessons, conflicts, and payment balances…")}</span>
+                    </div>
+                  ) : (
+                    <p role="status" className="text-sm text-slate-600">
+                      {tr("Checking lessons, conflicts, and payment balances…")}
+                    </p>
+                  ))}
                 {review && (
                   <section className={`${panelClass} space-y-5`}>
                     <h3 className="font-semibold">{tr("Lesson & payment preview")}</h3>
@@ -1665,12 +2278,24 @@ function CohortSetupForm({
                     )}
                   </section>
                 )}
-                {!review && !busy && (
-                  <button className={primary} onClick={() => void prepare()}>
-                    {tr("Update preview")}
-                    <ArrowRight size={16} />
-                  </button>
-                )}
+                {!review &&
+                  !busy &&
+                  (glass ? (
+                    <GlassButton
+                      type="button"
+                      variant="filled"
+                      className="min-h-11"
+                      onClick={() => void prepare()}
+                    >
+                      {tr("Update preview")}
+                      <ArrowRight size={16} />
+                    </GlassButton>
+                  ) : (
+                    <button className={primary} onClick={() => void prepare()}>
+                      {tr("Update preview")}
+                      <ArrowRight size={16} />
+                    </button>
+                  ))}
               </>
             )}
           </fieldset>
@@ -1714,61 +2339,127 @@ function CohortSetupForm({
       <div
         className={
           glass
-            ? "portal-card sticky bottom-0 z-10 flex flex-wrap justify-between gap-3 rounded-2xl p-4"
+            ? "portal-card sticky bottom-0 z-10 flex flex-wrap justify-between gap-3 rounded-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
             : "sticky bottom-0 z-10 flex flex-wrap justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
         }
       >
-        <button
-          className={secondary}
-          disabled={busy || step === 0}
-          onClick={() => edit(visibleSteps[stepPosition - 1].index)}
-        >
-          <ArrowLeft size={16} />
-          {tr("Back")}
-        </button>
-        {step < 4 ? (
-          <button
-            className={primary}
-            disabled={busy}
-            onClick={() => {
-              if (step === 2 && Object.values(account).some(Boolean)) {
-                setAccountOpen(true);
-                setAccountError(
-                  "Finish creating the student account or cancel it before continuing.",
-                );
-                accountForm.current?.scrollIntoView({ block: "center" });
-                return;
-              }
-              void next();
-            }}
-          >
-            {busy
-              ? tr(step === 3 ? "Preparing review…" : "Saving…")
-              : step === 3
-                ? tr("Review cohort")
-                : tr(`Continue to ${visibleSteps[stepPosition + 1].title.toLowerCase()}`)}
-            <ArrowRight size={16} />
-          </button>
+        {glass ? (
+          <>
+            <GlassButton
+              type="button"
+              className="min-h-11"
+              icon={<ArrowLeft size={16} />}
+              disabled={busy || step === 0}
+              onClick={() => edit(visibleSteps[stepPosition - 1].index)}
+            >
+              {tr("Back")}
+            </GlassButton>
+            {step < 4 ? (
+              <GlassButton
+                type="button"
+                variant="filled"
+                className="min-h-11"
+                loading={busy}
+                disabled={busy}
+                onClick={() => {
+                  if (step === 2 && Object.values(account).some(Boolean)) {
+                    setAccountOpen(true);
+                    setAccountError(
+                      "Finish creating the student account or cancel it before continuing.",
+                    );
+                    accountForm.current?.scrollIntoView({ block: "center" });
+                    return;
+                  }
+                  void next();
+                }}
+              >
+                {busy
+                  ? tr(step === 3 ? "Preparing review…" : "Saving…")
+                  : step === 3
+                    ? tr("Review cohort")
+                    : tr(`Continue to ${visibleSteps[stepPosition + 1].title.toLowerCase()}`)}
+                <ArrowRight size={16} />
+              </GlassButton>
+            ) : (
+              <GlassButton
+                type="button"
+                variant="filled"
+                className="min-h-11"
+                loading={busy}
+                icon={<Check size={16} />}
+                disabled={busy || !review || (reviewIssues.length > 0 && !acknowledged)}
+                onClick={() => {
+                  if (teacherId && draft.students.length > 0) {
+                    setSharingConfirmed(false);
+                    setSharingOpen(true);
+                  } else {
+                    void save();
+                  }
+                }}
+              >
+                {busy
+                  ? tr("Creating cohort…")
+                  : draft.status === "active"
+                    ? tr("Create & activate")
+                    : tr("Create draft")}
+              </GlassButton>
+            )}
+          </>
         ) : (
-          <button
-            className={primary}
-            disabled={busy || !review || (reviewIssues.length > 0 && !acknowledged)}
-            onClick={() => {
-              if (teacherId && draft.students.length > 0) {
-                setSharingConfirmed(false);
-                setSharingOpen(true);
-              } else {
-                void save();
-              }
-            }}
-          >
-            <Check size={16} />
-            {busy
-              ? tr("Creating cohort…")
-              : draft.status === "active"
-                ? tr("Create & activate")
-                : tr("Create draft")}
-          </button>
+          <>
+            <button
+              className={secondary}
+              disabled={busy || step === 0}
+              onClick={() => edit(visibleSteps[stepPosition - 1].index)}
+            >
+              <ArrowLeft size={16} />
+              {tr("Back")}
+            </button>
+            {step < 4 ? (
+              <button
+                className={primary}
+                disabled={busy}
+                onClick={() => {
+                  if (step === 2 && Object.values(account).some(Boolean)) {
+                    setAccountOpen(true);
+                    setAccountError(
+                      "Finish creating the student account or cancel it before continuing.",
+                    );
+                    accountForm.current?.scrollIntoView({ block: "center" });
+                    return;
+                  }
+                  void next();
+                }}
+              >
+                {busy
+                  ? tr(step === 3 ? "Preparing review…" : "Saving…")
+                  : step === 3
+                    ? tr("Review cohort")
+                    : tr(`Continue to ${visibleSteps[stepPosition + 1].title.toLowerCase()}`)}
+                <ArrowRight size={16} />
+              </button>
+            ) : (
+              <button
+                className={primary}
+                disabled={busy || !review || (reviewIssues.length > 0 && !acknowledged)}
+                onClick={() => {
+                  if (teacherId && draft.students.length > 0) {
+                    setSharingConfirmed(false);
+                    setSharingOpen(true);
+                  } else {
+                    void save();
+                  }
+                }}
+              >
+                <Check size={16} />
+                {busy
+                  ? tr("Creating cohort…")
+                  : draft.status === "active"
+                    ? tr("Create & activate")
+                    : tr("Create draft")}
+              </button>
+            )}
+          </>
         )}
       </div>
       {glass ? (
@@ -1914,11 +2605,14 @@ function CohortSetupForm({
           </DialogContent>
         </Dialog>
       )}
-      <AlertDialog open={discardOpen} onOpenChange={setDiscardOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{tr("Leave cohort setup?")}</AlertDialogTitle>
-            <AlertDialogDescription>
+      {glass ? (
+        <GlassDialog
+          open={discardOpen}
+          onOpenChange={setDiscardOpen}
+          role="alertdialog"
+          title={tr("Leave cohort setup?")}
+          description={
+            <>
               {tr(
                 ownerId
                   ? "Your progress will be saved. Open New cohort anytime to resume."
@@ -1927,33 +2621,81 @@ function CohortSetupForm({
               {created.length > 0 && (
                 <> {tr("Student accounts you created will remain in the directory.")}</>
               )}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{tr("Continue setup")}</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={busy}
-              onClick={(event) => {
-                event.preventDefault();
-                setBusy(true);
-                void persistence
-                  .persist()
-                  .then(() => {
-                    persistence.stop();
-                    onClose();
-                  })
-                  .catch((failure) => {
-                    setDiscardOpen(false);
-                    setError(failure instanceof Error ? failure.message : "Could not save setup");
-                  })
-                  .finally(() => setBusy(false));
-              }}
-            >
-              {tr(ownerId ? "Save & leave setup" : "Leave setup")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+            </>
+          }
+          actions={
+            <>
+              <GlassButton type="button" className="min-h-11" onClick={() => setDiscardOpen(false)}>
+                {tr("Continue setup")}
+              </GlassButton>
+              <GlassButton
+                type="button"
+                destructive
+                className="min-h-11"
+                loading={busy}
+                disabled={busy}
+                onClick={() => {
+                  setBusy(true);
+                  void persistence
+                    .persist()
+                    .then(() => {
+                      persistence.stop();
+                      onClose();
+                    })
+                    .catch((failure) => {
+                      setDiscardOpen(false);
+                      setError(failure instanceof Error ? failure.message : "Could not save setup");
+                    })
+                    .finally(() => setBusy(false));
+                }}
+              >
+                {tr(ownerId ? "Save & leave setup" : "Leave setup")}
+              </GlassButton>
+            </>
+          }
+        />
+      ) : (
+        <AlertDialog open={discardOpen} onOpenChange={setDiscardOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{tr("Leave cohort setup?")}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {tr(
+                  ownerId
+                    ? "Your progress will be saved. Open New cohort anytime to resume."
+                    : "Your unsaved cohort plan will be discarded.",
+                )}
+                {created.length > 0 && (
+                  <> {tr("Student accounts you created will remain in the directory.")}</>
+                )}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{tr("Continue setup")}</AlertDialogCancel>
+              <AlertDialogAction
+                disabled={busy}
+                onClick={(event) => {
+                  event.preventDefault();
+                  setBusy(true);
+                  void persistence
+                    .persist()
+                    .then(() => {
+                      persistence.stop();
+                      onClose();
+                    })
+                    .catch((failure) => {
+                      setDiscardOpen(false);
+                      setError(failure instanceof Error ? failure.message : "Could not save setup");
+                    })
+                    .finally(() => setBusy(false));
+                }}
+              >
+                {tr(ownerId ? "Save & leave setup" : "Leave setup")}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </div>
   );
 }
@@ -2030,7 +2772,14 @@ function CohortSetupRecovery({ ownerId, ...props }: CohortSetupProps & { ownerId
           )}
         </div>
       ) : saved === null ? (
-        <p role="status">{tr("Loading saved setups…")}</p>
+        glass ? (
+          <div role="status" className="flex items-center gap-2 text-sm text-[var(--lg-muted)]">
+            <GlassSpinner size="sm" aria-hidden="true" />
+            <span>{tr("Loading saved setups…")}</span>
+          </div>
+        ) : (
+          <p role="status">{tr("Loading saved setups…")}</p>
+        )
       ) : (
         <>
           {saved.map((row) => (
@@ -2044,7 +2793,8 @@ function CohortSetupRecovery({ ownerId, ...props }: CohortSetupProps & { ownerId
                   <>
                     <GlassButton
                       type="button"
-                      variant="filled"
+                      variant="glass"
+                      className="min-h-11"
                       disabled={busy}
                       onClick={() => setChosen(row)}
                     >
@@ -2052,6 +2802,7 @@ function CohortSetupRecovery({ ownerId, ...props }: CohortSetupProps & { ownerId
                     </GlassButton>
                     <GlassButton
                       type="button"
+                      className="min-h-11"
                       disabled={busy}
                       onClick={() => setDiscardTarget(row)}
                     >
@@ -2084,51 +2835,105 @@ function CohortSetupRecovery({ ownerId, ...props }: CohortSetupProps & { ownerId
               {tr("Start a new cohort")}
             </button>
           )}
-          <AlertDialog
-            open={Boolean(discardTarget)}
-            onOpenChange={(open) => {
-              if (!open && !busy) setDiscardTarget(null);
-            }}
-          >
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>{tr("Discard saved setup?")}</AlertDialogTitle>
-                <AlertDialogDescription>
-                  {tr(
-                    "This permanently deletes the saved setup. Any student accounts you created stay in the directory.",
-                  )}
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel disabled={busy}>{tr("Keep setup")}</AlertDialogCancel>
-                <AlertDialogAction
-                  disabled={busy}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    if (!discardTarget) return;
-                    const target = discardTarget;
-                    setBusy(true);
-                    void discardSetupDraft(ownerId!, target.id)
-                      .then(() => {
-                        setSaved((current) => current!.filter((item) => item.id !== target.id));
-                        setDiscardTarget(null);
-                      })
-                      .catch((failure) => {
-                        setDiscardTarget(null);
-                        setError(
-                          failure instanceof Error
-                            ? failure.message
-                            : "Could not discard saved setup. Try again.",
-                        );
-                      })
-                      .finally(() => setBusy(false));
-                  }}
-                >
-                  {tr("Discard setup")}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+          {glass ? (
+            <GlassDialog
+              open={Boolean(discardTarget)}
+              onOpenChange={(open) => {
+                if (!open && !busy) setDiscardTarget(null);
+              }}
+              role="alertdialog"
+              title={tr("Discard saved setup?")}
+              description={tr(
+                "This permanently deletes the saved setup. Any student accounts you created stay in the directory.",
+              )}
+              actions={
+                <>
+                  <GlassButton
+                    type="button"
+                    className="min-h-11"
+                    disabled={busy}
+                    onClick={() => setDiscardTarget(null)}
+                  >
+                    {tr("Keep setup")}
+                  </GlassButton>
+                  <GlassButton
+                    type="button"
+                    destructive
+                    className="min-h-11"
+                    loading={busy}
+                    disabled={busy}
+                    onClick={() => {
+                      if (!discardTarget) return;
+                      const target = discardTarget;
+                      setBusy(true);
+                      void discardSetupDraft(ownerId!, target.id)
+                        .then(() => {
+                          setSaved((current) => current!.filter((item) => item.id !== target.id));
+                          setDiscardTarget(null);
+                        })
+                        .catch((failure) => {
+                          setDiscardTarget(null);
+                          setError(
+                            failure instanceof Error
+                              ? failure.message
+                              : "Could not discard saved setup. Try again.",
+                          );
+                        })
+                        .finally(() => setBusy(false));
+                    }}
+                  >
+                    {tr("Discard setup")}
+                  </GlassButton>
+                </>
+              }
+            />
+          ) : (
+            <AlertDialog
+              open={Boolean(discardTarget)}
+              onOpenChange={(open) => {
+                if (!open && !busy) setDiscardTarget(null);
+              }}
+            >
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>{tr("Discard saved setup?")}</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    {tr(
+                      "This permanently deletes the saved setup. Any student accounts you created stay in the directory.",
+                    )}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel disabled={busy}>{tr("Keep setup")}</AlertDialogCancel>
+                  <AlertDialogAction
+                    disabled={busy}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      if (!discardTarget) return;
+                      const target = discardTarget;
+                      setBusy(true);
+                      void discardSetupDraft(ownerId!, target.id)
+                        .then(() => {
+                          setSaved((current) => current!.filter((item) => item.id !== target.id));
+                          setDiscardTarget(null);
+                        })
+                        .catch((failure) => {
+                          setDiscardTarget(null);
+                          setError(
+                            failure instanceof Error
+                              ? failure.message
+                              : "Could not discard saved setup. Try again.",
+                          );
+                        })
+                        .finally(() => setBusy(false));
+                    }}
+                  >
+                    {tr("Discard setup")}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
         </>
       )}
     </div>

@@ -6,8 +6,16 @@ import { CalendarDays, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { GlassButton, GlassInput, GlassModal } from "@/components/ui/portal-glass";
+import {
+  GlassButton,
+  GlassInput,
+  GlassModal,
+  GlassSpinner,
+  GlassSwitch,
+} from "@/components/ui/portal-glass";
 import { GlassClassSelect } from "@/components/ui/portal-glass-select";
+import { browserTimezone } from "@/lib/course-platform/timezones";
+import { TimezoneSelect } from "./TimezoneSelect";
 import {
   Dialog,
   DialogContent,
@@ -402,18 +410,22 @@ function ScheduleEditor({
                   </div>
                 )}
               </div>
-              {scope === "one" && (
-                <p className="aura-overlay-hint">
-                  {loadingLesson
-                    ? tr("Loading lesson…")
-                    : lesson
+              {scope === "one" &&
+                (loadingLesson ? (
+                  <p className="aura-overlay-loading">
+                    <GlassSpinner size="sm" aria-hidden="true" />
+                    <span>{tr("Loading lesson…")}</span>
+                  </p>
+                ) : (
+                  <p className="aura-overlay-hint">
+                    {lesson
                       ? tr("Selected: {value0} · {value1}", {
                           value0: scheduleTime(lesson.starts_at, zone, intlLocale),
                           value1: tr(lesson.status),
                         })
                       : tr("No generated lesson on that original date. Choose another date.")}
-                </p>
-              )}
+                  </p>
+                ))}
               {series && scope !== "one" && (
                 <p className="aura-overlay-hint">
                   {tr(
@@ -424,17 +436,15 @@ function ScheduleEditor({
                 </p>
               )}
               {series && (
-                <label className="flex items-center gap-2 text-sm text-[var(--lg-foreground)]">
-                  <input
-                    type="checkbox"
-                    checked={paused}
-                    onChange={(e) => setPaused(e.target.checked)}
-                  />
-                  {scope === "one"
-                    ? tr("Cancel this lesson")
-                    : scope === "range"
-                      ? tr("Pause lessons during this range")
-                      : tr("End lessons from this date")}
+                <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-[var(--lg-foreground)]">
+                  <GlassSwitch checked={paused} onCheckedChange={setPaused} />
+                  <span>
+                    {scope === "one"
+                      ? tr("Cancel this lesson")
+                      : scope === "range"
+                        ? tr("Pause lessons during this range")
+                        : tr("End lessons from this date")}
+                  </span>
                 </label>
               )}
               <div className="grid gap-3 sm:grid-cols-3">
@@ -525,28 +535,13 @@ function ScheduleEditor({
                   <label htmlFor={`${fieldId}-zone`} className="aura-overlay-label">
                     {tr("Timezone")}
                   </label>
-                  <GlassInput
+                  <TimezoneSelect
                     id={`${fieldId}-zone`}
-                    list="schedule-timezones"
                     value={zone}
-                    required
-                    size="lg"
-                    onValueChange={setZone}
-                    placeholder="Asia/Dubai"
-                    className="aura-overlay-input"
+                    onChange={setZone}
+                    localZone={browserTimezone()}
+                    label="Timezone"
                   />
-                  <datalist id="schedule-timezones">
-                    {[
-                      "Asia/Dubai",
-                      "Europe/London",
-                      "Europe/Berlin",
-                      "America/New_York",
-                      "Asia/Kolkata",
-                      "UTC",
-                    ].map((z) => (
-                      <option key={z} value={z} />
-                    ))}
-                  </datalist>
                 </div>
               </div>
               {scope !== "one" && (
@@ -583,13 +578,8 @@ function ScheduleEditor({
                   className="aura-overlay-input"
                 />
               </div>
-              <label className="flex items-start gap-2 text-sm text-[var(--lg-foreground)]">
-                <input
-                  className="mt-1"
-                  type="checkbox"
-                  checked={historical}
-                  onChange={(e) => setHistorical(e.target.checked)}
-                />
+              <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm text-[var(--lg-foreground)]">
+                <GlassSwitch checked={historical} onCheckedChange={setHistorical} />
                 <span>
                   {tr("Allow a historical correction within these dates.")}
                   <span className="aura-overlay-hint block">
@@ -1048,11 +1038,15 @@ export function CohortSchedule({
           )}
         </div>
       )}
-      {loading && (
-        <p className={glass ? "text-sm text-[var(--lg-muted)]" : "text-sm text-slate-500"}>
-          {tr("Loading schedule…")}
-        </p>
-      )}
+      {loading &&
+        (glass ? (
+          <div role="status" className="flex items-center gap-2 text-sm text-[var(--lg-muted)]">
+            <GlassSpinner size="sm" aria-hidden="true" />
+            <span>{tr("Loading schedule…")}</span>
+          </div>
+        ) : (
+          <p className="text-sm text-slate-500">{tr("Loading schedule…")}</p>
+        ))}
       {cohort.subjects.map((subject) => (
         <article
           key={subject.id}
@@ -1069,7 +1063,7 @@ export function CohortSchedule({
                 <GlassButton
                   type="button"
                   size="sm"
-                  className="min-h-11 rounded-full"
+                  className="min-h-11"
                   disabled={!connected || loading || Boolean(error)}
                   icon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
                   onClick={() => setEditor({ subject })}
@@ -1181,7 +1175,7 @@ export function CohortSchedule({
                           : "mt-3 text-xs text-slate-500"
                       }
                     >
-                      <summary className="cursor-pointer">
+                      <summary className="flex min-h-11 cursor-pointer items-center">
                         {tr("Schedule history ·")} {count("changes", s.schedule_changes.length)}
                       </summary>
                       <p className="mt-2">

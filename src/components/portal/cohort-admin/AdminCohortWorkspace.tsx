@@ -40,7 +40,8 @@ import { usePortalI18n } from "@/i18n/PortalI18n";
 import { ShowInactiveToggle } from "../ShowInactiveToggle";
 import { isInactiveStudent } from "@/lib/student-status";
 import { LearningFeaturesSummary } from "../LearningFeaturesSummary";
-import { GlassButton } from "@/components/ui/portal-glass";
+import { GlassButton, GlassSegmentedControl } from "@/components/ui/portal-glass";
+import { PortalActionMenu } from "@/components/ui/portal-action-menu";
 import { useStudentGlass } from "../StudentPortalShared";
 
 const money = (amount: number, currency: string) =>
@@ -184,10 +185,23 @@ export function AdminCohortWorkspace({
     onAction(type, values, id);
   const toolbar = (label: string, type: string) =>
     courseId ? (
-      <button type="button" disabled={busy} className={primaryAction} onClick={() => edit(type)}>
-        <Plus size={15} />
-        {label}
-      </button>
+      glass ? (
+        <GlassButton
+          type="button"
+          variant="filled"
+          size="sm"
+          disabled={busy}
+          icon={<Plus size={15} />}
+          onClick={() => edit(type)}
+        >
+          {label}
+        </GlassButton>
+      ) : (
+        <button type="button" disabled={busy} className={primaryAction} onClick={() => edit(type)}>
+          <Plus size={15} />
+          {label}
+        </button>
+      )
     ) : undefined;
   const sessions = scoped(state.sessions);
   const enrollments = scoped(state.enrollments);
@@ -281,17 +295,28 @@ export function AdminCohortWorkspace({
                   : ""}
             </button>
           )}
-          {browsing && (
-            <button
-              type="button"
-              className={primaryAction}
-              disabled={busy}
-              onClick={() => edit("course.create")}
-            >
-              <Plus size={16} />
-              New cohort
-            </button>
-          )}
+          {browsing &&
+            (glass ? (
+              <GlassButton
+                type="button"
+                variant="filled"
+                icon={<Plus size={16} />}
+                disabled={busy}
+                onClick={() => edit("course.create")}
+              >
+                New cohort
+              </GlassButton>
+            ) : (
+              <button
+                type="button"
+                className={primaryAction}
+                disabled={busy}
+                onClick={() => edit("course.create")}
+              >
+                <Plus size={16} />
+                New cohort
+              </button>
+            ))}
         </div>
       </div>
       <div hidden={!browsing}>
@@ -530,15 +555,18 @@ export function AdminCohortWorkspace({
                 )}
                 {selected &&
                   (glass ? (
-                    <GlassButton
-                      type="button"
-                      destructive
-                      icon={<Trash2 size={15} />}
-                      disabled={busy}
-                      onClick={() => onErase(selected.id)}
-                    >
-                      Delete cohort
-                    </GlassButton>
+                    <PortalActionMenu
+                      aria-label={tr("More cohort actions")}
+                      items={[
+                        {
+                          label: tr("Delete cohort"),
+                          icon: <Trash2 size={15} />,
+                          destructive: true,
+                          disabled: busy,
+                          onSelect: () => onErase(selected.id),
+                        },
+                      ]}
+                    />
                   ) : (
                     <button
                       type="button"
@@ -562,7 +590,7 @@ export function AdminCohortWorkspace({
             aria-label="Cohort sections"
             className={
               glass
-                ? "portal-card sticky top-20 z-10 flex gap-1 overflow-x-auto rounded-2xl p-1.5"
+                ? "aura-glass-tab-strip sticky top-20 z-10 flex gap-1 overflow-x-auto"
                 : "sticky top-20 z-10 flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 shadow-sm"
             }
           >
@@ -571,14 +599,27 @@ export function AdminCohortWorkspace({
                 type="button"
                 key={item.id}
                 aria-current={tab === item.id ? "page" : undefined}
+                data-active={tab === item.id ? "true" : undefined}
                 onClick={() => setTab(item.id)}
-                className={`flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 ${tab === item.id ? "bg-[#173c5a] text-white" : "text-slate-600 hover:bg-slate-100"}`}
+                className={
+                  glass
+                    ? "aura-glass-tab-pill flex min-h-11 shrink-0 items-center gap-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lg-ring)]"
+                    : `flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 ${tab === item.id ? "bg-[#173c5a] text-white" : "text-slate-600 hover:bg-slate-100"}`
+                }
               >
                 <item.icon size={16} />
                 {item.label}
                 {item.count !== undefined && (
                   <span
-                    className={`rounded px-1.5 py-0.5 text-xs tabular-nums ${tab === item.id ? "bg-white/15" : "bg-slate-100"}`}
+                    className={`rounded px-1.5 py-0.5 text-xs tabular-nums ${
+                      glass
+                        ? tab === item.id
+                          ? "bg-white/20 text-inherit"
+                          : "bg-[var(--lg-within)]"
+                        : tab === item.id
+                          ? "bg-white/15"
+                          : "bg-slate-100"
+                    }`}
                   >
                     {item.count.toLocaleString()}
                   </span>
@@ -634,7 +675,7 @@ export function AdminCohortWorkspace({
                     onClick={() => setTab(item.tab)}
                     className={
                       glass
-                        ? "portal-card portal-card-hover rounded-[20px] p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
+                        ? "portal-card portal-card-hover rounded-[22px] p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
                         : "surface-hover rounded-xl border border-slate-200 bg-white p-4 text-left hover:border-sky-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
                     }
                   >
@@ -689,18 +730,53 @@ export function AdminCohortWorkspace({
                     </div>
                   </dl>
                   <div className="mt-4 flex flex-wrap gap-2">
-                    <button className={action} onClick={() => setTab("timetables")}>
-                      View timetables <ArrowRight size={14} />
-                    </button>
-                    {selected && (
-                      <button className={action} onClick={() => edit("course.subject")}>
-                        Manage subjects
-                      </button>
-                    )}
-                    {selected && (
-                      <button className={action} onClick={() => edit("course.managers")}>
-                        Manage cohort managers
-                      </button>
+                    {glass ? (
+                      <>
+                        <GlassButton
+                          type="button"
+                          variant="glass"
+                          className="min-h-11"
+                          onClick={() => setTab("timetables")}
+                        >
+                          View timetables <ArrowRight size={14} />
+                        </GlassButton>
+                        {selected && (
+                          <GlassButton
+                            type="button"
+                            variant="glass"
+                            className="min-h-11"
+                            onClick={() => edit("course.subject")}
+                          >
+                            Manage subjects
+                          </GlassButton>
+                        )}
+                        {selected && (
+                          <GlassButton
+                            type="button"
+                            variant="glass"
+                            className="min-h-11"
+                            onClick={() => edit("course.managers")}
+                          >
+                            Manage cohort managers
+                          </GlassButton>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <button className={action} onClick={() => setTab("timetables")}>
+                          View timetables <ArrowRight size={14} />
+                        </button>
+                        {selected && (
+                          <button className={action} onClick={() => edit("course.subject")}>
+                            Manage subjects
+                          </button>
+                        )}
+                        {selected && (
+                          <button className={action} onClick={() => edit("course.managers")}>
+                            Manage cohort managers
+                          </button>
+                        )}
+                      </>
                     )}
                   </div>
                 </section>
@@ -716,23 +792,43 @@ export function AdminCohortWorkspace({
                       )}
                     </p>
                   )}
-                  {selected && ["active", "finished"].includes(selected.status) && (
-                    <button
-                      className={`${action} mt-4`}
-                      disabled={busy}
-                      onClick={() =>
-                        onAction(
-                          "course.status",
-                          {
-                            status: selected.status === "finished" ? "active" : "finished",
-                          },
-                          selected.id,
-                        )
-                      }
-                    >
-                      {tr(selected.status === "finished" ? "Reopen cohort" : "Mark as finished")}
-                    </button>
-                  )}
+                  {selected &&
+                    ["active", "finished"].includes(selected.status) &&
+                    (glass ? (
+                      <GlassButton
+                        type="button"
+                        variant="glass"
+                        className="mt-4 min-h-11"
+                        disabled={busy}
+                        onClick={() =>
+                          onAction(
+                            "course.status",
+                            {
+                              status: selected.status === "finished" ? "active" : "finished",
+                            },
+                            selected.id,
+                          )
+                        }
+                      >
+                        {tr(selected.status === "finished" ? "Reopen cohort" : "Mark as finished")}
+                      </GlassButton>
+                    ) : (
+                      <button
+                        className={`${action} mt-4`}
+                        disabled={busy}
+                        onClick={() =>
+                          onAction(
+                            "course.status",
+                            {
+                              status: selected.status === "finished" ? "active" : "finished",
+                            },
+                            selected.id,
+                          )
+                        }
+                      >
+                        {tr(selected.status === "finished" ? "Reopen cohort" : "Mark as finished")}
+                      </button>
+                    ))}
                   <div className="mt-4 grid gap-2 sm:grid-cols-2">
                     {[
                       ["Enroll a student", "enrollment.set"],
@@ -741,17 +837,31 @@ export function AdminCohortWorkspace({
                       ["Record payment", "receipt.record"],
                       ["Teacher rates", "rate.set"],
                       ["Change cohort status", "course.status"],
-                    ].map(([label, type]) => (
-                      <button
-                        key={type}
-                        className={`${action} justify-between`}
-                        disabled={!courseId || busy}
-                        onClick={() => edit(type)}
-                      >
-                        {label}
-                        <ArrowRight size={14} />
-                      </button>
-                    ))}
+                    ].map(([label, type]) =>
+                      glass ? (
+                        <GlassButton
+                          key={type}
+                          type="button"
+                          variant="glass"
+                          className="min-h-11 justify-between"
+                          disabled={!courseId || busy}
+                          onClick={() => edit(type)}
+                        >
+                          {label}
+                          <ArrowRight size={14} />
+                        </GlassButton>
+                      ) : (
+                        <button
+                          key={type}
+                          className={`${action} justify-between`}
+                          disabled={!courseId || busy}
+                          onClick={() => edit(type)}
+                        >
+                          {label}
+                          <ArrowRight size={14} />
+                        </button>
+                      ),
+                    )}
                   </div>
                 </section>
               </div>
@@ -1164,26 +1274,28 @@ export function AdminCohortWorkspace({
                   with an agreed or configured price.
                 </p>
               )}
-              <div className="flex flex-wrap items-center gap-2" aria-label="Billing views">
-                {[
-                  ["balances", "Student balances"],
-                  ["tuition", "Tuition & discounts"],
-                  ["payments", "Payments"],
-                  ["rates", "Teacher rates"],
-                  ["earnings", "Teacher earnings"],
-                ].map(([id, label]) =>
-                  glass ? (
-                    <GlassButton
-                      type="button"
-                      key={id}
-                      size="sm"
-                      variant={billingTab === id ? "filled" : undefined}
-                      aria-pressed={billingTab === id}
-                      onClick={() => setBillingTab(id)}
-                    >
-                      {label}
-                    </GlassButton>
-                  ) : (
+              {glass ? (
+                <GlassSegmentedControl
+                  value={billingTab}
+                  onValueChange={setBillingTab}
+                  aria-label="Billing views"
+                  items={[
+                    { value: "balances", label: "Student balances" },
+                    { value: "tuition", label: "Tuition & discounts" },
+                    { value: "payments", label: "Payments" },
+                    { value: "rates", label: "Teacher rates" },
+                    { value: "earnings", label: "Teacher earnings" },
+                  ]}
+                />
+              ) : (
+                <div className="flex flex-wrap items-center gap-2" aria-label="Billing views">
+                  {[
+                    ["balances", "Student balances"],
+                    ["tuition", "Tuition & discounts"],
+                    ["payments", "Payments"],
+                    ["rates", "Teacher rates"],
+                    ["earnings", "Teacher earnings"],
+                  ].map(([id, label]) => (
                     <button
                       type="button"
                       key={id}
@@ -1193,9 +1305,9 @@ export function AdminCohortWorkspace({
                     >
                       {label}
                     </button>
-                  ),
-                )}
-              </div>
+                  ))}
+                </div>
+              )}
               {billingTab === "balances" && (
                 <DataTable
                   key={`balances/${courseId}`}

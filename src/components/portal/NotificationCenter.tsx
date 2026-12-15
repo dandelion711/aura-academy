@@ -6,6 +6,7 @@ import { usePortalI18n } from "@/i18n/PortalI18n";
 import { NotificationOperations } from "./MonthlyEvaluations";
 import { BackgroundRefreshNotice } from "./BackgroundRefreshNotice";
 import { PortalErrorMessage } from "./PortalErrorMessage";
+import { PageHeader } from "./StaffPortalPrimitives";
 import { useEffect, useId, useMemo, useState } from "react";
 import { Bell, CheckCheck, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -340,31 +341,39 @@ export function NotificationInbox({ glass: requestedGlass = false }: { glass?: b
     };
   }, [kind, unreadOnly, page, queryKey, refreshVersion, retry]);
   return (
-    <>
-      <NotificationOperations />
-      <section
-        className={`portal-card rounded-[26px] p-5 sm:p-7 ${glass ? "aura-inbox-card" : ""}`}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="font-serif text-3xl">{tr("Notifications")}</h1>
-          </div>
-          {glass ? (
+    <div className="space-y-4">
+      {glass && (
+        <PageHeader
+          eyebrow={tr("Activity")}
+          title={tr("Notifications")}
+          action={
             <GlassButton
               type="button"
               size="md"
+              className="min-h-11"
               icon={<CheckCheck className="h-4 w-4" aria-hidden="true" />}
               disabled={!unread}
               onClick={() => void markRead()}
             >
               {tr("Mark all read")}
             </GlassButton>
-          ) : (
+          }
+        />
+      )}
+      <NotificationOperations />
+      <section
+        className={`portal-card rounded-[22px] p-5 sm:p-7 ${glass ? "aura-inbox-card" : ""}`}
+      >
+        {!glass && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 className="font-serif text-3xl">{tr("Notifications")}</h1>
+            </div>
             <Button variant="outline" disabled={!unread} onClick={() => void markRead()}>
               <CheckCheck className="mr-2 h-4 w-4" /> {tr("Mark all read")}
             </Button>
-          )}
-        </div>
+          </div>
+        )}
         <div className="my-5 flex flex-wrap items-center gap-3">
           {allowedKinds.length > 1 &&
             (glass ? (
@@ -502,7 +511,7 @@ export function NotificationInbox({ glass: requestedGlass = false }: { glass?: b
                 <GlassButton
                   type="button"
                   size="md"
-                  className="mt-4"
+                  className="mt-4 min-h-11"
                   onClick={() => {
                     setKind("all");
                     setUnreadOnly(false);
@@ -580,6 +589,6 @@ export function NotificationInbox({ glass: requestedGlass = false }: { glass?: b
           </div>
         </div>
       </section>
-    </>
+    </div>
   );
 }

@@ -54,7 +54,9 @@ function StatusButtons({
   };
   return (
     <div
-      className={`grid grid-cols-4 gap-1 rounded-xl p-1 ${glass ? "border border-slate-200 bg-slate-100" : "bg-slate-100"}`}
+      className={`grid grid-cols-4 gap-1 rounded-2xl p-1 ${
+        glass ? "border border-[var(--lg-separator)] bg-[var(--lg-within)]" : "bg-slate-100"
+      }`}
     >
       {options.map((option) => (
         <button
@@ -63,7 +65,11 @@ function StatusButtons({
           aria-pressed={status === option}
           disabled={saving}
           onClick={() => onChange(option)}
-          className={`rounded-lg px-2 py-2 text-[10px] font-semibold capitalize transition-[transform,background-color,color] duration-150 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 disabled:cursor-wait disabled:opacity-60 ${status === option ? activeTone[option] : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`}
+          className={`min-h-11 rounded-xl px-2.5 py-2 text-xs font-semibold capitalize transition-[transform,background-color,color] duration-150 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 disabled:cursor-wait disabled:opacity-60 ${
+            status === option
+              ? activeTone[option]
+              : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+          }`}
         >
           {tr(option)}
         </button>
@@ -259,6 +265,7 @@ export function AttendanceManager({
                           type="button"
                           size="sm"
                           variant={isSelected ? "filled" : "glass"}
+                          className="min-h-11"
                           onClick={() => setSelectedLesson(group[0].lessonId)}
                         >
                           {label}
@@ -358,14 +365,13 @@ export function PerformanceWorkspace({
 
   return (
     <>
-      <PageHeader eyebrow={tr("Academic progress")} title={tr("Performance")} />
-      <Panel className="mb-5">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div>
-            <p className="text-sm font-semibold">{tr("Choose a cohort")}</p>
-          </div>
-          {glass ? (
-            <div className="w-full sm:w-72">
+      <PageHeader
+        eyebrow={tr("Academic progress")}
+        title={tr("Performance")}
+        action={
+          glass ? (
+            <label className="student-heading-class">
+              <span>{tr("Choose a cohort")}</span>
               <GlassClassSelect
                 label={tr("Choose a cohort")}
                 value={selectedClass.id}
@@ -375,8 +381,16 @@ export function PerformanceWorkspace({
                   label: `${classRecord.name} · ${classRecord.level}`,
                 }))}
               />
+            </label>
+          ) : undefined
+        }
+      />
+      {!glass && (
+        <Panel className="mb-5">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div>
+              <p className="text-sm font-semibold">{tr("Choose a cohort")}</p>
             </div>
-          ) : (
             <Select value={selectedClass.id} onValueChange={setSelectedClassId}>
               <SelectTrigger className={`${fieldClass} w-full sm:w-72`}>
                 <SelectValue />
@@ -389,9 +403,9 @@ export function PerformanceWorkspace({
                 ))}
               </SelectContent>
             </Select>
-          )}
-        </div>
-      </Panel>
+          </div>
+        </Panel>
+      )}
       <PerformanceEditor
         key={selectedClass.id}
         classRecord={selectedClass}

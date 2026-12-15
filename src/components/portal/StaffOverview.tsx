@@ -273,7 +273,12 @@ export function StaffOverview({
   return (
     <>
       {reportError && (
-        <div role="status" className="mb-4 flex flex-wrap items-center gap-2 text-sm text-red-700">
+        <div
+          role="status"
+          className={`mb-4 flex flex-wrap items-center gap-2 text-sm text-red-700 ${
+            glass ? "rounded-2xl border border-red-200/80 bg-white/90 px-4 py-3 shadow-sm" : ""
+          }`}
+        >
           <PortalErrorMessage error={reportError} fallback="Could not check evaluation progress." />
           {glass ? (
             <GlassButton
@@ -487,23 +492,33 @@ export function StaffOverview({
                       </span>
                     </AccordionTrigger>
                     <RetargetableAccordionContent open={openAttention === item.id}>
-                      <div className="space-y-2 rounded-2xl border border-white bg-white/55 p-2">
+                      <div
+                        className={`space-y-2 rounded-2xl border p-2 ${
+                          glass
+                            ? "border-[var(--lg-separator)] bg-[var(--lg-within)]"
+                            : "border-white bg-white/55"
+                        }`}
+                      >
                         {item.rows.slice(0, attentionVisible[item.id] ?? 3).map((row) => (
                           <button
                             type="button"
                             key={`${item.id}-${row.classRecord.id}`}
                             onClick={() => openClass(row.classRecord, item.tab)}
-                            className="flex w-full items-center gap-3 rounded-xl bg-white/75 px-3 py-2.5 text-left transition hover:bg-white"
+                            className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition ${
+                              glass
+                                ? "bg-[var(--lg-field-glass)] hover:bg-[var(--lg-field-glass-active)]"
+                                : "bg-white/75 hover:bg-white"
+                            }`}
                           >
                             <span className="min-w-0 flex-1">
                               <span className="block truncate text-xs font-medium text-slate-700">
                                 {row.classRecord.name}
                               </span>
-                              <span className="mt-0.5 block text-[10px] text-slate-400">
+                              <span className="mt-0.5 block text-[11px] text-slate-400">
                                 {row.meta}
                               </span>
                             </span>
-                            <span className="text-[10px] font-semibold text-sky-700">
+                            <span className="text-xs font-semibold text-sky-700">
                               {tr("Open →")}
                             </span>
                           </button>
@@ -517,7 +532,7 @@ export function StaffOverview({
                                 [item.id]: Math.min((current[item.id] ?? 3) + 3, item.rows.length),
                               }))
                             }
-                            className="w-full rounded-xl px-3 py-2 text-center text-[10px] font-semibold text-sky-700 transition hover:bg-white/60"
+                            className="inline-flex min-h-11 w-full items-center justify-center rounded-xl px-3 py-2 text-center text-xs font-semibold text-sky-700 transition hover:bg-white/60"
                           >
                             {tr("Show {count} more", {
                               count: item.rows.length - (attentionVisible[item.id] ?? 3),
@@ -591,7 +606,7 @@ export function StaffOverview({
                 type="button"
                 data-widget-open="announcements"
                 onClick={() => navigate("announcements")}
-                className="text-[11px] font-semibold text-sky-700"
+                className="inline-flex min-h-11 items-center rounded-xl px-2 text-xs font-semibold text-sky-700"
               >
                 {tr("View all →")}
               </button>

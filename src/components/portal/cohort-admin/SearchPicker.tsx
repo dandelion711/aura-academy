@@ -1,8 +1,10 @@
 import { useId, useMemo, useState } from "react";
 import { Check, ChevronDown, Search, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { GlassButton, GlassSearchField } from "@/components/ui/portal-glass";
 import { matchesSearch, pageWindow } from "@/lib/course-platform/admin-directory";
 import { action, control } from "./styles";
+import { useStudentGlass } from "../StudentPortalShared";
 
 /** Bounded, searchable choices. Selection persists when a query or page changes. */
 export function SearchPicker({
@@ -26,6 +28,7 @@ export function SearchPicker({
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const id = useId();
+  const glass = useStudentGlass();
   const selected = new Set(Array.isArray(value) ? value : value ? [value] : []);
   const names = useMemo(() => new Map(choices.map((c) => [c.id, c.name])), [choices]);
   const filtered = useMemo(
@@ -48,7 +51,11 @@ export function SearchPicker({
         <button
           type="button"
           aria-label={label}
-          className={`${action} mt-1 w-full justify-between text-left font-normal`}
+          className={
+            glass
+              ? "aura-glass aura-glass-field-trigger mt-1 w-full text-sm font-normal"
+              : `${action} mt-1 w-full justify-between text-left font-normal`
+          }
         >
           <span className="min-w-0 break-words">
             {multiple
@@ -64,34 +71,57 @@ export function SearchPicker({
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className="w-[var(--radix-popover-trigger-width)] min-w-64 max-w-[calc(100vw-2rem)] p-3"
+        className={
+          glass
+            ? "aura-glass aura-glass-popover w-[var(--radix-popover-trigger-width)] min-w-64 max-w-[calc(100vw-2rem)] p-3"
+            : "w-[var(--radix-popover-trigger-width)] min-w-64 max-w-[calc(100vw-2rem)] p-3"
+        }
         onOpenAutoFocus={(e) => {
           e.preventDefault();
           document.getElementById(id)?.focus();
         }}
       >
-        <label htmlFor={id} className="text-xs font-medium text-slate-600">
+        <label
+          htmlFor={id}
+          className={`text-xs font-medium ${glass ? "text-[var(--lg-muted)]" : "text-slate-600"}`}
+        >
           Search {label.toLowerCase()}
         </label>
-        <div className="relative mt-1">
-          <Search className="absolute left-3 top-3.5 text-slate-500" size={16} />
-          <input
+        {glass ? (
+          <GlassSearchField
             id={id}
-            type="search"
-            className={`${control} w-full pl-9`}
+            size="lg"
+            clearable
+            className="mt-1 w-full"
             value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
+            onValueChange={(nextQuery) => {
+              setQuery(nextQuery);
               setPage(1);
             }}
           />
-        </div>
-        <div className="my-2 flex items-center justify-between text-xs text-slate-600">
+        ) : (
+          <div className="relative mt-1">
+            <Search className="absolute left-3 top-3.5 text-slate-500" size={16} />
+            <input
+              id={id}
+              type="search"
+              className={`${control} w-full pl-9`}
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setPage(1);
+              }}
+            />
+          </div>
+        )}
+        <div
+          className={`my-2 flex items-center justify-between text-xs ${glass ? "text-[var(--lg-muted)]" : "text-slate-600"}`}
+        >
           <span role="status">{filtered.length.toLocaleString()} matches</span>
           {(optional || multiple) && selected.size > 0 && (
             <button
               type="button"
-              className="flex min-h-9 items-center gap-1 text-sky-800"
+              className={`flex min-h-11 items-center gap-1 rounded-lg px-2 ${glass ? "text-[var(--lg-fill)]" : "text-sky-800"}`}
               onClick={() => {
                 onChange(multiple ? [] : "");
                 if (!multiple) setOpen(false);
@@ -106,7 +136,7 @@ export function SearchPicker({
             multiple ? (
               <label
                 key={choice.id}
-                className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg p-2 hover:bg-slate-50"
+                className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-lg p-2 ${glass ? "hover:bg-[var(--lg-within)]" : "hover:bg-slate-50"}`}
               >
                 <input
                   type="checkbox"
@@ -126,7 +156,7 @@ export function SearchPicker({
               <button
                 key={choice.id}
                 type="button"
-                className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg p-2 text-left text-sm hover:bg-sky-50 focus-visible:ring-2 focus-visible:ring-sky-600"
+                className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg p-2 text-left text-sm focus-visible:ring-2 focus-visible:ring-sky-600 ${glass ? "hover:bg-[var(--lg-within)]" : "hover:bg-sky-50"}`}
                 aria-pressed={selected.has(choice.id)}
                 onClick={() => {
                   onChange(choice.id);
@@ -139,37 +169,79 @@ export function SearchPicker({
             ),
           )}
           {!filtered.length && (
-            <p className="py-5 text-center text-sm text-slate-600">
+            <p
+              className={`py-5 text-center text-sm ${glass ? "text-[var(--lg-muted)]" : "text-slate-600"}`}
+            >
               No matches. Try another name or ID.
             </p>
           )}
         </div>
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2 text-xs text-slate-600">
-          <button
-            type="button"
-            className={action}
-            disabled={window.page === 1}
-            onClick={() => setPage(window.page - 1)}
-          >
-            Previous
-          </button>
+        <div
+          className={`mt-2 flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-xs ${glass ? "border-[var(--lg-separator)] text-[var(--lg-muted)]" : "border-slate-200 text-slate-600"}`}
+        >
+          {glass ? (
+            <GlassButton
+              type="button"
+              size="sm"
+              className="min-h-11"
+              disabled={window.page === 1}
+              onClick={() => setPage(window.page - 1)}
+            >
+              Previous
+            </GlassButton>
+          ) : (
+            <button
+              type="button"
+              className={action}
+              disabled={window.page === 1}
+              onClick={() => setPage(window.page - 1)}
+            >
+              Previous
+            </button>
+          )}
           <span>
             {window.page} / {window.pages}
           </span>
-          <button
-            type="button"
-            className={action}
-            disabled={window.page === window.pages}
-            onClick={() => setPage(window.page + 1)}
-          >
-            Next
-          </button>
+          {glass ? (
+            <GlassButton
+              type="button"
+              size="sm"
+              className="min-h-11"
+              disabled={window.page === window.pages}
+              onClick={() => setPage(window.page + 1)}
+            >
+              Next
+            </GlassButton>
+          ) : (
+            <button
+              type="button"
+              className={action}
+              disabled={window.page === window.pages}
+              onClick={() => setPage(window.page + 1)}
+            >
+              Next
+            </button>
+          )}
         </div>
-        {multiple && (
-          <button type="button" className={`${action} mt-2 w-full`} onClick={() => setOpen(false)}>
-            Done · {selected.size} selected
-          </button>
-        )}
+        {multiple &&
+          (glass ? (
+            <GlassButton
+              type="button"
+              variant="filled"
+              className="mt-2 min-h-11 w-full justify-center"
+              onClick={() => setOpen(false)}
+            >
+              Done · {selected.size} selected
+            </GlassButton>
+          ) : (
+            <button
+              type="button"
+              className={`${action} mt-2 w-full`}
+              onClick={() => setOpen(false)}
+            >
+              Done · {selected.size} selected
+            </button>
+          ))}
       </PopoverContent>
     </Popover>
   );

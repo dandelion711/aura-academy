@@ -1,22 +1,10 @@
-import { Input, SegmentedControl, Switch, type InputProps } from "glisse";
-import { usePortalMaterialEnabled } from "@/hooks/use-portal-appearance";
-import "glisse/styles.css";
+import { GlassInput, GlassSegmentedControl, GlassSwitch } from "@/components/ui/portal-glass";
+import type { InputProps } from "glisse";
+
 export function AnalyticsInput(props: InputProps) {
-  const glass = usePortalMaterialEnabled();
-  const {
-    onValueChange,
-    icon: _icon,
-    trailing: _trailing,
-    clearable: _clearable,
-    size: _size,
-    ...native
-  } = props;
-  return glass ? (
-    <Input {...props} />
-  ) : (
-    <input {...native} onChange={(e) => onValueChange?.(e.target.value)} />
-  );
+  return <GlassInput {...props} />;
 }
+
 export function AnalyticsSegments({
   value,
   onChange,
@@ -28,24 +16,16 @@ export function AnalyticsSegments({
   items: { value: string; label: string }[];
   label: string;
 }) {
-  const glass = usePortalMaterialEnabled();
-  return glass ? (
-    <SegmentedControl aria-label={label} value={value} onValueChange={onChange} items={items} />
-  ) : (
-    <div className="analytics-plain-segments" role="group" aria-label={label}>
-      {items.map((item) => (
-        <button
-          key={item.value}
-          type="button"
-          aria-pressed={value === item.value}
-          onClick={() => onChange(item.value)}
-        >
-          {item.label}
-        </button>
-      ))}
-    </div>
+  return (
+    <GlassSegmentedControl
+      aria-label={label}
+      value={value}
+      onValueChange={onChange}
+      items={items}
+    />
   );
 }
+
 export function AnalyticsSwitch({
   checked,
   onChange,
@@ -55,15 +35,5 @@ export function AnalyticsSwitch({
   onChange: (checked: boolean) => void;
   label: string;
 }) {
-  const glass = usePortalMaterialEnabled();
-  return glass ? (
-    <Switch checked={checked} onCheckedChange={onChange} aria-label={label} />
-  ) : (
-    <input
-      type="checkbox"
-      checked={checked}
-      onChange={(e) => onChange(e.target.checked)}
-      aria-label={label}
-    />
-  );
+  return <GlassSwitch checked={checked} onCheckedChange={onChange} aria-label={label} />;
 }

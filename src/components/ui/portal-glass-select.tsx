@@ -9,6 +9,10 @@ const MaterialSelect = lazy(() =>
 );
 
 export interface GlassClassSelectProps {
+  id?: string;
+  name?: string;
+  required?: boolean;
+  "aria-describedby"?: string;
   value: string;
   onValueChange: (value: string) => void;
   options: SelectItem[];
@@ -20,6 +24,10 @@ export interface GlassClassSelectProps {
 }
 
 export function GlassClassSelect({
+  id,
+  name,
+  required,
+  "aria-describedby": ariaDescribedBy,
   value,
   onValueChange,
   options,
@@ -40,7 +48,11 @@ export function GlassClassSelect({
 
   const classic = (
     <select
+      id={id}
+      name={name}
+      required={required}
       aria-label={label}
+      aria-describedby={ariaDescribedBy}
       value={options.length ? value : ""}
       onChange={(event) => onValueChange(event.target.value)}
       disabled={isDisabled}
@@ -62,7 +74,11 @@ export function GlassClassSelect({
   return (
     <Suspense fallback={classic}>
       <MaterialSelect
+        id={id}
+        name={name}
+        required={required}
         aria-label={label}
+        aria-describedby={ariaDescribedBy}
         items={resolvedItems}
         value={options.length ? value : ""}
         onValueChange={onValueChange}

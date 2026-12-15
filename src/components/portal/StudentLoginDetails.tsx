@@ -9,6 +9,8 @@ import { copyText } from "@/lib/clipboard";
 import { portalLoginAction } from "./action-styles";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { GlassButton, GlassInput, GlassSpinner } from "@/components/ui/portal-glass";
+import { useStudentGlass } from "./StudentPortalShared";
 
 export type StudentLoginDetailsProps = {
   student: { id: string; name: string; email?: string; status?: string };
@@ -27,6 +29,7 @@ export function StudentLoginDetails({
   compact = false,
 }: StudentLoginDetailsProps) {
   const { tr, intlLocale } = usePortalI18n();
+  const glass = useStudentGlass();
   const { demoMode } = useAuth();
   const id = useId();
   const [localLink, setLocalLink] = useState<CreatedLoginLink | null>(null);
@@ -88,46 +91,75 @@ export function StudentLoginDetails({
       className={
         compact
           ? "mt-3 min-w-0 space-y-2"
-          : "min-w-0 space-y-3 rounded-xl border border-slate-200 bg-white p-4"
+          : glass
+            ? "min-w-0 space-y-3 rounded-[22px] border border-[var(--lg-separator)] bg-[var(--lg-within)] p-4"
+            : "min-w-0 space-y-3 rounded-xl border border-slate-200 bg-white p-4"
       }
     >
       {!compact && (
         <>
-          <h3 className="font-semibold text-slate-900">{student.name}</h3>
+          <h3
+            className={`font-semibold ${glass ? "text-[var(--lg-foreground)]" : "text-slate-900"}`}
+          >
+            {student.name}
+          </h3>
           {email && (
             <div>
               <label
                 htmlFor={`${id}-email`}
-                className="mb-1 block text-sm font-medium text-slate-800"
+                className={`mb-1 block text-sm font-medium ${glass ? "text-[var(--lg-foreground)]" : "text-slate-800"}`}
               >
                 {tr("Email")}
               </label>
-              <Input
-                id={`${id}-email`}
-                value={email}
-                readOnly
-                onFocus={(event) => event.target.select()}
-              />
+              {glass ? (
+                <GlassInput
+                  id={`${id}-email`}
+                  size="lg"
+                  value={email}
+                  readOnly
+                  onFocus={(event) => event.target.select()}
+                />
+              ) : (
+                <Input
+                  id={`${id}-email`}
+                  value={email}
+                  readOnly
+                  onFocus={(event) => event.target.select()}
+                />
+              )}
             </div>
           )}
           {credentials ? (
             <div>
               <label
                 htmlFor={`${id}-password`}
-                className="mb-1 block text-sm font-medium text-slate-800"
+                className={`mb-1 block text-sm font-medium ${glass ? "text-[var(--lg-foreground)]" : "text-slate-800"}`}
               >
                 {tr("Password")}
               </label>
-              <Input
-                id={`${id}-password`}
-                value={credentials.password}
-                readOnly
-                className="font-mono"
-                onFocus={(event) => event.target.select()}
-              />
+              {glass ? (
+                <GlassInput
+                  id={`${id}-password`}
+                  size="lg"
+                  value={credentials.password}
+                  readOnly
+                  className="font-mono"
+                  onFocus={(event) => event.target.select()}
+                />
+              ) : (
+                <Input
+                  id={`${id}-password`}
+                  value={credentials.password}
+                  readOnly
+                  className="font-mono"
+                  onFocus={(event) => event.target.select()}
+                />
+              )}
             </div>
           ) : (
-            <p className="text-sm leading-6 text-slate-600">
+            <p
+              className={`text-sm leading-6 ${glass ? "text-[var(--lg-muted)]" : "text-slate-600"}`}
+            >
               {tr(
                 "Existing passwords can’t be shown. Creating a one-time sign-in link replaces any previous unused link without signing the student out.",
               )}
@@ -137,17 +169,29 @@ export function StudentLoginDetails({
             <div>
               <label
                 htmlFor={`${id}-link`}
-                className="mb-1 block text-sm font-medium text-slate-800"
+                className={`mb-1 block text-sm font-medium ${glass ? "text-[var(--lg-foreground)]" : "text-slate-800"}`}
               >
                 {tr("Sign-in link")}
               </label>
-              <Input
-                id={`${id}-link`}
-                value={canonicalStudentSignInUrl(link.url)}
-                readOnly
-                onFocus={(event) => event.target.select()}
-              />
-              <p className="mt-2 text-xs leading-5 text-slate-600">
+              {glass ? (
+                <GlassInput
+                  id={`${id}-link`}
+                  size="lg"
+                  value={canonicalStudentSignInUrl(link.url)}
+                  readOnly
+                  onFocus={(event) => event.target.select()}
+                />
+              ) : (
+                <Input
+                  id={`${id}-link`}
+                  value={canonicalStudentSignInUrl(link.url)}
+                  readOnly
+                  onFocus={(event) => event.target.select()}
+                />
+              )}
+              <p
+                className={`mt-2 text-xs leading-5 ${glass ? "text-[var(--lg-muted)]" : "text-slate-600"}`}
+              >
                 {tr("Available until {value0}", {
                   value0: new Date(link.expires_at).toLocaleString(intlLocale),
                 })}
@@ -157,54 +201,106 @@ export function StudentLoginDetails({
         </>
       )}
       {demoMode && (
-        <p className="text-sm text-slate-600">
+        <p className={`text-sm ${glass ? "text-[var(--lg-muted)]" : "text-slate-600"}`}>
           {tr("Sign-in links are unavailable in preview mode.")}
         </p>
       )}
       {busy && (
         <p
           role="status"
-          className={compact ? "sr-only" : "flex items-center gap-2 text-sm text-slate-600"}
+          className={
+            compact
+              ? "sr-only"
+              : `flex items-center gap-2 text-sm ${glass ? "text-[var(--lg-muted)]" : "text-slate-600"}`
+          }
         >
-          <Loader2 size={16} className="motion-safe:animate-spin" aria-hidden="true" />
+          {glass ? (
+            <GlassSpinner size="sm" aria-hidden="true" />
+          ) : (
+            <Loader2 size={16} className="motion-safe:animate-spin" aria-hidden="true" />
+          )}
           {tr("Preparing sign-in link…")}
         </p>
       )}
       {error && (
-        <p role="alert" className="text-sm leading-6 text-red-800">
+        <p role="alert" className={glass ? "aura-overlay-error" : "text-sm leading-6 text-red-800"}>
           {tr(error)}
         </p>
       )}
-      {!validLink && !busy && !demoMode && (
+      {!validLink &&
+        !busy &&
+        !demoMode &&
+        (glass ? (
+          <GlassButton
+            type="button"
+            variant="glass"
+            size="md"
+            onClick={() => void create()}
+            className="min-h-11 w-full justify-center"
+          >
+            {tr("Create sign-in link")}
+          </GlassButton>
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void create()}
+            className="min-h-11 w-full rounded-xl"
+          >
+            {tr("Create sign-in link")}
+          </Button>
+        ))}
+      {glass ? (
+        <GlassButton
+          type="button"
+          variant={compact ? "glass" : "filled"}
+          size="md"
+          onClick={() => void copy()}
+          disabled={busy || !validLink}
+          className="min-h-11 w-full justify-center"
+          icon={
+            copied ? (
+              <Check className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Copy className="h-4 w-4" aria-hidden="true" />
+            )
+          }
+          aria-label={
+            compact ? tr("Copy login details for {value0}", { value0: student.name }) : undefined
+          }
+        >
+          {tr(
+            copied
+              ? credentials
+                ? "Login details copied"
+                : "Sign-in link copied"
+              : credentials
+                ? "Copy login details"
+                : "Copy sign-in link",
+          )}
+        </GlassButton>
+      ) : (
         <Button
           type="button"
-          variant="outline"
-          onClick={() => void create()}
-          className="min-h-11 w-full rounded-xl"
+          onClick={() => void copy()}
+          disabled={busy || !validLink}
+          className={compact ? portalLoginAction : "min-h-11 w-full rounded-xl"}
+          aria-label={
+            compact ? tr("Copy login details for {value0}", { value0: student.name }) : undefined
+          }
         >
-          {tr("Create sign-in link")}
+          {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+          {tr(
+            copied
+              ? credentials
+                ? "Login details copied"
+                : "Sign-in link copied"
+              : credentials
+                ? "Copy login details"
+                : "Copy sign-in link",
+          )}
         </Button>
       )}
-      <Button
-        type="button"
-        onClick={() => void copy()}
-        disabled={busy || !validLink}
-        className={compact ? portalLoginAction : "min-h-11 w-full rounded-xl"}
-        aria-label={
-          compact ? tr("Copy login details for {value0}", { value0: student.name }) : undefined
-        }
-      >
-        {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-        {tr(
-          copied
-            ? credentials
-              ? "Login details copied"
-              : "Sign-in link copied"
-            : credentials
-              ? "Copy login details"
-              : "Copy sign-in link",
-        )}
-      </Button>
       {copied && (
         <p role="status" className="sr-only">
           {tr(

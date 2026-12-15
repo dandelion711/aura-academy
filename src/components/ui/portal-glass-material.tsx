@@ -110,6 +110,8 @@ export const MaterialSurface = forwardRef<HTMLDivElement, GlassProps & { eager?:
 // scroll dismissal and keyboard trigger entry affordances.
 export function MaterialMenu(props: ComponentProps<typeof Menu>) {
   const root = useRef<HTMLDivElement>(null);
+  const openedScroll = useRef<{ x: number; y: number } | null>(null);
+  const measureRef = useRef<() => void>(() => {});
   useEffect(() => {
     const element = root.current;
     if (!element) return;
@@ -122,9 +124,23 @@ export function MaterialMenu(props: ComponentProps<typeof Menu>) {
         `${Math.max(44, innerHeight - rect.top - 12)}px`,
       );
     };
+    measureRef.current = measure;
     measure();
     const dismiss = (event: Event) => {
       if (event.target instanceof Element && event.target.closest(".lg-menu-card")) return;
+      // Ignore deferred document/window scroll events fired after pre-click scroll-into-view when scroll position did not change.
+      if (
+        event.type === "scroll" &&
+        event.isTrusted &&
+        (event.target === document ||
+          event.target === window ||
+          event.target === document.documentElement) &&
+        openedScroll.current &&
+        window.scrollX === openedScroll.current.x &&
+        window.scrollY === openedScroll.current.y
+      ) {
+        return;
+      }
       if (element.querySelector('.lg-menu-card[data-phase="open"]')) {
         element.querySelector<HTMLButtonElement>(":scope > .lg-menu > button")?.click();
       }
@@ -143,6 +159,15 @@ export function MaterialMenu(props: ComponentProps<typeof Menu>) {
       ref={root}
       className={props.className}
       style={props.style}
+      onClickCapture={(event) => {
+        const trigger = root.current?.querySelector<HTMLButtonElement>(
+          ":scope > .lg-menu > button",
+        );
+        if (trigger && event.target instanceof Node && trigger.contains(event.target)) {
+          openedScroll.current = { x: window.scrollX, y: window.scrollY };
+          measureRef.current();
+        }
+      }}
       onPointerDownCapture={(event) => {
         // Let a long menu scroll natively on touch; pointer clicks still select.
         if (event.pointerType === "touch" && (event.target as Element).closest(".lg-menu-card")) {

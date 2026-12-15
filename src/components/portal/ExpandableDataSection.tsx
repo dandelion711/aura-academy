@@ -52,7 +52,7 @@ export function ExpandableDataSection({
         setOpen(nextOpen);
         if (!nextOpen) setVisibleCount(initialCount);
       }}
-      className={`portal-card overflow-hidden rounded-[26px] ${className}`}
+      className={`portal-card overflow-hidden rounded-[22px] ${className}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-3 p-5 sm:p-6">
         <CollapsibleTrigger asChild>
@@ -91,7 +91,7 @@ export function ExpandableDataSection({
               <button
                 type="button"
                 aria-label={tr("Close")}
-                className="inline-flex min-h-0 items-center gap-2 rounded-full px-1.5 py-1 text-slate-500 hover:text-slate-800"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full px-2 py-1 text-slate-500 hover:text-slate-800"
               >
                 <span className="rounded-full bg-white/80 px-2.5 py-1 text-[10px] font-semibold tabular-nums text-slate-500">
                   {total}
@@ -187,7 +187,7 @@ export function PaginatedDataSection({
   useEffect(() => setVisibleCount(initialCount), [initialCount, total]);
 
   return (
-    <section className={`portal-card overflow-hidden rounded-[26px] ${className}`}>
+    <section className={`portal-card overflow-hidden rounded-[22px] ${className}`}>
       <div className="flex w-full items-center gap-4 p-5 sm:p-6">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
           <Icon className="h-4.5 w-4.5" aria-hidden="true" />

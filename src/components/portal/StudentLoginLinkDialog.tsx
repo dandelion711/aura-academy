@@ -283,6 +283,7 @@ function SignInLinkDialog({
                   {link && (
                     <GlassButton
                       type="button"
+                      destructive
                       size="lg"
                       onClick={() => void revoke()}
                       disabled={busy}

@@ -15,7 +15,13 @@ import {
   CircleAlert,
   Check,
 } from "lucide-react";
-import { GlassButton, GlassSurface } from "@/components/ui/portal-glass";
+import {
+  GlassButton,
+  GlassProgress,
+  GlassSearchField,
+  GlassSpinner,
+  GlassSurface,
+} from "@/components/ui/portal-glass";
 import { GlassClassSelect } from "@/components/ui/portal-glass-select";
 import { PortalActionMenu } from "@/components/ui/portal-action-menu";
 import { usePortalMaterialEnabled } from "@/hooks/use-portal-appearance";
@@ -457,7 +463,9 @@ export default function AdminAnalytics({
           />
           <PortalActionMenu
             aria-label="Export analytics"
-            icon={exporting ? <RefreshCw size={18} /> : <Download size={18} />}
+            icon={
+              exporting ? <GlassSpinner size="sm" aria-hidden="true" /> : <Download size={18} />
+            }
             items={[
               {
                 label: "Export summary",
@@ -643,7 +651,7 @@ export default function AdminAnalytics({
       {!data ? (
         !error && (
           <div className="analytics-loading" role="status">
-            <span />
+            <GlassSpinner size="sm" aria-hidden="true" />
             Loading report…
           </div>
         )
@@ -778,14 +786,14 @@ export default function AdminAnalytics({
                   <div className="analytics-settlement-item">
                     <span>Unpaid tuition</span>
                     <strong>{amount(s!.unfunded)}</strong>
-                    <button onClick={() => setTab("students")}>
+                    <button type="button" onClick={() => setTab("students")}>
                       Review student billing <ArrowRight size={14} />
                     </button>
                   </div>
                   <div className="analytics-settlement-item">
                     <span>Teacher earnings unpaid now</span>
                     <strong>{amount(s!.unpaid)}</strong>
-                    <button onClick={() => setTab("teachers")}>
+                    <button type="button" onClick={() => setTab("teachers")}>
                       Review teacher payments <ArrowRight size={14} />
                     </button>
                   </div>
@@ -799,7 +807,7 @@ export default function AdminAnalytics({
                 <Panel>
                   <div className="analytics-panel-heading">
                     <h2>Teaching summary</h2>
-                    <button onClick={() => setTab("insights")}>
+                    <button type="button" onClick={() => setTab("insights")}>
                       Explore insights <ArrowRight size={14} />
                     </button>
                   </div>
@@ -823,14 +831,14 @@ export default function AdminAnalytics({
                     <h2>Needs attention</h2>
                   </div>
                   <div className="analytics-attention">
-                    <button onClick={() => onNavigate("attendance")}>
+                    <button type="button" onClick={() => onNavigate("attendance")}>
                       <span>
                         {s!.awaiting ? <CircleAlert size={16} /> : <Check size={16} />} Lessons
                         awaiting confirmation
                       </span>
                       <b>{s!.awaiting}</b>
                     </button>
-                    <button onClick={() => setTab("teachers")}>
+                    <button type="button" onClick={() => setTab("teachers")}>
                       <span>
                         <Wallet size={16} /> Earnings awaiting approval
                       </span>
@@ -848,10 +856,11 @@ export default function AdminAnalytics({
                   <h2>Delivered lesson activity</h2>
                   <p>Per lesson and currency. Coverage reflects current payments.</p>
                 </div>
-                <AnalyticsInput
-                  type="search"
+                <GlassSearchField
+                  clearable
                   aria-label="Search lessons"
                   placeholder="Search date, cohort, subject"
+                  icon={<Search size={16} />}
                   value={search}
                   onValueChange={setSearch}
                 />
@@ -937,8 +946,8 @@ export default function AdminAnalytics({
                       : "Earnings by lesson date; payouts by recorded date. Unpaid totals are as of today."}
                   </p>
                 </div>
-                <AnalyticsInput
-                  type="search"
+                <GlassSearchField
+                  clearable
                   aria-label="Search report"
                   placeholder="Search name, cohort, currency"
                   icon={<Search size={16} />}
@@ -1036,7 +1045,7 @@ export default function AdminAnalytics({
                 {useConversion
                   ? `Rows retain their original currency for traceability; amounts are displayed in ${target}.`
                   : "Each currency is reported separately."}{" "}
-                <button onClick={() => onNavigate("cohorts")}>
+                <button type="button" onClick={() => onNavigate("cohorts")}>
                   Open cohort management <ArrowRight size={13} />
                 </button>
               </p>
@@ -1068,7 +1077,12 @@ export default function AdminAnalytics({
                         ? `${number((s!.marked / s!.opportunities) * 100, 1)}%`
                         : "—"}
                     </b>
-                    <progress max={s!.opportunities || 1} value={s!.marked} />
+                    <GlassProgress
+                      max={s!.opportunities || 1}
+                      value={s!.marked}
+                      aria-label="Attendance recorded"
+                      className="analytics-progress analytics-progress-green"
+                    />
                   </div>
                   <dl className="analytics-facts">
                     <div>
@@ -1113,7 +1127,12 @@ export default function AdminAnalytics({
                         <div key={row.id}>
                           <span>{row.name}</span>
                           <strong>{number(row.minutes / 60, 1)} h</strong>
-                          <progress max={data.workload[0].minutes || 1} value={row.minutes} />
+                          <GlassProgress
+                            max={data.workload[0].minutes || 1}
+                            value={row.minutes}
+                            aria-label={row.name}
+                            className="analytics-progress analytics-progress-blue"
+                          />
                         </div>
                       ))
                     ) : (

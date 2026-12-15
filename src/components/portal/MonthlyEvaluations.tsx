@@ -69,7 +69,14 @@ function EvaluationRow({
   };
   const missing = progress?.subjects.filter((subject) => !subject.submitted) ?? [];
   return (
-    <form onSubmit={save} className="space-y-4 rounded-2xl border border-slate-200 bg-white/60 p-4">
+    <form
+      onSubmit={save}
+      className={
+        glass
+          ? "space-y-4 rounded-2xl border border-[var(--lg-separator)] bg-[var(--lg-within)] p-4"
+          : "space-y-4 rounded-2xl border border-slate-200 bg-white/60 p-4"
+      }
+    >
       <div className="flex flex-wrap justify-between gap-2">
         <div>
           <p className="font-semibold">{student.name}</p>
@@ -155,14 +162,22 @@ function EvaluationRow({
       <div className="flex flex-wrap justify-end gap-2">
         {glass ? (
           <>
-            <GlassButton type="submit" value="draft" variant="glass" size="md" disabled={saving}>
+            <GlassButton
+              type="submit"
+              value="draft"
+              variant="glass"
+              size="md"
+              className="min-h-11"
+              disabled={saving}
+            >
               {tr("Save draft")}
             </GlassButton>
             <GlassButton
               type="submit"
               value="submit"
-              variant="filled"
+              variant="glass"
               size="md"
+              className="min-h-11"
               loading={saving}
               disabled={saving}
             >
@@ -273,7 +288,7 @@ export function PerformanceEditor({
   const loading = !demoMode && validMonth && loadedMonth !== month && !error;
   if (!learningFeatures(classRecord.learningFeatures).classwork)
     return (
-      <section className="portal-card rounded-[26px] p-5 sm:p-6">
+      <section className="portal-card rounded-[22px] p-5 sm:p-6">
         <h2 className="font-serif text-2xl">{tr("Monthly evaluations")}</h2>
         <p className="mt-3 text-sm text-slate-500">
           {tr("Classwork scores are disabled for this cohort.")}
@@ -281,7 +296,7 @@ export function PerformanceEditor({
       </section>
     );
   return (
-    <section className="portal-card rounded-[26px] p-5 sm:p-6">
+    <section className="portal-card rounded-[22px] p-5 sm:p-6">
       <h2 className="font-serif text-2xl">{tr("Monthly evaluations")}</h2>
       <p className="mt-2 text-sm leading-6 text-slate-500">
         {tr("A cohort report publishes once all required subjects are submitted.")}
@@ -356,6 +371,7 @@ export function PerformanceEditor({
               type="button"
               variant="glass"
               size="sm"
+              className="min-h-11"
               onClick={() => setReload((v) => v + 1)}
             >
               {tr("Try again")}
@@ -409,7 +425,7 @@ export function PerformanceEditor({
             type="button"
             variant="glass"
             size="md"
-            className="mt-4"
+            className="mt-4 min-h-11"
             onClick={() => setLimit((v) => v + 10)}
           >
             {tr("Load more students")}
@@ -499,7 +515,7 @@ export function NotificationOperations() {
     }
   };
   return (
-    <section className="portal-card mb-5 rounded-[26px] p-5 sm:p-6">
+    <section className="portal-card mb-5 rounded-[22px] p-5 sm:p-6">
       <h2 className="font-serif text-2xl">{tr("Report delivery status")}</h2>
       {demoMode ? (
         <p className="mt-3 text-sm text-slate-500">
@@ -518,6 +534,7 @@ export function NotificationOperations() {
                   type="button"
                   variant="glass"
                   size="sm"
+                  className="min-h-11"
                   onClick={() => setReload((v) => v + 1)}
                 >
                   {tr("Try again")}
@@ -532,7 +549,11 @@ export function NotificationOperations() {
           {health && (
             <div className="my-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               <p
-                className={`rounded-xl bg-white/70 p-3 text-sm ${stale ? "text-amber-800" : "text-slate-600"}`}
+                className={`rounded-xl p-3 text-sm ${
+                  glass
+                    ? "border border-[var(--lg-separator)] bg-[var(--lg-within)]"
+                    : "bg-white/70"
+                } ${stale ? (glass ? "text-amber-600 dark:text-amber-300" : "text-amber-800") : glass ? "text-[var(--lg-muted)]" : "text-slate-600"}`}
               >
                 {tr("Reminder scheduler:")} {stale ? tr("Needs attention") : tr("Running")}
                 <span className="mt-1 block text-xs">
@@ -542,18 +563,36 @@ export function NotificationOperations() {
                     : tr("Not yet run")}
                 </span>
               </p>
-              <p className="rounded-xl bg-white/70 p-3 text-sm">
+              <p
+                className={`rounded-xl p-3 text-sm ${
+                  glass
+                    ? "border border-[var(--lg-separator)] bg-[var(--lg-within)]"
+                    : "bg-white/70"
+                }`}
+              >
                 {tr("Failed reminder runs (24h): {value0}", {
                   value0: number(health.failed_runs),
                 })}
               </p>
-              <p className="rounded-xl bg-white/70 p-3 text-sm">
+              <p
+                className={`rounded-xl p-3 text-sm ${
+                  glass
+                    ? "border border-[var(--lg-separator)] bg-[var(--lg-within)]"
+                    : "bg-white/70"
+                }`}
+              >
                 {tr("Active students missing paid-through dates: {value0}", {
                   value0: number(health.missing_billing_dates),
                 })}
               </p>
               {typeof health.push_pending === "number" && (
-                <p className="rounded-xl bg-white/70 p-3 text-sm">
+                <p
+                  className={`rounded-xl p-3 text-sm ${
+                    glass
+                      ? "border border-[var(--lg-separator)] bg-[var(--lg-within)]"
+                      : "bg-white/70"
+                  }`}
+                >
                   {tr("Pending push notifications: {value0}", {
                     value0: number(health.push_pending),
                   })}
@@ -561,7 +600,11 @@ export function NotificationOperations() {
               )}
               {typeof health.push_failed_24h === "number" && (
                 <p
-                  className={`rounded-xl bg-white/70 p-3 text-sm ${health.push_failed_24h > 0 ? "text-amber-800" : ""}`}
+                  className={`rounded-xl p-3 text-sm ${
+                    glass
+                      ? "border border-[var(--lg-separator)] bg-[var(--lg-within)]"
+                      : "bg-white/70"
+                  } ${health.push_failed_24h > 0 ? (glass ? "text-amber-600 dark:text-amber-300" : "text-amber-800") : ""}`}
                 >
                   {tr("Failed push deliveries (24h): {value0}", {
                     value0: number(health.push_failed_24h),
@@ -628,7 +671,13 @@ export function NotificationOperations() {
                   </div>
                   {report.report_id &&
                     (glass ? (
-                      <GlassButton type="button" variant="glass" size="md" onClick={openEdit}>
+                      <GlassButton
+                        type="button"
+                        variant="glass"
+                        size="md"
+                        className="min-h-11"
+                        onClick={openEdit}
+                      >
                         {tr("Edit required subjects")}
                       </GlassButton>
                     ) : (

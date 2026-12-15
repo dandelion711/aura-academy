@@ -336,12 +336,11 @@ export function StaffPortal() {
         ? [
             baseNav[0],
             { id: "analytics", label: "Analytics", tabLabel: "Tab: Analytics", icon: BarChart3 },
-            baseNav[1],
-            { id: "students", label: tr("People"), icon: Users },
+            { id: "students", label: "People", tabLabel: "Tab: People", icon: Users },
             ...baseNav.slice(2),
             {
               id: "cohorts",
-              label: tr("Cohort management"),
+              label: "Cohort management",
               tabLabel: "Tab: Cohorts",
               icon: Settings2,
               widget: '[data-widget-open="classes"]',
@@ -350,11 +349,11 @@ export function StaffPortal() {
         : [
             baseNav[0],
             { ...baseNav[1], widget: '[data-widget-open="classes"]' },
-            { id: "students", label: tr("My students"), tabLabel: "Tab: Students", icon: Users },
+            { id: "students", label: "My students", tabLabel: "Tab: Students", icon: Users },
             ...baseNav.slice(2),
-            { id: "cohorts", label: tr("My cohorts"), tabLabel: "Tab: Cohorts", icon: Settings2 },
+            { id: "cohorts", label: "My cohorts", tabLabel: "Tab: Cohorts", icon: Settings2 },
           ],
-    [role, tr],
+    [role],
   );
   const visibleClasses = useMemo(() => {
     if (role === "admin" || (!demoMode && courseSnapshot)) return classes;
@@ -1237,7 +1236,7 @@ export function StaffPortal() {
       onTab={setClassTab}
       onBack={() => {
         if (active === "cohorts") setDemoCohortEditing(false);
-        else setActive("classes");
+        else setActive(role === "admin" ? "cohorts" : "classes");
       }}
       onUpdateDetails={(value) => editClass(selectedClass, value)}
       onUpdateDates={async (startsOn, endsOn) => {
@@ -1329,7 +1328,7 @@ export function StaffPortal() {
   );
   return (
     <PortalShell
-      active={active === "class" ? "classes" : active}
+      active={active === "class" ? (role === "admin" ? "cohorts" : "classes") : active}
       motionKey={active === "class" ? `${selectedClass?.id}:${classTab}` : undefined}
       onNavigate={(view, options) => {
         setDemoCohortSetup(false);
@@ -1346,7 +1345,7 @@ export function StaffPortal() {
       ) : (
         <WidgetBoundary
           {...workspaceStatus}
-          label={nav.find((item) => item.id === active)?.label ?? "Cohorts"}
+          label={tr(nav.find((item) => item.id === active)?.label ?? "Cohorts")}
         >
           {content}
         </WidgetBoundary>

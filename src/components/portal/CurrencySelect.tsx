@@ -16,6 +16,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useStudentGlass } from "./StudentPortalShared";
 
 export function CurrencySelect({
   value,
@@ -35,6 +36,7 @@ export function CurrencySelect({
   "aria-describedby"?: string;
 }) {
   const { tr, intlLocale } = usePortalI18n();
+  const glass = useStudentGlass();
   const [open, setOpen] = useState(false);
   const choices = useMemo(() => currencyChoices(intlLocale), [intlLocale]);
   const code = value.trim().toUpperCase();
@@ -50,7 +52,11 @@ export function CurrencySelect({
           disabled={disabled}
           aria-label={tr(label)}
           aria-describedby={describedBy}
-          className={`${className ?? ""} flex items-center justify-between gap-2 text-left disabled:cursor-not-allowed disabled:opacity-50`}
+          className={
+            glass
+              ? "aura-glass aura-glass-field-trigger w-full text-sm disabled:cursor-not-allowed disabled:opacity-50"
+              : `${className ?? ""} flex items-center justify-between gap-2 text-left disabled:cursor-not-allowed disabled:opacity-50`
+          }
         >
           <span className="flex min-w-0 items-center gap-2">
             {selected && <CurrencyIcon code={selected.code} symbol={selected.symbol} />}
@@ -61,7 +67,11 @@ export function CurrencySelect({
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className="w-[var(--radix-popover-trigger-width)] p-0"
+        className={
+          glass
+            ? "aura-glass aura-glass-popover w-[var(--radix-popover-trigger-width)] p-0"
+            : "w-[var(--radix-popover-trigger-width)] p-0"
+        }
         aria-label={tr(label)}
       >
         <Command

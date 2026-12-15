@@ -275,9 +275,7 @@ export function AnnouncementsWorkspace({
                 className="aura-glass-overlay-modal"
               >
                 <GlassModal.Header>
-                  <GlassModal.Title className="font-serif font-normal">
-                    {tr("Create announcement")}
-                  </GlassModal.Title>
+                  <GlassModal.Title>{tr("Create announcement")}</GlassModal.Title>
                   <GlassModal.Close
                     aria-label={tr("Close")}
                     data-side="far"

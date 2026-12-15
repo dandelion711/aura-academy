@@ -8,7 +8,7 @@ import { paymentCommand, paymentDefaults, type PaymentInput } from "@/lib/course
 import { setupPrice } from "@/lib/course-platform/cohort-setup";
 import type { Review } from "@/lib/course-platform/api";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { GlassButton, GlassModal } from "@/components/ui/portal-glass";
+import { GlassButton, GlassInput, GlassModal } from "@/components/ui/portal-glass";
 import { CurrencySelect } from "./CurrencySelect";
 import { SearchPicker } from "./cohort-admin/SearchPicker";
 import { PortalErrorMessage } from "./PortalErrorMessage";
@@ -148,7 +148,13 @@ export function RecordPaymentDialog({
           <>
             <p role="status">{tr("Payment recorded")}</p>
             {glass ? (
-              <GlassButton type="button" variant="filled" onClick={() => void finish()}>
+              <GlassButton
+                type="button"
+                variant="filled"
+                className="min-h-11"
+                disabled={busy}
+                onClick={() => void finish()}
+              >
                 {tr("Refresh")}
               </GlassButton>
             ) : (
@@ -164,9 +170,17 @@ export function RecordPaymentDialog({
               {name} · {setupPrice(command.data.amount, command.data.currency)} ·{" "}
               {formatDisplayDate(values.date, intlLocale)}
             </p>
-            <p className="text-sm text-slate-600">{command.data.reference}</p>
+            <p className={`text-sm ${glass ? "text-[var(--lg-muted)]" : "text-slate-600"}`}>
+              {command.data.reference}
+            </p>
             {review.issues.length > 0 && (
-              <label className="block rounded-xl bg-amber-50 p-3 text-sm">
+              <label
+                className={
+                  glass
+                    ? "block rounded-xl border border-amber-500/25 bg-amber-500/12 p-3 text-sm text-[var(--lg-foreground)]"
+                    : "block rounded-xl bg-amber-50 p-3 text-sm"
+                }
+              >
                 <ul className="mb-3 list-disc pl-5">
                   {review.issues.map((issue) => (
                     <li key={issue}>{tr(issue)}</li>
@@ -185,6 +199,7 @@ export function RecordPaymentDialog({
                 <GlassButton
                   type="button"
                   variant="filled"
+                  className="min-h-11"
                   loading={busy}
                   disabled={busy || (review.issues.length > 0 && !acknowledged)}
                   onClick={() => void save()}
@@ -202,7 +217,7 @@ export function RecordPaymentDialog({
               )}
               {!saveAttempted &&
                 (glass ? (
-                  <GlassButton type="button" onClick={() => setReview(null)}>
+                  <GlassButton type="button" className="min-h-11" onClick={() => setReview(null)}>
                     {tr("Back")}
                   </GlassButton>
                 ) : (
@@ -214,6 +229,7 @@ export function RecordPaymentDialog({
           </div>
         ) : (
           <form
+            id={`${fieldId}-form`}
             className="space-y-4"
             onSubmit={(event) => {
               event.preventDefault();
@@ -246,13 +262,24 @@ export function RecordPaymentDialog({
               />
               <label className="block text-sm font-medium">
                 {tr("Amount")}
-                <input
-                  className={input}
-                  inputMode="decimal"
-                  required
-                  value={values.amount}
-                  onChange={(event) => update("amount", event.target.value)}
-                />
+                {glass ? (
+                  <GlassInput
+                    size="lg"
+                    className="mt-2"
+                    inputMode="decimal"
+                    required
+                    value={values.amount}
+                    onValueChange={(value) => update("amount", value)}
+                  />
+                ) : (
+                  <input
+                    className={input}
+                    inputMode="decimal"
+                    required
+                    value={values.amount}
+                    onChange={(event) => update("amount", event.target.value)}
+                  />
+                )}
               </label>
               <div>
                 <label htmlFor={`${fieldId}-currency`} className="block text-sm font-medium">
@@ -268,29 +295,62 @@ export function RecordPaymentDialog({
               </div>
               <label className="block text-sm font-medium">
                 {tr("Payment date")}
-                <input
-                  className={input}
-                  type="date"
-                  max={today}
-                  required
-                  value={values.date}
-                  onChange={(event) => update("date", event.target.value)}
-                />
+                {glass ? (
+                  <GlassInput
+                    size="lg"
+                    className="mt-2"
+                    type="date"
+                    max={today}
+                    required
+                    value={values.date}
+                    onValueChange={(value) => update("date", value)}
+                  />
+                ) : (
+                  <input
+                    className={input}
+                    type="date"
+                    max={today}
+                    required
+                    value={values.date}
+                    onChange={(event) => update("date", event.target.value)}
+                  />
+                )}
               </label>
               <label className="block text-sm font-medium">
                 {tr("Payment reference or note")}
-                <input
-                  className={input}
-                  required
-                  value={values.reference}
-                  onChange={(event) => update("reference", event.target.value)}
-                />
+                {glass ? (
+                  <GlassInput
+                    size="lg"
+                    className="mt-2"
+                    required
+                    value={values.reference}
+                    onValueChange={(value) => update("reference", value)}
+                  />
+                ) : (
+                  <input
+                    className={input}
+                    required
+                    value={values.reference}
+                    onChange={(event) => update("reference", event.target.value)}
+                  />
+                )}
               </label>
             </fieldset>
             {glass ? (
-              <GlassButton type="submit" variant="filled" loading={busy} disabled={busy}>
-                {busy ? tr("Reviewing…") : tr("Review payment")}
-              </GlassButton>
+              <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--lg-separator)] pt-4">
+                <GlassButton type="button" className="min-h-11" disabled={busy} onClick={onClose}>
+                  {tr(confirmed ? "Close" : "Cancel")}
+                </GlassButton>
+                <GlassButton
+                  type="submit"
+                  variant="filled"
+                  className="min-h-11"
+                  loading={busy}
+                  disabled={busy}
+                >
+                  {busy ? tr("Reviewing…") : tr("Review payment")}
+                </GlassButton>
+              </div>
             ) : (
               <button className={portalPrimaryAction} disabled={busy}>
                 {busy ? tr("Reviewing…") : tr("Review payment")}
@@ -299,9 +359,13 @@ export function RecordPaymentDialog({
           </form>
         )}
         {glass ? (
-          <GlassButton type="button" onClick={onClose}>
-            {tr(confirmed ? "Close" : "Cancel")}
-          </GlassButton>
+          confirmed || (review && command) ? (
+            <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--lg-separator)] pt-4">
+              <GlassButton type="button" className="min-h-11" disabled={busy} onClick={onClose}>
+                {tr(confirmed ? "Close" : "Cancel")}
+              </GlassButton>
+            </div>
+          ) : null
         ) : (
           <button type="button" className={portalSecondaryAction} onClick={onClose}>
             {tr(confirmed ? "Close" : "Cancel")}

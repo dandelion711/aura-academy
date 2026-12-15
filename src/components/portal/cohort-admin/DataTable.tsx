@@ -12,6 +12,7 @@ import { action, control } from "./styles";
 import { SearchPicker } from "./SearchPicker";
 import { matchesSearch, pageWindow } from "@/lib/course-platform/admin-directory";
 import { GlassButton, GlassSearchField } from "@/components/ui/portal-glass";
+import { GlassClassSelect } from "@/components/ui/portal-glass-select";
 import { useStudentGlass } from "../StudentPortalShared";
 
 export type Column<T> = {
@@ -179,6 +180,20 @@ export function DataTable<T>({
                   setPage(1);
                 }}
               />
+            ) : glass ? (
+              <GlassClassSelect
+                label={filter.label}
+                className="mt-1 w-full"
+                value={selected[filter.id] ?? ""}
+                onValueChange={(value) => {
+                  setSelected({ ...selected, [filter.id]: value });
+                  setPage(1);
+                }}
+                options={[
+                  { value: "", label: filter.allLabel ?? `All ${filter.label.toLowerCase()}` },
+                  ...filter.options,
+                ]}
+              />
             ) : (
               <select
                 aria-label={filter.label}
@@ -226,26 +241,42 @@ export function DataTable<T>({
             </button>
           ))}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-y border-slate-200 bg-slate-50 px-4 py-2 text-xs text-slate-600 sm:px-5">
+      <div
+        className={`flex flex-wrap items-center justify-between gap-2 border-y px-4 py-2 text-xs sm:px-5 ${glass ? "border-[var(--lg-separator)] bg-[var(--lg-within)] text-[var(--lg-muted)]" : "border-slate-200 bg-slate-50 text-slate-600"}`}
+      >
         <p role="status" aria-live="polite">
           {filtered.length.toLocaleString()} of {rows.length.toLocaleString()} results
           {deferredQuery !== query ? " · Searching…" : ""}
         </p>
         <label className="flex items-center gap-2">
           Rows per page{" "}
-          <select
-            aria-label={`${title} rows per page`}
-            className="min-h-8 rounded border border-slate-300 bg-white/80 px-2"
-            value={size}
-            onChange={(e) => {
-              setSize(Number(e.target.value));
-              setPage(1);
-            }}
-          >
-            {[25, 50, 100].map((n) => (
-              <option key={n}>{n}</option>
-            ))}
-          </select>
+          {glass ? (
+            <GlassClassSelect
+              label={`${title} rows per page`}
+              size="sm"
+              className="w-20"
+              value={String(size)}
+              onValueChange={(value) => {
+                setSize(Number(value));
+                setPage(1);
+              }}
+              options={[25, 50, 100].map((n) => ({ value: String(n), label: String(n) }))}
+            />
+          ) : (
+            <select
+              aria-label={`${title} rows per page`}
+              className="min-h-8 rounded border border-slate-300 bg-white/80 px-2"
+              value={size}
+              onChange={(e) => {
+                setSize(Number(e.target.value));
+                setPage(1);
+              }}
+            >
+              {[25, 50, 100].map((n) => (
+                <option key={n}>{n}</option>
+              ))}
+            </select>
+          )}
         </label>
       </div>
       {!mobileCards && (
@@ -264,7 +295,14 @@ export function DataTable<T>({
           className={`w-full min-w-[800px] border-separate border-spacing-0 text-left text-sm ${mobileCards ? "portal-roster-table" : ""}`}
         >
           <caption className="sr-only">{title}</caption>
-          <thead role="rowgroup" className="sticky top-0 z-10 bg-slate-50 text-xs text-slate-600">
+          <thead
+            role="rowgroup"
+            className={
+              glass
+                ? "sticky top-0 z-10 bg-[var(--lg-surface)] text-xs text-[var(--lg-muted)] backdrop-blur-md"
+                : "sticky top-0 z-10 bg-slate-50 text-xs text-slate-600"
+            }
+          >
             <tr role="row">
               {columns.map((column) => (
                 <th
@@ -385,20 +423,36 @@ export function DataTable<T>({
               <ChevronLeft size={16} />
             </button>
           )}
-          <label className="flex items-center gap-2 text-xs text-slate-600">
+          <label
+            className={`flex items-center gap-2 text-xs ${glass ? "text-[var(--lg-muted)]" : "text-slate-600"}`}
+          >
             Page{" "}
-            <select
-              aria-label={`${title} page`}
-              className={`${control} min-w-16 px-2`}
-              value={window.page}
-              onChange={(e) => setPage(Number(e.target.value))}
-            >
-              {Array.from({ length: window.pages }, (_, i) => (
-                <option key={i} value={i + 1}>
-                  {i + 1}
-                </option>
-              ))}
-            </select>
+            {glass ? (
+              <GlassClassSelect
+                label={`${title} page`}
+                size="sm"
+                className="w-20"
+                value={String(window.page)}
+                onValueChange={(value) => setPage(Number(value))}
+                options={Array.from({ length: window.pages }, (_, i) => ({
+                  value: String(i + 1),
+                  label: String(i + 1),
+                }))}
+              />
+            ) : (
+              <select
+                aria-label={`${title} page`}
+                className={`${control} min-w-16 px-2`}
+                value={window.page}
+                onChange={(e) => setPage(Number(e.target.value))}
+              >
+                {Array.from({ length: window.pages }, (_, i) => (
+                  <option key={i} value={i + 1}>
+                    {i + 1}
+                  </option>
+                ))}
+              </select>
+            )}
             <span>of {window.pages}</span>
           </label>
           {glass ? (

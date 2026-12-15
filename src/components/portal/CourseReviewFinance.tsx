@@ -3,6 +3,7 @@ import type { Review, CoursePortalSnapshot } from "@/lib/course-platform/api";
 import { accountReviewFields, reviewAccountChanges } from "@/lib/course-platform/review-impact";
 import { currencyDigits, formatCurrencyAmount } from "@/lib/course-platform/currencies";
 import { formatDisplayDate } from "@/lib/date-time";
+import { useStudentGlass } from "./StudentPortalShared";
 
 /** Render only the financial information supplied by the authorized review. */
 export function CourseReviewFinance({
@@ -13,6 +14,7 @@ export function CourseReviewFinance({
   snapshot?: CoursePortalSnapshot | null;
 }) {
   const { tr, intlLocale } = usePortalI18n();
+  const glass = useStudentGlass();
   const changes = reviewAccountChanges(review.before, review.after);
   const money = (amount: number, currency: string) =>
     formatCurrencyAmount(amount / 10 ** currencyDigits(currency), currency, intlLocale);
@@ -32,13 +34,28 @@ export function CourseReviewFinance({
     },
   );
   return (
-    <div className="space-y-4 rounded-xl border border-slate-200 p-3 text-sm">
+    <div
+      className={
+        glass
+          ? "space-y-4 rounded-xl border border-[var(--lg-separator)] bg-[var(--lg-within)] p-3 text-sm"
+          : "space-y-4 rounded-xl border border-slate-200 p-3 text-sm"
+      }
+    >
       <section aria-label={tr("Student charges and balances")}>
         <h3 className="font-semibold">{tr("Student charges and balances")}</h3>
-        <p className="mt-1 text-xs text-slate-500">{tr("Before → after")}</p>
+        <p className={`mt-1 text-xs ${glass ? "text-[var(--lg-muted)]" : "text-slate-500"}`}>
+          {tr("Before → after")}
+        </p>
         {changes.length ? (
           changes.map(({ id, account, before, after, fields }) => (
-            <div key={id} className="mt-3 rounded-lg bg-slate-50 p-3">
+            <div
+              key={id}
+              className={
+                glass
+                  ? "mt-3 rounded-lg border border-[var(--lg-separator)] bg-[var(--lg-surface)] p-3"
+                  : "mt-3 rounded-lg bg-slate-50 p-3"
+              }
+            >
               <p className="font-medium">
                 {name(account.studentId, "Student")} ·{" "}
                 {snapshot?.state.courses.find((course) => course.id === account.courseId)?.name ??
@@ -58,7 +75,7 @@ export function CourseReviewFinance({
                     return (
                       <div key={field.key} className="flex flex-wrap justify-between gap-2">
                         <dt>{tr(field.label)}</dt>
-                        <dd>
+                        <dd className="tabular-nums">
                           {display(field.value(before))} → {display(field.value(after))}
                         </dd>
                       </div>
@@ -68,7 +85,9 @@ export function CourseReviewFinance({
             </div>
           ))
         ) : (
-          <p className="mt-2 text-slate-600">{tr("No changes to student charges or balances.")}</p>
+          <p className={`mt-2 ${glass ? "text-[var(--lg-muted)]" : "text-slate-600"}`}>
+            {tr("No changes to student charges or balances.")}
+          </p>
         )}
       </section>
       <section aria-label={tr("Teacher earnings")}>
@@ -77,14 +96,16 @@ export function CourseReviewFinance({
           earnings.map(({ id, before, after, earning }) => (
             <p key={id} className="mt-2 flex flex-wrap justify-between gap-2">
               <span>{name(earning.teacherId, "Teacher")}</span>
-              <span>
+              <span className="tabular-nums">
                 {before ? money(before.amount + before.adjustment, before.currency) : tr("None")} →{" "}
                 {after ? money(after.amount + after.adjustment, after.currency) : tr("None")}
               </span>
             </p>
           ))
         ) : (
-          <p className="mt-2 text-slate-600">{tr("No changes to teacher earnings.")}</p>
+          <p className={`mt-2 ${glass ? "text-[var(--lg-muted)]" : "text-slate-600"}`}>
+            {tr("No changes to teacher earnings.")}
+          </p>
         )}
       </section>
     </div>

@@ -56,7 +56,7 @@ export function CourseLessonCancellation({
   const changed = `${fields.date}T${fields.time}` !== wall.slice(0, 16);
   return (
     <form
-      className="portal-card space-y-5 rounded-[26px] p-5 sm:p-6"
+      className={onClose && glass ? "space-y-5" : "portal-card space-y-5 rounded-[22px] p-5 sm:p-6"}
       onSubmit={async (event) => {
         event.preventDefault();
         setBusy(true);
@@ -105,12 +105,20 @@ export function CourseLessonCancellation({
         </div>
       </div>
       {lessonId ? (
-        <div className="rounded-2xl border border-slate-200 bg-white/80 p-4">
-          <p className="text-sm font-semibold text-slate-900">
+        <div
+          className={
+            glass
+              ? "rounded-2xl border border-[var(--lg-separator)] bg-[var(--lg-within)] p-4"
+              : "rounded-2xl border border-slate-200 bg-white/80 p-4"
+          }
+        >
+          <p
+            className={`text-sm font-semibold ${glass ? "text-[var(--lg-foreground)]" : "text-slate-900"}`}
+          >
             {course.subjects.find((subject) => subject.id === lesson.subjectId)?.name ??
               tr("Lesson")}
           </p>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className={`mt-1 text-sm ${glass ? "text-[var(--lg-muted)]" : "text-slate-600"}`}>
             {new Date(lesson.startsAt).toLocaleString(intlLocale, {
               dateStyle: "medium",
               timeStyle: "short",
@@ -186,11 +194,18 @@ export function CourseLessonCancellation({
         disabled={busy}
       />
       {error && (
-        <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
+        <div
+          role="alert"
+          className={
+            glass ? "aura-evaluation-error" : "rounded-xl bg-red-50 p-3 text-sm text-red-700"
+          }
+        >
           <PortalErrorMessage error={error} fallback="Could not save lesson changes" />
         </div>
       )}
-      <div className="flex flex-col-reverse gap-2 border-t border-slate-200 pt-4 sm:flex-row sm:justify-end">
+      <div
+        className={`flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end ${glass ? "border-[var(--lg-separator)]" : "border-slate-200"}`}
+      >
         {onClose &&
           (glass ? (
             <GlassButton

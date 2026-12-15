@@ -27,9 +27,22 @@ export const glisseStudentEnglish = {
   "Tab: Homework": "Homework",
   "Tab: Overview": "Overview",
   "Tab: Payments": "Payments",
+  "Tab: People": "People",
   "Tab: Performance": "Grades",
   "Tab: Students": "Students",
   "Up next actions": "Up next actions",
+  "More cohort actions": "More cohort actions",
+  "Remove subject?": "Remove subject?",
+  "Past lessons and evaluations stay in history. You can add this subject again later.":
+    "Past lessons and evaluations stay in history. You can add this subject again later.",
+  "Remove subject": "Remove subject",
+  "End teaching assignment?": "End teaching assignment?",
+  "Past lessons and evaluations stay in history.": "Past lessons and evaluations stay in history.",
+  "End assignment": "End assignment",
+  "Could not remove subject": "Could not remove subject",
+  "Could not end assignment": "Could not end assignment",
+  Activity: "Activity",
+  Directory: "Directory",
 };
 
 export const glisseStudentRussian = {
@@ -61,9 +74,22 @@ export const glisseStudentRussian = {
   "Tab: Homework": "ДЗ",
   "Tab: Overview": "Обзор",
   "Tab: Payments": "Оплата",
+  "Tab: People": "Люди",
   "Tab: Performance": "Оценки",
   "Tab: Students": "Ученики",
   "Up next actions": "Действия с ближайшим занятием",
+  "More cohort actions": "Другие действия с группой",
+  "Remove subject?": "Удалить предмет?",
+  "Past lessons and evaluations stay in history. You can add this subject again later.":
+    "Прошедшие уроки и оценки сохранятся в истории. Вы сможете добавить этот предмет снова позже.",
+  "Remove subject": "Удалить предмет",
+  "End teaching assignment?": "Завершить назначение преподавателя?",
+  "Past lessons and evaluations stay in history.": "Прошедшие уроки и оценки сохранятся в истории.",
+  "End assignment": "Завершить",
+  "Could not remove subject": "Не удалось удалить предмет",
+  "Could not end assignment": "Не удалось завершить назначение",
+  Activity: "События",
+  Directory: "Справочник",
 };
 
 export const glisseStudentChinese = {
@@ -95,7 +121,20 @@ export const glisseStudentChinese = {
   "Tab: Homework": "作业",
   "Tab: Overview": "概览",
   "Tab: Payments": "收支",
+  "Tab: People": "人员",
   "Tab: Performance": "成绩",
   "Tab: Students": "学生",
   "Up next actions": "下一节课操作",
+  "More cohort actions": "更多班级操作",
+  "Remove subject?": "移除科目？",
+  "Past lessons and evaluations stay in history. You can add this subject again later.":
+    "已完成的课程和评价记录将保留在历史记录中，之后可重新添加此科目。",
+  "Remove subject": "移除科目",
+  "End teaching assignment?": "结束教学安排？",
+  "Past lessons and evaluations stay in history.": "已完成的课程和评价记录将保留在历史记录中。",
+  "End assignment": "结束安排",
+  "Could not remove subject": "无法移除科目",
+  "Could not end assignment": "无法结束安排",
+  Activity: "动态",
+  Directory: "名录",
 };

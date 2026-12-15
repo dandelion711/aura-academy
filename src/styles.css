@@ -2192,7 +2192,8 @@ body:has(.pwa-login-page) {
     filter: blur(var(--portal-workflow-blur, 24px)) saturate(1.2) brightness(0.42) !important;
   }
 
-  .portal-themed-workspace :is(.portal-app-frame, .portal-app-window)[data-portal-surface="widget"] {
+  .portal-themed-workspace
+    :is(.portal-app-frame, .portal-app-window)[data-portal-surface="widget"] {
     --portal-app-canvas: #0d1827;
     background: #0d1827;
   }
@@ -2312,14 +2313,16 @@ body:has(.pwa-login-page) {
     color: #647b94;
   }
 
-  .portal-themed-workspace :is(.text-sky-600, .text-sky-700, .text-sky-800, .text-sky-900, .text-sky-950),
+  .portal-themed-workspace
+    :is(.text-sky-600, .text-sky-700, .text-sky-800, .text-sky-900, .text-sky-950),
   body:has(.portal-themed-workspace)
     :is(.ui-modal, .ui-popup-surface, .lg-dialog)
     :is(.text-sky-600, .text-sky-700, .text-sky-800, .text-sky-900, .text-sky-950) {
     color: #7cc4fa;
   }
 
-  .portal-themed-workspace :is(.text-emerald-600, .text-emerald-700, .text-emerald-800, .text-emerald-900),
+  .portal-themed-workspace
+    :is(.text-emerald-600, .text-emerald-700, .text-emerald-800, .text-emerald-900),
   body:has(.portal-themed-workspace)
     :is(.ui-modal, .ui-popup-surface, .lg-dialog)
     :is(.text-emerald-600, .text-emerald-700, .text-emerald-800, .text-emerald-900) {
@@ -2335,21 +2338,36 @@ body:has(.pwa-login-page) {
   }
 
   .portal-themed-workspace
-    :is(.text-red-600, .text-red-700, .text-red-900, .text-rose-600, .text-rose-700, .text-rose-800),
+    :is(
+      .text-red-600,
+      .text-red-700,
+      .text-red-800,
+      .text-red-900,
+      .text-rose-600,
+      .text-rose-700,
+      .text-rose-800
+    ),
   body:has(.portal-themed-workspace)
     :is(.ui-modal, .ui-popup-surface, .lg-dialog)
-    :is(.text-red-600, .text-red-700, .text-rose-600, .text-rose-700, .text-rose-800) {
+    :is(
+      .text-red-600,
+      .text-red-700,
+      .text-red-800,
+      .text-rose-600,
+      .text-rose-700,
+      .text-rose-800
+    ) {
     color: #fca5a5;
   }
 
-  .portal-themed-workspace :is(.text-violet-700, .text-indigo-700),
+  .portal-themed-workspace :is(.text-violet-600, .text-violet-700, .text-indigo-700),
   body:has(.portal-themed-workspace)
     :is(.ui-modal, .ui-popup-surface, .lg-dialog)
-    :is(.text-violet-700, .text-indigo-700) {
+    :is(.text-violet-600, .text-violet-700, .text-indigo-700) {
     color: #d8b4fe;
   }
 
-  .portal-themed-workspace :is(.text-orange-700, .text-orange-800) {
+  .portal-themed-workspace :is(.text-orange-600, .text-orange-700, .text-orange-800) {
     color: #fdba74;
   }
 
@@ -2360,6 +2378,7 @@ body:has(.pwa-login-page) {
       .bg-white\/50,
       .bg-white\/55,
       .bg-white\/60,
+      .bg-white\/65,
       .bg-white\/70,
       .bg-white\/75,
       .bg-white\/80,
@@ -2369,23 +2388,39 @@ body:has(.pwa-login-page) {
       .bg-slate-50\/70,
       .bg-slate-50\/80,
       .bg-slate-100,
-      .bg-slate-100\/80
+      .bg-slate-100\/80,
+      .even\:bg-slate-50\/60:nth-child(even)
     ),
   body:has(.portal-themed-workspace)
     :is(.ui-modal, .ui-popup-surface, .lg-dialog)
-    :is(.bg-white, .bg-white\/60, .bg-white\/75, .bg-slate-50, .bg-slate-50\/70, .bg-slate-100) {
+    :is(
+      .bg-white,
+      .bg-white\/60,
+      .bg-white\/65,
+      .bg-white\/75,
+      .bg-white\/80,
+      .bg-slate-50,
+      .bg-slate-50\/70,
+      .bg-slate-50\/80,
+      .bg-slate-100,
+      .even\:bg-slate-50\/60:nth-child(even)
+    ) {
     background-color: #1b2e46;
   }
 
   .portal-themed-workspace .bg-\[\#173c5a\],
-  body:has(.portal-themed-workspace) :is(.ui-modal, .ui-popup-surface, .lg-dialog) .bg-\[\#173c5a\] {
+  body:has(.portal-themed-workspace)
+    :is(.ui-modal, .ui-popup-surface, .lg-dialog)
+    .bg-\[\#173c5a\] {
     background-color: #1f5480;
     color: #ffffff;
   }
 
   @media (hover: hover) and (pointer: fine) {
     .portal-themed-workspace .bg-\[\#173c5a\]:hover,
-    body:has(.portal-themed-workspace) :is(.ui-modal, .ui-popup-surface, .lg-dialog) .bg-\[\#173c5a\]:hover {
+    body:has(.portal-themed-workspace)
+      :is(.ui-modal, .ui-popup-surface, .lg-dialog)
+      .bg-\[\#173c5a\]:hover {
       background-color: #276599;
     }
   }
@@ -2433,7 +2468,8 @@ body:has(.pwa-login-page) {
     background-color: rgb(56 189 248 / 18%);
   }
 
-  .portal-themed-workspace :is(.bg-violet-50, .bg-violet-100\/60, .bg-violet-100, .bg-indigo-50, .bg-indigo-100) {
+  .portal-themed-workspace
+    :is(.bg-violet-50, .bg-violet-100\/60, .bg-violet-100, .bg-indigo-50, .bg-indigo-100) {
     background-color: rgb(139 92 246 / 18%);
   }
 
@@ -2449,6 +2485,7 @@ body:has(.pwa-login-page) {
     :is(
       .border-slate-100,
       .border-slate-200,
+      .border-slate-200\/60,
       .border-slate-200\/80,
       .border-slate-300,
       .border-white,
@@ -2461,6 +2498,7 @@ body:has(.pwa-login-page) {
     :is(
       .border-slate-100,
       .border-slate-200,
+      .border-slate-200\/60,
       .border-slate-300,
       .border-rose-100,
       .divide-slate-100 > :not(:first-child)
@@ -2480,8 +2518,26 @@ body:has(.pwa-login-page) {
     border-color: rgb(16 185 129 / 35%);
   }
 
-  .portal-themed-workspace :is(.border-red-200, .border-red-200\/80, .border-rose-200) {
+  .portal-themed-workspace
+    :is(.border-red-100, .border-red-200, .border-red-200\/80, .border-rose-200),
+  body:has(.portal-themed-workspace)
+    :is(.ui-modal, .ui-popup-surface, .lg-dialog)
+    :is(.border-red-100, .border-red-200, .border-rose-200) {
     border-color: rgb(239 68 68 / 35%);
+  }
+
+  .portal-themed-workspace .border-\[\#173c5a\],
+  body:has(.portal-themed-workspace)
+    :is(.ui-modal, .ui-popup-surface, .lg-dialog)
+    .border-\[\#173c5a\] {
+    border-color: #7cc4fa;
+  }
+
+  .portal-themed-workspace :not(.portal-next-lesson) .text-\[\#173c5a\],
+  body:has(.portal-themed-workspace)
+    :is(.ui-modal, .ui-popup-surface, .lg-dialog)
+    .text-\[\#173c5a\] {
+    color: #7cc4fa;
   }
 
   .portal-themed-workspace .border-orange-200\/80 {
@@ -2520,14 +2576,15 @@ body:has(.pwa-login-page) {
   }
 
   .staff-glass-workspace
-    :is(
-      input:not(.lg-input input),
-      textarea:not(.aura-overlay-textarea)
-    )::placeholder {
+    :is(input:not(.lg-input input), textarea:not(.aura-overlay-textarea))::placeholder {
     color: #8ba5c0;
   }
 
-  .staff-glass-workspace select:not(.lg-select select) option {
+  .staff-glass-workspace select:not(.lg-select select) option,
+  body:has(.portal-themed-workspace)
+    :is(.ui-modal, .ui-popup-surface, .lg-dialog)
+    select:not(.lg-select select)
+    option {
     background-color: #132234;
     color: #eef4fb;
   }
@@ -2558,6 +2615,7 @@ body:has(.pwa-login-page) {
     color: #9fb4ca;
   }
 
+  .portal-themed-workspace .ring-\[\#173c5a\],
   .portal-themed-workspace .portal-calendar-day .ring-\[\#173c5a\] {
     --tw-ring-color: #7cc4fa;
   }
@@ -2575,10 +2633,21 @@ body:has(.pwa-login-page) {
   .portal-themed-workspace .hover\:bg-slate-50:hover,
   .portal-themed-workspace .hover\:bg-slate-100:hover,
   .portal-themed-workspace .hover\:bg-white:hover,
+  .portal-themed-workspace .hover\:bg-white\/60:hover,
   body:has(.portal-themed-workspace)
     :is(.ui-modal, .ui-popup-surface, .lg-dialog)
-    :is(.hover\:bg-slate-50:hover, .hover\:bg-slate-100:hover, .hover\:bg-sky-50:hover, .hover\:bg-white:hover) {
+    :is(
+      .hover\:bg-slate-50:hover,
+      .hover\:bg-slate-100:hover,
+      .hover\:bg-sky-50:hover,
+      .hover\:bg-white:hover,
+      .hover\:bg-white\/60:hover
+    ) {
     background-color: rgb(255 255 255 / 10%);
+  }
+
+  .portal-themed-workspace .active\:bg-sky-100:active {
+    background-color: rgb(56 189 248 / 20%);
   }
 
   .portal-themed-workspace .hover\:text-slate-900:hover,
@@ -2667,7 +2736,8 @@ body:has(.pwa-login-page) {
       0 24px 60px -12px rgb(0 6 16 / 76%);
   }
 
-  body:has(.portal-themed-workspace) :is(.pwa-notice, .pwa-notification-invite, .pwa-install-invite) {
+  body:has(.portal-themed-workspace)
+    :is(.pwa-notice, .pwa-notification-invite, .pwa-install-invite) {
     border-color: rgb(148 184 218 / 22%);
     background: #142336;
     color: #eef4fb;

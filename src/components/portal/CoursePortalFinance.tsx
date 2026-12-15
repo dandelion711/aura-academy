@@ -20,7 +20,7 @@ import { studentTuitionPrices } from "@/lib/course-platform/student-pricing";
 import { useCompactViewport, useStudentGlass } from "./StudentPortalShared";
 import { TuitionPrice } from "./TuitionPrice";
 
-const card = "portal-card rounded-[26px] p-5 sm:p-6";
+const card = "portal-card rounded-[22px] p-5 sm:p-6";
 const date = (intlLocale: string, value: string) => formatDisplayDate(value, intlLocale);
 const time = (intlLocale: string, value: string, timezone: string) =>
   new Date(value).toLocaleTimeString(intlLocale, {
@@ -303,7 +303,7 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
               </section>
             )}
             <div className="grid gap-5 md:grid-cols-3">
-              <div className={`${card} !bg-[#183d5b] text-white md:col-span-2`}>
+              <div className={`${card} portal-next-lesson text-white md:col-span-2`}>
                 <WalletCards className="h-5 w-5 text-sky-200" />
                 <p className="mt-5 text-xs uppercase tracking-wider text-sky-200">
                   {tr("Covered through")}
@@ -311,7 +311,7 @@ export function CourseBilling({ snapshot }: { snapshot: CoursePortalSnapshot }) 
                 <p className="mt-3 font-serif text-4xl">
                   {coveredThrough ? date(intlLocale, coveredThrough) : tr("Not covered yet")}
                 </p>
-                <p className="mt-3 text-sm text-slate-300">
+                <p className="mt-3 text-sm text-sky-100">
                   {snapshot.unpricedCourseIds?.includes(courseId ?? "") ||
                   account.status === "not_set"
                     ? tr("Prices aren’t set for all lessons yet.")

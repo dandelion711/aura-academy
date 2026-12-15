@@ -19,6 +19,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 
 const button =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60";
@@ -308,10 +309,10 @@ export function CalendarSubscription() {
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        <GlassButton type="button">
+        <Button type="button" variant="outline" className="min-h-11 rounded-xl">
           <CalendarPlus className="h-4 w-4" aria-hidden="true" />
           {tr("Subscribe to calendar")}
-        </GlassButton>
+        </Button>
       </DialogTrigger>
       <DialogContent closeLabel={tr("Close")} className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>

@@ -62,6 +62,8 @@ import {
   GlassInput,
   GlassModal,
   GlassSearchField,
+  GlassSpinner,
+  GlassSwitch,
 } from "@/components/ui/portal-glass";
 import { GlassClassSelect } from "@/components/ui/portal-glass-select";
 
@@ -534,32 +536,49 @@ export function TeacherCohorts({
                     />
                   </div>
                 )}
-                <label className="flex items-start gap-3 text-sm">
-                  <input
-                    type="checkbox"
-                    className="mt-1"
-                    checked={editor.values.convertTimes !== "false"}
-                    onChange={(e) => change("convertTimes", e.target.checked ? "true" : "false")}
-                  />
-                  <span>
-                    <span className="font-medium">
-                      {tr("Convert current lesson times to the new timezone")}
-                    </span>
-                    <span
-                      className={
-                        glass
-                          ? "mt-1 block text-xs text-[var(--lg-muted)]"
-                          : "mt-1 block text-xs text-slate-600"
+                {glass ? (
+                  <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
+                    <GlassSwitch
+                      checked={editor.values.convertTimes !== "false"}
+                      onCheckedChange={(checked) =>
+                        change("convertTimes", checked ? "true" : "false")
                       }
-                    >
-                      {tr(
-                        editor.values.convertTimes !== "false"
-                          ? "Keeps today's actual meeting times and updates future regular lessons to follow the new timezone's daylight saving rules."
-                          : "Keeps the same clock hours (for example, 18:00 stays 18:00) in the new timezone from the effective date forward.",
-                      )}
+                    />
+                    <span>
+                      <span className="font-medium">
+                        {tr("Convert current lesson times to the new timezone")}
+                      </span>
+                      <span className="mt-1 block text-xs text-[var(--lg-muted)]">
+                        {tr(
+                          editor.values.convertTimes !== "false"
+                            ? "Keeps today's actual meeting times and updates future regular lessons to follow the new timezone's daylight saving rules."
+                            : "Keeps the same clock hours (for example, 18:00 stays 18:00) in the new timezone from the effective date forward.",
+                        )}
+                      </span>
                     </span>
-                  </span>
-                </label>
+                  </label>
+                ) : (
+                  <label className="flex items-start gap-3 text-sm">
+                    <input
+                      type="checkbox"
+                      className="mt-1"
+                      checked={editor.values.convertTimes !== "false"}
+                      onChange={(e) => change("convertTimes", e.target.checked ? "true" : "false")}
+                    />
+                    <span>
+                      <span className="font-medium">
+                        {tr("Convert current lesson times to the new timezone")}
+                      </span>
+                      <span className="mt-1 block text-xs text-slate-600">
+                        {tr(
+                          editor.values.convertTimes !== "false"
+                            ? "Keeps today's actual meeting times and updates future regular lessons to follow the new timezone's daylight saving rules."
+                            : "Keeps the same clock hours (for example, 18:00 stays 18:00) in the new timezone from the effective date forward.",
+                        )}
+                      </span>
+                    </span>
+                  </label>
+                )}
               </>
             )}
             {editor.kind === "plan" && (
@@ -857,14 +876,17 @@ export function TeacherCohorts({
                     />
                   </label>
                 )}
-                {searching && (
-                  <p
-                    role="status"
-                    className={glass ? "aura-overlay-muted text-sm" : "text-sm text-slate-600"}
-                  >
-                    {tr("Finding students…")}
-                  </p>
-                )}
+                {searching &&
+                  (glass ? (
+                    <div role="status" className="aura-overlay-loading">
+                      <GlassSpinner size="sm" aria-hidden="true" />
+                      <span>{tr("Finding students…")}</span>
+                    </div>
+                  ) : (
+                    <p role="status" className="text-sm text-slate-600">
+                      {tr("Finding students…")}
+                    </p>
+                  ))}
                 {searchError && (
                   <p role="alert" className={glass ? "aura-overlay-error" : "text-sm text-red-800"}>
                     {tr(searchError)}
@@ -1126,19 +1148,7 @@ export function TeacherCohorts({
             </div>
           </div>
         )}
-        {glass ? (
-          <GlassButton
-            type="button"
-            size="lg"
-            className="min-h-11"
-            onClick={() => {
-              setEditor(null);
-              setError("");
-            }}
-          >
-            {tr("Cancel")}
-          </GlassButton>
-        ) : (
+        {!glass && (
           <button
             className={secondary}
             onClick={() => {
@@ -1261,9 +1271,19 @@ export function TeacherCohorts({
         </p>
       )}
       {loading && !snapshot ? (
-        <p role="status" className={panelClass}>
-          {tr("Loading cohorts…")}
-        </p>
+        glass ? (
+          <div
+            role="status"
+            className={`${panelClass} flex items-center gap-3 text-sm text-[var(--lg-muted)]`}
+          >
+            <GlassSpinner size="sm" aria-hidden="true" />
+            <span>{tr("Loading cohorts…")}</span>
+          </div>
+        ) : (
+          <p role="status" className={panelClass}>
+            {tr("Loading cohorts…")}
+          </p>
+        )
       ) : cohort ? (
         <>
           {glass ? (

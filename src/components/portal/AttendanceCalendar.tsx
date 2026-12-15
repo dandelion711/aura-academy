@@ -27,17 +27,17 @@ export type CalendarAttendanceEntry = {
 
 const statusTone: Record<CalendarAttendanceStatus, string> = {
   scheduled: "border border-sky-200 bg-sky-50 text-sky-700",
-  cancelled: "bg-slate-500 text-white",
-  present: "bg-emerald-100 text-emerald-900",
-  late: "bg-amber-100 text-amber-900",
-  absent: "bg-red-100 text-red-900",
-  excused: "bg-sky-100 text-sky-900",
-  complete: "bg-emerald-100 text-emerald-900",
-  incomplete: "bg-amber-100 text-amber-900",
-  neutral: "bg-slate-100 text-slate-700",
-  covered: "bg-emerald-100 text-emerald-900",
-  partial: "bg-amber-100 text-amber-900",
-  uncovered: "bg-slate-100 text-slate-700",
+  cancelled: "border border-slate-400/50 bg-slate-500 text-white",
+  present: "border border-emerald-200/80 bg-emerald-100 text-emerald-900",
+  late: "border border-amber-200/80 bg-amber-100 text-amber-900",
+  absent: "border border-red-200/80 bg-red-100 text-red-900",
+  excused: "border border-sky-200/80 bg-sky-100 text-sky-900",
+  complete: "border border-emerald-200/80 bg-emerald-100 text-emerald-900",
+  incomplete: "border border-amber-200/80 bg-amber-100 text-amber-900",
+  neutral: "border border-slate-300/70 bg-slate-100 text-slate-700",
+  covered: "border border-emerald-200/80 bg-emerald-100 text-emerald-900",
+  partial: "border border-amber-200/80 bg-amber-100 text-amber-900",
+  uncovered: "border border-slate-300/70 bg-slate-100 text-slate-700",
 };
 
 const statusMark: Record<CalendarAttendanceStatus, string> = {

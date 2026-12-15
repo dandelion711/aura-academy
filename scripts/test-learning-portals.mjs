@@ -536,7 +536,7 @@ try {
         await staffNav.getByRole("button", { name: "Teachers", exact: true }).count(),
         0,
       );
-      const teacherScope = page.getByRole("button", { name: "Teachers", exact: true });
+      const teacherScope = page.getByRole("radio", { name: "Teachers", exact: true });
       if (role === "admin") {
         await teacherScope.click();
         await page.getByRole("heading", { name: "Elena Rossi" }).waitFor();
@@ -544,7 +544,7 @@ try {
         await page.getByRole("textbox", { name: "Search teachers" }).fill("Speaking");
         await page.getByRole("heading", { name: "Elena Rossi" }).waitFor();
         await page.screenshot({ path: `${output}/people-teachers.png` });
-        await page.getByRole("button", { name: "Students", exact: true }).click();
+        await page.getByRole("radio", { name: "Students", exact: true }).click();
       } else assert.equal(await teacherScope.count(), 0);
       const followUp = page.getByLabel("Filter student records", { exact: true });
       await followUp.selectOption("absent");
@@ -753,12 +753,19 @@ try {
       releaseHomework();
       homeworkGate = Promise.resolve();
       await page.getByRole("heading", { name: "Homework tracker", exact: true }).waitFor();
-      for (const name of ["Homework", "Attendance", "Cohorts", "Overview"])
-        await nav.getByRole("button", { name, exact: true }).click();
-      await nav.getByRole("button", { name: "Cohorts", exact: true }).click();
-      await page.getByText("English B2 · Autumn", { exact: true }).first().click();
-      for (const name of ["homework", "attendance", "overview"])
-        await page.getByRole("button", { name, exact: true }).last().click();
+      const navViews =
+        role === "teacher"
+          ? ["Homework", "Attendance", "Cohorts", "Overview"]
+          : ["Homework", "Attendance", "Overview"];
+      for (const name of navViews) await nav.getByRole("button", { name, exact: true }).click();
+      if (role === "teacher") {
+        await nav.getByRole("button", { name: "Cohorts", exact: true }).click();
+        await page.getByText("English B2 · Autumn", { exact: true }).first().click();
+        for (const name of ["homework", "attendance", "overview"])
+          await page.getByRole("button", { name, exact: true }).last().click();
+      } else {
+        assert.equal(await nav.getByRole("button", { name: "Cohorts", exact: true }).count(), 0);
+      }
       await nav.getByRole("button", { name: "Homework", exact: true }).click();
       await page.getByRole("heading", { name: "Homework tracker", exact: true }).waitFor();
       await page.getByRole("button", { name: /Boundary homework/ }).click();

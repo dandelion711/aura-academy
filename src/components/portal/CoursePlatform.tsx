@@ -1,8 +1,16 @@
 import { currencyDigits, formatCurrencyAmount } from "@/lib/course-platform/currencies";
 import { discountFromPrices } from "@/lib/billing";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { GlassButton } from "@/components/ui/portal-glass";
+import {
+  GlassButton,
+  GlassDialog,
+  GlassInput,
+  GlassModal,
+  GlassSpinner,
+  GlassSwitch,
+} from "@/components/ui/portal-glass";
+import { GlassClassSelect } from "@/components/ui/portal-glass-select";
 import { AdminCohortWorkspace } from "./cohort-admin/AdminCohortWorkspace";
 import { ShowInactiveToggle } from "./ShowInactiveToggle";
 import { isInactiveStudent } from "@/lib/student-status";
@@ -92,7 +100,28 @@ function EditorSurface({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const glass = useStudentGlass();
+  const { tr } = usePortalI18n();
   if (!modal) return <>{children}</>;
+  if (glass) {
+    return (
+      <GlassModal
+        open={open}
+        onOpenChange={(value) => {
+          if (!value) onClose();
+        }}
+        size="lg"
+        className="aura-glass-overlay-modal"
+        style={{ "--lg-modal-width": "896px" } as CSSProperties}
+      >
+        <GlassModal.Header>
+          <GlassModal.Title>{title}</GlassModal.Title>
+          <GlassModal.Close aria-label={tr("Close")} data-side="far" />
+        </GlassModal.Header>
+        <GlassModal.Body className="aura-overlay-body">{children}</GlassModal.Body>
+      </GlassModal>
+    );
+  }
   return (
     <Dialog
       open={open}
@@ -122,8 +151,17 @@ export function CoursePlatform({
   const detail = usePortalDetailInfo();
   const { tr, intlLocale } = usePortalI18n();
   const glass = useStudentGlass();
-  const cardBox = glass ? "portal-card rounded-[22px] p-5" : box;
   const admin = user?.role === "admin";
+  const cardBox = glass ? "portal-card rounded-[22px] p-5" : box;
+  const insetBox = glass
+    ? admin
+      ? "rounded-2xl border border-[var(--lg-separator)] bg-[var(--lg-within)] p-4"
+      : cardBox
+    : box;
+  const glassSelectClass =
+    "mt-1 min-h-11 w-full rounded-xl border border-[var(--lg-separator)] bg-[var(--lg-field-glass)] px-3 py-2 text-sm text-[var(--lg-foreground)]";
+  const glassTextareaClass =
+    "mt-1 min-h-24 w-full rounded-xl border border-[var(--lg-separator)] bg-[var(--lg-field-glass)] px-3 py-2 text-sm text-[var(--lg-foreground)]";
   const [deviceZone, setDeviceZone] = useState("UTC");
   const [displayZone, setDisplayZone] = useState("UTC");
   useEffect(() => {
@@ -141,6 +179,7 @@ export function CoursePlatform({
   const [reason, setReason] = useState("");
   const [historicalPrompt, setHistoricalPrompt] = useState(false),
     [historicalApproved, setHistoricalApproved] = useState(false);
+  const [deleteDraftTarget, setDeleteDraftTarget] = useState<State["drafts"][number] | null>(null);
   const [review, setReview] = useState<Review | null>(null),
     [acknowledged, setAcknowledged] = useState(false);
   const accountChanges = useMemo(
@@ -731,7 +770,11 @@ export function CoursePlatform({
         </div>
         <div className="flex flex-wrap gap-2">
           <a
-            className={secondary}
+            className={
+              glass
+                ? "inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--lg-separator)] bg-[var(--lg-surface)] px-4 text-sm font-medium text-[var(--lg-foreground)] backdrop-blur-md transition-colors hover:bg-[var(--lg-highlight)]"
+                : secondary
+            }
             href="/guide"
             target="_blank"
             rel="noopener noreferrer"
@@ -742,6 +785,7 @@ export function CoursePlatform({
           {glass ? (
             <GlassButton
               type="button"
+              className="min-h-11"
               icon={<RefreshCw size={16} />}
               disabled={busy}
               onClick={() => perform(refresh)}
@@ -801,80 +845,175 @@ export function CoursePlatform({
           {notice}
         </div>
       )}
-      {!state && !error && <p>Loading cohorts…</p>}
-      <AlertDialog
-        open={!!eraseTarget}
-        onOpenChange={(open) => {
-          if (!open && !busy) setEraseTarget(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete cohort permanently?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Permanently deletes this cohort and all its lessons, attendance, homework,
-              enrollments, billing, earnings, reports, and certificates. Student and teacher
-              accounts, subjects, resources, and other cohorts’ payments stay intact. This cannot be
-              undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <p className="break-words text-sm font-semibold">{eraseTarget?.name}</p>
-          <label className="text-sm font-medium">
-            Type the cohort name to confirm
-            <input
-              className={`${input} mt-2`}
-              value={eraseConfirmation}
-              disabled={busy}
-              autoComplete="off"
-              onChange={(event) => setEraseConfirmation(event.target.value)}
-            />
-          </label>
-          {eraseError && (
-            <p role="alert" className="text-sm text-red-700">
-              {eraseError}
-            </p>
-          )}
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-red-700 text-white hover:bg-red-800"
-              disabled={busy || !eraseTarget || eraseConfirmation !== eraseTarget.name}
-              onClick={async (event) => {
-                event.preventDefault();
-                if (!eraseTarget || !state || busy) return;
-                setBusy(true);
-                setEraseError("");
-                try {
-                  const result = await eraseCourse(
-                    eraseTarget.id,
-                    eraseTarget.revision,
-                    eraseConfirmation,
-                  );
-                  setCommands((pending) => commandsAfterErasure(pending, state, eraseTarget.id));
-                  setState(result.state);
-                  setAccounts(result.balances);
-                  setUnpricedIds((ids) => ids.filter((id) => id !== eraseTarget.id));
-                  setCourseId("");
-                  setOperation("");
-                  setReview(null);
-                  setAcknowledged(false);
-                  setHistoricalPrompt(false);
-                  setHistoricalApproved(false);
-                  setNotice("Cohort deleted. Shared data was kept.");
-                  setError("");
-                  setEraseTarget(null);
-                } catch (error) {
-                  setEraseError(error instanceof Error ? error.message : "Could not delete cohort");
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              {busy ? "Deleting…" : "Delete cohort"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {!state &&
+        !error &&
+        (glass ? (
+          <div role="status" className="flex items-center gap-2 text-sm text-[var(--lg-muted)]">
+            <GlassSpinner size="sm" aria-hidden="true" />
+            <span>Loading cohorts…</span>
+          </div>
+        ) : (
+          <p>Loading cohorts…</p>
+        ))}
+      {glass ? (
+        <GlassDialog
+          open={!!eraseTarget}
+          onOpenChange={(open) => {
+            if (!open && !busy) setEraseTarget(null);
+          }}
+          role="alertdialog"
+          title="Delete cohort permanently?"
+          description="Permanently deletes this cohort and all its lessons, attendance, homework, enrollments, billing, earnings, reports, and certificates. Student and teacher accounts, subjects, resources, and other cohorts’ payments stay intact. This cannot be undone."
+          actions={
+            <>
+              <GlassButton
+                type="button"
+                className="min-h-11"
+                disabled={busy}
+                onClick={() => setEraseTarget(null)}
+              >
+                Cancel
+              </GlassButton>
+              <GlassButton
+                type="button"
+                destructive
+                className="min-h-11"
+                loading={busy}
+                disabled={busy || !eraseTarget || eraseConfirmation !== eraseTarget.name}
+                onClick={async () => {
+                  if (!eraseTarget || !state || busy) return;
+                  setBusy(true);
+                  setEraseError("");
+                  try {
+                    const result = await eraseCourse(
+                      eraseTarget.id,
+                      eraseTarget.revision,
+                      eraseConfirmation,
+                    );
+                    setCommands((pending) => commandsAfterErasure(pending, state, eraseTarget.id));
+                    setState(result.state);
+                    setAccounts(result.balances);
+                    setUnpricedIds((ids) => ids.filter((id) => id !== eraseTarget.id));
+                    setCourseId("");
+                    setOperation("");
+                    setReview(null);
+                    setAcknowledged(false);
+                    setHistoricalPrompt(false);
+                    setHistoricalApproved(false);
+                    setNotice("Cohort deleted. Shared data was kept.");
+                    setError("");
+                    setEraseTarget(null);
+                  } catch (error) {
+                    setEraseError(
+                      error instanceof Error ? error.message : "Could not delete cohort",
+                    );
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                {busy ? "Deleting…" : "Delete cohort"}
+              </GlassButton>
+            </>
+          }
+        >
+          <div className="space-y-3">
+            <p className="break-words text-sm font-semibold">{eraseTarget?.name}</p>
+            <label className="block space-y-1.5 text-sm font-medium">
+              <span>Type the cohort name to confirm</span>
+              <GlassInput
+                size="lg"
+                className="aura-overlay-input"
+                value={eraseConfirmation}
+                disabled={busy}
+                autoComplete="off"
+                onValueChange={setEraseConfirmation}
+              />
+            </label>
+            {eraseError && (
+              <p role="alert" className="aura-overlay-error">
+                {eraseError}
+              </p>
+            )}
+          </div>
+        </GlassDialog>
+      ) : (
+        <AlertDialog
+          open={!!eraseTarget}
+          onOpenChange={(open) => {
+            if (!open && !busy) setEraseTarget(null);
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete cohort permanently?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Permanently deletes this cohort and all its lessons, attendance, homework,
+                enrollments, billing, earnings, reports, and certificates. Student and teacher
+                accounts, subjects, resources, and other cohorts’ payments stay intact. This cannot
+                be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <p className="break-words text-sm font-semibold">{eraseTarget?.name}</p>
+            <label className="text-sm font-medium">
+              Type the cohort name to confirm
+              <input
+                className={`${input} mt-2`}
+                value={eraseConfirmation}
+                disabled={busy}
+                autoComplete="off"
+                onChange={(event) => setEraseConfirmation(event.target.value)}
+              />
+            </label>
+            {eraseError && (
+              <p role="alert" className="text-sm text-red-700">
+                {eraseError}
+              </p>
+            )}
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                className="bg-red-700 text-white hover:bg-red-800"
+                disabled={busy || !eraseTarget || eraseConfirmation !== eraseTarget.name}
+                onClick={async (event) => {
+                  event.preventDefault();
+                  if (!eraseTarget || !state || busy) return;
+                  setBusy(true);
+                  setEraseError("");
+                  try {
+                    const result = await eraseCourse(
+                      eraseTarget.id,
+                      eraseTarget.revision,
+                      eraseConfirmation,
+                    );
+                    setCommands((pending) => commandsAfterErasure(pending, state, eraseTarget.id));
+                    setState(result.state);
+                    setAccounts(result.balances);
+                    setUnpricedIds((ids) => ids.filter((id) => id !== eraseTarget.id));
+                    setCourseId("");
+                    setOperation("");
+                    setReview(null);
+                    setAcknowledged(false);
+                    setHistoricalPrompt(false);
+                    setHistoricalApproved(false);
+                    setNotice("Cohort deleted. Shared data was kept.");
+                    setError("");
+                    setEraseTarget(null);
+                  } catch (error) {
+                    setEraseError(
+                      error instanceof Error ? error.message : "Could not delete cohort",
+                    );
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                {busy ? "Deleting…" : "Delete cohort"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
       {state && (
         <>
           {admin ? (
@@ -909,28 +1048,58 @@ export function CoursePlatform({
               <div className="flex flex-wrap items-end gap-3">
                 <label className="min-w-64 flex-1 text-sm font-medium">
                   Cohort
-                  <select
-                    className={`${input} mt-1`}
-                    value={courseId}
-                    onChange={(e) => {
-                      setCourseId(e.target.value);
-                      setOperation("");
-                    }}
-                  >
-                    <option value="">All cohorts</option>
-                    {state.courses.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name} · {c.status}
-                      </option>
-                    ))}
-                  </select>
+                  {glass ? (
+                    <GlassClassSelect
+                      label="Cohort"
+                      className="mt-1 w-full"
+                      value={courseId}
+                      onValueChange={(value) => {
+                        setCourseId(value);
+                        setOperation("");
+                      }}
+                      options={[
+                        { value: "", label: "All cohorts" },
+                        ...state.courses.map((c) => ({
+                          value: c.id,
+                          label: `${c.name} · ${c.status}`,
+                        })),
+                      ]}
+                    />
+                  ) : (
+                    <select
+                      className={`${input} mt-1`}
+                      value={courseId}
+                      onChange={(e) => {
+                        setCourseId(e.target.value);
+                        setOperation("");
+                      }}
+                    >
+                      <option value="">All cohorts</option>
+                      {state.courses.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name} · {c.status}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </label>
-                {admin && (
-                  <button className={button} onClick={() => choose("course.create")}>
-                    <Plus size={16} />
-                    New cohort
-                  </button>
-                )}
+                {admin &&
+                  (glass ? (
+                    <GlassButton
+                      type="button"
+                      variant="filled"
+                      className="min-h-11"
+                      icon={<Plus size={16} />}
+                      onClick={() => choose("course.create")}
+                    >
+                      New cohort
+                    </GlassButton>
+                  ) : (
+                    <button className={button} onClick={() => choose("course.create")}>
+                      <Plus size={16} />
+                      New cohort
+                    </button>
+                  ))}
               </div>
               {cohort && (
                 <div className={`${cardBox} flex flex-wrap items-center justify-between gap-4`}>
@@ -956,15 +1125,43 @@ export function CoursePlatform({
                   </div>
                   {admin && (
                     <div className="flex gap-2">
-                      <button className={secondary} onClick={() => choose("course.edit")}>
-                        Edit details
-                      </button>
-                      <button className={secondary} onClick={() => choose("plan.set")}>
-                        Edit timetable
-                      </button>
-                      <button className={secondary} onClick={() => choose("receipt.record")}>
-                        Record payment
-                      </button>
+                      {glass ? (
+                        <>
+                          <GlassButton
+                            type="button"
+                            className="min-h-11"
+                            onClick={() => choose("course.edit")}
+                          >
+                            Edit details
+                          </GlassButton>
+                          <GlassButton
+                            type="button"
+                            className="min-h-11"
+                            onClick={() => choose("plan.set")}
+                          >
+                            Edit timetable
+                          </GlassButton>
+                          <GlassButton
+                            type="button"
+                            className="min-h-11"
+                            onClick={() => choose("receipt.record")}
+                          >
+                            Record payment
+                          </GlassButton>
+                        </>
+                      ) : (
+                        <>
+                          <button className={secondary} onClick={() => choose("course.edit")}>
+                            Edit details
+                          </button>
+                          <button className={secondary} onClick={() => choose("plan.set")}>
+                            Edit timetable
+                          </button>
+                          <button className={secondary} onClick={() => choose("receipt.record")}>
+                            Record payment
+                          </button>
+                        </>
+                      )}
                     </div>
                   )}
                 </div>
@@ -983,13 +1180,13 @@ export function CoursePlatform({
               </p>
             )}
             {(admin || user?.role === "teacher") && (
-              <div className={admin ? "min-w-0" : box}>
+              <div className={admin ? "min-w-0" : insetBox}>
                 <label className="text-sm font-semibold">
                   Make a change
                   <select
                     value={operation}
                     onChange={(e) => choose(e.target.value)}
-                    className={`${input} mt-2`}
+                    className={glass ? glassSelectClass : `${input} mt-2`}
                   >
                     <option value="">Choose an action…</option>
                     {[...new Set(operations.map((o) => o.group))].map((group) => (
@@ -1108,19 +1305,35 @@ export function CoursePlatform({
                                 disabled={studentTuition}
                               />
                             ) : f.type === "language" ? (
-                              <select
-                                aria-label={f.label}
-                                className={input}
-                                value={values[f.key] ?? ""}
-                                onChange={(e) => update(f, e.target.value)}
-                              >
-                                <option value="">Choose a language</option>
-                                {courseLanguages.map(({ code, name }) => (
-                                  <option key={code} value={code}>
-                                    {name}
-                                  </option>
-                                ))}
-                              </select>
+                              glass ? (
+                                <GlassClassSelect
+                                  label={f.label}
+                                  className="mt-1 w-full"
+                                  value={values[f.key] ?? ""}
+                                  onValueChange={(value) => update(f, value)}
+                                  options={[
+                                    { value: "", label: "Choose a language" },
+                                    ...courseLanguages.map(({ code, name }) => ({
+                                      value: code,
+                                      label: name,
+                                    })),
+                                  ]}
+                                />
+                              ) : (
+                                <select
+                                  aria-label={f.label}
+                                  className={input}
+                                  value={values[f.key] ?? ""}
+                                  onChange={(e) => update(f, e.target.value)}
+                                >
+                                  <option value="">Choose a language</option>
+                                  {courseLanguages.map(({ code, name }) => (
+                                    <option key={code} value={code}>
+                                      {name}
+                                    </option>
+                                  ))}
+                                </select>
+                              )
                             ) : f.key === "timezone" ? (
                               <TimezoneSelect
                                 value={values[f.key] ?? deviceZone}
@@ -1133,20 +1346,40 @@ export function CoursePlatform({
                                 {(values.teachers || []).map((id: string) => (
                                   <label key={id} className="flex items-center gap-2">
                                     {name(id)}
-                                    <input
-                                      className={input}
-                                      aria-label={`${name(id)} teaching minutes`}
-                                      type="number"
-                                      min={0}
-                                      max={values.minutes}
-                                      value={values.teacherMinutes?.[id] ?? values.minutes ?? 60}
-                                      onChange={(e) =>
-                                        update(f, {
-                                          ...(values.teacherMinutes || {}),
-                                          [id]: Number(e.target.value),
-                                        })
-                                      }
-                                    />
+                                    {glass ? (
+                                      <GlassInput
+                                        size="lg"
+                                        className="aura-overlay-input"
+                                        aria-label={`${name(id)} teaching minutes`}
+                                        type="number"
+                                        min={0}
+                                        max={values.minutes}
+                                        value={String(
+                                          values.teacherMinutes?.[id] ?? values.minutes ?? 60,
+                                        )}
+                                        onValueChange={(nextValue) =>
+                                          update(f, {
+                                            ...(values.teacherMinutes || {}),
+                                            [id]: Number(nextValue),
+                                          })
+                                        }
+                                      />
+                                    ) : (
+                                      <input
+                                        className={input}
+                                        aria-label={`${name(id)} teaching minutes`}
+                                        type="number"
+                                        min={0}
+                                        max={values.minutes}
+                                        value={values.teacherMinutes?.[id] ?? values.minutes ?? 60}
+                                        onChange={(e) =>
+                                          update(f, {
+                                            ...(values.teacherMinutes || {}),
+                                            [id]: Number(e.target.value),
+                                          })
+                                        }
+                                      />
+                                    )}
                                   </label>
                                 ))}
                               </div>
@@ -1187,49 +1420,94 @@ export function CoursePlatform({
                                         )
                                       }
                                     />
-                                    <input
-                                      aria-label="Allocation amount"
-                                      required
-                                      type="number"
-                                      step="any"
-                                      className={input}
-                                      value={leg.amount}
-                                      onChange={(e) =>
-                                        update(
-                                          f,
-                                          values[f.key].map((a: AllocationInput, j: number) =>
-                                            j === i ? { ...a, amount: e.target.value } : a,
-                                          ),
-                                        )
-                                      }
-                                    />
+                                    {glass ? (
+                                      <GlassInput
+                                        size="lg"
+                                        aria-label="Allocation amount"
+                                        required
+                                        type="number"
+                                        step="any"
+                                        className="aura-overlay-input"
+                                        value={String(leg.amount)}
+                                        onValueChange={(nextValue) =>
+                                          update(
+                                            f,
+                                            values[f.key].map((a: AllocationInput, j: number) =>
+                                              j === i ? { ...a, amount: nextValue } : a,
+                                            ),
+                                          )
+                                        }
+                                      />
+                                    ) : (
+                                      <input
+                                        aria-label="Allocation amount"
+                                        required
+                                        type="number"
+                                        step="any"
+                                        className={input}
+                                        value={leg.amount}
+                                        onChange={(e) =>
+                                          update(
+                                            f,
+                                            values[f.key].map((a: AllocationInput, j: number) =>
+                                              j === i ? { ...a, amount: e.target.value } : a,
+                                            ),
+                                          )
+                                        }
+                                      />
+                                    )}
                                   </div>
                                 ))}
-                                <button
-                                  type="button"
-                                  className={secondary}
-                                  onClick={() =>
-                                    update(f, [
-                                      ...(values[f.key] || []),
-                                      { studentId: "", courseId, amount: "" },
-                                    ])
-                                  }
-                                >
-                                  Add allocation
-                                </button>
+                                {glass ? (
+                                  <GlassButton
+                                    type="button"
+                                    className="min-h-11"
+                                    onClick={() =>
+                                      update(f, [
+                                        ...(values[f.key] || []),
+                                        { studentId: "", courseId, amount: "" },
+                                      ])
+                                    }
+                                  >
+                                    Add allocation
+                                  </GlassButton>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className={secondary}
+                                    onClick={() =>
+                                      update(f, [
+                                        ...(values[f.key] || []),
+                                        { studentId: "", courseId, amount: "" },
+                                      ])
+                                    }
+                                  >
+                                    Add allocation
+                                  </button>
+                                )}
                               </div>
                             ) : f.type === "check" ? (
-                              <input
-                                aria-label={f.label}
-                                className="ml-3"
-                                type="checkbox"
-                                checked={!!values[f.key]}
-                                onChange={(e) => update(f, e.target.checked)}
-                              />
+                              glass ? (
+                                <div className="mt-1">
+                                  <GlassSwitch
+                                    aria-label={f.label}
+                                    checked={!!values[f.key]}
+                                    onCheckedChange={(checked) => update(f, checked)}
+                                  />
+                                </div>
+                              ) : (
+                                <input
+                                  aria-label={f.label}
+                                  className="ml-3"
+                                  type="checkbox"
+                                  checked={!!values[f.key]}
+                                  onChange={(e) => update(f, e.target.checked)}
+                                />
+                              )
                             ) : f.type === "weekdays" ? (
                               <div className="mt-2 flex flex-wrap gap-2">
                                 {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day, i) => (
-                                  <label className="flex items-center gap-1" key={day}>
+                                  <label className="flex min-h-11 items-center gap-1.5" key={day}>
                                     <input
                                       type="checkbox"
                                       checked={(values[f.key] || []).includes(i)}
@@ -1267,38 +1545,76 @@ export function CoursePlatform({
                               />
                             ) : f.options ||
                               !["text", "date", "number", "time", undefined].includes(f.type) ? (
-                              <select
-                                aria-label={f.label}
-                                className={`${input} mt-1`}
-                                multiple={multi}
-                                disabled={studentTuition && f.key === "basis"}
-                                required={!f.optional}
-                                value={values[f.key] || (multi ? [] : "")}
-                                onChange={(e) =>
-                                  update(
-                                    f,
-                                    multi
-                                      ? Array.from(e.target.selectedOptions, (x) => x.value)
-                                      : e.target.value,
-                                  )
-                                }
-                              >
-                                {!multi && (
-                                  <option value="">{f.optional ? "Default" : "Choose…"}</option>
-                                )}
-                                {choices.map((x, i) => (
-                                  <option key={`${x.id}/${i}`} value={x.id}>
-                                    {x.name}
-                                  </option>
-                                ))}
-                              </select>
+                              glass && !multi ? (
+                                <GlassClassSelect
+                                  label={f.label}
+                                  className="mt-1 w-full"
+                                  disabled={studentTuition && f.key === "basis"}
+                                  required={!f.optional}
+                                  value={String(values[f.key] || "")}
+                                  onValueChange={(value) => update(f, value)}
+                                  options={[
+                                    { value: "", label: f.optional ? "Default" : "Choose…" },
+                                    ...choices.map((x) => ({ value: x.id, label: x.name })),
+                                  ]}
+                                />
+                              ) : (
+                                <select
+                                  aria-label={f.label}
+                                  className={glass ? glassSelectClass : `${input} mt-1`}
+                                  multiple={multi}
+                                  disabled={studentTuition && f.key === "basis"}
+                                  required={!f.optional}
+                                  value={values[f.key] || (multi ? [] : "")}
+                                  onChange={(e) =>
+                                    update(
+                                      f,
+                                      multi
+                                        ? Array.from(e.target.selectedOptions, (x) => x.value)
+                                        : e.target.value,
+                                    )
+                                  }
+                                >
+                                  {!multi && (
+                                    <option value="">{f.optional ? "Default" : "Choose…"}</option>
+                                  )}
+                                  {choices.map((x, i) => (
+                                    <option key={`${x.id}/${i}`} value={x.id}>
+                                      {x.name}
+                                    </option>
+                                  ))}
+                                </select>
+                              )
                             ) : f.key === "subjectNames" ? (
                               <textarea
                                 aria-label={f.label}
-                                className={`${input} mt-1`}
+                                className={glass ? glassTextareaClass : `${input} mt-1`}
                                 required={!f.optional}
                                 value={values[f.key] ?? ""}
                                 onChange={(e) => update(f, e.target.value)}
+                              />
+                            ) : glass ? (
+                              <GlassInput
+                                size="lg"
+                                aria-label={f.label}
+                                className="aura-overlay-input mt-1"
+                                type={f.type ?? "text"}
+                                required={!f.optional}
+                                disabled={studentTuition && ["basis", "units"].includes(f.key)}
+                                readOnly={studentTuition && f.key === "amount"}
+                                min={
+                                  op.type === "tuition.set" &&
+                                  ["amount", "discountedAmount"].includes(f.key)
+                                    ? 0
+                                    : undefined
+                                }
+                                max={f.key === "discountedAmount" ? values.amount : undefined}
+                                placeholder={
+                                  f.key === "discountedAmount" ? String(values.amount) : undefined
+                                }
+                                step={f.type === "number" ? "any" : undefined}
+                                value={String(values[f.key] ?? "")}
+                                onValueChange={(nextValue) => update(f, nextValue)}
                               />
                             ) : (
                               <input
@@ -1362,7 +1678,7 @@ export function CoursePlatform({
                     <label className="block text-sm font-medium">
                       Reason
                       <textarea
-                        className={`${input} mt-1`}
+                        className={glass ? glassTextareaClass : `${input} mt-1`}
                         maxLength={1000}
                         value={reason}
                         onChange={(e) => setReason(e.target.value)}
@@ -1370,13 +1686,41 @@ export function CoursePlatform({
                       />
                     </label>
                     <div className="flex gap-2">
-                      <button className={button} disabled={busy}>
-                        Add to draft
-                        <ArrowRight size={16} />
-                      </button>
-                      <button type="button" className={secondary} onClick={() => setOperation("")}>
-                        Cancel
-                      </button>
+                      {glass ? (
+                        <>
+                          <GlassButton
+                            type="submit"
+                            variant="filled"
+                            className="min-h-11"
+                            loading={busy}
+                            disabled={busy}
+                          >
+                            Add to draft
+                            <ArrowRight size={16} />
+                          </GlassButton>
+                          <GlassButton
+                            type="button"
+                            className="min-h-11"
+                            onClick={() => setOperation("")}
+                          >
+                            Cancel
+                          </GlassButton>
+                        </>
+                      ) : (
+                        <>
+                          <button className={button} disabled={busy}>
+                            Add to draft
+                            <ArrowRight size={16} />
+                          </button>
+                          <button
+                            type="button"
+                            className={secondary}
+                            onClick={() => setOperation("")}
+                          >
+                            Cancel
+                          </button>
+                        </>
+                      )}
                     </div>
                   </form>
                 )}
@@ -1400,13 +1744,13 @@ export function CoursePlatform({
               </p>
             )}
             {admin && state.drafts.length > 0 && (
-              <div className={box}>
+              <div className={insetBox}>
                 <h2 className="font-semibold">Saved drafts</h2>
                 <div className="mt-3 grid gap-2">
                   {state.drafts.map((d) => (
                     <div
                       key={d.id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3"
+                      className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 ${glass ? "border-[var(--lg-separator)] bg-[var(--lg-surface)]" : "border-slate-200 bg-slate-50"}`}
                     >
                       <div className="min-w-0">
                         <p className="font-semibold">
@@ -1420,79 +1764,169 @@ export function CoursePlatform({
                         </p>
                       </div>
                       <div className="flex gap-2">
-                        <button
-                          className={secondary}
-                          disabled={busy || commands.length > 0}
-                          onClick={() => {
-                            setCommands(removeHistoricalCorrections(d.commands));
-                            setDraftId(d.id);
-                            setHistoricalApproved(false);
-                            setHistoricalPrompt(false);
-                            setReview(null);
-                            setNotice(
-                              d.revision === state.revision
-                                ? "Draft restored."
-                                : "Draft restored. Published data has changed; review its new impact.",
-                            );
-                          }}
-                        >
-                          Open draft
-                        </button>
-                        <AlertDialog>
-                          <AlertDialogTrigger asChild>
-                            <button
-                              className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-40"
-                              disabled={busy}
-                              aria-label={`Delete saved draft with ${d.commands.length} ${d.commands.length === 1 ? "change" : "changes"}`}
-                            >
-                              <Trash2 size={16} /> Delete
-                            </button>
-                          </AlertDialogTrigger>
-                          <AlertDialogContent>
-                            <AlertDialogHeader>
-                              <AlertDialogTitle>Delete this saved draft?</AlertDialogTitle>
-                              <AlertDialogDescription>
-                                This permanently removes its {d.commands.length}{" "}
-                                {d.commands.length === 1 ? "change" : "changes"}. It does not undo
-                                or change anything already applied to cohorts, lessons, billing, or
-                                teacher payments.
-                              </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                              <AlertDialogCancel>Keep draft</AlertDialogCancel>
-                              <AlertDialogAction
-                                className="bg-red-700 text-white hover:bg-red-800"
-                                onClick={() =>
-                                  perform(async () => {
-                                    await deleteCourseDraft(d.id);
-                                    if (draftId === d.id) {
-                                      setCommands([]);
-                                      setReview(null);
-                                      setOperation("");
-                                      setHistoricalApproved(false);
-                                      setHistoricalPrompt(false);
-                                      setDraftId(crypto.randomUUID());
-                                    }
-                                    setNotice(
-                                      "Saved draft deleted. Published data was not changed.",
-                                    );
-                                    await refresh();
-                                  })
-                                }
+                        {glass ? (
+                          <GlassButton
+                            type="button"
+                            className="min-h-11"
+                            disabled={busy || commands.length > 0}
+                            onClick={() => {
+                              setCommands(removeHistoricalCorrections(d.commands));
+                              setDraftId(d.id);
+                              setHistoricalApproved(false);
+                              setHistoricalPrompt(false);
+                              setReview(null);
+                              setNotice(
+                                d.revision === state.revision
+                                  ? "Draft restored."
+                                  : "Draft restored. Published data has changed; review its new impact.",
+                              );
+                            }}
+                          >
+                            Open draft
+                          </GlassButton>
+                        ) : (
+                          <button
+                            className={secondary}
+                            disabled={busy || commands.length > 0}
+                            onClick={() => {
+                              setCommands(removeHistoricalCorrections(d.commands));
+                              setDraftId(d.id);
+                              setHistoricalApproved(false);
+                              setHistoricalPrompt(false);
+                              setReview(null);
+                              setNotice(
+                                d.revision === state.revision
+                                  ? "Draft restored."
+                                  : "Draft restored. Published data has changed; review its new impact.",
+                              );
+                            }}
+                          >
+                            Open draft
+                          </button>
+                        )}
+                        {glass ? (
+                          <GlassButton
+                            type="button"
+                            destructive
+                            className="min-h-11"
+                            disabled={busy}
+                            icon={<Trash2 size={16} />}
+                            aria-label={`Delete saved draft with ${d.commands.length} ${d.commands.length === 1 ? "change" : "changes"}`}
+                            onClick={() => setDeleteDraftTarget(d)}
+                          >
+                            Delete
+                          </GlassButton>
+                        ) : (
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <button
+                                className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-40"
+                                disabled={busy}
+                                aria-label={`Delete saved draft with ${d.commands.length} ${d.commands.length === 1 ? "change" : "changes"}`}
                               >
-                                Delete saved draft
-                              </AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
+                                <Trash2 size={16} /> Delete
+                              </button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>Delete this saved draft?</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                  This permanently removes its {d.commands.length}{" "}
+                                  {d.commands.length === 1 ? "change" : "changes"}. It does not undo
+                                  or change anything already applied to cohorts, lessons, billing,
+                                  or teacher payments.
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>Keep draft</AlertDialogCancel>
+                                <AlertDialogAction
+                                  className="bg-red-700 text-white hover:bg-red-800"
+                                  onClick={() =>
+                                    perform(async () => {
+                                      await deleteCourseDraft(d.id);
+                                      if (draftId === d.id) {
+                                        setCommands([]);
+                                        setReview(null);
+                                        setOperation("");
+                                        setHistoricalApproved(false);
+                                        setHistoricalPrompt(false);
+                                        setDraftId(crypto.randomUUID());
+                                      }
+                                      setNotice(
+                                        "Saved draft deleted. Published data was not changed.",
+                                      );
+                                      await refresh();
+                                    })
+                                  }
+                                >
+                                  Delete saved draft
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        )}
                       </div>
                     </div>
                   ))}
                 </div>
+                {glass && (
+                  <GlassDialog
+                    open={!!deleteDraftTarget}
+                    onOpenChange={(open) => {
+                      if (!open && !busy) setDeleteDraftTarget(null);
+                    }}
+                    role="alertdialog"
+                    title="Delete this saved draft?"
+                    description={
+                      deleteDraftTarget
+                        ? `This permanently removes its ${deleteDraftTarget.commands.length} ${deleteDraftTarget.commands.length === 1 ? "change" : "changes"}. It does not undo or change anything already applied to cohorts, lessons, billing, or teacher payments.`
+                        : ""
+                    }
+                    actions={
+                      <>
+                        <GlassButton
+                          type="button"
+                          className="min-h-11"
+                          disabled={busy}
+                          onClick={() => setDeleteDraftTarget(null)}
+                        >
+                          Keep draft
+                        </GlassButton>
+                        <GlassButton
+                          type="button"
+                          destructive
+                          className="min-h-11"
+                          loading={busy}
+                          disabled={busy || !deleteDraftTarget}
+                          onClick={() => {
+                            if (!deleteDraftTarget) return;
+                            const target = deleteDraftTarget;
+                            void perform(async () => {
+                              await deleteCourseDraft(target.id);
+                              if (draftId === target.id) {
+                                setCommands([]);
+                                setReview(null);
+                                setOperation("");
+                                setHistoricalApproved(false);
+                                setHistoricalPrompt(false);
+                                setDraftId(crypto.randomUUID());
+                              }
+                              setDeleteDraftTarget(null);
+                              setNotice("Saved draft deleted. Published data was not changed.");
+                              await refresh();
+                            });
+                          }}
+                        >
+                          Delete saved draft
+                        </GlassButton>
+                      </>
+                    }
+                  />
+                )}
               </div>
             )}
             {commands.length > 0 && (
-              <div className={box}>
+              <div className={insetBox}>
                 <h2 className="font-bold">
                   Your draft · {commands.length} {commands.length === 1 ? "change" : "changes"}
                 </h2>
@@ -1572,51 +2006,105 @@ export function CoursePlatform({
                           </dl>
                         </details>
                       </div>
-                      <button
-                        aria-label="Remove draft change"
-                        onClick={() => {
-                          const remaining = commands.filter((x) => x.id !== c.id);
-                          setCommands(remaining);
-                          setHistoricalApproved(false);
-                          setHistoricalPrompt(false);
-                          setReview(null);
-                        }}
-                      >
-                        <X size={16} />
-                      </button>
+                      {glass ? (
+                        <GlassButton
+                          type="button"
+                          size="sm"
+                          className="aura-glass-icon min-h-11 min-w-11 shrink-0"
+                          aria-label="Remove draft change"
+                          icon={<X size={16} />}
+                          onClick={() => {
+                            const remaining = commands.filter((x) => x.id !== c.id);
+                            setCommands(remaining);
+                            setHistoricalApproved(false);
+                            setHistoricalPrompt(false);
+                            setReview(null);
+                          }}
+                        />
+                      ) : (
+                        <button
+                          aria-label="Remove draft change"
+                          onClick={() => {
+                            const remaining = commands.filter((x) => x.id !== c.id);
+                            setCommands(remaining);
+                            setHistoricalApproved(false);
+                            setHistoricalPrompt(false);
+                            setReview(null);
+                          }}
+                        >
+                          <X size={16} />
+                        </button>
+                      )}
                     </li>
                   ))}
                 </ol>
                 <div className="space-y-3">
                   <div className="flex flex-wrap gap-2">
-                    <button
-                      className={secondary}
-                      disabled={busy || !admin}
-                      onClick={() =>
-                        perform(async () => {
-                          await saveCourseDraft(draftId, removeHistoricalCorrections(commands));
-                          setNotice("Draft saved. Published lessons and billing are unchanged.");
-                          await refresh();
-                        })
-                      }
-                    >
-                      <Save size={16} />
-                      Save draft
-                    </button>
-                    <button
-                      className={button}
-                      disabled={busy}
-                      onClick={() => perform(() => reviewDraft(false))}
-                    >
-                      Review combined impact
-                      <ArrowRight size={16} />
-                    </button>
+                    {glass ? (
+                      <>
+                        <GlassButton
+                          type="button"
+                          className="min-h-11"
+                          icon={<Save size={16} />}
+                          disabled={busy || !admin}
+                          onClick={() =>
+                            perform(async () => {
+                              await saveCourseDraft(draftId, removeHistoricalCorrections(commands));
+                              setNotice(
+                                "Draft saved. Published lessons and billing are unchanged.",
+                              );
+                              await refresh();
+                            })
+                          }
+                        >
+                          Save draft
+                        </GlassButton>
+                        <GlassButton
+                          type="button"
+                          variant="filled"
+                          className="min-h-11"
+                          loading={busy}
+                          disabled={busy}
+                          onClick={() => perform(() => reviewDraft(false))}
+                        >
+                          Review combined impact
+                          <ArrowRight size={16} />
+                        </GlassButton>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          className={secondary}
+                          disabled={busy || !admin}
+                          onClick={() =>
+                            perform(async () => {
+                              await saveCourseDraft(draftId, removeHistoricalCorrections(commands));
+                              setNotice(
+                                "Draft saved. Published lessons and billing are unchanged.",
+                              );
+                              await refresh();
+                            })
+                          }
+                        >
+                          <Save size={16} />
+                          Save draft
+                        </button>
+                        <button
+                          className={button}
+                          disabled={busy}
+                          onClick={() => perform(() => reviewDraft(false))}
+                        >
+                          Review combined impact
+                          <ArrowRight size={16} />
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
             )}
             {review && (
-              <div className={`${box} space-y-4`}>
+              <div className={`${insetBox} space-y-4`}>
                 <h2 className="text-lg font-bold">Review before applying</h2>
                 {historicalApproved && (
                   <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
@@ -1770,45 +2258,90 @@ export function CoursePlatform({
                     </label>
                   </div>
                 )}
-                <button
-                  className={button}
-                  disabled={busy || (review.issues.length > 0 && !acknowledged)}
-                  onClick={() =>
-                    perform(async () => {
-                      const reviewedCommands = prepareDraftCommands(commands, historicalApproved);
-                      const result = await applyCourses(
-                        reviewedCommands,
-                        review.token,
-                        acknowledged,
-                      );
-                      setState(result.state);
-                      setAccounts(result.balances);
-                      setCommands([]);
-                      setDraftsOpen(false);
-                      setReview(null);
-                      setOperation("");
-                      setHistoricalApproved(false);
-                      setHistoricalPrompt(false);
-                      const saved = draftId;
-                      setDraftId(crypto.randomUUID());
-                      setNotice(
-                        "Changes saved. The calendar and financial accounts were updated together.",
-                      );
-                      try {
-                        if (admin) await saveCourseDraft(saved, [], true);
-                      } catch {
-                        setNotice(
-                          "Changes saved. The saved draft could not be cleared; retrying it will not apply changes twice.",
+                {glass ? (
+                  <GlassButton
+                    type="button"
+                    variant="filled"
+                    className="min-h-11"
+                    loading={busy}
+                    disabled={busy || (review.issues.length > 0 && !acknowledged)}
+                    onClick={() =>
+                      perform(async () => {
+                        const reviewedCommands = prepareDraftCommands(commands, historicalApproved);
+                        const result = await applyCourses(
+                          reviewedCommands,
+                          review.token,
+                          acknowledged,
                         );
-                      }
-                      await refresh();
-                    })
-                  }
-                >
-                  {historicalApproved
-                    ? "Apply reviewed historical changes"
-                    : "Apply reviewed changes"}
-                </button>
+                        setState(result.state);
+                        setAccounts(result.balances);
+                        setCommands([]);
+                        setDraftsOpen(false);
+                        setReview(null);
+                        setOperation("");
+                        setHistoricalApproved(false);
+                        setHistoricalPrompt(false);
+                        const saved = draftId;
+                        setDraftId(crypto.randomUUID());
+                        setNotice(
+                          "Changes saved. The calendar and financial accounts were updated together.",
+                        );
+                        try {
+                          if (admin) await saveCourseDraft(saved, [], true);
+                        } catch {
+                          setNotice(
+                            "Changes saved. The saved draft could not be cleared; retrying it will not apply changes twice.",
+                          );
+                        }
+                        await refresh();
+                      })
+                    }
+                  >
+                    {historicalApproved
+                      ? "Apply reviewed historical changes"
+                      : "Apply reviewed changes"}
+                  </GlassButton>
+                ) : (
+                  <button
+                    className={button}
+                    disabled={busy || (review.issues.length > 0 && !acknowledged)}
+                    onClick={() =>
+                      perform(async () => {
+                        const reviewedCommands = prepareDraftCommands(commands, historicalApproved);
+                        const result = await applyCourses(
+                          reviewedCommands,
+                          review.token,
+                          acknowledged,
+                        );
+                        setState(result.state);
+                        setAccounts(result.balances);
+                        setCommands([]);
+                        setDraftsOpen(false);
+                        setReview(null);
+                        setOperation("");
+                        setHistoricalApproved(false);
+                        setHistoricalPrompt(false);
+                        const saved = draftId;
+                        setDraftId(crypto.randomUUID());
+                        setNotice(
+                          "Changes saved. The calendar and financial accounts were updated together.",
+                        );
+                        try {
+                          if (admin) await saveCourseDraft(saved, [], true);
+                        } catch {
+                          setNotice(
+                            "Changes saved. The saved draft could not be cleared; retrying it will not apply changes twice.",
+                          );
+                        }
+                        await refresh();
+                      })
+                    }
+                  >
+                    {historicalApproved
+                      ? "Apply reviewed historical changes"
+                      : "Apply reviewed changes"}
+                  </button>
+                )}
               </div>
             )}
           </EditorSurface>
@@ -1912,31 +2445,67 @@ export function CoursePlatform({
                           <td className="p-2">
                             {admin && (
                               <div className="flex gap-2">
-                                <button
-                                  className="font-semibold text-sky-700"
-                                  onClick={() => {
-                                    setCourseId(l.courseId);
-                                    choose(
-                                      "session.edit",
-                                      {
-                                        ...l,
-                                        time: localTime(l.startsAt, l.timezone).slice(11),
-                                      },
-                                      l.courseId,
-                                    );
-                                  }}
-                                >
-                                  Edit
-                                </button>
-                                <button
-                                  className="font-semibold text-sky-700"
-                                  onClick={() => {
-                                    setCourseId(l.courseId);
-                                    choose("session.outcome", { id: l.id }, l.courseId);
-                                  }}
-                                >
-                                  Outcome
-                                </button>
+                                {glass ? (
+                                  <>
+                                    <GlassButton
+                                      type="button"
+                                      size="sm"
+                                      className="min-h-11"
+                                      onClick={() => {
+                                        setCourseId(l.courseId);
+                                        choose(
+                                          "session.edit",
+                                          {
+                                            ...l,
+                                            time: localTime(l.startsAt, l.timezone).slice(11),
+                                          },
+                                          l.courseId,
+                                        );
+                                      }}
+                                    >
+                                      Edit
+                                    </GlassButton>
+                                    <GlassButton
+                                      type="button"
+                                      size="sm"
+                                      className="min-h-11"
+                                      onClick={() => {
+                                        setCourseId(l.courseId);
+                                        choose("session.outcome", { id: l.id }, l.courseId);
+                                      }}
+                                    >
+                                      Outcome
+                                    </GlassButton>
+                                  </>
+                                ) : (
+                                  <>
+                                    <button
+                                      className="font-semibold text-sky-700"
+                                      onClick={() => {
+                                        setCourseId(l.courseId);
+                                        choose(
+                                          "session.edit",
+                                          {
+                                            ...l,
+                                            time: localTime(l.startsAt, l.timezone).slice(11),
+                                          },
+                                          l.courseId,
+                                        );
+                                      }}
+                                    >
+                                      Edit
+                                    </button>
+                                    <button
+                                      className="font-semibold text-sky-700"
+                                      onClick={() => {
+                                        setCourseId(l.courseId);
+                                        choose("session.outcome", { id: l.id }, l.courseId);
+                                      }}
+                                    >
+                                      Outcome
+                                    </button>
+                                  </>
+                                )}
                               </div>
                             )}
                           </td>
@@ -1996,28 +2565,59 @@ export function CoursePlatform({
           )}
         </>
       )}
-      <AlertDialog open={historicalPrompt} onOpenChange={setHistoricalPrompt}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>This draft changes past records</AlertDialogTitle>
-            <AlertDialogDescription>
-              This draft includes past dates or a lesson that has already started. Continuing may
-              recalculate past lessons, attendance, charges, and teacher earnings (closed periods
-              remain locked).
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-amber-700 text-white hover:bg-amber-800"
-              disabled={busy}
-              onClick={() => perform(() => reviewDraft(true))}
-            >
-              Review past changes
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {glass ? (
+        <GlassDialog
+          open={historicalPrompt}
+          onOpenChange={setHistoricalPrompt}
+          role="alertdialog"
+          title="This draft changes past records"
+          description="This draft includes past dates or a lesson that has already started. Continuing may recalculate past lessons, attendance, charges, and teacher earnings (closed periods remain locked)."
+          actions={
+            <>
+              <GlassButton
+                type="button"
+                className="min-h-11"
+                onClick={() => setHistoricalPrompt(false)}
+              >
+                Cancel
+              </GlassButton>
+              <GlassButton
+                type="button"
+                variant="filled"
+                className="min-h-11"
+                loading={busy}
+                disabled={busy}
+                onClick={() => perform(() => reviewDraft(true))}
+              >
+                Review past changes
+              </GlassButton>
+            </>
+          }
+        />
+      ) : (
+        <AlertDialog open={historicalPrompt} onOpenChange={setHistoricalPrompt}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>This draft changes past records</AlertDialogTitle>
+              <AlertDialogDescription>
+                This draft includes past dates or a lesson that has already started. Continuing may
+                recalculate past lessons, attendance, charges, and teacher earnings (closed periods
+                remain locked).
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                className="bg-amber-700 text-white hover:bg-amber-800"
+                disabled={busy}
+                onClick={() => perform(() => reviewDraft(true))}
+              >
+                Review past changes
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { PortalErrorMessage } from "@/components/portal/PortalErrorMessage";
 import { Button } from "@/components/ui/button";
-import { GlassButton, GlassSpinner } from "@/components/ui/portal-glass";
+import { GlassButton, GlassSpinner, GlassSwitch } from "@/components/ui/portal-glass";
 import { useNotifications } from "@/context/NotificationProvider";
 import { usePortalDetail } from "@/hooks/use-portal-detail";
 import { usePortalLocation } from "@/hooks/use-portal-location";
@@ -10,7 +10,7 @@ import type { MonthlyReportVersion } from "@/lib/notifications";
 import { latestPerformanceReports } from "@/lib/performance";
 import { canUseSupabase, supabase } from "@/lib/supabase";
 import { ArrowLeft, FileCheck2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { BackgroundRefreshNotice } from "./BackgroundRefreshNotice";
 import { useStudentGlass } from "./StudentPortalShared";
 
@@ -23,6 +23,7 @@ export function MonthlyReports({
 }) {
   const { tr, intlLocale, count } = usePortalI18n();
   const glass = useStudentGlass();
+  const historySwitchId = useId();
   const [limit, setLimit] = useState(10);
   const [history, setHistory] = useState(false);
   const { open } = usePortalLocation();
@@ -38,22 +39,37 @@ export function MonthlyReports({
       a.id.localeCompare(b.id),
   );
   return (
-    <section className="portal-card mb-5 rounded-[26px] p-5 sm:p-6">
+    <section className="portal-card mb-5 rounded-[22px] p-5 sm:p-6">
       <h2 className="font-serif text-2xl">{tr("Monthly reports")}</h2>
-      {scoped.length > latestPerformanceReports(scoped).length && (
-        <label className="mt-2 inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl px-1 text-xs text-slate-500">
-          <input
-            type="checkbox"
-            className="h-4 w-4"
-            checked={history}
-            onChange={(event) => {
-              setHistory(event.target.checked);
-              setLimit(10);
-            }}
-          />
-          {tr("Show previous versions")}
-        </label>
-      )}
+      {scoped.length > latestPerformanceReports(scoped).length &&
+        (glass ? (
+          <div className="mt-2 inline-flex min-h-11 items-center gap-2.5 text-xs text-[var(--lg-muted)]">
+            <GlassSwitch
+              id={historySwitchId}
+              checked={history}
+              onCheckedChange={(checked) => {
+                setHistory(checked);
+                setLimit(10);
+              }}
+            />
+            <label htmlFor={historySwitchId} className="cursor-pointer">
+              {tr("Show previous versions")}
+            </label>
+          </div>
+        ) : (
+          <label className="mt-2 inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl px-1 text-xs text-slate-500">
+            <input
+              type="checkbox"
+              className="h-4 w-4"
+              checked={history}
+              onChange={(event) => {
+                setHistory(event.target.checked);
+                setLimit(10);
+              }}
+            />
+            {tr("Show previous versions")}
+          </label>
+        ))}
       {!visible.length ? (
         <p className="mt-5 text-sm text-slate-500">{tr("No published reports yet.")}</p>
       ) : (
@@ -95,7 +111,7 @@ export function MonthlyReports({
             type="button"
             variant="glass"
             size="md"
-            className="mt-4"
+            className="mt-4 min-h-11"
             onClick={() => setLimit((value) => value + 10)}
           >
             {tr("Load more reports")}
@@ -270,7 +286,7 @@ function RecordDetail() {
     };
   }, [report, lesson, announcement, dataVersion, retry, tr, intlLocale]);
   return (
-    <section className="portal-card rounded-[26px] p-5 sm:p-7">
+    <section className="portal-card rounded-[22px] p-5 sm:p-7">
       {glass ? (
         <GlassButton
           type="button"
@@ -278,7 +294,7 @@ function RecordDetail() {
           size="md"
           icon={<ArrowLeft className="h-4 w-4" aria-hidden="true" />}
           onClick={goBack}
-          className="mb-5"
+          className="mb-5 min-h-11"
         >
           {tr("Back")}
         </GlassButton>
@@ -310,7 +326,7 @@ function RecordDetail() {
               type="button"
               variant="filled"
               size="md"
-              className="mt-3"
+              className="mt-3 min-h-11"
               onClick={() => setRetry((value) => value + 1)}
             >
               {tr("Try again")}

@@ -35,10 +35,10 @@ import {
 } from "@/components/ui/dialog";
 import {
   GlassButton,
+  GlassDialog,
   GlassInput,
   GlassModal,
   GlassSearchField,
-  GlassSurface,
 } from "@/components/ui/portal-glass";
 import { GlassClassSelect } from "@/components/ui/portal-glass-select";
 import {
@@ -63,7 +63,7 @@ const fieldClass = "h-11 rounded-xl border-slate-200 bg-white shadow-none";
 
 function CohortPanel({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <section className={`portal-card rounded-[26px] p-5 sm:p-6 ${className}`}>{children}</section>
+    <section className={`portal-card rounded-[22px] p-5 sm:p-6 ${className}`}>{children}</section>
   );
 }
 
@@ -136,7 +136,7 @@ function CohortDetailsDialog({
           <GlassButton
             type="button"
             size="md"
-            className="min-h-11 rounded-full"
+            className="min-h-11"
             icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
             onClick={() => setOpen(true)}
           >
@@ -147,7 +147,7 @@ function CohortDetailsDialog({
             type="button"
             variant="filled"
             size="lg"
-            className="min-h-11 rounded-full"
+            className="min-h-11"
             icon={<Plus className="h-4 w-4" aria-hidden="true" />}
             onClick={() => setOpen(true)}
           >
@@ -388,7 +388,7 @@ export function CohortsView({
                 type="button"
                 variant="filled"
                 size="lg"
-                className="min-h-11 rounded-full"
+                className="min-h-11"
                 icon={<Plus className="h-4 w-4" aria-hidden="true" />}
                 onClick={onSetup}
               >
@@ -622,7 +622,7 @@ export function CohortsView({
               <GlassButton
                 type="button"
                 size="md"
-                className="min-h-11 rounded-full"
+                className="min-h-11"
                 onClick={() => setVisibleCount((count) => count + 4)}
               >
                 {tr("Show {count} more", { count: ordered.length - visibleCount })}
@@ -684,7 +684,7 @@ function SubjectDialog({
           type="button"
           variant="filled"
           size="md"
-          className="min-h-11 rounded-full"
+          className="min-h-11"
           icon={<Plus className="h-4 w-4" aria-hidden="true" />}
           onClick={() => setOpen(true)}
         >
@@ -846,7 +846,7 @@ function TeachingAssignmentDialog({
           type="button"
           size="sm"
           disabled={!available.length}
-          className="min-h-11 rounded-full"
+          className="min-h-11"
           icon={<UserPlus className="h-3.5 w-3.5" aria-hidden="true" />}
           onClick={() => {
             setTeacherId(available[0]?.id ?? "");
@@ -1102,10 +1102,10 @@ function PeopleList({
                       type="button"
                       size="sm"
                       destructive={member}
-                      variant={member ? "glass" : "filled"}
+                      variant="glass"
                       loading={busyId === person.id}
                       disabled={busyId === person.id || person.status !== "active"}
-                      className="min-h-11 rounded-full"
+                      className="min-h-11"
                       onClick={async () => {
                         setBusyId(person.id);
                         try {
@@ -1179,7 +1179,7 @@ function PeopleList({
             <GlassButton
               type="button"
               size="sm"
-              className="min-h-11 rounded-full"
+              className="min-h-11"
               onClick={() => setVisibleCount((count) => count + 5)}
             >
               {tr("Show {count} more", { count: number(filtered.length - visibleCount) })}
@@ -1381,6 +1381,12 @@ export function CohortWorkspace({
 }) {
   const { tr, count, scheduleLabel } = usePortalI18n();
   const glass = useStudentGlass();
+  const [removeSubjectTarget, setRemoveSubjectTarget] = useState<CohortSubject | null>(null);
+  const [removeAssignmentTarget, setRemoveAssignmentTarget] = useState<{
+    subjectId: string;
+    assignment: TeachingAssignment;
+  } | null>(null);
+  const [removing, setRemoving] = useState(false);
   usePortalDetail(cohort.name, onBack);
   const readiness = cohortReadiness(cohort);
   const readyToActivate = readiness.every((item) => item.done);
@@ -1401,7 +1407,7 @@ export function CohortWorkspace({
         <GlassButton
           type="button"
           size="sm"
-          className="mb-4 min-h-11 rounded-full"
+          className="mb-4 min-h-11"
           icon={<ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />}
           onClick={onBack}
         >
@@ -1452,9 +1458,9 @@ export function CohortWorkspace({
               (glass ? (
                 <GlassButton
                   type="button"
-                  variant="filled"
+                  variant={cohort.status === "active" ? "glass" : "filled"}
                   size="md"
-                  className="min-h-11 rounded-full"
+                  className="min-h-11"
                   disabled={cohort.status === "draft" && !readyToActivate}
                   onClick={() =>
                     onUpdateDetails({
@@ -1493,7 +1499,7 @@ export function CohortWorkspace({
                 <GlassButton
                   type="button"
                   size="md"
-                  className="min-h-11 rounded-full"
+                  className="min-h-11"
                   onClick={() =>
                     onUpdateDetails({
                       name: cohort.name,
@@ -1529,27 +1535,25 @@ export function CohortWorkspace({
         )}
       </div>
       {glass ? (
-        <nav aria-label={tr("Cohort workspace")} className="mb-5 max-w-full">
-          <GlassSurface className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-[24px] p-1.5">
-            {tabs.map((item) => {
-              const active = tab === item;
-              return (
-                <button
-                  type="button"
-                  key={item}
-                  aria-pressed={active}
-                  onClick={() => onTab(item)}
-                  className={`min-h-11 shrink-0 rounded-full px-4 py-2 text-sm font-semibold capitalize transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--lg-ring)] ${
-                    active
-                      ? "bg-[var(--lg-fill)] text-white shadow-sm"
-                      : "text-[var(--lg-foreground)] hover:bg-[var(--lg-hover)]"
-                  }`}
-                >
-                  {item}
-                </button>
-              );
-            })}
-          </GlassSurface>
+        <nav
+          aria-label={tr("Cohort workspace")}
+          className="aura-glass-tab-strip mb-5 inline-flex max-w-full flex-wrap items-center gap-1"
+        >
+          {tabs.map((item) => {
+            const active = tab === item;
+            return (
+              <button
+                type="button"
+                key={item}
+                aria-pressed={active}
+                data-active={active ? "true" : undefined}
+                onClick={() => onTab(item)}
+                className="aura-glass-tab-pill min-h-11 shrink-0 text-sm font-semibold capitalize"
+              >
+                {item}
+              </button>
+            );
+          })}
         </nav>
       ) : (
         <div className="mb-5 flex flex-wrap gap-2">
@@ -1770,7 +1774,7 @@ export function CohortWorkspace({
                         className="min-h-11 min-w-11"
                         aria-label={tr("Delete {value0}", { value0: subject.name })}
                         icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
-                        onClick={() => onRemoveSubject(subject.id)}
+                        onClick={() => setRemoveSubjectTarget(subject)}
                       />
                     ) : (
                       <Button
@@ -1817,7 +1821,9 @@ export function CohortWorkspace({
                                 value0: teacherName(assignment.teacherId),
                               })}
                               icon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
-                              onClick={() => onRemoveAssignment(subject.id, assignment)}
+                              onClick={() =>
+                                setRemoveAssignmentTarget({ subjectId: subject.id, assignment })
+                              }
                             />
                           ) : (
                             <Button
@@ -1887,6 +1893,103 @@ export function CohortWorkspace({
       {tab === "attendance" && attendance}
       {tab === "homework" && homework}
       {tab === "performance" && performance}
+      {glass && (
+        <>
+          <GlassDialog
+            open={!!removeSubjectTarget}
+            onOpenChange={(open) => {
+              if (!open && !removing) setRemoveSubjectTarget(null);
+            }}
+            role="alertdialog"
+            title={tr("Remove subject?")}
+            description={tr(
+              "Past lessons and evaluations stay in history. You can add this subject again later.",
+            )}
+            actions={
+              <>
+                <GlassButton
+                  type="button"
+                  className="min-h-11"
+                  disabled={removing}
+                  onClick={() => setRemoveSubjectTarget(null)}
+                >
+                  {tr("Cancel")}
+                </GlassButton>
+                <GlassButton
+                  type="button"
+                  destructive
+                  className="min-h-11"
+                  loading={removing}
+                  disabled={removing}
+                  onClick={async () => {
+                    if (!removeSubjectTarget) return;
+                    setRemoving(true);
+                    try {
+                      await onRemoveSubject(removeSubjectTarget.id);
+                      setRemoveSubjectTarget(null);
+                    } catch (error) {
+                      toast.error(
+                        error instanceof Error ? error.message : tr("Could not remove subject"),
+                      );
+                    } finally {
+                      setRemoving(false);
+                    }
+                  }}
+                >
+                  {tr("Remove subject")}
+                </GlassButton>
+              </>
+            }
+          />
+          <GlassDialog
+            open={!!removeAssignmentTarget}
+            onOpenChange={(open) => {
+              if (!open && !removing) setRemoveAssignmentTarget(null);
+            }}
+            role="alertdialog"
+            title={tr("End teaching assignment?")}
+            description={tr("Past lessons and evaluations stay in history.")}
+            actions={
+              <>
+                <GlassButton
+                  type="button"
+                  className="min-h-11"
+                  disabled={removing}
+                  onClick={() => setRemoveAssignmentTarget(null)}
+                >
+                  {tr("Cancel")}
+                </GlassButton>
+                <GlassButton
+                  type="button"
+                  destructive
+                  className="min-h-11"
+                  loading={removing}
+                  disabled={removing}
+                  onClick={async () => {
+                    if (!removeAssignmentTarget) return;
+                    setRemoving(true);
+                    try {
+                      await onRemoveAssignment(
+                        removeAssignmentTarget.subjectId,
+                        removeAssignmentTarget.assignment,
+                      );
+                      setRemoveAssignmentTarget(null);
+                    } catch (error) {
+                      toast.error(
+                        error instanceof Error ? error.message : tr("Could not end assignment"),
+                      );
+                    } finally {
+                      setRemoving(false);
+                    }
+                  }}
+                >
+                  {tr("End assignment")}
+                </GlassButton>
+              </>
+            }
+          />
+        </>
+      )}
     </>
   );
 }
