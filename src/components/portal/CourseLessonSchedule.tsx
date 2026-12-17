@@ -2,6 +2,7 @@ import { usePortalI18n } from "@/i18n/PortalI18n";
 import { CalendarDays } from "lucide-react";
 import type { CoursePortalSnapshot } from "@/lib/course-platform/api";
 import type { Command } from "@/lib/course-platform/domain";
+import { formatLessonStart } from "@/lib/course-platform/timezones";
 import { CourseLessonCancellation } from "./CourseLessonCancellation";
 import { ExpandableDataSection } from "./ExpandableDataSection";
 
@@ -55,15 +56,7 @@ export function CourseLessonSchedule({
                       ?.subjects.find((s) => s.id === l.subjectId)?.name ?? tr("Lesson")}
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
-                    {new Date(l.startsAt).toLocaleString(intlLocale, {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                      timeZoneName: "short",
-                    })}{" "}
-                    · {l.minutes} {tr("min")}
+                    {formatLessonStart(l.startsAt, intlLocale)} · {l.minutes} {tr("min")}
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
                     {l.teachers

@@ -3,10 +3,16 @@ import assert from "node:assert/strict";
 import {
   convertLessonInput,
   convertPlanSchedule,
+  formatLessonStart,
   lessonInputs,
   timezoneChoices,
 } from "./timezones.ts";
 import { instantFor } from "./domain.ts";
+
+test("attendance lesson summary shows the local date, time and zone", () => {
+  const label = formatLessonStart("2026-12-17T07:45:00Z", "en-GB", "Asia/Shanghai");
+  assert.match(label, /17 Dec 2026.*15:45.*GMT\+8/);
+});
 
 test("local input crosses midnight without moving the saved instant", () => {
   const result = convertLessonInput("2026-09-15", "23:30", "America/New_York", "Asia/Dubai");

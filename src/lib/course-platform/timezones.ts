@@ -8,6 +8,18 @@ export function browserTimezone() {
     return "UTC";
   }
 }
+export function formatLessonStart(startsAt: string, locale: string, timeZone?: string) {
+  return new Date(startsAt).toLocaleString(locale, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone,
+    timeZoneName: "short",
+  });
+}
+
 export function timezoneChoices(...included: string[]) {
   const intl = Intl as typeof Intl & { supportedValuesOf?: (key: string) => string[] };
   const supported = intl.supportedValuesOf?.("timeZone") ?? [

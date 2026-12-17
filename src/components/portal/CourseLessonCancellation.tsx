@@ -8,7 +8,11 @@ import { GlassClassSelect } from "@/components/ui/portal-glass-select";
 import { usePortalI18n } from "@/i18n/PortalI18n";
 import type { CoursePortalSnapshot } from "@/lib/course-platform/api";
 import { localTime, type Command } from "@/lib/course-platform/domain";
-import { browserTimezone, convertLessonInput } from "@/lib/course-platform/timezones";
+import {
+  browserTimezone,
+  convertLessonInput,
+  formatLessonStart,
+} from "@/lib/course-platform/timezones";
 import { LessonChangeFields, type LessonChangeAction } from "./LessonChangeFields";
 import { useAuth } from "@/context/AuthProvider";
 import { useStudentGlass } from "./StudentPortalShared";
@@ -119,13 +123,8 @@ export function CourseLessonCancellation({
               tr("Lesson")}
           </p>
           <p className={`mt-1 text-sm ${glass ? "text-[var(--lg-muted)]" : "text-slate-600"}`}>
-            {new Date(lesson.startsAt).toLocaleString(intlLocale, {
-              dateStyle: "medium",
-              timeStyle: "short",
-              timeZone: displayZone,
-              timeZoneName: "short",
-            })}{" "}
-            · {lesson.minutes} {tr("min")}
+            {formatLessonStart(lesson.startsAt, intlLocale, displayZone)} · {lesson.minutes}{" "}
+            {tr("min")}
           </p>
           <p className="mt-0.5 text-xs text-slate-500">
             {tr("Cohort timezone:")} {course.timezone}
