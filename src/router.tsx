@@ -1,8 +1,27 @@
 import { createRouter, useRouter } from "@tanstack/react-router";
+import { useContext, useEffect } from "react";
+import { StartupReadyContext, studentPreviewRetryKey } from "@/hooks/use-portal-startup-ready";
 import { routeTree } from "./routeTree.gen";
 
 function DefaultErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   const router = useRouter();
+  const { startingStudentPreview, onError } = useContext(StartupReadyContext) ?? {};
+
+  useEffect(() => {
+    if (!startingStudentPreview) return;
+    // A rejected lazy import stays cached across router resets. Start a fresh
+    // document once, keeping the preview role and the requested portal URL.
+    try {
+      if (!sessionStorage.getItem(studentPreviewRetryKey)) {
+        sessionStorage.setItem(studentPreviewRetryKey, "1");
+        window.location.reload();
+        return;
+      }
+    } catch {
+      // Never auto-reload without a durable loop guard.
+    }
+    onError?.();
+  }, [startingStudentPreview, onError]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -35,6 +54,10 @@ function DefaultErrorComponent({ error, reset }: { error: Error; reset: () => vo
         <div className="mt-6 flex items-center justify-center gap-3">
           <button
             onClick={() => {
+              if (startingStudentPreview) {
+                window.location.reload();
+                return;
+              }
               router.invalidate();
               reset();
             }}
